@@ -1,14 +1,12 @@
 <template>
-  <el-menu class="sidebar-toolbar" mode="horizontal">
-    <el-menu-item index="1" @click="createNewNote">
-      <el-icon><Plus /></el-icon>
-      <span>新建笔记</span>
-    </el-menu-item>
-    <el-menu-item index="2" @click="syncNotes">
-      <el-icon><Refresh /></el-icon>
-      <span>同步</span>
-    </el-menu-item>
-  </el-menu>
+  <div class="toolbar sidebar-toolbar">
+    <el-button @click="createNewNote" type="primary" icon="el-icon-plus">
+      New Note
+    </el-button>
+    <el-button @click="syncNotes" icon="el-icon-refresh">
+      Sync
+    </el-button>
+  </div>
 </template>
 
 <script setup>
@@ -19,7 +17,7 @@ const noteStore = useNoteStore()
 
 const createNewNote = async () => {
   const newNote = {
-    title: '空笔记',
+    title: 'New Note',
     content: '',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -33,20 +31,22 @@ const syncNotes = async () => {
 </script>
 
 <style scoped>
-.sidebar-toolbar {
-  border-bottom: none;
-  width: 100%;
-  font-size: var(--font-size-medium);
-  color: var(--text-color);
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
 }
 
-.el-menu-item {
-  padding: var(--padding);
-  height: var(--header-height);
-  line-height: var(--header-height);
+.el-button {
+  margin: 0 4px;
 }
 
-.el-icon {
-  margin-right: 5px;
+.el-button:first-child {
+  margin-left: 0;
+}
+
+.el-button:last-child {
+  margin-right: 0;
 }
 </style>

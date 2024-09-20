@@ -1,26 +1,27 @@
 <template>
   <el-container class="note-view">
-    <el-aside width="250px" class="sidebar">
+    <el-aside :width="sidebarWidth + 'px'" class="sidebar">
       <el-container class="sidebar-container">
-        <el-header class="sidebar-header" height="30px">
+        <el-header class="sidebar-header" height="var(--header-height)">
           <SidebarToolBar />
         </el-header>
         <el-main class="sidebar-main">
           <SidebarNoteList />
         </el-main>
-        <el-footer class="sidebar-footer" height="20px">
+        <el-footer class="sidebar-footer" height="var(--footer-height)">
           <SidebarStatus />
         </el-footer>
       </el-container>
     </el-aside>
+    <div class="resizer" @mousedown="startResize"></div>
     <el-container class="main-area">
-      <el-header class="main-header" height="30px">
+      <el-header class="main-header" height="var(--header-height)">
         <MainAreaTabBar />
       </el-header>
       <el-main class="main-content">
         <MainAreaNoteEditor />
       </el-main>
-      <el-footer class="main-footer" height="20px">
+      <el-footer class="main-footer" height="var(--footer-height)">
         <MainAreaStatusBar />
       </el-footer>
     </el-container>
@@ -34,98 +35,114 @@ import SidebarStatus from '../components/SidebarSubcomponents/SidebarStatusBar.v
 import MainAreaTabBar from '../components/MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from '../components/MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from '../components/MainAreaSubcomponents/MainAreaStatusBar.vue'
-</script>
+import { ref, onMounted, onUnmounted } from 'vue'
 
-<style>
-:root {
-  --primary-color: #409EFF;
-  --background-color: #f5f7fa;
-  --border-color: #dcdfe6;
-  --text-color: #303133;
-  --secondary-text-color: #606266;
-  --padding: 15px;
-  --border-radius: 4px;
-  --header-height: 50px;
-  --footer-height: 40px;
-  --font-size-small: 12px;
-  --font-size-medium: 14px;
-  --font-size-large: 16px;
-  --font-family: 'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
+const sidebarWidth = ref(250)
+let isResizing = false
+
+const startResize = (e) => {
+  isResizing = true
+  document.addEventListener('mousemove', resize)
+  document.addEventListener('mouseup', stopResize)
 }
 
+const resize = (e) => {
+  if (isResizing) {
+    sidebarWidth.value = e.clientX
+  }
+}
+
+const stopResize = () => {
+  isResizing = false
+  document.removeEventListener('mousemove', resize)
+  document.removeEventListener('mouseup', stopResize)
+}
+
+onMounted(() => {
+  document.addEventListener('mousemove', resize)
+  document.addEventListener('mouseup', stopResize)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('mousemove', resize)
+  document.removeEventListener('mouseup', stopResize)
+})
+</script>
+
+<style scoped>
 .note-view {
   height: 100vh;
-  display: flex;
-  font-family: var(--font-family);
-  color: var(--text-color);
   background-color: var(--background-color);
 }
 
-.sidebar, .main-area {
+.sidebar {
+  background-color: var(--surface-color);
+  box-shadow: var(--box-shadow);
+  z-index: 2;
   display: flex;
   flex-direction: column;
+}
+
+.sidebar-container {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.resizer {
+  width: 4px;
+  background-color: var(--border-color);
+  cursor: col-resize;
+  transition: var(--transition);
+}
+
+.resizer:hover {
+  background-color: var(--primary-color);
 }
 
 .sidebar-header, .main-header {
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
   height: var(--header-height);
-  line-height: var(--header-height);
-  padding: 0 var(--padding);
-  background-color: white;
-  font-size: var(--font-size-large);
 }
 
-.sidebar-main, .main-content {
-  flex-grow: 1;
-  padding: var(--padding);
-}
-
-.sidebar-footer, .main-footer {
-  height: var(--footer-height);
-  line-height: var(--footer-height);
-  padding: 0 var(--padding);
-  background-color: var(--background-color);
-  color: var(--secondary-text-color);
-  font-size: var(--font-size-small);
-}
-
-.el-button {
-  --el-button-font-weight: 400;
-  font-size: var(--font-size-medium);
-  color: var(--text-color);
-  background-color: var(--background-color);
-  border: 1px solid var(--border-color);
-  border-radius: var(--border-radius);
-  padding: 8px 16px;
-  cursor: pointer;
-  transition: background-color 0.3s, color 0.3s;
-}
-
-.el-button:hover {
-  background-color: var(--primary-color);
-  color: white;
-}
-
-.el-button:active {
-  background-color: var(--primary-color);
-  color: white;
-  opacity: 0.8;
-}
-
-.el-icon {
-  margin-right: 5px;
-  vertical-align: middle;
-}
-
-.el-aside, .el-header, .el-footer {
-  border: none;
-}
-
-.el-main {
-  border-left: 1px solid var(--border-color);
+.sidebar-main {
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .sidebar-footer, .main-footer {
   border-top: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
+  height: var(--footer-height);
+}
+
+/* 笔记界面特定的按钮和输入框样式 */
+:deep(.el-button) {
+  font-weight: 500;
+  border-radius: var(--border-radius);
+  transition: var(--transition);
+}
+
+:deep(.el-button:hover) {
+  opacity: 0.9;
+}
+
+:deep(.el-input__inner) {
+  border-radius: var(--border-radius);
 }
 </style>

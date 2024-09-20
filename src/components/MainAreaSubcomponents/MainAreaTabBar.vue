@@ -1,11 +1,12 @@
 <template>
-  <div class="tab-bar-container">
+  <div class="toolbar main-area-toolbar">
     <el-tabs
       v-model="activeTab"
       type="card"
       closable
       @tab-remove="removeTab"
       @tab-click="switchTab"
+      class="tab-bar"
     >
       <el-tab-pane
         v-for="note in openNotes"
@@ -15,8 +16,8 @@
       >
       </el-tab-pane>
     </el-tabs>
-    <el-button class="add-tab-button" @click="createNewNote">
-      <el-icon><Plus /></el-icon>
+    <el-button @click="createNewNote" type="primary" icon="el-icon-plus">
+      New Note
     </el-button>
   </div>
 </template>
@@ -97,31 +98,33 @@ watch(() => [openNotes.value, activeTab.value], ([newOpenNotes, newActiveTab]) =
 </script>
 
 <style scoped>
-.tab-bar-container {
+.toolbar {
   display: flex;
   align-items: center;
-  width: 100%;
-  height: var(--header-height);
-  font-size: var(--font-size-medium);
-  color: var(--text-color);
+  height: 100%;
 }
 
-.el-tabs {
+.tab-bar {
   flex-grow: 1;
+  margin-right: var(--padding);
 }
 
-.el-tab-pane {
-  padding: var(--padding);
+:deep(.el-tabs__header) {
+  margin-bottom: 0;
+}
+
+:deep(.el-tabs__item) {
+  height: 32px;
+  line-height: 32px;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
+}
+
+:deep(.el-tabs__item.is-active) {
+  background-color: var(--primary-color);
+  color: var(--surface-color);
 }
 
 .el-button {
-  margin-left: 10px;
-  padding: var(--padding);
-  height: var(--header-height);
-  line-height: var(--header-height);
-}
-
-.el-icon {
-  margin-right: 5px;
+  flex-shrink: 0;
 }
 </style>

@@ -3,9 +3,60 @@
 </template>
 
 <style>
+#app {
+  height: 100vh;
+  overflow: hidden;
+}
+
+:root {
+  --primary-color: #3f51b5;
+  --primary-light: #757de8;
+  --primary-dark: #002984;
+  --secondary-color: #ff4081;
+  --background-color: #f5f5f5;
+  --surface-color: #ffffff;
+  --text-primary: #212121;
+  --text-secondary: #757575;
+  --border-color: #e0e0e0;
+  --error-color: #f44336;
+  --success-color: #4caf50;
+  --warning-color: #ff9800;
+  
+  --padding: 16px;
+  --border-radius: 4px;
+  --font-size-small: 12px;
+  --font-size-medium: 14px;
+  --font-size-large: 16px;
+  --font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
+  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  --box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
 html, body {
   margin: 0;
   padding: 0;
   height: 100%;
+  font-family: var(--font-family);
+  color: var(--text-primary);
+  background-color: var(--background-color);
+}
+
+/* 全局滚动条样式 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(144, 147, 153, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(144, 147, 153, 0.5);
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent;
 }
 </style>

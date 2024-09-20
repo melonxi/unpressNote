@@ -1,21 +1,13 @@
 <template>
-  <div class="sidebar-status">
-    <el-row :gutter="20">
-      <el-col :span="12">
-        <el-statistic :value="noteStore.notes.length">
-          <template #prefix>
-            <el-icon><Document /></el-icon>
-          </template>
-        </el-statistic>
-      </el-col>
-      <el-col :span="12">
-        <el-statistic :value="noteStore.tags.length">
-          <template #prefix>
-            <el-icon><Collection /></el-icon>
-          </template>
-        </el-statistic>
-      </el-col>
-    </el-row>
+  <div class="status-bar sidebar-status-bar">
+    <span class="status-item">
+      <el-icon><Document /></el-icon>
+      Notes: {{ noteStore.notes.length }}
+    </span>
+    <span class="status-item">
+      <el-icon><Collection /></el-icon>
+      Tags: {{ noteStore.tags.length }}
+    </span>
   </div>
 </template>
 
@@ -27,24 +19,24 @@ const noteStore = useNoteStore()
 </script>
 
 <style scoped>
-.sidebar-status {
+.status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--padding);
   height: var(--footer-height);
-  line-height: var(--footer-height);
   background-color: var(--background-color);
   color: var(--secondary-text-color);
   font-size: var(--font-size-small);
+  border-top: 1px solid var(--border-color);
 }
 
-.el-statistic {
+.status-item {
   display: flex;
   align-items: center;
 }
 
-.el-statistic .el-icon {
+.status-item .el-icon {
   margin-right: 5px;
 }
 </style>
