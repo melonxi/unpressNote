@@ -32,11 +32,9 @@ const router = useRouter()
 
 const activeTab = ref(null)
 
-// Make openNotes reactive
 const openNotes = computed(() => noteStore.openNotes)
 
 watch(() => openNotes.value, (newOpenNotes) => {
-  console.log('openNotes changed:', newOpenNotes)
   if (newOpenNotes.length > 0 && !activeTab.value) {
     activeTab.value = newOpenNotes[0].id ? newOpenNotes[0].id.toString() : ''
     router.push(`/note/${activeTab.value}`)
@@ -47,12 +45,9 @@ watch(() => openNotes.value, (newOpenNotes) => {
 }, { immediate: true, deep: true })
 
 const removeTab = async (targetName) => {
-  console.log('Removing tab:', targetName)
   const targetIndex = openNotes.value.findIndex(note => note.id === parseInt(targetName));
   if (targetIndex !== -1) {
     await noteStore.closeNote(parseInt(targetName));
-    console.log('Removed tab with ID:', targetName);
-    console.log('Current openNotes:', openNotes.value);
     if (activeTab.value === targetName) {
       let nextTab;
       if (targetIndex < openNotes.value.length) {
@@ -63,18 +58,15 @@ const removeTab = async (targetName) => {
       if (nextTab) {
         activeTab.value = nextTab.id ? nextTab.id.toString() : '';
         router.push(`/note/${nextTab.id}`);
-        console.log('Switched to next tab with ID:', nextTab.id);
       } else {
         activeTab.value = null;
         router.push('/');
-        console.log('No more tabs, switched to home');
       }
     }
   }
 }
 
 const switchTab = (tab) => {
-  console.log('Switching to tab:', tab.props.name)
   router.push(`/note/${tab.props.name}`)
 }
 
@@ -91,11 +83,9 @@ const createNewNote = async () => {
     router.push(`/note/${addedNote.id}`)
   } catch (error) {
     console.error('Error creating new note:', error)
-    // Handle error (e.g., show error message to user)
   }
 }
 
-// Log when component updates
 watch(() => [openNotes.value, activeTab.value], ([newOpenNotes, newActiveTab]) => {
   console.log('Component updated - openNotes:', newOpenNotes, 'activeTab:', newActiveTab)
 }, { deep: true })
@@ -105,13 +95,28 @@ watch(() => [openNotes.value, activeTab.value], ([newOpenNotes, newActiveTab]) =
 .tab-bar-container {
   display: flex;
   align-items: center;
+  width: 100%;
+  height: var(--header-height);
+  font-size: var(--font-size-medium);
+  color: var(--text-color);
 }
 
 .el-tabs {
   flex-grow: 1;
 }
 
-.add-tab-button {
+.el-tab-pane {
+  padding: var(--padding);
+}
+
+.el-button {
   margin-left: 10px;
+  padding: var(--padding);
+  height: var(--header-height);
+  line-height: var(--header-height);
+}
+
+.el-icon {
+  margin-right: 5px;
 }
 </style>

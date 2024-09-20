@@ -2,11 +2,11 @@
   <el-menu class="sidebar-toolbar" mode="horizontal">
     <el-menu-item index="1" @click="createNewNote">
       <el-icon><Plus /></el-icon>
-      <span>New Note</span>
+      <span>新建笔记</span>
     </el-menu-item>
     <el-menu-item index="2" @click="syncNotes">
       <el-icon><Refresh /></el-icon>
-      <span>Sync</span>
+      <span>同步</span>
     </el-menu-item>
   </el-menu>
 </template>
@@ -34,6 +34,19 @@ const syncNotes = async () => {
 
 <style scoped>
 .sidebar-toolbar {
-  border-bottom: 1px solid #e6e6e6;
+  border-bottom: none;
+  width: 100%;
+  font-size: var(--font-size-medium);
+  color: var(--text-color);
+}
+
+.el-menu-item {
+  padding: var(--padding);
+  height: var(--header-height);
+  line-height: var(--header-height);
+}
+
+.el-icon {
+  margin-right: 5px;
 }
 </style>

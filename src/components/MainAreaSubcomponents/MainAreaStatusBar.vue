@@ -19,17 +19,13 @@ const currentNote = computed(() => {
 })
 
 const statusMessage = computed(() => {
-  const message = currentNote.value ? `Editing: ${currentNote.value.title}` : 'No note selected'
-  console.log('Status message:', message) // Log status message
-  return message
+  return currentNote.value ? `Editing: ${currentNote.value.title}` : 'No note selected'
 })
 
 const lastSaved = computed(() => {
   if (currentNote.value) {
     const date = new Date(currentNote.value.updated_at)
-    const lastSavedTime = date.toLocaleString()
-    console.log('Last saved time:', lastSavedTime) // Log last saved time
-    return lastSavedTime
+    return date.toLocaleString()
   }
   return 'N/A'
 })
@@ -37,11 +33,14 @@ const lastSaved = computed(() => {
 
 <style scoped>
 .main-status-bar {
-  padding: 5px 10px;
-  background-color: #f5f7fa;
-  border-top: 1px solid #e6e6e6;
-  font-size: 12px;
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  padding: 0 var(--padding);
+  height: var(--footer-height);
+  line-height: var(--footer-height);
+  background-color: var(--background-color);
+  color: var(--secondary-text-color);
+  font-size: var(--font-size-small);
 }
 </style>

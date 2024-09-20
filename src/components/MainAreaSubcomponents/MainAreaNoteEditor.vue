@@ -68,17 +68,14 @@ export default {
           }
         });
 
-        // Initialize QuillMarkdown with error handling
         try {
           quillMarkdown = new QuillMarkdown(contentEditor, {
             ignoreTags: ['pre', 'strikethrough'],
-            // Add more options as needed
           });
         } catch (error) {
           console.error('Error initializing QuillMarkdown:', error);
         }
 
-        // Add error handling to text-change event
         contentEditor.on('text-change', () => {
           try {
             saveNote();
@@ -124,15 +121,13 @@ export default {
       { immediate: true }
     );
 
-    // Watch for changes in openNotes
     watch(() => noteStore.openNotes, async (newOpenNotes) => {
       if (newOpenNotes.length === 0) {
         currentNote.value = null;
         noteTitle.value = '';
         setEditorContent('');
-        contentEditor = null; // Reset contentEditor when all notes are closed
+        contentEditor = null;
       } else if (route.params.id && !currentNote.value) {
-        // If there's an ID in the route but no current note, try to load it
         await loadNote(route.params.id);
       }
     }, { deep: true });
@@ -164,9 +159,28 @@ export default {
 </script>
 
 <style scoped>
-/* ... (styles remain unchanged) ... */
+.note-editor {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.note-editor .el-input {
+  margin-bottom: 10px;
+}
+
+.markdown-editor {
+  flex-grow: 1;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
+  padding: var(--padding);
+}
+
 .welcome-page {
   text-align: center;
   padding: 20px;
+  font-size: var(--font-size-medium);
+  color: var(--secondary-text-color);
 }
 </style>

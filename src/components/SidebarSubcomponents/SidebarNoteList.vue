@@ -49,17 +49,14 @@ const defaultProps = {
 }
 
 const handleNodeClick = (data) => {
-  console.log('Clicked note:', data)
   noteStore.openNote(data)
   router.push(`/note/${data.id}`)
 }
 
 const removeNote = (note) => {
-  console.log('Removing note:', note)
   noteStore.deleteNote(note.id)
 }
 
-// Watch for changes in the notes array
 watch(() => noteStore.notes, () => {
   console.log('Notes updated, refreshing list')
 }, { deep: true })
@@ -67,15 +64,29 @@ watch(() => noteStore.notes, () => {
 
 <style scoped>
 .sidebar-note-list {
-  overflow-y: auto;
-  height: calc(100% - 60px); /* Adjust based on your toolbar height */
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
+
+.sidebar-note-list .el-input {
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+
+.sidebar-note-list .el-tree {
+  flex-grow: 1;
+  overflow: auto;
+}
+
 .custom-tree-node {
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
-  padding-right: 8px;
+}
+
+.custom-tree-node .el-button {
+  margin-left: 10px;
 }
 </style>
