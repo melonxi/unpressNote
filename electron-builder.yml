@@ -1,0 +1,7 @@
+directories:
+  output: dist_electron
+files:
+  - from: dist
+    to: .
+  - from: electron
+    to: .
