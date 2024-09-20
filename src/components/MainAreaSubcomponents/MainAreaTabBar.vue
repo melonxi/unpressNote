@@ -10,7 +10,7 @@
       <el-tab-pane
         v-for="note in openNotes"
         :key="note.id"
-        :label="note.title"
+        :label="getTabLabel(note)"
         :name="note.id ? note.id.toString() : ''"
       >
       </el-tab-pane>
@@ -33,6 +33,11 @@ const router = useRouter()
 const activeTab = ref(null)
 
 const openNotes = computed(() => noteStore.openNotes)
+
+const getTabLabel = (note) => {
+  const parentNote = noteStore.notes.find(n => n.id === note.parent_id)
+  return parentNote ? `${parentNote.title} > ${note.title}` : note.title
+}
 
 watch(() => openNotes.value, (newOpenNotes) => {
   if (newOpenNotes.length > 0 && !activeTab.value) {
@@ -73,7 +78,7 @@ const switchTab = (tab) => {
 const createNewNote = async () => {
   try {
     const newNote = {
-      title: '新笔记',
+      title: 'New Note',
       content: '',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

@@ -9,13 +9,22 @@
       :data="filteredNotes"
       :props="defaultProps"
       @node-click="handleNodeClick"
+      :filter-node-method="filterNode"
+      ref="tree"
     >
       <template #default="{ node, data }">
         <span class="custom-tree-node">
           <span>{{ node.label }}</span>
           <span>
             <el-button
-              type="primary"
+              type="text"
+              size="small"
+              @click.stop="() => addChildNote(data)"
+            >
+              Add
+            </el-button>
+            <el-button
+              type="text"
               size="small"
               @click.stop="() => removeNote(data)"
             >
@@ -36,11 +45,10 @@ import { useRouter } from 'vue-router'
 const noteStore = useNoteStore()
 const router = useRouter()
 const searchQuery = ref('')
+const tree = ref(null)
 
 const filteredNotes = computed(() => {
-  return noteStore.notes.filter(note => 
-    note.title.toLowerCase().includes(searchQuery.value.toLowerCase())
-  )
+  return noteStore.buildNoteTree(noteStore.notes)
 })
 
 const defaultProps = {
@@ -56,6 +64,27 @@ const handleNodeClick = (data) => {
 const removeNote = (note) => {
   noteStore.deleteNote(note.id)
 }
+
+const addChildNote = async (parentNote) => {
+  const newNote = {
+    title: 'New Child Note',
+    content: '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }
+  const addedNote = await noteStore.addNote(newNote, parentNote.id)
+  noteStore.openNote(addedNote)
+  router.push(`/note/${addedNote.id}`)
+}
+
+const filterNode = (value, data) => {
+  if (!value) return true
+  return data.title.toLowerCase().includes(value.toLowerCase())
+}
+
+watch(searchQuery, (val) => {
+  tree.value.filter(val)
+})
 
 watch(() => noteStore.notes, () => {
   console.log('Notes updated, refreshing list')
@@ -81,9 +110,12 @@ watch(() => noteStore.notes, () => {
 }
 
 .custom-tree-node {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  font-size: 14px;
+  padding-right: 8px;
 }
 
 .custom-tree-node .el-button {

@@ -21,6 +21,7 @@ function sanitizeNote(note) {
     content: note.content || '',
     created_at: note.created_at || new Date().toISOString(),
     updated_at: note.updated_at || new Date().toISOString(),
+    parent_id: note.parent_id || null,
     // Add any other properties that should be saved
   }
 }
@@ -42,9 +43,9 @@ export const useNoteStore = defineStore('notes', () => {
     console.log('Fetched tags:', tags.value)
   }
 
-  async function addNote(note) {
+  async function addNote(note, parentId = null) {
     const db = await getDB()
-    const sanitizedNote = sanitizeNote(note)
+    const sanitizedNote = sanitizeNote({ ...note, parent_id: parentId })
     delete sanitizedNote.id // Remove id to let IndexedDB auto-increment
     const id = await db.add('notes', sanitizedNote)
     sanitizedNote.id = id
@@ -102,6 +103,24 @@ export const useNoteStore = defineStore('notes', () => {
     return await db.get('notes', id)
   }
 
+  function buildNoteTree(notes) {
+    const noteMap = new Map(notes.map(note => [note.id, { ...note, children: [] }]));
+    const rootNotes = [];
+
+    for (const note of noteMap.values()) {
+      if (note.parent_id === null) {
+        rootNotes.push(note);
+      } else {
+        const parent = noteMap.get(note.parent_id);
+        if (parent) {
+          parent.children.push(note);
+        }
+      }
+    }
+
+    return rootNotes;
+  }
+
   return {
     notes,
     tags,
@@ -114,5 +133,6 @@ export const useNoteStore = defineStore('notes', () => {
     openNote,
     closeNote,
     getNoteById,
+    buildNoteTree,
   }
 })
