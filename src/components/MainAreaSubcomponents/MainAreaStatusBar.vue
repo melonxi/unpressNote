@@ -1,6 +1,9 @@
 <template>
   <div class="status-bar main-status-bar">
-    <span class="status-item">{{ statusMessage }}</span>
+    <span class="status-item">
+      <el-icon><Edit /></el-icon>
+      {{ statusMessage }}
+    </span>
     <span class="status-item">
       <el-icon><Timer /></el-icon>
       Last saved: {{ lastSaved }}
@@ -9,10 +12,10 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
 import { useNoteStore } from '../../store'
 import { useRoute } from 'vue-router'
-import { Timer } from '@element-plus/icons-vue'
+import { Edit, Timer } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const route = useRoute()
@@ -33,6 +36,8 @@ const lastSaved = computed(() => {
   }
   return 'N/A'
 })
+
+const noteFooterHeight = inject('noteFooterHeight')
 </script>
 
 <style scoped>
@@ -41,7 +46,7 @@ const lastSaved = computed(() => {
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--padding);
-  height: var(--footer-height);
+  height: v-bind(noteFooterHeight);
   background-color: var(--background-color);
   color: var(--secondary-text-color);
   font-size: var(--font-size-small);

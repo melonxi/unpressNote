@@ -1,9 +1,11 @@
 <template>
   <div class="toolbar sidebar-toolbar">
-    <el-button @click="createNewNote" type="primary" icon="el-icon-plus">
+    <el-button @click="createNewNote" type="primary">
+      <el-icon><Plus /></el-icon>
       New Note
     </el-button>
-    <el-button @click="syncNotes" icon="el-icon-refresh">
+    <el-button @click="syncNotes">
+      <el-icon><Refresh /></el-icon>
       Sync
     </el-button>
   </div>
@@ -12,7 +14,9 @@
 <script setup>
 import { Plus, Refresh } from '@element-plus/icons-vue'
 import { useNoteStore } from '../../store'
+import { inject } from 'vue'
 
+const noteHeaderHeight = inject('noteHeaderHeight')
 const noteStore = useNoteStore()
 
 const createNewNote = async () => {
@@ -35,7 +39,7 @@ const syncNotes = async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  height: 100%;
+  height: v-bind(noteHeaderHeight);
 }
 
 .el-button {

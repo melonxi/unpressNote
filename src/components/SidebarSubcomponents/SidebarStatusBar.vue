@@ -12,9 +12,11 @@
 </template>
 
 <script setup>
-import { useNoteStore } from '../../store'
 import { Document, Collection } from '@element-plus/icons-vue'
+import { useNoteStore } from '../../store'
+import { inject } from 'vue'
 
+const noteFooterHeight = inject('noteFooterHeight')
 const noteStore = useNoteStore()
 </script>
 
@@ -24,7 +26,7 @@ const noteStore = useNoteStore()
   align-items: center;
   justify-content: space-between;
   padding: 0 var(--padding);
-  height: var(--footer-height);
+  height: v-bind(noteFooterHeight);
   background-color: var(--background-color);
   color: var(--secondary-text-color);
   font-size: var(--font-size-small);
