@@ -1,19 +1,21 @@
 <template>
   <el-container class="note-view">
     <!-- 左侧边栏 -->
-    <el-aside :width="sidebarWidth + 'px'" class="sidebar">
-      <el-container class="sidebar-container">
-        <el-header :height="noteHeaderHeight" class="sidebar-header">
-          <SidebarToolBar />
-        </el-header>
-        <el-main class="sidebar-main">
-          <SidebarNoteList />
-        </el-main>
-        <el-footer :height="noteFooterHeight" class="sidebar-footer">
-          <SidebarStatus />
-        </el-footer>
-      </el-container>
-    </el-aside>
+    <transition name="slide-fade">
+      <el-aside v-show="showSidebar" :width="sidebarWidth + 'px'" class="sidebar">
+        <el-container class="sidebar-container">
+          <el-header :height="noteHeaderHeight" class="sidebar-header">
+            <SidebarToolBar />
+          </el-header>
+          <el-main class="sidebar-main">
+            <SidebarNoteList />
+          </el-main>
+          <el-footer :height="noteFooterHeight" class="sidebar-footer">
+            <SidebarStatus />
+          </el-footer>
+        </el-container>
+      </el-aside>
+    </transition>
     <!-- 左侧边栏调整器 -->
     <div class="resizer" @mousedown="startResize"></div>
     <!-- 主要内容区域 -->
@@ -31,13 +33,11 @@
     <!-- AI 边栏调整器 -->
     <div class="ai-resizer" @mousedown="startAIResize"></div>
     <!-- AI 边栏 -->
-    <el-aside :width="aiBarWidth + 'px'" class="ai-bar" v-show="showAIBar">
-      <AIBar />
-    </el-aside>
-    <!-- AI 边栏切换按钮 -->
-    <el-button class="toggle-ai-bar" @click="toggleAIBar">
-      {{ showAIBar ? '>' : '<' }}
-    </el-button>
+    <transition name="slide-fade">
+      <el-aside v-show="showAIBar" :width="aiBarWidth + 'px'" class="ai-bar">
+        <AIBar />
+      </el-aside>
+    </transition>
   </el-container>
 </template>
 
@@ -56,11 +56,19 @@ const sidebarWidth = ref(250)
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const aiBarWidth = ref(300)
-const showAIBar = ref(false)
+const showSidebar = ref(true)
+const showAIBar = ref(true)
 
 // 调整大小的标志
 let isResizing = false
 let isAIResizing = false
+
+// 最小宽度限制
+const minSidebarWidth = 150
+const minAIBarWidth = 150
+
+// 缓冲区宽度
+const bufferWidth = 20
 
 // 开始调整左侧边栏大小
 const startResize = (e) => {
@@ -72,7 +80,13 @@ const startResize = (e) => {
 // 调整左侧边栏大小
 const resize = (e) => {
   if (isResizing) {
-    sidebarWidth.value = e.clientX
+    const newWidth = e.clientX
+    if (newWidth <= bufferWidth) {
+      showSidebar.value = false
+    } else {
+      showSidebar.value = true
+      sidebarWidth.value = Math.max(newWidth, minSidebarWidth)
+    }
   }
 }
 
@@ -93,7 +107,13 @@ const startAIResize = (e) => {
 // 调整 AI 边栏大小
 const resizeAIBar = (e) => {
   if (isAIResizing) {
-    aiBarWidth.value = window.innerWidth - e.clientX
+    const newWidth = window.innerWidth - e.clientX
+    if (newWidth <= bufferWidth) {
+      showAIBar.value = false
+    } else {
+      showAIBar.value = true
+      aiBarWidth.value = Math.max(newWidth, minAIBarWidth)
+    }
   }
 }
 
@@ -102,11 +122,6 @@ const stopAIResize = () => {
   isAIResizing = false
   document.removeEventListener('mousemove', resizeAIBar)
   document.removeEventListener('mouseup', stopAIResize)
-}
-
-// 切换 AI 边栏显示状态
-const toggleAIBar = () => {
-  showAIBar.value = !showAIBar.value
 }
 
 // 组件挂载时添加事件监听器
@@ -134,6 +149,7 @@ provide('noteFooterHeight', noteFooterHeight)
 .note-view {
   height: 100vh;
   background-color: var(--background-color);
+  position: relative; /* 确保子元素的绝对定位基于此容器 */
 }
 
 /* 左侧边栏样式 */
@@ -143,6 +159,7 @@ provide('noteFooterHeight', noteFooterHeight)
   z-index: 2;
   display: flex;
   flex-direction: column;
+  transition: width 0.3s;
 }
 
 .sidebar-container {
@@ -201,26 +218,7 @@ provide('noteFooterHeight', noteFooterHeight)
   background-color: var(--surface-color);
   box-shadow: var(--box-shadow);
   z-index: 2;
-  transition: var(--transition);
-}
-
-/* AI 边栏切换按钮样式 */
-.toggle-ai-bar {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  transform: translateY(-50%);
-  z-index: 3;
-  padding: 10px 5px;
-  background-color: var(--primary-color);
-  color: var(--text-color-inverse);
-  border: none;
-  cursor: pointer;
-  transition: var(--transition);
-}
-
-.toggle-ai-bar:hover {
-  opacity: 0.9;
+  transition: width 0.3s;
 }
 
 /* 笔记界面特定的按钮和输入框样式 */
@@ -251,5 +249,15 @@ provide('noteFooterHeight', noteFooterHeight)
 
 .sidebar-footer, .main-footer {
   height: var(--note-footer-height);
+}
+
+/* 过渡效果 */
+.slide-fade-enter-active, .slide-fade-leave-active {
+  transition: opacity 0.3s, transform 0.3s;
+}
+
+.slide-fade-enter, .slide-fade-leave-to {
+  opacity: 0;
+  transform: translateX(100%);
 }
 </style>

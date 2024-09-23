@@ -36,6 +36,7 @@
     "dexie": "^4.0.8",
     "element-plus": "^2.8.3",
     "idb": "^8.0.0",
+    "openai": "^4.63.0",
     "pinia": "^2.2.2",
     "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",

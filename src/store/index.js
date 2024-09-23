@@ -2,11 +2,17 @@ import { defineStore } from 'pinia'
 import Dexie from 'dexie'
 import { ref } from 'vue'
 
-// 定义数据库
+// 定义笔记数据库
 const db = new Dexie('NotesDB')
 db.version(1).stores({
   notes: '++id, title, content, created_at, updated_at, parent_id',
   tags: '++id, name'
+})
+
+// 定义设置数据库
+const settingsDB = new Dexie('SettingsDB')
+settingsDB.version(1).stores({
+  settings: 'key'
 })
 
 function sanitizeNote(note) {
@@ -244,3 +250,35 @@ export const useNoteStore = defineStore('notes', () => {
     clearAllNotes,
   };
 });
+
+export const useSettingsStore = defineStore('settings', () => {
+  const settings = ref({})
+
+  async function fetchSettings() {
+    try {
+      const allSettings = await settingsDB.settings.toArray()
+      settings.value = Object.fromEntries(allSettings.map(s => [s.key, s.value]))
+      console.log('获取到的设置:', settings.value)
+    } catch (error) {
+      console.error('获取设置失败:', error)
+      throw error
+    }
+  }
+
+  async function updateSetting(key, value) {
+    try {
+      await settingsDB.settings.put({ key, value })
+      settings.value[key] = value
+      console.log('更新的设置:', key, value)
+    } catch (error) {
+      console.error('更新设置失败:', error)
+      throw error
+    }
+  }
+
+  return {
+    settings,
+    fetchSettings,
+    updateSetting
+  }
+})

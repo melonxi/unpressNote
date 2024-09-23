@@ -1,28 +1,22 @@
 <template>
   <div class="toolbar sidebar-toolbar">
-    <el-button @click="createNewNote" type="primary">
-      <el-icon><Plus /></el-icon>
-      New Note
-    </el-button>
-    <el-button @click="syncNotes">
-      <el-icon><Refresh /></el-icon>
-      Sync
-    </el-button>
-    <el-button @click="showClearConfirmation" type="danger">
-      <el-icon><Delete /></el-icon>
-      Clear All
-    </el-button>
+    <el-button @click="createNewNote" type="primary" :icon="Plus" circle></el-button>
+    <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
+    <el-button @click="showClearConfirmation" type="danger" :icon="Delete" circle></el-button>
+    <el-button @click="goToSettings" :icon="Setting" circle></el-button>
   </div>
 </template>
 
 <script setup>
-import { Plus, Refresh, Delete } from '@element-plus/icons-vue'
+import { Plus, Refresh, Delete, Setting } from '@element-plus/icons-vue'
 import { useNoteStore } from '../../store'
 import { inject } from 'vue'
 import { ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteStore = useNoteStore()
+const router = useRouter()
 
 const createNewNote = async () => {
   const newNote = {
@@ -69,6 +63,10 @@ const clearAllNotes = async () => {
       type: 'error',
     })
   }
+}
+
+const goToSettings = () => {
+  router.push({ path: '/settings', query: { tab: 'ai' } })
 }
 </script>
 
