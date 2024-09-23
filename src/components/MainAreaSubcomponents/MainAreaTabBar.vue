@@ -46,6 +46,8 @@ watch(() => noteStore.activeTab, (newActiveTab) => {
   activeTab.value = newActiveTab  // 更新当前激活的标签页
   if (newActiveTab) {
     router.push(`/note/${newActiveTab}`)  // 跳转到对应的笔记页面
+  } else {
+    router.push('/')  // 如果没有激活的标签，跳转到首页
   }
 }, { immediate: true })  // 立即执行监听
 
@@ -102,17 +104,18 @@ const switchTab = async (tab) => {
 const createNewNote = async () => {
   try {
     const newNote = {
-      title: 'New Note',  // 新笔记的标题
-      content: '',  // 新笔记的内容
-      created_at: new Date().toISOString(),  // 新笔记的创建时间
-      updated_at: new Date().toISOString(),  // 新笔记的更新时间
+      title: 'New Note',
+      content: '',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      parent_id: 0,
     }
-    const addedNote = await noteStore.addNote(newNote)  // 添加新笔记
-    noteStore.openNote(addedNote)  // 打开新笔记
-    noteStore.setActiveTab(addedNote.id.toString())  // 设置新笔记为激活标签页
-    router.push(`/note/${addedNote.id}`)  // 跳转到新笔记页面
+    const addedNote = await noteStore.addNote(newNote)
+    noteStore.openNote(addedNote)
+    noteStore.setActiveTab(addedNote.id.toString())
+    router.push(`/note/${addedNote.id}`)
   } catch (error) {
-    console.error('Error creating new note:', error)  // 捕获并输出错误信息
+    console.error('Error creating new note:', error)
   }
 }
 

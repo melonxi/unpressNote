@@ -18,11 +18,12 @@
     <el-scrollbar class="tree-container">
       <!-- 使用 Element Plus 的树形组件，绑定过滤后的笔记数据 -->
       <el-tree
-        :data="filteredNotes"
+        :data="treeData"
         :props="defaultProps"
         @node-click="handleNodeClick"
         :filter-node-method="filterNode"
         ref="tree"
+        :node-key="'id'"
       >
         <!-- 自定义树节点模板 -->
         <template #default="{ node, data }">
@@ -43,7 +44,7 @@
               <el-button
                 link
                 size="small"
-                @click.stop="() => removeNote(data)"
+                @click.stop="() => showDeleteOptions(data)"
               >
                 <el-icon><Delete /></el-icon>
               </el-button>
@@ -56,10 +57,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, inject, onMounted } from 'vue'
+import { ref, computed, watch, inject, onMounted, nextTick } from 'vue'
 import { useNoteStore } from '../../store'
 import { useRouter } from 'vue-router'
 import { Search, Plus, Delete } from '@element-plus/icons-vue'
+import { ElMessageBox } from 'element-plus'
 
 // 获取笔记存储库实例
 const noteStore = useNoteStore()
@@ -69,6 +71,8 @@ const router = useRouter()
 const searchQuery = ref('')
 // 树形组件引用
 const tree = ref(null)
+// 树形数据
+const treeData = ref([])
 
 // 注入笔记头部和底部高度
 const noteHeaderHeight = inject('noteHeaderHeight')
@@ -76,13 +80,14 @@ const noteFooterHeight = inject('noteFooterHeight')
 
 // 计算属性：过滤后的笔记数据
 const filteredNotes = computed(() => {
-  return noteStore.buildNoteTree(noteStore.notes)
+  return treeData.value
 })
 
 // 树形组件的默认属性配置
 const defaultProps = {
   children: 'children',
   label: 'title',
+  id: 'id'
 }
 
 // 笔记标题最大长度
@@ -97,7 +102,66 @@ const handleNodeClick = (data) => {
 
 // 删除笔记
 const removeNote = (note) => {
-  noteStore.deleteNote(note.id)
+  ElMessageBox.confirm(
+    '确定要删除当前笔记吗？',
+    '删除笔记',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  ).then(() => {
+    noteStore.deleteNote(note.id, false)
+  }).catch(() => {
+    // 用户取消操作，不执行任何动作
+  })
+}
+
+// 删除笔记及其子笔记
+const removeNoteWithChildren = (note) => {
+  ElMessageBox.confirm(
+    '此操作将删除当前笔记及其所有子笔记，是否继续？',
+    '警告',
+    {
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消',
+      type: 'warning',
+      customClass: 'custom-message-box danger',
+    }
+  ).then(() => {
+    noteStore.deleteNote(note.id, true)
+  }).catch(() => {
+    // 用户取消操作，不执行任何动作
+  })
+}
+
+// 显示删除选项弹框
+const showDeleteOptions = (note) => {
+  ElMessageBox.confirm(
+    '请选择删除操作',
+    '删除笔记',
+    {
+      confirmButtonText: '仅删除当前笔记',
+      cancelButtonText: '删除当前及所有子笔记',
+      distinguishCancelAndClose: true,
+      closeOnClickModal: false,
+      showClose: true,
+      type: 'warning',
+      showCancelButton: true,
+      customClass: 'custom-message-box',
+      customStyle: {
+        width: '400px'
+      }
+    }
+  ).then(() => {
+    // 用户选择仅删除当前笔记
+    removeNote(note)
+  }).catch((action) => {
+    if (action === 'cancel') {
+      // 用户选择删除当前及所有子笔记
+      removeNoteWithChildren(note)
+    }
+  })
 }
 
 // 添加子笔记
@@ -107,17 +171,51 @@ const addChildNote = async (parentNote) => {
     content: '',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
+    parent_id: parentNote.id
   }
-  const addedNote = await noteStore.addNote(newNote, parentNote.id)
-  noteStore.openNote(addedNote)
-  noteStore.setActiveTab(addedNote.id.toString())
-  router.push(`/note/${addedNote.id}`)
+  await noteStore.addNote(newNote, parentNote.id)
+  
+  // 展开父节点
+  await nextTick()
+  if (tree.value && tree.value.store.nodesMap[parentNote.id]) {
+    tree.value.store.nodesMap[parentNote.id].expanded = true
+  }
 }
 
 // 过滤节点方法
 const filterNode = (value, data) => {
   if (!value) return true
   return data.title.toLowerCase().includes(value.toLowerCase())
+}
+
+// 定位到活动笔记
+const locateActiveNote = () => {
+  if (noteStore.activeTab) {
+    const activeNoteId = parseInt(noteStore.activeTab)
+    const activeNote = noteStore.notes.find(note => note.id === activeNoteId)
+    if (activeNote) {
+      // 展开所有父节点
+      let currentNote = activeNote
+      while (currentNote.parent_id !== 0) {
+        const parentNode = tree.value.store.nodesMap[currentNote.parent_id]
+        if (parentNode) {
+          parentNode.expanded = true
+        }
+        currentNote = noteStore.notes.find(note => note.id === currentNote.parent_id)
+      }
+      // 滚动到活动笔记
+      nextTick(() => {
+        const node = tree.value.store.nodesMap[activeNoteId]
+        if (node) {
+          tree.value.setCurrentKey(activeNoteId)
+          const el = document.querySelector(`.el-tree-node[data-key="${activeNoteId}"]`)
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          }
+        }
+      })
+    }
+  }
 }
 
 // 监听搜索查询变化
@@ -127,13 +225,22 @@ watch(searchQuery, (val) => {
 
 // 监听笔记数据变化
 watch(() => noteStore.notes, () => {
-  console.log('笔记更新，刷新列表')
+  nextTick(() => {
+    treeData.value = noteStore.buildNoteTree(noteStore.notes)
+  })
 }, { deep: true })
 
-// 在组件挂载时获取笔记数据
+// 监听 activeTab 变化
+watch(() => noteStore.activeTab, () => {
+  locateActiveNote()
+})
+
+// 在组件挂载时获取笔记数据并定位活动笔记
 onMounted(async () => {
   await noteStore.fetchNotes()
+  treeData.value = noteStore.buildNoteTree(noteStore.notes)
   console.log('笔记数据已加载:', noteStore.notes)
+  locateActiveNote()
 })
 </script>
 
@@ -230,5 +337,36 @@ onMounted(async () => {
 :deep(.el-button--text:hover) {
   color: var(--primary-color);
   border-color: var(--primary-color);
+}
+
+/* 添加自定义样式for message box */
+:deep(.custom-message-box) {
+  width: 400px;
+}
+
+:deep(.custom-message-box .el-message-box__header) {
+  padding-bottom: 10px;
+}
+
+:deep(.custom-message-box .el-message-box__content) {
+  padding: 20px;
+}
+
+:deep(.custom-message-box .el-message-box__btns) {
+  padding-top: 10px;
+}
+
+:deep(.custom-message-box.danger .el-message-box__status) {
+  color: var(--el-color-danger);
+}
+
+:deep(.custom-message-box.danger .el-button--primary) {
+  background-color: var(--el-color-danger);
+  border-color: var(--el-color-danger);
+}
+
+:deep(.custom-message-box.danger .el-button--primary:hover) {
+  background-color: var(--el-color-danger-light-3);
+  border-color: var(--el-color-danger-light-3);
 }
 </style>
