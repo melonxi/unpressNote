@@ -24,83 +24,77 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, inject } from 'vue'  // 导入Vue的响应式API
-import { useNoteStore } from '../../store'  // 导入笔记状态管理
-import { useRouter } from 'vue-router'  // 导入路由管理
-import { Plus } from '@element-plus/icons-vue'  // 导入Element Plus的图标
+import { ref, watch, computed, inject } from 'vue'
+import { useNoteStore } from '../../store'
+import { useRouter } from 'vue-router'
+import { Plus } from '@element-plus/icons-vue'
 
-const noteStore = useNoteStore()  // 获取笔记状态管理实例
-const router = useRouter()  // 获取路由管理实例
-const activeTab = ref(noteStore.activeTab)  // 当前激活的标签页
-const openNotes = computed(() => noteStore.openNotes)  // 计算属性，获取打开的笔记列表
-const noteHeaderHeight = inject('noteHeaderHeight')  // 注入笔记头部高度
+const noteStore = useNoteStore()
+const router = useRouter()
+const activeTab = ref(noteStore.activeTab)
+const openNotes = computed(() => noteStore.openNotes)
+const noteHeaderHeight = inject('noteHeaderHeight')
 
-// 获取标签页的显示名称
 const getTabLabel = (note) => {
-  const parentNote = noteStore.notes.find(n => n.id === note.parent_id)  // 查找父笔记
-  return parentNote ? `${parentNote.title} > ${note.title}` : note.title  // 返回标签页名称
+  const parentNote = noteStore.notes.find(n => n.id === note.parent_id)
+  return parentNote ? `${parentNote.title} > ${note.title}` : note.title
 }
 
-// 监听笔记状态的activeTab变化
 watch(() => noteStore.activeTab, (newActiveTab) => {
-  activeTab.value = newActiveTab  // 更新当前激活的标签页
+  activeTab.value = newActiveTab
   if (newActiveTab) {
-    router.push(`/note/${newActiveTab}`)  // 跳转到对应的笔记页面
+    router.push(`/note/${newActiveTab}`)
   } else {
-    router.push('/')  // 如果没有激活的标签，跳转到首页
+    router.push('/')
   }
-}, { immediate: true })  // 立即执行监听
+}, { immediate: true })
 
-// 监听打开的笔记列表变化
 watch(() => openNotes.value, (newOpenNotes) => {
   if (newOpenNotes.length > 0 && !activeTab.value) {
-    activeTab.value = newOpenNotes[0].id ? newOpenNotes[0].id.toString() : ''  // 设置第一个打开的笔记为激活标签页
-    router.push(`/note/${activeTab.value}`)  // 跳转到对应的笔记页面
+    activeTab.value = newOpenNotes[0].id ? newOpenNotes[0].id.toString() : ''
+    router.push(`/note/${activeTab.value}`)
   } else if (newOpenNotes.length === 0) {
-    activeTab.value = null  // 如果没有打开的笔记，则清空激活标签页
-    router.push('/')  // 跳转到首页
+    activeTab.value = null
+    router.push('/')
   }
-}, { immediate: true, deep: true })  // 立即执行监听，深度监听
+}, { immediate: true, deep: true })
 
-// 关闭标签页的处理函数
 const removeTab = async (targetName) => {
-  const targetIndex = openNotes.value.findIndex(note => note.id === parseInt(targetName));  // 查找要关闭的笔记索引
+  const targetIndex = openNotes.value.findIndex(note => note.id === parseInt(targetName));
   if (targetIndex !== -1) {
-    await noteStore.closeNote(parseInt(targetName));  // 关闭笔记
+    await noteStore.closeNote(parseInt(targetName));
 
-    const newOpenNotes = openNotes.value;  // 获取更新后的打开笔记列表
+    const newOpenNotes = openNotes.value;
 
-    if (activeTab.value === targetName) {  // 如果关闭的是当前激活的标签页
+    if (activeTab.value === targetName) {
       let nextTab;
-      if (targetIndex < newOpenNotes.length) {  // 如果关闭的标签页后面还有标签页
-        nextTab = newOpenNotes[targetIndex];  // 设置下一个标签页为激活标签页
-      } else if (targetIndex > 0) {  // 如果关闭的标签页后面没有标签页，但前面有标签页
-        nextTab = newOpenNotes[targetIndex - 1];  // 设置前一个标签页为激活标签页
+      if (targetIndex < newOpenNotes.length) {
+        nextTab = newOpenNotes[targetIndex];
+      } else if (targetIndex > 0) {
+        nextTab = newOpenNotes[targetIndex - 1];
       }
       if (nextTab) {
-        activeTab.value = nextTab.id ? nextTab.id.toString() : '';  // 更新激活标签页
-        router.push(`/note/${nextTab.id}`);  // 跳转到对应的笔记页面
+        noteStore.setActiveTab(nextTab.id.toString());
+        router.push(`/note/${nextTab.id}`);
       } else {
-        activeTab.value = null;  // 如果没有可激活的标签页，则清空激活标签页
-        router.push('/');  // 跳转到首页
+        noteStore.setActiveTab(null);
+        router.push('/');
       }
     }
   }
 }
 
-// 切换标签页的处理函数
 const switchTab = async (tab) => {
-  if (activeTab.value !== tab.props.name) {  // 如果切换的标签页不是当前激活的标签页
-    const currentNote = openNotes.value.find(note => note.id === parseInt(activeTab.value));  // 查找当前激活的笔记
+  if (activeTab.value !== tab.props.name) {
+    const currentNote = openNotes.value.find(note => note.id === parseInt(activeTab.value))
     if (currentNote) {
-      await noteStore.updateNote(currentNote);  // 更新当前激活的笔记
+      await noteStore.updateNote(currentNote)
     }
-    activeTab.value = tab.props.name;  // 更新激活标签页
-    router.push(`/note/${tab.props.name}`);  // 跳转到对应的笔记页面
+    noteStore.setActiveTab(tab.props.name)
+    router.push(`/note/${tab.props.name}`)
   }
 }
 
-// 新建笔记的处理函数
 const createNewNote = async () => {
   try {
     const newNote = {
@@ -123,32 +117,50 @@ const createNewNote = async () => {
 
 <style scoped>
 .toolbar {
-  display: flex;  /* 使用弹性布局 */
-  align-items: center;  /* 垂直居中对齐 */
-  height: v-bind(noteHeaderHeight);  /* 动态绑定高度 */
+  display: flex;
+  align-items: center;
+  height: v-bind(noteHeaderHeight);
 }
 
 .tab-bar {
-  flex-grow: 1;  /* 占据剩余空间 */
-  margin-right: var(--padding);  /* 右侧外边距 */
+  flex-grow: 1;
+  margin-right: var(--padding);
 }
 
 :deep(.el-tabs__header) {
-  margin-bottom: 0;  /* 去除底部外边距 */
+  margin-bottom: 0;
 }
 
 :deep(.el-tabs__item) {
-  height: 32px;  /* 标签页高度 */
-  line-height: 32px;  /* 行高 */
-  border-radius: var(--border-radius) var(--border-radius) 0 0;  /* 圆角 */
+  height: 32px;
+  line-height: 32px;
+  border-radius: var(--border-radius) var(--border-radius) 0 0;
 }
 
 :deep(.el-tabs__item.is-active) {
-  background-color: var(--primary-color);  /* 激活标签页背景色 */
-  color: var(--surface-color);  /* 激活标签页文字颜色 */
+  background-color: var(--primary-color);
+  color: var(--surface-color);
+  font-weight: bold;
+}
+
+:deep(.el-tabs__item:hover) {
+  color: var(--primary-color);
+}
+
+:deep(.el-tabs__item .el-icon-close) {
+  color: var(--text-secondary);
+}
+
+:deep(.el-tabs__item.is-active .el-icon-close) {
+  color: var(--surface-color);
+}
+
+:deep(.el-tabs__item .el-icon-close:hover) {
+  background-color: rgba(255, 255, 255, 0.2);
+  color: var(--surface-color);
 }
 
 .el-button {
-  flex-shrink: 0;  /* 不允许缩小 */
+  flex-shrink: 0;
 }
 </style>
