@@ -1,5 +1,6 @@
 <template>
   <el-container class="note-view">
+    <!-- 左侧边栏 -->
     <el-aside :width="sidebarWidth + 'px'" class="sidebar">
       <el-container class="sidebar-container">
         <el-header :height="noteHeaderHeight" class="sidebar-header">
@@ -13,7 +14,9 @@
         </el-footer>
       </el-container>
     </el-aside>
+    <!-- 左侧边栏调整器 -->
     <div class="resizer" @mousedown="startResize"></div>
+    <!-- 主要内容区域 -->
     <el-container class="main-area">
       <el-header :height="noteHeaderHeight" class="main-header">
         <MainAreaTabBar />
@@ -25,6 +28,16 @@
         <MainAreaStatusBar />
       </el-footer>
     </el-container>
+    <!-- AI 边栏调整器 -->
+    <div class="ai-resizer" @mousedown="startAIResize"></div>
+    <!-- AI 边栏 -->
+    <el-aside :width="aiBarWidth + 'px'" class="ai-bar" v-show="showAIBar">
+      <AIBar />
+    </el-aside>
+    <!-- AI 边栏切换按钮 -->
+    <el-button class="toggle-ai-bar" @click="toggleAIBar">
+      {{ showAIBar ? '>' : '<' }}
+    </el-button>
   </el-container>
 </template>
 
@@ -36,42 +49,83 @@ import SidebarStatus from '../components/SidebarSubcomponents/SidebarStatusBar.v
 import MainAreaTabBar from '../components/MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from '../components/MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from '../components/MainAreaSubcomponents/MainAreaStatusBar.vue'
+import AIBar from '../components/AIBar.vue'
 
+// 定义响应式变量
 const sidebarWidth = ref(250)
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
+const aiBarWidth = ref(300)
+const showAIBar = ref(false)
 
+// 调整大小的标志
 let isResizing = false
+let isAIResizing = false
 
+// 开始调整左侧边栏大小
 const startResize = (e) => {
   isResizing = true
   document.addEventListener('mousemove', resize)
   document.addEventListener('mouseup', stopResize)
 }
 
+// 调整左侧边栏大小
 const resize = (e) => {
   if (isResizing) {
     sidebarWidth.value = e.clientX
   }
 }
 
+// 停止调整左侧边栏大小
 const stopResize = () => {
   isResizing = false
   document.removeEventListener('mousemove', resize)
   document.removeEventListener('mouseup', stopResize)
 }
 
+// 开始调整 AI 边栏大小
+const startAIResize = (e) => {
+  isAIResizing = true
+  document.addEventListener('mousemove', resizeAIBar)
+  document.addEventListener('mouseup', stopAIResize)
+}
+
+// 调整 AI 边栏大小
+const resizeAIBar = (e) => {
+  if (isAIResizing) {
+    aiBarWidth.value = window.innerWidth - e.clientX
+  }
+}
+
+// 停止调整 AI 边栏大小
+const stopAIResize = () => {
+  isAIResizing = false
+  document.removeEventListener('mousemove', resizeAIBar)
+  document.removeEventListener('mouseup', stopAIResize)
+}
+
+// 切换 AI 边栏显示状态
+const toggleAIBar = () => {
+  showAIBar.value = !showAIBar.value
+}
+
+// 组件挂载时添加事件监听器
 onMounted(() => {
   document.addEventListener('mousemove', resize)
   document.addEventListener('mouseup', stopResize)
+  document.addEventListener('mousemove', resizeAIBar)
+  document.addEventListener('mouseup', stopAIResize)
 })
 
+// 组件卸载时移除事件监听器
 onUnmounted(() => {
   document.removeEventListener('mousemove', resize)
   document.removeEventListener('mouseup', stopResize)
+  document.removeEventListener('mousemove', resizeAIBar)
+  document.removeEventListener('mouseup', stopAIResize)
 })
 
-// Provide these variables to child components
+// 向子组件提供这些变量
 provide('noteHeaderHeight', noteHeaderHeight)
 provide('noteFooterHeight', noteFooterHeight)
 </script>
@@ -82,6 +136,7 @@ provide('noteFooterHeight', noteFooterHeight)
   background-color: var(--background-color);
 }
 
+/* 左侧边栏样式 */
 .sidebar {
   background-color: var(--surface-color);
   box-shadow: var(--box-shadow);
@@ -96,6 +151,7 @@ provide('noteFooterHeight', noteFooterHeight)
   flex-direction: column;
 }
 
+/* 主要内容区域样式 */
 .main-area {
   flex: 1;
   display: flex;
@@ -103,17 +159,19 @@ provide('noteFooterHeight', noteFooterHeight)
   overflow: hidden;
 }
 
-.resizer {
+/* 调整器样式 */
+.resizer, .ai-resizer {
   width: 4px;
   background-color: var(--border-color);
   cursor: col-resize;
   transition: var(--transition);
 }
 
-.resizer:hover {
+.resizer:hover, .ai-resizer:hover {
   background-color: var(--primary-color);
 }
 
+/* 头部和底部样式 */
 .sidebar-header, .main-header {
   height: var(--note-header-height);
   border-bottom: 1px solid var(--border-color);
@@ -138,6 +196,33 @@ provide('noteFooterHeight', noteFooterHeight)
   padding: 0 var(--padding);
 }
 
+/* AI 边栏样式 */
+.ai-bar {
+  background-color: var(--surface-color);
+  box-shadow: var(--box-shadow);
+  z-index: 2;
+  transition: var(--transition);
+}
+
+/* AI 边栏切换按钮样式 */
+.toggle-ai-bar {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 3;
+  padding: 10px 5px;
+  background-color: var(--primary-color);
+  color: var(--text-color-inverse);
+  border: none;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.toggle-ai-bar:hover {
+  opacity: 0.9;
+}
+
 /* 笔记界面特定的按钮和输入框样式 */
 :deep(.el-button) {
   font-weight: 500;
@@ -159,7 +244,7 @@ provide('noteFooterHeight', noteFooterHeight)
   --note-footer-height: v-bind(noteFooterHeight);
 }
 
-/* Apply these variables to relevant elements */
+/* 将这些变量应用到相关元素 */
 .sidebar-header, .main-header {
   height: var(--note-header-height);
 }
