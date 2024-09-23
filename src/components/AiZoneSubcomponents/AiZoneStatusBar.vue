@@ -9,10 +9,14 @@
 
 <style scoped>
 .ai-zone-status-bar {
-  padding: var(--padding);
-  background-color: var(--surface-color);
-  box-shadow: var(--box-shadow);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--padding);
+  background-color: var(--background-color);
+  color: var(--secondary-text-color);
+  font-size: var(--font-size-small);
+  border-top: 1px solid var(--border-color);
 }
 .status-item {
   font-size: 1rem;

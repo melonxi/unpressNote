@@ -17,9 +17,12 @@
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, onMounted, nextTick, inject, watch } from 'vue'
 import { useSettingsStore } from '../../store'
 import axios from 'axios'
+
+const noteHeaderHeight = inject('noteHeaderHeight')
+const noteFooterHeight = inject('noteFooterHeight')
 
 const settingsStore = useSettingsStore()
 
@@ -78,8 +81,20 @@ const scrollToBottom = () => {
   }
 }
 
+const updateChatContentHeight = () => {
+  const chatContent = document.querySelector('.chat-content')
+  if (chatContent) {
+    const headerHeight = noteHeaderHeight.value || 0
+    const footerHeight = noteFooterHeight.value || 0
+    chatContent.style.height = `calc(100vh - ${headerHeight}px - ${footerHeight}px)`
+  }
+}
+
+watch([noteHeaderHeight, noteFooterHeight], updateChatContentHeight)
+
 onMounted(() => {
   settingsStore.fetchSettings()
+  updateChatContentHeight()
 })
 </script>
 
@@ -90,9 +105,10 @@ onMounted(() => {
   flex-direction: column;
   justify-content: space-between;
   background-color: #fff;
-  border-radius: 8px;
+  border-radius: 0; /* Changed from 8px to 0 */
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 1rem;
+  height: calc(100vh - var(--note-header-height) - var(--note-footer-height));
 }
 
 .messages {
@@ -100,7 +116,7 @@ onMounted(() => {
   overflow-y: auto;
   padding: 1rem;
   background-color: #f5f5f5;
-  border-radius: 8px;
+  border-radius: 0; /* Changed from 8px to 0 */
 }
 
 .message {
@@ -119,13 +135,15 @@ onMounted(() => {
 .message.user .message-content {
   background-color: #d1e7dd;
   align-self: flex-end;
-  border-radius: 15px 15px 0 15px;
+  /* border-radius: 15px 15px 0 15px; */
+  border-radius: 0; /* Set to square corners */
 }
 
 .message.assistant .message-content {
   background-color: #f8d7da;
   align-self: flex-start;
-  border-radius: 15px 15px 15px 0;
+  /* border-radius: 15px 15px 15px 0; */
+  border-radius: 0; /* Set to square corners */
 }
 
 .message-content {
