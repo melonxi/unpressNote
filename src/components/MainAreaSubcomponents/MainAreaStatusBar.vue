@@ -47,10 +47,10 @@ const noteFooterHeight = inject('noteFooterHeight')
   justify-content: space-between;
   padding: 0 var(--padding);
   height: v-bind(noteFooterHeight);
-  background-color: var(--background-color);
+  background-color: transparent; /* 移除背景色 */
   color: var(--secondary-text-color);
   font-size: var(--font-size-small);
-  border-top: 1px solid var(--border-color);
+  border-top: none;
 }
 
 .status-item {
@@ -60,5 +60,6 @@ const noteFooterHeight = inject('noteFooterHeight')
 
 .status-item .el-icon {
   margin-right: 5px;
+  color: var(--primary-color); /* 统一图标颜色 */
 }
 </style>
