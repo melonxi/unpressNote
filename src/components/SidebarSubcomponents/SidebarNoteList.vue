@@ -33,7 +33,7 @@
             <span class="node-actions">
               <!-- 添加子笔记按钮 -->
               <el-button
-                type="text"
+                link
                 size="small"
                 @click.stop="() => addChildNote(data)"
               >
@@ -41,7 +41,7 @@
               </el-button>
               <!-- 删除笔记按钮 -->
               <el-button
-                type="text"
+                link
                 size="small"
                 @click.stop="() => removeNote(data)"
               >
