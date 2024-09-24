@@ -18,7 +18,7 @@
 
 <script setup>
 import { ref, onMounted, nextTick, inject, watch } from 'vue'
-import { useSettingsStore } from '../../store'
+import { useSettingsStore } from '@/store'
 import axios from 'axios'
 
 const noteHeaderHeight = inject('noteHeaderHeight')

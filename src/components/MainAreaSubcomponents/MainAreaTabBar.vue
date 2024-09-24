@@ -25,18 +25,20 @@
 
 <script setup>
 import { ref, watch, computed, inject } from 'vue'
-import { useNoteStore } from '../../store'
+import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { Plus } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
-const activeTab = ref(noteStore.activeTab)
-const openNotes = computed(() => noteStore.openNotes)
+const activeTab = ref(null)
 const noteHeaderHeight = inject('noteHeaderHeight')
 
+const openNotes = computed(() => noteStore.openNotes || [])
+
 const getTabLabel = (note) => {
-  const parentNote = noteStore.notes.find(n => n.id === note.parent_id)
+  if (!note) return 'Untitled'
+  const parentNote = noteStore.noteTreeMap[note.parent_id]
   return parentNote ? `${parentNote.title} > ${note.title}` : note.title
 }
 
@@ -49,10 +51,13 @@ watch(() => noteStore.activeTab, (newActiveTab) => {
   }
 }, { immediate: true })
 
-watch(() => openNotes.value, (newOpenNotes) => {
+watch(openNotes, (newOpenNotes) => {
   if (newOpenNotes.length > 0 && !activeTab.value) {
-    activeTab.value = newOpenNotes[0].id ? newOpenNotes[0].id.toString() : ''
-    router.push(`/note/${activeTab.value}`)
+    const firstNote = newOpenNotes[0]
+    if (firstNote && firstNote.id) {
+      activeTab.value = firstNote.id.toString()
+      router.push(`/note/${activeTab.value}`)
+    }
   } else if (newOpenNotes.length === 0) {
     activeTab.value = null
     router.push('/')

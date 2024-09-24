@@ -2,6 +2,17 @@
   <router-view></router-view>
 </template>
 
+<script setup>
+import { onMounted } from 'vue'
+import { useNoteStore } from '@/store'
+
+const noteStore = useNoteStore()
+
+onMounted(async () => {
+  await noteStore.initializeNoteTree()
+})
+</script>
+
 <style>
 #app {
   height: 100vh;

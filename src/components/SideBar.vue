@@ -15,15 +15,35 @@
 </template>
 
 <script setup>
-import { ref, inject } from 'vue'
+import { ref, provide, onMounted, inject } from 'vue'
+import { useNoteStore, useTagStore } from '@/store'
 import SidebarToolBar from './SidebarSubcomponents/SidebarToolBar.vue'
 import SidebarNoteList from './SidebarSubcomponents/SidebarNoteList.vue'
 import SidebarStatus from './SidebarSubcomponents/SidebarStatusBar.vue'
+
+const noteStore = useNoteStore()
+
+const dataLoaded = ref(false)
+
+provide('dataLoaded', dataLoaded)
 
 const showSidebar = inject('showSidebar')
 const sidebarWidth = inject('sidebarWidth')
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
+
+onMounted(async () => {
+  await fetchData()
+})
+
+async function fetchData() {
+  if (!noteStore.isInitialized) {
+    // 移除了 await noteStore.fetchNotes()
+    noteStore.isInitialized = true
+  }
+  dataLoaded.value = true
+}
+
 </script>
 
 <style scoped>

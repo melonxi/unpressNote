@@ -13,7 +13,7 @@
 
 <script setup>
 import { computed, inject } from 'vue'
-import { useNoteStore } from '../../store'
+import { useNoteStore } from '@/store'
 import { useRoute } from 'vue-router'
 import { Edit, Timer } from '@element-plus/icons-vue'
 
@@ -22,7 +22,7 @@ const route = useRoute()
 
 const currentNote = computed(() => {
   const noteId = parseInt(route.params.id)
-  return noteStore.notes.find(note => note.id === noteId)
+  return noteStore.noteTreeMap[noteId]
 })
 
 const statusMessage = computed(() => {

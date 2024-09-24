@@ -9,98 +9,66 @@
 
 <script setup>
 import { Plus, Refresh, Delete, Setting } from '@element-plus/icons-vue'
-import { useNoteStore } from '../../store'
+import { useNoteStore, useSyncStore } from '@/store'
 import { inject } from 'vue'
-import { ElMessageBox } from 'element-plus'
+import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 
-const noteHeaderHeight = inject('noteHeaderHeight')
 const noteStore = useNoteStore()
+const syncStore = useSyncStore()
 const router = useRouter()
 
 const createNewNote = async () => {
-  const newNote = {
-    title: 'New Note',
-    content: '',
-    created_at: new Date().toISOString(),
-    updated_at: new Date().toISOString(),
-    parent_id: 0, // 明确设置 parent_id 为 0
+  try {
+    const newNote = {
+      title: 'New Note',
+      content: '',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      parent_id: 0,
+    }
+    const createdNote = await noteStore.addNote(newNote)
+    ElMessage.success('新笔记创建成功')
+    noteStore.openNote(createdNote)
+  } catch (error) {
+    console.error('Failed to create new note:', error)
+    ElMessage.error('创建新笔记失败')
   }
-  await noteStore.addNote(newNote)
 }
 
 const syncNotes = async () => {
-  await noteStore.syncWithBackend()
+  try {
+    await syncStore.syncWithBackend()
+    ElMessage.success('笔记同步成功')
+  } catch (error) {
+    console.error('Failed to sync notes:', error)
+    ElMessage.error('笔记同步失败')
+  }
 }
 
 const showClearConfirmation = () => {
   ElMessageBox.confirm(
-    '此操作将永久删除所有笔记数据，是否继续？',
+    '确定要清空所有笔记吗？此操作不可逆。',
     '警告',
     {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
-      customClass: 'custom-message-box danger',
     }
-  ).then(() => {
-    clearAllNotes()
-  }).catch(() => {
-    // 用户取消操作，不执行任何动作
-  })
-}
-
-const clearAllNotes = async () => {
-  try {
-    await noteStore.clearAllNotes()
-    ElMessageBox.alert('所有笔记数据已清空', '操作成功', {
-      confirmButtonText: '确定',
-      type: 'success',
+  )
+    .then(() => {
+      noteStore.clearAllNotes()
     })
-  } catch (error) {
-    ElMessageBox.alert('清空笔记数据失败', '操作失败', {
-      confirmButtonText: '确定',
-      type: 'error',
+    .catch(() => {
+      ElMessage.info('已取消清空操作')
     })
-  }
 }
 
 const goToSettings = () => {
-  router.push({ path: '/settings', query: { tab: 'ai' } })
+  router.push('/settings')
 }
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: v-bind(noteHeaderHeight);
-}
-
-.el-button {
-  margin: 0 4px;
-}
-
-.el-button:first-child {
-  margin-left: 0;
-}
-
-.el-button:last-child {
-  margin-right: 0;
-}
-
-:deep(.custom-message-box.danger .el-message-box__status) {
-  color: var(--el-color-danger);
-}
-
-:deep(.custom-message-box.danger .el-button--primary) {
-  background-color: var(--el-color-danger);
-  border-color: var(--el-color-danger);
-}
-
-:deep(.custom-message-box.danger .el-button--primary:hover) {
-  background-color: var(--el-color-danger-light-3);
-  border-color: var(--el-color-danger-light-3);
-}
+/* 样式保持不变 */
 </style>

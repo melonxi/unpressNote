@@ -21,7 +21,7 @@
 
 <script setup>
 import { ref, onMounted, watch, inject } from 'vue';
-import { useNoteStore } from '../../store';
+import { useNoteStore } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
 
 const currentNote = ref(null);
@@ -51,22 +51,18 @@ const saveNote = () => {
 };
 
 const loadNote = async (noteId) => {
-  try {
-    if (noteId) {
-      currentNote.value = await noteStore.getNoteById(parseInt(noteId));
-      if (currentNote.value) {
-        noteTitle.value = currentNote.value.title;
-        noteContent.value = currentNote.value.content;
-      } else {
-        router.push('/');
-      }
+  if (noteId) {
+    currentNote.value = noteStore.noteTreeMap[parseInt(noteId)];
+    if (currentNote.value) {
+      noteTitle.value = currentNote.value.title;
+      noteContent.value = currentNote.value.content;
     } else {
-      currentNote.value = null;
-      noteTitle.value = '';
-      noteContent.value = '';
+      router.push('/');
     }
-  } catch (error) {
-    console.error('Error fetching note:', error);
+  } else {
+    currentNote.value = null;
+    noteTitle.value = '';
+    noteContent.value = '';
   }
 };
 

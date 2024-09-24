@@ -17,7 +17,7 @@
   
   <script setup>
   import { ref, onMounted } from 'vue'
-  import { useSettingsStore } from '../../store'
+  import { useSettingsStore } from '@/store'
   
   const settingsStore = useSettingsStore()
   
