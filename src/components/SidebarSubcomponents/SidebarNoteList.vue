@@ -1,15 +1,16 @@
 <template>
-  <div style="height: 100%; display: flex; flex-direction: column; padding: 16px; background-color: #f5f7fa; border-radius: 8px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);">
-    <div style="padding: 0 16px; background-color: #ffffff; border-bottom: 1px solid #ebeef5;">
+  <div class="sidebar-note-list">
+    <div class="search-container">
       <el-input
         v-model="filterText"
-        placeholder="搜索笔记..."
-        :prefix-icon="Search"
-        clearable
-        style="margin-bottom: 12px; border-radius: 8px; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.1);"
-      />
+        placeholder="搜索笔记"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
     </div>
-    <div style="flex: 1; overflow-y: auto; background-color: white; padding: 8px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);">
+    <el-scrollbar class="tree-container" ref="scrollbarRef">
       <el-tree
         ref="treeRef"
         node-key="id"
@@ -23,38 +24,37 @@
         @node-drag-start="handleDragStart"
         @node-drag-end="handleDragEnd"
         @node-drop="handleDrop"
-        class="modern-tree"
       >
         <template #default="{ node, data }">
           <div class="custom-tree-node">
             <span class="node-label">{{ node.label }}</span>
-            <el-dropdown class="node-actions" trigger="hover">
-              <template #default>
+            <span class="node-actions">
+              <el-dropdown trigger="hover">
                 <span class="more-button">
-                  <more-filled class="icon" />
+                  <el-icon><MoreFilled /></el-icon>
                 </span>
-              </template>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item @click="handleAction(addChildNote, data)">
-                    <plus class="icon" />
-                    添加子笔记
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="handleAction(deleteCurrentNote, data)">
-                    <delete class="icon" />
-                    删除笔记
-                  </el-dropdown-item>
-                  <el-dropdown-item @click="handleAction(deleteCurrentNoteAndChildren, data)">
-                    <delete-filled class="icon" />
-                    删除笔记及子笔记
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item @click="handleAction(addChildNote, data)">
+                      <el-icon><Plus /></el-icon>
+                      添加子笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item @click="handleAction(deleteCurrentNote, data)">
+                      <el-icon><Delete /></el-icon>
+                      删除笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item @click="handleAction(deleteCurrentNoteAndChildren, data)">
+                      <el-icon><DeleteFilled /></el-icon>
+                      删除笔记及子笔记
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </span>
           </div>
         </template>
       </el-tree>
-    </div>
+    </el-scrollbar>
   </div>
 </template>
 
@@ -82,6 +82,7 @@ const treeRef = ref(null)
 const filterText = ref('')
 const selectedNode = ref(null)
 const selectedData = ref(null)
+const scrollbarRef = ref(null)
 
 const defaultProps = {
   children: 'children',
@@ -151,44 +152,113 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 </script>
 
 <style scoped>
+.sidebar-note-list {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - v-bind(noteHeaderHeight) - v-bind(noteFooterHeight));
+}
+
+.search-container {
+  padding: var(--padding);
+  flex-shrink: 0;
+}
+
+.tree-container {
+  flex: 1;
+  overflow: hidden;
+}
+
+:deep(.el-scrollbar__wrap) {
+  overflow-x: hidden;
+}
+
+:deep(.el-scrollbar__view) {
+  height: 100%;
+}
+
+:deep(.el-tree) {
+  background-color: transparent;
+  height: 100%;
+}
+
 .custom-tree-node {
+  flex: 1;
   display: flex;
   align-items: center;
-  font-size: 14px;
-  padding: 12px 16px;
-  border-radius: 4px;
-  transition: background-color 0.3s, box-shadow 0.3s;
+  justify-content: space-between;
+  padding-right: 8px;
 }
 
 .node-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  padding-right: 8px;
+  font-size: var(--font-size-medium);
   flex-grow: 1;
+  margin-right: 8px;
 }
 
 .node-actions {
   display: flex;
   align-items: center;
-  margin-left: auto;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-.more-button {
-  cursor: pointer;
-  text-decoration: none;
-  font-size: 14px;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
+.custom-tree-node:hover .node-actions {
+  opacity: 1;
 }
 
-.icon {
-  font-size: 16px;
-  width: 16px;
-  height: 16px;
-  line-height: 1;
+:deep(.el-tree-node__content) {
+  height: 40px;
+}
+
+:deep(.el-tree-node__content:hover) {
+  background-color: var(--background-color-light);
+}
+
+:deep(.el-tree-node.is-current > .el-tree-node__content) {
+  background-color: var(--primary-light);
   color: var(--primary-color);
+  font-weight: bold;
+}
+
+:deep(.el-button--text) {
+  padding: 2px;
+  color: var(--text-secondary);
+  background-color: var(--surface-color);
+  border: 1px solid transparent;
+}
+
+:deep(.el-button--text:hover) {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+:deep(.custom-message-box) {
+  width: 400px;
+}
+
+:deep(.custom-message-box .el-message-box__header) {
+  padding-bottom: 10px;
+}
+
+:deep(.custom-message-box .el-message-box__content) {
+  padding: 20px;
+}
+
+:deep(.custom-message-box .el-message-box__btns) {
+  padding-top: 10px;
+}
+
+:deep(.custom-message-box.danger .el-message-box__status) {
+  color: var(--el-color-danger);
+}
+
+:deep(.custom-message-box.danger .el-button--primary) {
+  background-color: var(--el-color-danger);
+  border-color: var(--el-color-danger);
+}
+
+:deep(.custom-message-box.danger .el-button--primary:hover) {
+  background-color: var(--el-color-danger-light-3);
+  border-color: var(--el-color-danger-light-3);
 }
 </style>
