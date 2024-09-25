@@ -24,7 +24,7 @@ onMounted(async () => {
   --primary-light: #757de8;
   --primary-dark: #002984;
   --secondary-color: #ff4081;
-  --background-color: #f5f5f5;
+  --background-color: #ffffff;
   --surface-color: #ffffff;
   --text-primary: #212121;
   --text-secondary: #757575;

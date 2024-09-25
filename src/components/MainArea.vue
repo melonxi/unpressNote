@@ -28,20 +28,27 @@ const noteFooterHeight = inject('noteFooterHeight')
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  height: 100%; /* 确保高度占满父容器 */
+  height: 100%;
+  background-color: var(--surface-color);
 }
 
 .main-header {
-  border-bottom: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
 }
 
 .main-footer {
-  border-top: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+}
+
+.main-content {
+  flex: 1;
+  overflow: auto;
+  padding: var(--padding);
 }
 </style>

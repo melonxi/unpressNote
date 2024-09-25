@@ -44,19 +44,31 @@ provide('showAIBar', showAIBar)
 .note-view {
   height: 100vh;
   background-color: var(--background-color);
-  position: relative; /* 确保子元素的绝对定位基于此容器 */
+  position: relative;
 }
 
 /* 调整器样式 */
 .resizer, .ai-resizer {
-  width: 4px;
-  background-color: var(--border-color);
+  width: 1px;
+  background-color: rgba(0, 0, 0, 0.1);
   cursor: col-resize;
-  transition: var(--transition);
+  transition: all 0.3s ease;
+  position: relative;
 }
 
-.resizer:hover, .ai-resizer:hover {
+.resizer::after, .ai-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -2px;
+  right: -2px;
+  bottom: 0;
+  background-color: transparent;
+}
+
+.resizer:hover::after, .ai-resizer:hover::after {
   background-color: var(--primary-color);
+  opacity: 0.5;
 }
 
 /* 过渡效果 */

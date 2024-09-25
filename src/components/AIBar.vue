@@ -44,7 +44,7 @@ const noteFooterHeight = inject('noteFooterHeight')
 }
 
 .ai-bar-header {
-  border-bottom: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -52,14 +52,14 @@ const noteFooterHeight = inject('noteFooterHeight')
 
 .ai-bar-main {
   flex: 1;
-  overflow-y: auto; /* 使内容栏可以滚动 */
+  overflow-y: auto;
   padding: 0;
   display: flex;
   flex-direction: column;
 }
 
 .ai-bar-footer {
-  border-top: 1px solid var(--border-color);
+  background-color: rgba(255, 255, 255, 0);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);

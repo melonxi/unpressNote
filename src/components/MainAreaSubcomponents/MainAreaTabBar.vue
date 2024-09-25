@@ -18,7 +18,6 @@
     </el-tabs>
     <el-button @click="createNewNote" type="primary">
       <el-icon><Plus /></el-icon>
-      New Note  
     </el-button>
   </div>
 </template>
@@ -104,47 +103,62 @@ const createNewNote = async () => {
   display: flex;
   align-items: center;
   height: v-bind(noteHeaderHeight);
+  padding: 0 10px;
+  background-color: white; /* 修改这里 */
 }
 
 .tab-bar {
   flex-grow: 1;
-  margin-right: var(--padding);
+  margin-right: 10px;
 }
 
 :deep(.el-tabs__header) {
   margin-bottom: 0;
+  background-color: white; /* 添加这行 */
 }
 
 :deep(.el-tabs__item) {
   height: 32px;
   line-height: 32px;
-  border-radius: var(--border-radius) var(--border-radius) 0 0;
+  border-radius: var(--el-border-radius-base) var(--el-border-radius-base) 0 0;
+  transition: all 0.3s;
+  background-color: white; /* 添加这行 */
 }
 
 :deep(.el-tabs__item.is-active) {
-  background-color: var(--primary-color);
-  color: var(--surface-color);
+  color: var(--el-color-primary);
   font-weight: bold;
 }
 
 :deep(.el-tabs__item:hover) {
-  color: var(--primary-color);
+  color: var(--el-color-primary);
 }
 
 :deep(.el-tabs__item .el-icon-close) {
-  color: var(--text-secondary);
-}
-
-:deep(.el-tabs__item.is-active .el-icon-close) {
-  color: var(--surface-color);
+  color: var(--el-text-color-secondary);
 }
 
 :deep(.el-tabs__item .el-icon-close:hover) {
-  background-color: rgba(255, 255, 255, 0.2);
-  color: var(--surface-color);
+  color: var(--el-color-primary);
 }
 
 .el-button {
   flex-shrink: 0;
+  background-color: white; /* 修改这里 */
+  border: none;
+  padding: 4px;
+  color: var(--el-text-color-regular);
+  font-size: 14px;
+  line-height: 1;
+  height: 24px;
+  width: 24px;
+}
+
+.el-button:hover {
+  color: var(--el-color-primary);
+}
+
+:deep(.el-button .el-icon) {
+  font-size: 16px;
 }
 </style>

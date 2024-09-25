@@ -104,9 +104,9 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  background-color: #fff;
+  background-color: #ffffff;
   border-radius: 0; /* Changed from 8px to 0 */
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 8px rgba(73, 28, 28, 0.1);
   padding: 1rem;
   height: calc(100vh - var(--note-header-height) - var(--note-footer-height));
 }
@@ -115,7 +115,7 @@ onMounted(() => {
   flex: 1;
   overflow-y: auto;
   padding: 1rem;
-  background-color: #f5f5f5;
+  background-color: #ffffff;
   border-radius: 0; /* Changed from 8px to 0 */
 }
 

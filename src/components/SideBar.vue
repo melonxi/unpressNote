@@ -64,7 +64,7 @@ async function fetchData() {
 }
 
 .sidebar-header {
-  border-bottom: 1px solid var(--border-color);
+  background-color: rgb(255, 255, 255);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -79,7 +79,7 @@ async function fetchData() {
 }
 
 .sidebar-footer {
-  border-top: 1px solid var(--border-color);
+  background-color: rgb(255, 255, 255);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);

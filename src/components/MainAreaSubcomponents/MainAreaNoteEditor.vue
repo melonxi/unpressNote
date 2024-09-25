@@ -84,7 +84,7 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 .note-editor {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - v-bind(noteHeaderHeight) - v-bind(noteFooterHeight));
+  height: 100%;
   overflow: hidden;
 }
 
