@@ -14,13 +14,12 @@ export const useNoteStore = defineStore('notes', () => {
   const noteTreeMap = ref({})
   const isInitialized = ref(false)
   const openNotes = ref([])
-  const activeTab = ref(null)
+  const currentNoteId = ref(null)
 
   const rootNotes = computed(() => {
     return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0)
   })
 
-  // 监听 noteTreeMap 的变化
   watch(noteTreeMap, () => {
     saveNoteTreeToStorage()
   }, { deep: true })
@@ -82,9 +81,23 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const notes = Object.values(plainNoteTreeMap)
       await db.transaction('rw', db.notes, async () => {
-        await db.notes.clear()
-        await db.notes.bulkAdd(notes)
+        const existingIds = await db.notes.toCollection().primaryKeys()
+        const existingIdSet = new Set(existingIds)
+
+        for (const note of notes) {
+          if (existingIdSet.has(note.id)) {
+            await db.notes.update(note.id, note)
+          } else {
+            await db.notes.add(note)
+          }
+          existingIdSet.delete(note.id)
+        }
+
+        for (const idToDelete of existingIdSet) {
+          await db.notes.delete(idToDelete)
+        }
       })
+      console.log('Notes synced to database successfully')
     } catch (error) {
       console.error('Failed to sync notes to database:', error)
       ElMessage.error('Failed to sync notes to database')
@@ -120,14 +133,93 @@ export const useNoteStore = defineStore('notes', () => {
   async function updateNote(updatedNote) {
     try {
       console.log(`开始更新笔记，ID: ${updatedNote.id}`);
-      noteTreeMap.value[updatedNote.id] = { 
-        ...updatedNote, 
-        children: noteTreeMap.value[updatedNote.id].children 
-      };
-      console.log(`笔记更新完成，ID: ${updatedNote.id}`);
+      
+      if (noteTreeMap.value[updatedNote.id]) {
+        noteTreeMap.value[updatedNote.id] = {
+          ...noteTreeMap.value[updatedNote.id],
+          ...updatedNote,
+          children: noteTreeMap.value[updatedNote.id].children
+        };
+
+        // 更新 openNotes
+        const openNoteIndex = openNotes.value.findIndex(n => n.id === updatedNote.id);
+        if (openNoteIndex !== -1) {
+          openNotes.value[openNoteIndex] = {
+            ...openNotes.value[openNoteIndex],
+            ...updatedNote
+          };
+          // 触发响应式更新
+          openNotes.value = [...openNotes.value];
+        }
+
+        if (updatedNote.parent_id !== 0) {
+          const parentNote = noteTreeMap.value[updatedNote.parent_id];
+          if (parentNote) {
+            const childIndex = parentNote.children.findIndex(child => child.id === updatedNote.id);
+            if (childIndex !== -1) {
+              parentNote.children[childIndex] = {
+                ...parentNote.children[childIndex],
+                ...updatedNote
+              };
+            }
+          }
+        }
+
+        console.log(`笔记更新完成，ID: ${updatedNote.id}`);
+      } else {
+        console.log(`未找到要更新的笔记，ID: ${updatedNote.id}`);
+      }
+
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToStorage();
     } catch (error) {
       console.error('更新笔记失败:', error);
       ElMessage.error('更新笔记失败');
+    }
+  }
+
+  async function updateNoteInEditor(noteId, field, updatedData) {
+    try {
+      console.log(`开始更新笔记${field}，ID: ${noteId}`);
+      const note = noteTreeMap.value[noteId];
+      if (note) {
+        const updatedNote = {
+          ...note,
+          [field]: updatedData,
+          updated_at: new Date().toISOString()
+        };
+
+        // 更新 noteTreeMap
+        noteTreeMap.value[noteId] = updatedNote;
+
+        // 更新 openNotes
+        const openNoteIndex = openNotes.value.findIndex(n => n.id === noteId);
+        if (openNoteIndex !== -1) {
+          openNotes.value[openNoteIndex] = updatedNote;
+          // 触发响应式更新
+          openNotes.value = [...openNotes.value];
+        }
+
+        // 如果是更新标题，还需要更新父笔记的 children
+        if (field === 'title' && updatedNote.parent_id !== 0) {
+          const parentNote = noteTreeMap.value[updatedNote.parent_id];
+          if (parentNote) {
+            const childIndex = parentNote.children.findIndex(child => child.id === noteId);
+            if (childIndex !== -1) {
+              parentNote.children[childIndex] = updatedNote;
+            }
+          }
+        }
+
+        noteTreeMap.value = { ...noteTreeMap.value };
+        saveNoteTreeToStorage();
+        console.log(`笔记${field}更新完成，ID: ${noteId}`);
+      } else {
+        console.log(`未找到要更新的笔记，ID: ${noteId}`);
+      }
+    } catch (error) {
+      console.error(`更新笔记${field}失败:`, error);
+      ElMessage.error(`更新笔记${field}失败`);
     }
   }
 
@@ -151,7 +243,6 @@ export const useNoteStore = defineStore('notes', () => {
       console.log(`强制更新 noteTreeMap 以触发 UI 更新`);
       noteTreeMap.value = { ...noteTreeMap.value };
       
-      // 添加一个小延迟，确保状态更新后再触发 UI 更新
       await new Promise(resolve => setTimeout(resolve, 0));
       
       console.log(`调用 saveNoteTreeToStorage 以确保与本地存储同步`);
@@ -181,6 +272,8 @@ export const useNoteStore = defineStore('notes', () => {
 
     console.log(`从 noteTreeMap 中删除笔记，ID: ${noteId}`);
     delete noteTreeMap.value[noteId];
+
+    closeNote(noteId);
 
     if (noteToDelete.parent_id !== 0) {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
@@ -233,40 +326,30 @@ export const useNoteStore = defineStore('notes', () => {
 
   function openNote(note) {
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
-      openNotes.value.push(note)
-      setActiveTab(note.id.toString())
+      openNotes.value.push({ ...note })
+      setCurrentNote(note.id.toString())
     }
   }
 
   function closeNote(noteId) {
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
-    if (activeTab.value === noteId.toString()) {
+    if (currentNoteId.value === noteId.toString()) {
       const nextNote = openNotes.value[0]
-      setActiveTab(nextNote ? nextNote.id.toString() : null)
+      setCurrentNote(nextNote ? nextNote.id.toString() : null)
     }
   }
 
-  function setActiveTab(tabId) {
-    activeTab.value = tabId
-    // 如果没有打开的笔记，确保 activeTab 为 null
-    if (openNotes.value.length === 0) {
-      activeTab.value = null
-    }
+  function setCurrentNote(id) {
+    currentNoteId.value = id ? id.toString() : null
   }
 
   async function clearAllNotes() {
     try {
-      // 清空数据库
       await db.notes.clear()
-
-      // 清空内存中的数据
       noteTreeMap.value = {}
       openNotes.value = []
-      activeTab.value = null
-
-      // 清空本地存储
+      currentNoteId.value = null
       localStorage.removeItem(NOTE_TREE_KEY)
-
       ElMessage.success('所有笔记已清空')
     } catch (error) {
       console.error('Failed to clear all notes:', error)
@@ -281,12 +364,13 @@ export const useNoteStore = defineStore('notes', () => {
     initializeNoteTree,
     addNote,
     updateNote,
+    updateNoteInEditor,
     deleteNote,
     openNotes,
-    activeTab,
+    currentNoteId,
     openNote,
     closeNote,
-    setActiveTab,
+    setCurrentNote,
     clearAllNotes,
   }
 })

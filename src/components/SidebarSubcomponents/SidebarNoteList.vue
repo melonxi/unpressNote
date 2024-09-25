@@ -20,6 +20,7 @@
         :props="defaultProps"
         :filter-node-method="filterNode"
         :expand-on-click-node="false"
+        :current-node-key="noteStore.currentNoteId"
         @node-click="handleNodeClick"
         @node-drag-start="handleDragStart"
         @node-drag-end="handleDragEnd"
@@ -35,15 +36,15 @@
                 </span>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click="handleAction(addChildNote, data)">
+                    <el-dropdown-item @click="handleAddChildNote(data)">
                       <el-icon><Plus /></el-icon>
                       添加子笔记
                     </el-dropdown-item>
-                    <el-dropdown-item @click="handleAction(deleteCurrentNote, data)">
+                    <el-dropdown-item @click="handleDeleteNote(data)">
                       <el-icon><Delete /></el-icon>
                       删除笔记
                     </el-dropdown-item>
-                    <el-dropdown-item @click="handleAction(deleteCurrentNoteAndChildren, data)">
+                    <el-dropdown-item @click="handleDeleteNoteAndChildren(data)">
                       <el-icon><DeleteFilled /></el-icon>
                       删除笔记及子笔记
                     </el-dropdown-item>
@@ -67,7 +68,8 @@ import {
   ElDropdown,
   ElDropdownMenu,
   ElDropdownItem,
-  ElMessage
+  ElMessage,
+  ElMessageBox
 } from 'element-plus'
 import {
   Plus,
@@ -76,13 +78,13 @@ import {
   Search,
   MoreFilled
 } from '@element-plus/icons-vue'
+import { useRouter } from 'vue-router'
 
 const noteStore = useNoteStore()
 const treeRef = ref(null)
 const filterText = ref('')
-const selectedNode = ref(null)
-const selectedData = ref(null)
 const scrollbarRef = ref(null)
+const router = useRouter()
 
 const defaultProps = {
   children: 'children',
@@ -90,7 +92,18 @@ const defaultProps = {
 }
 
 const treeData = computed(() => {
-  return Object.values(noteStore.noteTreeMap).filter(note => note.parent_id === 0)
+  const allNotes = Object.values(noteStore.noteTreeMap);
+  const rootNotes = allNotes.filter(note => note.parent_id === 0);
+
+  function addChildrenRecursively(note) {
+    const children = allNotes.filter(n => n.parent_id === note.id);
+    if (children.length > 0) {
+      note.children = children.map(addChildrenRecursively);
+    }
+    return note;
+  }
+
+  return rootNotes.map(addChildrenRecursively);
 })
 
 watch(filterText, (val) => {
@@ -104,30 +117,91 @@ const filterNode = (value, data) => {
 
 const handleNodeClick = (data, node) => {
   noteStore.openNote(data)
-  selectedNode.value = node
-  selectedData.value = data
+  noteStore.setCurrentNote(data.id)
+  router.push(`/note/${data.id}`)
 }
 
-const handleAction = async (action, data) => {
+const addChildNote = async (parentNote) => {
   try {
-    await action(data)
-    ElMessage.success('操作成功')
+    const newNote = {
+      title: 'New Child Note',
+      content: '',
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    const createdNote = await noteStore.addNote(newNote, parentNote.id)
+    ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
+    noteStore.openNote(createdNote)
+    return createdNote
   } catch (error) {
-    console.error(`Failed to ${action.name}:`, error)
+    console.error('Failed to add child note:', error)
+    ElMessage.error('添加子笔记失败')
+  }
+}
+
+const handleAddChildNote = async (parentNote) => {
+  await addChildNote(parentNote)
+}
+
+const deleteNote = async (note) => {
+  try {
+    await noteStore.deleteNote(note.id, false) // 修改这里，添加 false 参数
+    ElMessage.success(`笔记已删除: ${note.title}`)
+  } catch (error) {
+    console.error('Failed to delete note:', error)
+    ElMessage.error('删除笔记失败')
+  }
+}
+
+const deleteNoteAndChildren = async (note) => {
+  try {
+    await noteStore.deleteNote(note.id, true) // 这里保持不变，传递 true 参数
+    ElMessage.success(`笔记及其子笔记已删除: ${note.title}`)
+  } catch (error) {
+    console.error('Failed to delete note and children:', error)
+    ElMessage.error('删除笔记及子笔记失败')
+  }
+}
+
+const handleAction = async (action, note) => {
+  try {
+    await action(note)
+  } catch (error) {
+    console.error('Action failed:', error)
     ElMessage.error('操作失败')
   }
 }
 
-const addChildNote = async (data) => {
-  await noteStore.addNote({ title: 'New Note', content: '' }, data.id)
+const handleDeleteNote = async (note) => {
+  ElMessageBox.confirm(
+    '确定要删除这个笔记吗？',
+    '警告',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  ).then(async () => {
+    await handleAction(deleteNote, note)
+  }).catch(() => {
+    ElMessage.info('已取消删除操作')
+  })
 }
 
-const deleteCurrentNote = async (data) => {
-  await noteStore.deleteNote(data.id, false)
-}
-
-const deleteCurrentNoteAndChildren = async (data) => {
-  await noteStore.deleteNote(data.id, true)
+const handleDeleteNoteAndChildren = async (note) => {
+  ElMessageBox.confirm(
+    '确定要删除这个笔记及其所有子笔记吗？此操作不可逆。',
+    '警告',
+    {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    }
+  ).then(async () => {
+    await handleAction(deleteNoteAndChildren, note)
+  }).catch(() => {
+    ElMessage.info('已取消删除操作')
+  })
 }
 
 const handleDragStart = (node, ev) => {
@@ -155,7 +229,7 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 .sidebar-note-list {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - v-bind(noteHeaderHeight) - v-bind(noteFooterHeight));
+  height: 100%;
 }
 
 .search-container {
@@ -230,35 +304,5 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 :deep(.el-button--text:hover) {
   color: var(--primary-color);
   border-color: var(--primary-color);
-}
-
-:deep(.custom-message-box) {
-  width: 400px;
-}
-
-:deep(.custom-message-box .el-message-box__header) {
-  padding-bottom: 10px;
-}
-
-:deep(.custom-message-box .el-message-box__content) {
-  padding: 20px;
-}
-
-:deep(.custom-message-box .el-message-box__btns) {
-  padding-top: 10px;
-}
-
-:deep(.custom-message-box.danger .el-message-box__status) {
-  color: var(--el-color-danger);
-}
-
-:deep(.custom-message-box.danger .el-button--primary) {
-  background-color: var(--el-color-danger);
-  border-color: var(--el-color-danger);
-}
-
-:deep(.custom-message-box.danger .el-button--primary:hover) {
-  background-color: var(--el-color-danger-light-3);
-  border-color: var(--el-color-danger-light-3);
 }
 </style>

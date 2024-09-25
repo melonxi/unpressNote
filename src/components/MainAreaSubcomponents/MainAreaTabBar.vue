@@ -24,14 +24,13 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, inject } from 'vue'
+import { computed, inject } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { Plus } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
-const activeTab = ref(null)
 const noteHeaderHeight = inject('noteHeaderHeight')
 
 const openNotes = computed(() => noteStore.openNotes || [])
@@ -42,27 +41,10 @@ const getTabLabel = (note) => {
   return parentNote ? `${parentNote.title} > ${note.title}` : note.title
 }
 
-watch(() => noteStore.activeTab, (newActiveTab) => {
-  activeTab.value = newActiveTab
-  if (newActiveTab) {
-    router.push(`/note/${newActiveTab}`)
-  } else {
-    router.push('/')
-  }
-}, { immediate: true })
-
-watch(openNotes, (newOpenNotes) => {
-  if (newOpenNotes.length > 0 && !activeTab.value) {
-    const firstNote = newOpenNotes[0]
-    if (firstNote && firstNote.id) {
-      activeTab.value = firstNote.id.toString()
-      router.push(`/note/${activeTab.value}`)
-    }
-  } else if (newOpenNotes.length === 0) {
-    activeTab.value = null
-    router.push('/')
-  }
-}, { immediate: true, deep: true })
+const activeTab = computed({
+  get: () => noteStore.currentNoteId,
+  set: (value) => noteStore.setCurrentNote(value)
+})
 
 const removeTab = async (targetName) => {
   const targetIndex = openNotes.value.findIndex(note => note.id === parseInt(targetName));
@@ -79,10 +61,10 @@ const removeTab = async (targetName) => {
         nextTab = newOpenNotes[targetIndex - 1];
       }
       if (nextTab) {
-        noteStore.setActiveTab(nextTab.id.toString());
+        noteStore.setCurrentNote(nextTab.id.toString());
         router.push(`/note/${nextTab.id}`);
       } else {
-        noteStore.setActiveTab(null);
+        noteStore.setCurrentNote(null);
         router.push('/');
       }
     }
@@ -90,13 +72,10 @@ const removeTab = async (targetName) => {
 }
 
 const switchTab = async (tab) => {
-  if (activeTab.value !== tab.props.name) {
-    const currentNote = openNotes.value.find(note => note.id === parseInt(activeTab.value))
-    if (currentNote) {
-      await noteStore.updateNote(currentNote)
-    }
-    noteStore.setActiveTab(tab.props.name)
-    router.push(`/note/${tab.props.name}`)
+  const tabId = tab.props.name
+  if (noteStore.currentNoteId !== tabId) {
+    noteStore.setCurrentNote(tabId)
+    router.push(`/note/${tabId}`)
   }
 }
 
@@ -111,7 +90,7 @@ const createNewNote = async () => {
     }
     const addedNote = await noteStore.addNote(newNote)
     noteStore.openNote(addedNote)
-    noteStore.setActiveTab(addedNote.id.toString())
+    noteStore.setCurrentNote(addedNote.id.toString())
     router.push(`/note/${addedNote.id}`)
   } catch (error) {
     console.error('Error creating new note:', error)

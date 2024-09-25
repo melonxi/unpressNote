@@ -1,16 +1,16 @@
 <template>
-  <div class="note-editor" v-if="currentNote">
+  <div class="note-editor" v-if="currentNote && noteStore.openNotes.length > 0">
     <input
       v-model="noteTitle"
       class="note-title"
       placeholder="Enter note title"
-      @input="updateNoteTitle"
+      @input="saveNote('title')"
     />
     <textarea
       v-model="noteContent"
       class="note-content"
       placeholder="Start writing your note..."
-      @input="saveNote"
+      @input="saveNote('content')"
     ></textarea>
   </div>
   <div v-else class="welcome-page">
@@ -20,67 +20,64 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, inject } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useNoteStore } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
-
-const currentNote = ref(null);
-const noteTitle = ref('');
-const noteContent = ref('');
+import { debounce } from 'lodash'; // 确保已安装 lodash
 
 const noteStore = useNoteStore();
 const route = useRoute();
 const router = useRouter();
 
-const noteHeaderHeight = inject('noteHeaderHeight');
-const noteFooterHeight = inject('noteFooterHeight');
-
-const updateNoteTitle = () => {
-  if (currentNote.value) {
-    currentNote.value.title = noteTitle.value;
-    noteStore.updateNote(currentNote.value);
+const currentNote = computed(() => {
+  if (noteStore.openNotes.length === 0) {
+    return null;
   }
-};
+  return noteStore.openNotes.find(note => note.id === parseInt(noteStore.currentNoteId));
+});
 
-const saveNote = () => {
+const noteTitle = ref('');
+const noteContent = ref('');
+
+const saveNote = debounce((field) => {
   if (currentNote.value) {
-    currentNote.value.content = noteContent.value;
-    currentNote.value.updated_at = new Date().toISOString();
-    noteStore.updateNote(currentNote.value);
+    const updatedData = field === 'title' ? noteTitle.value : noteContent.value;
+    noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData);
   }
-};
+}, 300);
 
-const loadNote = async (noteId) => {
-  if (noteId) {
-    currentNote.value = noteStore.noteTreeMap[parseInt(noteId)];
-    if (currentNote.value) {
-      noteTitle.value = currentNote.value.title;
-      noteContent.value = currentNote.value.content;
-    } else {
-      router.push('/');
-    }
+const loadNote = (note) => {
+  if (note) {
+    noteTitle.value = note.title;
+    noteContent.value = note.content;
   } else {
-    currentNote.value = null;
     noteTitle.value = '';
     noteContent.value = '';
   }
 };
 
-watch(
-  () => route.params.id,
-  async (newId) => {
-    await loadNote(newId);
-  },
-  { immediate: true }
-);
+watch(currentNote, (newNote) => {
+  loadNote(newNote);
+}, { immediate: true });
 
-onMounted(async () => {
-  if (route.params.id) {
-    await loadNote(route.params.id);
+watch(() => route.params.id, (newId) => {
+  if (newId) {
+    noteStore.setCurrentNote(newId);
   } else {
-    currentNote.value = null;
+    noteStore.setCurrentNote(null);
   }
 });
+
+watch(() => noteStore.openNotes, (newOpenNotes) => {
+  if (newOpenNotes.length === 0) {
+    noteStore.setCurrentNote(null);
+    router.push('/');
+  } else if (!currentNote.value && newOpenNotes.length > 0) {
+    noteStore.setCurrentNote(newOpenNotes[0].id.toString());
+    router.push(`/note/${newOpenNotes[0].id}`);
+  }
+}, { deep: true });
+
 </script>
 
 <style scoped>
