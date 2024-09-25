@@ -1,77 +1,125 @@
 <template>
   <div class="chat-content">
-    <div class="messages" ref="messagesContainer">
-      <div v-for="(message, index) in messages" :key="index" :class="['message', message.role]">
+    <div v-if="currentChat" class="messages" ref="messagesContainer">
+      <div v-for="message in currentChat.messages" :key="message.id" :class="['message', message.role]">
         <div class="message-content">{{ message.content }}</div>
       </div>
+    </div>
+    <div v-else class="no-chat-selected">
+      <p>No chat selected or create a new one.</p>
     </div>
     <div class="input-area">
       <el-input
         v-model="userInput"
         placeholder="输入您的问题"
-        @keyup.enter="sendMessage"
-      ></el-input>
-      <el-button type="primary" @click="sendMessage" :loading="isLoading">发送</el-button>
+        @keyup.enter="handleSendOrCreate"
+      >
+        <template #append>
+          <el-button type="primary" @click="handleSendOrCreate" :loading="isLoading">
+            {{ currentChat ? '发送' : '新建并发送' }}
+          </el-button>
+          <el-button type="success" @click="createNewChat" :icon="Plus">新建聊天</el-button>
+          <el-button type="info" @click="summarizeChat" :loading="isSummarizing" :disabled="!currentChat || currentChat.messages.length === 0">
+            总结聊天
+          </el-button>
+        </template>
+      </el-input>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, nextTick, inject, watch } from 'vue'
-import { useSettingsStore } from '@/store'
-import axios from 'axios'
+import { ref, onMounted, onBeforeUnmount, nextTick, inject, watch, computed } from 'vue'
+import { useAIStore } from '@/store/aiChatStore'
+import { useSettingsStore } from '@/store/settingsStore'
+import { ElMessage } from 'element-plus'
+import { Plus } from '@element-plus/icons-vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
+const chatHistoryVisible = inject('chatHistoryVisible')
 
+const aiStore = useAIStore()
 const settingsStore = useSettingsStore()
 
-const messages = ref([{ role: 'assistant', content: '您好！我是您的AI助手。有什么我可以帮您的吗？' }])
+const currentChat = computed(() => aiStore.currentChat)
 const userInput = ref('')
 const isLoading = ref(false)
 const messagesContainer = ref(null)
+const isSummarizing = ref(false)
 
-const useAISettings = () => {
-  const { aiApiKey, aiBaseURL } = settingsStore.settings
-  return { apiKey: aiApiKey, baseURL: aiBaseURL }
+const SUMMARY_THRESHOLD = 10 // 设置自动总结的消息阈值
+
+const handleSendOrCreate = async () => {
+  if (!userInput.value.trim()) return
+
+  if (!currentChat.value) {
+    await createNewChat()
+  }
+  
+  await sendMessage()
+}
+
+const createNewChat = async () => {
+  if (currentChat.value && currentChat.value.messages.length > 0) {
+    await summarizeChat()
+  }
+  await aiStore.createNewChat()
+  ElMessage.success('新的聊天已创建')
 }
 
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
 
-  const { apiKey, baseURL } = useAISettings()
-
-  if (!apiKey) {
-    messages.value.push({ role: 'assistant', content: '请先在设置中配置 API 密钥。' })
-    return
-  }
-
-  const userMessage = userInput.value
-  messages.value.push({ role: 'user', content: userMessage })
-  userInput.value = ''
   isLoading.value = true
-
   try {
-    const response = await axios.post(`${baseURL}/v1/chat/completions`, {
-      messages: messages.value.map(m => ({ role: m.role, content: m.content })),
-      model: 'deepseek-chat',
-      stream: false
-    }, {
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      }
-    })
-
-    const assistantMessage = response.data.choices[0].message.content
-    messages.value.push({ role: 'assistant', content: assistantMessage })
+    await aiStore.sendMessage(userInput.value)
+    userInput.value = ''
   } catch (error) {
-    console.error('Error calling DeepSeek API:', error)
-    messages.value.push({ role: 'assistant', content: '抱歉，发生了一个错误。请检查您的 AI 设置并稍后再试。' })
+    if (error.response && error.response.status === 401) {
+      ElMessage.error('API 密钥无效或未正确设置。请检查您的 AI 设置并确保输入了正确的 API 密钥。')
+    } else if (error.message === 'API 密钥缺失。请在 AI 设置中设置它。') {
+      ElMessage.error('API 密钥缺失。请在 AI 设置中设置 API 密钥。')
+    } else {
+      ElMessage.error('抱歉，发生了一个错误。请检查您的 AI 设置并稍后再试。')
+    }
   } finally {
     isLoading.value = false
     await nextTick()
     scrollToBottom()
+  }
+}
+
+// 监听消息数量变化
+watch(() => currentChat.value?.messages.length, (newLength, oldLength) => {
+  if (newLength && newLength % SUMMARY_THRESHOLD === 0 && newLength > oldLength) {
+    summarizeChat()
+  }
+})
+
+// 在组件卸载前总结所有未总结的聊天
+onBeforeUnmount(() => {
+  aiStore.summarizeAllChats()
+})
+
+const summarizeChat = async () => {
+  if (!currentChat.value || currentChat.value.messages.length === 0) return
+
+  // 检查是否有新消息需要总结
+  if (currentChat.value.messages.length <= currentChat.value.lastSummarizedMessageCount) {
+    ElMessage.info('没有新消息需要总结')
+    return
+  }
+
+  isSummarizing.value = true
+  try {
+    await aiStore.summarizeAndUpdateChat(currentChat.value.id)
+    ElMessage.success('聊天已总结并更新标题')
+  } catch (error) {
+    console.error('总结聊天失败:', error)
+    ElMessage.error('总结聊天失败')
+  } finally {
+    isSummarizing.value = false
   }
 }
 
@@ -87,80 +135,81 @@ const updateChatContentHeight = () => {
     const headerHeight = noteHeaderHeight.value || 0
     const footerHeight = noteFooterHeight.value || 0
     chatContent.style.height = `calc(100vh - ${headerHeight}px - ${footerHeight}px)`
+    // 移除这里的宽度设置
+    // chatContent.style.width = chatHistoryVisible.value ? '66.67%' : '100%'
   }
 }
 
-watch([noteHeaderHeight, noteFooterHeight], updateChatContentHeight)
+watch([noteHeaderHeight, noteFooterHeight, chatHistoryVisible], updateChatContentHeight)
 
 onMounted(() => {
-  settingsStore.fetchSettings()
   updateChatContentHeight()
+  aiStore.initializeChats()
 })
 </script>
 
 <style scoped>
 .chat-content {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  background-color: #ffffff;
-  border-radius: 0; /* Changed from 8px to 0 */
-  box-shadow: 0 2px 8px rgba(73, 28, 28, 0.1);
-  padding: 1rem;
-  height: calc(100vh - var(--note-header-height) - var(--note-footer-height));
+  height: 100%;
+  width: 100%; /* 设置宽度为100% */
 }
 
 .messages {
-  flex: 1;
+  flex-grow: 1;
   overflow-y: auto;
-  padding: 1rem;
-  background-color: #ffffff;
-  border-radius: 0; /* Changed from 8px to 0 */
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
 }
 
 .message {
-  margin-bottom: 1rem;
-  display: flex;
+  max-width: 80%;
+  margin-bottom: 15px;
+  padding: 10px;
+  border-radius: 8px;
 }
 
 .message.user {
-  justify-content: flex-end;
+  align-self: flex-end;
+  background-color: var(--el-color-primary-light-9);
 }
 
 .message.assistant {
-  justify-content: flex-start;
-}
-
-.message.user .message-content {
-  background-color: #d1e7dd;
-  align-self: flex-end;
-  /* border-radius: 15px 15px 0 15px; */
-  border-radius: 0; /* Set to square corners */
-}
-
-.message.assistant .message-content {
-  background-color: #f8d7da;
   align-self: flex-start;
-  /* border-radius: 15px 15px 15px 0; */
-  border-radius: 0; /* Set to square corners */
+  background-color: var(--el-color-info-light-9);
 }
 
 .message-content {
-  padding: 0.5rem 1rem;
-  max-width: 70%;
   word-wrap: break-word;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
 }
 
 .input-area {
-  display: flex;
-  align-items: center;
-  padding: 1rem 0;
+  padding: 20px;
+  background-color: var(--el-bg-color);
+  border-top: 1px solid var(--el-border-color-light);
 }
 
-.el-input {
-  flex: 1;
-  margin-right: 1rem;
+:deep(.el-input-group__append) {
+  padding: 0;
+}
+
+:deep(.el-input-group__append .el-button) {
+  border-radius: 0;
+  margin: 0;
+  margin-left: -1px;  /* 移除按钮之间的间隙 */
+}
+
+.no-chat-selected {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  color: var(--el-text-color-secondary);
+}
+
+:deep(.el-button--success) {
+  margin-left: -1px;  /* 移除按钮之间的间隙 */
 }
 </style>

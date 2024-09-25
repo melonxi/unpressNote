@@ -8,9 +8,7 @@
       <div class="settings-container">
         <div class="settings-sidebar">
           <el-tabs v-model="activeTab" tab-position="left">
-            <el-tab-pane label="笔记设置" name="note">
-              <NoteSettings />
-            </el-tab-pane>
+            <!-- 移除了 NoteSettings 相关的 tab -->
             <el-tab-pane label="AI 设置" name="ai">
               <AISettings />
             </el-tab-pane>
@@ -24,12 +22,12 @@
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
-import NoteSettings from '../components/SettingsComponents/NoteSettings.vue'
-import AISettings from '../components/SettingsComponents/AISettings.vue'
+// 移除了 NoteSettings 的导入
+import AISettings from '@/components/SettingsComponents/AISettings.vue'
 
 const router = useRouter()
 const route = useRoute()
-const activeTab = ref('note')
+const activeTab = ref('ai') // 默认选中 AI 设置标签
 
 onMounted(() => {
   if (route.query.tab) {

@@ -5,7 +5,14 @@
         <AiZoneToolBar />
       </el-header>
       <el-main class="ai-bar-main">
-        <AiZoneContent />
+        <el-row :gutter="0" style="height: 100%; width: 100%;">
+          <el-col :span="chatHistoryVisible ? 8 : 0" style="height: 100%; transition: all 0.3s;">
+            <AiChatHistoryList />
+          </el-col>
+          <el-col :span="chatHistoryVisible ? 16 : 24" style="height: 100%; transition: all 0.3s;">
+            <AiZoneContent />
+          </el-col>
+        </el-row>
       </el-main>
       <el-footer :height="noteFooterHeight" class="ai-bar-footer">
         <AiZoneStatusBar />
@@ -15,15 +22,25 @@
 </template>
 
 <script setup>
-import { ref, inject } from 'vue'
+import { inject, provide, ref } from 'vue'
 import AiZoneToolBar from './AiZoneSubcomponents/AiZoneToolBar.vue'
 import AiZoneContent from './AiZoneSubcomponents/AiZoneContent.vue'
 import AiZoneStatusBar from './AiZoneSubcomponents/AiZoneStatusBar.vue'
+import AiChatHistoryList from './AiZoneSubcomponents/AiChatHistoryList.vue'
 
 const showAIBar = inject('showAIBar')
 const aiBarWidth = inject('aiBarWidth')
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
+
+const chatHistoryVisible = ref(true)
+
+const toggleChatHistory = () => {
+  chatHistoryVisible.value = !chatHistoryVisible.value
+}
+
+provide('chatHistoryVisible', chatHistoryVisible)
+provide('toggleChatHistory', toggleChatHistory)
 </script>
 
 <style scoped>
@@ -34,11 +51,11 @@ const noteFooterHeight = inject('noteFooterHeight')
   display: flex;
   flex-direction: column;
   transition: width 0.3s;
-  height: 100%; /* 确保高度占满父容器 */
+  height: 100%;
 }
 
 .ai-bar-container {
-  height: 100%; /* 确保高度占满 el-aside */
+  height: 100%;
   display: flex;
   flex-direction: column;
 }

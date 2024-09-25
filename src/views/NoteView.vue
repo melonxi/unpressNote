@@ -9,7 +9,7 @@
     <!-- 主要内容区域 -->
     <MainArea />
     <!-- AI 边栏调整器 -->
-    <div class="ai-resizer"></div>
+    <div class="ai-resizer" @mousedown="startResizing"></div>
     <!-- AI 边栏 -->
     <transition name="slide-fade">
       <AIBar />
@@ -38,6 +38,25 @@ provide('sidebarWidth', sidebarWidth)
 provide('aiBarWidth', aiBarWidth)
 provide('showSidebar', showSidebar)
 provide('showAIBar', showAIBar)
+
+// Add resizing functionality
+const startResizing = (event) => {
+  const startX = event.clientX
+  const startWidth = aiBarWidth.value
+
+  const resize = (mouseMoveEvent) => {
+    const deltaX = mouseMoveEvent.clientX - startX
+    aiBarWidth.value = Math.max(200, Math.min(500, startWidth - deltaX))
+  }
+
+  const stopResizing = () => {
+    window.removeEventListener('mousemove', resize)
+    window.removeEventListener('mouseup', stopResizing)
+  }
+
+  window.addEventListener('mousemove', resize)
+  window.addEventListener('mouseup', stopResizing)
+}
 </script>
 
 <style scoped>
@@ -79,5 +98,19 @@ provide('showAIBar', showAIBar)
 .slide-fade-enter, .slide-fade-leave-to {
   opacity: 0;
   transform: translateX(100%);
+}
+
+.ai-resizer {
+  width: 5px; /* Increase width for easier grabbing */
+  background-color: transparent;
+  cursor: col-resize;
+  transition: all 0.3s ease;
+  position: relative;
+  z-index: 10;
+}
+
+.ai-resizer:hover {
+  background-color: var(--primary-color);
+  opacity: 0.5;
 }
 </style>

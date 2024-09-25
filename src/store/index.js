@@ -1,5 +1,5 @@
 export { useNoteStore } from './noteStore'
+export { useAIStore } from './aiChatStore'
 export { useTagStore } from './tagStore'
 export { useSettingsStore } from './settingsStore'
-export { useAIStore } from './aiStore'
 export { useSyncStore } from './syncStore'

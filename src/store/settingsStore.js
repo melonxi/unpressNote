@@ -1,69 +1,60 @@
 import { defineStore } from 'pinia'
-import Dexie from 'dexie'
 import { ref } from 'vue'
+import CryptoJS from 'crypto-js'
 
-// Define settings database
-const settingsDB = new Dexie('SettingsDB')
-settingsDB.version(1).stores({
-  settings: 'key'
-})
+const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
 export const useSettingsStore = defineStore('settings', () => {
-  const generalSettings = ref({})
-  const noteSettings = ref({})
-  const aiSettings = ref({})
+  const aiSettings = ref({
+    apiKey: '',
+    baseURL: 'https://api.deepseek.com',
+    model: 'deepseek-chat',
+    maxTokens: 2048,
+    temperature: 1,
+    topP: 1,
+    frequencyPenalty: 0,
+    presencePenalty: 0,
+  })
 
-  async function fetchSettings() {
-    try {
-      const allSettings = await settingsDB.settings.toArray()
-      allSettings.forEach(setting => {
-        const [category, key] = setting.key.split('.')
-        switch (category) {
-          case 'general':
-            generalSettings.value[key] = setting.value
-            break
-          case 'note':
-            noteSettings.value[key] = setting.value
-            break
-          case 'ai':
-            aiSettings.value[key] = setting.value
-            break
-        }
-      })
-      console.log('Retrieved settings:', { generalSettings: generalSettings.value, noteSettings: noteSettings.value, aiSettings: aiSettings.value })
-    } catch (error) {
-      console.error('Failed to fetch settings:', error)
-      throw error
-    }
+  function encryptApiKey(apiKey) {
+    return CryptoJS.AES.encrypt(apiKey, ENCRYPTION_KEY).toString()
   }
 
-  async function updateSetting(category, key, value) {
-    try {
-      const fullKey = `${category}.${key}`
-      await settingsDB.settings.put({ key: fullKey, value })
-      switch (category) {
-        case 'general':
-          generalSettings.value[key] = value
-          break
-        case 'note':
-          noteSettings.value[key] = value
-          break
-        case 'ai':
-          aiSettings.value[key] = value
-          break
+  function decryptApiKey(encryptedApiKey) {
+    const bytes = CryptoJS.AES.decrypt(encryptedApiKey, ENCRYPTION_KEY)
+    return bytes.toString(CryptoJS.enc.Utf8)
+  }
+
+  function loadSettings() {
+    const storedSettings = localStorage.getItem('aiSettings')
+    if (storedSettings) {
+      const parsedSettings = JSON.parse(storedSettings)
+      if (parsedSettings.apiKey) {
+        parsedSettings.apiKey = decryptApiKey(parsedSettings.apiKey)
       }
-      console.log('Updated setting:', fullKey, value)
-    } catch (error) {
-      console.error('Failed to update setting:', error)
-      throw error
+      aiSettings.value = { ...aiSettings.value, ...parsedSettings }
     }
   }
+
+  function saveSettings() {
+    const settingsToSave = { ...aiSettings.value }
+    if (settingsToSave.apiKey) {
+      settingsToSave.apiKey = encryptApiKey(settingsToSave.apiKey)
+    }
+    localStorage.setItem('aiSettings', JSON.stringify(settingsToSave))
+  }
+
+  function updateAISetting(key, value) {
+    aiSettings.value[key] = value
+  }
+
+  // 初始加载设置
+  loadSettings()
 
   return {
-    generalSettings,
-    noteSettings,
     aiSettings,
-    fetchSettings,
-    updateSetting
+    loadSettings,
+    saveSettings,
+    updateAISetting
   }
 })
