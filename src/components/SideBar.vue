@@ -53,7 +53,7 @@ async function fetchData() {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  transition: width 0.3s;
+  transition: transform 0.3s, opacity 0.3s;
   height: 100%; /* 确保高度占满父容器 */
 }
 

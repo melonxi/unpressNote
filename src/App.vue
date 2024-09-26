@@ -74,4 +74,26 @@ html, body {
 ::-webkit-scrollbar-track {
   background-color: transparent;
 }
+
+/* 添加以下全局样式 */
+* {
+  box-sizing: border-box;
+}
+
+.el-aside,
+.el-main,
+.el-header,
+.el-footer {
+  transition: none !important;
+}
+
+/* 可以考虑添加以下样式来优化拖动时的性能 */
+body.resizing {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+body.resizing * {
+  pointer-events: none;
+}
 </style>

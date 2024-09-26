@@ -16,12 +16,14 @@
       >
       </el-tab-pane>
     </el-tabs>
-    <el-button @click="createNewNote" type="primary">
-      <el-icon><Plus /></el-icon>
-    </el-button>
-    <div class="sidebar-controls">
+    <div class="toolbar-buttons">
+      <el-button @click="createNewNote" type="primary" circle>
+        <el-icon><Plus /></el-icon>
+      </el-button>
       <el-button @click="toggleSidebar" :icon="showSidebar ? Fold : Expand" circle></el-button>
-      <el-button @click="toggleAIBar" :icon="showAIBar ? ChatLineSquare : ChatDotSquare" circle></el-button>
+      <el-button @click="toggleAIBar" :class="{ 'ai-active': showAIBar }" circle>
+        AI
+      </el-button>
     </div>
   </div>
 </template>
@@ -30,7 +32,7 @@
 import { computed, inject } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, ChatLineSquare, ChatDotSquare } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -154,26 +156,38 @@ const toggleAIBar = inject('toggleAIBar')
 .el-button {
   flex-shrink: 0;
   background-color: white; /* 修改这里 */
-  border: none;
-  padding: 4px;
+  border: 1px solid var(--el-border-color);
+  padding: 8px;
   color: var(--el-text-color-regular);
   font-size: 14px;
   line-height: 1;
-  height: 24px;
-  width: 24px;
+  height: 32px;
+  width: 32px;
 }
 
 .el-button:hover {
   color: var(--el-color-primary);
+  border-color: var(--el-color-primary);
 }
 
 :deep(.el-button .el-icon) {
   font-size: 16px;
 }
 
-.sidebar-controls {
+.toolbar-buttons {
   display: flex;
   gap: 8px;
-  margin-left: auto;
 }
+
+.el-button.ai-active {
+  background-color: var(--el-color-primary);
+  color: white;
+  border-color: var(--el-color-primary);
+}
+
+.el-button.ai-active:hover {
+  background-color: var(--el-color-primary-light-3);
+  border-color: var(--el-color-primary-light-3);
+}
+
 </style>

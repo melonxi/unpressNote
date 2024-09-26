@@ -50,7 +50,7 @@ provide('toggleChatHistory', toggleChatHistory)
   z-index: 2;
   display: flex;
   flex-direction: column;
-  transition: width 0.3s;
+  transition: none; /* 移除所有过渡效果 */
   height: 100%;
 }
 
@@ -87,6 +87,7 @@ provide('toggleChatHistory', toggleChatHistory)
   display: flex;
   height: 100%;
   overflow: hidden;
+  transition: all 0.3s ease; /* 添加过渡效果 */
 }
 
 .chat-history-column {

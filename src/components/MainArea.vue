@@ -30,6 +30,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   overflow: hidden;
   height: 100%;
   background-color: var(--surface-color);
+  transition: all 0.3s ease; /* 添加过渡效果 */
 }
 
 .main-header {
