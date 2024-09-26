@@ -9,21 +9,22 @@
       <p>No chat selected or create a new one.</p>
     </div>
     <div class="input-area">
-      <el-input
-        v-model="userInput"
-        placeholder="输入您的问题"
-        @keyup.enter="handleSendOrCreate"
-      >
-        <template #append>
-          <el-button type="primary" @click="handleSendOrCreate" :loading="isLoading">
-            {{ currentChat ? '发送' : '新建并发送' }}
-          </el-button>
-          <el-button type="success" @click="createNewChat" :icon="Plus">新建聊天</el-button>
-          <el-button type="info" @click="summarizeChat" :loading="isSummarizing" :disabled="!currentChat || currentChat.messages.length === 0">
-            总结聊天
-          </el-button>
-        </template>
-      </el-input>
+      <div class="input-row">
+        <el-input
+          v-model="userInput"
+          placeholder="输入您的问题"
+          @keyup.enter="handleSendOrCreate"
+        />
+        <el-button type="primary" @click="handleSendOrCreate" :loading="isLoading">
+          {{ currentChat ? '发送' : '新建并发送' }}
+        </el-button>
+      </div>
+      <div class="button-row">
+        <el-button type="success" @click="createNewChat" :icon="Plus">新建聊天</el-button>
+        <el-button type="info" @click="summarizeChat" :loading="isSummarizing" :disabled="!currentChat || currentChat.messages.length === 0">
+          总结聊天
+        </el-button>
+      </div>
     </div>
   </div>
 </template>
@@ -191,14 +192,28 @@ onMounted(() => {
   border-top: 1px solid var(--el-border-color-light);
 }
 
-:deep(.el-input-group__append) {
-  padding: 0;
+.input-row {
+  display: flex;
+  margin-bottom: 10px;
 }
 
-:deep(.el-input-group__append .el-button) {
-  border-radius: 0;
-  margin: 0;
-  margin-left: -1px;  /* 移除按钮之间的间隙 */
+.input-row .el-input {
+  flex-grow: 1;
+  margin-right: 10px;
+}
+
+.button-row {
+  display: flex;
+  justify-content: space-between;
+}
+
+.button-row .el-button {
+  flex-grow: 1;
+  margin-right: 10px;
+}
+
+.button-row .el-button:last-child {
+  margin-right: 0;
 }
 
 .no-chat-selected {
