@@ -1,5 +1,15 @@
 <template>
   <div class="ai-chat-history-list">
+    <div class="search-container">
+      <el-input
+        v-model="filterText"
+        placeholder="搜索聊天记录"
+      >
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+    </div>
     <el-scrollbar>
       <el-menu
         :default-active="aiStore.currentChatId?.toString()"
@@ -7,7 +17,7 @@
         class="chat-history-menu"
       >
         <el-menu-item
-          v-for="chat in aiStore.chats"
+          v-for="chat in filteredChats"
           :key="chat.id"
           :index="chat.id.toString()"
         >
@@ -39,11 +49,22 @@
 </template>
 
 <script setup>
+import { ref, computed } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
-import { ChatLineSquare, Delete, MoreFilled } from '@element-plus/icons-vue'
+import { ChatLineSquare, Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const aiStore = useAIStore()
+const filterText = ref('')
+
+const filteredChats = computed(() => {
+  if (!filterText.value) {
+    return aiStore.chats
+  }
+  return aiStore.chats.filter(chat => 
+    chat.title.toLowerCase().includes(filterText.value.toLowerCase())
+  )
+})
 
 const handleSelect = (id) => {
   aiStore.setCurrentChat(parseInt(id))
@@ -78,12 +99,20 @@ const truncateTitle = (title) => {
 <style scoped>
 .ai-chat-history-list {
   height: 100%;
+  display: flex;
+  flex-direction: column;
   background-color: var(--el-bg-color-page);
+}
+
+.search-container {
+  padding: var(--padding);
+  flex-shrink: 0;
 }
 
 .chat-history-menu {
   border-right: none;
   background-color: transparent;
+  flex-grow: 1;
 }
 
 .custom-menu-item {
@@ -140,5 +169,9 @@ const truncateTitle = (title) => {
 
 :deep(.el-dropdown-menu__item .el-icon) {
   margin-right: 5px;
+}
+
+:deep(.el-scrollbar__wrap) {
+  overflow-x: hidden;
 }
 </style>
