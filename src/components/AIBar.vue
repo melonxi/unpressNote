@@ -5,14 +5,14 @@
         <AiZoneToolBar />
       </el-header>
       <el-main class="ai-bar-main">
-        <el-row :gutter="0" style="height: 100%; width: 100%;">
-          <el-col :span="chatHistoryVisible ? 8 : 0" style="height: 100%; transition: all 0.3s;" class="chat-history-column">
+        <div class="ai-bar-content-wrapper">
+          <div class="chat-history-column" :style="{ width: chatHistoryVisible ? '33.33%' : '0%' }">
             <AiChatHistoryList />
-          </el-col>
-          <el-col :span="chatHistoryVisible ? 16 : 24" style="height: 100%; transition: all 0.3s;">
+          </div>
+          <div class="content-column" :style="{ width: chatHistoryVisible ? '66.67%' : '100%' }">
             <AiZoneContent />
-          </el-col>
-        </el-row>
+          </div>
+        </div>
       </el-main>
       <el-footer :height="noteFooterHeight" class="ai-bar-footer">
         <AiZoneStatusBar />
@@ -83,8 +83,26 @@ provide('toggleChatHistory', toggleChatHistory)
   padding: 0 var(--padding);
 }
 
+.ai-bar-content-wrapper {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+}
+
 .chat-history-column {
   background-color: var(--el-bg-color-page);
   box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+  transition: width 0.3s ease;
+  overflow: hidden;
+}
+
+.content-column {
+  transition: width 0.3s ease;
+  overflow: hidden;
+}
+
+.ai-bar-main {
+  padding: 0;
+  overflow: hidden;
 }
 </style>
