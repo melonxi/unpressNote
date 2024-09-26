@@ -1,9 +1,17 @@
 <template>
-  <div class="toolbar sidebar-toolbar">
-    <el-button @click="createNewNote" type="primary" :icon="Plus" circle></el-button>
-    <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
-    <el-button @click="showClearConfirmation" type="danger" :icon="Delete" circle></el-button>
-    <el-button @click="goToSettings" :icon="Setting" circle></el-button>
+  <div class="toolbar sidebar-toolbar button-group">
+    <el-tooltip content="新建笔记" placement="bottom">
+      <el-button @click="createNewNote" type="primary" :icon="Plus" circle></el-button>
+    </el-tooltip>
+    <el-tooltip content="同步笔记" placement="bottom">
+      <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
+    </el-tooltip>
+    <el-tooltip content="清空所有笔记" placement="bottom">
+      <el-button @click="showClearConfirmation" type="danger" :icon="Delete" circle></el-button>
+    </el-tooltip>
+    <el-tooltip content="设置" placement="bottom">
+      <el-button @click="goToSettings" :icon="Setting" circle></el-button>
+    </el-tooltip>
   </div>
 </template>
 
@@ -70,48 +78,9 @@ const goToSettings = () => {
 </script>
 
 <style scoped>
-.toolbar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 8px;
-  background-color: var(--el-bg-color-overlay);
-}
-
 .sidebar-toolbar {
-  flex-wrap: wrap;
+  padding: 8px;
 }
 
-.el-button {
-  margin: 2px;
-  background: transparent;
-  border: none;
-  padding: 4px;
-  color: var(--el-text-color-regular);
-  font-size: 14px;
-  line-height: 1;
-  height: 24px;
-  width: 24px;
-}
-
-.el-button:hover {
-  color: var(--el-color-primary);
-}
-
-.el-button[type="primary"] {
-  color: var(--el-color-primary);
-}
-
-.el-button[type="danger"] {
-  color: var(--el-color-danger);
-}
-
-.el-button[type="primary"]:hover,
-.el-button[type="danger"]:hover {
-  opacity: 0.8;
-}
-
-:deep(.el-button .el-icon) {
-  font-size: 16px;
-}
+/* 移除其他按钮相关的样式，使用全局样式 */
 </style>

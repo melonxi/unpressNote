@@ -16,23 +16,35 @@
       >
       </el-tab-pane>
     </el-tabs>
-    <div class="toolbar-buttons">
-      <el-button @click="createNewNote" type="primary" circle>
-        <el-icon><Plus /></el-icon>
-      </el-button>
-      <el-button @click="toggleSidebar" :icon="showSidebar ? Fold : Expand" circle></el-button>
-      <el-button @click="toggleAIBar" :class="{ 'ai-active': showAIBar }" circle>
-        AI
-      </el-button>
+    <div class="toolbar-buttons button-group">
+      <el-tooltip content="新建笔记" placement="bottom">
+        <el-button @click="createNewNote" type="primary" :icon="Plus" circle></el-button>
+      </el-tooltip>
+      <el-tooltip :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" placement="bottom">
+        <el-button 
+          @click="toggleSidebar" 
+          :icon="showSidebar ? Fold : Expand" 
+          :class="{ 'is-active': showSidebar }"
+          circle
+        ></el-button>
+      </el-tooltip>
+      <el-tooltip :content="showAIBar ? '隐藏AI助手' : '显示AI助手'" placement="bottom">
+        <el-button 
+          @click="toggleAIBar" 
+          :icon="Cpu"
+          :class="{ 'is-active': showAIBar }"
+          circle
+        ></el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, ref } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, Cpu } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -107,6 +119,26 @@ const showAIBar = inject('showAIBar')
 const toggleSidebar = inject('toggleSidebar')
 const toggleAIBar = inject('toggleAIBar')
 
+const isToggling = ref(false)
+
+const handleToggleSidebar = () => {
+  if (isToggling.value) return
+  isToggling.value = true
+  toggleSidebar()
+  setTimeout(() => {
+    isToggling.value = false
+  }, 300) // 与动画持续时间相匹配
+}
+
+const handleToggleAIBar = () => {
+  if (isToggling.value) return
+  isToggling.value = true
+  toggleAIBar()
+  setTimeout(() => {
+    isToggling.value = false
+  }, 300) // 与动画持续时间相匹配
+}
+
 </script>
 
 <style scoped>
@@ -115,79 +147,8 @@ const toggleAIBar = inject('toggleAIBar')
   align-items: center;
   height: v-bind(noteHeaderHeight);
   padding: 0 10px;
-  background-color: white; /* 修改这里 */
+  background-color: white;
 }
 
-.tab-bar {
-  flex-grow: 1;
-  margin-right: 10px;
-}
-
-:deep(.el-tabs__header) {
-  margin-bottom: 0;
-  background-color: white; /* 添加这行 */
-}
-
-:deep(.el-tabs__item) {
-  height: 32px;
-  line-height: 32px;
-  border-radius: var(--el-border-radius-base) var(--el-border-radius-base) 0 0;
-  transition: all 0.3s;
-  background-color: white; /* 添加这行 */
-}
-
-:deep(.el-tabs__item.is-active) {
-  color: var(--el-color-primary);
-  font-weight: bold;
-}
-
-:deep(.el-tabs__item:hover) {
-  color: var(--el-color-primary);
-}
-
-:deep(.el-tabs__item .el-icon-close) {
-  color: var(--el-text-color-secondary);
-}
-
-:deep(.el-tabs__item .el-icon-close:hover) {
-  color: var(--el-color-primary);
-}
-
-.el-button {
-  flex-shrink: 0;
-  background-color: white; /* 修改这里 */
-  border: 1px solid var(--el-border-color);
-  padding: 8px;
-  color: var(--el-text-color-regular);
-  font-size: 14px;
-  line-height: 1;
-  height: 32px;
-  width: 32px;
-}
-
-.el-button:hover {
-  color: var(--el-color-primary);
-  border-color: var(--el-color-primary);
-}
-
-:deep(.el-button .el-icon) {
-  font-size: 16px;
-}
-
-.toolbar-buttons {
-  display: flex;
-  gap: 8px;
-}
-
-.el-button.ai-active {
-  background-color: var(--el-color-primary);
-  color: white;
-  border-color: var(--el-color-primary);
-}
-
-.el-button.ai-active:hover {
-  background-color: var(--el-color-primary-light-3);
-  border-color: var(--el-color-primary-light-3);
-}
-
+/* 移除其他按钮相关的样式，使用全局样式 */
 </style>

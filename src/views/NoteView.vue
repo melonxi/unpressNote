@@ -1,19 +1,17 @@
 <template>
   <el-container class="note-view">
     <!-- 左侧边栏 -->
-    <transition name="slide-fade-left">
+    <transition name="slide-fade">
       <SideBar v-if="showSidebar" />
     </transition>
     <!-- 左侧边栏调整器 -->
     <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
-    <transition name="resize">
-      <MainArea />
-    </transition>
+    <MainArea />
     <!-- AI 边栏调整器 -->
-    <div v-if="showAIBar" class="resizer right-resizer" @mousedown="startResizing('aibar', $event)"></div>
+    <div v-if="showAIBar" class="resizer ai-bar-resizer" @mousedown="startResizing('aibar', $event)"></div>
     <!-- AI 边栏 -->
-    <transition name="slide-fade-right">
+    <transition name="slide-fade">
       <AIBar v-if="showAIBar" />
     </transition>
   </el-container>
@@ -46,15 +44,27 @@ provide('chatHistoryVisible', chatHistoryVisible)
 // Add toggle functions
 const toggleSidebar = () => {
   showSidebar.value = !showSidebar.value
+  if (showSidebar.value) {
+    sidebarWidth.value = 250 // 或者您想要的默认宽度
+  }
+  // 添加一个小延迟来让过渡效果更平滑
+  setTimeout(() => {
+    window.dispatchEvent(new Event('resize'))
+  }, 10)
 }
 
 const toggleAIBar = () => {
   showAIBar.value = !showAIBar.value
-  if (!showAIBar.value) {
-    chatHistoryVisible.value = false
-  } else {
+  if (showAIBar.value) {
+    aiBarWidth.value = 250 // 或者您想要的默认宽度
     chatHistoryVisible.value = true
+  } else {
+    chatHistoryVisible.value = false
   }
+  // 添加一个小延迟来让过渡效果更平滑
+  setTimeout(() => {
+    window.dispatchEvent(new Event('resize'))
+  }, 10)
 }
 
 const toggleChatHistory = () => {
@@ -170,60 +180,67 @@ const handleResize = () => {
 <style scoped>
 .note-view {
   height: 100vh;
-  background-color: var(--background-color);
+  background-color: var(--background-color-page);
   position: relative;
 }
 
 /* 调整器样式 */
 .resizer {
-  width: 5px;
-  background-color: transparent;
-  cursor: col-resize;
+  width: 5px; /* 增加宽度，使其更容易点击 */
+  background-color: transparent; /* 设置为透明 */
   transition: background-color 0.3s ease;
-  position: relative;
+  position: absolute;
+  top: 0;
+  bottom: 0;
   z-index: 10;
+  cursor: col-resize;
 }
 
-.resizer:hover, .resizer:active {
-  background-color: var(--primary-color);
+.resizer:hover,
+.resizer:active {
+  background-color: var(--primary-color); /* 悬停和激活时改变颜色 */
+}
+
+/* 移除之前的 ::after 伪元素 */
+.resizer::after {
+  content: none;
 }
 
 .left-resizer {
-  cursor: e-resize;
+  left: 0; /* 调整位置 */
 }
 
-.right-resizer {
-  cursor: w-resize;
+.ai-bar-resizer {
+  right: 0; /* 调整位置 */
+}
+
+/* 确保其他组件在调整器之上 */
+.el-container > * {
+  position: relative;
+  z-index: 2;
 }
 
 /* 过渡效果 */
-.slide-fade-left-enter-active,
-.slide-fade-left-leave-active,
-.slide-fade-right-enter-active,
-.slide-fade-right-leave-active {
-  transition: opacity 0.3s, transform 0.3s;
-}
-
-.slide-fade-left-enter-from,
-.slide-fade-left-leave-to {
-  opacity: 0;
-  transform: translateX(-100%);
-}
-
-.slide-fade-right-enter-from,
-.slide-fade-right-leave-to {
-  opacity: 0;
-  transform: translateX(100%);
-}
-
-.resize-enter-active,
-.resize-leave-active {
+.slide-fade-enter-active,
+.slide-fade-leave-active {
   transition: all 0.3s ease;
 }
 
-.resize-enter-from,
-.resize-leave-to {
-  opacity: 0.5;
-  transform: scale(0.98);
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
+/* 为右侧的 AIBar 添加特殊的过渡效果 */
+.slide-fade-enter-active .ai-bar,
+.slide-fade-leave-active .ai-bar {
+  transition: all 0.3s ease;
+}
+
+.slide-fade-enter-from .ai-bar,
+.slide-fade-leave-to .ai-bar {
+  opacity: 0;
+  transform: translateX(20px);
 }
 </style>

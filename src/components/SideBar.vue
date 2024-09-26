@@ -49,11 +49,11 @@ async function fetchData() {
 <style scoped>
 .sidebar {
   background-color: var(--surface-color);
-  box-shadow: var(--box-shadow);
+  box-shadow: 0 0 10px var(--shadow-color);
   z-index: 2;
   display: flex;
   flex-direction: column;
-  transition: transform 0.3s, opacity 0.3s;
+  transition: none; /* 移除所有过渡效果 */
   height: 100%; /* 确保高度占满父容器 */
 }
 
@@ -63,14 +63,15 @@ async function fetchData() {
   flex-direction: column;
 }
 
-.sidebar-header {
-  background-color: rgb(255, 255, 255);
+.sidebar-header, .sidebar-footer {
+  background-color: var(--surface-light);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
 }
 
 .sidebar-main {
+  background-color: var(--surface-color);
   flex: 1;
   overflow: hidden;
   padding: 0;
@@ -79,7 +80,7 @@ async function fetchData() {
 }
 
 .sidebar-footer {
-  background-color: rgb(255, 255, 255);
+  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);

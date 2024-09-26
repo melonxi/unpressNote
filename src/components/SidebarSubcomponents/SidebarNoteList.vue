@@ -10,81 +10,58 @@
         </template>
       </el-input>
     </div>
-    <el-scrollbar class="tree-container" ref="scrollbarRef">
-      <el-tree
-        ref="treeRef"
-        node-key="id"
-        :draggable="true"
-        :highlight-current="true"
-        :data="treeData"
-        :props="defaultProps"
-        :filter-node-method="filterNode"
-        :expand-on-click-node="false"
-        :current-node-key="noteStore.currentNoteId"
-        @node-click="handleNodeClick"
-        @node-drag-start="handleDragStart"
-        @node-drag-end="handleDragEnd"
-        @node-drop="handleDrop"
-      >
-        <template #default="{ node, data }">
-          <div class="custom-tree-node">
-            <span class="node-label">{{ node.label }}</span>
-            <span class="node-actions">
-              <el-dropdown trigger="hover">
-                <span class="more-button">
-                  <el-icon><MoreFilled /></el-icon>
-                </span>
-                <template #dropdown>
-                  <el-dropdown-menu>
-                    <el-dropdown-item @click="handleAddChildNote(data)">
-                      <el-icon><Plus /></el-icon>
-                      添加子笔记
-                    </el-dropdown-item>
-                    <el-dropdown-item @click="handleDeleteNote(data)">
-                      <el-icon><Delete /></el-icon>
-                      删除笔记
-                    </el-dropdown-item>
-                    <el-dropdown-item @click="handleDeleteNoteAndChildren(data)">
-                      <el-icon><DeleteFilled /></el-icon>
-                      删除笔记及子笔记
-                    </el-dropdown-item>
-                  </el-dropdown-menu>
-                </template>
-              </el-dropdown>
-            </span>
-          </div>
-        </template>
-      </el-tree>
-    </el-scrollbar>
+    <el-tree
+      ref="treeRef"
+      class="note-tree"
+      node-key="id"
+      :data="treeData"
+      :props="defaultProps"
+      :filter-node-method="filterNode"
+      :expand-on-click-node="false"
+      :current-node-key="noteStore.currentNoteId?.toString()"
+      :draggable="true"
+      @node-click="handleNodeClick"
+      @node-drag-end="handleDragEnd"
+      @current-change="handleCurrentChange"
+    >
+      <template #default="{ node, data }">
+        <el-tooltip :content="data.title" placement="right" :show-after="500">
+          <span class="note-title">{{ data.title }}</span>
+        </el-tooltip>
+        <el-dropdown @command="(command) => handleCommand(command, data)">
+          <span class="more-button">
+            <el-icon><MoreFilled /></el-icon>
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="addChild">
+                <el-icon><Plus /></el-icon>添加子笔记
+              </el-dropdown-item>
+              <el-dropdown-item command="delete">
+                <el-icon><Delete /></el-icon>删除笔记
+              </el-dropdown-item>
+              <el-dropdown-item command="deleteWithChildren">
+                <el-icon><DeleteFilled /></el-icon>删除笔记及子笔记
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </template>
+    </el-tree>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteStore } from '@/store'
-import {
-  ElTree,
-  ElInput,
-  ElDropdown,
-  ElDropdownMenu,
-  ElDropdownItem,
-  ElMessage,
-  ElMessageBox
-} from 'element-plus'
-import {
-  Plus,
-  Delete,
-  DeleteFilled,
-  Search,
-  MoreFilled
-} from '@element-plus/icons-vue'
+import { ElMessageBox, ElMessage } from 'element-plus'
+import { Plus, Delete, DeleteFilled, Search, MoreFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 
 const noteStore = useNoteStore()
+const router = useRouter()
 const treeRef = ref(null)
 const filterText = ref('')
-const scrollbarRef = ref(null)
-const router = useRouter()
 
 const defaultProps = {
   children: 'children',
@@ -92,18 +69,18 @@ const defaultProps = {
 }
 
 const treeData = computed(() => {
-  const allNotes = Object.values(noteStore.noteTreeMap);
-  const rootNotes = allNotes.filter(note => note.parent_id === 0);
+  const allNotes = Object.values(noteStore.noteTreeMap)
+  const rootNotes = allNotes.filter(note => note.parent_id === 0)
 
   function addChildrenRecursively(note) {
-    const children = allNotes.filter(n => n.parent_id === note.id);
+    const children = allNotes.filter(n => n.parent_id === note.id)
     if (children.length > 0) {
-      note.children = children.map(addChildrenRecursively);
+      note.children = children.map(addChildrenRecursively)
     }
-    return note;
+    return note
   }
 
-  return rootNotes.map(addChildrenRecursively);
+  return rootNotes.map(addChildrenRecursively)
 })
 
 watch(filterText, (val) => {
@@ -115,13 +92,33 @@ const filterNode = (value, data) => {
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const handleNodeClick = (data, node) => {
+const handleNodeClick = (data) => {
   noteStore.openNote(data)
   noteStore.setCurrentNote(data.id)
   router.push(`/note/${data.id}`)
 }
 
-const addChildNote = async (parentNote) => {
+const handleCurrentChange = (data) => {
+  if (data) {
+    noteStore.setCurrentNote(data.id)
+  }
+}
+
+const handleCommand = async (command, data) => {
+  switch (command) {
+    case 'addChild':
+      await handleAddChildNote(data)
+      break
+    case 'delete':
+      await handleDeleteNote(data)
+      break
+    case 'deleteWithChildren':
+      await handleDeleteNoteAndChildren(data)
+      break
+  }
+}
+
+const handleAddChildNote = async (parentNote) => {
   try {
     const newNote = {
       title: 'New Child Note',
@@ -132,87 +129,47 @@ const addChildNote = async (parentNote) => {
     const createdNote = await noteStore.addNote(newNote, parentNote.id)
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
     noteStore.openNote(createdNote)
-    return createdNote
   } catch (error) {
     console.error('Failed to add child note:', error)
     ElMessage.error('添加子笔记失败')
   }
 }
 
-const handleAddChildNote = async (parentNote) => {
-  await addChildNote(parentNote)
-}
-
-const deleteNote = async (note) => {
-  try {
-    await noteStore.deleteNote(note.id, false) // 修改这里，添加 false 参数
-    ElMessage.success(`笔记已删除: ${note.title}`)
-  } catch (error) {
-    console.error('Failed to delete note:', error)
-    ElMessage.error('删除笔记失败')
-  }
-}
-
-const deleteNoteAndChildren = async (note) => {
-  try {
-    await noteStore.deleteNote(note.id, true) // 这里保持不变，传递 true 参数
-    ElMessage.success(`笔记及其子笔记已删除: ${note.title}`)
-  } catch (error) {
-    console.error('Failed to delete note and children:', error)
-    ElMessage.error('删除笔记及子笔记失败')
-  }
-}
-
-const handleAction = async (action, note) => {
-  try {
-    await action(note)
-  } catch (error) {
-    console.error('Action failed:', error)
-    ElMessage.error('操作失败')
-  }
-}
-
 const handleDeleteNote = async (note) => {
-  ElMessageBox.confirm(
-    '确定要删除这个笔记吗？',
-    '警告',
-    {
+  try {
+    await ElMessageBox.confirm('确定要删除这个笔记吗？', '警告', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
+    })
+    await noteStore.deleteNote(note.id, false)
+    ElMessage.success(`笔记已删除: ${note.title}`)
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete note:', error)
+      ElMessage.error('删除笔记失败')
     }
-  ).then(async () => {
-    await handleAction(deleteNote, note)
-  }).catch(() => {
-    ElMessage.info('已取消删除操作')
-  })
+  }
 }
 
 const handleDeleteNoteAndChildren = async (note) => {
-  ElMessageBox.confirm(
-    '确定要删除这个笔记及其所有子笔记吗？此操作不可逆。',
-    '警告',
-    {
+  try {
+    await ElMessageBox.confirm('确定要删除这个笔记及其所有子笔记吗？此操作不可逆。', '警告', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
+    })
+    await noteStore.deleteNote(note.id, true)
+    ElMessage.success(`笔记及其子笔记已删除: ${note.title}`)
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete note and children:', error)
+      ElMessage.error('删除笔记及子笔记失败')
     }
-  ).then(async () => {
-    await handleAction(deleteNoteAndChildren, note)
-  }).catch(() => {
-    ElMessage.info('已取消删除操作')
-  })
+  }
 }
 
-const handleDragStart = (node, ev) => {
-  console.log('drag start', node)
-}
-
-const handleDragEnd = (draggingNode, dropNode, dropType, ev) => {
-  console.log('tree drag end:', dropNode && dropNode.label, dropType)
-}
-
-const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
+const handleDragEnd = async (draggingNode, dropNode, dropType) => {
   try {
     const draggedNote = draggingNode.data
     const newParentId = dropType === 'inner' ? dropNode.data.id : dropNode.data.parent_id
@@ -223,13 +180,19 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
     ElMessage.error('移动笔记失败')
   }
 }
+
+onMounted(() => {
+  if (noteStore.currentNoteId) {
+    treeRef.value?.setCurrentKey(noteStore.currentNoteId.toString())
+  }
+})
 </script>
 
 <style scoped>
 .sidebar-note-list {
+  height: 100%;
   display: flex;
   flex-direction: column;
-  height: 100%;
 }
 
 .search-container {
@@ -237,52 +200,33 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
   flex-shrink: 0;
 }
 
-.tree-container {
-  flex: 1;
-  overflow: hidden;
-}
-
-:deep(.el-scrollbar__wrap) {
-  overflow-x: hidden;
-}
-
-:deep(.el-scrollbar__view) {
-  height: 100%;
-  padding: var(--padding);
-}
 
 :deep(.el-tree) {
   background-color: transparent;
-  height: 100%;
-}
-
-.custom-tree-node {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-right: 8px;
-}
-
-.node-label {
-  font-size: var(--font-size-xsmall);
-  flex-grow: 1;
-  margin-right: 8px;
-}
-
-.node-actions {
-  display: flex;
-  align-items: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.custom-tree-node:hover .node-actions {
-  opacity: 1;
 }
 
 :deep(.el-tree-node__content) {
   height: 40px;
+  padding-right: 8px;
+}
+
+.note-title {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-xsmall);
+}
+
+.more-button {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  cursor: pointer;
+  padding: 2px;
+}
+
+:deep(.el-tree-node__content:hover) .more-button {
+  opacity: 1;
 }
 
 :deep(.el-tree-node__content:hover) {
@@ -290,35 +234,15 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 }
 
 :deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background-color: var(--primary-light);
-  color: var(--primary-color);
-  font-weight: bold;
-}
-
-:deep(.el-button--text) {
-  padding: 2px;
-  color: var(--text-secondary);
-  background-color: var(--surface-color);
-  border: 1px solid transparent;
-}
-
-:deep(.el-button--text:hover) {
-  color: var(--primary-color);
-  border-color: var(--primary-color);
-}
-
-:deep(.el-input__wrapper) {
-  background-color: var(--background-color-light);
-  font-size: var(--font-size-xsmall);
-}
-
-:deep(.el-input__inner) {
-  color: var(--text-primary);
+  background-color: var(--primary-color);
+  color: #fff;
 }
 
 :deep(.el-dropdown-menu__item) {
   color: var(--text-primary);
   font-size: var(--font-size-xsmall);
+  display: flex;
+  align-items: center;
 }
 
 :deep(.el-dropdown-menu__item:hover) {
@@ -326,7 +250,7 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
   color: var(--primary-color);
 }
 
-:deep(.el-icon) {
+:deep(.el-dropdown-menu__item .el-icon) {
   margin-right: 8px;
 }
 </style>

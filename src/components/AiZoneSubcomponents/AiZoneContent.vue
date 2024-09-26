@@ -16,33 +16,37 @@
           @keyup.enter="handleSendOrCreate"
           :disabled="isGenerating"
         />
-        <div class="button-column">
-          <el-button 
-            v-if="!isGenerating" 
-            type="primary" 
-            @click="handleSendOrCreate" 
+        <div class="button-group">
+          <el-button
+            type="primary"
+            :icon="ChatLineRound"
             :loading="isLoading"
-          >
-            {{ currentChat ? '发送' : '新建并发送' }}
-          </el-button>
-          <el-button 
-            v-else 
-            type="danger" 
+            :disabled="!userInput.trim() || isGenerating"
+            @click="handleSendOrCreate"
+            circle
+          ></el-button>
+          <el-button
+            v-if="isGenerating"
+            type="warning"
+            :icon="VideoPlay"
             @click="stopGeneration"
-          >
-            停止生成
-          </el-button>
-          <div class="button-row">
-            <el-button type="success" @click="createNewChat" :disabled="isGenerating">新建</el-button>
-            <el-button 
-              type="info" 
-              @click="summarizeChat" 
-              :loading="isSummarizing" 
-              :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
-            >
-              总结
-            </el-button>
-          </div>
+            circle
+          ></el-button>
+          <el-button
+            type="success"
+            :icon="Plus"
+            @click="createNewChat"
+            :disabled="isGenerating"
+            circle
+          ></el-button>
+          <el-button
+            type="info"
+            :icon="Document"
+            @click="summarizeChat"
+            :loading="isSummarizing"
+            :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
+            circle
+          ></el-button>
         </div>
       </div>
     </div>
@@ -54,6 +58,14 @@ import { ref, computed, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
+import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+
+const {
+  ChatLineRound,
+  VideoPlay,
+  Plus,
+  Document
+} = ElementPlusIconsVue
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
@@ -181,36 +193,20 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
-  width: 100%; /* 设置宽度为100% */
+  width: 100%;
 }
 
 .messages {
   flex-grow: 1;
   overflow-y: auto;
   padding: 20px;
+}
+
+.no-chat-selected {
+  flex-grow: 1;
   display: flex;
-  flex-direction: column;
-}
-
-.message {
-  max-width: 80%;
-  margin-bottom: 15px;
-  padding: 10px;
-  border-radius: 8px;
-}
-
-.message.user {
-  align-self: flex-end;
-  background-color: var(--el-color-primary-light-9);
-}
-
-.message.assistant {
-  align-self: flex-start;
-  background-color: var(--el-color-info-light-9);
-}
-
-.message-content {
-  word-wrap: break-word;
+  justify-content: center;
+  align-items: center;
 }
 
 .input-area {
@@ -222,56 +218,27 @@ onMounted(() => {
 .input-container {
   display: flex;
   gap: 10px;
+  align-items: center;
 }
 
 .el-input {
   flex-grow: 1;
 }
 
-.button-column {
+.button-group {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 210px; /* 设置按钮列的固定宽度 */
+  gap: 8px;
 }
 
-.button-column .el-button {
-  width: 100%; /* 发送按钮占满整个宽度 */
-}
+/* 确保按钮在小屏幕上也能正确显示 */
+@media (max-width: 768px) {
+  .input-container {
+    flex-direction: column;
+  }
 
-.button-row {
-  display: flex;
-  gap: 5px; /* Reduce the gap between buttons */
-}
-
-.button-row .el-button {
-  flex: 1; /* 使新建和总结按钮平均分配空间 */
-  min-width: 0; /* 允许按钮宽度小于内容宽度 */
-  padding: 8px 5px; /* 调整内边距以适应更窄的按钮 */
-}
-
-/* 可能需要调整图标和文字的样式以适应更窄的按钮 */
-.button-row .el-button .el-icon {
-  margin-right: 2px;
-}
-
-.button-row .el-button span {
-  font-size: 0.9em; /* 稍微缩小文字大小 */
-}
-
-.no-chat-selected {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  color: var(--el-text-color-secondary);
-}
-
-:deep(.el-button--success) {
-  margin-left: -1px;  /* 移除按钮之间的间隙 */
-}
-
-.input-row .el-button {
-  width: 100px; /* 设置固定宽度以确保按钮大小一致 */
+  .button-group {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>

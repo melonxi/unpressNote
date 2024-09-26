@@ -1,13 +1,7 @@
 <template>
   <div class="status-bar main-status-bar">
-    <span class="status-item">
-      <el-icon><Edit /></el-icon>
-      {{ statusMessage }}
-    </span>
-    <span class="status-item">
-      <el-icon><Timer /></el-icon>
-      Last saved: {{ lastSaved }}
-    </span>
+    <span class="status-item">{{ statusMessage }}</span>
+    <span class="status-item">Last saved: {{ lastSaved }}</span>
   </div>
 </template>
 
@@ -15,10 +9,10 @@
 import { computed, inject } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRoute } from 'vue-router'
-import { Edit, Timer } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const route = useRoute()
+const noteFooterHeight = inject('noteFooterHeight')
 
 const currentNote = computed(() => {
   const noteId = parseInt(route.params.id)
@@ -36,30 +30,20 @@ const lastSaved = computed(() => {
   }
   return 'N/A'
 })
-
-const noteFooterHeight = inject('noteFooterHeight')
 </script>
 
 <style scoped>
 .status-bar {
+  height: v-bind(noteFooterHeight);
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 0 var(--padding);
-  height: v-bind(noteFooterHeight);
-  background-color: transparent; /* 移除背景色 */
-  color: var(--secondary-text-color);
-  font-size: var(--font-size-xxsmall);
-  border-top: none;
 }
 
 .status-item {
-  display: flex;
-  align-items: center;
-}
-
-.status-item .el-icon {
-  margin-right: 5px;
-  color: var(--primary-color); /* 统一图标颜色 */
+  color: var(--text-secondary);
+  font-size: var(--font-size-xxsmall);
+  margin-right: 20px;
 }
 </style>

@@ -45,12 +45,12 @@ provide('toggleChatHistory', toggleChatHistory)
 
 <style scoped>
 .ai-bar {
-  background-color: var(--surface-color);
-  box-shadow: var(--box-shadow);
+  background-color: var(--surface-dark);
+  box-shadow: -2px 0 10px var(--shadow-color);
   z-index: 2;
   display: flex;
   flex-direction: column;
-  transition: none; /* 移除所有过渡效果 */
+  transition: width 0.3s ease;
   height: 100%;
 }
 
@@ -61,7 +61,7 @@ provide('toggleChatHistory', toggleChatHistory)
 }
 
 .ai-bar-header {
-  background-color: rgba(255, 255, 255, 0);
+  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -73,11 +73,10 @@ provide('toggleChatHistory', toggleChatHistory)
   padding: 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--el-bg-color);
 }
 
 .ai-bar-footer {
-  background-color: rgba(255, 255, 255, 0);
+  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -91,19 +90,15 @@ provide('toggleChatHistory', toggleChatHistory)
 }
 
 .chat-history-column {
-  background-color: var(--el-bg-color-page);
-  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
+  background-color: var(--surface-dark);
   transition: width 0.3s ease;
   overflow: hidden;
 }
 
 .content-column {
+  background-color: var(--surface-color);
   transition: width 0.3s ease;
   overflow: hidden;
 }
 
-.ai-bar-main {
-  padding: 0;
-  overflow: hidden;
-}
 </style>

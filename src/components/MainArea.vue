@@ -34,14 +34,14 @@ const noteFooterHeight = inject('noteFooterHeight')
 }
 
 .main-header {
-  background-color: rgba(255, 255, 255, 0);
+  background-color: var(--surface-light);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
 }
 
 .main-footer {
-  background-color: rgba(255, 255, 255, 0);
+  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -51,5 +51,6 @@ const noteFooterHeight = inject('noteFooterHeight')
   flex: 1;
   overflow: auto;
   padding: var(--padding);
+  background-color: var(--surface-color);
 }
 </style>

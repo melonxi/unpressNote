@@ -4,7 +4,9 @@
       <h2 class="ai-bar-title">AI</h2>
     </div>
     <div class="right-group">
-      <el-button @click="toggleChatHistory" :icon="chatHistoryVisible ? Fold : Expand" circle></el-button>
+      <el-tooltip :content="chatHistoryVisible ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
+        <el-button @click="toggleChatHistory" :icon="chatHistoryVisible ? Fold : Expand" circle></el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -41,5 +43,11 @@ const canToggleChatHistory = computed(() => showAIBar.value)
 .right-group {
   opacity: v-bind(canToggleChatHistory ? 1 : 0.5);
   pointer-events: v-bind(canToggleChatHistory ? 'auto' : 'none');
+}
+
+.el-button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 </style>
