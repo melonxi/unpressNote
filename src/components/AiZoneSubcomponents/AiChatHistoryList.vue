@@ -4,6 +4,7 @@
       <el-menu
         :default-active="aiStore.currentChatId?.toString()"
         @select="handleSelect"
+        class="chat-history-menu"
       >
         <el-menu-item
           v-for="chat in aiStore.chats"
@@ -75,6 +76,16 @@ const truncateTitle = (title) => {
 </script>
 
 <style scoped>
+.ai-chat-history-list {
+  height: 100%;
+  background-color: var(--el-bg-color-page);
+}
+
+.chat-history-menu {
+  border-right: none;
+  background-color: transparent;
+}
+
 .custom-menu-item {
   display: flex;
   align-items: center;
@@ -110,6 +121,16 @@ const truncateTitle = (title) => {
 :deep(.el-menu-item) {
   height: 40px;
   line-height: 40px;
+  margin-bottom: 4px;
+  border-radius: 4px;
+}
+
+:deep(.el-menu-item.is-active) {
+  background-color: var(--el-color-primary-light-9);
+}
+
+:deep(.el-menu-item:hover) {
+  background-color: var(--el-color-primary-light-8);
 }
 
 :deep(.el-dropdown-menu__item) {

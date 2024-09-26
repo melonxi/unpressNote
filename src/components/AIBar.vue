@@ -6,7 +6,7 @@
       </el-header>
       <el-main class="ai-bar-main">
         <el-row :gutter="0" style="height: 100%; width: 100%;">
-          <el-col :span="chatHistoryVisible ? 8 : 0" style="height: 100%; transition: all 0.3s;">
+          <el-col :span="chatHistoryVisible ? 8 : 0" style="height: 100%; transition: all 0.3s;" class="chat-history-column">
             <AiChatHistoryList />
           </el-col>
           <el-col :span="chatHistoryVisible ? 16 : 24" style="height: 100%; transition: all 0.3s;">
@@ -73,6 +73,7 @@ provide('toggleChatHistory', toggleChatHistory)
   padding: 0;
   display: flex;
   flex-direction: column;
+  background-color: var(--el-bg-color);
 }
 
 .ai-bar-footer {
@@ -80,5 +81,10 @@ provide('toggleChatHistory', toggleChatHistory)
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+}
+
+.chat-history-column {
+  background-color: var(--el-bg-color-page);
+  box-shadow: 2px 0 5px rgba(0, 0, 0, 0.1);
 }
 </style>
