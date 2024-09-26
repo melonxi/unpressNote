@@ -30,6 +30,7 @@ const showSidebar = ref(true)
 const showAIBar = ref(true)
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
+const chatHistoryVisible = ref(true)
 
 // 向子组件提供这些变量
 provide('noteHeaderHeight', noteHeaderHeight)
@@ -38,6 +39,31 @@ provide('sidebarWidth', sidebarWidth)
 provide('aiBarWidth', aiBarWidth)
 provide('showSidebar', showSidebar)
 provide('showAIBar', showAIBar)
+provide('chatHistoryVisible', chatHistoryVisible)
+
+// Add toggle functions
+const toggleSidebar = () => {
+  showSidebar.value = !showSidebar.value
+}
+
+const toggleAIBar = () => {
+  showAIBar.value = !showAIBar.value
+  if (!showAIBar.value) {
+    chatHistoryVisible.value = false
+  } else {
+    chatHistoryVisible.value = true
+  }
+}
+
+const toggleChatHistory = () => {
+  if (showAIBar.value) {
+    chatHistoryVisible.value = !chatHistoryVisible.value
+  }
+}
+
+provide('toggleSidebar', toggleSidebar)
+provide('toggleAIBar', toggleAIBar)
+provide('toggleChatHistory', toggleChatHistory)
 
 // Add resizing functionality
 const startResizing = (event) => {

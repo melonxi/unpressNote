@@ -10,11 +10,14 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { inject, computed } from 'vue'
 import { Fold, Expand } from '@element-plus/icons-vue'
 
+const showAIBar = inject('showAIBar')
 const chatHistoryVisible = inject('chatHistoryVisible')
 const toggleChatHistory = inject('toggleChatHistory')
+
+const canToggleChatHistory = computed(() => showAIBar.value)
 </script>
 
 <style scoped>
@@ -33,5 +36,10 @@ const toggleChatHistory = inject('toggleChatHistory')
 .ai-bar-title {
   margin: 0;
   font-size: 1.2em;
+}
+
+.right-group {
+  opacity: v-bind(canToggleChatHistory ? 1 : 0.5);
+  pointer-events: v-bind(canToggleChatHistory ? 'auto' : 'none');
 }
 </style>

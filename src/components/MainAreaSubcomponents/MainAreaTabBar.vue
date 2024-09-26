@@ -19,6 +19,10 @@
     <el-button @click="createNewNote" type="primary">
       <el-icon><Plus /></el-icon>
     </el-button>
+    <div class="sidebar-controls">
+      <el-button @click="toggleSidebar" :icon="showSidebar ? Fold : Expand" circle></el-button>
+      <el-button @click="toggleAIBar" :icon="showAIBar ? ChatLineSquare : ChatDotSquare" circle></el-button>
+    </div>
   </div>
 </template>
 
@@ -26,7 +30,7 @@
 import { computed, inject } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, ChatLineSquare, ChatDotSquare } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -96,6 +100,11 @@ const createNewNote = async () => {
   }
 }
 
+const showSidebar = inject('showSidebar')
+const showAIBar = inject('showAIBar')
+const toggleSidebar = inject('toggleSidebar')
+const toggleAIBar = inject('toggleAIBar')
+
 </script>
 
 <style scoped>
@@ -160,5 +169,11 @@ const createNewNote = async () => {
 
 :deep(.el-button .el-icon) {
   font-size: 16px;
+}
+
+.sidebar-controls {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
 }
 </style>
