@@ -181,4 +181,27 @@ body.resizing * {
 }
 
 /* ... 其他样式 ... */
+
+/* Add this new style for status bars */
+.status-bar {
+  height: var(--note-footer-height);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 var(--padding);
+  width: 100%;
+}
+
+.status-item {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xxsmall);
+  margin-left: 20px; /* Consistent spacing between items */
+}
+
+/* Ensure the first item doesn't have a left margin */
+.status-bar > :first-child {
+  margin-left: auto;
+}
+
+/* ... rest of the existing styles ... */
 </style>

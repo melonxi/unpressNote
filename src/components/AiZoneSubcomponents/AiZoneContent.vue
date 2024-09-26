@@ -17,36 +17,43 @@
           :disabled="isGenerating"
         />
         <div class="button-group">
-          <el-button
-            type="primary"
-            :icon="ChatLineRound"
-            :loading="isLoading"
-            :disabled="!userInput.trim() || isGenerating"
-            @click="handleSendOrCreate"
-            circle
-          ></el-button>
-          <el-button
-            v-if="isGenerating"
-            type="warning"
-            :icon="VideoPlay"
-            @click="stopGeneration"
-            circle
-          ></el-button>
-          <el-button
-            type="success"
-            :icon="Plus"
-            @click="createNewChat"
-            :disabled="isGenerating"
-            circle
-          ></el-button>
-          <el-button
-            type="info"
-            :icon="Document"
-            @click="summarizeChat"
-            :loading="isSummarizing"
-            :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
-            circle
-          ></el-button>
+          <el-tooltip content="发送消息" placement="top">
+            <el-button
+              type="primary"
+              :icon="ChatLineRound"
+              :loading="isLoading"
+              :disabled="!userInput.trim() || isGenerating"
+              @click="handleSendOrCreate"
+              circle
+            ></el-button>
+          </el-tooltip>
+          <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
+            <el-button
+              type="warning"
+              :icon="VideoPlay"
+              @click="stopGeneration"
+              circle
+            ></el-button>
+          </el-tooltip>
+          <el-tooltip content="新建聊天" placement="top">
+            <el-button
+              type="success"
+              :icon="Plus"
+              @click="createNewChat"
+              :disabled="isGenerating"
+              circle
+            ></el-button>
+          </el-tooltip>
+          <el-tooltip content="总结聊天" placement="top">
+            <el-button
+              type="info"
+              :icon="Document"
+              @click="summarizeChat"
+              :loading="isSummarizing"
+              :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
+              circle
+            ></el-button>
+          </el-tooltip>
         </div>
       </div>
     </div>
@@ -59,6 +66,7 @@ import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
+import { ElTooltip } from 'element-plus'
 
 const {
   ChatLineRound,
@@ -194,12 +202,38 @@ onMounted(() => {
   flex-direction: column;
   height: 100%;
   width: 100%;
+  background-color: var(--background-color-light);
 }
 
 .messages {
   flex-grow: 1;
   overflow-y: auto;
   padding: 20px;
+  display: flex;
+  flex-direction: column;
+}
+
+.message {
+  max-width: 70%;
+  margin-bottom: 15px;
+  padding: 10px 15px;
+  border-radius: 18px;
+  word-wrap: break-word;
+}
+
+.message.user {
+  align-self: flex-end;
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
+  border-bottom-right-radius: 4px;
+}
+
+.message.assistant {
+  align-self: flex-start;
+  background-color: var(--surface-color);
+  color: var(--text-primary);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 2px var(--shadow-light);
 }
 
 .no-chat-selected {
@@ -207,12 +241,13 @@ onMounted(() => {
   display: flex;
   justify-content: center;
   align-items: center;
+  color: var(--text-secondary);
 }
 
 .input-area {
   padding: 20px;
-  background-color: var(--el-bg-color);
-  border-top: 1px solid var(--el-border-color-light);
+  background-color: var(--surface-color);
+  border-top: 1px solid var(--border-color);
 }
 
 .input-container {
@@ -240,5 +275,53 @@ onMounted(() => {
     width: 100%;
     justify-content: space-between;
   }
+
+  .message {
+    max-width: 85%;
+  }
 }
+
+/* Updated styles for the buttons */
+.button-group .el-button {
+  background-color: transparent;
+  border: 1px solid var(--border-color); /* Add a border to maintain the circular shape */
+  color: var(--text-primary);
+}
+
+.button-group .el-button:hover {
+  background-color: var(--hover-background);
+}
+
+.button-group .el-button:active {
+  background-color: var(--hover-background);
+}
+
+.button-group .el-button.is-disabled {
+  background-color: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+/* Specific styles for different button types */
+.button-group .el-button--primary {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+.button-group .el-button--success {
+  color: var(--success-color);
+  border-color: var(--success-color);
+}
+
+.button-group .el-button--warning {
+  color: var(--warning-color);
+  border-color: var(--warning-color);
+}
+
+.button-group .el-button--info {
+  color: var(--info-color);
+  border-color: var(--info-color);
+}
+
+/* ... rest of the existing styles ... */
 </style>

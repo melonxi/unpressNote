@@ -12,7 +12,6 @@ import { useRoute } from 'vue-router'
 
 const noteStore = useNoteStore()
 const route = useRoute()
-const noteFooterHeight = inject('noteFooterHeight')
 
 const currentNote = computed(() => {
   const noteId = parseInt(route.params.id)
@@ -31,19 +30,3 @@ const lastSaved = computed(() => {
   return 'N/A'
 })
 </script>
-
-<style scoped>
-.status-bar {
-  height: v-bind(noteFooterHeight);
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 0 var(--padding);
-}
-
-.status-item {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xxsmall);
-  margin-right: 20px;
-}
-</style>

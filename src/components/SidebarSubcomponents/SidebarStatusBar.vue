@@ -11,24 +11,7 @@ import { computed, inject } from 'vue'
 
 const noteStore = useNoteStore()
 const tagStore = useTagStore()
-const noteFooterHeight = inject('noteFooterHeight')
 
 const noteCount = computed(() => Object.keys(noteStore.noteTreeMap).length)
 const tagCount = computed(() => tagStore.tags.length)
 </script>
-
-<style scoped>
-.status-bar {
-  height: v-bind(noteFooterHeight);
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 0 var(--padding);
-}
-
-.status-item {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xxsmall);
-  margin-right: 20px;
-}
-</style>

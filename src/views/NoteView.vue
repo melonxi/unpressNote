@@ -18,7 +18,7 @@
 </template>
 
 <script setup>
-import { ref, provide, onMounted, onUnmounted, computed } from 'vue'
+import { ref, provide, onMounted, onUnmounted, computed, watch } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AIBar from '../components/AIBar.vue'
@@ -41,11 +41,18 @@ provide('showSidebar', showSidebar)
 provide('showAIBar', showAIBar)
 provide('chatHistoryVisible', chatHistoryVisible)
 
+// 添加新的 ref 来存储上次打开的宽度
+const lastSidebarWidth = ref(250)
+const lastAIBarWidth = ref(250)
+
 // Add toggle functions
 const toggleSidebar = () => {
-  showSidebar.value = !showSidebar.value
   if (showSidebar.value) {
-    sidebarWidth.value = 250 // 或者您想要的默认宽度
+    lastSidebarWidth.value = sidebarWidth.value
+    showSidebar.value = false
+  } else {
+    showSidebar.value = true
+    sidebarWidth.value = lastSidebarWidth.value
   }
   // 添加一个小延迟来让过渡效果更平滑
   setTimeout(() => {
@@ -54,12 +61,14 @@ const toggleSidebar = () => {
 }
 
 const toggleAIBar = () => {
-  showAIBar.value = !showAIBar.value
   if (showAIBar.value) {
-    aiBarWidth.value = 250 // 或者您想要的默认宽度
-    chatHistoryVisible.value = true
-  } else {
+    lastAIBarWidth.value = aiBarWidth.value
+    showAIBar.value = false
     chatHistoryVisible.value = false
+  } else {
+    showAIBar.value = true
+    aiBarWidth.value = lastAIBarWidth.value
+    chatHistoryVisible.value = true
   }
   // 添加一个小延迟来让过渡效果更平滑
   setTimeout(() => {
@@ -106,6 +115,7 @@ const startResizing = (type, event) => {
           showSidebar.value = false
         } else {
           showSidebar.value = true
+          lastSidebarWidth.value = newWidth
         }
       } else {
         newWidth = Math.max(minWidth.value, Math.min(maxAIBarWidth.value, startWidth - deltaX))
@@ -114,6 +124,7 @@ const startResizing = (type, event) => {
           showAIBar.value = false
         } else {
           showAIBar.value = true
+          lastAIBarWidth.value = newWidth
         }
       }
       // 触发窗口 resize 事件

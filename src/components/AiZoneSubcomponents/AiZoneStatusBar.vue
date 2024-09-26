@@ -5,22 +5,7 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
-
-const noteFooterHeight = inject('noteFooterHeight')
+// Script section can remain empty if there's no logic needed
 </script>
 
-<style scoped>
-.status-bar {
-  height: v-bind(noteFooterHeight);
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding: 0 var(--padding);
-}
-
-.status-item {
-  color: var(--text-secondary);
-  font-size: var(--font-size-xxsmall);
-}
-</style>
+<!-- Remove the <style> section completely -->
