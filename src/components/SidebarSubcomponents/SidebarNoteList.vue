@@ -264,7 +264,7 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 }
 
 .node-label {
-  font-size: var(--font-size-medium);
+  font-size: var(--font-size-xsmall);
   flex-grow: 1;
   margin-right: 8px;
 }
@@ -304,5 +304,28 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 :deep(.el-button--text:hover) {
   color: var(--primary-color);
   border-color: var(--primary-color);
+}
+
+:deep(.el-input__wrapper) {
+  background-color: var(--background-color-light);
+  font-size: var(--font-size-xsmall);
+}
+
+:deep(.el-input__inner) {
+  color: var(--text-primary);
+}
+
+:deep(.el-dropdown-menu__item) {
+  color: var(--text-primary);
+  font-size: var(--font-size-xsmall);
+}
+
+:deep(.el-dropdown-menu__item:hover) {
+  background-color: var(--background-color-light);
+  color: var(--primary-color);
+}
+
+:deep(.el-icon) {
+  margin-right: 8px;
 }
 </style>

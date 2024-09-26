@@ -39,9 +39,15 @@ onMounted(async () => {
   
   --padding: 16px;
   --border-radius: 4px;
-  --font-size-small: 12px;
-  --font-size-medium: 14px;
-  --font-size-large: 16px;
+  --font-size-xxxsmall: 8px;
+  --font-size-xxsmall: 12px;
+  --font-size-xsmall: 16px;
+  --font-size-small: 20px;
+  --font-size-medium: 24px;
+  --font-size-large: 28px;
+  --font-size-xlarge: 32px;
+  --font-size-xxlarge: 36px;
+  --font-size-xxxlarge: 40px;
   --font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
   --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   --box-shadow: 0 2px 4px rgba(0,0,0,0.1);

@@ -9,39 +9,41 @@
       <p>No chat selected or create a new one.</p>
     </div>
     <div class="input-area">
-      <div class="input-row">
+      <div class="input-container">
         <el-input
           v-model="userInput"
           placeholder="输入您的问题"
           @keyup.enter="handleSendOrCreate"
           :disabled="isGenerating"
         />
-        <el-button 
-          v-if="!isGenerating" 
-          type="primary" 
-          @click="handleSendOrCreate" 
-          :loading="isLoading"
-        >
-          {{ currentChat ? '发送' : '新建并发送' }}
-        </el-button>
-        <el-button 
-          v-else 
-          type="danger" 
-          @click="stopGeneration"
-        >
-          停止生成
-        </el-button>
-      </div>
-      <div class="button-row">
-        <el-button type="success" @click="createNewChat" :icon="Plus" :disabled="isGenerating">新建聊天</el-button>
-        <el-button 
-          type="info" 
-          @click="summarizeChat" 
-          :loading="isSummarizing" 
-          :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
-        >
-          总结聊天
-        </el-button>
+        <div class="button-column">
+          <el-button 
+            v-if="!isGenerating" 
+            type="primary" 
+            @click="handleSendOrCreate" 
+            :loading="isLoading"
+          >
+            {{ currentChat ? '发送' : '新建并发送' }}
+          </el-button>
+          <el-button 
+            v-else 
+            type="danger" 
+            @click="stopGeneration"
+          >
+            停止生成
+          </el-button>
+          <div class="button-row">
+            <el-button type="success" @click="createNewChat" :disabled="isGenerating">新建</el-button>
+            <el-button 
+              type="info" 
+              @click="summarizeChat" 
+              :loading="isSummarizing" 
+              :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
+            >
+              总结
+            </el-button>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -52,7 +54,6 @@ import { ref, computed, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
@@ -218,28 +219,44 @@ onMounted(() => {
   border-top: 1px solid var(--el-border-color-light);
 }
 
-.input-row {
+.input-container {
   display: flex;
-  margin-bottom: 10px;
+  gap: 10px;
 }
 
-.input-row .el-input {
+.el-input {
   flex-grow: 1;
-  margin-right: 10px;
+}
+
+.button-column {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 210px; /* 设置按钮列的固定宽度 */
+}
+
+.button-column .el-button {
+  width: 100%; /* 发送按钮占满整个宽度 */
 }
 
 .button-row {
   display: flex;
-  justify-content: space-between;
+  gap: 5px; /* Reduce the gap between buttons */
 }
 
 .button-row .el-button {
-  flex-grow: 1;
-  margin-right: 10px;
+  flex: 1; /* 使新建和总结按钮平均分配空间 */
+  min-width: 0; /* 允许按钮宽度小于内容宽度 */
+  padding: 8px 5px; /* 调整内边距以适应更窄的按钮 */
 }
 
-.button-row .el-button:last-child {
-  margin-right: 0;
+/* 可能需要调整图标和文字的样式以适应更窄的按钮 */
+.button-row .el-button .el-icon {
+  margin-right: 2px;
+}
+
+.button-row .el-button span {
+  font-size: 0.9em; /* 稍微缩小文字大小 */
 }
 
 .no-chat-selected {

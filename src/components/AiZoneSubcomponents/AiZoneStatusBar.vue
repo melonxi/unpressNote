@@ -19,7 +19,7 @@ import { ChatLineRound } from '@element-plus/icons-vue'
   padding: 0 var(--padding);
   background-color: transparent; /* 移除背景色 */
   color: var(--secondary-text-color);
-  font-size: var(--font-size-small);
+  font-size: var(--font-size-xxsmall);
   border-top: none;
 }
 

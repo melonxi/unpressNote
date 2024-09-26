@@ -101,12 +101,20 @@ const truncateTitle = (title) => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background-color: var(--el-bg-color-page);
 }
 
 .search-container {
   padding: var(--padding);
   flex-shrink: 0;
+}
+
+:deep(.el-input__wrapper) {
+  background-color: var(--background-color-light);
+}
+
+:deep(.el-input__inner) {
+  color: var(--text-primary);
+  font-size: var(--font-size-xsmall);
 }
 
 .chat-history-menu {
@@ -116,10 +124,10 @@ const truncateTitle = (title) => {
 }
 
 .custom-menu-item {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 100%;
   padding-right: 8px;
 }
 
@@ -129,6 +137,7 @@ const truncateTitle = (title) => {
   overflow: hidden;
   text-overflow: ellipsis;
   margin-right: 8px;
+  font-size: var(--font-size-xsmall);
 }
 
 .chat-actions {
@@ -150,28 +159,44 @@ const truncateTitle = (title) => {
 :deep(.el-menu-item) {
   height: 40px;
   line-height: 40px;
+  padding: 0 20px;
   margin-bottom: 4px;
   border-radius: 4px;
-}
-
-:deep(.el-menu-item.is-active) {
-  background-color: var(--el-color-primary-light-9);
+  font-size: var(--font-size-xsmall);
 }
 
 :deep(.el-menu-item:hover) {
-  background-color: var(--el-color-primary-light-8);
+  background-color: var(--background-color-light);
+}
+
+:deep(.el-menu-item.is-active),
+:deep(.el-menu-item:focus) {
+  background-color: var(--primary-light);
+  color: var(--primary-color);
+  font-weight: bold;
 }
 
 :deep(.el-dropdown-menu__item) {
+  color: var(--text-primary);
+  font-size: var(--font-size-xsmall);
   display: flex;
   align-items: center;
 }
 
+:deep(.el-dropdown-menu__item:hover) {
+  background-color: var(--background-color-light);
+  color: var(--primary-color);
+}
+
 :deep(.el-dropdown-menu__item .el-icon) {
-  margin-right: 5px;
+  margin-right: 8px;
 }
 
 :deep(.el-scrollbar__wrap) {
   overflow-x: hidden;
+}
+
+:deep(.el-scrollbar__view) {
+  height: 100%;
 }
 </style>

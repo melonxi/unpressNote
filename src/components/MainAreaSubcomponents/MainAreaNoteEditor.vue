@@ -89,13 +89,14 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 }
 
 .note-title {
-  font-size: 24px;
+  font-size: var(--font-size-xxlarge);
   font-weight: bold;
   border: none;
   outline: none;
   padding: 10px 0;
   margin-bottom: 10px;
   background-color: transparent;
+  font-family: var(--font-family);
 }
 
 .note-content {
@@ -103,10 +104,11 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
   resize: none;
   border: none;
   outline: none;
-  font-size: 16px;
+  font-size: var(--font-size-small);
   line-height: 1.5;
   padding: 12px 0;
   background-color: transparent;
+  font-family: var(--font-family);
 }
 
 .welcome-page {
