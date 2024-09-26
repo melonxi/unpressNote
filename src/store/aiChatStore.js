@@ -246,7 +246,7 @@ export const useAIStore = defineStore('ai', () => {
 
   async function generateChatSummary(messages) {
     const prompt = [
-      { role: 'system', content: '请简洁地总结这段对话，以便用作聊天标题,尽量在十个字以内。' },
+      { role: 'system', content: '请简洁地总结这段对话，以便用作聊天标题,绝对不要超过10个字。' },
       ...messages
     ]
 
