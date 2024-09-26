@@ -11,20 +11,19 @@
       </el-input>
     </div>
     <el-scrollbar>
-      <el-menu
-        :default-active="aiStore.currentChatId?.toString()"
-        @select="handleSelect"
-        class="chat-history-menu"
+      <el-tree
+        :data="treeData"
+        :props="defaultProps"
+        :filter-node-method="filterNode"
+        :expand-on-click-node="false"
+        :current-node-key="aiStore.currentChatId?.toString()"
+        @node-click="handleNodeClick"
       >
-        <el-menu-item
-          v-for="chat in filteredChats"
-          :key="chat.id"
-          :index="chat.id.toString()"
-        >
-          <div class="custom-menu-item">
+        <template #default="{ node, data }">
+          <div class="custom-tree-node">
             <el-icon><ChatLineSquare /></el-icon>
-            <el-tooltip :content="chat.title" placement="right" :show-after="500">
-              <span class="chat-title">{{ truncateTitle(chat.title) }}</span>
+            <el-tooltip :content="data.title" placement="right" :show-after="500">
+              <span class="chat-title">{{ truncateTitle(data.title) }}</span>
             </el-tooltip>
             <span class="chat-actions">
               <el-dropdown trigger="hover">
@@ -33,7 +32,7 @@
                 </span>
                 <template #dropdown>
                   <el-dropdown-menu>
-                    <el-dropdown-item @click.stop="handleDeleteChat(chat.id)">
+                    <el-dropdown-item @click.stop="handleDeleteChat(data.id)">
                       <el-icon><Delete /></el-icon>
                       删除聊天
                     </el-dropdown-item>
@@ -42,32 +41,45 @@
               </el-dropdown>
             </span>
           </div>
-        </el-menu-item>
-      </el-menu>
+        </template>
+      </el-tree>
     </el-scrollbar>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { ChatLineSquare, Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const aiStore = useAIStore()
 const filterText = ref('')
+const treeRef = ref(null)
 
-const filteredChats = computed(() => {
-  if (!filterText.value) {
-    return aiStore.chats
-  }
-  return aiStore.chats.filter(chat => 
-    chat.title.toLowerCase().includes(filterText.value.toLowerCase())
-  )
+const defaultProps = {
+  children: 'children',
+  label: 'title',
+}
+
+const treeData = computed(() => {
+  return aiStore.chats.map(chat => ({
+    id: chat.id,
+    title: chat.title,
+  }))
 })
 
-const handleSelect = (id) => {
-  aiStore.setCurrentChat(parseInt(id))
+watch(filterText, (val) => {
+  treeRef.value?.filter(val)
+})
+
+const filterNode = (value, data) => {
+  if (!value) return true
+  return data.title.toLowerCase().includes(value.toLowerCase())
+}
+
+const handleNodeClick = (data) => {
+  aiStore.setCurrentChat(data.id)
 }
 
 const handleDeleteChat = async (chatId) => {
@@ -117,13 +129,12 @@ const truncateTitle = (title) => {
   font-size: var(--font-size-xsmall);
 }
 
-.chat-history-menu {
-  border-right: none;
+:deep(.el-tree) {
   background-color: transparent;
-  flex-grow: 1;
+  height: 100%;
 }
 
-.custom-menu-item {
+.custom-tree-node {
   flex: 1;
   display: flex;
   align-items: center;
@@ -147,7 +158,7 @@ const truncateTitle = (title) => {
   transition: opacity 0.3s ease;
 }
 
-.custom-menu-item:hover .chat-actions {
+.custom-tree-node:hover .chat-actions {
   opacity: 1;
 }
 
@@ -156,21 +167,15 @@ const truncateTitle = (title) => {
   padding: 2px;
 }
 
-:deep(.el-menu-item) {
+:deep(.el-tree-node__content) {
   height: 40px;
-  line-height: 40px;
-  padding: 0 20px;
-  margin-bottom: 4px;
-  border-radius: 4px;
-  font-size: var(--font-size-xsmall);
 }
 
-:deep(.el-menu-item:hover) {
+:deep(.el-tree-node__content:hover) {
   background-color: var(--background-color-light);
 }
 
-:deep(.el-menu-item.is-active),
-:deep(.el-menu-item:focus) {
+:deep(.el-tree-node.is-current > .el-tree-node__content) {
   background-color: var(--primary-light);
   color: var(--primary-color);
   font-weight: bold;
@@ -198,5 +203,13 @@ const truncateTitle = (title) => {
 
 :deep(.el-scrollbar__view) {
   height: 100%;
+}
+
+:deep(.el-tree-node__content) {
+  padding-left: 8px;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  display: none;
 }
 </style>
