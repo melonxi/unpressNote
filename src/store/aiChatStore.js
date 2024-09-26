@@ -16,6 +16,8 @@ export const useAIStore = defineStore('ai', () => {
   const currentChat = ref(null)
 
   const isInitialized = ref(false)
+  const isGenerating = ref(false)
+  const abortController = ref(null)
 
   async function initializeChats() {
     if (!isInitialized.value) {
@@ -107,7 +109,7 @@ export const useAIStore = defineStore('ai', () => {
   const settingsStore = useSettingsStore()
   const aiSettings = computed(() => settingsStore.aiSettings)
 
-  const sendChatRequest = async (messages, onChunk) => {
+  const sendChatRequest = async (messages, onChunk, signal) => {
     const { apiKey, baseURL, model, maxTokens, temperature, topP, frequencyPenalty, presencePenalty } = aiSettings.value
 
     if (!apiKey) {
@@ -117,10 +119,11 @@ export const useAIStore = defineStore('ai', () => {
     const openai = new OpenAI({
       baseURL: baseURL || 'https://api.deepseek.com',
       apiKey: apiKey,
-      dangerouslyAllowBrowser: true // Add this line
+      dangerouslyAllowBrowser: true
     });
 
     try {
+      console.log('开始流式请求')
       const stream = await openai.chat.completions.create({
         messages,
         model: model || "deepseek-chat",
@@ -130,15 +133,29 @@ export const useAIStore = defineStore('ai', () => {
         frequency_penalty: frequencyPenalty,
         presence_penalty: presencePenalty,
         stream: true,
+        signal: signal
       });
 
+      let fullContent = '';
+
       for await (const part of stream) {
+        if (signal && signal.aborted) {
+          console.log('检测到中断信号，退出流式处理循环')
+          break;
+        }
         const content = part.choices[0]?.delta?.content || '';
         if (content) {
+          fullContent += content;
           onChunk(content);
         }
       }
+
+      console.log('流式请求完成，完整生成内容：', fullContent)
     } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('流被中断')
+        throw error;
+      }
       console.error('发送聊天请求时出错:', error);
       throw error;
     }
@@ -147,22 +164,38 @@ export const useAIStore = defineStore('ai', () => {
   const sendMessage = async (message) => {
     if (!currentChat.value) return
 
+    console.log('开始发送消息:', message)
     const userMessage = { role: 'user', content: message }
     await addMessageToCurrentChat(userMessage)
 
     try {
+      isGenerating.value = true
+      console.log('创建新的 AbortController')
+      abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: '' }
       await addMessageToCurrentChat(assistantMessage)
 
       await sendChatRequest(currentChat.value.messages, (chunk) => {
         assistantMessage.content += chunk
         updateLastMessage(assistantMessage)
-      })
+      }, abortController.value.signal)
 
+      console.log('消息发送完成')
       return assistantMessage
     } catch (error) {
-      console.error('调用 AI API 时出错:', error)
-      throw error
+      if (error.name === 'AbortError') {
+        console.log('处理中断错误')
+        const interruptedMessage = ' [生成已中断]'
+        assistantMessage.content += interruptedMessage
+        await updateLastMessage(assistantMessage)
+      } else {
+        console.error('调用 AI API 时出错:', error)
+        throw error
+      }
+    } finally {
+      console.log('重置生成状态')
+      isGenerating.value = false
+      abortController.value = null
     }
   }
 
@@ -191,6 +224,7 @@ export const useAIStore = defineStore('ai', () => {
     }
 
     try {
+      console.log('开始总结聊天')
       const summary = await generateChatSummary(chat.messages)
       const newTitle = summary.slice(0, 50) + (summary.length > 50 ? '...' : '')
 
@@ -210,6 +244,27 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  async function generateChatSummary(messages) {
+    const prompt = [
+      { role: 'system', content: '请简洁地总结这段对话，以便用作聊天标题,尽量在十个字以内。' },
+      ...messages
+    ]
+
+    try {
+      console.log('开始生成聊天摘要')
+      let summary = ''
+      const tempController = new AbortController() // 创建一个临时的 AbortController
+      await sendChatRequest(prompt, (chunk) => {
+        summary += chunk
+      }, tempController.signal) // 使用临时 AbortController 的 signal
+      console.log('聊天摘要生成完成:', summary.trim())
+      return summary.trim()
+    } catch (error) {
+      console.error('Error generating chat summary:', error)
+      throw error
+    }
+  }
+
   async function summarizeAllChats() {
     for (const chat of chats.value) {
       if (chat.messages.length > chat.lastSummarizedMessageCount) {
@@ -218,21 +273,14 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function generateChatSummary(messages) {
-    const prompt = [
-      { role: 'system', content: 'Please summarize the following conversation in a concise manner, suitable for use as a chat title.' },
-      ...messages
-    ]
-
-    try {
-      let summary = ''
-      await sendChatRequest(prompt, (chunk) => {
-        summary += chunk
-      })
-      return summary.trim()
-    } catch (error) {
-      console.error('Error generating chat summary:', error)
-      throw error
+  const stopGeneration = () => {
+    if (abortController.value) {
+      console.log('触发中断生成')
+      abortController.value.abort()
+      isGenerating.value = false
+      console.log('生成状态已重置')
+    } else {
+      console.log('没有正在进行的生成可以中断')
     }
   }
 
@@ -253,5 +301,8 @@ export const useAIStore = defineStore('ai', () => {
     updateLastMessage,
     summarizeAndUpdateChat,
     summarizeAllChats,
+    isGenerating,
+    stopGeneration,
+    generateChatSummary,
   }
 })

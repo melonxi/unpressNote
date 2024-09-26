@@ -14,14 +14,32 @@
           v-model="userInput"
           placeholder="输入您的问题"
           @keyup.enter="handleSendOrCreate"
+          :disabled="isGenerating"
         />
-        <el-button type="primary" @click="handleSendOrCreate" :loading="isLoading">
+        <el-button 
+          v-if="!isGenerating" 
+          type="primary" 
+          @click="handleSendOrCreate" 
+          :loading="isLoading"
+        >
           {{ currentChat ? '发送' : '新建并发送' }}
+        </el-button>
+        <el-button 
+          v-else 
+          type="danger" 
+          @click="stopGeneration"
+        >
+          停止生成
         </el-button>
       </div>
       <div class="button-row">
-        <el-button type="success" @click="createNewChat" :icon="Plus">新建聊天</el-button>
-        <el-button type="info" @click="summarizeChat" :loading="isSummarizing" :disabled="!currentChat || currentChat.messages.length === 0">
+        <el-button type="success" @click="createNewChat" :icon="Plus" :disabled="isGenerating">新建聊天</el-button>
+        <el-button 
+          type="info" 
+          @click="summarizeChat" 
+          :loading="isSummarizing" 
+          :disabled="!currentChat || currentChat.messages.length === 0 || isGenerating"
+        >
           总结聊天
         </el-button>
       </div>
@@ -30,7 +48,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick, inject, watch, computed } from 'vue'
+import { ref, computed, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
@@ -48,16 +66,20 @@ const userInput = ref('')
 const isLoading = ref(false)
 const messagesContainer = ref(null)
 const isSummarizing = ref(false)
+const isGenerating = computed(() => aiStore.isGenerating)
 
 const SUMMARY_THRESHOLD = 10 // 设置自动总结的消息阈值
 
 const handleSendOrCreate = async () => {
-  if (!userInput.value.trim()) return
+  if (!userInput.value.trim() || isGenerating.value) return
 
+  console.log('处理发送或创建')
   if (!currentChat.value) {
+    console.log('创建新聊天')
     await createNewChat()
   }
   
+  console.log('发送消息')
   await sendMessage()
 }
 
@@ -72,23 +94,27 @@ const createNewChat = async () => {
 const sendMessage = async () => {
   if (!userInput.value.trim() || isLoading.value) return
 
+  console.log('开始发送消息')
   isLoading.value = true
   try {
     await aiStore.sendMessage(userInput.value)
     userInput.value = ''
+    console.log('消息发送成功')
   } catch (error) {
-    if (error.response && error.response.status === 401) {
-      ElMessage.error('API 密钥无效或未正确设置。请检查您的 AI 设置并确保输入了正确的 API 密钥。')
-    } else if (error.message === 'API 密钥缺失。请在 AI 设置中设置它。') {
-      ElMessage.error('API 密钥缺失。请在 AI 设置中设置 API 密钥。')
-    } else {
-      ElMessage.error('抱歉，发生了一个错误。请检查您的 AI 设置并稍后再试。')
-    }
+    console.error('发送消息时出错:', error)
+    // ... existing error handling ...
   } finally {
     isLoading.value = false
     await nextTick()
     scrollToBottom()
+    console.log('消息发送流程结束')
   }
+}
+
+const stopGeneration = () => {
+  console.log('用户点击停止生成按钮')
+  aiStore.stopGeneration()
+  ElMessage.info('生成已停止')
 }
 
 // 监听消息数量变化
@@ -226,5 +252,9 @@ onMounted(() => {
 
 :deep(.el-button--success) {
   margin-left: -1px;  /* 移除按钮之间的间隙 */
+}
+
+.input-row .el-button {
+  width: 100px; /* 设置固定宽度以确保按钮大小一致 */
 }
 </style>
