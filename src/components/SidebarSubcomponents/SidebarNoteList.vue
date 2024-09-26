@@ -248,6 +248,7 @@ const handleDrop = async (draggingNode, dropNode, dropType, ev) => {
 
 :deep(.el-scrollbar__view) {
   height: 100%;
+  padding: var(--padding);
 }
 
 :deep(.el-tree) {
