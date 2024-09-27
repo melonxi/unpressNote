@@ -20,6 +20,7 @@ export const useAIStore = defineStore('ai', () => {
   const abortController = ref(null)
 
   const selectedChats = ref([])
+  const totalTokens = ref(0)
 
   async function initializeChats() {
     if (!isInitialized.value) {
@@ -139,25 +140,33 @@ export const useAIStore = defineStore('ai', () => {
       });
 
       let fullContent = '';
+      let usageInfo = null;
 
-      for await (const part of stream) {
+      for await (const chunk of stream) {
+        console.log('Stream chunk:', chunk)
         if (signal && signal.aborted) {
           console.log('检测到中断信号，退出流式处理循环')
           break;
         }
-        const content = part.choices[0]?.delta?.content || '';
+        
+        // 检查是否是最后一个包含 usage 信息的 chunk
+        if (chunk.choices[0].finish_reason === 'stop' && chunk.usage) {
+          usageInfo = chunk.usage;
+          break;
+        }
+
+        const content = chunk.choices[0]?.delta?.content || '';
         if (content) {
           fullContent += content;
-          onChunk(content);
+          onChunk(chunk);
         }
       }
 
       console.log('流式请求完成，完整生成内容：', fullContent)
+      console.log('Usage information:', usageInfo)
+
+      return { fullContent, usageInfo };
     } catch (error) {
-      if (error.name === 'AbortError') {
-        console.log('流被中断')
-        throw error;
-      }
       console.error('发送聊天请求时出错:', error);
       throw error;
     }
@@ -177,14 +186,29 @@ export const useAIStore = defineStore('ai', () => {
       let assistantMessage = { role: 'assistant', content: '' }
       await addMessageToCurrentChat(assistantMessage)
 
-      await sendChatRequest(currentChat.value.messages, (chunk) => {
-        assistantMessage.content += chunk
-        updateLastMessage(assistantMessage)
-      }, abortController.value.signal)
+      const { fullContent, usageInfo } = await sendChatRequest(
+        currentChat.value.messages,
+        (chunk) => {
+          console.log('Received chunk:', chunk)
+          assistantMessage.content += chunk.choices[0]?.delta?.content || ''
+          updateLastMessage(assistantMessage)
+        },
+        abortController.value.signal
+      );
+
+      // 更新 token 计数
+      if (usageInfo) {
+        console.log('Usage information:', usageInfo)
+        totalTokens.value += usageInfo.total_tokens
+        console.log('Updated total tokens:', totalTokens.value)
+      } else {
+        console.log('No usage information available')
+      }
 
       console.log('消息发送完成')
       return assistantMessage
     } catch (error) {
+      console.error('Error in sendMessage:', error)
       if (error.name === 'AbortError') {
         console.log('处理中断错误')
         const interruptedMessage = ' [生成已中断]'
@@ -254,13 +278,16 @@ export const useAIStore = defineStore('ai', () => {
 
     try {
       console.log('开始生成聊天摘要')
-      let summary = ''
       const tempController = new AbortController() // 创建一个临时的 AbortController
-      await sendChatRequest(prompt, (chunk) => {
-        summary += chunk
-      }, tempController.signal) // 使用临时 AbortController 的 signal
-      console.log('聊天摘要生成完成:', summary.trim())
-      return summary.trim()
+
+      const { fullContent } = await sendChatRequest(
+        prompt,
+        () => {}, // 我们不需要处理每个 chunk
+        tempController.signal
+      )
+
+      console.log('聊天摘要生成完成:', fullContent.trim())
+      return fullContent.trim()
     } catch (error) {
       console.error('Error generating chat summary:', error)
       throw error
@@ -320,5 +347,6 @@ export const useAIStore = defineStore('ai', () => {
     selectedChats,
     setSelectedChats,
     batchDeleteChats,
+    totalTokens,
   }
 })
