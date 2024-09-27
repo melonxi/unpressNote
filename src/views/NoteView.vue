@@ -1,9 +1,7 @@
 <template>
   <el-container class="note-view">
     <!-- 左侧边栏 -->
-    <transition name="slide-fade">
-      <SideBar v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
-    </transition>
+    <SideBar v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
     <!-- 左侧边栏调整器 -->
     <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
@@ -11,15 +9,13 @@
     <!-- AI Area 调整器 -->
     <div v-if="showAiArea" class="resizer ai-area-resizer" @mousedown="startResizing('aiArea', $event)"></div>
     <!-- AI Area -->
-    <transition name="slide-fade">
-      <AiArea 
-        v-if="showAiArea" 
-        :aiAreaWidth="aiAreaWidth"
-        :showAiHistory="showAiHistory"
-        @toggleAiHistory="toggleAiHistory"
-        @aiHistoryWidthChange="handleAiHistoryWidthChange"
-      />
-    </transition>
+    <AiArea 
+      v-if="showAiArea" 
+      :aiAreaWidth="aiAreaWidth"
+      :showAiHistory="showAiHistory"
+      @toggleAiHistory="toggleAiHistory"
+      @aiHistoryWidthChange="handleAiHistoryWidthChange"
+    />
   </el-container>
 </template>
 
@@ -129,31 +125,27 @@ const handleAiHistoryWidthChange = (width) => {
 /* 调整器样式 */
 .resizer {
   width: 5px;
-  transition: background-color 0.3s ease;
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 10;
   cursor: col-resize;
+  background-color: var(--background-color-page);
 }
 
 .left-resizer {
   left: 0;
-  background-color: var(--background-color-page);
 }
 
 .ai-area-resizer {
   right: 0;
-  background-color: var(--background-color-page);
 }
 
 .resizer:hover {
-  opacity: 1;
   background-color: var(--primary-light);
 }
 
 .resizer:active {
-  opacity: 1;
   background-color: var(--primary-color);
 }
 
@@ -161,29 +153,5 @@ const handleAiHistoryWidthChange = (width) => {
 .el-container > * {
   position: relative;
   z-index: 2;
-}
-
-/* 过渡效果 */
-.slide-fade-enter-active,
-.slide-fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slide-fade-enter-from,
-.slide-fade-leave-to {
-  opacity: 0;
-  transform: translateX(-20px);
-}
-
-/* 为右侧的 AIBar 添加特殊的过渡效果 */
-.slide-fade-enter-active .ai-bar,
-.slide-fade-leave-active .ai-bar {
-  transition: all 0.3s ease;
-}
-
-.slide-fade-enter-from .ai-bar,
-.slide-fade-leave-to .ai-bar {
-  opacity: 0;
-  transform: translateX(20px);
 }
 </style>

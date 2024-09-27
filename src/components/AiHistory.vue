@@ -51,7 +51,6 @@ async function fetchData() {
   background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
-  transition: width 0.3s ease;
 }
 
 .ai-history-container {
@@ -78,15 +77,5 @@ async function fetchData() {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
-}
-
-.slide-fade-enter-active,
-.slide-fade-leave-active {
-  transition: all 0.3s ease;
-}
-
-.slide-fade-enter-from,
-.slide-fade-leave-to {
-  transform: translateX(-100%);
 }
 </style>
