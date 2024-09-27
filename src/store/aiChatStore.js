@@ -19,6 +19,8 @@ export const useAIStore = defineStore('ai', () => {
   const isGenerating = ref(false)
   const abortController = ref(null)
 
+  const selectedChats = ref([])
+
   async function initializeChats() {
     if (!isInitialized.value) {
       try {
@@ -284,6 +286,17 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  function setSelectedChats(chatIds) {
+    selectedChats.value = chatIds
+  }
+
+  async function batchDeleteChats(chatIds) {
+    for (const chatId of chatIds) {
+      await deleteChat(chatId)
+    }
+    selectedChats.value = []
+  }
+
   return {
     chats,
     currentChatId,
@@ -304,5 +317,8 @@ export const useAIStore = defineStore('ai', () => {
     isGenerating,
     stopGeneration,
     generateChatSummary,
+    selectedChats,
+    setSelectedChats,
+    batchDeleteChats,
   }
 })

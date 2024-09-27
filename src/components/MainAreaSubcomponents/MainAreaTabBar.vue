@@ -22,17 +22,17 @@
       </el-tooltip>
       <el-tooltip :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" placement="bottom">
         <el-button 
-          @click="toggleSidebar" 
+          @click="handleToggleSidebar" 
           :icon="showSidebar ? Fold : Expand" 
           :class="{ 'is-active': showSidebar }"
           circle
         ></el-button>
       </el-tooltip>
-      <el-tooltip :content="showAIBar ? '隐藏AI助手' : '显示AI助手'" placement="bottom">
+      <el-tooltip :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" placement="bottom">
         <el-button 
-          @click="toggleAIBar" 
+          @click="handleToggleAiArea" 
           :icon="Cpu"
-          :class="{ 'is-active': showAIBar }"
+          :class="{ 'is-active': showAiArea }"
           circle
         ></el-button>
       </el-tooltip>
@@ -115,9 +115,9 @@ const createNewNote = async () => {
 }
 
 const showSidebar = inject('showSidebar')
-const showAIBar = inject('showAIBar')
+const showAiArea = inject('showAiArea')
 const toggleSidebar = inject('toggleSidebar')
-const toggleAIBar = inject('toggleAIBar')
+const toggleAiArea = inject('toggleAiArea')
 
 const isToggling = ref(false)
 
@@ -130,15 +130,12 @@ const handleToggleSidebar = () => {
   }, 300) // 与动画持续时间相匹配
 }
 
-const handleToggleAIBar = () => {
-  if (isToggling.value) return
-  isToggling.value = true
-  toggleAIBar()
-  setTimeout(() => {
-    isToggling.value = false
-  }, 300) // 与动画持续时间相匹配
+const handleToggleAiArea = () => {
+  toggleAiArea()
 }
 
+console.log('Injected showAiArea:', showAiArea)
+console.log('Injected toggleAiArea:', toggleAiArea)
 </script>
 
 <style scoped>

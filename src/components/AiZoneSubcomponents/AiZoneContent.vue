@@ -65,23 +65,15 @@ import { ref, computed, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
-import * as ElementPlusIconsVue from '@element-plus/icons-vue'
-import { ElTooltip } from 'element-plus'
+import { ChatLineRound, VideoPlay, Plus, Document } from '@element-plus/icons-vue'
 
-const {
-  ChatLineRound,
-  VideoPlay,
-  Plus,
-  Document
-} = ElementPlusIconsVue
-
-const noteHeaderHeight = inject('noteHeaderHeight')
-const noteFooterHeight = inject('noteFooterHeight')
-const chatHistoryVisible = inject('chatHistoryVisible')
+// Use default values if injection fails
+const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
+const showAiHistory = inject('showAiHistory', ref(true))  // 使用 showAiHistory 替代 chatHistoryVisible
 
 const aiStore = useAIStore()
 const settingsStore = useSettingsStore()
-
 const currentChat = computed(() => aiStore.currentChat)
 const userInput = ref('')
 const isLoading = ref(false)
@@ -123,7 +115,7 @@ const sendMessage = async () => {
     console.log('消息发送成功')
   } catch (error) {
     console.error('发送消息时出错:', error)
-    // ... existing error handling ...
+    ElMessage.error('发送消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -180,19 +172,22 @@ const scrollToBottom = () => {
 const updateChatContentHeight = () => {
   const chatContent = document.querySelector('.chat-content')
   if (chatContent) {
-    const headerHeight = noteHeaderHeight.value || 0
-    const footerHeight = noteFooterHeight.value || 0
-    chatContent.style.height = `calc(100vh - ${headerHeight}px - ${footerHeight}px)`
-    // 移除这里的宽度设置
-    // chatContent.style.width = chatHistoryVisible.value ? '66.67%' : '100%'
+    const headerHeight = noteHeaderHeight.value || '50px'
+    const footerHeight = noteFooterHeight.value || '30px'
+    chatContent.style.height = `calc(100vh - ${headerHeight} - ${footerHeight})`
   }
 }
 
-watch([noteHeaderHeight, noteFooterHeight, chatHistoryVisible], updateChatContentHeight)
+watch([noteHeaderHeight, noteFooterHeight, showAiHistory], updateChatContentHeight)
 
 onMounted(() => {
   updateChatContentHeight()
   aiStore.initializeChats()
+  window.addEventListener('resize', updateChatContentHeight)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', updateChatContentHeight)
 })
 </script>
 
