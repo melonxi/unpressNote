@@ -1,8 +1,5 @@
 <template>
   <div class="toolbar ai-zone-toolbar">
-    <div class="left-group">
-      <h2 class="ai-bar-title">AI</h2>
-    </div>
     <div class="right-group">
       <el-tooltip :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
         <el-button 
@@ -31,29 +28,35 @@ const handleToggleAiHistory = () => {
 <style scoped>
 .ai-zone-toolbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   width: 100%;
+  height: 100%;
+  padding: 0 10px;
 }
 
-.left-group, .right-group {
+.right-group {
   display: flex;
   align-items: center;
-}
-
-.ai-bar-title {
-  margin: 0;
-  font-size: 1.2em;
 }
 
 .el-button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  transition: all 0.3s;
 }
 
-.el-button.is-circle.is-active {
+.el-button:hover {
+  background-color: var(--hover-color);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.el-button:active,
+.el-button.is-active {
   background-color: var(--primary-color);
+  border-color: var(--primary-color);
   color: var(--text-inverted);
 }
 </style>

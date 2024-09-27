@@ -20,14 +20,6 @@ import AiZoneToolBar from './AiZoneSubcomponents/AiZoneToolBar.vue'
 import AiZoneContent from './AiZoneSubcomponents/AiZoneContent.vue'
 import AiZoneStatusBar from './AiZoneSubcomponents/AiZoneStatusBar.vue'
 
-// 移除 width prop
-// const props = defineProps({
-//   width: {
-//     type: String,
-//     required: true
-//   }
-// })
-
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
 </script>
@@ -36,6 +28,35 @@ const noteFooterHeight = inject('noteFooterHeight')
 .ai-bar {
   height: 100%;
   overflow: hidden;
+  z-index: 2;
+  background-color: var(--background-color-page);
+  display: flex;
+  flex-direction: column;
 }
-/* ... */
+
+.ai-bar-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-bar-header {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
+}
+
+.ai-bar-main {
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ai-bar-footer {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
+}
 </style>

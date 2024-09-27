@@ -79,8 +79,29 @@ const goToSettings = () => {
 
 <style scoped>
 .sidebar-toolbar {
-  padding: 8px;
+  padding: 0 10px;
+  height: 100%;
+  display: flex;
+  align-items: center;
 }
 
-/* 移除所有特定的按钮样式 */
+.el-button {
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  transition: all 0.3s;
+}
+
+.el-button:hover {
+  background-color: var(--hover-color);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+}
+
+.el-button:active,
+.el-button.is-active {
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--text-inverted);
+}
 </style>

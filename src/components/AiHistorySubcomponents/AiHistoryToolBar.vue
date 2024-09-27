@@ -1,8 +1,5 @@
 <template>
   <div class="ai-history-toolbar">
-    <div class="left-group">
-      <h2 class="ai-history-title">聊天历史</h2>
-    </div>
     <div class="right-group">
       <el-tooltip content="新建聊天" placement="bottom">
         <el-button @click="createNewChat" :icon="Plus" circle></el-button>
@@ -58,16 +55,17 @@ const batchDelete = async () => {
 <style scoped>
 .ai-history-toolbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 0 var(--padding);
+  padding: 0 10px;
 }
 
-.left-group, .right-group {
+.right-group {
   display: flex;
   align-items: center;
+  gap: 8px;
 }
 
 .ai-history-title {
@@ -81,29 +79,30 @@ const batchDelete = async () => {
   max-width: 150px; 
 }
 
-.right-group {
-  gap: 8px;
-}
-
 .el-button {
-  background-color: transparent;
-  border: none;
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
   color: var(--text-secondary);
+  transition: all 0.3s;
 }
 
 .el-button:hover {
-  background-color: var(--hover-background);
+  background-color: var(--hover-color);
+  border-color: var(--primary-color);
   color: var(--primary-color);
 }
 
-.el-button:active {
-  background-color: var(--primary-light);
-  color: var(--primary-color);
+.el-button:active,
+.el-button.is-active {
+  background-color: var(--primary-color);
+  border-color: var(--primary-color);
+  color: var(--text-inverted);
 }
 
 .el-button.is-disabled {
-  background-color: transparent;
-  color: var(--text-secondary);
-  opacity: 0.5;
+  background-color: var(--background-color);
+  border-color: var(--border-color);
+  color: var(--text-disabled);
+  opacity: 0.7;
 }
 </style>
