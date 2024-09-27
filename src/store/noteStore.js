@@ -15,6 +15,8 @@ export const useNoteStore = defineStore('notes', () => {
   const isInitialized = ref(false)
   const openNotes = ref([])
   const currentNoteId = ref(null)
+  const selectedNotes = ref([])
+  const isSelectionMode = ref(false)
 
   const rootNotes = computed(() => {
     return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0)
@@ -357,6 +359,24 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  function setSelectedNotes(noteIds) {
+    selectedNotes.value = noteIds
+  }
+
+  async function batchDeleteNotes(noteIds) {
+    for (const noteId of noteIds) {
+      await deleteNote(noteId)
+    }
+    selectedNotes.value = []
+  }
+
+  function toggleSelectionMode() {
+    isSelectionMode.value = !isSelectionMode.value
+    if (!isSelectionMode.value) {
+      selectedNotes.value = []
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -372,5 +392,10 @@ export const useNoteStore = defineStore('notes', () => {
     closeNote,
     setCurrentNote,
     clearAllNotes,
+    selectedNotes,
+    setSelectedNotes,
+    batchDeleteNotes,
+    isSelectionMode,
+    toggleSelectionMode,
   }
 })

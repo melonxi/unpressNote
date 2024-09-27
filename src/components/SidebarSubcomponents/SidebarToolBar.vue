@@ -1,13 +1,21 @@
 <template>
   <div class="toolbar sidebar-toolbar button-group">
+    <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+      <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
+    </el-tooltip>
     <el-tooltip content="新建笔记" placement="bottom">
       <el-button @click="createNewNote" :icon="Plus" circle></el-button>
     </el-tooltip>
     <el-tooltip content="同步笔记" placement="bottom">
       <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
     </el-tooltip>
-    <el-tooltip content="清空所有笔记" placement="bottom">
-      <el-button @click="showClearConfirmation" :icon="Delete" circle></el-button>
+    <el-tooltip content="批量删除" placement="bottom">
+      <el-button 
+        @click="batchDelete" 
+        :icon="Delete" 
+        circle 
+        :disabled="!hasSelectedNotes"
+      ></el-button>
     </el-tooltip>
     <el-tooltip content="设置" placement="bottom">
       <el-button @click="goToSettings" :icon="Setting" circle></el-button>
@@ -16,15 +24,17 @@
 </template>
 
 <script setup>
-import { Plus, Refresh, Delete, Setting } from '@element-plus/icons-vue'
+import { Plus, Refresh, Delete, Setting, Select, Close } from '@element-plus/icons-vue'
 import { useNoteStore, useSyncStore } from '@/store'
-import { inject } from 'vue'
+import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 
 const noteStore = useNoteStore()
 const syncStore = useSyncStore()
 const router = useRouter()
+
+const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
 const createNewNote = async () => {
   try {
@@ -51,6 +61,27 @@ const syncNotes = async () => {
   } catch (error) {
     console.error('Failed to sync notes:', error)
     ElMessage.error('笔记同步失败')
+  }
+}
+
+const batchDelete = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要删除选中的 ${noteStore.selectedNotes.length} 个笔记吗？`,
+      '警告',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    await noteStore.batchDeleteNotes(noteStore.selectedNotes)
+    ElMessage.success('选中的笔记已删除')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete notes:', error)
+      ElMessage.error('删除笔记失败')
+    }
   }
 }
 

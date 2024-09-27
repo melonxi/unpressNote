@@ -20,25 +20,27 @@
       :current-node-key="aiStore.currentChatId?.toString()"
       @node-click="handleNodeClick"
       @current-change="handleCurrentChange"
-      show-checkbox
+      :show-checkbox="aiStore.isSelectionMode"
       @check="handleCheck"
     >
       <template #default="{ node, data }">
-        <el-tooltip :content="data.title" placement="right" :show-after="500">
-          <span class="chat-title">{{ data.title }}</span>
-        </el-tooltip>
-        <el-dropdown @command="(command) => handleCommand(command, data)">
-          <span class="more-button">
-            <el-icon><MoreFilled /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="delete">
-                <el-icon><Delete /></el-icon>删除
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="tree-node-content">
+          <el-tooltip :content="data.title" placement="right" :show-after="500">
+            <span class="chat-title">{{ data.title }}</span>
+          </el-tooltip>
+          <el-dropdown @command="(command) => handleCommand(command, data)">
+            <span class="more-button">
+              <el-icon><MoreFilled /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="delete">
+                  <el-icon><Delete /></el-icon>删除
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </template>
     </el-tree>
   </div>
@@ -76,7 +78,11 @@ const filterNode = (value, data) => {
 }
 
 const handleNodeClick = (data) => {
-  aiStore.setCurrentChat(data.id)
+  if (aiStore.isSelectionMode) {
+    treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
+  } else {
+    aiStore.setCurrentChat(data.id)
+  }
 }
 
 const handleCurrentChange = (data) => {
@@ -128,6 +134,7 @@ onMounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
+  
 }
 
 .search-container {
@@ -189,4 +196,14 @@ onMounted(() => {
 :deep(.el-dropdown-menu__item .el-icon) {
   margin-right: 8px;
 }
+
+.tree-node-content {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* 删除 .checkbox-placeholder 相关的样式 */
+
+/* ... 其他样式保持不变 ... */
 </style>

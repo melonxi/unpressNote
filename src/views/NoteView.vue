@@ -131,6 +131,7 @@ const handleAiHistoryWidthChange = (width) => {
   z-index: 10;
   cursor: col-resize;
   background-color: var(--background-color-page);
+  box-shadow: -2px 0 4px var(--shadow-color);
 }
 
 .left-resizer {

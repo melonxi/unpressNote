@@ -1,6 +1,9 @@
 <template>
   <div class="ai-history-toolbar">
     <div class="right-group">
+      <el-tooltip :content="aiStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+        <el-button @click="aiStore.toggleSelectionMode" :icon="aiStore.isSelectionMode ? Close : Select" circle></el-button>
+      </el-tooltip>
       <el-tooltip content="新建聊天" placement="bottom">
         <el-button @click="createNewChat" :icon="Plus" circle></el-button>
       </el-tooltip>
@@ -19,7 +22,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
-import { Plus, Delete } from '@element-plus/icons-vue'
+import { Plus, Delete, Select, Close } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const aiStore = useAIStore()

@@ -217,14 +217,14 @@ onBeforeUnmount(() => {
 
 .message.user {
   align-self: flex-end;
-  background-color: var(--primary-color);
+  background-color: var(--secondary-color);
   color: var(--text-inverted);
   border-bottom-right-radius: 4px;
 }
 
 .message.assistant {
   align-self: flex-start;
-  background-color: var(--surface-color);
+  background-color: var(--secondary-dark);
   color: var(--text-primary);
   border-bottom-left-radius: 4px;
   box-shadow: 0 1px 2px var(--shadow-light);
@@ -240,7 +240,7 @@ onBeforeUnmount(() => {
 
 .input-area {
   padding: 20px;
-  border-top: 1px solid var(--border-color);
+  box-shadow: 0 -5px 5px -5px var(--shadow-color);
 }
 
 .input-container {

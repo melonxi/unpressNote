@@ -1,9 +1,9 @@
 <template>
     <el-aside class="ai-area" :style="{ width: `${aiAreaWidth}px` }">
       <el-container class="ai-area-container">
-        <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" />
+        <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
         <div v-if="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
-        <AIBar :style="{ width: `${aiBarWidth}px` }" />
+        <AIBar :style="{ width: `${aiBarWidth}px` }" class="ai-bar" />
       </el-container>
     </el-aside>
 </template>
@@ -95,6 +95,7 @@ watch(() => props.showAiHistory, (newValue) => {
 .ai-history-resizer {
   width: 5px;
   background-color: var(--background-color-page);
+  box-shadow: -2px 0 4px var(--shadow-color);
   cursor: col-resize;
 }
 
@@ -104,5 +105,9 @@ watch(() => props.showAiHistory, (newValue) => {
 
 .ai-history-resizer:active {
   background-color: var(--primary-color);
+}
+
+.ai-bar {
+  box-shadow: -2px 0 4px var(--shadow-color);
 }
 </style>

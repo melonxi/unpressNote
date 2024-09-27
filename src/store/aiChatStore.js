@@ -22,6 +22,8 @@ export const useAIStore = defineStore('ai', () => {
   const selectedChats = ref([])
   const totalTokens = ref(0)
 
+  const isSelectionMode = ref(false)
+
   async function initializeChats() {
     if (!isInitialized.value) {
       try {
@@ -324,6 +326,13 @@ export const useAIStore = defineStore('ai', () => {
     selectedChats.value = []
   }
 
+  function toggleSelectionMode() {
+    isSelectionMode.value = !isSelectionMode.value
+    if (!isSelectionMode.value) {
+      selectedChats.value = []
+    }
+  }
+
   return {
     chats,
     currentChatId,
@@ -348,5 +357,7 @@ export const useAIStore = defineStore('ai', () => {
     setSelectedChats,
     batchDeleteChats,
     totalTokens,
+    isSelectionMode,
+    toggleSelectionMode,
   }
 })

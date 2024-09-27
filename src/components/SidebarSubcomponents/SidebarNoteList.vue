@@ -19,10 +19,12 @@
       :filter-node-method="filterNode"
       :expand-on-click-node="false"
       :current-node-key="noteStore.currentNoteId?.toString()"
-      :draggable="true"
+      :draggable="!noteStore.isSelectionMode"
       @node-click="handleNodeClick"
       @node-drag-end="handleDragEnd"
       @current-change="handleCurrentChange"
+      :show-checkbox="noteStore.isSelectionMode"
+      @check="handleCheck"
     >
       <template #default="{ node, data }">
         <el-tooltip :content="data.title" placement="right" :show-after="500">
@@ -93,9 +95,13 @@ const filterNode = (value, data) => {
 }
 
 const handleNodeClick = (data) => {
-  noteStore.openNote(data)
-  noteStore.setCurrentNote(data.id)
-  router.push(`/note/${data.id}`)
+  if (noteStore.isSelectionMode) {
+    treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
+  } else {
+    noteStore.openNote(data)
+    noteStore.setCurrentNote(data.id)
+    router.push(`/note/${data.id}`)
+  }
 }
 
 const handleCurrentChange = (data) => {
@@ -179,6 +185,10 @@ const handleDragEnd = async (draggingNode, dropNode, dropType) => {
     console.error('Failed to move note:', error)
     ElMessage.error('移动笔记失败')
   }
+}
+
+const handleCheck = (data, checked) => {
+  noteStore.setSelectedNotes(checked.checkedKeys)
 }
 
 onMounted(() => {
