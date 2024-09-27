@@ -165,11 +165,15 @@ body.resizing * {
 }
 
 .el-button:hover {
+  background-color: var(--hover-secondary);
+  color: var(--text-primary);
   transform: translateY(-2px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
 .el-button:active {
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
   transform: translateY(0);
   box-shadow: none;
 }

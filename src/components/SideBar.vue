@@ -1,6 +1,6 @@
 <template>
-  <el-aside v-show="showSidebar" :width="sidebarWidth + 'px'" class="sidebar" style="height: 100%">
-    <el-container class="sidebar-container" style="height: 100%">
+  <el-aside v-show="showSidebar" :width="sidebarWidth + 'px'" class="sidebar">
+    <el-container class="sidebar-container">
       <el-header :height="noteHeaderHeight" class="sidebar-header">
         <SidebarToolBar />
       </el-header>
@@ -43,18 +43,16 @@ async function fetchData() {
   }
   dataLoaded.value = true
 }
-
 </script>
 
 <style scoped>
 .sidebar {
-  background-color: var(--surface-color);
-  box-shadow: 0 0 10px var(--shadow-color);
   z-index: 2;
+  background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
-  transition: none; /* 移除所有过渡效果 */
-  height: 100%; /* 确保高度占满父容器 */
+  transition: width 0.3s ease;
+  height: 100%; 
 }
 
 .sidebar-container {
@@ -63,15 +61,13 @@ async function fetchData() {
   flex-direction: column;
 }
 
-.sidebar-header, .sidebar-footer {
-  background-color: var(--surface-light);
+.sidebar-header {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
 }
 
 .sidebar-main {
-  background-color: var(--surface-color);
   flex: 1;
   overflow: hidden;
   padding: 0;
@@ -80,7 +76,6 @@ async function fetchData() {
 }
 
 .sidebar-footer {
-  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);

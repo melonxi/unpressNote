@@ -25,7 +25,7 @@ import AIBar from '../components/AIBar.vue'
 
 // 定义响应式变量
 const sidebarWidth = ref(250)
-const aiBarWidth = ref(250)
+const aiBarWidth = ref(window.innerWidth / 2) // Set initial width to half of the window width
 const showSidebar = ref(true)
 const showAIBar = ref(true)
 const noteHeaderHeight = ref('50px')
@@ -43,7 +43,7 @@ provide('chatHistoryVisible', chatHistoryVisible)
 
 // 添加新的 ref 来存储上次打开的宽度
 const lastSidebarWidth = ref(250)
-const lastAIBarWidth = ref(250)
+const lastAIBarWidth = ref(window.innerWidth / 2) // Set last width to half of the window width
 
 // Add toggle functions
 const toggleSidebar = () => {
@@ -152,6 +152,7 @@ provide('startResizing', startResizing)
 onMounted(() => {
   document.addEventListener('mouseleave', handleMouseLeave)
   window.addEventListener('resize', handleResize)
+  initializeAIBarWidth() // Call the new function to set initial AIBar width
 })
 
 onUnmounted(() => {
@@ -186,19 +187,26 @@ const handleResize = () => {
   }
 }
 
+// Add this new function to initialize AIBar width
+const initializeAIBarWidth = () => {
+  const halfWidth = window.innerWidth / 2
+  aiBarWidth.value = Math.min(Math.max(halfWidth, minWidth.value), maxAIBarWidth.value)
+  lastAIBarWidth.value = aiBarWidth.value
+}
+
 </script>
 
 <style scoped>
 .note-view {
+  z-index: 0;
   height: 100vh;
-  background-color: var(--background-color-page);
+  background-color:transparent;
   position: relative;
 }
 
 /* 调整器样式 */
 .resizer {
-  width: 5px; /* 增加宽度，使其更容易点击 */
-  background-color: transparent; /* 设置为透明 */
+  width: 5px;
   transition: background-color 0.3s ease;
   position: absolute;
   top: 0;
@@ -207,8 +215,22 @@ const handleResize = () => {
   cursor: col-resize;
 }
 
-.resizer:hover,
+.left-resizer {
+  left: 0; /* 调整位置 */
+  background-color: var(--background-color-page);
+}
+
+.ai-bar-resizer {
+  right: 0; /* 调整位置 */
+  background-color: var(--surface-color);
+}
+
+.resizer:hover {
+  opacity: 1; /* 悬停和激活时完全不透明 */
+  background-color: var(--primary-light); /* 悬停和激活时改变颜色 */
+}
 .resizer:active {
+  opacity: 1; /* 悬停和激活时完全不透明 */
   background-color: var(--primary-color); /* 悬停和激活时改变颜色 */
 }
 
@@ -217,13 +239,7 @@ const handleResize = () => {
   content: none;
 }
 
-.left-resizer {
-  left: 0; /* 调整位置 */
-}
 
-.ai-bar-resizer {
-  right: 0; /* 调整位置 */
-}
 
 /* 确保其他组件在调整器之上 */
 .el-container > * {

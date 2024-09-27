@@ -1,13 +1,13 @@
 <template>
   <div class="toolbar sidebar-toolbar button-group">
     <el-tooltip content="新建笔记" placement="bottom">
-      <el-button @click="createNewNote" type="primary" :icon="Plus" circle></el-button>
+      <el-button @click="createNewNote" :icon="Plus" circle></el-button>
     </el-tooltip>
     <el-tooltip content="同步笔记" placement="bottom">
       <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
     </el-tooltip>
     <el-tooltip content="清空所有笔记" placement="bottom">
-      <el-button @click="showClearConfirmation" type="danger" :icon="Delete" circle></el-button>
+      <el-button @click="showClearConfirmation" :icon="Delete" circle></el-button>
     </el-tooltip>
     <el-tooltip content="设置" placement="bottom">
       <el-button @click="goToSettings" :icon="Setting" circle></el-button>
@@ -82,5 +82,5 @@ const goToSettings = () => {
   padding: 8px;
 }
 
-/* 移除其他按钮相关的样式，使用全局样式 */
+/* 移除所有特定的按钮样式 */
 </style>

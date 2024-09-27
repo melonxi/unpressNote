@@ -160,7 +160,7 @@ onMounted(() => {
 }
 
 :deep(.el-tree-node__content:hover) {
-  background-color: var(--background-color-light);
+  background-color: var(--primary-light);
 }
 
 :deep(.el-tree-node.is-current > .el-tree-node__content) {
@@ -176,7 +176,7 @@ onMounted(() => {
 }
 
 :deep(.el-dropdown-menu__item:hover) {
-  background-color: var(--background-color-light);
+  background-color: var(--primary-light);
   color: var(--primary-color);
 }
 

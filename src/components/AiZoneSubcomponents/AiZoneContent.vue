@@ -199,10 +199,9 @@ onMounted(() => {
 <style scoped>
 .chat-content {
   display: flex;
-  flex-direction: column;
   height: 100%;
   width: 100%;
-  background-color: var(--background-color-light);
+  flex-direction: column;
 }
 
 .messages {
@@ -246,7 +245,6 @@ onMounted(() => {
 
 .input-area {
   padding: 20px;
-  background-color: var(--surface-color);
   border-top: 1px solid var(--border-color);
 }
 

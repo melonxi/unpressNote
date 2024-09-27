@@ -45,9 +45,8 @@ provide('toggleChatHistory', toggleChatHistory)
 
 <style scoped>
 .ai-bar {
-  background-color: var(--surface-dark);
-  box-shadow: -2px 0 10px var(--shadow-color);
   z-index: 2;
+  background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
   transition: width 0.3s ease;
@@ -61,7 +60,6 @@ provide('toggleChatHistory', toggleChatHistory)
 }
 
 .ai-bar-header {
-  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -76,7 +74,6 @@ provide('toggleChatHistory', toggleChatHistory)
 }
 
 .ai-bar-footer {
-  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -90,13 +87,11 @@ provide('toggleChatHistory', toggleChatHistory)
 }
 
 .chat-history-column {
-  background-color: var(--surface-dark);
   transition: width 0.3s ease;
   overflow: hidden;
 }
 
 .content-column {
-  background-color: var(--surface-color);
   transition: width 0.3s ease;
   overflow: hidden;
 }

@@ -30,18 +30,11 @@ const noteFooterHeight = inject('noteFooterHeight')
   overflow: hidden;
   height: 100%;
   background-color: var(--surface-color);
+  z-index: 1;
   transition: all 0.3s ease; /* 添加过渡效果 */
 }
 
 .main-header {
-  background-color: var(--surface-light);
-  display: flex;
-  align-items: center;
-  padding: 0 var(--padding);
-}
-
-.main-footer {
-  background-color: var(--surface-dark);
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
@@ -51,6 +44,11 @@ const noteFooterHeight = inject('noteFooterHeight')
   flex: 1;
   overflow: auto;
   padding: var(--padding);
-  background-color: var(--surface-color);
+}
+
+.main-footer {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
 }
 </style>
