@@ -48,7 +48,6 @@ import { Plus, Fold, Expand, Cpu } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
-const noteHeaderHeight = inject('noteHeaderHeight')
 
 const openNotes = computed(() => noteStore.openNotes || [])
 
@@ -98,19 +97,10 @@ const switchTab = async (tab) => {
 
 const createNewNote = async () => {
   try {
-    const newNote = {
-      title: 'New Note',
-      content: '',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      parent_id: 0,
-    }
-    const addedNote = await noteStore.addNote(newNote)
-    noteStore.openNote(addedNote)
-    noteStore.setCurrentNote(addedNote.id.toString())
-    router.push(`/note/${addedNote.id}`)
+    const createdNote = await noteStore.createNewNote()
+    router.push(`/note/${createdNote.id}`)
   } catch (error) {
-    console.error('Error creating new note:', error)
+    // Error is already handled in the store
   }
 }
 

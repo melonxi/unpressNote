@@ -38,19 +38,11 @@ const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
 const createNewNote = async () => {
   try {
-    const newNote = {
-      title: 'New Note',
-      content: '',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      parent_id: 0,
-    }
-    const createdNote = await noteStore.addNote(newNote)
+    const createdNote = await noteStore.createNewNote()
     ElMessage.success('新笔记创建成功')
-    noteStore.openNote(createdNote)
+    router.push(`/note/${createdNote.id}`)
   } catch (error) {
-    console.error('Failed to create new note:', error)
-    ElMessage.error('创建新笔记失败')
+    // Error is already handled in the store
   }
 }
 

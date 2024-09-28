@@ -46,7 +46,7 @@ export const useNoteStore = defineStore('notes', () => {
       const notes = await db.notes.toArray()
       const treeMap = {}
       notes.forEach(note => {
-        treeMap[note.id] = { ...note, children: [], content: note.content || '<p></p>' }
+        treeMap[note.id] = { ...note, children: [], content: typeof note.content === 'string' ? JSON.parse(note.content) : note.content }
       })
       noteTreeMap.value = treeMap
       buildTreeStructure()
@@ -111,7 +111,7 @@ export const useNoteStore = defineStore('notes', () => {
       console.log(`开始添加新笔记，父ID: ${parentId}`);
       const newNote = {
         ...note,
-        content: note.content || '<p></p>', // 设置默认的 HTML 内容
+        content: typeof note.content === 'string' ? note.content : JSON.stringify(note.content),
         parent_id: parentId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -189,7 +189,7 @@ export const useNoteStore = defineStore('notes', () => {
       if (note) {
         const updatedNote = {
           ...note,
-          [field]: field === 'content' ? updatedData : updatedData.trim(),
+          [field]: field === 'content' ? JSON.stringify(updatedData) : updatedData.trim(),
           updated_at: new Date().toISOString()
         };
 
@@ -381,6 +381,39 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function createNewNote() {
+    try {
+      const newNote = {
+        title: 'New Note',
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: 'Start writing here...'
+                }
+              ]
+            }
+          ]
+        },
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        parent_id: 0,
+      }
+      const createdNote = await addNote(newNote)
+      openNote(createdNote)
+      setCurrentNote(createdNote.id.toString())
+      return createdNote
+    } catch (error) {
+      console.error('Failed to create new note:', error)
+      ElMessage.error('创建新笔记失败')
+      throw error
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -401,5 +434,6 @@ export const useNoteStore = defineStore('notes', () => {
     batchDeleteNotes,
     isSelectionMode,
     toggleSelectionMode,
+    createNewNote,
   }
 })
