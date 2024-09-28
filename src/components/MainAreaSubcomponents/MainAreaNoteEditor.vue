@@ -15,8 +15,6 @@
         :editable="true"
         :autofocus="'end'"
         placeholder="Start writing your note..."
-        @insert-table="handleInsertTable"
-        @add-column-before="handleAddColumnBefore"
       />
     </div>
   </div>
@@ -109,15 +107,7 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 
 const editorCore = ref(null)
 
-const handleInsertTable = () => {
-  console.log('MainAreaNoteEditor: handleInsertTable called');
-  editorCore.value?.insertTable();
-};
-
-const handleAddColumnBefore = () => {
-  console.log('MainAreaNoteEditor: handleAddColumnBefore called');
-  editorCore.value?.addColumnBefore();
-};
+// Remove table-related handler functions
 
 </script>
 

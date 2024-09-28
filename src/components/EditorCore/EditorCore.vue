@@ -25,10 +25,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import EditorToolbar from './EditorToolbar.vue';
 import { Markdown } from 'tiptap-markdown';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableHeader from '@tiptap/extension-table-header';
-import TableCell from '@tiptap/extension-table-cell';
+// Remove table-related imports
 
 const props = defineProps({
     content: {
@@ -97,12 +94,7 @@ onMounted(() => {
                 transformPastedText: true,
                 transformCopiedText: true,
             }),
-            Table.configure({
-                resizable: true,
-            }),
-            TableRow,
-            TableHeader,
-            TableCell,
+            // Remove table-related extensions
         ],
         content: props.content,
         editable: props.editable,
@@ -138,62 +130,7 @@ watch(() => props.editable, (newEditable) => {
     }
 });
 
-// Move these function declarations before the defineExpose block
-const insertTable = () => {
-    console.log('EditorCore: insertTable method called');
-    editor.value.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    console.log('EditorCore: insertTable command executed');
-};
-
-const addColumnBefore = () => {
-    console.log('EditorCore: addColumnBefore method called');
-    editor.value.chain().focus().addColumnBefore().run();
-    console.log('EditorCore: addColumnBefore command executed');
-};
-
-const addColumnAfter = () => {
-    editor.value.chain().focus().addColumnAfter().run();
-};
-
-const deleteColumn = () => {
-    editor.value.chain().focus().deleteColumn().run();
-};
-
-const addRowBefore = () => {
-    editor.value.chain().focus().addRowBefore().run();
-};
-
-const addRowAfter = () => {
-    editor.value.chain().focus().addRowAfter().run();
-};
-
-const deleteRow = () => {
-    editor.value.chain().focus().deleteRow().run();
-};
-
-const deleteTable = () => {
-    editor.value.chain().focus().deleteTable().run();
-};
-
-const mergeCells = () => {
-    editor.value.chain().focus().mergeCells().run();
-};
-
-const splitCell = () => {
-    editor.value.chain().focus().splitCell().run();
-};
-
-const toggleHeaderColumn = () => {
-    editor.value.chain().focus().toggleHeaderColumn().run();
-};
-
-const toggleHeaderRow = () => {
-    editor.value.chain().focus().toggleHeaderRow().run();
-};
-
-const toggleHeaderCell = () => {
-    editor.value.chain().focus().toggleHeaderCell().run();
-};
+// Remove all table-related functions (insertTable, addColumnBefore, etc.)
 
 // Helper methods
 const getHTML = () => editor.value?.getHTML();
@@ -208,19 +145,7 @@ defineExpose({
     undo,
     redo,
     addImage: showImageInput,
-    insertTable,
-    addColumnBefore,
-    addColumnAfter,
-    deleteColumn,
-    addRowBefore,
-    addRowAfter,
-    deleteRow,
-    deleteTable,
-    mergeCells,
-    splitCell,
-    toggleHeaderColumn,
-    toggleHeaderRow,
-    toggleHeaderCell,
+    // Remove all table-related method exposures
 });
 
 </script>
