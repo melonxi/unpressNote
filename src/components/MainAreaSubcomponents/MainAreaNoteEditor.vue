@@ -6,12 +6,7 @@
       placeholder="Enter note title"
       @input="saveNote('title')"
     />
-    <textarea
-      v-model="noteContent"
-      class="note-content"
-      placeholder="Start writing your note..."
-      @input="saveNote('content')"
-    ></textarea>
+    <editor-content :editor="editor" class="note-content" />
   </div>
   <div v-else class="welcome-page">
     <h1>Welcome to Your Note App</h1>
@@ -20,16 +15,19 @@
 </template>
 
 <script setup>
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useNoteStore } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
-import { debounce } from 'lodash'; // 确保已安装 lodash
+import { debounce } from 'lodash';
+import { Editor, EditorContent } from '@tiptap/vue-3';
+import StarterKit from '@tiptap/starter-kit';
 
 const noteStore = useNoteStore();
 const route = useRoute();
 const router = useRouter();
 
 const currentNote = computed(() => {
+  console.log('Computing currentNote, openNotes:', noteStore.openNotes, 'currentNoteId:', noteStore.currentNoteId);
   if (noteStore.openNotes.length === 0) {
     return null;
   }
@@ -37,30 +35,43 @@ const currentNote = computed(() => {
 });
 
 const noteTitle = ref('');
-const noteContent = ref('');
+const editor = ref(null);
 
 const saveNote = debounce((field) => {
+  console.log('Saving note, field:', field);
   if (currentNote.value) {
-    const updatedData = field === 'title' ? noteTitle.value : noteContent.value;
+    const updatedData = field === 'title' ? noteTitle.value : editor.value.getHTML();
     noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData);
   }
 }, 300);
 
 const loadNote = (note) => {
+  console.log('Loading note:', note);
   if (note) {
     noteTitle.value = note.title;
-    noteContent.value = note.content;
+    console.log('Set note title:', noteTitle.value);
+    if (editor.value) {
+      console.log('Setting editor content:', note.content);
+      editor.value.commands.setContent(note.content);
+    } else {
+      console.log('Editor not initialized yet');
+    }
   } else {
     noteTitle.value = '';
-    noteContent.value = '';
+    if (editor.value) {
+      console.log('Clearing editor content');
+      editor.value.commands.setContent('');
+    }
   }
 };
 
 watch(currentNote, (newNote) => {
+  console.log('currentNote changed:', newNote);
   loadNote(newNote);
 }, { immediate: true });
 
 watch(() => route.params.id, (newId) => {
+  console.log('Route params id changed:', newId);
   if (newId) {
     noteStore.setCurrentNote(newId);
   } else {
@@ -69,6 +80,7 @@ watch(() => route.params.id, (newId) => {
 });
 
 watch(() => noteStore.openNotes, (newOpenNotes) => {
+  console.log('openNotes changed:', newOpenNotes);
   if (newOpenNotes.length === 0) {
     noteStore.setCurrentNote(null);
     router.push('/');
@@ -78,6 +90,27 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
   }
 }, { deep: true });
 
+onMounted(() => {
+  console.log('MainAreaNoteEditor mounted');
+  editor.value = new Editor({
+    extensions: [StarterKit],
+    content: currentNote.value ? currentNote.value.content : '',
+    onUpdate: ({ editor }) => {
+      saveNote('content');
+    },
+  });
+  console.log('Tiptap editor initialized');
+  if (currentNote.value) {
+    console.log('Setting initial content:', currentNote.value.content);
+    editor.value.commands.setContent(currentNote.value.content);
+  }
+});
+
+onBeforeUnmount(() => {
+  if (editor.value) {
+    editor.value.destroy();
+  }
+});
 </script>
 
 <style scoped>
@@ -101,14 +134,13 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 
 .note-content {
   flex-grow: 1;
-  resize: none;
-  border: none;
-  outline: none;
+  overflow-y: auto;
   font-size: var(--font-size-small);
   line-height: 1.5;
   padding: 12px 0;
-  background-color: transparent;
   font-family: var(--font-family);
+  border: 1px solid #ccc; /* 添加边框以便于调试 */
+  min-height: 200px; /* 设置最小高度 */
 }
 
 .welcome-page {
@@ -128,5 +160,15 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 
 .welcome-page p {
   font-size: 16px;
+}
+
+/* Tiptap 编辑器样式 */
+:deep(.ProseMirror) {
+  outline: none;
+  min-height: 100px; /* 设置最小高度 */
+}
+
+:deep(.ProseMirror p) {
+  margin: 0 0 1em 0;
 }
 </style>

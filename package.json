@@ -32,16 +32,21 @@
     "wait-on": "^8.0.1"
   },
   "dependencies": {
+    "@tiptap/pm": "^2.7.4",
+    "@tiptap/starter-kit": "^2.7.4",
+    "@tiptap/vue-3": "^2.7.4",
     "axios": "^1.7.7",
     "crypto-js": "^4.2.0",
     "dexie": "^4.0.8",
     "element-plus": "^2.8.3",
     "idb": "^8.0.0",
+    "lodash": "^4.17.21",
     "openai": "^4.63.0",
     "pinia": "^2.2.2",
     "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",
     "vditor": "^3.10.6",
+    "vue-quilly": "^1.0.5",
     "vue-router": "^4.4.5"
   }
 }

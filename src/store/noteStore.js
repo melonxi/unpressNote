@@ -46,7 +46,7 @@ export const useNoteStore = defineStore('notes', () => {
       const notes = await db.notes.toArray()
       const treeMap = {}
       notes.forEach(note => {
-        treeMap[note.id] = { ...note, children: [] }
+        treeMap[note.id] = { ...note, children: [], content: note.content || '<p></p>' }
       })
       noteTreeMap.value = treeMap
       buildTreeStructure()
@@ -111,6 +111,7 @@ export const useNoteStore = defineStore('notes', () => {
       console.log(`开始添加新笔记，父ID: ${parentId}`);
       const newNote = {
         ...note,
+        content: note.content || '<p></p>', // 设置默认的 HTML 内容
         parent_id: parentId,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -125,6 +126,7 @@ export const useNoteStore = defineStore('notes', () => {
         noteTreeMap.value[parentId].children.push(newNote);
       }
       console.log(`新笔记添加完成，ID: ${id}`);
+      openNote(newNote); // 确保新笔记被打开
       return newNote;
     } catch (error) {
       console.error('添加笔记失败:', error);
@@ -187,7 +189,7 @@ export const useNoteStore = defineStore('notes', () => {
       if (note) {
         const updatedNote = {
           ...note,
-          [field]: updatedData,
+          [field]: field === 'content' ? updatedData : updatedData.trim(),
           updated_at: new Date().toISOString()
         };
 
@@ -327,6 +329,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function openNote(note) {
+    console.log('Opening note:', note);
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
       openNotes.value.push({ ...note })
       setCurrentNote(note.id.toString())
@@ -342,6 +345,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function setCurrentNote(id) {
+    console.log('Setting current note:', id);
     currentNoteId.value = id ? id.toString() : null
   }
 
