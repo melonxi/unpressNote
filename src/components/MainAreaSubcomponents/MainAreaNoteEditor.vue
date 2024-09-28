@@ -6,7 +6,11 @@
       placeholder="Enter note title"
       @input="saveNote('title')"
     />
-    <editor-content :editor="editor" class="note-content" />
+    <editor-core
+      v-model:content="noteContent"
+      class="note-content"
+      @update:content="saveNote('content')"
+    />
   </div>
   <div v-else class="welcome-page">
     <h1>Welcome to Your Note App</h1>
@@ -15,12 +19,11 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useNoteStore } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
 import { debounce } from 'lodash';
-import { Editor, EditorContent } from '@tiptap/vue-3';
-import StarterKit from '@tiptap/starter-kit';
+import EditorCore from '@/components/EditorCore/EditorCore.vue';
 
 const noteStore = useNoteStore();
 const route = useRoute();
@@ -35,12 +38,12 @@ const currentNote = computed(() => {
 });
 
 const noteTitle = ref('');
-const editor = ref(null);
+const noteContent = ref('');
 
 const saveNote = debounce((field) => {
   console.log('Saving note, field:', field);
   if (currentNote.value) {
-    const updatedData = field === 'title' ? noteTitle.value : editor.value.getHTML();
+    const updatedData = field === 'title' ? noteTitle.value : noteContent.value;
     noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData);
   }
 }, 300);
@@ -49,19 +52,13 @@ const loadNote = (note) => {
   console.log('Loading note:', note);
   if (note) {
     noteTitle.value = note.title;
+    noteContent.value = note.content;
     console.log('Set note title:', noteTitle.value);
-    if (editor.value) {
-      console.log('Setting editor content:', note.content);
-      editor.value.commands.setContent(note.content);
-    } else {
-      console.log('Editor not initialized yet');
-    }
+    console.log('Set note content:', noteContent.value);
   } else {
     noteTitle.value = '';
-    if (editor.value) {
-      console.log('Clearing editor content');
-      editor.value.commands.setContent('');
-    }
+    noteContent.value = '';
+    console.log('Cleared note title and content');
   }
 };
 
@@ -89,28 +86,6 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
     router.push(`/note/${newOpenNotes[0].id}`);
   }
 }, { deep: true });
-
-onMounted(() => {
-  console.log('MainAreaNoteEditor mounted');
-  editor.value = new Editor({
-    extensions: [StarterKit],
-    content: currentNote.value ? currentNote.value.content : '',
-    onUpdate: ({ editor }) => {
-      saveNote('content');
-    },
-  });
-  console.log('Tiptap editor initialized');
-  if (currentNote.value) {
-    console.log('Setting initial content:', currentNote.value.content);
-    editor.value.commands.setContent(currentNote.value.content);
-  }
-});
-
-onBeforeUnmount(() => {
-  if (editor.value) {
-    editor.value.destroy();
-  }
-});
 </script>
 
 <style scoped>
@@ -160,15 +135,5 @@ onBeforeUnmount(() => {
 
 .welcome-page p {
   font-size: 16px;
-}
-
-/* Tiptap 编辑器样式 */
-:deep(.ProseMirror) {
-  outline: none;
-  min-height: 100px; /* 设置最小高度 */
-}
-
-:deep(.ProseMirror p) {
-  margin: 0 0 1em 0;
 }
 </style>
