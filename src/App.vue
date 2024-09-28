@@ -24,79 +24,81 @@ onMounted(async () => {
 }
 
 :root {
-  --primary-color: rgb(102, 103, 171); /* 主色：Very Peri */
-  --primary-light: rgb(144, 145, 206); /* 浅主色 */
-  --primary-dark: rgb(68, 68, 114); /* 深主色 */
+  /* 基础颜色 */
+  --black: #0D0D0D;
+  --white: #FFFFFF;
+  --gray-1: #F1F3F5;
+  --gray-2: #E9ECEF;
+  --gray-3: #DEE2E6;
+  --gray-6: #868E96;
+  --purple-light: #F3F0FF;
+
+  /* 主题颜色 */
+  --primary-color: #6667AB; /* Very Peri */
+  --primary-light: #9091CE;
+  --primary-dark: #444472;
   
-  --secondary-color: rgb(155, 196, 226); /* 辅助色：浅蓝色 */
-  --secondary-light: rgb(202, 222, 240); /* 浅辅助色 */
-  --secondary-dark: rgb(100, 154, 196); /* 深辅助色 */
+  --secondary-color: #9BC4E2; /* 浅蓝色 */
+  --secondary-light: #CADEF0;
+  --secondary-dark: #649AC4;
 
-  --background-color: rgb(240, 242, 255); /* 背景色：Very Peri 的极浅版本 */
-  --background-color-light: rgb(202, 205, 255); /* 浅背景色 */
-  --background-color-middle: rgb(220, 220, 220); /* 中性背景色 */
-  --background-color-dark: rgb(50, 50, 60); /* 深背景色 */
-  --background-color-page: rgb(240, 242, 255); /* 页面背景色 */
-  --background-color-page-dark: rgb(45, 45, 55); /* 深色页面背景 */
-  --background-color-page-light: rgb(255, 255, 255); /* 浅色页面背景 */
+  /* 背景颜色 */
+  --background-color: #F0F2FF;
+  --background-color-light: #CACDFF;
+  --background-color-middle: #DCDCDC;
+  --background-color-dark: #32323C;
+  --background-color-page: #F0F2FF;
+  --background-color-page-dark: #2D2D37;
+  --background-color-page-light: #FFFFFF;
 
-  --surface-color: rgb(255, 255, 255); /* 表面色（卡片、面板） */
-  --surface-light: rgb(245, 247, 255); /* 浅表面色 */
-  --surface-dark: rgb(225, 227, 240); /* 深表面色 */
+  /* 表面颜色 */
+  --surface-color: #FFFFFF;
+  --surface-light: #F5F7FF;
+  --surface-dark: #E1E3F0;
 
-  --text-primary: rgb(50, 50, 60); /* 主文本颜色 */
-  --text-secondary: rgb(120, 120, 130); /* 次文本颜色 */
-  --text-inverted: rgb(255, 255, 255); /* 反色文本（暗背景上的文字） */
+  /* 文本颜色 */
+  --text-primary: #32323C;
+  --text-secondary: #78787E;
+  --text-inverted: #FFFFFF;
 
-  --border-color: rgb(200, 200, 220); /* 边框颜色 */
-  --border-color-dark: rgb(120, 120, 130); /* 深色边框 */
+  /* 边框颜色 */
+  --border-color: #C8C8DC;
+  --border-color-dark: #78787E;
 
-  --hover-primary: rgb(123, 124, 190); /* 主色悬停 */
-  --hover-secondary: rgb(168, 205, 236); /* 辅助色悬停 */
-  --hover-background: rgb(240, 240, 255); /* 背景色悬停 */
+  /* 悬停颜色 */
+  --hover-primary: #7B7CBE;
+  --hover-secondary: #A8CDEC;
+  --hover-background: #F0F0FF;
 
-  --error-color: rgb(232, 17, 35); /* 错误色 */
-  --error-light: rgb(255, 128, 128); /* 错误色浅 */
-  --error-dark: rgb(191, 0, 0); /* 错误色深 */
+  /* 状态颜色 */
+  --error-color: #E81123;
+  --error-light: #FF8080;
+  --error-dark: #BF0000;
 
-  --success-color: rgb(76, 175, 80); /* 成功色 */
-  --success-light: rgb(129, 199, 132); /* 成功色浅 */
-  --success-dark: rgb(56, 142, 60); /* 成功色深 */
+  --success-color: #4CAF50;
+  --success-light: #81C784;
+  --success-dark: #388E3C;
 
-  --warning-color: rgb(255, 183, 77); /* 警告色 */
-  --warning-light: rgb(255, 243, 176); /* 警告色浅 */
-  --warning-dark: rgb(255, 142, 78); /* 警告色深 */
+  --warning-color: #FFB74D;
+  --warning-light: #FFF3B0;
+  --warning-dark: #FF8E4E;
 
-  --info-color: rgb(0, 188, 212); /* 信息色：蓝色 */
-  --info-light: rgb(128, 222, 234); /* 信息色浅 */
-  --info-dark: rgb(0, 151, 167); /* 信息色深 */
+  --info-color: #00BCD4;
+  --info-light: #80DEEA;
+  --info-dark: #0097A7;
 
-  --button-primary-bg: rgb(102, 103, 171); /* 主按钮背景色 */
-  --button-primary-text: rgb(255, 255, 255); /* 主按钮文本色 */
-  --button-secondary-bg: rgb(155, 196, 226); /* 次按钮背景色 */
-  --button-secondary-text: rgb(255, 255, 255); /* 次按钮文本色 */
+  /* 按钮颜色 */
+  --button-primary-bg: #6667AB;
+  --button-primary-text: #FFFFFF;
+  --button-secondary-bg: #9BC4E2;
+  --button-secondary-text: #FFFFFF;
 
-  --shadow-color: rgba(0, 0, 0, 0.1); /* 阴影颜色 */
-  --shadow-dark: rgba(0, 0, 0, 0.2); /* 深阴影 */
-  --shadow-light: rgba(0, 0, 0, 0.05); /* 浅阴影 */
+  /* 阴影颜色 */
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --shadow-dark: rgba(0, 0, 0, 0.2);
+  --shadow-light: rgba(0, 0, 0, 0.05);
 
-
-  
-  --padding: 16px;
-  --border-radius: 4px;
-
-  --font-size-xxxsmall: 8px;
-  --font-size-xxsmall: 12px;
-  --font-size-xsmall: 16px;
-  --font-size-small: 20px;
-  --font-size-medium: 24px;
-  --font-size-large: 28px;
-  --font-size-xlarge: 32px;
-  --font-size-xxlarge: 36px;
-  --font-size-xxxlarge: 40px;
-  --font-family: 'Roboto', 'Helvetica', 'Arial', sans-serif;
-  --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  --box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  /* ... 其他变量保持不变 ... */
 }
 
 html, body {

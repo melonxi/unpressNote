@@ -40,6 +40,9 @@
       <button @click="$emit('add-image')">
         插入图片
       </button>
+      <button @click="editor.chain().focus().toggleTaskList().run()" :class="{ 'is-active': editor.isActive('taskList') }">
+        任务列表
+      </button>
     </div>
   </div>
 </template>
@@ -65,7 +68,7 @@ const emit = defineEmits([
 <style lang="scss" scoped>
 .editor-toolbar {
   padding: 0.5rem;
-  border-bottom: 1px solid #ccc;
+  border-bottom: 1px solid var(--gray-2);
 
   .button-group {
     display: flex;
@@ -80,13 +83,15 @@ const emit = defineEmits([
     cursor: pointer;
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
+    color: var(--gray-6);
 
     &:hover {
-      background-color: #f0f0f0;
+      background-color: var(--gray-1);
     }
 
     &.is-active {
-      background-color: #e0e0e0;
+      background-color: var(--gray-2);
+      color: var(--black);
     }
   }
 }

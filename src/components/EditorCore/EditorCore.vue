@@ -14,7 +14,7 @@
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
-import { Editor, EditorContent } from '@tiptap/vue-3';
+import { useEditor, EditorContent } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
@@ -25,7 +25,8 @@ import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import EditorToolbar from './EditorToolbar.vue';
 import { Markdown } from 'tiptap-markdown';
-// Remove table-related imports
+import TaskList from '@tiptap/extension-task-list';
+import TaskItem from '@tiptap/extension-task-item';
 
 const props = defineProps({
     content: {
@@ -48,7 +49,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:content']);
 
-const editor = ref(null);
 const showImagePrompt = ref(false);
 const imageUrl = ref('');
 
@@ -57,7 +57,7 @@ const showImageInput = () => {
 };
 
 const addImage = () => {
-    if (imageUrl.value) {
+    if (imageUrl.value && editor.value) {
         editor.value.chain().focus().setImage({ src: imageUrl.value }).run();
         cancelImageInput();
     }
@@ -68,48 +68,51 @@ const cancelImageInput = () => {
     imageUrl.value = '';
 };
 
+const editor = useEditor({
+    content: props.content,
+    editable: props.editable,
+    autofocus: props.autofocus,
+    extensions: [
+        StarterKit.configure({
+            heading: {
+                levels: [1, 2, 3, 4, 5, 6],
+            },
+        }),
+        Highlight,
+        Link.configure({
+            openOnClick: false,
+        }),
+        Color,
+        TextStyle,
+        TextAlign.configure({
+            types: ['heading', 'paragraph'],
+        }),
+        Placeholder.configure({
+            placeholder: props.placeholder,
+        }),
+        Image,
+        Markdown.configure({
+            transformPastedText: true,
+            transformCopiedText: true,
+        }),
+        TaskList,
+        TaskItem.configure({
+            nested: true,
+        }),
+    ],
+    editorProps: {
+        attributes: {
+            spellcheck: 'false',
+        },
+    },
+    onUpdate: ({ editor }) => {
+        console.log('EditorCore: Content updated');
+        emit('update:content', editor.getJSON());
+    },
+});
+
 onMounted(() => {
     console.log('EditorCore: Mounting editor');
-    editor.value = new Editor({
-        extensions: [
-            StarterKit.configure({
-                heading: {
-                    levels: [1, 2, 3, 4, 5, 6],
-                },
-            }),
-            Highlight,
-            Link.configure({
-                openOnClick: false,
-            }),
-            Color,
-            TextStyle,
-            TextAlign.configure({
-                types: ['heading', 'paragraph'],
-            }),
-            Placeholder.configure({
-                placeholder: props.placeholder,
-            }),
-            Image,
-            Markdown.configure({
-                transformPastedText: true,
-                transformCopiedText: true,
-            }),
-            // Remove table-related extensions
-        ],
-        content: props.content,
-        editable: props.editable,
-        autofocus: props.autofocus,
-        editorProps: {
-            attributes: {
-                spellcheck: 'false',
-            },
-        },
-        onUpdate: ({ editor }) => {
-            console.log('EditorCore: Content updated');
-            emit('update:content', editor.getJSON());
-        },
-    });
-    console.log('EditorCore: Editor mounted');
 });
 
 onBeforeUnmount(() => {
@@ -130,8 +133,6 @@ watch(() => props.editable, (newEditable) => {
     }
 });
 
-// Remove all table-related functions (insertTable, addColumnBefore, etc.)
-
 // Helper methods
 const getHTML = () => editor.value?.getHTML();
 const getText = () => editor.value?.getText();
@@ -145,7 +146,6 @@ defineExpose({
     undo,
     redo,
     addImage: showImageInput,
-    // Remove all table-related method exposures
 });
 
 </script>
@@ -172,24 +172,49 @@ defineExpose({
         margin-top: 0.75em;
     }
 
-    /* 标题样式 */
+    /* 标题样式优化 */
     h1, h2, h3, h4, h5, h6 {
         line-height: 1.1;
         margin-top: 2.5rem;
+        text-wrap: pretty;
+    }
+
+    h1, h2 {
+        margin-top: 3.5rem;
+        margin-bottom: 1.5rem;
+    }
+
+    h1 {
+        font-size: 1.4rem;
+    }
+
+    h2 {
+        font-size: 1.2rem;
+    }
+
+    h3 {
+        font-size: 1.1rem;
+    }
+
+    h4, h5, h6 {
+        font-size: 1rem;
     }
 
     /* 代码和预格式化文本样式 */
     code {
-        background-color: rgba(#616161, 0.1);
-        border-radius: 0.25em;
-        padding: 0.25em;
+        background-color: var(--purple-light);
+        border-radius: 0.4rem;
+        color: var(--black);
+        font-size: 0.85rem;
+        padding: 0.25em 0.3em;
     }
 
     pre {
-        background: #0D0D0D;
+        background: var(--black);
         border-radius: 0.5rem;
-        color: #FFF;
+        color: var(--white);
         font-family: 'JetBrainsMono', monospace;
+        margin: 1.5rem 0;
         padding: 0.75rem 1rem;
 
         code {
@@ -206,32 +231,26 @@ defineExpose({
     }
 
     blockquote {
-        border-left: 3px solid rgba(#0D0D0D, 0.1);
+        border-left: 3px solid var(--gray-3);
+        margin: 1.5rem 0;
         padding-left: 1rem;
     }
 
-    h1 {
-        font-size: var(--font-size-xxxlarge);
+    hr {
+        border: none;
+        border-top: 1px solid var(--gray-2);
+        margin: 2rem 0;
     }
 
-    h2 {
-        font-size: var(--font-size-xxlarge);
-    }
+    /* List styles */
+    ul, ol {
+        padding: 0 1rem;
+        margin: 1.25rem 1rem 1.25rem 0.4rem;
 
-    h3 {
-        font-size: var(--font-size-xlarge);
-    }
-
-    h4 {
-        font-size: var(--font-size-large);
-    }
-
-    h5 {
-        font-size: var(--font-size-medium);
-    }
-
-    h6 {
-        font-size: var(--font-size-small);
+        li p {
+            margin-top: 0.25em;
+            margin-bottom: 0.25em;
+        }
     }
 }
 
@@ -263,6 +282,34 @@ defineExpose({
     button {
         padding: 5px 10px;
         cursor: pointer;
+    }
+}
+
+// Add these new styles for task lists
+.ProseMirror {
+    ul[data-type="taskList"] {
+        list-style: none;
+        padding: 0;
+
+        li {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5em;
+
+            > label {
+                flex: 0 0 auto;
+                margin-right: 0.5rem;
+                user-select: none;
+            }
+
+            > div {
+                flex: 1 1 auto;
+            }
+
+            input[type="checkbox"] {
+                cursor: pointer;
+            }
+        }
     }
 }
 </style>
