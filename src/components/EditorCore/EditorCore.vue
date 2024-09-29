@@ -1,14 +1,22 @@
 <template>
   <div class="editor-core">
       <editor-toolbar :editor="editor" v-if="editor" @add-image="showImageInput" />
+      <bubble-menu 
+        :editor="editor" 
+        v-if="editor" 
+        :should-show="shouldShowBubbleMenu"
+        :tippyOptions="{ duration: 100 }"
+      >
+        <bubble-menu-content :editor="editor" />
+      </bubble-menu>
       <div class="editor-content-wrapper">
           <editor-content :editor="editor" class="editor-core-content" />
       </div>
       <div v-if="showImagePrompt" class="image-input-overlay">
           <div class="image-input-container">
-              <input v-model="imageUrl" placeholder="Enter image URL" @keyup.enter="addImage" />
-              <button @click="addImage">Add</button>
-              <button @click="cancelImageInput">Cancel</button>
+              <input v-model="imageUrl" placeholder="输入图片URL" @keyup.enter="addImage" />
+              <button @click="addImage">添加</button>
+              <button @click="cancelImageInput">取消</button>
           </div>
       </div>
   </div>
@@ -29,6 +37,10 @@ import EditorToolbar from './EditorToolbar.vue';
 import { Markdown } from 'tiptap-markdown';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { BubbleMenu } from '@tiptap/vue-3';
+import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
+import BubbleMenuContent from './BubbleMenuContent.vue';
+import Typography from '@tiptap/extension-typography';
 
 const props = defineProps({
   content: {
@@ -70,6 +82,13 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
+const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
+  const { empty } = state.selection;
+  const hasText = state.doc.textBetween(from, to).length > 0;
+  const isInCodeBlock = editor.isActive('codeBlock');
+  return !empty && hasText && !isInCodeBlock;
+};
+
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
@@ -101,6 +120,10 @@ const editor = useEditor({
       TaskItem.configure({
           nested: true,
       }),
+      BubbleMenuExtension.configure({
+          element: null,
+      }),
+      Typography,
   ],
   editorProps: {
       attributes: {
@@ -108,13 +131,13 @@ const editor = useEditor({
       },
   },
   onUpdate: ({ editor }) => {
-      console.log('EditorCore: Content updated');
+      console.log('EditorCore: 内容已更新');
       emit('update:content', editor.getJSON());
   },
 });
 
 onMounted(() => {
-  console.log('EditorCore: Mounting editor');
+  console.log('EditorCore: 编辑器挂载中');
 });
 
 onBeforeUnmount(() => {
@@ -135,13 +158,11 @@ watch(() => props.editable, (newEditable) => {
   }
 });
 
-// Helper methods
 const getHTML = () => editor.value?.getHTML();
 const getText = () => editor.value?.getText();
 const undo = () => editor.value?.chain().focus().undo().run();
 const redo = () => editor.value?.chain().focus().redo().run();
 
-// Expose methods to parent components
 defineExpose({
   getHTML,
   getText,
@@ -149,7 +170,6 @@ defineExpose({
   redo,
   addImage: showImageInput,
 });
-
 </script>
 
 <style lang="scss">
@@ -364,6 +384,38 @@ ul[data-type="taskList"] {
 
       &:hover {
         background-color: rgba(55, 53, 47, 0.12);
+      }
+    }
+  }
+}
+
+.ProseMirror {
+  .bubble-menu {
+    display: flex;
+    background-color: #ffffff;
+    border-radius: 5px;
+    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
+    padding: 5px;
+    transition: opacity 0.3s;
+
+    &__button {
+      background: none;
+      border: none;
+      color: #0D0D0D;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 2px 6px;
+      margin: 0 2px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: background-color 0.2s;
+
+      &:hover {
+        background-color: #f1f3f5;
+      }
+
+      &.is-active {
+        background-color: #e9ecef;
       }
     }
   }

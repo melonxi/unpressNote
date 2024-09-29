@@ -2,7 +2,7 @@
   <div class="status-bar ai-zone-status-bar">
     <span class="status-item">model: {{ aiModel }}</span>
     <span class="status-item">messages: {{ messageCount }}</span>
-    <span class="status-item">tokens: {{ tokenCount }}</span>
+    <span class="status-item">tokens: {{ totalTokens }}</span>
   </div>
 </template>
 
@@ -20,7 +20,7 @@ const messageCount = computed(() => {
   return aiStore.currentChat ? aiStore.currentChat.messages.length : 0
 })
 
-const tokenCount = computed(() => aiStore.totalTokens || 0)
+const totalTokens = computed(() => aiStore.totalTokens)
 
 // 移除了 isGenerating 计算属性
 </script>
