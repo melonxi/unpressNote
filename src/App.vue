@@ -25,13 +25,16 @@ onMounted(async () => {
 
 :root {
   /* 基础颜色 */
-  --black: #0D0D0D;
+  --black: #000000;
   --white: #FFFFFF;
-  --gray-1: #F1F3F5;
+  --gray-1: #F8F9FA;
   --gray-2: #E9ECEF;
   --gray-3: #DEE2E6;
-  --gray-6: #868E96;
-  --purple-light: #F3F0FF;
+  --gray-4: #CED4DA;
+  --gray-5: #ADB5BD;
+  --gray-6: #6C757D;
+  --gray-7: #495057;
+  --gray-8: #343A40;
 
   /* 主题颜色 */
   --primary-color: #6667AB; /* Very Peri */
@@ -153,37 +156,76 @@ body.resizing * {
 
 /* 全局按钮样式 */
 .el-button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  background-color: transparent;
+  border: none;
+  color: var(--text-secondary);
   transition: all 0.3s;
-}
-
-.el-button.is-circle {
-  width: 32px;
-  height: 32px;
-  padding: 8px;
-  font-size: 16px;
+  padding: 8px 12px;
+  border-radius: 4px; /* 默认圆角 */
 }
 
 .el-button:hover {
-  background-color: var(--hover-secondary);
-  color: var(--text-primary);
-  transform: translateY(-2px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  background-color: var(--gray-3);
+  color: var(--primary-color);
 }
 
-.el-button:active {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-  transform: translateY(0);
-  box-shadow: none;
+.el-button:active,
+.el-button.is-active {
+  background-color: var(--gray-5);
+  color: var(--primary-dark);
 }
 
-/* 按钮组样式 */
-.button-group {
+.el-button.is-disabled {
+  background-color: transparent;
+  color: var(--text-disabled);
+  opacity: 0.5;
+}
+
+/* 圆角方形按钮样式 */
+.el-button.is-circle {
+  border-radius: 4px; /* 与普通按钮保持一致的圆角 */
+  padding: 8px;
+  min-width: 32px; /* 确保按钮为正方形 */
+  min-height: 32px;
+}
+
+/* 工具栏按钮组样式 */
+.toolbar-buttons.button-group {
   display: flex;
   gap: 8px;
+}
+
+/* 特定类型按钮样式 */
+.el-button--primary {
+  color: var(--primary-color);
+  border-color: var(--primary-color);
+}
+
+.el-button--success {
+  color: var(--success-color);
+  border-color: var(--success-color);
+}
+
+.el-button--warning {
+  color: var(--warning-color);
+  border-color: var(--warning-color);
+}
+
+.el-button--info {
+  color: var(--info-color);
+  border-color: var(--info-color);
+}
+
+/* 按钮悬停和激活状态 */
+.el-button--primary:hover,
+.el-button--primary:active,
+.el-button--success:hover,
+.el-button--success:active,
+.el-button--warning:hover,
+.el-button--warning:active,
+.el-button--info:hover,
+.el-button--info:active {
+  background-color: var(--hover-background);
 }
 
 /* ... 其他样式 ... */

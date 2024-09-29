@@ -274,47 +274,5 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Updated styles for the buttons */
-.button-group .el-button {
-  background-color: transparent;
-  border: 1px solid var(--border-color); /* Add a border to maintain the circular shape */
-  color: var(--text-primary);
-}
-
-.button-group .el-button:hover {
-  background-color: var(--hover-background);
-}
-
-.button-group .el-button:active {
-  background-color: var(--hover-background);
-}
-
-.button-group .el-button.is-disabled {
-  background-color: transparent;
-  color: var(--text-secondary);
-  border-color: var(--border-color);
-}
-
-/* Specific styles for different button types */
-.button-group .el-button--primary {
-  color: var(--primary-color);
-  border-color: var(--primary-color);
-}
-
-.button-group .el-button--success {
-  color: var(--success-color);
-  border-color: var(--success-color);
-}
-
-.button-group .el-button--warning {
-  color: var(--warning-color);
-  border-color: var(--warning-color);
-}
-
-.button-group .el-button--info {
-  color: var(--info-color);
-  border-color: var(--info-color);
-}
-
-/* ... rest of the existing styles ... */
+/* 移除了按钮相关的样式 */
 </style>

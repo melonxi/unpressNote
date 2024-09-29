@@ -134,18 +134,18 @@ console.log('Injected toggleAiArea:', toggleAiArea)
   align-items: center;
   height: v-bind(noteHeaderHeight);
   padding: 0 10px;
-  
   border-bottom: none;
 }
 
 .tab-bar {
+  height: 100%;
   flex-grow: 1;
   margin-right: 16px;
   margin-left: 8px; 
-  
   display: flex;
   align-items: center;
 }
+
 
 :deep(.el-tabs__header) {
   margin: 0;
@@ -191,13 +191,6 @@ console.log('Injected toggleAiArea:', toggleAiArea)
   color: var(--text-inverted);
 }
 
-/* 确保激活的按钮样式与标签一致 */
-:deep(.el-button.is-active) {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-  border-color: var(--primary-color);
-}
-
 :deep(.el-tabs__nav-wrap::after) {
   display: none;
 }
@@ -214,8 +207,6 @@ console.log('Injected toggleAiArea:', toggleAiArea)
   display: flex;
   align-items: center;
 }
-
-/* ... 其他现有样式 ... */
 
 :deep(.el-tabs__header.is-top) {
   margin: 0;
@@ -239,10 +230,6 @@ console.log('Injected toggleAiArea:', toggleAiArea)
 }
 
 :deep(.el-tabs__nav-scroll) {
-  height: 100%;
-}
-
-.tab-bar {
   height: 100%;
 }
 
