@@ -124,16 +124,18 @@ const editorCore = ref(null)
   font-weight: bold;
   border: none;
   outline: none;
-  padding: 10px 0;
-  margin-bottom: 10px;
+
   background-color: transparent;
   font-family: var(--font-family);
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-top: 32px;
+  padding-bottom: 32px;
 }
 
 .note-content-wrapper {
   flex-grow: 1;
   overflow: hidden;
-  border: 1px solid #ccc;
 }
 
 .note-content {

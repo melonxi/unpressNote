@@ -1,9 +1,8 @@
 <template>
   <div class="status-bar ai-zone-status-bar">
-    <span class="status-item">Model: {{ aiModel }}</span>
-    <span class="status-item">Messages: {{ messageCount }}</span>
-    <span class="status-item">Tokens: {{ tokenCount }}</span>
-    <span class="status-item" v-if="isGenerating">Generating...</span>
+    <span class="status-item">model: {{ aiModel }}</span>
+    <span class="status-item">messages: {{ messageCount }}</span>
+    <span class="status-item">tokens: {{ tokenCount }}</span>
   </div>
 </template>
 
@@ -23,26 +22,12 @@ const messageCount = computed(() => {
 
 const tokenCount = computed(() => aiStore.totalTokens || 0)
 
-const isGenerating = computed(() => aiStore.isGenerating)
+// 移除了 isGenerating 计算属性
 </script>
 
 <style scoped>
 .ai-zone-status-bar {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  padding: 0 10px;
-  font-size: 0.9em;
-  color: var(--text-secondary);
   background-color: var(--background-color-page);
-  height: 100%;
 }
 
-.status-item {
-  margin-left: 15px;
-}
-
-.status-item:first-child {
-  margin-left: 0;
-}
 </style>

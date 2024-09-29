@@ -51,6 +51,7 @@ async function fetchData() {
   background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
+  transition: width 0.2s ease-out;
 }
 
 .ai-history-container {

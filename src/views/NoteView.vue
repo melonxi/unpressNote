@@ -12,8 +12,9 @@
     <AiArea 
       v-if="showAiArea" 
       :aiAreaWidth="aiAreaWidth"
+      :aiHistoryWidth="aiHistoryWidth"
+      :aiBarWidth="aiBarWidth"
       :showAiHistory="showAiHistory"
-      @toggleAiHistory="toggleAiHistory"
       @aiHistoryWidthChange="handleAiHistoryWidthChange"
     />
   </el-container>
@@ -30,8 +31,8 @@ const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const sidebarWidth = ref(250)
 const aiAreaWidth = ref(500)
-const aiHistoryWidth = ref('250px')
-const aiBarWidth = ref('250px')
+const aiHistoryWidth = ref(250)
+const aiBarWidth = ref(250)
 const showSidebar = ref(true)
 const showAiArea = ref(true)
 const showAiHistory = ref(true)
@@ -101,13 +102,32 @@ window.addEventListener('resize', () => {
   aiAreaWidth.value = Math.min(aiAreaWidth.value, maxWidth)
 })
 
-const handleAiHistoryWidthChange = (width) => {
-  if (width === 0 && showAiHistory.value) {
-    showAiHistory.value = false
-  } else if (width > 0 && !showAiHistory.value) {
-    showAiHistory.value = true
-  }
+const handleAiHistoryWidthChange = (newWidth) => {
+  aiHistoryWidth.value = newWidth
+  aiBarWidth.value = aiAreaWidth.value - newWidth
 }
+
+// Modify the existing watch for aiAreaWidth
+watch(() => aiAreaWidth.value, (newWidth) => {
+  if (showAiHistory.value) {
+    const ratio = aiHistoryWidth.value / (aiHistoryWidth.value + aiBarWidth.value)
+    aiHistoryWidth.value = Math.round(newWidth * ratio)
+    aiBarWidth.value = newWidth - aiHistoryWidth.value
+  } else {
+    aiBarWidth.value = newWidth
+  }
+})
+
+// New watch for showAiHistory
+watch(() => showAiHistory.value, (newValue) => {
+  if (!newValue) {
+    aiHistoryWidth.value = 0
+    aiBarWidth.value = aiAreaWidth.value
+  } else if (aiHistoryWidth.value === 0) {
+    aiHistoryWidth.value = 250 // or other default value
+    aiBarWidth.value = aiAreaWidth.value - aiHistoryWidth.value
+  }
+})
 
 </script>
 
@@ -130,24 +150,17 @@ const handleAiHistoryWidthChange = (width) => {
   bottom: 0;
   z-index: 10;
   cursor: col-resize;
-  background-color: var(--background-color-page);
-  box-shadow: -2px 0 4px var(--shadow-color);
+  background-color: transparent;
 }
 
-.left-resizer {
-  left: 0;
-}
 
-.ai-area-resizer {
-  right: 0;
-}
 
 .resizer:hover {
-  background-color: var(--primary-light);
+  background-color: var(--gray-3);
 }
 
 .resizer:active {
-  background-color: var(--primary-color);
+  background-color: var(--gray-3);
 }
 
 /* 确保其他组件在调整器之上 */

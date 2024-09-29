@@ -1,7 +1,7 @@
 <template>
   <div class="status-bar main-status-bar">
     <span class="status-item">{{ statusMessage }}</span>
-    <span class="status-item">Last saved: {{ lastSaved }}</span>
+    <span class="status-item">last saved: {{ lastSaved }}</span>
   </div>
 </template>
 
@@ -19,7 +19,7 @@ const currentNote = computed(() => {
 })
 
 const statusMessage = computed(() => {
-  return currentNote.value ? `Editing: ${currentNote.value.title}` : 'No note selected'
+  return currentNote.value ? `editing: ${currentNote.value.title}` : 'no note selected'
 })
 
 const lastSaved = computed(() => {
@@ -30,3 +30,9 @@ const lastSaved = computed(() => {
   return 'N/A'
 })
 </script>
+
+<style scoped>
+.main-status-bar {
+  background-color: var(--surface-color);
+}
+</style>

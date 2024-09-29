@@ -51,25 +51,28 @@ async function fetchData() {
   background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
-  transition: width 0.3s ease;
-  height: 100%; 
+  transition: width 0.2s ease-out;
+  height: 100%;
+  overflow: hidden; /* 添加这一行 */
 }
 
 .sidebar-container {
   height: 100%;
   display: flex;
   flex-direction: column;
+  min-width: 100%; /* 添加这一行 */
 }
 
 .sidebar-header {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+  flex-shrink: 0; /* 添加这一行 */
 }
 
 .sidebar-main {
   flex: 1;
-  overflow: hidden;
+  overflow: hidden; /* 修改这里 */
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -79,5 +82,6 @@ async function fetchData() {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+  flex-shrink: 0; /* 添加这一行 */
 }
 </style>

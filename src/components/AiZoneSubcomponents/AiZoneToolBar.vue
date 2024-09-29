@@ -3,7 +3,7 @@
     <div class="right-group">
       <el-tooltip :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
         <el-button 
-          @click="handleToggleAiHistory" 
+          @click="toggleAiHistory" 
           :icon="showAiHistory ? Fold : Expand" 
           :class="{ 'is-active': showAiHistory }"
           circle
@@ -20,9 +20,6 @@ import { Fold, Expand } from '@element-plus/icons-vue'
 const showAiHistory = inject('showAiHistory')
 const toggleAiHistory = inject('toggleAiHistory')
 
-const handleToggleAiHistory = () => {
-  toggleAiHistory()
-}
 </script>
 
 <style scoped>
@@ -39,6 +36,4 @@ const handleToggleAiHistory = () => {
   display: flex;
   align-items: center;
 }
-
-/* 移除了按钮相关的样式 */
 </style>

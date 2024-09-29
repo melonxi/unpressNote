@@ -31,7 +31,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   height: 100%;
   background-color: var(--surface-color);
   z-index: 1;
-  transition: all 0.3s ease; /* 添加过渡效果 */
+  transition: width 0.2s ease-out;
 }
 
 .main-header {

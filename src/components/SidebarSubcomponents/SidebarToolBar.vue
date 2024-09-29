@@ -1,25 +1,27 @@
 <template>
-  <div class="toolbar sidebar-toolbar button-group">
-    <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-      <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
-    </el-tooltip>
-    <el-tooltip content="新建笔记" placement="bottom">
-      <el-button @click="createNewNote" :icon="Plus" circle></el-button>
-    </el-tooltip>
-    <el-tooltip content="同步笔记" placement="bottom">
-      <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
-    </el-tooltip>
-    <el-tooltip content="批量删除" placement="bottom">
-      <el-button 
-        @click="batchDelete" 
-        :icon="Delete" 
-        circle 
-        :disabled="!hasSelectedNotes"
-      ></el-button>
-    </el-tooltip>
-    <el-tooltip content="设置" placement="bottom">
-      <el-button @click="goToSettings" :icon="Setting" circle></el-button>
-    </el-tooltip>
+  <div class="sidebar-toolbar">
+    <div class="button-group">
+      <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+        <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
+      </el-tooltip>
+      <el-tooltip content="新建笔记" placement="bottom">
+        <el-button @click="createNewNote" :icon="Plus" circle></el-button>
+      </el-tooltip>
+      <el-tooltip content="同步笔记" placement="bottom">
+        <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
+      </el-tooltip>
+      <el-tooltip content="批量删除" placement="bottom">
+        <el-button 
+          @click="batchDelete" 
+          :icon="Delete" 
+          circle 
+          :disabled="!hasSelectedNotes"
+        ></el-button>
+      </el-tooltip>
+      <el-tooltip content="设置" placement="bottom">
+        <el-button @click="goToSettings" :icon="Setting" circle></el-button>
+      </el-tooltip>
+    </div>
   </div>
 </template>
 
@@ -42,7 +44,7 @@ const createNewNote = async () => {
     ElMessage.success('新笔记创建成功')
     router.push(`/note/${createdNote.id}`)
   } catch (error) {
-    // Error is already handled in the store
+    ElMessage.error('创建新笔记失败')
   }
 }
 
@@ -102,9 +104,24 @@ const goToSettings = () => {
 
 <style scoped>
 .sidebar-toolbar {
-  padding: 0 10px;
+  padding: 0 16px;
   height: 100%;
+  width: 100%;
   display: flex;
   align-items: center;
+}
+
+.button-group {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.button-group :deep(.el-button:first-child) {
+  margin-left: 0;
+}
+
+.button-group :deep(.el-button:last-child) {
+  margin-right: 0;
 }
 </style>

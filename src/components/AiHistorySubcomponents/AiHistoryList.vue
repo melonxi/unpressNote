@@ -12,6 +12,7 @@
     </div>
     <el-tree
       ref="treeRef"
+      class="ai-history-tree"
       :data="treeData"
       :props="defaultProps"
       :filter-node-method="filterNode"
@@ -24,23 +25,21 @@
       @check="handleCheck"
     >
       <template #default="{ node, data }">
-        <div class="tree-node-content">
-          <el-tooltip :content="data.title" placement="right" :show-after="500">
-            <span class="chat-title">{{ data.title }}</span>
-          </el-tooltip>
-          <el-dropdown @command="(command) => handleCommand(command, data)">
-            <span class="more-button">
-              <el-icon><MoreFilled /></el-icon>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="delete">
-                  <el-icon><Delete /></el-icon>删除
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
+        <el-tooltip :content="data.title" placement="right" :show-after="500">
+          <span class="chat-title">{{ data.title }}</span>
+        </el-tooltip>
+        <el-dropdown @command="(command) => handleCommand(command, data)">
+          <span class="more-button">
+            <el-icon><MoreFilled /></el-icon>
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="delete">
+                <el-icon><Delete /></el-icon>删除
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </template>
     </el-tree>
   </div>
@@ -134,23 +133,18 @@ onMounted(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  
 }
 
 .search-container {
   padding: var(--padding);
+  padding-left: 16px;
+  padding-right: 16px;
   flex-shrink: 0;
 }
 
-:deep(.el-tree) {
+.ai-history-tree {
   background-color: transparent;
-  flex: 1;
-  overflow: auto;
-}
-
-:deep(.el-tree-node__content) {
-  height: 40px;
-  padding-right: 8px;
+  padding: 16px;
 }
 
 .chat-title {
@@ -159,51 +153,53 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
+  padding-left: 8px;
+  text-align: center; /* 新增：文本居中 */
+  display: flex; /* 新增：使用 flex 布局 */
+  align-items: center; /* 新增：垂直居中 */
 }
 
 .more-button {
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  cursor: pointer;
-  padding: 2px;
+  visibility: hidden;
+  padding-right: 4px;
 }
 
 :deep(.el-tree-node__content:hover) .more-button {
-  opacity: 1;
+  visibility: visible;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  display: none;
+}
+
+:deep(.el-tree) {
+  background-color: transparent;
+}
+
+:deep(.el-tree-node__content) {
+  height: 32px;
+  border-radius: 4px;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+  background-color: transparent;
+  color: var(--gray-5);
 }
 
 :deep(.el-tree-node__content:hover) {
-  background-color: var(--primary-light);
+  background-color: var(--gray-3);
+  color: var(gray-5);
 }
 
 :deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background-color: var(--primary-color);
-  color: #fff;
+  background-color: var(--gray-3);
+  color: var(gray-5);
 }
 
-:deep(.el-dropdown-menu__item) {
-  color: var(--text-primary);
-  font-size: var(--font-size-xsmall);
-  display: flex;
-  align-items: center;
+:deep(.el-tree-node__content:active) {
+  background-color: var(--gray-3);
+  color: var(--gray-5);
 }
-
-:deep(.el-dropdown-menu__item:hover) {
-  background-color: var(--primary-light);
-  color: var(--primary-color);
-}
-
-:deep(.el-dropdown-menu__item .el-icon) {
-  margin-right: 8px;
-}
-
-.tree-node-content {
-  display: flex;
-  align-items: center;
-  width: 100%;
-}
-
-/* 删除 .checkbox-placeholder 相关的样式 */
-
-/* ... 其他样式保持不变 ... */
 </style>

@@ -3,72 +3,72 @@
     <div class="button-group">
       <el-tooltip content="标题1" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleHeading({ level: 1 }).run()" :class="{ 'is-active': editor.isActive('heading', { level: 1 }) }">
-          <icon-h1 theme="outline" size="24" fill="#333"/>
+          <icon-h1 theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="标题2" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleHeading({ level: 2 }).run()" :class="{ 'is-active': editor.isActive('heading', { level: 2 }) }">
-          <icon-h2 theme="outline" size="24" fill="#333"/>
+          <icon-h2 theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="标题3" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleHeading({ level: 3 }).run()" :class="{ 'is-active': editor.isActive('heading', { level: 3 }) }">
-          <icon-h3 theme="outline" size="24" fill="#333"/>
+          <icon-h3 theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="段落" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setParagraph().run()" :class="{ 'is-active': editor.isActive('paragraph') }">
-          <paragraph-alphabet theme="outline" size="24" fill="#333"/>
+          <paragraph-alphabet theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="粗体" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleBold().run()" :class="{ 'is-active': editor.isActive('bold') }">
-          <text-bold theme="outline" size="24" fill="#333"/>
+          <text-bold theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="斜体" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleItalic().run()" :class="{ 'is-active': editor.isActive('italic') }">
-          <text-italic theme="outline" size="24" fill="#333"/>
+          <text-italic theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="删除线" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleStrike().run()" :class="{ 'is-active': editor.isActive('strike') }">
-          <strikethrough theme="outline" size="24" fill="#333"/>
+          <strikethrough theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="高亮" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleHighlight().run()" :class="{ 'is-active': editor.isActive('highlight') }">
-          <high-light theme="outline" size="24" fill="#333"/>
+          <high-light theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="左对齐" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setTextAlign('left').run()" :class="{ 'is-active': editor.isActive({ textAlign: 'left' }) }">
-          <align-text-left theme="outline" size="24" fill="#333"/>
+          <align-text-left theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="居中" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setTextAlign('center').run()" :class="{ 'is-active': editor.isActive({ textAlign: 'center' }) }">
-          <align-text-center theme="outline" size="24" fill="#333"/>
+          <align-text-center theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="右对齐" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setTextAlign('right').run()" :class="{ 'is-active': editor.isActive({ textAlign: 'right' }) }">
-          <align-text-right theme="outline" size="24" fill="#333"/>
+          <align-text-right theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="两端对齐" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setTextAlign('justify').run()" :class="{ 'is-active': editor.isActive({ textAlign: 'justify' }) }">
-          <align-text-both theme="outline" size="24" fill="#333"/>
+          <align-text-both theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="插入图片" placement="bottom" :show-after="300">
         <el-button @click="$emit('add-image')">
-          <add-picture theme="outline" size="24" fill="#333"/>
+          <add-picture theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="任务列表" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleTaskList().run()" :class="{ 'is-active': editor.isActive('taskList') }">
-          <list theme="outline" size="24" fill="#333"/>
+          <list theme="outline" />
         </el-button>
       </el-tooltip>
     </div>
@@ -110,8 +110,11 @@ const emit = defineEmits([
 
 <style lang="scss" scoped>
 .editor-toolbar {
-  padding: 0.5rem;
-  border-bottom: 1px solid var(--el-border-color-light);
+  --icon-size: 20px;
+  --icon-color: #333;
+
+  padding-left: 16px;
+  padding-right: 16px;
 
   .button-group {
     display: flex;
@@ -122,14 +125,25 @@ const emit = defineEmits([
   :deep(.el-button) {
     padding: 6px;
     border: none;
+    background-color: transparent;
+
+    svg {
+      width: var(--icon-size);
+      height: var(--icon-size);
+      fill: transparent;
+    }
 
     &.is-active {
-      background-color: var(--el-color-primary-light-9);
-      color: var(--el-color-primary);
+      background-color: var(--gray-3);
+      color: var(--gray-5);
 
-      :deep(svg) {
-        fill: var(--el-color-primary);
+      svg {
+        fill: transparent;
       }
+    }
+
+    &:hover {
+      background-color: var(--gray-3);
     }
   }
 }

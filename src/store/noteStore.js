@@ -414,6 +414,11 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function closeAllNotes() {
+    openNotes.value = []
+    currentNoteId.value = null
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -435,5 +440,6 @@ export const useNoteStore = defineStore('notes', () => {
     isSelectionMode,
     toggleSelectionMode,
     createNewNote,
+    closeAllNotes,
   }
 })

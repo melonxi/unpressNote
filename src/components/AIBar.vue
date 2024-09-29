@@ -32,6 +32,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   background-color: var(--background-color-page);
   display: flex;
   flex-direction: column;
+  transition: width 0.2s ease-out;
 }
 
 .ai-bar-container {

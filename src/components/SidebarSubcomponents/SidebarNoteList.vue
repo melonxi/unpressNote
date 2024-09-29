@@ -10,46 +10,65 @@
         </template>
       </el-input>
     </div>
-    <el-tree
-      ref="treeRef"
-      class="note-tree"
-      node-key="id"
-      :data="treeData"
-      :props="defaultProps"
-      :filter-node-method="filterNode"
-      :expand-on-click-node="false"
-      :current-node-key="noteStore.currentNoteId?.toString()"
-      :draggable="!noteStore.isSelectionMode"
-      @node-click="handleNodeClick"
-      @node-drag-end="handleDragEnd"
-      @current-change="handleCurrentChange"
-      :show-checkbox="noteStore.isSelectionMode"
-      @check="handleCheck"
-    >
-      <template #default="{ node, data }">
-        <el-tooltip :content="data.title" placement="right" :show-after="500">
-          <span class="note-title">{{ data.title }}</span>
-        </el-tooltip>
-        <el-dropdown @command="(command) => handleCommand(command, data)">
-          <span class="more-button">
-            <el-icon><MoreFilled /></el-icon>
+    <div class="tree-container">
+      <el-tree
+        ref="treeRef"
+        class="note-tree"
+        node-key="id"
+        :data="treeData"
+        :props="defaultProps"
+        :filter-node-method="filterNode"
+        :expand-on-click-node="false"
+        :current-node-key="noteStore.currentNoteId?.toString()"
+        :draggable="!noteStore.isSelectionMode"
+        @node-click="handleNodeClick"
+        @node-drag-end="handleDragEnd"
+        @current-change="handleCurrentChange"
+        :show-checkbox="noteStore.isSelectionMode"
+        @check="handleCheck"
+      >
+        <template #default="{ node, data }">
+          <span class="custom-tree-node">
+            <span class="node-content" @click="toggleExpand(node)">
+              <el-icon v-if="!node.isLeaf" class="custom-tree-icon">
+                <Folder v-if="!node.expanded" />
+                <FolderOpened v-else />
+              </el-icon>
+              <el-icon v-else class="custom-tree-icon">
+                <Document />
+              </el-icon>
+              <el-tooltip :content="data.title" placement="right" :show-after="500">
+                <span class="note-title">{{ data.title }}</span>
+              </el-tooltip>
+            </span>
+            <span class="node-actions">
+              <el-tooltip content="添加子笔记" placement="top">
+                <el-icon class="action-icon" @click="handleAddChildNote(data)"><Plus /></el-icon>
+              </el-tooltip>
+              <el-dropdown @command="(command) => handleCommand(command, data)">
+                <el-icon class="action-icon"><MoreFilled /></el-icon>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="delete">
+                      <el-icon><Delete /></el-icon>删除笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item command="deleteWithChildren">
+                      <el-icon><DeleteFilled /></el-icon>删除笔记及子笔记
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </span>
           </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="addChild">
-                <el-icon><Plus /></el-icon>添加子笔记
-              </el-dropdown-item>
-              <el-dropdown-item command="delete">
-                <el-icon><Delete /></el-icon>删除笔记
-              </el-dropdown-item>
-              <el-dropdown-item command="deleteWithChildren">
-                <el-icon><DeleteFilled /></el-icon>删除笔记及子笔记
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </template>
-    </el-tree>
+        </template>
+        <template #empty>
+          <div class="empty-tree">
+            <el-icon><DocumentAdd /></el-icon>
+            <span>没有笔记，点击添加按钮创建新笔记</span>
+          </div>
+        </template>
+      </el-tree>
+    </div>
   </div>
 </template>
 
@@ -57,7 +76,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteStore } from '@/store'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Plus, Delete, DeleteFilled, Search, MoreFilled } from '@element-plus/icons-vue'
+import { Plus, Delete, DeleteFilled, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 
 const noteStore = useNoteStore()
@@ -110,25 +129,14 @@ const handleCurrentChange = (data) => {
   }
 }
 
-const handleCommand = async (command, data) => {
-  switch (command) {
-    case 'addChild':
-      await handleAddChildNote(data)
-      break
-    case 'delete':
-      await handleDeleteNote(data)
-      break
-    case 'deleteWithChildren':
-      await handleDeleteNoteAndChildren(data)
-      break
-  }
-}
-
 const handleAddChildNote = async (parentNote) => {
   try {
     const newNote = {
       title: 'New Child Note',
-      content: '',
+      content: JSON.stringify({
+        type: 'doc',
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start writing here...' }] }]
+      }),
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }
@@ -138,6 +146,17 @@ const handleAddChildNote = async (parentNote) => {
   } catch (error) {
     console.error('Failed to add child note:', error)
     ElMessage.error('添加子笔记失败')
+  }
+}
+
+const handleCommand = async (command, data) => {
+  switch (command) {
+    case 'delete':
+      await handleDeleteNote(data)
+      break
+    case 'deleteWithChildren':
+      await handleDeleteNoteAndChildren(data)
+      break
   }
 }
 
@@ -191,6 +210,13 @@ const handleCheck = (data, checked) => {
   noteStore.setSelectedNotes(checked.checkedKeys)
 }
 
+const toggleExpand = (node) => {
+  if (!node.isLeaf) {
+    node.expanded = !node.expanded
+  }
+  handleNodeClick(node.data)
+}
+
 onMounted(() => {
   if (noteStore.currentNoteId) {
     treeRef.value?.setCurrentKey(noteStore.currentNoteId.toString())
@@ -201,23 +227,26 @@ onMounted(() => {
 <style scoped>
 .sidebar-note-list {
   height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
 }
 
 .search-container {
   padding: var(--padding);
+  padding-left: 16px;
+  padding-right: 16px;
   flex-shrink: 0;
 }
 
-
-:deep(.el-tree) {
-  background-color: transparent;
+.tree-container {
+  flex: 1;
+  overflow-y: auto; /* 添加这行 */
 }
 
-:deep(.el-tree-node__content) {
-  height: 40px;
-  padding-right: 8px;
+.note-tree {
+  background-color: transparent;
+  padding: 16px;
 }
 
 .note-title {
@@ -226,41 +255,114 @@ onMounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
+  text-align: center; /* 新增：文本居中 */
+  display: flex; /* 新增：使用 flex 布局 */
+  align-items: center; /* 新增：垂直居中 */
 }
 
 .more-button {
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  cursor: pointer;
-  padding: 2px;
+  visibility: hidden;
+  padding-right: 4px;
 }
 
 :deep(.el-tree-node__content:hover) .more-button {
-  opacity: 1;
+  visibility: visible;
+}
+
+:deep(.el-tree) {
+  background-color: transparent;
+}
+
+:deep(.el-tree-node__content) {
+  height: 32px;
+  border-radius: 4px;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+  background-color: transparent;
+  color: var(--gray-5);
 }
 
 :deep(.el-tree-node__content:hover) {
-  background-color: var(--primary-light);
+  background-color: var(--gray-3);
+  color: var(gray-5);
 }
 
 :deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background-color: var(--primary-color);
-  color: #fff;
+  background-color: var(--gray-3);
+  color: var(gray-5);
 }
 
-:deep(.el-dropdown-menu__item) {
-  color: var(--text-primary);
-  font-size: var(--font-size-xsmall);
+:deep(.el-tree-node__content:active) {
+  background-color: var(--gray-3);
+  color: var(--gray-5);
+}
+
+.custom-tree-icon {
+  margin-right: 8px;
+  font-size: 16px;
+  color: var(--gray-5);
+}
+
+:deep(.el-tree-node__content) {
+  padding-left: 8px;
+}
+
+.custom-tree-node {
+  flex: 1;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  font-size: var(--font-size-xsmall);
+  padding-right: 8px;
+  padding-left: 8px;
 }
 
-:deep(.el-dropdown-menu__item:hover) {
-  background-color: var(--primary-light);
+.node-content {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  flex: 1;
+}
+
+.node-actions {
+  display: flex;
+  align-items: center;
+  visibility: hidden;
+}
+
+.action-icon {
+  font-size: 16px;
+  color: var(--gray-5);
+  cursor: pointer;
+  margin-left: 8px;
+}
+
+.action-icon:hover {
   color: var(--primary-color);
 }
 
-:deep(.el-dropdown-menu__item .el-icon) {
-  margin-right: 8px;
+:deep(.el-tree-node__content:hover) .node-actions {
+  visibility: visible;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  display: none;
+}
+
+.empty-tree {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--gray-5);
+}
+
+.empty-tree .el-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
 }
 </style>

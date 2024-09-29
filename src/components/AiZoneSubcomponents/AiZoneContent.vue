@@ -239,7 +239,7 @@ onBeforeUnmount(() => {
 }
 
 .input-area {
-  padding: 20px;
+  padding: 16px;
   box-shadow: 0 -5px 5px -5px var(--shadow-color);
 }
 
@@ -247,6 +247,7 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 10px;
   align-items: center;
+
 }
 
 .el-input {

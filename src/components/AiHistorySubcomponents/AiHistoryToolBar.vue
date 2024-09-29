@@ -1,6 +1,6 @@
 <template>
   <div class="ai-history-toolbar">
-    <div class="right-group">
+    <div class="button-group">
       <el-tooltip :content="aiStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
         <el-button @click="aiStore.toggleSelectionMode" :icon="aiStore.isSelectionMode ? Close : Select" circle></el-button>
       </el-tooltip>
@@ -57,30 +57,24 @@ const batchDelete = async () => {
 
 <style scoped>
 .ai-history-toolbar {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  width: 100%;
+  padding: 0 16px;
   height: 100%;
-  padding: 0 10px;
-}
-
-.right-group {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
 }
 
-.ai-history-title {
-  margin: 0;
-  font-size: var(--font-size-small);
-  font-weight: 500;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 150px; 
+.button-group {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
 }
 
-/* 移除了按钮相关的样式 */
+.button-group :deep(.el-button:first-child) {
+  margin-left: 0;
+}
+
+.button-group :deep(.el-button:last-child) {
+  margin-right: 0;
+}
 </style>

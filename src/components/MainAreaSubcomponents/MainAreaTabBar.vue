@@ -1,37 +1,65 @@
 <template>
   <div class="toolbar main-area-toolbar">
-    <el-tabs
-      v-model="activeTab"  
-      type="card" 
-      closable  
-      @tab-remove="removeTab" 
-      @tab-click="switchTab"  
-      class="tab-bar"  
-    >
-      <el-tab-pane
-        v-for="note in openNotes" 
-        :key="note.id"  
-        :label="getTabLabel(note)"  
-        :name="note.id ? note.id.toString() : ''" 
+    <div class="left-button">
+      <el-tooltip 
+        :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" 
+        placement="bottom"
+        trigger="hover"
+        :show-after="500"
+        :hide-after="200"
       >
-      </el-tab-pane>
-    </el-tabs>
-    <div class="toolbar-buttons button-group">
-      <el-tooltip content="新建笔记" placement="bottom">
-        <el-button @click="createNewNote" :icon="Plus" circle></el-button>
-      </el-tooltip>
-      <el-tooltip :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" placement="bottom">
         <el-button 
-          @click="handleToggleSidebar" 
+          @click="toggleSidebar" 
           :icon="showSidebar ? Fold : Expand" 
           :class="{ 'is-active': showSidebar }"
           circle
         ></el-button>
       </el-tooltip>
-      <el-tooltip :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" placement="bottom">
+    </div>
+
+    <div class="tab-bar-container">
+      <el-tabs
+        v-model="activeTab"  
+        type="card" 
+        closable  
+        @tab-remove="removeTab" 
+        @tab-click="switchTab"  
+        class="tab-bar"  
+      >
+        <el-tab-pane
+          v-for="note in openNotes" 
+          :key="note.id"  
+          :label="getTabLabel(note)"  
+          :name="note.id ? note.id.toString() : ''" 
+        >
+        </el-tab-pane>
+      </el-tabs>
+      <div class="tab-actions">
+        <el-tooltip content="新建笔记" placement="bottom">
+          <el-button @click="createNewNote" :icon="Plus" circle></el-button>
+        </el-tooltip>
+        <el-dropdown @command="handleCommand">
+          <el-button :icon="MoreFilled" circle></el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+    </div>
+
+    <div class="right-button">
+      <el-tooltip 
+        :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" 
+        placement="bottom"
+        trigger="hover"
+        :show-after="300"
+        :hide-after="200"
+      >
         <el-button 
-          @click="handleToggleAiArea" 
-          :icon="Cpu"
+          @click="toggleAiArea" 
+          :icon="showAiArea ? Fold : Expand"
           :class="{ 'is-active': showAiArea }"
           circle
         ></el-button>
@@ -44,7 +72,8 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, Cpu } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, MoreFilled } from '@element-plus/icons-vue'
+import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -109,152 +138,167 @@ const showAiArea = inject('showAiArea')
 const toggleSidebar = inject('toggleSidebar')
 const toggleAiArea = inject('toggleAiArea')
 
-const isToggling = ref(false)
-
-const handleToggleSidebar = () => {
-  if (isToggling.value) return
-  isToggling.value = true
-  toggleSidebar()
-  setTimeout(() => {
-    isToggling.value = false
-  }, 300) // 与动画持续时间相匹配
+const handleCommand = async (command) => {
+  if (command === 'closeAll') {
+    try {
+      await ElMessageBox.confirm('确定要关闭所有打开的笔记吗？', '确认', {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      })
+      await noteStore.closeAllNotes()
+      router.push('/')
+    } catch (error) {
+      // User canceled the operation
+    }
+  }
 }
 
-const handleToggleAiArea = () => {
-  toggleAiArea()
-}
+// Remove these functions as they are no longer needed
+// const logTooltipShow = (tooltipName) => {
+//   console.log(`Tooltip ${tooltipName} shown at ${new Date().toISOString()}`)
+// }
 
-console.log('Injected showAiArea:', showAiArea)
-console.log('Injected toggleAiArea:', toggleAiArea)
+// const logTooltipHide = (tooltipName) => {
+//   console.log(`Tooltip ${tooltipName} hidden at ${new Date().toISOString()}`)
+// }
+
+// Remove the handleToggleSidebar and handleToggleAiArea functions
+// as we're now directly using the injected toggle functions
 </script>
 
 <style scoped>
 .toolbar {
   display: flex;
   align-items: center;
-  height: v-bind(noteHeaderHeight);
-  padding: 0 10px;
-  border-bottom: none;
+  height: 100%;
+  width: 100%;
+  
+  position: relative;
 }
 
-.tab-bar {
-  height: 100%;
+.left-button {
+  position: static; /* Change from absolute to static */
+  margin-right: 16px; /* Add margin to separate from tabs */
+  flex-shrink: 0;
+}
+
+.right-button {
+  position: static; /* Change from absolute to static */
+  margin-left: 16px; /* Add margin to separate from tabs */
+  flex-shrink: 0;
+}
+
+.tab-bar-container {
   flex-grow: 1;
-  margin-right: 16px;
-  margin-left: 8px; 
+  flex-shrink: 1;
+  min-width: 0;
+  overflow-x: auto;
+  margin: 0; /* Remove margin */
   display: flex;
   align-items: center;
 }
 
+.tab-bar {
+  flex-grow: 1;
+  overflow-x: auto;
+}
+
+.new-note-button {
+  flex-shrink: 0;
+  margin-left: 8px;
+}
 
 :deep(.el-tabs__header) {
   margin: 0;
-  padding: 0;
+  border: none;
 }
 
-:deep(.el-tabs__nav-wrap) {
-  margin-bottom: 0;
+:deep(.el-tabs__nav-wrap::after) {
+  display: none;
 }
 
 :deep(.el-tabs__nav) {
   border: none;
-  padding: 0;
-  display: flex; /* 确保标签紧密排列 */
-}
-
-:deep(.el-tabs__item) {
-  height: 100%;
-  line-height: normal;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  box-sizing: border-box;
-  transition: background-color 0.3s, color 0.3s, border-bottom 0.3s;
-  border: none;
-  border-bottom: 1px solid var(--primary-color); /* 默认下边框 */
-  margin: 0;
-  border-radius: 0; /* 添加这一行来确保每个标签页也是直角的 */
-}
-
-:deep(.el-tabs__item:hover),
-:deep(.el-tabs__item.is-active) {
-  border-bottom: none; /* 移除悬停和激活状态的下边框 */
-}
-
-:deep(.el-tabs__item:hover) {
-  background-color: var(--primary-light);
-  color: var(--text-primary);
-}
-
-:deep(.el-tabs__item.is-active) {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-}
-
-:deep(.el-tabs__nav-wrap::after) {
-  display: none;
-}
-
-:deep(.el-tabs__item .el-icon-close) {
-  right: 5px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 12px;
-}
-
-/* 确保标签内容垂直居中 */
-:deep(.el-tabs__item) {
-  display: flex;
-  align-items: center;
-}
-
-:deep(.el-tabs__header.is-top) {
-  margin: 0;
-  padding: 8px;
-  border-bottom: none;
-  height: 100%;
 }
 
 :deep(.el-tabs__nav.is-top) {
-  border-bottom: 1px solid var(--primary-color);
-  border-top: 1px solid var(--primary-color);
-  border-left: 1px solid var(--primary-color);
-  border-right: 1px solid var(--primary-color);
-  height: 100%;
-  border-radius: 0; /* 添加这一行来移除圆角 */
-}
-
-:deep(.el-tabs__nav-wrap.is-top) {
-  margin-bottom: 0;
-  height: 100%;
-}
-
-:deep(.el-tabs__nav-scroll) {
-  height: 100%;
-}
-
-:deep(.el-tabs__header) {
-  height: 100%;
+  border: none;
 }
 
 :deep(.el-tabs__item) {
-  height: 100%;
-  line-height: normal;
+  height: 32px;
+  line-height: 32px;
+  padding: 8px 12px;
+  border: none;
+  background-color: transparent;
+  color: var(--gray-5);
+  transition: all 0.3s;
+  border-radius: 4px;
+  margin-right: 4px;
+  font-size: 14px;
   display: flex;
   align-items: center;
-  padding: 0 16px;
-  box-sizing: border-box;
-  transition: background-color 0.3s, color 0.3s;
 }
 
-/* 确保没有额外的边距和内边距 */
-:deep(.el-tabs) {
-  height: 100%;
+:deep(.el-tabs__item.is-active) {
+  background-color: var(--gray-3);
+  color: var(--gray-5);
 }
 
-/* 移除可能的底部边框 */
-:deep(.el-tabs__nav-wrap::after) {
+:deep(.el-tabs__item:hover) {
+  background-color: var(--gray-3);
+  color: var(--gray-5);
+}
+
+:deep(.el-icon-close) {
+  width: 14px;
+  height: 14px;
+  font-size: 12px;
+  line-height: 14px;
+  border-radius: 50%;
+  transition: all 0.3s;
+  vertical-align: middle;
+  margin-left: 4px;
+  opacity: 0;
   display: none;
 }
 
+:deep(.el-tabs__item:hover .el-icon-close) {
+  opacity: 1;
+  display: inline-block;
+}
+
+:deep(.el-tabs__nav-wrap) {
+  padding-bottom: 0;
+}
+
+:deep(.el-tabs__nav-prev),
+:deep(.el-tabs__nav-next) {
+  line-height: 35px;
+}
+
+:deep(.el-tabs__nav-prev i),
+:deep(.el-tabs__nav-next i) {
+  font-size: 12px;
+}
+
+.left-button,
+.right-button {
+  position: static;
+  margin: 0 16px;
+  flex-shrink: 0;
+}
+
+/* 添加新的样式 */
+
+.tab-actions {
+  display: flex;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.tab-actions .el-button {
+  margin-left: 8px;
+}
 </style>

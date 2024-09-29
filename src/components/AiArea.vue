@@ -9,12 +9,20 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import AiHistory from './AiHistory.vue'
 import AIBar from './AIBar.vue'
 
 const props = defineProps({
   aiAreaWidth: {
+    type: Number,
+    required: true
+  },
+  aiHistoryWidth: {
+    type: Number,
+    required: true
+  },
+  aiBarWidth: {
     type: Number,
     required: true
   },
@@ -26,54 +34,27 @@ const props = defineProps({
 
 const emit = defineEmits(['aiHistoryWidthChange'])
 
-const aiHistoryWidth = ref(250)
-const aiBarWidth = ref(props.aiAreaWidth - 250)
-
 const startResizing = (event) => {
   event.preventDefault()
   const startX = event.clientX
-  const startHistoryWidth = aiHistoryWidth.value
+  const startHistoryWidth = props.aiHistoryWidth
 
   const resize = (mouseMoveEvent) => {
     const deltaX = mouseMoveEvent.clientX - startX
     const newHistoryWidth = Math.max(50, Math.min(props.aiAreaWidth - 50, startHistoryWidth + deltaX))
-    aiHistoryWidth.value = newHistoryWidth
-    aiBarWidth.value = props.aiAreaWidth - newHistoryWidth
+    emit('aiHistoryWidthChange', newHistoryWidth)
   }
 
   const stopResizing = () => {
     window.removeEventListener('mousemove', resize)
     window.removeEventListener('mouseup', stopResizing)
     document.body.style.cursor = 'default'
-    emit('aiHistoryWidthChange', aiHistoryWidth.value)
   }
 
   window.addEventListener('mousemove', resize)
   window.addEventListener('mouseup', stopResizing)
   document.body.style.cursor = 'col-resize'
 }
-
-// 监听 aiAreaWidth 的变化
-watch(() => props.aiAreaWidth, (newWidth) => {
-  if (props.showAiHistory) {
-    const ratio = aiHistoryWidth.value / (aiHistoryWidth.value + aiBarWidth.value)
-    aiHistoryWidth.value = Math.round(newWidth * ratio)
-    aiBarWidth.value = newWidth - aiHistoryWidth.value
-  } else {
-    aiBarWidth.value = newWidth
-  }
-})
-
-watch(() => props.showAiHistory, (newValue) => {
-  if (!newValue) {
-    aiHistoryWidth.value = 0
-  } else if (aiHistoryWidth.value === 0) {
-    aiHistoryWidth.value = 250 // 或者其他默认值
-  }
-  aiBarWidth.value = props.aiAreaWidth - aiHistoryWidth.value
-  emit('aiHistoryWidthChange', aiHistoryWidth.value)
-})
-
 </script>
 
 <style scoped>
@@ -83,6 +64,7 @@ watch(() => props.showAiHistory, (newValue) => {
   flex-direction: row;
   height: 100%;
   overflow: hidden;
+  transition: width 0.2s ease-out;
 }
 
 .ai-area-container {
@@ -94,20 +76,20 @@ watch(() => props.showAiHistory, (newValue) => {
 
 .ai-history-resizer {
   width: 5px;
-  background-color: var(--background-color-page);
+  background-color: transparent;
   box-shadow: -2px 0 4px var(--shadow-color);
   cursor: col-resize;
 }
 
 .ai-history-resizer:hover {
-  background-color: var(--primary-light);
+  background-color: var(--gray-3);
 }
 
 .ai-history-resizer:active {
-  background-color: var(--primary-color);
+  background-color: var(--gray-3);
 }
 
 .ai-bar {
-  box-shadow: -2px 0 4px var(--shadow-color);
+  transition: width 0.2s ease-out;
 }
 </style>

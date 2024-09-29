@@ -24,6 +24,18 @@ onMounted(async () => {
 }
 
 :root {
+  --font-size-xxxsmall: 10px;
+  --font-size-xxsmall: 12px;
+  --font-size-xsmall: 14px;
+  --font-size-small: 16px;
+  --font-size-medium: 18px;
+  --font-size-large: 20px;
+  --font-size-xlarge: 24px;
+  --font-size-xxlarge: 28px;
+  --font-size-xxxlarge: 32px;
+
+  /* 基础字体大小 */
+  --font-size-base: var(--font-size-small);
   /* 基础颜色 */
   --black: #000000;
   --white: #FFFFFF;
@@ -31,10 +43,9 @@ onMounted(async () => {
   --gray-2: #E9ECEF;
   --gray-3: #DEE2E6;
   --gray-4: #CED4DA;
-  --gray-5: #ADB5BD;
-  --gray-6: #6C757D;
-  --gray-7: #495057;
-  --gray-8: #343A40;
+  --gray-4-footer: #5a5e62;
+  --gray-5: #373232;
+
 
   /* 主题颜色 */
   --primary-color: #6667AB; /* Very Peri */
@@ -137,42 +148,26 @@ html, body {
   box-sizing: border-box;
 }
 
-.el-aside,
-.el-main,
-.el-header,
-.el-footer {
-  transition: none !important;
-}
-
-/* 可以考虑添加以下样式来优化拖动时的性能 */
-body.resizing {
-  cursor: col-resize !important;
-  user-select: none;
-}
-
-body.resizing * {
-  pointer-events: none;
-}
 
 /* 全局按钮样式 */
 .el-button {
   background-color: transparent;
   border: none;
-  color: var(--text-secondary);
+  color: var(--gray-5);
   transition: all 0.3s;
-  padding: 8px 12px;
+  padding: 0; /* 移除内边距 */
   border-radius: 4px; /* 默认圆角 */
 }
 
 .el-button:hover {
   background-color: var(--gray-3);
-  color: var(--primary-color);
+  color: var(--gray-5);
 }
 
 .el-button:active,
 .el-button.is-active {
-  background-color: var(--gray-5);
-  color: var(--primary-dark);
+  background-color: var(--gray-3);
+  color: var(--gray-5);
 }
 
 .el-button.is-disabled {
@@ -184,7 +179,7 @@ body.resizing * {
 /* 圆角方形按钮样式 */
 .el-button.is-circle {
   border-radius: 4px; /* 与普通按钮保持一致的圆角 */
-  padding: 8px;
+  padding: 0; /* 移除内边距 */
   min-width: 32px; /* 确保按钮为正方形 */
   min-height: 32px;
 }
@@ -195,61 +190,68 @@ body.resizing * {
   gap: 8px;
 }
 
-/* 特定类型按钮样式 */
-.el-button--primary {
-  color: var(--primary-color);
-  border-color: var(--primary-color);
-}
-
-.el-button--success {
-  color: var(--success-color);
-  border-color: var(--success-color);
-}
-
-.el-button--warning {
-  color: var(--warning-color);
-  border-color: var(--warning-color);
-}
-
-.el-button--info {
-  color: var(--info-color);
-  border-color: var(--info-color);
-}
-
-/* 按钮悬停和激活状态 */
-.el-button--primary:hover,
-.el-button--primary:active,
-.el-button--success:hover,
-.el-button--success:active,
-.el-button--warning:hover,
-.el-button--warning:active,
-.el-button--info:hover,
-.el-button--info:active {
-  background-color: var(--hover-background);
-}
-
-/* ... 其他样式 ... */
-
 /* Add this new style for status bars */
 .status-bar {
-  height: var(--note-footer-height);
+  height: 100%;
+  width: 100%;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 var(--padding);
-  width: 100%;
+  padding: 0 16px;
+  overflow: hidden; /* Hide overflowing content */
 }
 
 .status-item {
   color: var(--text-secondary);
   font-size: var(--font-size-xxsmall);
-  margin-left: 20px; /* Consistent spacing between items */
+  margin-left: 16px; /* Consistent spacing between items */
+  white-space: nowrap; /* Prevent wrapping of text */
+  overflow: hidden; /* Hide overflowing content */
+  text-overflow: ellipsis; /* Show ellipsis for overflowing text */
+  flex-shrink: 1; /* Allow items to shrink if necessary */
+  min-width: 0; /* Allow flexbox to shrink items below their minimum content size */
 }
 
-/* Ensure the first item doesn't have a left margin */
+/* Ensure the first item doesn't have a left margin and takes available space */
 .status-bar > :first-child {
   margin-left: auto;
+  flex-grow: 1; /* Allow the first item to grow and take available space */
 }
 
-/* ... rest of the existing styles ... */
+/* 添加以下全局 el-tree 样式 */
+:deep(.el-tree) {
+  background-color: transparent;
+}
+
+:deep(.el-tree-node__content) {
+  height: 32px;
+  border-radius: 4px;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+
+:deep(.el-tree-node__content:hover) {
+  background-color: var(--gray-3);
+  color: var(--primary-color);
+}
+
+:deep(.el-tree-node.is-current > .el-tree-node__content) {
+  background-color: var(--gray-5);
+  color: var(--primary-dark);
+}
+
+:deep(.el-tree-node__content:active) {
+  background-color: var(--gray-5);
+  color: var(--primary-dark);
+}
+
+/* 字体大小 */
+
+
+/* ... 其他样式保持不变 ... */
 </style>
