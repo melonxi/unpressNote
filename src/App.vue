@@ -61,7 +61,7 @@ onMounted(async () => {
   --background-color-light: #CACDFF;
   --background-color-middle: #DCDCDC;
   --background-color-dark: #32323C;
-  --background-color-page: #F0F2FF;
+  --background-color-page: #CADEF0;
   --background-color-page-dark: #2D2D37;
   --background-color-page-light: #FFFFFF;
 

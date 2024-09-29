@@ -32,7 +32,5 @@ const lastSaved = computed(() => {
 </script>
 
 <style scoped>
-.main-status-bar {
-  background-color: var(--surface-color);
-}
+
 </style>

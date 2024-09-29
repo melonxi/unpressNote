@@ -59,12 +59,16 @@ const startResizing = (event) => {
 
 <style scoped>
 .ai-area {
-   z-index: 2;
+  z-index: 2;
   display: flex;
   flex-direction: row;
   height: 100%;
   overflow: hidden;
   transition: width 0.2s ease-out;
+  background-color: var(--background-color-page);
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);  /* 添加左侧细微阴影 */
 }
 
 .ai-area-container {
@@ -77,14 +81,11 @@ const startResizing = (event) => {
 .ai-history-resizer {
   width: 5px;
   background-color: transparent;
-  box-shadow: -2px 0 4px var(--shadow-color);
   cursor: col-resize;
+  transition: background-color 0.2s ease;
 }
 
-.ai-history-resizer:hover {
-  background-color: var(--gray-3);
-}
-
+.ai-history-resizer:hover,
 .ai-history-resizer:active {
   background-color: var(--gray-3);
 }

@@ -29,7 +29,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   height: 100%;
   overflow: hidden;
   z-index: 2;
-  background-color: var(--background-color-page);
+  
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease-out;

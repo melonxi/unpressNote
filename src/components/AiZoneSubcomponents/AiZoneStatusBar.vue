@@ -26,8 +26,6 @@ const tokenCount = computed(() => aiStore.totalTokens || 0)
 </script>
 
 <style scoped>
-.ai-zone-status-bar {
-  background-color: var(--background-color-page);
-}
+
 
 </style>

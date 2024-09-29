@@ -76,10 +76,10 @@ const startResizing = (type, event) => {
     const deltaX = mouseMoveEvent.clientX - startX
     let newWidth
     if (type === 'sidebar') {
-      newWidth = Math.max(50, Math.min(window.innerWidth / 2, startWidth + deltaX))
+      newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
     } else if (type === 'aiArea') {
-      newWidth = Math.max(50, Math.min(window.innerWidth / 2, startWidth - deltaX))
+      newWidth = Math.max(50, Math.min(window.innerWidth * 2/3, startWidth - deltaX))
       aiAreaWidth.value = newWidth
     }
   }
@@ -97,9 +97,10 @@ const startResizing = (type, event) => {
 
 // 监听窗口大小变化
 window.addEventListener('resize', () => {
-  const maxWidth = window.innerWidth / 2
-  sidebarWidth.value = Math.min(sidebarWidth.value, maxWidth)
-  aiAreaWidth.value = Math.min(aiAreaWidth.value, maxWidth)
+  const maxSidebarWidth = window.innerWidth * 2/3
+  const maxAiAreaWidth = window.innerWidth / 3
+  sidebarWidth.value = Math.min(sidebarWidth.value, maxSidebarWidth)
+  aiAreaWidth.value = Math.min(aiAreaWidth.value, maxAiAreaWidth)
 })
 
 const handleAiHistoryWidthChange = (newWidth) => {

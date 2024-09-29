@@ -2,7 +2,10 @@
   <div class="chat-content">
     <div v-if="currentChat" class="messages" ref="messagesContainer">
       <div v-for="message in currentChat.messages" :key="message.id" :class="['message', message.role]">
-        <div class="message-content">{{ message.content }}</div>
+        <div class="message-content">
+          <Text v-if="message.role === 'assistant'" :text="message.content" />
+          <div v-else>{{ message.content }}</div>
+        </div>
       </div>
     </div>
     <div v-else class="no-chat-selected">
@@ -66,6 +69,7 @@ import { useAIStore } from '@/store/aiChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus, Document } from '@element-plus/icons-vue'
+import Text from './Text.vue' // 导入新的Text组件
 
 // Use default values if injection fails
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))

@@ -17,7 +17,4 @@ const tagCount = computed(() => tagStore.tags.length)
 </script>
 
 <style scoped>
-.sidebar-status-bar {
-  background-color: var(--background-color-page);
-}
 </style>

@@ -14,7 +14,5 @@ const chatCount = computed(() => aiStore.chats.length)
 </script>
 
 <style scoped>
-.ai-history-status-bar {
-  background-color: var(--background-color-page);
-}
+
 </style>
