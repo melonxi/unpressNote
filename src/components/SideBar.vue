@@ -1,5 +1,5 @@
 <template>
-  <el-aside v-show="showSidebar" :width="sidebarWidth" class="sidebar">
+  <el-aside v-show="showSidebar" :width="`${sidebarWidth}px`" class="sidebar">
     <el-container class="sidebar-container">
       <el-header :height="noteHeaderHeight" class="sidebar-header">
         <SidebarToolBar @toggle-management="toggleManagement" />
@@ -98,6 +98,7 @@ function changeManagementView(view) {
   flex-direction: column;
   flex-grow: 1;
   overflow: hidden;
+  padding: 0;
 }
 
 .management-area {

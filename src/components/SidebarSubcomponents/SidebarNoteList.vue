@@ -43,7 +43,7 @@
             </span>
             <span class="node-actions">
               <el-tooltip content="添加子笔记" placement="top">
-                <el-icon class="action-icon" @click="handleAddChildNote(data)"><Plus /></el-icon>
+                <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)"><Plus /></el-icon>
               </el-tooltip>
               <el-dropdown @command="(command) => handleCommand(command, data)">
                 <el-icon class="action-icon"><MoreFilled /></el-icon>
@@ -129,12 +129,16 @@ const handleCurrentChange = (data) => {
   }
 }
 
-const handleAddChildNote = async (parentNote) => {
+const handleAddChildNote = async (parentNote, event) => {
+  // 阻止事件冒泡，防止触发 handleNodeClick
+  event.stopPropagation();
+  
   console.log('Parent Note:', parentNote.id);
   try {
     const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
     noteStore.openNote(createdNote)
+    router.push(`/note/${createdNote.id}`)
   } catch (error) {
     console.error('Failed to add child note:', error)
     ElMessage.error('添加子笔记失败')
