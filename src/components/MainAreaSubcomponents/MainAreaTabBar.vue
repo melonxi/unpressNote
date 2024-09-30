@@ -126,7 +126,7 @@ const switchTab = async (tab) => {
 
 const createNewNote = async () => {
   try {
-    const createdNote = await noteStore.createNewNote()
+    const createdNote = await noteStore.createNote(0, 'New Note') // 使用默认参数创建根笔记
     router.push(`/note/${createdNote.id}`)
   } catch (error) {
     // Error is already handled in the store

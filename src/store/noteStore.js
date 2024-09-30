@@ -106,31 +106,71 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function addNote(note, parentId = 0) {
+  async function addNote(note) {
+    console.log('添加笔记到 noteTreeMap:', note);
     try {
-      console.log(`开始添加新笔记，父ID: ${parentId}`);
-      const newNote = {
-        ...note,
-        content: typeof note.content === 'string' ? note.content : JSON.stringify(note.content),
-        parent_id: parentId,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+      const id = note.id || Date.now();
+      noteTreeMap.value[id] = { ...note, id };
+      if (note.parent_id !== 0) {
+        const parentNote = noteTreeMap.value[note.parent_id];
+        if (parentNote) {
+          parentNote.children = parentNote.children || [];
+          parentNote.children.push(noteTreeMap.value[id]);
+        } else {
+          console.warn(`父笔记 ${note.parent_id} 不存在`);
+        }
       }
-      const id = Date.now();
-      newNote.id = id;
-      newNote.children = [];
-      console.log(`生成新笔记，ID: ${id}`);
-      noteTreeMap.value[id] = newNote;
-      if (parentId !== 0) {
-        console.log(`将新笔记添加到父笔记的 children 数组，父ID: ${parentId}, 子ID: ${id}`);
-        noteTreeMap.value[parentId].children.push(newNote);
-      }
-      console.log(`新笔记添加完成，ID: ${id}`);
-      openNote(newNote); // 确保新笔记被打开
-      return newNote;
+      return noteTreeMap.value[id];
     } catch (error) {
       console.error('添加笔记失败:', error);
       ElMessage.error('添加笔记失败');
+      throw error;
+    }
+  }
+
+  async function createNote(parentId = 0, title = 'New Note') {
+    console.log('创建笔记, 父ID:', parentId, '标题:', title);
+    try {
+      const newNote = {
+        id: Date.now(),
+        title: title,
+        content: {
+          type: 'doc',
+          content: [
+            {
+              type: 'paragraph',
+              content: [
+                {
+                  type: 'text',
+                  text: '在这里开始写作...'
+                }
+              ]
+            }
+          ]
+        },
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        parent_id: parentId,
+        children: []
+      };
+      console.log('createNote 创建的新笔记:', newNote);
+      const createdNote = await addNote(newNote);
+
+      openNote(createdNote);
+      setCurrentNote(createdNote.id.toString());
+      return createdNote;
+    } catch (error) {
+      console.error('创建新笔记失败:', error);
+      ElMessage.error('创建新笔记失败');
+      throw error;
+    }
+  }
+
+  function openNote(note) {
+    console.log('Opening note:', note);
+    if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
+      openNotes.value.push({ ...note })
+      setCurrentNote(note.id.toString())
     }
   }
 
@@ -328,14 +368,6 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function openNote(note) {
-    console.log('Opening note:', note);
-    if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
-      openNotes.value.push({ ...note })
-      setCurrentNote(note.id.toString())
-    }
-  }
-
   function closeNote(noteId) {
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
     if (currentNoteId.value === noteId.toString()) {
@@ -382,36 +414,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function createNewNote() {
-    try {
-      const newNote = {
-        title: 'New Note',
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                {
-                  type: 'text',
-                  text: 'Start writing here...'
-                }
-              ]
-            }
-          ]
-        },
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        parent_id: 0,
-      }
-      const createdNote = await addNote(newNote)
-      openNote(createdNote)
-      setCurrentNote(createdNote.id.toString())
-      return createdNote
-    } catch (error) {
-      console.error('Failed to create new note:', error)
-      ElMessage.error('创建新笔记失败')
-      throw error
-    }
+    return createNote()
   }
 
   async function closeAllNotes() {
@@ -439,6 +442,7 @@ export const useNoteStore = defineStore('notes', () => {
     batchDeleteNotes,
     isSelectionMode,
     toggleSelectionMode,
+    createNote,
     createNewNote,
     closeAllNotes,
   }

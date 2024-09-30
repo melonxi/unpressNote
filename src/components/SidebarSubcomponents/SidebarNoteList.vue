@@ -130,17 +130,9 @@ const handleCurrentChange = (data) => {
 }
 
 const handleAddChildNote = async (parentNote) => {
+  console.log('Parent Note:', parentNote.id);
   try {
-    const newNote = {
-      title: 'New Child Note',
-      content: JSON.stringify({
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Start writing here...' }] }]
-      }),
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }
-    const createdNote = await noteStore.addNote(newNote, parentNote.id)
+    const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
     noteStore.openNote(createdNote)
   } catch (error) {
