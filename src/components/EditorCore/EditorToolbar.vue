@@ -71,12 +71,24 @@
           <list theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="上传图片" placement="bottom" :show-after="300">
+        <el-button @click="triggerFileUpload">
+          <upload-picture theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <input
+        type="file"
+        ref="fileInput"
+        style="display: none"
+        @change="handleFileUpload"
+        accept="image/*"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
-import { defineProps, defineEmits } from 'vue';
+import { defineProps, defineEmits, ref } from 'vue';
 import { ElButton, ElTooltip } from 'element-plus';
 import { 
   AlignTextLeft, 
@@ -92,7 +104,8 @@ import {
   AlignTextBoth, 
   Strikethrough, 
   List, 
-  AddPicture 
+  AddPicture, 
+  UploadPicture
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
@@ -103,9 +116,22 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits([
-  'add-image',
-]);
+const emit = defineEmits(['add-image', 'add-image-from-file']);
+
+const fileInput = ref(null);
+
+const triggerFileUpload = () => {
+  fileInput.value.click();
+};
+
+const handleFileUpload = (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    emit('add-image-from-file', file);
+  }
+  // Reset file input
+  event.target.value = '';
+};
 </script>
 
 <style lang="scss" scoped>

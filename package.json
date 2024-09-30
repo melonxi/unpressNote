@@ -68,6 +68,7 @@
     "pinia": "^2.2.2",
     "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",
+    "tiptap-imagresize": "^1.1.0",
     "tiptap-markdown": "^0.8.10",
     "vditor": "^3.10.6",
     "vue-quilly": "^1.0.5",

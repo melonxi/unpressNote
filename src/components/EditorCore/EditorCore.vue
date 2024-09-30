@@ -1,6 +1,11 @@
 <template>
   <div class="editor-core">
-      <editor-toolbar :editor="editor" v-if="editor" @add-image="showImageInput" />
+      <editor-toolbar 
+        :editor="editor" 
+        v-if="editor" 
+        @add-image="showImageInput"
+        @add-image-from-file="addImageFromFile"
+      />
       <bubble-menu 
         :editor="editor" 
         v-if="editor" 
@@ -41,6 +46,7 @@ import { BubbleMenu } from '@tiptap/vue-3';
 import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
+// 移除 ImageResize 导入
 
 const props = defineProps({
   content: {
@@ -72,7 +78,11 @@ const showImageInput = () => {
 
 const addImage = () => {
   if (imageUrl.value && editor.value) {
-      editor.value.chain().focus().setImage({ src: imageUrl.value }).run();
+      editor.value.chain().focus().setImage({ 
+        src: imageUrl.value,
+        alt: 'Uploaded image',
+        title: 'Image uploaded by user',
+      }).run();
       cancelImageInput();
   }
 };
@@ -124,6 +134,7 @@ const editor = useEditor({
           element: null,
       }),
       Typography,
+      // 移除 ImageResize 配置
   ],
   editorProps: {
       attributes: {
@@ -131,13 +142,12 @@ const editor = useEditor({
       },
   },
   onUpdate: ({ editor }) => {
-      console.log('EditorCore: 内容已更新');
       emit('update:content', editor.getJSON());
   },
 });
 
 onMounted(() => {
-  console.log('EditorCore: 编辑器挂载中');
+  // Removed console.log statement
 });
 
 onBeforeUnmount(() => {
@@ -163,12 +173,31 @@ const getText = () => editor.value?.getText();
 const undo = () => editor.value?.chain().focus().undo().run();
 const redo = () => editor.value?.chain().focus().redo().run();
 
+// Add these new methods
+const addImageFromFile = (file) => {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    if (editor.value) {
+      editor.value.chain().focus().setImage({ 
+        src: e.target.result,
+        alt: file.name,
+        title: file.name,
+      }).run();
+    }
+  };
+  reader.onerror = (error) => {
+    console.error('FileReader error:', error);
+  };
+  reader.readAsDataURL(file);
+};
+
 defineExpose({
   getHTML,
   getText,
   undo,
   redo,
   addImage: showImageInput,
+  addImageFromFile,
 });
 </script>
 
@@ -419,5 +448,23 @@ ul[data-type="taskList"] {
       }
     }
   }
+
+
 }
+
+.editor-image {
+  max-width: 100%;
+  height: auto;
+  &.ProseMirror-selectednode {
+    outline: 2px solid #4285f4;
+  }
+}
+
+// 移除以下与图片调整相关的样式
+.image-resizer {
+  // 移除这个样式块的内容
+}
+
+// 移除 .resize-trigger 相关样式
+
 </style>
