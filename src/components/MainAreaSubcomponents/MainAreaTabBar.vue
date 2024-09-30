@@ -92,9 +92,9 @@ const activeTab = computed({
 })
 
 const removeTab = async (targetName) => {
-  const targetIndex = openNotes.value.findIndex(note => note.id === parseInt(targetName));
+  const targetIndex = openNotes.value.findIndex(note => note.id === targetName);
   if (targetIndex !== -1) {
-    await noteStore.closeNote(parseInt(targetName));
+    await noteStore.closeNote(targetName);
 
     const newOpenNotes = openNotes.value;
 
@@ -106,7 +106,7 @@ const removeTab = async (targetName) => {
         nextTab = newOpenNotes[targetIndex - 1];
       }
       if (nextTab) {
-        noteStore.setCurrentNote(nextTab.id.toString());
+        noteStore.setCurrentNote(nextTab.id);
         router.push(`/note/${nextTab.id}`);
       } else {
         noteStore.setCurrentNote(null);
@@ -126,7 +126,7 @@ const switchTab = async (tab) => {
 
 const createNewNote = async () => {
   try {
-    const createdNote = await noteStore.createNote(0, 'New Note') // 使用默认参数创建根笔记
+    const createdNote = await noteStore.createNote('0', 'New Note') // 使用字符串 '0' 作为根笔记的父ID
     router.push(`/note/${createdNote.id}`)
   } catch (error) {
     // Error is already handled in the store

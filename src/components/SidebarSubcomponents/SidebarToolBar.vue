@@ -37,7 +37,7 @@ const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
 const createNewNote = async () => {
   try {
-    const createdNote = await noteStore.createNote(0, 'New Note') // 使用默认参数创建根笔记,
+    const createdNote = await noteStore.createNote('0', 'New Note') // 使用字符串 '0' 作为父ID
     ElMessage.success('新笔记创建成功')
     router.push(`/note/${createdNote.id}`)
   } catch (error) {

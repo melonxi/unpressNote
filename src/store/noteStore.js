@@ -109,9 +109,9 @@ export const useNoteStore = defineStore('notes', () => {
   async function addNote(note) {
     console.log('添加笔记到 noteTreeMap:', note);
     try {
-      const id = note.id || Date.now();
+      const id = note.id ? note.id.toString() : Date.now().toString();
       noteTreeMap.value[id] = { ...note, id };
-      if (note.parent_id !== 0) {
+      if (note.parent_id !== '0') {
         const parentNote = noteTreeMap.value[note.parent_id];
         if (parentNote) {
           parentNote.children = parentNote.children || [];
@@ -128,11 +128,11 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function createNote(parentId = 0, title = 'New Note') {
+  async function createNote(parentId = '0', title = 'New Note') {
     console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
-        id: Date.now(),
+        id: Date.now().toString(),
         title: title,
         content: {
           type: 'doc',
@@ -157,7 +157,7 @@ export const useNoteStore = defineStore('notes', () => {
       const createdNote = await addNote(newNote);
 
       openNote(createdNote);
-      setCurrentNote(createdNote.id.toString());
+      setCurrentNote(createdNote.id);
       return createdNote;
     } catch (error) {
       console.error('创建新笔记失败:', error);
@@ -170,7 +170,7 @@ export const useNoteStore = defineStore('notes', () => {
     console.log('Opening note:', note);
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
       openNotes.value.push({ ...note })
-      setCurrentNote(note.id.toString())
+      setCurrentNote(note.id)
     }
   }
 
@@ -196,7 +196,7 @@ export const useNoteStore = defineStore('notes', () => {
           openNotes.value = [...openNotes.value];
         }
 
-        if (updatedNote.parent_id !== 0) {
+        if (updatedNote.parent_id !== '0') {
           const parentNote = noteTreeMap.value[updatedNote.parent_id];
           if (parentNote) {
             const childIndex = parentNote.children.findIndex(child => child.id === updatedNote.id);
@@ -344,7 +344,7 @@ export const useNoteStore = defineStore('notes', () => {
         parent_id: childNote.parent_id
       };
 
-      if (noteToDelete.parent_id !== 0) {
+      if (noteToDelete.parent_id !== '0') {
         const parentNote = noteTreeMap.value[noteToDelete.parent_id];
         if (parentNote) {
           console.log(`将子笔记添加到新父笔记的 children 数组，父ID: ${noteToDelete.parent_id}, 子ID: ${childNote.id}`);
@@ -352,14 +352,14 @@ export const useNoteStore = defineStore('notes', () => {
         }
       } else {
         console.log(`将子笔记设置为根笔记，ID: ${childNote.id}`);
-        noteTreeMap.value[childNote.id].parent_id = 0;
+        noteTreeMap.value[childNote.id].parent_id = '0';
       }
     }
 
     console.log(`从 noteTreeMap 中删除笔记，ID: ${noteId}`);
     delete noteTreeMap.value[noteId];
 
-    if (noteToDelete.parent_id !== 0) {
+    if (noteToDelete.parent_id !== '0') {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
         console.log(`从原父笔记的 children 数组中移除当前笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
@@ -370,15 +370,15 @@ export const useNoteStore = defineStore('notes', () => {
 
   function closeNote(noteId) {
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
-    if (currentNoteId.value === noteId.toString()) {
+    if (currentNoteId.value === noteId) {
       const nextNote = openNotes.value[0]
-      setCurrentNote(nextNote ? nextNote.id.toString() : null)
+      setCurrentNote(nextNote ? nextNote.id : null)
     }
   }
 
   function setCurrentNote(id) {
     console.log('Setting current note:', id);
-    currentNoteId.value = id ? id.toString() : null
+    currentNoteId.value = id
   }
 
   async function clearAllNotes() {

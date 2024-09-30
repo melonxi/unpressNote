@@ -19,7 +19,7 @@
         :props="defaultProps"
         :filter-node-method="filterNode"
         :expand-on-click-node="false"
-        :current-node-key="noteStore.currentNoteId?.toString()"
+        :current-node-key="noteStore.currentNoteId"
         :draggable="!noteStore.isSelectionMode"
         @node-click="handleNodeClick"
         @node-drag-end="handleDragEnd"
@@ -91,7 +91,7 @@ const defaultProps = {
 
 const treeData = computed(() => {
   const allNotes = Object.values(noteStore.noteTreeMap)
-  const rootNotes = allNotes.filter(note => note.parent_id === 0)
+  const rootNotes = allNotes.filter(note => note.parent_id === '0')
 
   function addChildrenRecursively(note) {
     const children = allNotes.filter(n => n.parent_id === note.id)
@@ -215,7 +215,7 @@ const toggleExpand = (node) => {
 
 onMounted(() => {
   if (noteStore.currentNoteId) {
-    treeRef.value?.setCurrentKey(noteStore.currentNoteId.toString())
+    treeRef.value?.setCurrentKey(noteStore.currentNoteId)
   }
 })
 </script>

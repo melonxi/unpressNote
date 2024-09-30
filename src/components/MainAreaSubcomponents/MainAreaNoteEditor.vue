@@ -41,7 +41,7 @@ const currentNote = computed(() => {
   if (noteStore.openNotes.length === 0) {
     return null
   }
-  return noteStore.openNotes.find(note => note.id === parseInt(noteStore.currentNoteId))
+  return noteStore.openNotes.find(note => note.id === noteStore.currentNoteId)
 })
 
 const noteTitle = ref('')
@@ -100,7 +100,7 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
     noteStore.setCurrentNote(null)
     router.push('/')
   } else if (!currentNote.value && newOpenNotes.length > 0) {
-    noteStore.setCurrentNote(newOpenNotes[0].id.toString())
+    noteStore.setCurrentNote(newOpenNotes[0].id)
     router.push(`/note/${newOpenNotes[0].id}`)
   }
 }, { deep: true })
