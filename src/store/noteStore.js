@@ -27,6 +27,10 @@ export const useNoteStore = defineStore('notes', () => {
     return Object.values(noteTreeMap.value).filter(note => note.is_trash)
   })
 
+  const favoriteNotes = computed(() => {
+    return Object.values(noteTreeMap.value).filter(note => note.is_favorite && !note.is_trash)
+  })
+
   watch(noteTreeMap, () => {
     saveNoteTreeToStorage()
   }, { deep: true })
@@ -457,6 +461,7 @@ export const useNoteStore = defineStore('notes', () => {
       noteToTrash.is_trash = true;
       noteToTrash.parent_id = '0';
       noteToTrash.children = [];
+      noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
       noteTreeMap.value = { ...noteTreeMap.value };
       saveNoteTreeToStorage();
@@ -505,6 +510,20 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function toggleFavorite(noteId) {
+    try {
+      const note = noteTreeMap.value[noteId]
+      if (note) {
+        note.is_favorite = !note.is_favorite
+        await updateNote(note)
+        ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除')
+      }
+    } catch (error) {
+      console.error('切换收藏状态失败:', error)
+      ElMessage.error('切换收藏状态失败')
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -532,5 +551,7 @@ export const useNoteStore = defineStore('notes', () => {
     moveNoteToTrash,
     restoreNoteFromTrash,
     emptyTrash,
+    favoriteNotes,
+    toggleFavorite,
   }
 })

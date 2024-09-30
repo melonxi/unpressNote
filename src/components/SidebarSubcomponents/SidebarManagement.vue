@@ -4,23 +4,26 @@
       <el-button-group>
         <el-tooltip content="垃圾箱" placement="top">
           <el-button 
-            :type="currentView === 'trash' ? 'primary' : ''" 
+            class="is-circle"
+            :class="{ 'is-active': currentView === 'trash' }"
             @click="handleManagementCommand('trash')"
             :icon="Delete"
           ></el-button>
         </el-tooltip>
-        <el-tooltip content="标签" placement="top">
-          <el-button 
-            :type="currentView === 'tags' ? 'primary' : ''" 
-            @click="handleManagementCommand('tags')"
-            :icon="Collection"
-          ></el-button>
-        </el-tooltip>
         <el-tooltip content="收藏夹" placement="top">
           <el-button 
-            :type="currentView === 'favorites' ? 'primary' : ''" 
+            class="is-circle"
+            :class="{ 'is-active': currentView === 'favorites' }"
             @click="handleManagementCommand('favorites')"
             :icon="Star"
+          ></el-button>
+        </el-tooltip>
+        <el-tooltip content="标签" placement="top">
+          <el-button 
+            class="is-circle"
+            :class="{ 'is-active': currentView === 'tags' }"
+            @click="handleManagementCommand('tags')"
+            :icon="Collection"
           ></el-button>
         </el-tooltip>
       </el-button-group>
@@ -80,6 +83,7 @@ watch(() => props.initialView, (newValue) => {
 }
 
 .management-buttons {
+  margin-bottom: 8px;
 }
 
 .management-buttons .el-button-group {
@@ -88,7 +92,18 @@ watch(() => props.initialView, (newValue) => {
   width: 100%;
 }
 
-.management-buttons .el-button {
+/* Remove this block of code */
+/* .management-buttons .el-button {
+  flex: 1;
+  min-width: 32px;
+  min-height: 32px;
+} */
+
+/* Add this new style */
+:deep(.management-buttons .el-button) {
   flex: 1;
 }
+
+/* Remove this comment */
+/* 移除本地的悬停和激活状态样式，使用 App.vue 中的全局样式 */
 </style>

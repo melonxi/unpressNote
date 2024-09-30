@@ -30,25 +30,30 @@
         <template #default="{ node, data }">
           <span class="custom-tree-node">
             <span class="node-content" @click="toggleExpand(node)">
-              <el-icon v-if="!node.isLeaf" class="custom-tree-icon">
-                <Folder v-if="!node.expanded" />
-                <FolderOpened v-else />
-              </el-icon>
-              <el-icon v-else class="custom-tree-icon">
+              <el-icon v-if="!data.children || data.children.length === 0">
                 <Document />
               </el-icon>
-              <el-tooltip :content="data.title" placement="right" :show-after="500">
-                <span class="note-title">{{ data.title }}</span>
-              </el-tooltip>
+              <el-icon v-else-if="!node.expanded">
+                <Folder />
+              </el-icon>
+              <el-icon v-else>
+                <FolderOpened />
+              </el-icon>
+              <span>{{ node.label }}</span>
+              <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
             </span>
             <span class="node-actions">
-              <el-tooltip content="添加子笔记" placement="top">
-                <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)"><Plus /></el-icon>
-              </el-tooltip>
+              <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)"><Plus /></el-icon>
               <el-dropdown @command="(command) => handleCommand(command, data)">
                 <el-icon class="action-icon"><MoreFilled /></el-icon>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
+                      <el-icon :class="{ 'is-favorite': data.is_favorite }">
+                        <component :is="data.is_favorite ? 'StarFilled' : 'Star'" />
+                      </el-icon>
+                      {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
+                    </el-dropdown-item>
                     <el-dropdown-item command="moveToTrash">
                       <el-icon><Delete /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
@@ -78,9 +83,9 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { ElMessageBox, ElMessage } from 'element-plus'
-import { Plus, Delete, DeleteFilled, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd } from '@element-plus/icons-vue'
+import { Plus, Delete, DeleteFilled, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
+import { ElMessageBox, ElMessage } from 'element-plus' // Add this line
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -150,6 +155,10 @@ const handleAddChildNote = async (parentNote, event) => {
 
 const handleCommand = async (command, data) => {
   switch (command) {
+    case 'favorite':
+    case 'unfavorite':
+      await noteStore.toggleFavorite(data.id)
+      break
     case 'moveToTrash':
       await handleMoveToTrash(data)
       break
@@ -180,13 +189,16 @@ const handleMoveToTrash = async (note) => {
 }
 
 const handleDeleteNote = async (note) => {
+  console.log('Deleting note:', note.id)
   try {
     await ElMessageBox.confirm('确定要删除这个笔记吗？', '警告', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning',
     })
+    console.log('User confirmed deletion')
     await noteStore.deleteNote(note.id, false)
+    console.log('Note deleted successfully')
     ElMessage.success(`笔记已删除: ${note.title}`)
   } catch (error) {
     if (error !== 'cancel') {
@@ -383,5 +395,32 @@ onMounted(() => {
 .empty-tree .el-icon {
   font-size: 48px;
   margin-bottom: 16px;
+}
+
+.node-content {
+  display: flex;
+  align-items: center;
+}
+
+.favorite-icon {
+  margin-left: 5px;
+  color: #ffd700; /* 金色 */
+  font-size: 16px;
+}
+
+.el-dropdown-item .el-icon {
+  margin-right: 5px;
+}
+
+.el-dropdown-item .el-icon.is-favorite {
+  color: #ffd700; /* 金色 */
+}
+
+:deep(.el-tree-node__content:hover) .favorite-icon {
+  visibility: visible;
+}
+
+.node-content .favorite-icon {
+  visibility: visible;
 }
 </style>
