@@ -22,6 +22,11 @@ export const useNoteStore = defineStore('notes', () => {
     return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0)
   })
 
+  // Add a new computed property for trash notes
+  const trashNotes = computed(() => {
+    return Object.values(noteTreeMap.value).filter(note => note.is_trash)
+  })
+
   watch(noteTreeMap, () => {
     saveNoteTreeToStorage()
   }, { deep: true })
@@ -110,7 +115,7 @@ export const useNoteStore = defineStore('notes', () => {
     console.log('添加笔记到 noteTreeMap:', note);
     try {
       const id = note.id ? note.id.toString() : Date.now().toString();
-      noteTreeMap.value[id] = { ...note, id };
+      noteTreeMap.value[id] = { ...note, id, is_trash: false };
       if (note.parent_id !== '0') {
         const parentNote = noteTreeMap.value[note.parent_id];
         if (parentNote) {
@@ -276,12 +281,13 @@ export const useNoteStore = defineStore('notes', () => {
         return;
       }
 
-      if (deleteChildren) {
-        console.log(`删除笔记及其所有子笔记，ID: ${noteId}`);
-        await deleteNoteAndChildren(noteId);
+      if (noteToDelete.is_trash) {
+        // Permanently delete the note
+        delete noteTreeMap.value[noteId];
       } else {
-        console.log(`仅删除当前笔记，保留子笔记，ID: ${noteId}`);
-        await deleteNoteAndKeepChildren(noteId);
+        // Move to trash instead of deleting
+        await moveNoteToTrash(noteId);
+        return;
       }
 
       console.log(`强制更新 noteTreeMap 以触发 UI 更新`);
@@ -422,6 +428,83 @@ export const useNoteStore = defineStore('notes', () => {
     currentNoteId.value = null
   }
 
+  // Add a new function to move a note to trash
+  async function moveNoteToTrash(noteId) {
+    try {
+      const noteToTrash = noteTreeMap.value[noteId];
+      if (!noteToTrash) {
+        console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
+        return;
+      }
+
+      // Move children to the parent
+      if (noteToTrash.parent_id !== '0') {
+        const parentNote = noteTreeMap.value[noteToTrash.parent_id];
+        if (parentNote) {
+          parentNote.children = [
+            ...parentNote.children.filter(child => child.id !== noteId),
+            ...noteToTrash.children
+          ];
+        }
+      }
+
+      // Update children's parent_id
+      noteToTrash.children.forEach(child => {
+        noteTreeMap.value[child.id].parent_id = noteToTrash.parent_id;
+      });
+
+      // Update the note
+      noteToTrash.is_trash = true;
+      noteToTrash.parent_id = '0';
+      noteToTrash.children = [];
+
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToStorage();
+      closeNote(noteId);
+
+      ElMessage.success('笔记已移动到垃圾箱');
+    } catch (error) {
+      console.error('移动笔记到垃圾箱失败:', error);
+      ElMessage.error('移动笔记到垃圾箱失败');
+    }
+  }
+
+  // Add a new function to restore a note from trash
+  async function restoreNoteFromTrash(noteId) {
+    try {
+      const noteToRestore = noteTreeMap.value[noteId];
+      if (!noteToRestore || !noteToRestore.is_trash) {
+        console.log(`未找到要恢复的笔记，或笔记不在垃圾箱中，ID: ${noteId}`);
+        return;
+      }
+
+      noteToRestore.is_trash = false;
+      noteToRestore.parent_id = '0';  // Restore as a root note
+
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToStorage();
+
+      ElMessage.success('笔记已从垃圾箱恢复');
+    } catch (error) {
+      console.error('从垃圾箱恢复笔记失败:', error);
+      ElMessage.error('从垃圾箱恢复笔记失败');
+    }
+  }
+
+  // Add a new function to empty the trash
+  async function emptyTrash() {
+    try {
+      const trashNoteIds = trashNotes.value.map(note => note.id);
+      for (const noteId of trashNoteIds) {
+        await deleteNote(noteId, true);
+      }
+      ElMessage.success('垃圾箱已清空');
+    } catch (error) {
+      console.error('清空垃圾箱失败:', error);
+      ElMessage.error('清空垃圾箱失败');
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -445,5 +528,9 @@ export const useNoteStore = defineStore('notes', () => {
     createNote,
     createNewNote,
     closeAllNotes,
+    trashNotes,
+    moveNoteToTrash,
+    restoreNoteFromTrash,
+    emptyTrash,
   }
 })

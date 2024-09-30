@@ -49,6 +49,9 @@
                 <el-icon class="action-icon"><MoreFilled /></el-icon>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <el-dropdown-item command="moveToTrash">
+                      <el-icon><Delete /></el-icon>移动到垃圾箱
+                    </el-dropdown-item>
                     <el-dropdown-item command="delete">
                       <el-icon><Delete /></el-icon>删除笔记
                     </el-dropdown-item>
@@ -91,10 +94,10 @@ const defaultProps = {
 
 const treeData = computed(() => {
   const allNotes = Object.values(noteStore.noteTreeMap)
-  const rootNotes = allNotes.filter(note => note.parent_id === '0')
+  const rootNotes = allNotes.filter(note => note.parent_id === '0' && !note.is_trash)
 
   function addChildrenRecursively(note) {
-    const children = allNotes.filter(n => n.parent_id === note.id)
+    const children = allNotes.filter(n => n.parent_id === note.id && !n.is_trash)
     if (children.length > 0) {
       note.children = children.map(addChildrenRecursively)
     }
@@ -147,12 +150,32 @@ const handleAddChildNote = async (parentNote, event) => {
 
 const handleCommand = async (command, data) => {
   switch (command) {
+    case 'moveToTrash':
+      await handleMoveToTrash(data)
+      break
     case 'delete':
       await handleDeleteNote(data)
       break
     case 'deleteWithChildren':
       await handleDeleteNoteAndChildren(data)
       break
+  }
+}
+
+const handleMoveToTrash = async (note) => {
+  try {
+    await ElMessageBox.confirm('确定要将这个笔记移动到垃圾箱吗？', '警告', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+    await noteStore.moveNoteToTrash(note.id)
+    ElMessage.success(`笔记已移动到垃圾箱: ${note.title}`)
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to move note to trash:', error)
+      ElMessage.error('移动笔记到垃圾箱失败')
+    }
   }
 }
 
