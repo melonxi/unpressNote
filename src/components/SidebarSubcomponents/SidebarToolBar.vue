@@ -10,13 +10,8 @@
       <el-tooltip content="同步笔记" placement="bottom">
         <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
       </el-tooltip>
-      <el-tooltip content="批量删除" placement="bottom">
-        <el-button 
-          @click="batchDelete" 
-          :icon="Delete" 
-          circle 
-          :disabled="!hasSelectedNotes"
-        ></el-button>
+      <el-tooltip content="管理" placement="bottom">
+        <el-button @click="toggleManagement" :icon="Management" circle></el-button>
       </el-tooltip>
       <el-tooltip content="设置" placement="bottom">
         <el-button @click="goToSettings" :icon="Setting" circle></el-button>
@@ -26,7 +21,7 @@
 </template>
 
 <script setup>
-import { Plus, Refresh, Delete, Setting, Select, Close } from '@element-plus/icons-vue'
+import { Plus, Refresh, Setting, Select, Close, Management } from '@element-plus/icons-vue'
 import { useNoteStore, useSyncStore } from '@/store'
 import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -35,6 +30,8 @@ import { useRouter } from 'vue-router'
 const noteStore = useNoteStore()
 const syncStore = useSyncStore()
 const router = useRouter()
+
+const emit = defineEmits(['toggle-management'])
 
 const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
@@ -99,6 +96,10 @@ const showClearConfirmation = () => {
 
 const goToSettings = () => {
   router.push('/settings')
+}
+
+const toggleManagement = () => {
+  emit('toggle-management')
 }
 </script>
 
