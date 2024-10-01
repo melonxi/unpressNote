@@ -37,7 +37,7 @@ const router = useRouter()
 
 // Compute the current note based on the store's state
 const currentNote = computed(() => {
-  console.log('Computing currentNote, openNotes:', noteStore.openNotes, 'currentNoteId:', noteStore.currentNoteId)
+  //console.log('Computing currentNote, openNotes:', noteStore.openNotes, 'currentNoteId:', noteStore.currentNoteId)
   if (noteStore.openNotes.length === 0) {
     return null
   }
@@ -49,7 +49,7 @@ const noteContent = ref({ type: 'doc', content: [{ type: 'paragraph' }] })
 
 // Debounced function to save note changes
 const saveNote = debounce((field) => {
-  console.log('Saving note, field:', field)
+  //console.log('Saving note, field:', field)
   if (currentNote.value) {
     const updatedData = field === 'title' ? noteTitle.value : noteContent.value
     noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData)
@@ -64,28 +64,28 @@ const updateContent = (newContent) => {
 
 // Load note data into the editor
 const loadNote = (note) => {
-  console.log('Loading note:', note)
+  //console.log('Loading note:', note)
   if (note) {
     noteTitle.value = note.title
     noteContent.value = typeof note.content === 'string' ? JSON.parse(note.content) : note.content
-    console.log('Set note title:', noteTitle.value)
-    console.log('Set note content:', noteContent.value)
+    //console.log('Set note title:', noteTitle.value)
+    //console.log('Set note content:', noteContent.value)
   } else {
     noteTitle.value = ''
     noteContent.value = { type: 'doc', content: [{ type: 'paragraph' }] }
-    console.log('Cleared note title and content')
+    //console.log('Cleared note title and content')
   }
 }
 
 // Watch for changes in the current note
 watch(currentNote, (newNote) => {
-  console.log('MainAreaNoteEditor: currentNote changed:', newNote)
+  //console.log('MainAreaNoteEditor: currentNote changed:', newNote)
   loadNote(newNote)
 }, { immediate: true })
 
 // Watch for changes in the route params
 watch(() => route.params.id, (newId) => {
-  console.log('Route params id changed:', newId)
+  //console.log('Route params id changed:', newId)
   if (newId) {
     noteStore.setCurrentNote(newId)
   } else {
@@ -95,7 +95,7 @@ watch(() => route.params.id, (newId) => {
 
 // Watch for changes in the open notes
 watch(() => noteStore.openNotes, (newOpenNotes) => {
-  console.log('openNotes changed:', newOpenNotes)
+  //console.log('openNotes changed:', newOpenNotes)
   if (newOpenNotes.length === 0) {
     noteStore.setCurrentNote(null)
     router.push('/')

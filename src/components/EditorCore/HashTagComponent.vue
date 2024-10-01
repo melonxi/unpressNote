@@ -1,0 +1,37 @@
+<template>
+  <span :class="{ 'hashtag': true, 'hashtag-suggestion': !node.attrs.id }" contenteditable="false">
+    #{{ node.attrs.label }}
+  </span>
+</template>
+
+<script setup>
+defineProps({
+  node: {
+    type: Object,
+    required: true,
+  },
+});
+</script>
+
+<style scoped>
+.hashtag {
+  background-color: #e1f5fe;
+  color: #0288d1;
+  border-radius: 3px;
+  padding: 2px 4px;
+  margin: 0 1px;
+  font-weight: 500;
+  font-size: 0.9em;
+  transition: background-color 0.2s, color 0.2s;
+}
+
+.hashtag:hover {
+  background-color: #b3e5fc;
+  color: #01579b;
+}
+
+.hashtag-suggestion {
+  background-color: #fff9c4;
+  color: #fbc02d;
+}
+</style>

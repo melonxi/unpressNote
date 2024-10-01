@@ -46,6 +46,7 @@ import { BubbleMenu } from '@tiptap/vue-3';
 import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
+import HashTag from './extensions/HashTag';
 // 移除 ImageResize 导入
 
 const props = defineProps({
@@ -134,6 +135,7 @@ const editor = useEditor({
           element: null,
       }),
       Typography,
+      HashTag, // 添加 HashTag 扩展
       // 移除 ImageResize 配置
   ],
   editorProps: {

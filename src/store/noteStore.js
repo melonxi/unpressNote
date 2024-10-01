@@ -44,7 +44,7 @@ export const useNoteStore = defineStore('notes', () => {
         await loadNotesFromDB()
       }
     } catch (error) {
-      console.log('Error loading note tree, loading from database...', error)
+      //console.log('Error loading note tree, loading from database...', error)
       await loadNotesFromDB()
     }
     isInitialized.value = true
@@ -108,7 +108,7 @@ export const useNoteStore = defineStore('notes', () => {
           await db.notes.delete(idToDelete)
         }
       })
-      console.log('Notes synced to database successfully')
+      //console.log('Notes synced to database successfully')
     } catch (error) {
       console.error('Failed to sync notes to database:', error)
       ElMessage.error('Failed to sync notes to database')
@@ -116,7 +116,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function addNote(note) {
-    console.log('添加笔记到 noteTreeMap:', note);
+    //console.log('添加笔记到 noteTreeMap:', note);
     try {
       const id = note.id ? note.id.toString() : Date.now().toString();
       noteTreeMap.value[id] = { ...note, id, is_trash: false };
@@ -138,7 +138,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function createNote(parentId = '0', title = 'New Note') {
-    console.log('创建笔记, 父ID:', parentId, '标题:', title);
+    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
         id: Date.now().toString(),
@@ -162,7 +162,7 @@ export const useNoteStore = defineStore('notes', () => {
         parent_id: parentId,
         children: []
       };
-      console.log('createNote 创建的新笔记:', newNote);
+      //console.log('createNote 创建的新笔记:', newNote);
       const createdNote = await addNote(newNote);
 
       openNote(createdNote);
@@ -176,7 +176,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function openNote(note) {
-    console.log('Opening note:', note);
+    //console.log('Opening note:', note);
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
       openNotes.value.push({ ...note })
       setCurrentNote(note.id)
@@ -185,7 +185,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function updateNote(updatedNote) {
     try {
-      console.log(`开始更新笔记，ID: ${updatedNote.id}`);
+      //console.log(`开始更新笔记，ID: ${updatedNote.id}`);
       
       if (noteTreeMap.value[updatedNote.id]) {
         noteTreeMap.value[updatedNote.id] = {
@@ -218,9 +218,9 @@ export const useNoteStore = defineStore('notes', () => {
           }
         }
 
-        console.log(`笔记更新完成，ID: ${updatedNote.id}`);
+        //console.log(`笔记更新完成，ID: ${updatedNote.id}`);
       } else {
-        console.log(`未找到要更新的笔记，ID: ${updatedNote.id}`);
+        //console.log(`未找到要更新的笔记，ID: ${updatedNote.id}`);
       }
 
       noteTreeMap.value = { ...noteTreeMap.value };
@@ -233,7 +233,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function updateNoteInEditor(noteId, field, updatedData) {
     try {
-      console.log(`开始更新笔记${field}，ID: ${noteId}`);
+      //console.log(`开始更新笔记${field}，ID: ${noteId}`);
       const note = noteTreeMap.value[noteId];
       if (note) {
         const updatedNote = {
@@ -266,9 +266,9 @@ export const useNoteStore = defineStore('notes', () => {
 
         noteTreeMap.value = { ...noteTreeMap.value };
         saveNoteTreeToStorage();
-        console.log(`笔记${field}更新完成，ID: ${noteId}`);
+        //console.log(`笔记${field}更新完成，ID: ${noteId}`);
       } else {
-        console.log(`未找到要更新的笔记，ID: ${noteId}`);
+        //console.log(`未找到要更新的笔记，ID: ${noteId}`);
       }
     } catch (error) {
       console.error(`更新笔记${field}失败:`, error);
@@ -278,10 +278,10 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function deleteNote(noteId, deleteChildren = true) {
     try {
-      console.log(`开始删除笔记，ID: ${noteId}, 删除子笔记: ${deleteChildren}`);
+      //console.log(`开始删除笔记，ID: ${noteId}, 删除子笔记: ${deleteChildren}`);
       const noteToDelete = noteTreeMap.value[noteId];
       if (!noteToDelete) {
-        console.log(`未找到要删除的笔记，ID: ${noteId}`);
+        //console.log(`未找到要删除的笔记，ID: ${noteId}`);
         return;
       }
 
@@ -294,18 +294,18 @@ export const useNoteStore = defineStore('notes', () => {
         return;
       }
 
-      console.log(`强制更新 noteTreeMap 以触发 UI 更新`);
+      //console.log(`强制更新 noteTreeMap 以触发 UI 更新`);
       noteTreeMap.value = { ...noteTreeMap.value };
       
       await new Promise(resolve => setTimeout(resolve, 0));
       
-      console.log(`调用 saveNoteTreeToStorage 以确保与本地存储同步`);
+      //console.log(`调用 saveNoteTreeToStorage 以确保与本地存储同步`);
       saveNoteTreeToStorage();
 
-      console.log(`关闭已删除的笔记标签，ID: ${noteId}`);
+      //console.log(`关闭已删除的笔记标签，ID: ${noteId}`);
       closeNote(noteId);
 
-      console.log(`笔记删除操作完成，ID: ${noteId}`);
+      //console.log(`笔记删除操作完成，ID: ${noteId}`);
     } catch (error) {
       console.error(`删除笔记失败，ID: ${noteId}，错误:`, error);
       ElMessage.error('删除笔记失败');
@@ -315,16 +315,14 @@ export const useNoteStore = defineStore('notes', () => {
   async function deleteNoteAndChildren(noteId) {
     const noteToDelete = noteTreeMap.value[noteId];
     if (!noteToDelete) {
-      console.log(`未找到要删除的笔记，ID: ${noteId}`);
+      //console.log(`未找到要删除的笔记，ID: ${noteId}`);
       return;
     }
 
-    console.log(`开始递归删除笔记及其子笔记，ID: ${noteId}`);
+    //console.log(`开始递归删除笔记及其子笔记，ID: ${noteId}`);
     for (const childNote of noteToDelete.children) {
       await deleteNoteAndChildren(childNote.id);
     }
-
-    console.log(`从 noteTreeMap 中删除笔记，ID: ${noteId}`);
     delete noteTreeMap.value[noteId];
 
     closeNote(noteId);
@@ -332,7 +330,7 @@ export const useNoteStore = defineStore('notes', () => {
     if (noteToDelete.parent_id !== 0) {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
-        console.log(`从父笔记的 children 数组中移除笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
+        //console.log(`从父笔记的 children 数组中移除笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
         parentNote.children = parentNote.children.filter(child => child.id !== noteId);
       }
     }
@@ -341,13 +339,13 @@ export const useNoteStore = defineStore('notes', () => {
   async function deleteNoteAndKeepChildren(noteId) {
     const noteToDelete = noteTreeMap.value[noteId];
     if (!noteToDelete) {
-      console.log(`未找到要删除的笔记，ID: ${noteId}`);
+      //console.log(`未找到要删除的笔记，ID: ${noteId}`);
       return;
     }
 
-    console.log(`开始删除笔记并保留子笔记，ID: ${noteId}`);
+    //console.log(`开始删除笔记并保留子笔记，ID: ${noteId}`);
     for (const childNote of noteToDelete.children) {
-      console.log(`更新子笔记的父ID，子ID: ${childNote.id}, 新父ID: ${noteToDelete.parent_id}`);
+      //console.log(`更新子笔记的父ID，子ID: ${childNote.id}, 新父ID: ${noteToDelete.parent_id}`);
       childNote.parent_id = noteToDelete.parent_id;
       noteTreeMap.value[childNote.id] = {
         ...noteTreeMap.value[childNote.id],
@@ -357,22 +355,22 @@ export const useNoteStore = defineStore('notes', () => {
       if (noteToDelete.parent_id !== '0') {
         const parentNote = noteTreeMap.value[noteToDelete.parent_id];
         if (parentNote) {
-          console.log(`将子笔记添加到新父笔记的 children 数组，父ID: ${noteToDelete.parent_id}, 子ID: ${childNote.id}`);
+          //console.log(`将子笔记添加到新父笔记的 children 数组，父ID: ${noteToDelete.parent_id}, 子ID: ${childNote.id}`);
           parentNote.children.push(childNote);
         }
       } else {
-        console.log(`将子笔记设置为根笔记，ID: ${childNote.id}`);
+        //console.log(`将子笔记设置为根笔记，ID: ${childNote.id}`);
         noteTreeMap.value[childNote.id].parent_id = '0';
       }
     }
 
-    console.log(`从 noteTreeMap 中删除笔记，ID: ${noteId}`);
+    //console.log(`从 noteTreeMap 中删除笔记，ID: ${noteId}`);
     delete noteTreeMap.value[noteId];
 
     if (noteToDelete.parent_id !== '0') {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
-        console.log(`从原父笔记的 children 数组中移除当前笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
+        //console.log(`从原父笔记的 children 数组中移除当前笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
         parentNote.children = parentNote.children.filter(child => child.id !== noteId);
       }
     }
@@ -387,7 +385,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function setCurrentNote(id) {
-    console.log('Setting current note:', id);
+    //console.log('Setting current note:', id);
     currentNoteId.value = id
   }
 
@@ -437,7 +435,7 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const noteToTrash = noteTreeMap.value[noteId];
       if (!noteToTrash) {
-        console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
+        //console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
         return;
       }
 
@@ -479,7 +477,7 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const noteToRestore = noteTreeMap.value[noteId];
       if (!noteToRestore || !noteToRestore.is_trash) {
-        console.log(`未找到要恢复的笔记，或笔记不在垃圾箱中，ID: ${noteId}`);
+        //console.log(`未找到要恢复的笔记，或笔记不在垃圾箱中，ID: ${noteId}`);
         return;
       }
 
