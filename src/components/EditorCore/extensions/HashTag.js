@@ -1,19 +1,17 @@
 import { Node, mergeAttributes } from '@tiptap/core';
-import { VueRenderer } from '@tiptap/vue-3';
+import { VueRenderer, VueNodeViewRenderer } from '@tiptap/vue-3';
 import tippy from 'tippy.js';
 import Suggestion from '@tiptap/suggestion';
 import HashTagComponent from '../HashTagComponent.vue';
 import HashTagSuggestion from '../HashTagSuggestion.vue';
+import { useTagStore } from '@/store/tagStore';
 
 export default Node.create({
   name: 'hashtag',
 
   group: 'inline',
-
   inline: true,
-
   selectable: false,
-
   atom: true,
 
   addAttributes() {
@@ -42,7 +40,7 @@ export default Node.create({
   renderHTML({ node, HTMLAttributes }) {
     return [
       'span',
-      mergeAttributes({ 'data-type': this.name, 'data-hashtag': '' }, HTMLAttributes),
+      mergeAttributes({ 'data-type': this.name, 'data-hashtag': '', 'data-hashtag-id': node.attrs.id }, HTMLAttributes),
       ['span', { class: 'hashtag' }, '#' + node.attrs.label]
     ];
   },
@@ -57,34 +55,55 @@ export default Node.create({
         editor: this.editor,
         char: '#',
         command: ({ editor, range, props }) => {
-          // 阻止默认的 # 行为
-          editor.commands.deleteRange(range);
-          editor
-            .chain()
-            .focus()
-            .insertContentAt(range.from, [
-              {
-                type: this.name,
-                attrs: props,
-              },
-              {
-                type: 'text',
-                text: ' ',
-              },
-            ])
-            .run();
+          const tagStore = useTagStore();
+          let tag = props;
+
+          if (!tag.id) {
+            // 如果标签不存在，添加到 tagStore
+            tagStore.addTag({ name: tag.label }).then(newTag => {
+              editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContentAt(range.from, [
+                  {
+                    type: this.name,
+                    attrs: { id: newTag.id, label: newTag.name },
+                  },
+                  {
+                    type: 'text',
+                    text: ' ',
+                  },
+                ])
+                .run();
+            });
+          } else {
+            editor
+              .chain()
+              .focus()
+              .deleteRange(range)
+              .insertContentAt(range.from, [
+                {
+                  type: this.name,
+                  attrs: tag,
+                },
+                {
+                  type: 'text',
+                  text: ' ',
+                },
+              ])
+              .run();
+          }
         },
         items: ({ query }) => {
-          const hashtags = [
-            { id: '1', label: 'vue' },
-            { id: '2', label: 'react' },
-            { id: '3', label: 'angular' },
-            { id: '4', label: 'svelte' },
-            { id: '5', label: 'javascript' },
-          ];
-          return hashtags.filter(item =>
-            item.label.toLowerCase().startsWith(query.toLowerCase())
-          ).slice(0, 5);
+          const tagStore = useTagStore();
+          return tagStore.fetchTags().then(() => {
+            const tags = tagStore.tags;
+            return tags
+              .filter(item => item.name.toLowerCase().startsWith(query.toLowerCase()))
+              .slice(0, 5)
+              .map(item => ({ id: item.id, label: item.name }));
+          });
         },
         render: () => {
           let component;
@@ -120,23 +139,7 @@ export default Node.create({
                 return true;
               }
 
-              if (props.event.key === 'ArrowUp') {
-                component.ref?.upHandler();
-                return true;
-              }
-
-              if (props.event.key === 'ArrowDown') {
-                component.ref?.downHandler();
-                return true;
-              }
-
-              if (props.event.key === 'Enter') {
-                component.ref?.enterHandler();
-                props.event.preventDefault();
-                return true;
-              }
-
-              return false;
+              return component.ref?.onKeyDown(props);
             },
             onExit() {
               popup[0].destroy();

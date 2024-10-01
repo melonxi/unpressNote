@@ -1,10 +1,14 @@
 <template>
-  <span :class="{ 'hashtag': true, 'hashtag-suggestion': !node.attrs.id }" contenteditable="false">
-    #{{ node.attrs.label }}
-  </span>
+  <node-view-wrapper class="hashtag-wrapper">
+    <span :class="{ 'hashtag': true, 'hashtag-suggestion': !node.attrs.id }" contenteditable="false">
+      #{{ node.attrs.label }}
+    </span>
+  </node-view-wrapper>
 </template>
 
 <script setup>
+import { NodeViewWrapper } from '@tiptap/vue-3'
+
 defineProps({
   node: {
     type: Object,
@@ -14,6 +18,10 @@ defineProps({
 </script>
 
 <style scoped>
+.hashtag-wrapper {
+  display: inline;
+}
+
 .hashtag {
   background-color: #e1f5fe;
   color: #0288d1;
