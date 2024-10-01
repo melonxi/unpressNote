@@ -17,6 +17,7 @@
 
 <script setup>
 import { ref, watch } from 'vue';
+import { useTagStore } from '@/store/tagStore';
 
 const props = defineProps({
   items: {
@@ -33,6 +34,7 @@ const props = defineProps({
   },
 });
 
+const tagStore = useTagStore();
 const selectedIndex = ref(0);
 
 // 监听 items 的变化，重置 selectedIndex
@@ -40,8 +42,13 @@ watch(() => props.items, () => {
   selectedIndex.value = 0;
 });
 
-const selectItem = (item) => {
+const selectItem = async (item) => {
   if (item) {
+    if (!item.id) {
+      // 如果是新标签，先添加到 store
+      const newTag = await tagStore.addTag({ name: item.label });
+      item = { id: newTag.id, label: newTag.name };
+    }
     props.command(item);
   }
 };
