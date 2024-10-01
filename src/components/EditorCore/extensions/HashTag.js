@@ -101,7 +101,7 @@ export default Node.create({
             const tags = tagStore.tags;
             return tags
               .filter(item => item.name.toLowerCase().startsWith(query.toLowerCase()))
-              //.slice(0, 5)
+              .slice(0, 10)
               .map(item => ({ id: item.id, label: item.name }));
           });
         },

@@ -6,6 +6,7 @@
       class="hashtag-suggestion-item"
       :class="{ 'is-selected': index === selectedIndex }"
       @click="selectItem(item)"
+      @mouseenter="selectedIndex = index"
     >
       #{{ item.label }}
     </div>
@@ -32,40 +33,52 @@ const props = defineProps({
     type: String,
     required: true,
   },
+  range: {
+    type: Object,
+    required: true,
+  },
 });
 
 const tagStore = useTagStore();
 const selectedIndex = ref(0);
+const emit = defineEmits(['update:query']);
 
 // 监听 items 的变化，重置 selectedIndex
 watch(() => props.items, () => {
   selectedIndex.value = 0;
 });
 
-const selectItem = async (item) => {
+const selectItem = (item) => {
   if (item) {
-    if (!item.id) {
-      // 如果是新标签，先添加到 store
-      const newTag = await tagStore.addTag({ name: item.label });
-      item = { id: newTag.id, label: newTag.name };
-    }
-    props.command(item);
+    emit('update:query', item.label);
   }
 };
 
 const upHandler = () => {
-  selectedIndex.value = (selectedIndex.value - 1 + props.items.length + 1) % (props.items.length + 1);
+  selectedIndex.value = (selectedIndex.value - 1 + props.items.length) % props.items.length;
+  if (props.items[selectedIndex.value]) {
+    emit('update:query', props.items[selectedIndex.value].label);
+  }
 };
 
 const downHandler = () => {
-  selectedIndex.value = (selectedIndex.value + 1) % (props.items.length + 1);
+  selectedIndex.value = (selectedIndex.value + 1) % props.items.length;
+  if (props.items[selectedIndex.value]) {
+    emit('update:query', props.items[selectedIndex.value].label);
+  }
 };
 
-const enterHandler = () => {
-  if (selectedIndex.value < props.items.length) {
-    selectItem(props.items[selectedIndex.value]);
+const enterHandler = async () => {
+  let selectedItem;
+  if (props.items.length > 0) {
+    selectedItem = props.items[selectedIndex.value];
   } else if (props.query) {
-    selectItem({ label: props.query });
+    const newTag = await tagStore.addTag({ name: props.query });
+    selectedItem = { id: newTag.id, label: newTag.name };
+  }
+
+  if (selectedItem) {
+    props.command(selectedItem);
   }
 };
 
