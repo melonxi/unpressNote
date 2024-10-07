@@ -112,17 +112,34 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   const settingsStore = useSettingsStore()
-  const aiSettings = computed(() => settingsStore.aiSettings)
+  const currentProfile = computed(() => settingsStore.currentProfile)
 
   const sendChatRequest = async (messages, onChunk, signal) => {
-    const { apiKey, baseURL, model, maxTokens, temperature, topP, frequencyPenalty, presencePenalty } = aiSettings.value
+    if (!currentProfile.value) {
+      throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
+    }
+
+    const {
+      apiKey,
+      baseURL,
+      model,
+      max_tokens,
+      temperature,
+      top_p,
+      frequency_penalty,
+      presence_penalty,
+      n,
+      stop,
+      stream,
+      response_format
+    } = currentProfile.value
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
     }
 
     const openai = new OpenAI({
-      baseURL: baseURL || 'https://api.deepseek.com',
+      baseURL: baseURL || undefined,
       apiKey: apiKey,
       dangerouslyAllowBrowser: true
     });
@@ -131,13 +148,16 @@ export const useAIStore = defineStore('ai', () => {
       console.log('开始流式请求')
       const stream = await openai.chat.completions.create({
         messages,
-        model: model || "deepseek-chat",
-        max_tokens: maxTokens,
+        model,
+        max_tokens,
         temperature,
-        top_p: topP,
-        frequency_penalty: frequencyPenalty,
-        presence_penalty: presencePenalty,
-        stream: true,
+        top_p,
+        frequency_penalty,
+        presence_penalty,
+        n,
+        stop,
+        stream: true, // 强制使用流式传输
+        response_format,
         signal: signal
       });
 

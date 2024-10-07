@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import CryptoJS from 'crypto-js'
 
 const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
@@ -94,19 +94,29 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function setCurrentProfile(id) {
-    if (aiProfiles.value.some(p => p.id === id)) {
+    const profile = aiProfiles.value.find(p => p.id === id)
+    if (profile && profile.status === 'enabled') {
       currentProfileId.value = id
       saveProfiles()
+    } else {
+      console.warn('Attempted to set a disabled or non-existent profile as current')
     }
   }
 
-  function getCurrentProfile() {
+  // 将 getCurrentProfile 修改为计算属性
+  const currentProfile = computed(() => {
     return aiProfiles.value.find(p => p.id === currentProfileId.value) || null
-  }
+  })
 
-  function getProfileByProviderAndModel(provider, model) {
-    return aiProfiles.value.find(p => p.provider === provider && p.model === model) || null
-  }
+  // 将 getProfileByProviderAndModel 修改为计算属性
+  const getProfileByProviderAndModel = computed(() => {
+    return (provider, model) => aiProfiles.value.find(p => p.provider === provider && p.model === model) || null
+  })
+
+  // Add this computed property
+  const enabledProfiles = computed(() => {
+    return aiProfiles.value.filter(profile => profile.status === 'enabled')
+  })
 
   // 初始加载配置
   loadProfiles()
@@ -114,13 +124,15 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     aiProfiles,
     currentProfileId,
+    profileTemplate, // Add this line to expose the template
     loadProfiles,
     saveProfiles,
     addProfile,
     updateProfile,
     deleteProfile,
     setCurrentProfile,
-    getCurrentProfile,
-    getProfileByProviderAndModel
+    currentProfile, // 替换 getCurrentProfile
+    getProfileByProviderAndModel, // 保持原名，但现在是计算属性
+    enabledProfiles // Add this line
   }
 })

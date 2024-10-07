@@ -10,22 +10,24 @@
 import { computed } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useAIStore } from '@/store/aiChatStore'
+import { storeToRefs } from 'pinia'
 
 const settingsStore = useSettingsStore()
 const aiStore = useAIStore()
 
-const aiModel = computed(() => settingsStore.aiSettings.model || 'Unknown')
+const { currentProfile } = storeToRefs(settingsStore)
+const { currentChat, totalTokens } = storeToRefs(aiStore)
 
-const messageCount = computed(() => {
-  return aiStore.currentChat ? aiStore.currentChat.messages.length : 0
+const aiModel = computed(() => {
+  return currentProfile.value ? currentProfile.value.model : 'Unknown'
 })
 
-const totalTokens = computed(() => aiStore.totalTokens)
+const messageCount = computed(() => {
+  return currentChat.value ? currentChat.value.messages.length : 0
+})
 
-// 移除了 isGenerating 计算属性
+// totalTokens 已经是响应式的，不需要再包装在 computed 中
 </script>
 
 <style scoped>
-
-
 </style>

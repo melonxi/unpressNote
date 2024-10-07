@@ -52,6 +52,7 @@
     "@tiptap/extension-typography": "^2.7.4",
     "@tiptap/pm": "^2.7.4",
     "@tiptap/starter-kit": "^2.7.4",
+    "@tiptap/suggestion": "^2.8.0",
     "@tiptap/vue-3": "^2.7.4",
     "@traptitech/markdown-it-katex": "^3.6.0",
     "@vscode/markdown-it-katex": "^1.1.0",
