@@ -5,16 +5,29 @@ import CryptoJS from 'crypto-js'
 const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
 export const useSettingsStore = defineStore('settings', () => {
-  const aiSettings = ref({
+  const aiProfiles = ref([])
+  const currentProfileId = ref(null)
+
+  // 定义配置文件模板
+  const profileTemplate = {
+    id: '',
+    provider: '',
+    model: '',
+    baseURL: '',
     apiKey: '',
-    baseURL: 'https://api.deepseek.com',
-    model: 'deepseek-chat',
-    maxTokens: 2048,
-    temperature: 1,
-    topP: 1,
-    frequencyPenalty: 0,
-    presencePenalty: 0,
-  })
+    max_tokens: 1024,
+    temperature: 0.3,  // 调整默认值
+    top_p: 1,
+    n: 1,
+    presence_penalty: 0,
+    frequency_penalty: 0,
+    response_format: { type: 'text' },
+    stop: [],  // 改为空数组，允许String或List[String]
+    stream: false,
+    status: 'enabled', // 'enabled' 或 'disabled'
+    createdAt: '',
+    updatedAt: ''
+  }
 
   function encryptApiKey(apiKey) {
     return CryptoJS.AES.encrypt(apiKey, ENCRYPTION_KEY).toString()
@@ -25,36 +38,89 @@ export const useSettingsStore = defineStore('settings', () => {
     return bytes.toString(CryptoJS.enc.Utf8)
   }
 
-  function loadSettings() {
-    const storedSettings = localStorage.getItem('aiSettings')
-    if (storedSettings) {
-      const parsedSettings = JSON.parse(storedSettings)
-      if (parsedSettings.apiKey) {
-        parsedSettings.apiKey = decryptApiKey(parsedSettings.apiKey)
+  function loadProfiles() {
+    const storedProfiles = localStorage.getItem('aiProfiles')
+    if (storedProfiles) {
+      aiProfiles.value = JSON.parse(storedProfiles).map(profile => ({
+        ...profileTemplate,
+        ...profile,
+        apiKey: profile.apiKey ? decryptApiKey(profile.apiKey) : ''
+      }))
+    }
+    currentProfileId.value = localStorage.getItem('currentProfileId')
+  }
+
+  function saveProfiles() {
+    const profilesToSave = aiProfiles.value.map(profile => ({
+      ...profile,
+      apiKey: profile.apiKey ? encryptApiKey(profile.apiKey) : ''
+    }))
+    localStorage.setItem('aiProfiles', JSON.stringify(profilesToSave))
+    localStorage.setItem('currentProfileId', currentProfileId.value)
+  }
+
+  function addProfile(profile) {
+    const id = `${profile.provider}_${profile.model}_${Date.now()}`
+    const newProfile = {
+      ...profileTemplate,
+      ...profile,
+      id,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    }
+    aiProfiles.value.push(newProfile)
+    saveProfiles()
+    return id
+  }
+
+  function updateProfile(id, updates) {
+    const index = aiProfiles.value.findIndex(p => p.id === id)
+    if (index !== -1) {
+      aiProfiles.value[index] = {
+        ...aiProfiles.value[index],
+        ...updates,
+        updatedAt: new Date().toISOString()
       }
-      aiSettings.value = { ...aiSettings.value, ...parsedSettings }
+      saveProfiles()
     }
   }
 
-  function saveSettings() {
-    const settingsToSave = { ...aiSettings.value }
-    if (settingsToSave.apiKey) {
-      settingsToSave.apiKey = encryptApiKey(settingsToSave.apiKey)
+  function deleteProfile(id) {
+    aiProfiles.value = aiProfiles.value.filter(p => p.id !== id)
+    if (currentProfileId.value === id) {
+      currentProfileId.value = aiProfiles.value.length > 0 ? aiProfiles.value[0].id : null
     }
-    localStorage.setItem('aiSettings', JSON.stringify(settingsToSave))
+    saveProfiles()
   }
 
-  function updateAISetting(key, value) {
-    aiSettings.value[key] = value
+  function setCurrentProfile(id) {
+    if (aiProfiles.value.some(p => p.id === id)) {
+      currentProfileId.value = id
+      saveProfiles()
+    }
   }
 
-  // 初始加载设置
-  loadSettings()
+  function getCurrentProfile() {
+    return aiProfiles.value.find(p => p.id === currentProfileId.value) || null
+  }
+
+  function getProfileByProviderAndModel(provider, model) {
+    return aiProfiles.value.find(p => p.provider === provider && p.model === model) || null
+  }
+
+  // 初始加载配置
+  loadProfiles()
 
   return {
-    aiSettings,
-    loadSettings,
-    saveSettings,
-    updateAISetting
+    aiProfiles,
+    currentProfileId,
+    loadProfiles,
+    saveProfiles,
+    addProfile,
+    updateProfile,
+    deleteProfile,
+    setCurrentProfile,
+    getCurrentProfile,
+    getProfileByProviderAndModel
   }
 })
