@@ -24,6 +24,8 @@ export const useAIStore = defineStore('ai', () => {
 
   const isSelectionMode = ref(false)
 
+  const currentChatTokens = ref(0)
+
   async function initializeChats() {
     if (!isInitialized.value) {
       try {
@@ -130,7 +132,6 @@ export const useAIStore = defineStore('ai', () => {
       presence_penalty,
       n,
       stop,
-      stream,
       response_format
     } = currentProfile.value
 
@@ -146,7 +147,7 @@ export const useAIStore = defineStore('ai', () => {
 
     try {
       console.log('开始流式请求')
-      const stream = await openai.chat.completions.create({
+      const stream = await openai.beta.chat.completions.stream({
         messages,
         model,
         max_tokens,
@@ -156,32 +157,25 @@ export const useAIStore = defineStore('ai', () => {
         presence_penalty,
         n,
         stop,
-        stream: true, // 强制使用流式传输
         response_format,
-        signal: signal
       });
 
       let fullContent = '';
       let usageInfo = null;
 
       for await (const chunk of stream) {
-        console.log('Stream chunk:', chunk)
-        if (signal && signal.aborted) {
-          console.log('检测到中断信号，退出流式处理循环')
+        if (signal.aborted) {
+          stream.abort();
           break;
         }
-        
-        // 检查是否是最后一个包含 usage 信息的 chunk
-        if (chunk.choices[0].finish_reason === 'stop' && chunk.usage) {
-          usageInfo = chunk.usage;
-          break;
-        }
-
         const content = chunk.choices[0]?.delta?.content || '';
-        if (content) {
-          fullContent += content;
-          onChunk(chunk);
-        }
+        fullContent += content;
+        onChunk({ choices: [{ delta: { content } }] });
+      }
+
+      if (!signal.aborted) {
+        const chatCompletion = await stream.finalChatCompletion();
+        usageInfo = chatCompletion.usage;
       }
 
       console.log('流式请求完成，完整生成内容：', fullContent)
@@ -189,6 +183,10 @@ export const useAIStore = defineStore('ai', () => {
 
       return { fullContent, usageInfo };
     } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('流式请求被中断');
+        return { fullContent: '', usageInfo: null };
+      }
       console.error('发送聊天请求时出错:', error);
       throw error;
     }
@@ -221,8 +219,10 @@ export const useAIStore = defineStore('ai', () => {
       // 更新 token 计数
       if (usageInfo) {
         console.log('Usage information:', usageInfo)
+        currentChatTokens.value = usageInfo.total_tokens
         totalTokens.value += usageInfo.total_tokens
         console.log('Updated total tokens:', totalTokens.value)
+        console.log('Current chat tokens:', currentChatTokens.value)
       } else {
         console.log('No usage information available')
       }
@@ -379,5 +379,6 @@ export const useAIStore = defineStore('ai', () => {
     totalTokens,
     isSelectionMode,
     toggleSelectionMode,
+    currentChatTokens,
   }
 })
