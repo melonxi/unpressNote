@@ -1,20 +1,17 @@
 <template>
   <div class="sidebar-trash">
-    <div class="search-container">
-      <el-input
-        v-model="filterText"
-        placeholder="搜索垃圾箱"
-      >
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
-      <el-button @click="emptyTrash" :disabled="trashNotes.length === 0" type="danger" size="small">
-        清空
-      </el-button>
-    </div>
+    <el-input
+      v-model="filterText"
+      placeholder="搜索垃圾箱"
+      size="small"
+    >
+      <template #prefix>
+        <el-icon><Search /></el-icon>
+      </template>
+    </el-input>
     <div class="tree-container">
       <el-tree
+        v-if="trashNotes.length > 0"
         ref="treeRef"
         class="trash-tree"
         node-key="id"
@@ -27,31 +24,23 @@
         <template #default="{ node, data }">
           <span class="custom-tree-node">
             <span class="node-content">
-              <el-icon class="custom-tree-icon">
-                <Document />
-              </el-icon>
+              <el-icon class="custom-tree-icon"><Document /></el-icon>
               <el-tooltip :content="data.title" placement="right" :show-after="500">
                 <span class="note-title">{{ data.title }}</span>
               </el-tooltip>
             </span>
             <span class="node-actions">
-              <el-tooltip content="恢复笔记" placement="top">
-                <el-icon class="action-icon" @click.stop="restoreNote(data.id)"><RefreshRight /></el-icon>
-              </el-tooltip>
-              <el-tooltip content="永久删除" placement="top">
-                <el-icon class="action-icon" @click.stop="deleteNote(data.id)"><Delete /></el-icon>
-              </el-tooltip>
+              <el-icon class="action-icon" @click.stop="restoreNote(data.id)"><RefreshRight /></el-icon>
+              <el-icon class="action-icon" @click.stop="deleteNote(data.id)"><Delete /></el-icon>
             </span>
           </span>
         </template>
-        <template #empty>
-          <div class="empty-tree">
-            <el-icon><Delete /></el-icon>
-            <span>垃圾箱是空的</span>
-          </div>
-        </template>
       </el-tree>
+      <div v-else class="empty-state">No Trash</div>
     </div>
+    <el-button @click="emptyTrash" :disabled="trashNotes.length === 0" type="danger" size="small">
+      清空垃圾箱
+    </el-button>
   </div>
 </template>
 
@@ -134,75 +123,28 @@ const emptyTrash = async () => {
 
 <style scoped>
 .sidebar-trash {
-  height: 100%;
-  width: 100%;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-}
-
-.search-container {
-  padding: var(--padding);
-  padding-left: 16px;
-  padding-right: 16px;
-  flex-shrink: 0;
-  display: flex; /* 新增：使用 flex 布局 */
-  align-items: center; /* 新增：垂直居中对齐 */
-  gap: 8px; /* 新增：添加间距 */
+  gap: 10px;
+  height: 100%;
 }
 
 .tree-container {
   flex: 1;
   overflow-y: auto;
-  
+  display: flex;
+  flex-direction: column;
 }
 
 .trash-tree {
-  background-color: transparent;
-  padding: 16px;
-}
-
-:deep(.el-tree-node__expand-icon) {
-  display: none;
-}
-
-.note-title {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--font-size-xsmall);
-  text-align: center; /* 新增：文本居中 */
-  display: flex; /* 新增：使用 flex 布局 */
-  align-items: center; /* 新增：垂直居中 */
-}
-
-:deep(.el-tree) {
   background-color: transparent;
 }
 
 :deep(.el-tree-node__content) {
   height: 32px;
   border-radius: 4px;
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  padding-right: 8px;
-  padding-left: 8px;
-  background-color: transparent;
-  color: var(--gray-5);
-}
-
-:deep(.el-tree-node__content:hover) {
-  background-color: var(--gray-3);
-  color: var(--gray-5);
-}
-
-
-
-.custom-tree-icon {
-  margin-right: 8px;
-  font-size: 16px;
-  color: var(--gray-5);
+  padding: 0 8px;
 }
 
 .custom-tree-node {
@@ -211,14 +153,19 @@ const emptyTrash = async () => {
   align-items: center;
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
-  padding-right: 8px;
 }
 
 .node-content {
   display: flex;
   align-items: center;
-  cursor: pointer;
   flex: 1;
+}
+
+.note-title {
+  margin-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .node-actions {
@@ -229,30 +176,20 @@ const emptyTrash = async () => {
 
 .action-icon {
   font-size: 16px;
-  color: var(--gray-5);
   cursor: pointer;
   margin-left: 8px;
-}
-
-.action-icon:hover {
-  color: var(--primary-color);
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {
   visibility: visible;
 }
 
-.empty-tree {
+.empty-state {
   display: flex;
-  flex-direction: column;
-  align-items: center;
   justify-content: center;
-  height: 100%;
-  color: var(--gray-5);
-}
-
-.empty-tree .el-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
+  align-items: center;
+  flex: 1;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
 }
 </style>

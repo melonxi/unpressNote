@@ -353,6 +353,63 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  async function editMessage(chatId, messageIndex, newContent) {
+    const chat = chats.value.find(c => c.id === chatId)
+    if (chat && chat.messages[messageIndex]) {
+      chat.messages[messageIndex].content = newContent
+      await saveChat(chat)
+      
+      // If editing the current chat, update currentChat
+      if (currentChat.value && currentChat.value.id === chatId) {
+        currentChat.value = JSON.parse(JSON.stringify(chat))
+      }
+
+      // Remove all messages after the edited message
+      chat.messages.splice(messageIndex + 1)
+      currentChat.value.messages.splice(messageIndex + 1)
+
+      // Save the updated chat
+      await saveChat(chat)
+    }
+  }
+
+  const sendMessageWithContext = async (message, editedIndex) => {
+    // ... existing code ...
+  }
+
+  const refreshCurrentChat = () => {
+    if (currentChat.value) {
+      currentChat.value = JSON.parse(JSON.stringify(currentChat.value))
+    }
+  }
+
+  const editAndResendMessage = async (chatId, messageIndex, newContent) => {
+    const chat = chats.value.find(c => c.id === chatId)
+    if (chat && chat.messages[messageIndex]) {
+      // 更新消息内容
+      chat.messages[messageIndex].content = newContent
+      
+      // 移除编辑的消息之后的所有消息
+      chat.messages.splice(messageIndex + 1)
+      
+      // 保存更新后的聊天
+      await saveChat(chat)
+      
+      // 更新currentChat
+      if (currentChat.value && currentChat.value.id === chatId) {
+        currentChat.value = JSON.parse(JSON.stringify(chat))
+      }
+      
+      // 发送新消息并获取AI响应
+      const response = await sendMessage(newContent)
+      
+      // 确保UI更新
+      refreshCurrentChat()
+      
+      return response
+    }
+  }
+
   return {
     chats,
     currentChatId,
@@ -380,5 +437,9 @@ export const useAIStore = defineStore('ai', () => {
     isSelectionMode,
     toggleSelectionMode,
     currentChatTokens,
+    editMessage,
+    sendMessageWithContext,
+    refreshCurrentChat,
+    editAndResendMessage,
   }
 })

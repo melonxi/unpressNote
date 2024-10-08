@@ -1,45 +1,50 @@
 <template>
   <div class="sidebar-favorites">
-    <el-empty v-if="favoriteNotes.length === 0" description="暂无收藏笔记" />
-    <el-tree
-      v-else
-      :data="favoriteNotes"
-      :props="defaultProps"
-      @node-click="handleNodeClick"
+    <el-input
+      v-model="filterText"
+      placeholder="搜索收藏"
+      size="small"
     >
-      <template #default="{ node, data }">
-        <span class="custom-tree-node">
-          <span class="node-content">
-            <el-icon><Document /></el-icon>
-            <span>{{ node.label }}</span>
-          </span>
-          <span class="node-actions">
-            <el-dropdown @command="(command) => handleCommand(command, data)">
-              <el-icon class="action-icon"><MoreFilled /></el-icon>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="unfavorite">
-                    <el-icon><Star /></el-icon>
-                    取消收藏
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </span>
-        </span>
+      <template #prefix>
+        <el-icon><Search /></el-icon>
       </template>
-    </el-tree>
+    </el-input>
+    <div class="tree-container">
+      <el-tree
+        v-if="favoriteNotes.length > 0"
+        ref="treeRef"
+        :data="favoriteNotes"
+        :props="defaultProps"
+        :filter-node-method="filterNode"
+        @node-click="handleNodeClick"
+      >
+        <template #default="{ node, data }">
+          <span class="custom-tree-node">
+            <span class="node-content">
+              <el-icon class="custom-tree-icon"><Document /></el-icon>
+              <span class="note-title">{{ node.label }}</span>
+            </span>
+            <span class="node-actions">
+              <el-icon class="action-icon" @click.stop="unfavoriteNote(data.id)"><Star /></el-icon>
+            </span>
+          </span>
+        </template>
+      </el-tree>
+      <div v-else class="empty-state">No Favorite</div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { StarFilled, Star, Document, MoreFilled } from '@element-plus/icons-vue'
+import { Star, Document, Search } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
+const treeRef = ref(null)
+const filterText = ref('')
 
 const favoriteNotes = computed(() => noteStore.favoriteNotes)
 
@@ -48,24 +53,50 @@ const defaultProps = {
   label: 'title',
 }
 
+watch(filterText, (val) => {
+  treeRef.value?.filter(val)
+})
+
+const filterNode = (value, data) => {
+  if (!value) return true
+  return data.title.toLowerCase().includes(value.toLowerCase())
+}
+
 const handleNodeClick = (data) => {
   noteStore.openNote(data)
   noteStore.setCurrentNote(data.id)
   router.push(`/note/${data.id}`)
 }
 
-const handleCommand = (command, data) => {
-  if (command === 'unfavorite') {
-    noteStore.toggleFavorite(data.id)
-  }
+const unfavoriteNote = (noteId) => {
+  noteStore.toggleFavorite(noteId)
 }
 </script>
 
 <style scoped>
 .sidebar-favorites {
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   height: 100%;
+}
+
+.tree-container {
+  flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  display: flex; // 添加这一行
+  flex-direction: column; // 添加这一行
+}
+
+:deep(.el-tree) {
+  background-color: transparent;
+}
+
+:deep(.el-tree-node__content) {
+  height: 32px;
+  border-radius: 4px;
+  padding: 0 8px;
 }
 
 .custom-tree-node {
@@ -73,15 +104,20 @@ const handleCommand = (command, data) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 14px;
-  padding-right: 8px;
+  font-size: var(--font-size-xsmall);
 }
 
 .node-content {
   display: flex;
   align-items: center;
-  cursor: pointer;
   flex: 1;
+}
+
+.note-title {
+  margin-left: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .node-actions {
@@ -92,52 +128,24 @@ const handleCommand = (command, data) => {
 
 .action-icon {
   font-size: 16px;
-  color: var(--gray-5);
   cursor: pointer;
   margin-left: 8px;
-}
-
-.action-icon:hover {
-  color: var(--primary-color);
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {
   visibility: visible;
 }
 
-:deep(.el-tree) {
-  background-color: transparent;
-}
-
-:deep(.el-tree-node__content) {
-  height: 32px;
-  border-radius: 4px;
-  transition: all 0.3s;
-  display: flex;
-  align-items: center;
-  padding: 0 8px;
-  background-color: transparent;
-  color: var(--gray-5);
-}
-
-:deep(.el-tree-node__content:hover) {
-  background-color: var(--gray-3);
-}
-
-:deep(.el-tree-node.is-current > .el-tree-node__content) {
-  background-color: var(--gray-3);
-  color: var(--gray-5);
-}
-
-:deep(.el-tree-node__expand-icon) {
-  display: none;
-}
-
-.el-dropdown-item .el-icon {
-  margin-right: 5px;
-}
-
 :deep(.el-empty) {
-  padding: 20px 0;
+  margin-top: 20px;
+}
+
+.empty-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex: 1; // 添加这一行
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
 }
 </style>

@@ -1,10 +1,27 @@
 <template>
   <div class="chat-content">
     <div v-if="currentChat" class="messages" ref="messagesContainer">
-      <div v-for="message in currentChat.messages" :key="message.id" :class="['message', message.role]">
+      <div v-for="(message, index) in currentChat.messages" :key="index" :class="['message', message.role, { 'editing': editingIndex === index }]">
         <div class="message-content">
           <Text v-if="message.role === 'assistant'" :text="message.content" />
+          <div v-else-if="editingIndex === index">
+            <el-input
+              v-model="editingContent"
+              type="textarea"
+              :rows="3"
+              @keyup.enter="saveEdit(index)"
+            />
+            <el-button @click="saveEdit(index)" size="small" type="primary">确认</el-button>
+            <el-button @click="cancelEdit" size="small">取消</el-button>
+          </div>
           <div v-else>{{ message.content }}</div>
+          <el-button
+            v-if="message.role === 'user' && editingIndex === null"
+            class="edit-button"
+            :icon="Edit"
+            size="small"
+            @click="startEdit(index, message.content)"
+          />
         </div>
       </div>
     </div>
@@ -54,10 +71,10 @@
 </template>
 
 <script setup>
-import { ref, computed, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, toRef } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
-import { ElMessage } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus } from '@element-plus/icons-vue'
+import { ElMessage, ElInput, ElButton } from 'element-plus'
+import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import Text from './Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
@@ -70,6 +87,42 @@ const userInput = ref('')
 const isLoading = ref(false)
 const messagesContainer = ref(null)
 const isGenerating = computed(() => aiStore.isGenerating)
+
+const editingIndex = ref(null)
+const editingContent = ref('')
+
+const startEdit = (index, content) => {
+  editingIndex.value = index
+  editingContent.value = content
+}
+
+const saveEdit = async (index) => {
+  if (editingContent.value.trim() !== '') {
+    const contentToSend = editingContent.value.trim()
+    cancelEdit()
+    try {
+      // 使用aiStore中的方法来编辑和重新发送消息
+      await aiStore.editAndResendMessage(currentChat.value.id, index, contentToSend)
+      
+      // 强制更新currentChat,确保UI正确刷新
+      aiStore.refreshCurrentChat()
+      
+      ElMessage.success('消息已更新，正在生成新的AI回复')
+    } catch (error) {
+      console.error('编辑消息时出错:', error)
+      ElMessage.error('编辑消息失败')
+    }
+  } else {
+    cancelEdit()
+  }
+}
+
+// 删除本地的 sendMessageWithContext 函数，直接使用 store 中的方法
+
+const cancelEdit = () => {
+  editingIndex.value = null
+  editingContent.value = ''
+}
 
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
@@ -86,12 +139,12 @@ const createNewChat = async () => {
   ElMessage.success('新的聊天已创建')
 }
 
-const sendMessage = async () => {
-  if (!userInput.value.trim() || isLoading.value) return
+const sendMessage = async (content = userInput.value) => {
+  if (!content.trim() || isLoading.value) return
 
   isLoading.value = true
   try {
-    await aiStore.sendMessage(userInput.value)
+    await aiStore.sendMessage(content)
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)
@@ -221,4 +274,28 @@ onBeforeUnmount(() => {
 }
 
 /* 移除了按钮相关的样式 */
+
+.edit-button {
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  transform: translateY(-50%);
+  opacity: 0.7;
+  background: transparent;
+  border: none;
+  color: var(--el-text-color-regular);
+}
+
+.edit-button:hover {
+  opacity: 1;
+  background: var(--el-fill-color-light);
+}
+
+.message-content {
+  position: relative;
+}
+
+.message.editing {
+  background-color: var(--el-color-primary-light-9);
+}
 </style>
