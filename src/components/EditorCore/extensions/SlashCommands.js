@@ -15,6 +15,9 @@ export const SlashCommands = Extension.create({
         command: ({ editor, range, props }) => {
           props.command({ editor, range })
         },
+        // 添加以下配置
+        allowSpaces: true,
+        startOfLine: false,
       },
     }
   },
