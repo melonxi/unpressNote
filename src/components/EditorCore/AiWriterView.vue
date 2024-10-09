@@ -91,11 +91,35 @@ const insertText = () => {
 }
 
 const remove = () => {
-  props.editor
-    .chain()
-    .focus()
-    .deleteNode(props.node.type.name)
-    .run()
+  console.info('开始删除 AI 写作助手节点')
+  console.debug('当前编辑器状态:', props.editor.getJSON())
+  
+  try {
+    const result = props.editor
+      .chain()
+      .focus()
+      .deleteNode('aiWriter')
+      .run()
+    
+    console.info('deleteNode 命令执行结果:', result)
+    
+    if (result) {
+      console.info('AI 写作助手节点删除成功')
+    } else {
+      console.warn('AI 写作助手节点删除失败')
+    }
+    
+    console.debug('删除后的编辑器状态:', props.editor.getJSON())
+    
+    // 如果节点仍然存在，尝试强制删除
+    if (props.editor.getJSON().content.some(node => node.type === 'aiWriter')) {
+      console.warn('节点仍然存在，尝试强制删除')
+      props.editor.commands.deleteSelection()
+      console.debug('强制删除后的编辑器状态:', props.editor.getJSON())
+    }
+  } catch (error) {
+    console.error('删除 AI 写作助手节点时发生错误:', error)
+  }
 }
 </script>
 

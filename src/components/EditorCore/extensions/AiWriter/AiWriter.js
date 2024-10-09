@@ -39,6 +39,18 @@ export const AiWriter = Node.create({
           attrs: {},
         })
       },
+      deleteAiWriter: () => ({ commands, state }) => {
+        console.info('执行 deleteAiWriter 命令')
+        const pos = state.selection.$from.before()
+        const node = state.doc.nodeAt(pos)
+        if (node && node.type.name === this.name) {
+          const result = commands.deleteNode(this.name)
+          console.info('deleteAiWriter 命令执行结果:', result)
+          return result
+        }
+        console.warn('未找到 AI 写作助手节点')
+        return false
+      },
     }
   },
 })
