@@ -47,6 +47,7 @@ import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import HashTag from './extensions/HashTag';
+import { SlashCommands } from './extensions/SlashCommands';
 // 移除 ImageResize 导入
 
 const props = defineProps({
@@ -135,8 +136,8 @@ const editor = useEditor({
           element: null,
       }),
       Typography,
-      HashTag, // 添加 HashTag 扩展
-      // 移除 ImageResize 配置
+      SlashCommands,
+      HashTag,
   ],
   editorProps: {
       attributes: {
@@ -149,7 +150,8 @@ const editor = useEditor({
 });
 
 onMounted(() => {
-  // Removed console.log statement
+  console.log('Editor mounted:', editor.value);
+  console.log('Editor extensions:', editor.value.extensions);
 });
 
 onBeforeUnmount(() => {
