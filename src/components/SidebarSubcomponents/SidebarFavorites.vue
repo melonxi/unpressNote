@@ -85,8 +85,8 @@ const unfavoriteNote = (noteId) => {
 .tree-container {
   flex: 1;
   overflow-y: auto;
-  display: flex; // 添加这一行
-  flex-direction: column; // 添加这一行
+  display: flex; 
+  flex-direction: column; 
 }
 
 :deep(.el-tree) {
@@ -144,7 +144,7 @@ const unfavoriteNote = (noteId) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  flex: 1; // 添加这一行
+  flex: 1; 
   color: var(--el-text-color-secondary);
   font-size: 14px;
 }

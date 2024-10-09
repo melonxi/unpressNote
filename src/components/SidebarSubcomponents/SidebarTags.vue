@@ -97,15 +97,15 @@ const deleteTag = async (tagId) => {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  height: 100%; // 添加这一行
+  height: 100%;
 }
 
 .tag-list {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  flex: 1; // 添加这一行
-  overflow-y: auto; // 添加这一行
+  flex: 1; 
+  overflow-y: auto; 
 }
 
 .el-tag {
@@ -124,7 +124,7 @@ const deleteTag = async (tagId) => {
   display: flex;
   justify-content: center;
   align-items: center;
-  flex: 1; // 修改这一行
+  flex: 1; 
   color: var(--el-text-color-secondary);
   font-size: 14px;
 }
