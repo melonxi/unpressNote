@@ -1,93 +1,128 @@
 <template>
-    <div class="commands-list">
-      <button
+  <el-scrollbar height="200px" class="notion-style-scrollbar">
+    <ul
+      class="notion-style-list"
+      :style="{ '--selected-index': selectedIndex }"
+    >
+      <li
         v-for="(item, index) in items"
         :key="index"
-        :class="{ 'is-selected': index === selectedIndex }"
-        @click="selectItem(index)"
+        :class="{ 'selected': index === selectedIndex }"
+        @click="selectItem(String(index))"
       >
-        {{ item.title }}
-      </button>
-    </div>
-  </template>
-  
-  <script>
-  export default {
-    props: {
-      items: {
-        type: Array,
-        required: true,
-      },
-      command: {
-        type: Function,
-        required: true,
-      },
+        <el-icon><component :is="item.icon" /></el-icon>
+        <span class="item-title">{{ item.title }}</span>
+        <span class="item-shortcut" v-if="item.shortcut">{{ item.shortcut }}</span>
+      </li>
+    </ul>
+  </el-scrollbar>
+</template>
+
+<script>
+import { ref, watch } from 'vue'
+import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
+
+export default {
+  components: {
+    ElScrollbar,
+    ElMenu,
+    ElMenuItem,
+    ElIcon,
+  },
+  props: {
+    items: {
+      type: Array,
+      required: true,
     },
-    data() {
-      return {
-        selectedIndex: 0,
-      }
+    command: {
+      type: Function,
+      required: true,
     },
-    watch: {
-      items() {
-        this.selectedIndex = 0
-      },
-    },
-    methods: {
-      onKeyDown({ event }) {
-        if (event.key === 'ArrowUp') {
-          this.upHandler()
-          return true
-        }
-        if (event.key === 'ArrowDown') {
-          this.downHandler()
-          return true
-        }
-        if (event.key === 'Enter') {
-          this.enterHandler()
-          return true
-        }
-        return false
-      },
-      upHandler() {
-        this.selectedIndex = ((this.selectedIndex + this.items.length) - 1) % this.items.length
-      },
-      downHandler() {
-        this.selectedIndex = (this.selectedIndex + 1) % this.items.length
-      },
-      enterHandler() {
-        this.selectItem(this.selectedIndex)
-      },
-      selectItem(index) {
-        const item = this.items[index]
-        if (item) {
-          this.command(item)
-        }
-      },
-    },
-  }
-  </script>
-  
-  <style lang="scss" scoped>
-  .commands-list {
-    background: white;
-    border-radius: 0.5rem;
-    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 10px 20px rgba(0, 0, 0, 0.1);
-    padding: 0.5rem;
-    
-    button {
-      display: block;
-      width: 100%;
-      text-align: left;
-      background: none;
-      border: none;
-      padding: 0.5rem;
-      font-size: 0.9rem;
-      cursor: pointer;
-  
-      &:hover, &.is-selected {
-        background-color: #f0f0f0;
+  },
+  setup(props) {
+    const selectedIndex = ref(0)
+
+    watch(() => props.items, () => {
+      selectedIndex.value = 0
+    })
+
+    const selectItem = (index) => {
+      const item = props.items[Number(index)]
+      if (item) {
+        props.command(item)
       }
     }
-  }
-  </style>
+
+    const onKeyDown = ({ event }) => {
+      if (event.key === 'ArrowUp') {
+        selectedIndex.value = (selectedIndex.value - 1 + props.items.length) % props.items.length
+        return true
+      }
+      if (event.key === 'ArrowDown') {
+        selectedIndex.value = (selectedIndex.value + 1) % props.items.length
+        return true
+      }
+      if (event.key === 'Enter') {
+        selectItem(selectedIndex.value)
+        return true
+      }
+      return false
+    }
+
+    return {
+      selectedIndex,
+      selectItem,
+      onKeyDown,
+    }
+  },
+}
+</script>
+
+<style scoped>
+.notion-style-scrollbar {
+  --el-scrollbar-opacity: 0.3;
+}
+
+.notion-style-list {
+  list-style-type: none;
+  padding: 4px 0;
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+}
+
+.notion-style-list li {
+  display: flex;
+  align-items: center;
+  padding: 6px 8px;
+  margin: 0 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.notion-style-list li:hover {
+  background-color: rgba(55, 53, 47, 0.08);
+}
+
+.notion-style-list li.selected {
+  background-color: rgba(55, 53, 47, 0.16);
+}
+
+.notion-style-list .el-icon {
+  margin-right: 8px;
+  font-size: 18px;
+  color: #37352f;
+}
+
+.item-title {
+  flex-grow: 1;
+  font-size: 14px;
+  color: #37352f;
+}
+
+.item-shortcut {
+  font-size: 12px;
+  color: rgba(55, 53, 47, 0.65);
+  margin-left: 8px;
+}
+</style>

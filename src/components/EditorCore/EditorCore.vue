@@ -48,6 +48,7 @@ import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import HashTag from './extensions/HashTag';
 import { SlashCommands } from './extensions/SlashCommands';
+import { AiWriter } from './extensions/AiWriter/AiWriter.js';
 // 移除 ImageResize 导入
 
 const props = defineProps({
@@ -137,7 +138,8 @@ const editor = useEditor({
       }),
       Typography,
       SlashCommands,
-      HashTag,
+      AiWriter,
+      
   ],
   editorProps: {
       attributes: {

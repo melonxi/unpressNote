@@ -1,21 +1,9 @@
 import { Extension } from '@tiptap/core'
 import Suggestion from '@tiptap/suggestion'
-import { createSuggestion } from './SuggestionManager'
-
-export const slashItems = [
-  {
-    title: '标题 1',
-    command: ({ editor, range }) => {
-      editor
-        .chain()
-        .focus()
-        .deleteRange(range)
-        .setNode('heading', { level: 1 })
-        .run()
-    },
-  },
-  // ... 其他项目
-]
+import tippy from 'tippy.js'
+import { VueRenderer } from '@tiptap/vue-3'
+import SlashCommandsList from '../SlashCommandsList.vue'
+import { GROUPS } from './groups'
 
 export const SlashCommands = Extension.create({
   name: 'slashCommands',
@@ -23,19 +11,10 @@ export const SlashCommands = Extension.create({
   addOptions() {
     return {
       suggestion: {
-        ...createSuggestion(
-          ({ query }) => {
-            return slashItems
-              .filter(item => item.title.toLowerCase().startsWith(query.toLowerCase()))
-              .slice(0, 10)
-          },
-          ({ editor, range, props }) => {
-            props.command({ editor, range })
-          },
-          '/'
-        ),
-        // Add a unique key for this suggestion instance
-        key: 'slashCommandsSuggestion',
+        char: '/',
+        command: ({ editor, range, props }) => {
+          props.command({ editor, range })
+        },
       },
     }
   },
@@ -45,6 +24,55 @@ export const SlashCommands = Extension.create({
       Suggestion({
         editor: this.editor,
         ...this.options.suggestion,
+        items: ({ query }) => {
+          return GROUPS.flatMap(group => 
+            group.commands.filter(item => 
+              item.title.toLowerCase().startsWith(query.toLowerCase())
+            )
+          ).slice(0, 10)
+        },
+        render: () => {
+          let component
+          let popup
+
+          return {
+            onStart: props => {
+              component = new VueRenderer(SlashCommandsList, {
+                props,
+                editor: props.editor,
+              })
+
+              popup = tippy('body', {
+                getReferenceClientRect: props.clientRect,
+                appendTo: () => document.body,
+                content: component.element,
+                showOnCreate: true,
+                interactive: true,
+                trigger: 'manual',
+                placement: 'bottom-start',
+              })
+            },
+            onUpdate(props) {
+              component.updateProps(props)
+
+              popup[0].setProps({
+                getReferenceClientRect: props.clientRect,
+              })
+            },
+            onKeyDown(props) {
+              if (props.event.key === 'Escape') {
+                popup[0].hide()
+                return true
+              }
+
+              return component.ref?.onKeyDown(props)
+            },
+            onExit() {
+              popup[0].destroy()
+              component.destroy()
+            },
+          }
+        },
       }),
     ]
   },
