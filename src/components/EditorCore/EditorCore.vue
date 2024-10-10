@@ -191,9 +191,10 @@ const addImageFromFile = (file) => {
 const bubbleMenuRef = ref(null);
 
 const initialSelectionPosition = ref(null);
+const isAIGenerating = ref(false);
 
 const getBubbleMenuPosition = () => {
-  if (initialSelectionPosition.value) {
+  if (isAIGenerating.value && initialSelectionPosition.value) {
     return initialSelectionPosition.value;
   }
   return editor.value?.view.dom.getBoundingClientRect();
@@ -205,16 +206,20 @@ const shouldShowBubbleMenu = ({ state, from, to }) => {
   
   if (from !== to && !initialSelectionPosition.value) {
     const { ranges } = state.selection;
-    const from = state.doc.resolve(ranges[0].$from.pos);
     const to = state.doc.resolve(ranges[0].$to.pos);
-    initialSelectionPosition.value = editor.value.view.coordsAtPos(from.pos);
+    initialSelectionPosition.value = editor.value.view.coordsAtPos(to.pos);
+    isAIGenerating.value = false;
   }
   
-  if (from === to && !isGenerating && !isCompleted) {
+  if (isGenerating && !isAIGenerating.value) {
+    isAIGenerating.value = true;
+  }
+  
+  if (!isGenerating && !isCompleted && !isAIGenerating.value) {
     initialSelectionPosition.value = null;
   }
   
-  return isGenerating || isCompleted || (from !== to);
+  return isGenerating || isCompleted || isAIGenerating.value || (from !== to);
 };
 
 defineExpose({

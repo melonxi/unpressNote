@@ -91,6 +91,10 @@ const props = defineProps({
 const aiStore = useAIStore()
 const isGenerating = ref(false)
 const isCompleted = ref(false)
+let fixedPosition = null
+const generatedContent = ref('')
+const selectedFrom = ref(null)
+const selectedTo = ref(null)
 
 const addLink = () => {
   const url = window.prompt('URL')
@@ -103,6 +107,9 @@ const addLink = () => {
 
 const handleAICommand = async (command) => {
   const { from, to } = props.editor.state.selection
+  console.log('selected from:', from, 'selected to:', to)
+  selectedFrom.value = from
+  selectedTo.value = to
   const selectedText = props.editor.state.doc.textBetween(from, to)
   
   if (!selectedText) {
@@ -125,6 +132,8 @@ const handleAICommand = async (command) => {
       prompt = `请扩写以下内容，使其更加详细：${selectedText}`
       break
   }
+  
+  fixedPosition = props.editor.view.dom.getBoundingClientRect()
 
   // 给选中的文本添加删除线
   props.editor.chain().focus().setTextSelection({ from, to }).setStrike().run()
@@ -140,11 +149,9 @@ const handleAICommand = async (command) => {
   props.editor.chain().focus().setTextSelection(to).insertContent(newParagraph).run()
   let insertPosition = to + 5
 
-  let generatedContent = ''
-
   try {
     const { response, isComplete } = await aiStore.singleTurnConversation(prompt, (chunk) => {
-      generatedContent += chunk
+      generatedContent.value += chunk
       props.editor
         .chain()
         .focus()
@@ -160,40 +167,48 @@ const handleAICommand = async (command) => {
     alert('AI 操作失败，请稍后重试')
   } finally {
     isGenerating.value = false
+    fixedPosition = null
   }
 }
 
 // 新增函数：用于获取生成内容的长度
 const getGeneratedContentLength = () => {
-  return generatedContent.length
+  return generatedContent.value.length
 }
 
 // 修改 discardGeneration 函数
 const discardGeneration = () => {
-  const { from, to } = props.editor.state.selection
+  console.log('discard from:', selectedFrom.value, 'discard to:', selectedTo.value)
   const generatedLength = getGeneratedContentLength()
   props.editor
     .chain()
     .focus()
-    .setTextSelection({ from: from - 1, to: to + generatedLength }) // 包括分隔空格
+    .setTextSelection({ from: selectedFrom.value, to: selectedTo.value}).unsetStrike()
+    .setTextSelection({from: selectedTo.value, to: selectedTo.value + 5 + generatedLength})
     .deleteSelection()
-    .setTextSelection(from - 1)
-    .unsetStrike()
     .run()
-  generatedContent = ''
+
+  generatedContent.value = ''
   isCompleted.value = false
 }
 
 // 修改 acceptGeneration 函数
 const acceptGeneration = () => {
-  const { from, to } = props.editor.state.selection
+  console.log('accept from:', selectedFrom.value, 'accept to:', selectedTo.value)
+  const generatedLength = getGeneratedContentLength()
+  
   props.editor
     .chain()
     .focus()
-    .setTextSelection({ from: from - 1, to }) // 包括分隔空格
+    .setTextSelection({from: selectedFrom.value, to: selectedTo.value})
+    .unsetStrike()
+    .setTextSelection({ from: selectedFrom.value, to: selectedTo.value + 5 + generatedLength })
     .deleteSelection()
+    .insertContent(generatedContent.value)
     .run()
+  
   isCompleted.value = false
+  generatedContent.value = ''
 }
 
 const retryGeneration = async () => {
