@@ -12,9 +12,7 @@
         :content="noteContent"
         class="note-content"
         @update:content="updateContent"
-        :editable="true"
-        :autofocus="'end'"
-        placeholder="Start writing your note..."
+        :autofocus="determineAutofocus"
       />
     </div>
   </div>
@@ -45,14 +43,15 @@ const currentNote = computed(() => {
 })
 
 const noteTitle = ref('')
-const noteContent = ref({ type: 'doc', content: [{ type: 'paragraph' }] })
+const noteContent = ref();
 
 // Debounced function to save note changes
 const saveNote = debounce((field) => {
-  //console.log('Saving note, field:', field)
   if (currentNote.value) {
     const updatedData = field === 'title' ? noteTitle.value : noteContent.value
     noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData)
+  } else {
+    console.warn('saveNote called but currentNote is null')
   }
 }, 300)
 
@@ -67,19 +66,33 @@ const loadNote = (note) => {
   //console.log('Loading note:', note)
   if (note) {
     noteTitle.value = note.title
-    noteContent.value = typeof note.content === 'string' ? JSON.parse(note.content) : note.content
-    //console.log('Set note title:', noteTitle.value)
-    //console.log('Set note content:', noteContent.value)
+    try {
+      const parsedContent = typeof note.content === 'string' ? JSON.parse(note.content) : note.content
+      noteContent.value = validateContent(parsedContent)
+    } catch (error) {
+      console.error('Error parsing note content:', error)
+      noteContent.value = createEmptyContent()
+    }
   } else {
     noteTitle.value = ''
-    noteContent.value = { type: 'doc', content: [{ type: 'paragraph' }] }
-    //console.log('Cleared note title and content')
+    noteContent.value = createEmptyContent()
   }
+}
+
+const createEmptyContent = () => ({
+  type: 'doc',
+  content: []
+})
+
+const validateContent = (content) => {
+  if (content && content.type === 'doc' && Array.isArray(content.content)) {
+    return content
+  }
+  return createEmptyContent()
 }
 
 // Watch for changes in the current note
 watch(currentNote, (newNote) => {
-  //console.log('MainAreaNoteEditor: currentNote changed:', newNote)
   loadNote(newNote)
 }, { immediate: true })
 
@@ -95,7 +108,6 @@ watch(() => route.params.id, (newId) => {
 
 // Watch for changes in the open notes
 watch(() => noteStore.openNotes, (newOpenNotes) => {
-  //console.log('openNotes changed:', newOpenNotes)
   if (newOpenNotes.length === 0) {
     noteStore.setCurrentNote(null)
     router.push('/')
@@ -108,6 +120,13 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 const editorCore = ref(null)
 
 // Remove table-related handler functions
+
+const determineAutofocus = computed(() => {
+  if (!noteContent.value || !noteContent.value.content || noteContent.value.content.length === 0) {
+    return 'start'; // 如果是新笔记或内容为空，聚焦到开头
+  }
+  return 'end'; // 如果是已有内容的笔记，聚焦到末尾
+});
 
 </script>
 

@@ -4,7 +4,7 @@
       <template #header>
         <div class="card-header">
           <span>AI 写作助手</span>
-          <el-button type="text" @click="remove" :disabled="isGenerating">
+          <el-button link @click="remove" :disabled="isGenerating">
             <el-icon><Close /></el-icon>
           </el-button>
         </div>

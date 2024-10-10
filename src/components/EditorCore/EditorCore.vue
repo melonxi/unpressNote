@@ -1,35 +1,35 @@
 <template>
   <div class="editor-core">
-      <editor-toolbar 
-        :editor="editor" 
-        v-if="editor" 
-        @add-image="showImageInput"
-        @add-image-from-file="addImageFromFile"
-      />
-      <bubble-menu 
-        :editor="editor" 
-        v-if="editor" 
-        :should-show="shouldShowBubbleMenu"
-        :tippyOptions="{ duration: 100 }"
-      >
-        <bubble-menu-content :editor="editor" />
-      </bubble-menu>
-      <div class="editor-content-wrapper">
-          <editor-content :editor="editor" class="editor-core-content" />
+    <editor-toolbar 
+      :editor="editor" 
+      v-if="editor" 
+      @add-image="showImageInput"
+      @add-image-from-file="addImageFromFile"
+    />
+    <bubble-menu 
+      :editor="editor" 
+      v-if="editor" 
+      :shouldShow="({ from, to }) => from !== to"
+      :tippyOptions="{ duration: 100 }"
+    >
+      <bubble-menu-content :editor="editor" />
+    </bubble-menu>
+    <div class="editor-content-wrapper">
+      <editor-content :editor="editor" class="editor-core-content" />
+    </div>
+    <div v-if="showImagePrompt" class="image-input-overlay">
+      <div class="image-input-container">
+        <input v-model="imageUrl" placeholder="输入图片URL" @keyup.enter="addImage" />
+        <button @click="addImage">添加</button>
+        <button @click="cancelImageInput">取消</button>
       </div>
-      <div v-if="showImagePrompt" class="image-input-overlay">
-          <div class="image-input-container">
-              <input v-model="imageUrl" placeholder="输入图片URL" @keyup.enter="addImage" />
-              <button @click="addImage">添加</button>
-              <button @click="cancelImageInput">取消</button>
-          </div>
-      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
-import { useEditor, EditorContent } from '@tiptap/vue-3';
+import { ref, watch, nextTick } from 'vue';
+import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
@@ -42,30 +42,27 @@ import EditorToolbar from './EditorToolbar.vue';
 import { Markdown } from 'tiptap-markdown';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
-import { BubbleMenu } from '@tiptap/vue-3';
 import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
-import HashTag from './extensions/HashTag';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
 
 const props = defineProps({
   content: {
-      type: Object,
-      default: () => ({ type: 'doc', content: [{ type: 'paragraph' }] }),
+    type: Object,
+    default: () => ({ type: 'doc', content: [] }),
   },
   editable: {
-      type: Boolean,
-      default: true,
+    type: Boolean,
+    default: true,
   },
   autofocus: {
-      type: [Boolean, String],
-      default: false,
-  },
-  placeholder: {
-      type: String,
-      default: '开始写作...',
+    type: [Boolean, String],
+    default: true,
+    validator: (value) => {
+      return typeof value === 'boolean' || ['start', 'end'].includes(value);
+    }
   },
 });
 
@@ -80,12 +77,12 @@ const showImageInput = () => {
 
 const addImage = () => {
   if (imageUrl.value && editor.value) {
-      editor.value.chain().focus().setImage({ 
-        src: imageUrl.value,
-        alt: 'Uploaded image',
-        title: 'Image uploaded by user',
-      }).run();
-      cancelImageInput();
+    editor.value.chain().focus().setImage({ 
+      src: imageUrl.value,
+      alt: 'Uploaded image',
+      title: 'Image uploaded by user',
+    }).run();
+    cancelImageInput();
   }
 };
 
@@ -94,84 +91,77 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
-const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
-  const { empty } = state.selection;
-  const hasText = state.doc.textBetween(from, to).length > 0;
-  const isInCodeBlock = editor.isActive('codeBlock');
-  return !empty && hasText && !isInCodeBlock;
-};
 
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
   autofocus: props.autofocus,
   extensions: [
-      StarterKit.configure({
-          heading: {
-              levels: [1, 2, 3, 4, 5, 6],
-          },
-      }),
-      Highlight,
-      Link.configure({
-          openOnClick: false,
-      }),
-      Color,
-      TextStyle,
-      TextAlign.configure({
-          types: ['heading', 'paragraph'],
-      }),
-      Placeholder.configure({
-          placeholder: props.placeholder,
-      }),
-      Image,
-      Markdown.configure({
-          transformPastedText: true,
-          transformCopiedText: true,
-      }),
-      TaskList,
-      TaskItem.configure({
-          nested: true,
-      }),
-      BubbleMenuExtension.configure({
-          element: null,
-      }),
-      Typography,
-      SlashCommands,
-      AiWriter,
+    StarterKit.configure({
+      // StarterKit configuration, if needed
+    }),
+    Placeholder.configure({
+      placeholder: '开始写作...',
+    }),
+    Highlight,
+    Link.configure({
+      openOnClick: false,
+    }),
+    Color,
+    TextStyle,
+    TextAlign.configure({
+      types: ['heading', 'paragraph'],
+    }),
+    Image,
+    Markdown.configure({
+      transformPastedText: true,
+      transformCopiedText: true,
+    }),
+    TaskList,
+    TaskItem.configure({
+      nested: true,
+    }),
+    BubbleMenuExtension.configure({
+      element: null,
+    }),
+    Typography,
+    SlashCommands,
+    AiWriter,
   ],
   editorProps: {
-      attributes: {
-          spellcheck: 'false',
-      },
-      handlePaste: (view, event, slice) => {
-        return false;
-      },
+    attributes: {
+      spellcheck: 'false',
+    },
+    handlePaste: (view, event, slice) => {
+      return false;
+    },
   },
   onUpdate: ({ editor }) => {
-      emit('update:content', editor.getJSON());
+    emit('update:content', editor.getJSON());
   },
 });
 
-onMounted(() => {
-  console.log('Editor mounted:', editor.value);
-  console.log('Editor extensions:', editor.value.extensions);
-});
 
-onBeforeUnmount(() => {
-  if (editor.value) {
-      editor.value.destroy();
+watch(editor, (newEditor) => {
+  if (newEditor) {
+    nextTick(() => {
+      // Removed status logs, kept warn log
+    });
+  } else {
+    console.warn('Editor is undefined');
   }
-});
+}, { immediate: true });
+
 
 watch(() => props.content, (newContent) => {
   if (editor.value && JSON.stringify(newContent) !== JSON.stringify(editor.value.getJSON())) {
-      editor.value.commands.setContent(newContent);
+    editor.value.commands.setContent(newContent);
   }
 });
 
 watch(() => props.editable, (newEditable) => {
   if (editor.value) {
-      editor.value.setEditable(newEditable);
+    editor.value.setEditable(newEditable);
   }
 });
 
@@ -224,13 +214,17 @@ defineExpose({
   height: 100%;
 }
 
-
-/* 基本编辑器样式 */
-.tiptap {
+.ProseMirror {
   outline: none;
-  padding: 0 !important; /* 使用 !important 来确保覆盖其他样式 */
-  margin-left: 16px;
-  margin-right: 16px;
+  padding: 16px !important;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #adb5bd;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
 }
 
 /* 标题样式优化 */
@@ -241,25 +235,10 @@ h1, h2, h3, h4, h5, h6 {
   margin-bottom: 0.5em;
 }
 
-h1 {
-  font-size: 2.0em;
-  margin-top: 2em;
-}
-
-h2 {
-  font-size: 1.5em;
-  margin-top: 1.8em;
-}
-
-h3 {
-  font-size: 1.25em;
-  margin-top: 1.6em;
-}
-
-h4, h5, h6 {
-  font-size: 1em;
-  margin-top: 1.4em;
-}
+h1 { font-size: 2.0em; margin-top: 2em; }
+h2 { font-size: 1.5em; margin-top: 1.8em; }
+h3 { font-size: 1.25em; margin-top: 1.6em; }
+h4, h5, h6 { font-size: 1em; margin-top: 1.4em; }
 
 /* 代码和预格式化文本样式 */
 code {
@@ -325,14 +304,14 @@ ul[data-type="taskList"] {
 
   li {
     position: relative;
-    padding-left: 24px; // 为复选框留出空间
-    min-height: 24px; // 确保即使内容很短也有足够的高度
+    padding-left: 24px;
+    min-height: 24px;
     margin: 0.25em 0;
 
     > label {
       position: absolute;
       left: 0;
-      top: 2px; // 微调垂直位置
+      top: 2px;
       width: 16px;
       height: 16px;
     }
@@ -367,7 +346,7 @@ ul[data-type="taskList"] {
     }
   }
 
-  // 处理嵌套的任务列表
+
   ul[data-type="taskList"] {
     padding-left: 1.5em;
     margin: 0;
@@ -375,7 +354,16 @@ ul[data-type="taskList"] {
 }
 
 .image-input-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background-color: rgba(15, 15, 15, 0.6);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
 }
 
 .image-input-container {
@@ -398,6 +386,7 @@ ul[data-type="taskList"] {
     }
   }
 
+
   button {
     padding: 8px 14px;
     cursor: pointer;
@@ -408,6 +397,7 @@ ul[data-type="taskList"] {
     font-size: 14px;
     font-weight: 500;
     transition: background-color 0.2s;
+    margin-left: 8px;
 
     &:hover {
       background-color: rgb(6, 156, 205);
@@ -454,8 +444,6 @@ ul[data-type="taskList"] {
       }
     }
   }
-
-
 }
 
 .editor-image {
@@ -465,5 +453,4 @@ ul[data-type="taskList"] {
     outline: 2px solid #4285f4;
   }
 }
-
 </style>

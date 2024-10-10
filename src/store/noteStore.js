@@ -138,25 +138,12 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function createNote(parentId = '0', title = 'New Note') {
-    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
+    console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
         id: Date.now().toString(),
         title: title,
-        content: {
-          type: 'doc',
-          content: [
-            {
-              type: 'paragraph',
-              content: [
-                {
-                  type: 'text',
-                  text: '在这里开始写作...'
-                }
-              ]
-            }
-          ]
-        },
+        content: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         parent_id: parentId,
