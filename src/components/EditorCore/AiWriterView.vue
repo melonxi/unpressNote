@@ -1,10 +1,10 @@
 <template>
   <node-view-wrapper class="ai-writer-wrapper">
-    <el-card class="ai-writer-card">
+    <el-card class="ai-writer-card" shadow="hover">
       <template #header>
         <div class="card-header">
           <span>AI 写作助手</span>
-          <el-button type="text" @click="remove">
+          <el-button type="text" @click="remove" :disabled="isGenerating">
             <el-icon><Close /></el-icon>
           </el-button>
         </div>
@@ -16,81 +16,108 @@
             type="textarea"
             :rows="3"
             placeholder="输入你的写作提示..."
+            :disabled="isGenerating"
           />
         </el-form-item>
         <el-form-item>
-          <el-select v-model="tone" placeholder="选择语气">
-            <el-option
-              v-for="item in tones"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="generateText" :loading="isLoading">
-            {{ isLoading ? '生成中...' : '生成文本' }}
+          <el-button 
+            type="primary" 
+            @click="generateText" 
+            :loading="isGenerating"
+            :disabled="!prompt.trim() || isGenerating"
+          >
+            {{ isGenerating ? '生成中...' : '生成文本' }}
+          </el-button>
+          <el-button 
+            v-if="isGenerating" 
+            type="warning" 
+            @click="stopGeneration"
+          >
+            停止生成
+          </el-button>
+          <el-button 
+            type="success" 
+            @click="insertText" 
+            :disabled="isGenerating || !generatedText || !isGenerationComplete"
+          >
+            插入文本
           </el-button>
         </el-form-item>
       </el-form>
-      <div v-if="generatedText" class="generated-text">
+      <div v-if="generatedText" class="generated-text" ref="textContainer">
         <h4>生成的文本：</h4>
-        <p>{{ generatedText }}</p>
-        <el-button type="success" @click="insertText">插入文本</el-button>
+        <Text :text="generatedText" />
       </div>
     </el-card>
   </node-view-wrapper>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { ElCard, ElButton, ElForm, ElFormItem, ElInput, ElSelect, ElOption } from 'element-plus'
+import { ElCard, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { useAIStore } from '@/store'
+import Text from '@/components/AiZoneSubcomponents/Text.vue'
 
 const props = defineProps(['editor', 'node'])
 
 const aiStore = useAIStore()
 
 const prompt = ref('')
-const tone = ref('')
 const generatedText = ref('')
-const isLoading = ref(false)
-
-const tones = [
-  { value: 'formal', label: '正式' },
-  { value: 'casual', label: '随意' },
-  { value: 'humorous', label: '幽默' },
-  { value: 'professional', label: '专业' },
-]
+const isGenerating = ref(false)
+const isGenerationComplete = ref(false)
+const textContainer = ref(null)
 
 const generateText = async () => {
-  if (!prompt.value) return
+  if (!prompt.value.trim()) return
   
-  isLoading.value = true
+  isGenerating.value = true
+  isGenerationComplete.value = false
+  generatedText.value = ''
   try {
-    const response = await aiStore.sendMessage(`以${tone.value}的语气写作：${prompt.value}`)
-    generatedText.value = response.content
+    await aiStore.singleTurnConversation(
+      prompt.value,
+      async (chunk) => {
+        generatedText.value += chunk
+        await nextTick()
+        if (textContainer.value) {
+          textContainer.value.scrollTop = textContainer.value.scrollHeight
+        }
+      }
+    )
+    isGenerationComplete.value = true
   } catch (error) {
     console.error('生成文本失败:', error)
   } finally {
-    isLoading.value = false
+    isGenerating.value = false
   }
 }
 
-const insertText = () => {
-  props.editor
-    .chain()
-    .focus()
-    .insertContent(generatedText.value)
-    .run()
-  
-  remove()
+const stopGeneration = () => {
+  aiStore.stopGeneration()
+  isGenerating.value = false
+  isGenerationComplete.value = true
 }
 
+const insertText = () => {
+  if (props.editor.insertMathContent) {
+    props.editor.insertMathContent(generatedText.value);
+  } else {
+    props.editor
+      .chain()
+      .focus()
+      .insertContent(generatedText.value)
+      .run();
+  }
+  
+  remove();
+};
+
 const remove = () => {
+  if (isGenerating.value) return
+
   console.info('开始删除 AI 写作助手节点')
   console.debug('当前编辑器状态:', props.editor.getJSON())
   
@@ -123,17 +150,31 @@ const remove = () => {
 
 .ai-writer-card {
   width: 100%;
+  border-radius: 8px;
+  overflow: hidden;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  background-color: #f0f2f5;
+  padding: 12px 20px;
+}
+
+.el-form {
+  padding: 20px;
 }
 
 .generated-text {
   margin-top: 1em;
   border-top: 1px solid #eee;
-  padding-top: 1em;
+  padding: 1em;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.el-button {
+  margin-right: 10px;
 }
 </style>

@@ -410,6 +410,52 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  const singleTurnConversation = async (message, onChunk) => {
+    if (!currentProfile.value) {
+      throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
+    }
+
+    const userMessage = { role: 'user', content: message }
+    const messages = [userMessage]
+
+    try {
+      console.log('开始单轮对话')
+      isGenerating.value = true
+      abortController.value = new AbortController()
+      let assistantMessage = { role: 'assistant', content: '' }
+
+      const { fullContent, usageInfo } = await sendChatRequest(
+        messages,
+        (chunk) => {
+          const content = chunk.choices[0]?.delta?.content || ''
+          assistantMessage.content += content
+          if (onChunk) {
+            onChunk(content)
+          }
+        },
+        abortController.value.signal
+      )
+
+      console.log('单轮对话完成')
+      console.log('Usage information:', usageInfo)
+
+      return {
+        response: assistantMessage.content,
+        usage: usageInfo
+      }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('单轮对话被中断')
+        return { response: '生成已中断', usage: null }
+      }
+      console.error('Error in singleTurnConversation:', error)
+      throw error
+    } finally {
+      isGenerating.value = false
+      abortController.value = null
+    }
+  }
+
   return {
     chats,
     currentChatId,
@@ -441,5 +487,6 @@ export const useAIStore = defineStore('ai', () => {
     sendMessageWithContext,
     refreshCurrentChat,
     editAndResendMessage,
+    singleTurnConversation,
   }
 })

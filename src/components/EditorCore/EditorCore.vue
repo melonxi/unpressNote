@@ -49,7 +49,6 @@ import Typography from '@tiptap/extension-typography';
 import HashTag from './extensions/HashTag';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
-// 移除 ImageResize 导入
 
 const props = defineProps({
   content: {
@@ -139,11 +138,13 @@ const editor = useEditor({
       Typography,
       SlashCommands,
       AiWriter,
-      
   ],
   editorProps: {
       attributes: {
           spellcheck: 'false',
+      },
+      handlePaste: (view, event, slice) => {
+        return false;
       },
   },
   onUpdate: ({ editor }) => {
@@ -179,7 +180,6 @@ const getText = () => editor.value?.getText();
 const undo = () => editor.value?.chain().focus().undo().run();
 const redo = () => editor.value?.chain().focus().redo().run();
 
-// Add these new methods
 const addImageFromFile = (file) => {
   const reader = new FileReader();
   reader.onload = (e) => {
@@ -465,12 +465,5 @@ ul[data-type="taskList"] {
     outline: 2px solid #4285f4;
   }
 }
-
-// 移除以下与图片调整相关的样式
-.image-resizer {
-  // 移除这个样式块的内容
-}
-
-// 移除 .resize-trigger 相关样式
 
 </style>
