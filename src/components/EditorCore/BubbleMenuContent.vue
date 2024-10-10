@@ -35,27 +35,51 @@
       <link-one theme="outline" />
     </button>
     
-    <!-- 添加 AI 操作下拉菜单 -->
-    <el-dropdown @command="handleAICommand" trigger="click">
+    <!-- AI 操作下拉菜单 -->
+    <el-dropdown @command="handleAICommand" trigger="click" v-if="!isCompleted">
       <button class="bubble-menu__button">
-        <robot theme="outline" />
+        <robot theme="outline" :class="{ 'rotate': isGenerating }" />
       </button>
       <template #dropdown>
-        <el-dropdown-menu>
+        <el-dropdown-menu v-if="!isGenerating">
           <el-dropdown-item command="translate">翻译</el-dropdown-item>
           <el-dropdown-item command="explain">解释</el-dropdown-item>
           <el-dropdown-item command="expand">扩写</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+
+    <!-- 生成过程中的按钮 -->
+    <template v-if="isGenerating">
+      <button class="bubble-menu__button" @click="stopGeneration">
+        中断
+      </button>
+      <button class="bubble-menu__button" @click="continueGeneration">
+        继续
+      </button>
+    </template>
+
+    <!-- 生成完成后的按钮 -->
+    <template v-if="isCompleted">
+      <button class="bubble-menu__button" @click="discardGeneration">
+        <Close theme="outline" />
+      </button>
+      <button class="bubble-menu__button" @click="acceptGeneration">
+        <Check theme="outline" />
+      </button>
+      <button class="bubble-menu__button" @click="retryGeneration">
+        <Refresh theme="outline" />
+      </button>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot } from '@icon-park/vue-next'
+import { ref, computed } from 'vue'
+import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot, Refresh, Close, Check } from '@icon-park/vue-next'
 import { ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store'
+import { Node } from '@tiptap/core'
 
 const props = defineProps({
   editor: {
@@ -65,7 +89,8 @@ const props = defineProps({
 })
 
 const aiStore = useAIStore()
-const isLoading = ref(false)
+const isGenerating = ref(false)
+const isCompleted = ref(false)
 
 const addLink = () => {
   const url = window.prompt('URL')
@@ -85,7 +110,8 @@ const handleAICommand = async (command) => {
     return
   }
 
-  isLoading.value = true
+  isGenerating.value = true
+  isCompleted.value = false
   let prompt = ''
 
   switch (command) {
@@ -100,21 +126,88 @@ const handleAICommand = async (command) => {
       break
   }
 
+  // 给选中的文本添加删除线
+  props.editor.chain().focus().setTextSelection({ from, to }).setStrike().run()
+
+  // 在选中文本后插入一个新的段落节点
+  const newParagraph = {
+    type: 'paragraph',
+    content: [{
+      type: 'text',
+      text: 'Ai:'
+    }]
+  }
+  props.editor.chain().focus().setTextSelection(to).insertContent(newParagraph).run()
+  let insertPosition = to + 5
+
+  let generatedContent = ''
+
   try {
-    const response = await aiStore.sendMessage(prompt)
-    props.editor
-      .chain()
-      .focus()
-      .deleteSelection()
-      .insertContent(response.content)
-      .run()
+    const { response, isComplete } = await aiStore.singleTurnConversation(prompt, (chunk) => {
+      generatedContent += chunk
+      props.editor
+        .chain()
+        .focus()
+        .setTextSelection(insertPosition)
+        .insertContent(chunk)
+        .run()
+      insertPosition += chunk.length
+    })
+    isCompleted.value = isComplete
+    lastCommand.value = command
   } catch (error) {
     console.error('AI 操作失败:', error)
     alert('AI 操作失败，请稍后重试')
   } finally {
-    isLoading.value = false
+    isGenerating.value = false
   }
 }
+
+// 新增函数：用于获取生成内容的长度
+const getGeneratedContentLength = () => {
+  return generatedContent.length
+}
+
+// 修改 discardGeneration 函数
+const discardGeneration = () => {
+  const { from, to } = props.editor.state.selection
+  const generatedLength = getGeneratedContentLength()
+  props.editor
+    .chain()
+    .focus()
+    .setTextSelection({ from: from - 1, to: to + generatedLength }) // 包括分隔空格
+    .deleteSelection()
+    .setTextSelection(from - 1)
+    .unsetStrike()
+    .run()
+  generatedContent = ''
+  isCompleted.value = false
+}
+
+// 修改 acceptGeneration 函数
+const acceptGeneration = () => {
+  const { from, to } = props.editor.state.selection
+  props.editor
+    .chain()
+    .focus()
+    .setTextSelection({ from: from - 1, to }) // 包括分隔空格
+    .deleteSelection()
+    .run()
+  isCompleted.value = false
+}
+
+const retryGeneration = async () => {
+  discardGeneration()
+  await handleAICommand(lastCommand.value)
+}
+
+const lastCommand = ref('')
+
+// Expose these states to the parent component
+defineExpose({
+  isGenerating,
+  isCompleted
+})
 </script>
 
 <style lang="scss" scoped>
@@ -131,5 +224,14 @@ const handleAICommand = async (command) => {
     opacity: 0.5;
     cursor: not-allowed;
   }
+}
+
+.rotate {
+  animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 </style>

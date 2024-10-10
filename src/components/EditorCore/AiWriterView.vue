@@ -26,7 +26,7 @@
             :loading="isGenerating"
             :disabled="!prompt.trim() || isGenerating"
           >
-            {{ isGenerating ? '生成中...' : '生成文本' }}
+            {{ isGenerating ? '生成中...' : (isInterrupted ? '继续生成' : '生成文本') }}
           </el-button>
           <el-button 
             v-if="isGenerating" 
@@ -59,6 +59,7 @@ import { ElCard, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { useAIStore } from '@/store'
 import Text from '@/components/AiZoneSubcomponents/Text.vue'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps(['editor', 'node'])
 
@@ -68,6 +69,7 @@ const prompt = ref('')
 const generatedText = ref('')
 const isGenerating = ref(false)
 const isGenerationComplete = ref(false)
+const isInterrupted = ref(false)
 const textContainer = ref(null)
 
 const generateText = async () => {
@@ -75,9 +77,10 @@ const generateText = async () => {
   
   isGenerating.value = true
   isGenerationComplete.value = false
-  generatedText.value = ''
+  isInterrupted.value = false
+  generatedText.value = generatedText.value || ''  // 保留之前的内容，以便继续生成
   try {
-    await aiStore.singleTurnConversation(
+    const result = await aiStore.singleTurnConversation(
       prompt.value,
       async (chunk) => {
         generatedText.value += chunk
@@ -85,11 +88,18 @@ const generateText = async () => {
         if (textContainer.value) {
           textContainer.value.scrollTop = textContainer.value.scrollHeight
         }
-      }
+      },
+      generatedText.value  // 传入之前的内容，以便继续生成
     )
-    isGenerationComplete.value = true
+    
+    isGenerationComplete.value = result.isComplete
+    if (result.error) {
+      console.error('生成文本时发生错误:', result.error)
+      ElMessage.error(`生成文本失败: ${result.error}`)
+    }
   } catch (error) {
     console.error('生成文本失败:', error)
+    ElMessage.error('生成文本失败')
   } finally {
     isGenerating.value = false
   }
@@ -98,22 +108,25 @@ const generateText = async () => {
 const stopGeneration = () => {
   aiStore.stopGeneration()
   isGenerating.value = false
-  isGenerationComplete.value = true
+  isInterrupted.value = true
+  // 不要设置 isGenerationComplete 为 true，因为生成并未完成
 }
 
 const insertText = () => {
-  if (props.editor.insertMathContent) {
-    props.editor.insertMathContent(generatedText.value);
-  } else {
+  if (props.editor) {
+    const { from, to } = props.editor.state.selection
     props.editor
       .chain()
       .focus()
+      .deleteRange({ from, to })
       .insertContent(generatedText.value)
-      .run();
+      .run()
+    
+    console.info('AI 写作助手内容已插入')
+  } else {
+    console.warn('编辑器实例不可用')
   }
-  
-  remove();
-};
+}
 
 const remove = () => {
   if (isGenerating.value) return

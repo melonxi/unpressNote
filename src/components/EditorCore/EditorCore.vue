@@ -9,10 +9,11 @@
     <bubble-menu 
       :editor="editor" 
       v-if="editor" 
-      :shouldShow="({ from, to }) => from !== to"
-      :tippyOptions="{ duration: 100 }"
+      :shouldShow="shouldShowBubbleMenu"
+      :tippyOptions="{ duration: 100, placement: 'top-start' }"
+      :getReferenceClientRect="getBubbleMenuPosition"
     >
-      <bubble-menu-content :editor="editor" />
+      <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
     <div class="editor-content-wrapper">
       <editor-content :editor="editor" class="editor-core-content" />
@@ -185,6 +186,35 @@ const addImageFromFile = (file) => {
     console.error('FileReader error:', error);
   };
   reader.readAsDataURL(file);
+};
+
+const bubbleMenuRef = ref(null);
+
+const initialSelectionPosition = ref(null);
+
+const getBubbleMenuPosition = () => {
+  if (initialSelectionPosition.value) {
+    return initialSelectionPosition.value;
+  }
+  return editor.value?.view.dom.getBoundingClientRect();
+};
+
+const shouldShowBubbleMenu = ({ state, from, to }) => {
+  if (!bubbleMenuRef.value) return false;
+  const { isGenerating, isCompleted } = bubbleMenuRef.value;
+  
+  if (from !== to && !initialSelectionPosition.value) {
+    const { ranges } = state.selection;
+    const from = state.doc.resolve(ranges[0].$from.pos);
+    const to = state.doc.resolve(ranges[0].$to.pos);
+    initialSelectionPosition.value = editor.value.view.coordsAtPos(from.pos);
+  }
+  
+  if (from === to && !isGenerating && !isCompleted) {
+    initialSelectionPosition.value = null;
+  }
+  
+  return isGenerating || isCompleted || (from !== to);
 };
 
 defineExpose({

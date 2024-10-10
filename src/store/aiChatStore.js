@@ -410,7 +410,7 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const singleTurnConversation = async (message, onChunk) => {
+  const singleTurnConversation = async (message, onChunk, continueFromContent = '') => {
     if (!currentProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
@@ -418,11 +418,16 @@ export const useAIStore = defineStore('ai', () => {
     const userMessage = { role: 'user', content: message }
     const messages = [userMessage]
 
+    // 如果有之前的内容，添加一个 assistant 消息
+    if (continueFromContent) {
+      messages.push({ role: 'assistant', content: continueFromContent })
+    }
+
     try {
       console.log('开始单轮对话')
       isGenerating.value = true
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: '' }
+      let assistantMessage = { role: 'assistant', content: continueFromContent }
 
       const { fullContent, usageInfo } = await sendChatRequest(
         messages,
@@ -441,15 +446,17 @@ export const useAIStore = defineStore('ai', () => {
 
       return {
         response: assistantMessage.content,
-        usage: usageInfo
+        usage: usageInfo,
+        isComplete: true
       }
     } catch (error) {
-      if (error.name === 'AbortError') {
-        console.log('单轮对话被中断')
-        return { response: '生成已中断', usage: null }
-      }
       console.error('Error in singleTurnConversation:', error)
-      throw error
+      return { 
+        response: assistantMessage.content, 
+        usage: null, 
+        isComplete: false,
+        error: error.message
+      }
     } finally {
       isGenerating.value = false
       abortController.value = null
