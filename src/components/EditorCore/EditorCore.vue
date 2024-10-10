@@ -1,5 +1,5 @@
 <template>
-  <div class="editor-core">
+  <div class="editor-core" ref="editorRef">
     <editor-toolbar 
       :editor="editor" 
       v-if="editor" 
@@ -11,7 +11,6 @@
       v-if="editor" 
       :shouldShow="shouldShowBubbleMenu"
       :tippyOptions="{ duration: 100, placement: 'top-start' }"
-      :getReferenceClientRect="getBubbleMenuPosition"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
@@ -29,7 +28,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick } from 'vue';
+import { ref, watch, nextTick, computed, onMounted } from 'vue';
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
@@ -188,38 +187,40 @@ const addImageFromFile = (file) => {
   reader.readAsDataURL(file);
 };
 
+const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-const initialSelectionPosition = ref(null);
-const isAIGenerating = ref(false);
-
-const getBubbleMenuPosition = () => {
-  if (isAIGenerating.value && initialSelectionPosition.value) {
-    return initialSelectionPosition.value;
+const tippyOptions = computed(() => ({
+  duration: 100,
+  placement: 'top-start',
+  getReferenceClientRect: () => {
+    if (!editorRef.value || !bubbleMenuRef.value) return null;
+    const { isGenerating, isCompleted, selectedTo } = bubbleMenuRef.value;
+    
+    if ((isGenerating || isCompleted) && selectedTo) {
+      const editorRect = editorRef.value.getBoundingClientRect();
+      const { top, left } = editor.value.view.coordsAtPos(selectedTo);
+      
+      return {
+        width: 0,
+        height: 0,
+        top: top - editorRect.top,
+        left: left - editorRect.left,
+        right: left - editorRect.left,
+        bottom: top - editorRect.top
+      };
+    }
+    
+    // 默认行为：跟随选择
+    return null;
   }
-  return editor.value?.view.dom.getBoundingClientRect();
-};
+}));
 
 const shouldShowBubbleMenu = ({ state, from, to }) => {
   if (!bubbleMenuRef.value) return false;
   const { isGenerating, isCompleted } = bubbleMenuRef.value;
   
-  if (from !== to && !initialSelectionPosition.value) {
-    const { ranges } = state.selection;
-    const to = state.doc.resolve(ranges[0].$to.pos);
-    initialSelectionPosition.value = editor.value.view.coordsAtPos(to.pos);
-    isAIGenerating.value = false;
-  }
-  
-  if (isGenerating && !isAIGenerating.value) {
-    isAIGenerating.value = true;
-  }
-  
-  if (!isGenerating && !isCompleted && !isAIGenerating.value) {
-    initialSelectionPosition.value = null;
-  }
-  
-  return isGenerating || isCompleted || isAIGenerating.value || (from !== to);
+  return isGenerating || isCompleted || (from !== to);
 };
 
 defineExpose({
@@ -229,6 +230,10 @@ defineExpose({
   redo,
   addImage: showImageInput,
   addImageFromFile,
+});
+
+onMounted(() => {
+  editorRef.value = document.querySelector('.editor-core');
 });
 </script>
 

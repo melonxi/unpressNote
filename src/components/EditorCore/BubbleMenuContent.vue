@@ -75,7 +75,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot, Refresh, Close, Check } from '@icon-park/vue-next'
 import { ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store'
@@ -94,7 +94,18 @@ const isCompleted = ref(false)
 let fixedPosition = null
 const generatedContent = ref('')
 const selectedFrom = ref(null)
-const selectedTo = ref(null)
+const selectedTo = computed(() => {
+  if (props.editor && props.editor.state) {
+    return props.editor.state.selection.to
+  }
+  return null
+})
+
+const localSelectedTo = ref(null)
+
+watch(selectedTo, (newValue) => {
+  localSelectedTo.value = newValue
+})
 
 const addLink = () => {
   const url = window.prompt('URL')
@@ -109,7 +120,7 @@ const handleAICommand = async (command) => {
   const { from, to } = props.editor.state.selection
   console.log('selected from:', from, 'selected to:', to)
   selectedFrom.value = from
-  selectedTo.value = to
+  localSelectedTo.value = to
   const selectedText = props.editor.state.doc.textBetween(from, to)
   
   if (!selectedText) {
@@ -218,10 +229,11 @@ const retryGeneration = async () => {
 
 const lastCommand = ref('')
 
-// Expose these states to the parent component
+// 暴露这些状态给父组件
 defineExpose({
   isGenerating,
-  isCompleted
+  isCompleted,
+  selectedTo
 })
 </script>
 
