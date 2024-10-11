@@ -102,7 +102,7 @@ export default {
 .slash-commands-scrollbar {
   background-color: #f5f7fa;
   border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
 }
 
 .slash-commands-list {
@@ -116,15 +116,13 @@ export default {
   display: flex;
   align-items: center;
   padding: 8px 12px;
-  margin: 0;
+  margin: 2px 4px;
   cursor: pointer;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, border-radius 0.2s ease;
+  border-radius: 6px;
 }
 
-.slash-commands-list li:hover {
-  background-color: #e6e8eb;
-}
-
+.slash-commands-list li:hover,
 .slash-commands-list li.selected {
   background-color: #e6e8eb;
 }

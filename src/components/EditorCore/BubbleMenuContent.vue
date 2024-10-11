@@ -141,7 +141,7 @@ defineExpose({
   align-items: center;
   background-color: #f5f7fa;
   border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
   padding: 4px;
 }
 
@@ -174,17 +174,20 @@ defineExpose({
   margin-left: 4px;
 }
 
-:deep(.ai-dropdown-menu) {
+.ai-dropdown-menu {
   background-color: #f5f7fa;
   border: none;
   border-radius: 8px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
-  padding: 4px 0;
+  padding: 4px;
 
   .el-dropdown-menu__item {
-    padding: 8px 16px;
+    padding: 8px 12px;
+    margin: 2px 4px;
     color: #606266;
     transition: all 0.3s;
+    border-radius: 6px;
+    box-shadow: none; 
+    border: none;
 
     &:hover {
       background-color: #e6e8eb;

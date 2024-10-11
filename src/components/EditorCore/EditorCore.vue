@@ -189,7 +189,6 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-
 defineExpose({
   getHTML,
   getText,
@@ -201,13 +200,6 @@ defineExpose({
 
 onMounted(() => {
   editorRef.value = document.querySelector('.editor-core');
-});
-
-onUnmounted(() => {
-  // 清理 MutationObserver
-  if (observer) {
-    observer.disconnect();
-  }
 });
 </script>
 

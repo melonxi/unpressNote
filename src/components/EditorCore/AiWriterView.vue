@@ -253,7 +253,7 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 .ai-writer-container {
   background-color: #f5f7fa;
   border-radius: 8px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
   padding: 12px;
 }
 
@@ -289,7 +289,7 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 }
 
 .generated-text {
-  max-height: 200px;
+  max-height: calc(100vh - 440px); /* 调整这个值以适应您的布局 */
   overflow-y: auto;
   border: 1px solid #e0e0e0;
   border-radius: 4px;

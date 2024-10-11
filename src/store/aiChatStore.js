@@ -33,9 +33,9 @@ export const useAIStore = defineStore('ai', () => {
         const storedChats = await db.chats.toArray()
         chats.value = storedChats
         isInitialized.value = true
-        if (storedChats.length > 0) {
-          setCurrentChat(storedChats[0].id)
-        }
+        // 移除自动设置第一个聊天为当前聊天的逻辑
+        currentChat.value = null
+        currentChatId.value = null
       } catch (error) {
         console.error('Failed to initialize chats:', error)
         ElMessage.error('Failed to load chat history')
@@ -58,6 +58,7 @@ export const useAIStore = defineStore('ai', () => {
     chats.value.unshift(newChat)  // 添加到数组开头
     await saveChat(newChat)
     setCurrentChat(newChat.id)
+    return newChat  // 返回新创建的聊天
   }
 
   function setCurrentChat(chatId) {

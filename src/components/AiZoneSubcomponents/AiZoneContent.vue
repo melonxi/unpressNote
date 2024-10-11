@@ -26,7 +26,7 @@
       </div>
     </div>
     <div v-else class="no-chat-selected">
-      <p>No chat selected or create a new one.</p>
+      <p>No chat selected. Create a new one to start.</p>
     </div>
     <div class="input-area">
       <div class="input-container">
@@ -135,8 +135,9 @@ const handleSendOrCreate = async () => {
 }
 
 const createNewChat = async () => {
-  await aiStore.createNewChat()
+  const newChat = await aiStore.createNewChat()
   ElMessage.success('新的聊天已创建')
+  return newChat
 }
 
 const sendMessage = async (content = userInput.value) => {
@@ -206,7 +207,7 @@ onBeforeUnmount(() => {
 }
 
 .message {
-  max-width: 70%;
+  max-width: 100%; /* 将最大宽度改为100% */
   margin-bottom: 15px;
   padding: 10px 15px;
   border-radius: 18px;
@@ -214,14 +215,14 @@ onBeforeUnmount(() => {
 }
 
 .message.user {
-  align-self: flex-end;
+  align-self: stretch; /* 改为stretch以占据整个宽度 */
   background-color: var(--secondary-color);
   color: var(--text-inverted);
   border-bottom-right-radius: 4px;
 }
 
 .message.assistant {
-  align-self: flex-start;
+  align-self: stretch; /* 改为stretch以占据整个宽度 */
   background-color: var(--secondary-dark);
   color: var(--text-primary);
   border-bottom-left-radius: 4px;

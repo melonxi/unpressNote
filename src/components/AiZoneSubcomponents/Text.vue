@@ -77,19 +77,44 @@ function escapeBrackets(text: string) {
 }
 
 .markdown-body pre {
-  background-color: #282c34;
+  background-color: #1e1e1e; /* VS Code 深色主题背景色 */
+  border-radius: 6px;
+  margin-bottom: 16px;
 }
 
 .markdown-body code {
-  background-color: rgba(175, 184, 193, 0.2);
-  color: #476582;
+  background-color: #2c2c2c; /* 稍微亮一点的背景色用于内联代码 */
+  color: #d4d4d4; /* VS Code 默认文本颜色 */
   padding: 0.2em 0.4em;
-  border-radius: 6px;
+  border-radius: 3px;
+  font-family: 'Consolas', 'Courier New', monospace; /* VS Code 默认字体 */
 }
 
 .markdown-body pre code {
   background-color: transparent;
-  color: inherit;
+  color: #d4d4d4; /* 保持与 VS Code 一致的文本颜色 */
   padding: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* 添加一些语法高亮样式 */
+.hljs-keyword { color: #569cd6; }
+.hljs-string { color: #ce9178; }
+.hljs-comment { color: #6a9955; }
+.hljs-function { color: #dcdcaa; }
+.hljs-number { color: #b5cea8; }
+.hljs-class { color: #4ec9b0; }
+
+/* 调整代码块头部样式 */
+.code-block-header {
+  background-color: #252526; /* 稍微亮一点的背景色 */
+  border-bottom: 1px solid #3c3c3c;
+  border-top-left-radius: 6px;
+  border-top-right-radius: 6px;
+}
+
+.code-block-wrapper {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 </style>
