@@ -9,8 +9,7 @@
     <bubble-menu 
       :editor="editor" 
       v-if="editor" 
-      :shouldShow="shouldShowBubbleMenu"
-      :tippyOptions="tippyOptions"
+      :tippyOptions="{duration: 100, placement: 'top-start'}"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
@@ -28,7 +27,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, computed, onMounted } from 'vue';
+import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue';
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
@@ -190,47 +189,6 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-//根据selectedTo的位置来调整bubbleMenu的位置
-const tippyOptions = computed(() => {
-  if (!bubbleMenuRef.value) {
-    console.log("bubbleMenuRef没有挂在时，返回默认配置")
-    return { duration: 100, placement: 'top-start' };
-  }
-
-  
-  const {selectedTo, isAi } = bubbleMenuRef.value;
-  console.log('!!selectedTo!!:', selectedTo, 'isAi:', isAi);
-  if (isAi) {
-    
-    return {
-      getReferenceClientRect: () => {
-        const editorRect = editorRef.value.getBoundingClientRect();
-        const { top, left } = editor.value.view.coordsAtPos(selectedTo);
-        console.log('selectedTo:', selectedTo, 'top:', top, 'left:', left);
-        
-        return {
-          width: 0,
-          height: 0,
-          top: top,
-          left: left,
-          right: left,
-          bottom: top
-        };
-      }
-    };
-  }
-
-  // 非 isAi 情况下，返回默认配置
-  console.log("非 isAi 情况下，返回默认配置")
-  return { duration: 100, placement: 'top-start' };
-});
-
-const shouldShowBubbleMenu = ({ state, from, to }) => {
-  if (!bubbleMenuRef.value) return false;
-  const { isGenerating, isCompleted } = bubbleMenuRef.value;
-  
-  return isGenerating || isCompleted || (from !== to);
-};
 
 defineExpose({
   getHTML,
@@ -243,6 +201,13 @@ defineExpose({
 
 onMounted(() => {
   editorRef.value = document.querySelector('.editor-core');
+});
+
+onUnmounted(() => {
+  // 清理 MutationObserver
+  if (observer) {
+    observer.disconnect();
+  }
 });
 </script>
 
