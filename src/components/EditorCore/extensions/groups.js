@@ -18,7 +18,7 @@ export const GROUPS = [
       // 添加更多命令...
       {
         name: 'aiWriter',
-        title: 'AI 写作助手',
+        title: 'AI 助手',
         command: ({ editor, range }) => {
           editor
             .chain()

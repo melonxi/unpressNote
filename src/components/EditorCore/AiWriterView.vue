@@ -1,74 +1,65 @@
 <template>
-  <!-- AI写作助手的主要包装器 -->
   <node-view-wrapper class="ai-writer-wrapper">
-    <el-card class="ai-writer-card" shadow="hover">
-      <!-- 卡片头部 -->
-      <template #header>
-        <div class="card-header">
-          <span>AI 写作助手</span>
-          <!-- 关闭按钮，点击时调用remove方法，在生成过程中禁用 -->
-          <el-button link @click="remove" :disabled="isGenerating">
-            <el-icon><Close /></el-icon>
-          </el-button>
-        </div>
-      </template>
-      <!-- 表单部分，提交时调用generateText方法 -->
-      <el-form @submit.prevent="generateText">
-        <el-form-item>
-          <!-- 文本输入区域，用于输入提示 -->
-          <el-input
-            v-model="prompt"
-            type="textarea"
-            :rows="3"
-            placeholder="输入你的写作提示..."
-            :disabled="isGenerating"
-            @keydown.enter.exact.prevent="handleEnter"
-            @keydown.enter.shift.exact="handleShiftEnter"
-          />
-        </el-form-item>
-        <el-form-item>
-          <!-- 生成文本按钮 -->
-          <el-button 
-            type="primary" 
-            @click="generateText" 
-            :loading="isGenerating"
-            :disabled="!prompt.trim() || isGenerating"
-          >
-            {{ buttonText }}
-          </el-button>
-          <!-- 停止生成按钮，仅在生成过程中显示 -->
-          <el-button 
-            v-if="isGenerating || isInterrupted"
-            type="warning" 
-            @click="handleStopGeneration"
-            :disabled="!isGenerating"
-          >
-            {{ isGenerating ? '停止生成' : '已停止' }}
-          </el-button>
-          <!-- 插入文本按钮 -->
-          <el-button 
-            type="success" 
-            @click="insertText" 
-            :disabled="isGenerating || !generatedText"
-          >
-            插入文本
-          </el-button>
-        </el-form-item>
-      </el-form>
+    <div class="ai-writer-container">
+      <!-- 图标和关闭按钮 -->
+      <div class="ai-writer-header">
+        <robot theme="outline" class="robot-icon" />
+        <el-button class="close-button" circle @click="remove" :disabled="isGenerating">
+          <close theme="outline" />
+        </el-button>
+      </div>
+
+      <!-- 输入区域 -->
+      <el-input
+        v-model="prompt"
+        type="textarea"
+        :rows="2"
+        placeholder="输入你的写作提示..."
+        :disabled="isGenerating"
+        @keydown.enter.exact.prevent="handleEnter"
+        @keydown.enter.shift.exact="handleShiftEnter"
+      />
+
+      <!-- 按钮组 -->
+      <div class="button-group">
+        <el-button 
+          type="primary" 
+          @click="generateText" 
+          :loading="isGenerating"
+          :disabled="!prompt.trim() || isGenerating"
+        >
+          {{ buttonText }}
+        </el-button>
+        <el-button 
+          v-if="isGenerating || isInterrupted"
+          type="warning" 
+          @click="handleStopGeneration"
+          :disabled="!isGenerating"
+        >
+          {{ isGenerating ? '停止' : '已停止' }}
+        </el-button>
+        <el-button 
+          type="success" 
+          @click="insertText" 
+          :disabled="isGenerating || !generatedText"
+        >
+          插入
+        </el-button>
+      </div>
+
       <!-- 生成的文本显示区域 -->
       <div v-if="generatedText" class="generated-text" ref="textContainer">
-        <h4>生成的文本：</h4>
         <Text :text="generatedText" />
       </div>
-    </el-card>
+    </div>
   </node-view-wrapper>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { ElCard, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
-import { Close } from '@element-plus/icons-vue'
+import { ElButton, ElInput } from 'element-plus'
+import { Robot, Close } from '@icon-park/vue-next'
 import { useAIStore } from '@/store/aiChatStore'
 import Text from '@/components/AiZoneSubcomponents/Text.vue'
 import { ElMessage } from 'element-plus'
@@ -256,36 +247,69 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 
 <style scoped>
 .ai-writer-wrapper {
-  margin: 1em 0;
+  margin: 0.5em 0;
 }
 
-.ai-writer-card {
-  width: 100%;
+.ai-writer-container {
+  background-color: #f5f7fa;
   border-radius: 8px;
-  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  padding: 12px;
 }
 
-.card-header {
+.ai-writer-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #f0f2f5;
-  padding: 12px 20px;
+  margin-bottom: 12px;
 }
 
-.el-form {
-  padding: 20px;
+.robot-icon {
+  font-size: 24px;
+  color: #409EFF;
+}
+
+.close-button {
+  padding: 6px;
+}
+
+.el-input {
+  margin-bottom: 12px;
+}
+
+.button-group {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.button-group .el-button {
+  flex: 1;
+  padding: 8px 12px;
 }
 
 .generated-text {
-  margin-top: 1em;
-  border-top: 1px solid #eee;
-  padding: 1em;
-  max-height: 300px;
+  max-height: 200px;
   overflow-y: auto;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 12px;
+  background-color: #ffffff;
+  font-size: 14px;
 }
 
-.el-button {
-  margin-right: 10px;
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .ai-writer-container {
+    padding: 8px;
+  }
+
+  .button-group {
+    flex-wrap: wrap;
+  }
+
+  .button-group .el-button {
+    flex-basis: calc(50% - 4px);
+  }
 }
 </style>

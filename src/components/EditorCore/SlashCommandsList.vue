@@ -1,16 +1,13 @@
 <template>
-  <el-scrollbar height="200px" class="notion-style-scrollbar">
-    <ul
-      class="notion-style-list"
-      :style="{ '--selected-index': selectedIndex }"
-    >
+  <el-scrollbar height="200px" class="slash-commands-scrollbar">
+    <ul class="slash-commands-list">
       <li
         v-for="(item, index) in items"
         :key="index"
         :class="{ 'selected': index === selectedIndex }"
         @click="selectItem(String(index))"
       >
-        <el-icon><component :is="item.icon" /></el-icon>
+        <component :is="getIcon(item.name)" theme="outline" class="item-icon" />
         <span class="item-title">{{ item.title }}</span>
         <span class="item-shortcut" v-if="item.shortcut">{{ item.shortcut }}</span>
       </li>
@@ -21,6 +18,10 @@
 <script>
 import { ref, watch } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
+import { 
+  H1, H2, H3, OrderedList, UnorderedList, Code, Quote, 
+  Table, Pic, SplitCells, Robot
+} from '@icon-park/vue-next'
 
 export default {
   components: {
@@ -28,6 +29,7 @@ export default {
     ElMenu,
     ElMenuItem,
     ElIcon,
+    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, SplitCells, Robot
   },
   props: {
     items: {
@@ -69,60 +71,85 @@ export default {
       return false
     }
 
+    const getIcon = (name) => {
+      switch (name) {
+        case 'heading1': return H1
+        case 'heading2': return H2
+        case 'heading3': return H3
+        case 'bulletList': return UnorderedList
+        case 'orderedList': return OrderedList
+        case 'codeBlock': return Code
+        case 'blockquote': return Quote
+        case 'table': return Table
+        case 'image': return Pic
+        case 'horizontalRule': return SplitCells // 替换 Divider
+        case 'aiWriter': return Robot
+        default: return null
+      }
+    }
+
     return {
       selectedIndex,
       selectItem,
       onKeyDown,
+      getIcon,
     }
   },
 }
 </script>
 
 <style scoped>
-.notion-style-scrollbar {
-  --el-scrollbar-opacity: 0.3;
+.slash-commands-scrollbar {
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
-.notion-style-list {
+.slash-commands-list {
   list-style-type: none;
   padding: 4px 0;
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "Apple Color Emoji", Arial, sans-serif, "Segoe UI Emoji", "Segoe UI Symbol";
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
 }
 
-.notion-style-list li {
+.slash-commands-list li {
   display: flex;
   align-items: center;
-  padding: 6px 8px;
-  margin: 0 4px;
-  border-radius: 3px;
+  padding: 8px 12px;
+  margin: 0;
   cursor: pointer;
   transition: background-color 0.2s ease;
 }
 
-.notion-style-list li:hover {
-  background-color: rgba(55, 53, 47, 0.08);
+.slash-commands-list li:hover {
+  background-color: #e6e8eb;
 }
 
-.notion-style-list li.selected {
-  background-color: rgba(55, 53, 47, 0.16);
+.slash-commands-list li.selected {
+  background-color: #e6e8eb;
 }
 
-.notion-style-list .el-icon {
+.slash-commands-list .el-icon {
   margin-right: 8px;
   font-size: 18px;
-  color: #37352f;
+  color: #409EFF;
 }
 
 .item-title {
   flex-grow: 1;
   font-size: 14px;
-  color: #37352f;
+  color: #333;
 }
 
 .item-shortcut {
   font-size: 12px;
-  color: rgba(55, 53, 47, 0.65);
+  color: #909399;
   margin-left: 8px;
+}
+
+.item-icon {
+  margin-right: 8px;
+  font-size: 18px;
+  color: #409EFF;
 }
 </style>
