@@ -26,7 +26,7 @@
       </div>
     </div>
     <div v-else class="no-chat-selected">
-      <p>No chat selected. Create a new one to start.</p>
+      <p>Create a new chat to start.</p>
     </div>
     <div class="input-area">
       <div class="input-container">

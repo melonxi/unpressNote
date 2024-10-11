@@ -10,6 +10,7 @@
       :editor="editor" 
       v-if="editor" 
       :tippyOptions="{duration: 100, placement: 'top-start'}"
+      :shouldShow="shouldShowBubbleMenu"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
@@ -90,11 +91,12 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
+const isEditorReady = ref(false);
 
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
-  autofocus: props.autofocus,
+  autofocus: false, // 将 autofocus 设置为 false，我们将手动控制焦点
   extensions: [
     StarterKit.configure({
       // StarterKit configuration, if needed
@@ -134,9 +136,20 @@ const editor = useEditor({
     handlePaste: (view, event, slice) => {
       return false;
     },
+    handleDOMEvents: {
+      focus: (view, event) => {
+        // 可以在这里添加自定义的焦点处理逻辑
+        console.log('Editor focused');
+      },
+    },
   },
   onUpdate: ({ editor }) => {
     emit('update:content', editor.getJSON());
+  },
+  onCreate: ({ editor }) => {
+    isEditorReady.value = true;
+    // 如果需要，可以在这里设置初始焦点
+    setEditorFocus('end');
   },
 });
 
@@ -155,6 +168,9 @@ watch(editor, (newEditor) => {
 watch(() => props.content, (newContent) => {
   if (editor.value && JSON.stringify(newContent) !== JSON.stringify(editor.value.getJSON())) {
     editor.value.commands.setContent(newContent);
+    if (isEditorReady.value) {
+      setEditorFocus('end');
+    }
   }
 });
 
@@ -189,6 +205,43 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
+// 添加新的方法来管理光标位置
+const setEditorFocus = (position = 'end') => {
+  if (editor.value && isEditorReady.value) {
+    nextTick(() => {
+      if (position === 'start') {
+        editor.value.commands.focus('start');
+      } else if (position === 'end') {
+        editor.value.commands.focus('end');
+      } else {
+        editor.value.commands.focus();
+      }
+    });
+  }
+};
+
+// Add this new function
+const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
+  // Check if the selection is empty (cursor only)
+  if (from === to) {
+    return false;
+  }
+
+  // Check if the selection contains an AiWriter node
+  const { doc, selection } = state;
+  let hasAiWriter = false;
+
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (node.type.name === 'aiWriter') {
+      hasAiWriter = true;
+      return false; // Stop iteration
+    }
+  });
+
+  // Don't show bubble menu if there's an AiWriter node in the selection
+  return !hasAiWriter;
+};
+
 defineExpose({
   getHTML,
   getText,
@@ -196,6 +249,7 @@ defineExpose({
   redo,
   addImage: showImageInput,
   addImageFromFile,
+  setEditorFocus,
 });
 
 onMounted(() => {

@@ -23,7 +23,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted } from 'vue'
+import { ref, watch, computed, onMounted, nextTick } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
@@ -94,6 +94,9 @@ const validateContent = (content) => {
 // Watch for changes in the current note
 watch(currentNote, (newNote) => {
   loadNote(newNote)
+  if (newNote) {
+    setEditorFocus()
+  }
 }, { immediate: true })
 
 // Watch for changes in the route params
@@ -127,6 +130,17 @@ const determineAutofocus = computed(() => {
   }
   return 'end'; // 如果是已有内容的笔记，聚焦到末尾
 });
+
+const setEditorFocus = () => {
+  nextTick(() => {
+    if (editorCore.value) {
+      editorCore.value.setEditorFocus()
+    }
+  })
+}
+
+// Expose the setEditorFocus method
+defineExpose({ setEditorFocus })
 
 </script>
 
