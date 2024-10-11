@@ -3,7 +3,7 @@
     <div class="ai-writer-container">
       <!-- 图标和关闭按钮 -->
       <div class="ai-writer-header">
-        <robot theme="outline" class="robot-icon" />
+        <robot theme="outline" class="robot-icon" :class="{ 'bounce': isGenerating }" />
         <el-button class="close-button" circle @click="remove" :disabled="isGenerating">
           <close theme="outline" />
         </el-button>
@@ -43,7 +43,7 @@
           @click="insertText" 
           :disabled="isGenerating || !generatedText"
         >
-          插入
+          插入到原文
         </el-button>
       </div>
 
@@ -65,7 +65,12 @@ import Text from '@/components/AiZoneSubcomponents/Text.vue'
 import { ElMessage } from 'element-plus'
 
 // 定义组件的props
-const props = defineProps(['editor', 'node'])
+const props = defineProps({
+  editor: Object,
+  node: Object,
+  updateAttributes: Function,
+  getPos: Function,
+})
 
 // 使用AI store
 const aiStore = useAIStore()
@@ -76,8 +81,8 @@ const isInterrupted = ref(false)
 const isGenerationComplete = ref(false)
 
 // 其他 ref 对象
-const prompt = ref('') // 用户输入的提示
-const generatedText = ref('') // 生成的文本
+const prompt = ref(props.node.attrs.prompt || '') // 用户输入的提示
+const generatedText = ref(props.node.attrs.generatedText || '') // 生成的文本
 const textContainer = ref(null) // 生成文本的容器引用
 
 // 计算属性：根据当前状态决定按钮文本
@@ -93,11 +98,11 @@ const buttonText = computed(() => {
 
 // 组件挂载时的操作
 onMounted(() => {
-  // 如果节点属性中有prompt，则设置prompt并生成文本
-  // 启动文档后里面的内容会被保留并自动生成
   if (props.node.attrs.prompt) {
     prompt.value = props.node.attrs.prompt
-    generateText()
+    if (!props.node.attrs.generatedText) {
+      generateText()
+    }
   }
 })
 
@@ -145,29 +150,32 @@ const generateText = async (event) => {
   isGenerating.value = true
   isGenerationComplete.value = false
   
-  // 只有在非中断状态下才清空文本
+  // Only clear the text if not in interrupted state
   if (!isInterrupted.value) {
     generatedText.value = ''
   } else {
-    // 如果是继续生成，重置中断状态
+    // Reset interrupted state if continuing generation
     isInterrupted.value = false
   }
   
   logState('Generation started');
   
   try {
-    // 调用AI store的方法生成文本
     const result = await aiStore.singleTurnConversation(
       prompt.value,
       async (chunk) => {
-        // 处理每个生成的文本块
         generatedText.value += chunk
+        // Update the node attributes
+        props.updateAttributes({ 
+          prompt: prompt.value,
+          generatedText: generatedText.value 
+        })
         await nextTick()
         if (textContainer.value) {
           textContainer.value.scrollTop = textContainer.value.scrollHeight
         }
       },
-      isInterrupted.value ? generatedText.value : '' // 如果是继续生成，传入之前的内容
+      isInterrupted.value ? generatedText.value : ''
     )
     
     isGenerationComplete.value = result.isComplete
@@ -243,6 +251,11 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
     `isGenerationComplete: ${oldComplete} -> ${newComplete}`
   );
 });
+
+// Add a watch for prompt changes
+watch(prompt, (newPrompt) => {
+  props.updateAttributes({ prompt: newPrompt })
+})
 </script>
 
 <style scoped>
@@ -267,6 +280,7 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 .robot-icon {
   font-size: 24px;
   color: #409EFF;
+  transition: transform 0.3s ease;
 }
 
 .close-button {
@@ -280,7 +294,8 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 .button-group {
   display: flex;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-top: 8px;
+  margin-bottom: 8px;
 }
 
 .button-group .el-button {
@@ -310,6 +325,19 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 
   .button-group .el-button {
     flex-basis: calc(50% - 4px);
+  }
+}
+
+.robot-icon.bounce {
+  animation: bounce 0.5s infinite alternate;
+}
+
+@keyframes bounce {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-5px);
   }
 }
 </style>

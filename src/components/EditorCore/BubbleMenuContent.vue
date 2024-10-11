@@ -71,15 +71,6 @@ const aiCommands = [
 
 const aiStore = useAIStore()
 
-const isGenerating = ref(false)
-const isCompleted = ref(false)
-const isAi = ref(false)
-const selectedFrom = ref(null)
-const selectedTo = ref(null)
-const generatedContent = ref('')
-const lastCommand = ref('')
-const retryCount = ref(0)
-
 const handleAICommand = (command) => {
   const { from, to } = props.editor.state.selection
   const selectedText = props.editor.state.doc.textBetween(from, to)
@@ -115,24 +106,17 @@ const handleAICommand = (command) => {
       break
   }
 
-  // Insert AiWriter node and highlight the selected text
-  console.log("From",from,"To",to)
+  // 修改插入 AiWriter 节点的方式
   props.editor.chain()
-  .focus()
-  .setMark('highlight', { color: 'blue' })
-  .setTextSelection(to)
-  .insertContent({
-    type: 'aiWriter',
-    attrs: { prompt, command, selectedText }
-  })
-  .run()
+    .focus()
+    .setMark('highlight', { color: 'blue' })
+    .setTextSelection(to)
+    .insertContent({
+      type: 'aiWriter',
+      attrs: { prompt, command, selectedText, generatedText: '' }
+    })
+    .run()
 }
-
-defineExpose({
-  isGenerating,
-  isCompleted,
-  isAi
-})
 </script>
 
 <style lang="scss" scoped>

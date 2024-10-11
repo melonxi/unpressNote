@@ -20,6 +20,9 @@ export const AiWriter = Node.create({
       selectedText: {
         default: '',
       },
+      generatedText: {
+        default: '',
+      },
     }
   },
 
@@ -45,6 +48,12 @@ export const AiWriter = Node.create({
         return commands.insertContent({
           type: this.name,
           attrs,
+        })
+      },
+      updateAiWriterContent: (pos, attrs) => ({ tr }) => {
+        return tr.setNodeMarkup(pos, undefined, {
+          ...tr.doc.nodeAt(pos).attrs,
+          ...attrs,
         })
       },
       deleteAiWriter: () => ({ state, dispatch }) => {
