@@ -17,6 +17,7 @@ export const useAIStore = defineStore('ai', () => {
 
   const isInitialized = ref(false)
   const isGenerating = ref(false)
+  const isInterrupted = ref(false)  // 添加这行
   const abortController = ref(null)
 
   const selectedChats = ref([])
@@ -329,6 +330,7 @@ export const useAIStore = defineStore('ai', () => {
       console.log('触发中断生成')
       abortController.value.abort()
       isGenerating.value = false
+      isInterrupted.value = true
       console.log('生成状态已重置')
     } else {
       console.log('没有正在进行的生成可以中断')
@@ -426,6 +428,7 @@ export const useAIStore = defineStore('ai', () => {
     try {
       console.log('开始单轮对话')
       isGenerating.value = true
+      isInterrupted.value = false  // 重置中断状态
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: continueFromContent }
 
@@ -447,7 +450,7 @@ export const useAIStore = defineStore('ai', () => {
       return {
         response: assistantMessage.content,
         usage: usageInfo,
-        isComplete: true
+        isComplete: !isInterrupted.value
       }
     } catch (error) {
       console.error('Error in singleTurnConversation:', error)
@@ -481,6 +484,7 @@ export const useAIStore = defineStore('ai', () => {
     summarizeAndUpdateChat,
     summarizeAllChats,
     isGenerating,
+    isInterrupted,  // 确保这里也返回 isInterrupted
     stopGeneration,
     generateChatSummary,
     selectedChats,
