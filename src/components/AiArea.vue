@@ -3,13 +3,13 @@
       <el-container class="ai-area-container">
         <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
         <div v-if="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
-        <AIBar :style="{ width: `${aiBarWidth}px` }" class="ai-bar" />
+        <AIBar :style="{ width: `${computedAiBarWidth}px`, flexGrow: 1 }" class="ai-bar" />
       </el-container>
     </el-aside>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { computed } from 'vue'
 import AiHistory from './AiHistory.vue'
 import AIBar from './AIBar.vue'
 
@@ -32,7 +32,7 @@ const props = defineProps({
   }
 })
 
-const emit = defineEmits(['aiHistoryWidthChange'])
+const emit = defineEmits(['updateAiHistoryRatio'])
 
 const startResizing = (event) => {
   event.preventDefault()
@@ -42,7 +42,8 @@ const startResizing = (event) => {
   const resize = (mouseMoveEvent) => {
     const deltaX = mouseMoveEvent.clientX - startX
     const newHistoryWidth = Math.max(50, Math.min(props.aiAreaWidth - 50, startHistoryWidth + deltaX))
-    emit('aiHistoryWidthChange', newHistoryWidth)
+    const newRatio = newHistoryWidth / props.aiAreaWidth
+    emit('updateAiHistoryRatio', newRatio)
   }
 
   const stopResizing = () => {
@@ -55,6 +56,11 @@ const startResizing = (event) => {
   window.addEventListener('mouseup', stopResizing)
   document.body.style.cursor = 'col-resize'
 }
+
+// 修改 aiBarWidth 的计算方式
+const computedAiBarWidth = computed(() => {
+  return props.showAiHistory ? props.aiAreaWidth - props.aiHistoryWidth : props.aiAreaWidth
+})
 </script>
 
 <style scoped>
@@ -69,6 +75,7 @@ const startResizing = (event) => {
   border-top-left-radius: 8px;
   border-bottom-left-radius: 8px;
   box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);  /* 添加左侧细微阴影 */
+  will-change: width;
 }
 
 .ai-area-container {
@@ -92,5 +99,11 @@ const startResizing = (event) => {
 
 .ai-bar {
   transition: width 0.2s ease-out;
+  will-change: width;
+}
+
+.ai-history {
+  transition: width 0.2s ease-out;
+  will-change: width;
 }
 </style>

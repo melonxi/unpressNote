@@ -29,10 +29,12 @@ const noteFooterHeight = inject('noteFooterHeight')
   height: 100%;
   overflow: hidden;
   z-index: 2;
-  
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease-out;
+  will-change: width;
+  flex-grow: 1;
+  width: 100%;
 }
 
 .ai-bar-container {

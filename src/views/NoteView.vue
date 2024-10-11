@@ -15,13 +15,13 @@
       :aiHistoryWidth="aiHistoryWidth"
       :aiBarWidth="aiBarWidth"
       :showAiHistory="showAiHistory"
-      @aiHistoryWidthChange="handleAiHistoryWidthChange"
+      @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
     />
   </el-container>
 </template>
 
 <script setup>
-import { ref, provide, watch } from 'vue'
+import { ref, provide, watch, computed } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
@@ -30,23 +30,21 @@ import AiArea from '../components/AiArea.vue'
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const sidebarWidth = ref(250)
-const aiAreaWidth = ref(250)
-const aiHistoryWidth = ref(200)
-const aiBarWidth = ref(250)
+const aiAreaWidth = ref(350)
+const aiHistoryWidthRatio = ref(0.3) // AiHistory 宽度占 AiArea 的比例
 const showSidebar = ref(true)
 const showAiArea = ref(true)
 const showAiHistory = ref(false)
 
 // 提供变量给子组件
+provide('noteHeaderHeight', noteHeaderHeight)
+provide('noteFooterHeight', noteFooterHeight)
 provide('sidebarWidth', sidebarWidth)
 provide('aiAreaWidth', aiAreaWidth)
 provide('showSidebar', showSidebar)
 provide('showAiArea', showAiArea)
 provide('showAiHistory', showAiHistory)
-provide('aiHistoryWidth', aiHistoryWidth)
-provide('aiBarWidth', aiBarWidth)
-provide('noteHeaderHeight', noteHeaderHeight)
-provide('noteFooterHeight', noteFooterHeight)
+provide('aiHistoryWidthRatio', aiHistoryWidthRatio)
 
 // 切换函数
 const toggleSidebar = () => {
@@ -55,6 +53,9 @@ const toggleSidebar = () => {
 
 const toggleAiArea = () => {
   showAiArea.value = !showAiArea.value
+  if (!showAiArea.value) {
+    showAiHistory.value = false
+  }
 }
 
 const toggleAiHistory = () => {
@@ -103,31 +104,13 @@ window.addEventListener('resize', () => {
   aiAreaWidth.value = Math.min(aiAreaWidth.value, maxAiAreaWidth)
 })
 
-const handleAiHistoryWidthChange = (newWidth) => {
-  aiHistoryWidth.value = newWidth
-  aiBarWidth.value = aiAreaWidth.value - newWidth
-}
-
-// Modify the existing watch for aiAreaWidth
-watch(() => aiAreaWidth.value, (newWidth) => {
-  if (showAiHistory.value) {
-    const ratio = aiHistoryWidth.value / (aiHistoryWidth.value + aiBarWidth.value)
-    aiHistoryWidth.value = Math.round(newWidth * ratio)
-    aiBarWidth.value = newWidth - aiHistoryWidth.value
-  } else {
-    aiBarWidth.value = newWidth
-  }
+// 新的计算属性
+const aiHistoryWidth = computed(() => {
+  return showAiHistory.value ? Math.round(aiAreaWidth.value * aiHistoryWidthRatio.value) : 0
 })
 
-// New watch for showAiHistory
-watch(() => showAiHistory.value, (newValue) => {
-  if (!newValue) {
-    aiHistoryWidth.value = 0
-    aiBarWidth.value = aiAreaWidth.value
-  } else if (aiHistoryWidth.value === 0) {
-    aiHistoryWidth.value = 250 // or other default value
-    aiBarWidth.value = aiAreaWidth.value - aiHistoryWidth.value
-  }
+const aiBarWidth = computed(() => {
+  return aiAreaWidth.value - aiHistoryWidth.value
 })
 
 </script>
@@ -153,8 +136,6 @@ watch(() => showAiHistory.value, (newValue) => {
   cursor: col-resize;
   background-color: transparent;
 }
-
-
 
 .resizer:hover {
   background-color: var(--gray-3);
