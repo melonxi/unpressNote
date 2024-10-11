@@ -89,23 +89,18 @@ const props = defineProps({
 })
 
 const aiStore = useAIStore()
+
 const isGenerating = ref(false)
 const isCompleted = ref(false)
+const isAi= ref(false)
+
 let fixedPosition = null
 const generatedContent = ref('')
 const selectedFrom = ref(null)
-const selectedTo = computed(() => {
-  if (props.editor && props.editor.state) {
-    return props.editor.state.selection.to
-  }
-  return null
-})
+//将selectedTo设置为计算属性，初始化为0
+const selectedTo = ref(null)
 
-const localSelectedTo = ref(null)
 
-watch(selectedTo, (newValue) => {
-  localSelectedTo.value = newValue
-})
 
 const addLink = () => {
   const url = window.prompt('URL')
@@ -117,10 +112,11 @@ const addLink = () => {
 }
 
 const handleAICommand = async (command) => {
+  isAi.value = true
   const { from, to } = props.editor.state.selection
   console.log('selected from:', from, 'selected to:', to)
   selectedFrom.value = from
-  localSelectedTo.value = to
+  selectedTo.value = to
   const selectedText = props.editor.state.doc.textBetween(from, to)
   
   if (!selectedText) {
@@ -201,6 +197,7 @@ const discardGeneration = () => {
 
   generatedContent.value = ''
   isCompleted.value = false
+  isAi.value = false
 }
 
 // 修改 acceptGeneration 函数
@@ -218,8 +215,10 @@ const acceptGeneration = () => {
     .insertContent(generatedContent.value)
     .run()
   
-  isCompleted.value = false
+  
   generatedContent.value = ''
+  isCompleted.value = false
+  isAi.value = false
 }
 
 const retryGeneration = async () => {
@@ -233,6 +232,7 @@ const lastCommand = ref('')
 defineExpose({
   isGenerating,
   isCompleted,
+  isAi,
   selectedTo
 })
 </script>

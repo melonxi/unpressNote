@@ -10,7 +10,7 @@
       :editor="editor" 
       v-if="editor" 
       :shouldShow="shouldShowBubbleMenu"
-      :tippyOptions="{ duration: 100, placement: 'top-start' }"
+      :tippyOptions="tippyOptions"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
@@ -190,31 +190,40 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-const tippyOptions = computed(() => ({
-  duration: 100,
-  placement: 'top-start',
-  getReferenceClientRect: () => {
-    if (!editorRef.value || !bubbleMenuRef.value) return null;
-    const { isGenerating, isCompleted, selectedTo } = bubbleMenuRef.value;
-    
-    if ((isGenerating || isCompleted) && selectedTo) {
-      const editorRect = editorRef.value.getBoundingClientRect();
-      const { top, left } = editor.value.view.coordsAtPos(selectedTo);
-      
-      return {
-        width: 0,
-        height: 0,
-        top: top - editorRect.top,
-        left: left - editorRect.left,
-        right: left - editorRect.left,
-        bottom: top - editorRect.top
-      };
-    }
-    
-    // 默认行为：跟随选择
-    return null;
+//根据selectedTo的位置来调整bubbleMenu的位置
+const tippyOptions = computed(() => {
+  if (!bubbleMenuRef.value) {
+    console.log("bubbleMenuRef没有挂在时，返回默认配置")
+    return { duration: 100, placement: 'top-start' };
   }
-}));
+
+  
+  const {selectedTo, isAi } = bubbleMenuRef.value;
+  console.log('!!selectedTo!!:', selectedTo, 'isAi:', isAi);
+  if (isAi) {
+    
+    return {
+      getReferenceClientRect: () => {
+        const editorRect = editorRef.value.getBoundingClientRect();
+        const { top, left } = editor.value.view.coordsAtPos(selectedTo);
+        console.log('selectedTo:', selectedTo, 'top:', top, 'left:', left);
+        
+        return {
+          width: 0,
+          height: 0,
+          top: top,
+          left: left,
+          right: left,
+          bottom: top
+        };
+      }
+    };
+  }
+
+  // 非 isAi 情况下，返回默认配置
+  console.log("非 isAi 情况下，返回默认配置")
+  return { duration: 100, placement: 'top-start' };
+});
 
 const shouldShowBubbleMenu = ({ state, from, to }) => {
   if (!bubbleMenuRef.value) return false;
