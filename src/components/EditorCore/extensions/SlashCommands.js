@@ -11,7 +11,7 @@ export const SlashCommands = Extension.create({
   addOptions() {
     return {
       suggestion: {
-        char: '/',
+        char: "/",
         command: ({ editor, range, props }) => {
           props.command({ editor, range })
         },

@@ -53,7 +53,7 @@
 </template>
 
 <script setup>
-import { ref, nextTick } from 'vue'
+import { ref, onMounted } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElCard, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
@@ -72,13 +72,21 @@ const isGenerationComplete = ref(false)
 const isInterrupted = ref(false)
 const textContainer = ref(null)
 
+onMounted(() => {
+  if (props.node.attrs.prompt) {
+    prompt.value = props.node.attrs.prompt
+    generateText()
+  }
+})
+
 const generateText = async () => {
   if (!prompt.value.trim()) return
   
   isGenerating.value = true
   isGenerationComplete.value = false
   isInterrupted.value = false
-  generatedText.value = generatedText.value || ''  // 保留之前的内容，以便继续生成
+  generatedText.value = ''
+  
   try {
     const result = await aiStore.singleTurnConversation(
       prompt.value,
@@ -88,8 +96,7 @@ const generateText = async () => {
         if (textContainer.value) {
           textContainer.value.scrollTop = textContainer.value.scrollHeight
         }
-      },
-      generatedText.value  // 传入之前的内容，以便继续生成
+      }
     )
     
     isGenerationComplete.value = result.isComplete

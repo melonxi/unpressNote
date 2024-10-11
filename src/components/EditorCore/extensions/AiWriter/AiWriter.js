@@ -11,7 +11,15 @@ export const AiWriter = Node.create({
 
   addAttributes() {
     return {
-      // Add any attributes you need for the AI writer
+      prompt: {
+        default: '',
+      },
+      command: {
+        default: '',
+      },
+      selectedText: {
+        default: '',
+      },
     }
   },
 
@@ -33,10 +41,10 @@ export const AiWriter = Node.create({
 
   addCommands() {
     return {
-      setAiWriter: () => ({ commands }) => {
+      setAiWriter: (attrs) => ({ commands }) => {
         return commands.insertContent({
           type: this.name,
-          attrs: {},
+          attrs,
         })
       },
       deleteAiWriter: () => ({ state, dispatch }) => {
