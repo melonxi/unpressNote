@@ -1,55 +1,28 @@
 <template>
   <div class="bubble-menu-content">
     <!-- 文本编辑按钮 -->
-    <button 
-      class="bubble-menu__button"
-      :class="{ 'is-active': editor.isActive('bold') }"
-      @click="editor.chain().focus().toggleBold().run()"
-    >
-      <text-bold theme="outline" />
-    </button>
-    <button 
-      class="bubble-menu__button"
-      :class="{ 'is-active': editor.isActive('italic') }"
-      @click="editor.chain().focus().toggleItalic().run()"
-    >
-      <text-italic theme="outline" />
-    </button>
-    <button 
-      class="bubble-menu__button"
-      :class="{ 'is-active': editor.isActive('strike') }"
-      @click="editor.chain().focus().toggleStrike().run()"
-    >
-      <strikethrough theme="outline" />
-    </button>
-    <button 
-      class="bubble-menu__button"
-      :class="{ 'is-active': editor.isActive('highlight') }"
-      @click="editor.chain().focus().toggleHighlight().run()"
-    >
-      <high-light theme="outline" />
-    </button>
-    <button 
-      class="bubble-menu__button"
-      @click="addLink"
-    >
-      <link-one theme="outline" />
-    </button>
+    <el-button-group>
+      <el-button 
+        v-for="(button, index) in editButtons"
+        :key="index"
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive(button.command) }"
+        @click="button.action"
+      >
+        <component :is="button.icon" theme="outline" />
+      </el-button>
+    </el-button-group>
   
     <!-- AI 操作按钮 -->
     <el-dropdown @command="handleAICommand" trigger="click">
-      <button class="bubble-menu__button">
+      <el-button class="bubble-menu__button">
         <robot theme="outline" />
-      </button>
+      </el-button>
       <template #dropdown>
-        <el-dropdown-menu>
-          <el-dropdown-item command="translate">翻译</el-dropdown-item>
-          <el-dropdown-item command="explain">解释</el-dropdown-item>
-          <el-dropdown-item command="expand">扩写</el-dropdown-item>
-          <el-dropdown-item command="rewrite">改写</el-dropdown-item>
-          <el-dropdown-item command="summarize">总结</el-dropdown-item>
-          <el-dropdown-item command="improve">优化</el-dropdown-item>
-          <el-dropdown-item command="correct">校对</el-dropdown-item>
+        <el-dropdown-menu class="ai-dropdown-menu">
+          <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
+            {{ item.label }}
+          </el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
@@ -58,8 +31,8 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot, Refresh, Close, Check } from '@icon-park/vue-next'
-import { ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
+import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot } from '@icon-park/vue-next'
+import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store'
 
 const props = defineProps({
@@ -77,6 +50,24 @@ const addLink = () => {
     props.editor.chain().focus().unsetLink().run()
   }
 }
+
+const editButtons = [
+  { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run() },
+  { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run() },
+  { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run() },
+  { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
+  { icon: LinkOne, command: 'link', action: addLink },
+]
+
+const aiCommands = [
+  { label: '翻译', command: 'translate' },
+  { label: '解释', command: 'explain' },
+  { label: '扩写', command: 'expand' },
+  { label: '改写', command: 'rewrite' },
+  { label: '总结', command: 'summarize' },
+  { label: '优化', command: 'improve' },
+  { label: '校对', command: 'correct' },
+]
 
 const aiStore = useAIStore()
 
@@ -148,13 +139,56 @@ defineExpose({
 .bubble-menu-content {
   display: flex;
   align-items: center;
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  padding: 4px;
 }
 
-
 .bubble-menu__button {
+  padding: 6px;
+  margin: 0 2px;
+  border: none;
+  background-color: transparent;
+  color: #606266;
+  font-size: 16px;
+  cursor: pointer;
+  transition: all 0.3s;
+
+  &:hover {
+    background-color: #e6e8eb;
+  }
+
+  &.is-active {
+    color: #409EFF;
+    background-color: #ecf5ff;
+  }
+
   &:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+}
+
+.el-dropdown {
+  margin-left: 4px;
+}
+
+:deep(.ai-dropdown-menu) {
+  background-color: #f5f7fa;
+  border: none;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  padding: 4px 0;
+
+  .el-dropdown-menu__item {
+    padding: 8px 16px;
+    color: #606266;
+    transition: all 0.3s;
+
+    &:hover {
+      background-color: #e6e8eb;
+    }
   }
 }
 
