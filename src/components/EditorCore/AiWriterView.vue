@@ -53,7 +53,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElCard, ElButton, ElForm, ElFormItem, ElInput } from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
@@ -122,10 +122,11 @@ const stopGeneration = () => {
 const insertText = () => {
   if (props.editor) {
     const { from, to } = props.editor.state.selection
+    console.log("from",from,"to",to)
     props.editor
       .chain()
       .focus()
-      .deleteRange({ from, to })
+      //.deleteRange({ from, to })
       .insertContent(generatedText.value)
       .run()
     

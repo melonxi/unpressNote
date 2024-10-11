@@ -124,8 +124,17 @@ const handleAICommand = (command) => {
       break
   }
 
-  // 插入 AiWriter 节点
-  props.editor.chain().focus().setAiWriter({ prompt, command, selectedText }).run()
+  // Insert AiWriter node and highlight the selected text
+  console.log("From",from,"To",to)
+  props.editor.chain()
+  .focus()
+  .setMark('highlight', { color: 'blue' })
+  .setTextSelection(to)
+  .insertContent({
+    type: 'aiWriter',
+    attrs: { prompt, command, selectedText }
+  })
+  .run()
 }
 
 defineExpose({
