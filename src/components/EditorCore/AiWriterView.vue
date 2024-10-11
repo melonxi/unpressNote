@@ -17,6 +17,8 @@
             :rows="3"
             placeholder="输入你的写作提示..."
             :disabled="isGenerating"
+            @keydown.enter.exact.prevent="handleEnter"
+            @keydown.enter.shift.exact="handleShiftEnter"
           />
         </el-form-item>
         <el-form-item>
@@ -79,9 +81,30 @@ onMounted(() => {
   }
 })
 
-const generateText = async () => {
+const handleEnter = (event) => {
+  event.preventDefault();
+  generateText();
+}
+
+const handleShiftEnter = (event) => {
+  // 不需要手动添加换行符，因为默认行为已经会添加一个
+  // 阻止默认行为，以防止可能的双重换行
+  event.preventDefault();
+  // 在光标位置插入一个换行符
+  const cursorPosition = event.target.selectionStart;
+  prompt.value = prompt.value.slice(0, cursorPosition) + '\n' + prompt.value.slice(cursorPosition);
+  // 将光标移动到新行
+  nextTick(() => {
+    event.target.selectionStart = event.target.selectionEnd = cursorPosition + 1;
+  });
+}
+
+const generateText = async (event) => {
   if (!prompt.value.trim()) return
   
+  // 如果是从键盘事件触发的，且是shift+enter，不执行生成
+  if (event && event.shiftKey) return
+
   isGenerating.value = true
   isGenerationComplete.value = false
   isInterrupted.value = false
