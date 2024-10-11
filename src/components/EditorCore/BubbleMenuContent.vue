@@ -110,10 +110,9 @@ const selectedFrom = ref(null)
 const selectedTo = ref(null)
 const generatedContent = ref('')
 const lastCommand = ref('')
+const retryCount = ref(0)
 
-
-
-const handleAICommand = async (command) => {
+const handleAICommand = async (command, isRetry = false) => {
   isAi.value = true
   const { from, to } = props.editor.state.selection
   console.log('selected from:', from, 'selected to:', to)
@@ -130,28 +129,50 @@ const handleAICommand = async (command) => {
 
   switch (command) {
     case 'translate':
-      prompt = `将以下文本翻译成中文：${selectedText}`
+      prompt = isRetry 
+        ? `请重新尝试用不同的风格将以下文本翻译成中文，如果原文是中文，请翻译成英文，生成的内容只包含翻译内容：${selectedText}`
+        : `将以下文本翻译成中文，如果原文是中文，请翻译成英文，生成的内容只包含翻译内容：${selectedText}`
       break
     case 'explain':
-      prompt = `请解释以下内容：${selectedText}`
+      prompt = isRetry
+        ? `请用不同的方式重新解释以下内容，包括所有细节，生成的内容只包含解释内容：${selectedText}`
+        : `请解释以下内容，包括所有细节，生成的内容只包含解释内容：${selectedText}`
       break
     case 'expand':
-      prompt = `请扩写以下内容，使其更加详细：${selectedText}`
+      prompt = isRetry
+        ? `请用不同的方式重新扩写以下内容，提供更多细节，生成的内容只包含扩写内容：${selectedText}`
+        : `请扩写以下内容，使其更加详细，生成的内容只包含扩写内容：${selectedText}`
       break
     case 'rewrite':
-      prompt = `请改写以下内容，使其更加简洁：${selectedText}`
+      prompt = isRetry
+        ? `请用另一种方式重写以下内容，使用不同的表达，生成的内容只包含扩写内容：${selectedText}`
+        : `请用不同的风格改写以下内容，生成的内容只包含扩写内容：${selectedText}`
       break
     case 'summarize':
-      prompt = `请总结以下内容：${selectedText}`
+      prompt = isRetry
+        ? `请重新尝试总结以下内容，使用不同的角度或重点，生成的内容只包含总结内容：${selectedText}`
+        : `请总结以下内容，生成的内容只包含总结内容：${selectedText}`
       break
     case 'improve':
-      prompt = `请优化以下内容，使其更加流畅：${selectedText}`
+      prompt = isRetry
+        ? `请重新尝试优化以下内容，使用不同的表达方式提高流畅度，生成的内容只包含优化后的完整内容：${selectedText}`
+        : `请优化以下内容，使其更加流畅，生成的内容只包含优化后的完整内容：${selectedText}`
       break
     case 'correct':
-      prompt = `请校对以下内容：${selectedText}`
+      prompt = isRetry
+        ? `请重新校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题，注意之前可能遗漏的错误：${selectedText}`
+        : `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：${selectedText}`
       break
   }
   
+  // 添加重试次数到提示中
+  if (isRetry) {
+    prompt += `\n这是第 ${retryCount.value} 次重试，请尝试提供不同于之前的回答，这句话只是希望你在不同的尝试次数中使用不同的表达，请在回答中不要带入关于尝试次数的任何信息。`
+  }
+
+  // 添加统一的句子
+  prompt += `\n输出内容的格式务必符合标准Markdown的语法规则。`
+
   // 给选中的文本添加删除线
   props.editor.chain().focus().setTextSelection({ from, to }).setStrike().run()
 
@@ -169,39 +190,19 @@ const handleAICommand = async (command) => {
   isGenerating.value = true
   isCompleted.value = false
 
-  let accumulatedContent = '';
-
   try {
     const { response, isComplete } = await aiStore.singleTurnConversation(prompt, (chunk) => {
-      accumulatedContent += chunk;
-      
-      try {
-        // 尝试插入内容
-        props.editor
-          .chain()
-          .focus()
-          .setTextSelection(insertPosition)
-          .insertContent(chunk)
-          .run();
-        insertPosition += chunk.length;
-      } catch (error) {
-        console.error('插入内容时出错:', error);
-        
-        // 错误处理：尝试清理和格式化内容
-        const cleanedChunk = cleanAndFormatContent(chunk);
-        
-        // 重试插入清理后的内容
-        props.editor
-          .chain()
-          .focus()
-          .setTextSelection(insertPosition)
-          .insertContent(cleanedChunk)
-          .run();
-        insertPosition += cleanedChunk.length;
-      }
+      console.log('Received chunk:', chunk);
+      props.editor
+        .chain()
+        .focus()
+        .setTextSelection(insertPosition)
+        .insertContent(chunk)
+        .run();
+      insertPosition += chunk.length;
     });
 
-    generatedContent.value = accumulatedContent;
+    generatedContent.value = response;
     isCompleted.value = isComplete;
     lastCommand.value = command;
   } catch (error) {
@@ -215,23 +216,6 @@ const handleAICommand = async (command) => {
     from: selectedTo.value, 
     to: selectedTo.value + 5 + generatedContent.value.length
   }).run();
-}
-
-// 清理和格式化内容的函数
-function cleanAndFormatContent(content) {
-  // 移除可能导致问题的HTML标签
-  content = content.replace(/<\/?[^>]+(>|$)/g, "");
-  
-  // 确保列表项格式正确
-  content = content.replace(/^[-*]\s/gm, "• ");
-  
-  // 将连续的换行符替换为单个换行符
-  content = content.replace(/\n{2,}/g, "\n");
-  
-  // 移除行首和行尾的空白字符
-  content = content.trim();
-  
-  return content;
 }
 
 // 新增函数：用于获取生成内容的长度
@@ -293,8 +277,11 @@ const retryGeneration = async () => {
   isAi.value = true
   isGenerating.value = false
 
-  // 重新执行 AI 命令
-  await handleAICommand(lastCommand.value)
+  // 修改：添加重试次数计数
+  retryCount.value++
+
+  // 重新执行 AI 命令，但使用修改后的提示
+  await handleAICommand(lastCommand.value, true)
 }
 
 
