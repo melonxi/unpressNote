@@ -59,10 +59,7 @@ const props = defineProps({
   },
   autofocus: {
     type: [Boolean, String],
-    default: true,
-    validator: (value) => {
-      return typeof value === 'boolean' || ['start', 'end'].includes(value);
-    }
+    default: false,
   },
 });
 
@@ -91,12 +88,10 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
-const isEditorReady = ref(false);
-
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
-  autofocus: false, // 将 autofocus 设置为 false，我们将手动控制焦点
+  autofocus: props.autofocus, // Use the autofocus prop directly
   extensions: [
     StarterKit.configure({
       // StarterKit configuration, if needed
@@ -147,9 +142,7 @@ const editor = useEditor({
     emit('update:content', editor.getJSON());
   },
   onCreate: ({ editor }) => {
-    isEditorReady.value = true;
     // 如果需要，可以在这里设置初始焦点
-    setEditorFocus('end');
   },
 });
 
@@ -168,9 +161,6 @@ watch(editor, (newEditor) => {
 watch(() => props.content, (newContent) => {
   if (editor.value && JSON.stringify(newContent) !== JSON.stringify(editor.value.getJSON())) {
     editor.value.commands.setContent(newContent);
-    if (isEditorReady.value) {
-      setEditorFocus('end');
-    }
   }
 });
 
@@ -205,21 +195,6 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-// 添加新的方法来管理光标位置
-const setEditorFocus = (position = 'end') => {
-  if (editor.value && isEditorReady.value) {
-    nextTick(() => {
-      if (position === 'start') {
-        editor.value.commands.focus('start');
-      } else if (position === 'end') {
-        editor.value.commands.focus('end');
-      } else {
-        editor.value.commands.focus();
-      }
-    });
-  }
-};
-
 // Add this new function
 const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
   // Check if the selection is empty (cursor only)
@@ -249,7 +224,6 @@ defineExpose({
   redo,
   addImage: showImageInput,
   addImageFromFile,
-  setEditorFocus,
 });
 
 onMounted(() => {

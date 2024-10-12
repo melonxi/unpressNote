@@ -94,9 +94,6 @@ const validateContent = (content) => {
 // Watch for changes in the current note
 watch(currentNote, (newNote) => {
   loadNote(newNote)
-  if (newNote) {
-    setEditorFocus()
-  }
 }, { immediate: true })
 
 // Watch for changes in the route params
@@ -126,22 +123,16 @@ const editorCore = ref(null)
 
 const determineAutofocus = computed(() => {
   if (!noteContent.value || !noteContent.value.content || noteContent.value.content.length === 0) {
-    return 'start'; // 如果是新笔记或内容为空，聚焦到开头
+    return 'start'; // Focus at the start for new or empty notes
   }
-  return 'end'; // 如果是已有内容的笔记，聚焦到末尾
+  return 'end'; // Focus at the end for existing notes with content
 });
 
-const setEditorFocus = () => {
-  nextTick(() => {
-    if (editorCore.value) {
-      editorCore.value.setEditorFocus()
-    }
-  })
-}
+// Remove the setEditorFocus function and its usage
 
-// Expose the setEditorFocus method
-defineExpose({ setEditorFocus })
+// Remove the watch for currentNote that was calling setEditorFocus
 
+// Remove the defineExpose for setEditorFocus
 </script>
 
 <style scoped>
