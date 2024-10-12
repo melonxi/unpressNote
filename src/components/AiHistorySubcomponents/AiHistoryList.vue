@@ -356,11 +356,50 @@ defineExpose({ activeTab })
   color: var(--gray-5);
 }
 
-.demo-tabs > .el-tabs__content {
-  padding: 32px;
-  color: #6b778c;
-  font-size: 32px;
-  font-weight: 600;
+.demo-tabs {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+:deep(.el-tabs__header) {
+  margin-bottom: 0;
+}
+
+:deep(.el-tabs__nav-wrap) {
+  padding: 0 16px;
+}
+
+:deep(.el-tabs__nav) {
+  width: 100%;
+  display: flex;
+}
+
+:deep(.el-tabs__item) {
+  flex: 1;
+  text-align: center;
+  padding: 0 20px;
+  height: 40px;
+  line-height: 40px;
+  font-size: 14px;
+  color: var(--gray-5);
+  transition: all 0.3s;
+}
+
+:deep(.el-tabs__item.is-active) {
+  color: var(--primary-color);
+  font-weight: bold;
+}
+
+:deep(.el-tabs__active-bar) {
+  height: 3px;
+  border-radius: 1.5px;
+  background-color: var(--primary-color);
+}
+
+:deep(.el-tabs__content) {
+  flex: 1;
+  overflow-y: auto;
 }
 
 .note-cards-container {
