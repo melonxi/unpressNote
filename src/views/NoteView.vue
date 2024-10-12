@@ -17,6 +17,7 @@
       :showAiHistory="showAiHistory"
       @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
     />
+    <AiDocChat v-else :style="{ width: `${aiAreaWidth}px` }" />
   </el-container>
 </template>
 
@@ -25,6 +26,7 @@ import { ref, provide, watch, computed } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
+import AiDocChat from '../components/AiDocChat.vue'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
@@ -112,6 +114,15 @@ const aiHistoryWidth = computed(() => {
 const aiBarWidth = computed(() => {
   return aiAreaWidth.value - aiHistoryWidth.value
 })
+
+const showAiDocChat = computed(() => !showAiArea.value)
+
+const toggleAiMode = () => {
+  showAiArea.value = !showAiArea.value
+}
+
+// 提供切换函数给子组件
+provide('toggleAiMode', toggleAiMode)
 
 </script>
 
