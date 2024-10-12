@@ -21,6 +21,7 @@ import AiZoneToolBar from './AiZoneSubcomponents/AiZoneToolBar.vue'
 import AiZoneStatusBar from './AiZoneSubcomponents/AiZoneStatusBar.vue'
 import AiChatContent from './AiZoneSubcomponents/AiChatContent.vue'
 import DocChatContent from './AiZoneSubcomponents/DocChatContent.vue'
+import NoteOverviewContent from './AiZoneSubcomponents/NoteOverviewContent.vue'
 
 const aiStore = useAIStore()
 
@@ -30,14 +31,27 @@ const noteFooterHeight = inject('noteFooterHeight')
 const activeTab = computed(() => aiStore.activeTab)
 
 const currentContent = computed(() => {
-  const content = activeTab.value === 'aiChat' ? AiChatContent : DocChatContent
-  console.log(`Switching to ${activeTab.value} content`)
+  let content
+  switch (activeTab.value) {
+    case 'aiChat':
+      content = AiChatContent
+      break
+    case 'docChat':
+      content = DocChatContent
+      break
+    case 'noteOverview':
+      content = NoteOverviewContent
+      break
+    default:
+      content = AiChatContent
+  }
+  //console.log(`Switching to ${activeTab.value} content`)
   return content
 })
 
 // Update the watch to use the store's activeTab
 watch(() => aiStore.activeTab, (newTab, oldTab) => {
-  console.log(`Tab changed from ${oldTab} to ${newTab}`)
+  //console.log(`Tab changed from ${oldTab} to ${newTab}`)
 })
 </script>
 

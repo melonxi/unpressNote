@@ -67,7 +67,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       summarizeAndUpdateDocChat(currentDocChatId.value)
     }
     currentDocChatId.value = docChatId
-    currentDocChat.value = docChats.value.find(chat => chat.id === docChatId) || null
+    currentDocChat.value = docChatId ? docChats.value.find(chat => chat.id === docChatId) : null
   }
 
   async function saveDocChat(docChat) {
@@ -109,7 +109,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     docChats.value = docChats.value.filter(c => c.id !== docChatId)
     await db.docChats.delete(docChatId)
     if (currentDocChatId.value === docChatId) {
-      setCurrentDocChat(docChats.value[0]?.id || null)
+      setCurrentDocChat(null)
     }
   }
 

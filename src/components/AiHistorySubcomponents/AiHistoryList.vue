@@ -11,7 +11,7 @@
       </el-input>
     </div>
     <el-tabs v-model="activeTab" class="demo-tabs" @tab-change="handleTabChange">
-      <el-tab-pane label="文档聊天概览" name="noteOverview">
+      <el-tab-pane label="Doc 概览" name="noteOverview">
         <div class="note-cards-container">
           <el-card
             v-for="note in notesWithChats"
@@ -26,7 +26,7 @@
         </div>
       </el-tab-pane>
 
-      <el-tab-pane label="AI聊天" name="aiChat">
+      <el-tab-pane label="AI 聊天" name="aiChat">
         <el-tree
           ref="treeRef"
           class="ai-history-tree"
@@ -61,7 +61,7 @@
           </template>
         </el-tree>
       </el-tab-pane>
-      <el-tab-pane label="文档聊天" name="docChat">
+      <el-tab-pane label="Doc 聊天" name="docChat">
         <el-tree
           ref="docTreeRef"
           class="ai-history-tree"
@@ -156,7 +156,8 @@ const handleNodeClick = (data) => {
     treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
   } else {
     aiStore.setCurrentChat(data.id)
-    docChatStore.setCurrentDocChat(null) // Reset doc chat when selecting AI chat
+    // Remove this line:
+    // docChatStore.setCurrentDocChat(null) // Reset doc chat when selecting AI chat
   }
 }
 
@@ -209,7 +210,8 @@ const docTreeData = computed(() => {
 
 const handleDocNodeClick = (data) => {
   docChatStore.setCurrentDocChat(data.id)
-  aiStore.setCurrentChat(null) // Reset AI chat when selecting doc chat
+  // Remove this line:
+  // aiStore.setCurrentChat(null) // Reset AI chat when selecting doc chat
 }
 
 const handleDocCommand = async (command, data) => {
@@ -289,6 +291,16 @@ const handleDocCheck = (data, checked) => {
 
 const handleTabChange = (tab) => {
   emit('update:modelValue', tab)
+  // Add this code to update the current chat based on the active tab
+  if (tab === 'aiChat' && aiStore.currentChatId) {
+    nextTick(() => {
+      treeRef.value?.setCurrentKey(aiStore.currentChatId.toString())
+    })
+  } else if (tab === 'docChat' && docChatStore.currentDocChatId) {
+    nextTick(() => {
+      docTreeRef.value?.setCurrentKey(docChatStore.currentDocChatId.toString())
+    })
+  }
 }
 
 watch(() => aiStore.selectedChats, (newSelectedChats) => {
