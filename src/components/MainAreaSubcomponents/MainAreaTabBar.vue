@@ -4,9 +4,6 @@
       <el-tooltip 
         :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" 
         placement="bottom"
-        trigger="hover"
-        :show-after="500"
-        :hide-after="200"
       >
         <el-button 
           @click="toggleSidebar" 
@@ -53,9 +50,6 @@
       <el-tooltip 
         :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" 
         placement="bottom"
-        trigger="hover"
-        :show-after="300"
-        :hide-after="200"
       >
         <el-button 
           @click="toggleAiArea" 

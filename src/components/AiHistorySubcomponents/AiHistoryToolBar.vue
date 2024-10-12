@@ -1,9 +1,14 @@
 <template>
   <div class="ai-history-toolbar">
-    <div class="button-group" v-if="activeTab === 'aiChat'">
-      <!-- Existing AI Chat buttons -->
+    <div class="button-group" v-if="modelValue === 'aiChat'">
+      <!-- AI Chat buttons -->
       <el-tooltip :content="aiStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-        <el-button @click="aiStore.toggleSelectionMode" :icon="aiStore.isSelectionMode ? Close : Select" circle></el-button>
+        <el-button 
+          @click="aiStore.toggleSelectionMode" 
+          @contextmenu.prevent="selectAllAiChats"
+          :icon="aiStore.isSelectionMode ? Close : Select" 
+          circle
+        ></el-button>
       </el-tooltip>
       <el-tooltip content="新建聊天" placement="bottom">
         <el-button @click="createNewChat" :icon="Plus" circle></el-button>
@@ -17,10 +22,15 @@
         ></el-button>
       </el-tooltip>
     </div>
-    <div class="button-group" v-else-if="activeTab === 'docChat'">
+    <div class="button-group" v-else-if="modelValue === 'docChat'">
       <!-- Doc Chat buttons -->
       <el-tooltip :content="docChatStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-        <el-button @click="docChatStore.toggleSelectionMode" :icon="docChatStore.isSelectionMode ? Close : Select" circle></el-button>
+        <el-button 
+          @click="docChatStore.toggleSelectionMode" 
+          @contextmenu.prevent="selectAllDocChats"
+          :icon="docChatStore.isSelectionMode ? Close : Select" 
+          circle
+        ></el-button>
       </el-tooltip>
       <el-tooltip content="新建文档聊天" placement="bottom">
         <el-button @click="createNewDocChat" :icon="Plus" circle></el-button>
@@ -46,11 +56,13 @@ import { Plus, Delete, Select, Close } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const props = defineProps({
-  activeTab: {
+  modelValue: {
     type: String,
     required: true
   }
 })
+
+const emit = defineEmits(['update:modelValue'])
 
 const aiStore = useAIStore()
 const docChatStore = useDocChatStore()
@@ -75,7 +87,11 @@ const batchDelete = async () => {
       }
     )
     await aiStore.batchDeleteChats(aiStore.selectedChats)
-    ElMessage.success('选中的聊天记录已删除')
+    ElMessage({
+      message: '选中的聊天记录已删除',
+      type: 'success',
+      duration: 1500
+    })
   } catch (error) {
     if (error !== 'cancel') {
       console.error('Failed to delete chats:', error)
@@ -88,7 +104,6 @@ const createNewDocChat = async () => {
   const currentNoteId = noteStore.currentNoteId
   if (currentNoteId) {
     await docChatStore.createNewDocChat(currentNoteId)
-    ElMessage.success('新的文档聊天已创建')
   } else {
     ElMessage.warning('请先选择一个笔记')
   }
@@ -106,13 +121,36 @@ const batchDeleteDocChats = async () => {
       }
     )
     await docChatStore.batchDeleteDocChats(docChatStore.selectedDocChats)
-    ElMessage.success('选中的文档聊天记录已删除')
+    ElMessage({
+      message: '选中的文档聊天记录已删除',
+      type: 'success',
+      duration: 1500
+    })
   } catch (error) {
     if (error !== 'cancel') {
       console.error('Failed to delete doc chats:', error)
       ElMessage.error('删除文档聊天记录失败')
     }
   }
+}
+
+const selectAllAiChats = () => {
+  if (!aiStore.isSelectionMode) {
+    aiStore.toggleSelectionMode()
+  }
+  const allChatIds = aiStore.chats.map(chat => chat.id)
+  aiStore.setSelectedChats(allChatIds)
+}
+
+const selectAllDocChats = () => {
+  if (!docChatStore.isSelectionMode) {
+    docChatStore.toggleSelectionMode()
+  }
+  const currentNoteId = noteStore.currentNoteId
+  const allDocChatIds = docChatStore.docChats
+    .filter(chat => chat.noteId === currentNoteId)
+    .map(chat => chat.id)
+  docChatStore.setSelectedDocChats(allDocChatIds)
 }
 </script>
 

@@ -40,6 +40,7 @@
           @current-change="handleCurrentChange"
           :show-checkbox="aiStore.isSelectionMode"
           @check="handleCheck"
+          :default-checked-keys="aiStore.selectedChats"
         >
           <template #default="{ node, data }">
             <el-tooltip :content="data.title" placement="right" :show-after="500">
@@ -73,6 +74,7 @@
           @node-click="handleDocNodeClick"
           :show-checkbox="docChatStore.isSelectionMode"
           @check="handleDocCheck"
+          :default-checked-keys="docChatStore.selectedDocChats"
         >
           <template #default="{ node, data }">
             <el-tooltip :content="data.title" placement="right" :show-after="500">
@@ -112,9 +114,20 @@ const noteStore = useNoteStore()
 const filterText = ref('')
 const treeRef = ref(null)
 const docTreeRef = ref(null)
-const activeTab = ref('aiChat')
 const router = useRouter()
-const emit = defineEmits(['update:active-tab'])
+const emit = defineEmits(['update:modelValue'])
+
+const props = defineProps({
+  modelValue: {
+    type: String,
+    required: true
+  }
+})
+
+const activeTab = computed({
+  get: () => props.modelValue,
+  set: (value) => emit('update:modelValue', value)
+})
 
 const defaultProps = {
   children: 'children',
@@ -249,16 +262,17 @@ onMounted(() => {
   docChatStore.initializeDocChats()
 })
 
-watch(() => noteStore.currentNoteId, () => {
-  activeTab.value = 'docChat'
-})
+// 注释掉这个 watch 函数
+// watch(() => noteStore.currentNoteId, () => {
+//   activeTab.value = 'docChat'
+// })
 
 // 新增：计算属性，获取所有有聊天记录的笔记
 const notesWithChats = computed(() => {
   const allNotes = Object.values(noteStore.noteTreeMap)
   return allNotes.filter(note => {
     const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-    return chats.length > 0
+    return chats.length > 0 && !note.is_trash // 添加 !note.is_trash 条件
   }).map(note => {
     const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
     return {
@@ -274,7 +288,7 @@ const notesWithChats = computed(() => {
 const handleNoteCardClick = (note) => {
   noteStore.openNote(note)
   noteStore.setCurrentNote(note.id)
-  emit('update:active-tab', 'docChat')
+  emit('update:modelValue', 'docChat')
   router.push({ name: 'note', params: { id: note.id } })
 }
 
@@ -286,8 +300,25 @@ const handleDocCheck = (data, checked) => {
 }
 
 const handleTabChange = (tab) => {
-  emit('update:active-tab', tab)
+  emit('update:modelValue', tab)
 }
+
+// Add these new watchers
+watch(() => aiStore.selectedChats, (newSelectedChats) => {
+  nextTick(() => {
+    if (treeRef.value) {
+      treeRef.value.setCheckedKeys(newSelectedChats)
+    }
+  })
+})
+
+watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
+  nextTick(() => {
+    if (docTreeRef.value) {
+      docTreeRef.value.setCheckedKeys(newSelectedDocChats)
+    }
+  })
+})
 </script>
 
 <style scoped>

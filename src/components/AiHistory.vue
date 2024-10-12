@@ -3,13 +3,13 @@
     <div class="ai-history-inner">
       <el-container class="ai-history-container">
         <el-header :height="noteHeaderHeight" class="ai-history-header">
-          <AiHistoryToolBar :active-tab="activeTab" />
+          <AiHistoryToolBar v-model="activeTab" />
         </el-header>
         <el-main class="ai-history-main">
-          <AiHistoryList @update:active-tab="updateActiveTab" />
+          <AiHistoryList v-model="activeTab" />
         </el-main>
         <el-footer :height="noteFooterHeight" class="ai-history-footer">
-          <AiHistoryStatusBar :active-tab="activeTab" />
+          <AiHistoryStatusBar v-model="activeTab" />
         </el-footer>
       </el-container>
     </div>
@@ -43,10 +43,6 @@ async function fetchData() {
     aiStore.isInitialized = true
   }
   dataLoaded.value = true
-}
-
-const updateActiveTab = (tab) => {
-  activeTab.value = tab
 }
 </script>
 
