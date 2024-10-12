@@ -81,16 +81,30 @@
 
     <div class="card flashcards-container">
       <h3>闪卡</h3>
-      <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards">
-        生成闪卡
-      </el-button>
+      <div class="flashcards-actions">
+        <el-input-number
+          v-model="flashcardsToGenerate"
+          :min="1"
+          :max="10"
+          size="small"
+          style="width: 120px; margin-right: 10px;"
+        ></el-input-number>
+        <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards">
+          {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
+        </el-button>
+        <el-button @click="addNewFlashcard">添加闪卡</el-button>
+      </div>
       <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
         <el-collapse v-model="activeFlashcards">
-          <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="index" :name="index">
+          <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="flashcard.id" :name="index">
             <template #title>
               <div class="flashcard-question">{{ flashcard.question }}</div>
             </template>
             <div class="flashcard-answer">{{ flashcard.answer }}</div>
+            <div class="flashcard-actions">
+              <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
+              <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+            </div>
           </el-collapse-item>
         </el-collapse>
       </div>
@@ -99,6 +113,23 @@
   <div v-else class="empty-state">
     <p>No note selected</p>
   </div>
+
+  <el-dialog v-model="flashcardDialogVisible" title="编辑闪卡" width="50%">
+    <el-form :model="editingFlashcard" label-width="80px">
+      <el-form-item label="问题">
+        <el-input v-model="editingFlashcard.question" type="textarea" :rows="3"></el-input>
+      </el-form-item>
+      <el-form-item label="答案">
+        <el-input v-model="editingFlashcard.answer" type="textarea" :rows="3"></el-input>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="flashcardDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveFlashcard">保存</el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup>
@@ -145,6 +176,11 @@ const isGeneratingKeywords = ref(false)
 const isGeneratingFlashcards = ref(false)
 
 const activeFlashcards = ref([]) // 用于控制哪些闪卡是展开的
+
+const flashcardDialogVisible = ref(false)
+const editingFlashcard = ref({ id: null, question: '', answer: '' })
+
+const flashcardsToGenerate = ref(3) // Default to 3 flashcards
 
 onBeforeMount(async () => {
   await tagStore.fetchTags()
@@ -305,50 +341,47 @@ async function generateKeywords() {
 }
 
 async function generateFlashcards() {
-  if (!currentNote.value) return
+  if (!noteOverview.value || !noteOverview.value.summary) {
+    ElMessage.warning('请先生成笔记概述')
+    return
+  }
 
   isGeneratingFlashcards.value = true
-  const noteContent = currentNote.value.content
-  const prompt = `基于以下笔记内容，生成3-5个闪卡。每个闪卡应包含一个问题和一个答案。请以JSON格式输出，格式如下：
-  {
-    "flashcards": [
-      {"question": "问题1", "answer": "答案1"},
-      {"question": "问题2", "answer": "答案2"}
-    ]
-  }
-  
-  笔记内容：
-  ${noteContent}`
-
   try {
-    const { response, isComplete } = await aiStore.singleTurnConversation(
-      prompt,
-      null,
-      null,
-      { response_format: { type: 'json_object' } }
+    const generatedFlashcards = await noteOverviewStore.generateFlashcards(
+      currentNoteId.value,
+      noteOverview.value.summary,
+      flashcardsToGenerate.value
     )
-
-    if (isComplete) {
-      // 尝试清理响应并解析JSON
-      const cleanedResponse = response.trim().replace(/^[^{]*/, '').replace(/[^}]*$/, '')
-      const parsedResponse = JSON.parse(cleanedResponse)
-      
-      if (parsedResponse && parsedResponse.flashcards) {
-        await noteOverviewStore.setFlashcards(currentNoteId.value, parsedResponse.flashcards)
-        await fetchNoteDetails()
-        ElMessage.success('闪卡生成成功')
-      } else {
-        throw new Error('Invalid flashcard format')
-      }
-    } else {
-      ElMessage.warning('闪卡生成不完整，请重试')
-    }
+    await noteOverviewStore.setFlashcards(currentNoteId.value, generatedFlashcards)
+    await fetchNoteDetails()
+    ElMessage.success(`成功生成 ${generatedFlashcards.length} 张闪卡`)
   } catch (error) {
     console.error('生成闪卡失败:', error)
-    ElMessage.error('生成闪卡失败: ' + error.message)
+    ElMessage.error(`生成闪卡失败: ${error.message}`)
   } finally {
     isGeneratingFlashcards.value = false
   }
+}
+
+async function addNewFlashcard() {
+  editingFlashcard.value = { id: null, question: '', answer: '' }
+  flashcardDialogVisible.value = true
+}
+
+async function editFlashcard(flashcard) {
+  editingFlashcard.value = { ...flashcard }
+  flashcardDialogVisible.value = true
+}
+
+async function saveFlashcard() {
+  if (editingFlashcard.value.id) {
+    await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
+  } else {
+    await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
+  }
+  flashcardDialogVisible.value = false
+  await fetchNoteDetails()
 }
 </script>
 
@@ -522,5 +555,21 @@ async function generateFlashcards() {
 
 .flashcards-list::-webkit-scrollbar-thumb:hover {
   background: #555;
+}
+
+.flashcards-actions {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.flashcard-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.flashcard-actions .el-button {
+  margin-left: 10px;
 }
 </style>

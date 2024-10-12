@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import Dexie from 'dexie'
 import { ref } from 'vue'
+import { useAIStore } from './aiChatStore'
 
 const db = new Dexie('NoteOverviewDB')
 db.version(2).stores({
@@ -10,6 +11,7 @@ db.version(2).stores({
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
   const noteOverviews = ref([])
   const currentNoteId = ref(null)
+  const aiStore = useAIStore()
 
   async function fetchNoteOverviews() {
     try {
@@ -127,7 +129,8 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       if (overview) {
-        const updatedFlashcards = [...overview.flashcards, flashcard]
+        const newFlashcard = { ...flashcard, id: Date.now() }
+        const updatedFlashcards = [...overview.flashcards, newFlashcard]
         await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
         const index = noteOverviews.value.findIndex(no => no.id === overview.id)
         if (index !== -1) {
@@ -199,6 +202,36 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
+  async function generateFlashcards(noteId, summary, count = 3) {
+    try {
+      const prompt = `根据以下笔记概述生成 ${count} 张闪卡。每张闪卡应包含一个问题和相应的答案。请以JSON格式返回结果，格式为：[{"question": "问题1", "answer": "答案1"}, {"question": "问题2", "answer": "答案2"}, ...]
+
+笔记概述：
+${summary}`
+
+      const { response } = await aiStore.singleTurnConversation(prompt)
+      
+      let flashcards
+      try {
+        // 移除可能存在的Markdown格式标记
+        const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
+        flashcards = JSON.parse(cleanedResponse)
+      } catch (error) {
+        console.error('解析AI响应失败:', error)
+        throw new Error('生成的闪卡格式不正确')
+      }
+
+      if (!Array.isArray(flashcards) || flashcards.length === 0) {
+        throw new Error('未能生成有效的闪卡')
+      }
+
+      return flashcards.map(fc => ({ ...fc, id: Date.now() + Math.random() }))
+    } catch (error) {
+      console.error('生成闪卡失败:', error)
+      throw error
+    }
+  }
+
   return {
     noteOverviews,
     fetchNoteOverviews,
@@ -214,5 +247,6 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     removeFlashcard,
     updateFlashcard,
     setFlashcards,
+    generateFlashcards,
   }
 })
