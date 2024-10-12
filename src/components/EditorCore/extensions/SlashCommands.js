@@ -4,6 +4,8 @@ import tippy from 'tippy.js'
 import { VueRenderer } from '@tiptap/vue-3'
 import SlashCommandsList from '../SlashCommandsList.vue'
 import { GROUPS } from './groups'
+import { useDocChatStore } from '../../../store/docChatStore'
+import { useNoteStore } from '../../../store/noteStore'
 
 export const SlashCommands = Extension.create({
   name: 'slashCommands',
@@ -15,7 +17,6 @@ export const SlashCommands = Extension.create({
         command: ({ editor, range, props }) => {
           props.command({ editor, range })
         },
-        // 添加以下配置
         allowSpaces: true,
         startOfLine: false,
       },
@@ -28,11 +29,35 @@ export const SlashCommands = Extension.create({
         editor: this.editor,
         ...this.options.suggestion,
         items: ({ query }) => {
-          return GROUPS.flatMap(group => 
-            group.commands.filter(item => 
-              item.title.toLowerCase().startsWith(query.toLowerCase())
-            )
-          ).slice(0, 10)
+          const docChatCommand = {
+            title: 'Start Document Chat',
+            command: ({ editor, range }) => {
+              const { createNewDocChat } = useDocChatStore()
+              const { currentNoteId } = useNoteStore()
+              
+              if (currentNoteId) {
+                createNewDocChat(currentNoteId)
+                // You might want to add some visual feedback here
+                // For example, inserting a placeholder or opening a chat panel
+                editor
+                  .chain()
+                  .focus()
+                  .deleteRange(range)
+                  .insertContent('Starting document chat...')
+                  .run()
+              } else {
+                console.warn('No current note selected')
+                // You might want to show an error message to the user here
+              }
+            },
+            name: 'docChat',
+          }
+
+          const allCommands = [...GROUPS.flatMap(group => group.commands), docChatCommand]
+          
+          return allCommands
+            .filter(item => item.title.toLowerCase().startsWith(query.toLowerCase()))
+            .slice(0, 10)
         },
         render: () => {
           let component

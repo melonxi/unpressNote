@@ -51,15 +51,15 @@
 
     <div class="right-button">
       <el-tooltip 
-        :content="showAiArea ? '切换到AI对话' : '切换到AI助手'" 
+        :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" 
         placement="bottom"
         trigger="hover"
         :show-after="300"
         :hide-after="200"
       >
         <el-button 
-          @click="toggleAiMode" 
-          :icon="showAiArea ? ChatLineRound : Service"
+          @click="toggleAiArea" 
+          :icon="showAiArea ? Fold : Expand"
           :class="{ 'is-active': showAiArea }"
           circle
         ></el-button>
@@ -72,7 +72,7 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, MoreFilled, ChatLineRound, Service } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, MoreFilled } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
@@ -136,7 +136,7 @@ const createNewNote = async () => {
 const showSidebar = inject('showSidebar')
 const showAiArea = inject('showAiArea')
 const toggleSidebar = inject('toggleSidebar')
-const toggleAiMode = inject('toggleAiMode')
+const toggleAiArea = inject('toggleAiArea')
 
 const handleCommand = async (command) => {
   if (command === 'closeAll') {

@@ -330,4 +330,3 @@ export const useDocChatStore = defineStore('docChat', () => {
     generateDocChatSummary,
   }
 })
-

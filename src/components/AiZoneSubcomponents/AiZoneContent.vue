@@ -1,7 +1,7 @@
 <template>
   <div class="chat-content">
-    <div v-if="currentChat" class="messages" ref="messagesContainer">
-      <div v-for="(message, index) in currentChat.messages" :key="index" :class="['message', message.role, { 'editing': editingIndex === index }]">
+    <div v-if="currentChat || currentDocChat" class="messages" ref="messagesContainer">
+      <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role, { 'editing': editingIndex === index }]">
         <div class="message-content">
           <Text v-if="message.role === 'assistant'" :text="message.content" />
           <div v-else-if="editingIndex === index">
@@ -26,7 +26,7 @@
       </div>
     </div>
     <div v-else class="no-chat-selected">
-      <p>Create a new chat to start.</p>
+      <p>Create a new chat or select an existing one to start.</p>
     </div>
     <div class="input-area">
       <div class="input-container">
@@ -71,8 +71,10 @@
 </template>
 
 <script setup>
-import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, toRef } from 'vue'
+import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
+import { useDocChatStore } from '@/store/docChatStore'
+import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import Text from './Text.vue'
@@ -82,7 +84,9 @@ const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
 const showAiHistory = inject('showAiHistory', ref(true))
 
 const aiStore = useAIStore()
+const docChatStore = useDocChatStore()
 const currentChat = computed(() => aiStore.currentChat)
+const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
 const messagesContainer = ref(null)
@@ -124,20 +128,43 @@ const cancelEdit = () => {
   editingContent.value = ''
 }
 
+const currentMessages = computed(() => {
+  if (currentDocChat.value) {
+    return currentDocChat.value.messages
+  } else if (currentChat.value) {
+    return currentChat.value.messages
+  }
+  return []
+})
+
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
-  if (!currentChat.value) {
+  if (currentDocChat.value) {
+    await sendDocMessage()
+  } else if (currentChat.value) {
+    await sendMessage()
+  } else {
     await createNewChat()
   }
-  
-  await sendMessage()
 }
 
+const noteStore = useNoteStore()
+
 const createNewChat = async () => {
-  const newChat = await aiStore.createNewChat()
-  ElMessage.success('新的聊天已创建')
-  return newChat
+  const currentNoteId = noteStore.currentNoteId
+
+  if (currentNoteId) {
+    // 如果有打开的文档，创建新的文档聊天
+    const newDocChat = await docChatStore.createNewDocChat(currentNoteId)
+    ElMessage.success('新的文档聊天已创建')
+    return newDocChat
+  } else {
+    // 如果没有打开的文档，创建新的 AI 聊天
+    const newChat = await aiStore.createNewChat()
+    ElMessage.success('新的 AI 聊天已创建')
+    return newChat
+  }
 }
 
 const sendMessage = async (content = userInput.value) => {
@@ -150,6 +177,23 @@ const sendMessage = async (content = userInput.value) => {
   } catch (error) {
     console.error('发送消息时出错:', error)
     ElMessage.error('发送消息失败')
+  } finally {
+    isLoading.value = false
+    await nextTick()
+    scrollToBottom()
+  }
+}
+
+const sendDocMessage = async () => {
+  if (!userInput.value.trim() || isLoading.value) return
+
+  isLoading.value = true
+  try {
+    await docChatStore.sendMessage(userInput.value)
+    userInput.value = ''
+  } catch (error) {
+    console.error('发送文档消息时出错:', error)
+    ElMessage.error('发送文档消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -187,6 +231,13 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
+})
+
+// Add this watch effect to scroll to bottom when messages change
+watch([currentChat, currentDocChat], () => {
+  nextTick(() => {
+    scrollToBottom()
+  })
 })
 </script>
 

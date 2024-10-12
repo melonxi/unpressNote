@@ -10,50 +10,109 @@
         </template>
       </el-input>
     </div>
-    <el-tree
-      ref="treeRef"
-      class="ai-history-tree"
-      :data="treeData"
-      :props="defaultProps"
-      :filter-node-method="filterNode"
-      :expand-on-click-node="false"
-      node-key="id"
-      :current-node-key="aiStore.currentChatId?.toString()"
-      @node-click="handleNodeClick"
-      @current-change="handleCurrentChange"
-      :show-checkbox="aiStore.isSelectionMode"
-      @check="handleCheck"
-    >
-      <template #default="{ node, data }">
-        <el-tooltip :content="data.title" placement="right" :show-after="500">
-          <span class="chat-title">{{ data.title }}</span>
-        </el-tooltip>
-        <el-dropdown @command="(command) => handleCommand(command, data)">
-          <span class="more-button">
-            <el-icon><MoreFilled /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="delete">
-                <el-icon><Delete /></el-icon>删除
-              </el-dropdown-item>
-            </el-dropdown-menu>
+    <el-tabs v-model="activeTab" class="demo-tabs">
+      <!-- 新增：笔记聊天概览标签页 -->
+      <el-tab-pane label="笔记聊天概览" name="noteOverview">
+        <div class="note-cards-container">
+          <el-card
+            v-for="note in notesWithChats"
+            :key="note.id"
+            class="note-card"
+            @click="handleNoteCardClick(note)"
+          >
+            <h3>{{ note.title }}</h3>
+            <p>聊天数量: {{ note.chatCount }}</p>
+            <p>最新聊天: {{ note.latestChatTitle }}</p>
+          </el-card>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="AI聊天" name="aiChat">
+        <el-tree
+          ref="treeRef"
+          class="ai-history-tree"
+          :data="treeData"
+          :props="defaultProps"
+          :filter-node-method="filterNode"
+          :expand-on-click-node="false"
+          node-key="id"
+          :current-node-key="aiStore.currentChatId?.toString()"
+          @node-click="handleNodeClick"
+          @current-change="handleCurrentChange"
+          :show-checkbox="aiStore.isSelectionMode"
+          @check="handleCheck"
+        >
+          <template #default="{ node, data }">
+            <el-tooltip :content="data.title" placement="right" :show-after="500">
+              <span class="chat-title">{{ data.title }}</span>
+            </el-tooltip>
+            <el-dropdown @command="(command) => handleCommand(command, data)">
+              <span class="more-button">
+                <el-icon><MoreFilled /></el-icon>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete">
+                    <el-icon><Delete /></el-icon>删除
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </template>
-        </el-dropdown>
-      </template>
-    </el-tree>
+        </el-tree>
+      </el-tab-pane>
+      <el-tab-pane label="文档聊天" name="docChat">
+        <el-tree
+          ref="docTreeRef"
+          class="ai-history-tree"
+          :data="docTreeData"
+          :props="defaultProps"
+          :filter-node-method="filterNode"
+          :expand-on-click-node="false"
+          node-key="id"
+          :current-node-key="docChatStore.currentDocChatId?.toString()"
+          @node-click="handleDocNodeClick"
+        >
+          <template #default="{ node, data }">
+            <el-tooltip :content="data.title" placement="right" :show-after="500">
+              <span class="chat-title">{{ data.title }}</span>
+            </el-tooltip>
+            <el-dropdown @command="(command) => handleDocCommand(command, data)">
+              <span class="more-button">
+                <el-icon><MoreFilled /></el-icon>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="delete">
+                    <el-icon><Delete /></el-icon>删除
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </template>
+        </el-tree>
+      </el-tab-pane>
+    </el-tabs>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
+import { useDocChatStore } from '@/store/docChatStore'
+import { useNoteStore } from '@/store/noteStore'
 import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import { useRouter } from 'vue-router'
 
 const aiStore = useAIStore()
+const docChatStore = useDocChatStore()
+const noteStore = useNoteStore()
 const filterText = ref('')
 const treeRef = ref(null)
+const docTreeRef = ref(null)
+const activeTab = ref('aiChat')
+const router = useRouter()
 
 const defaultProps = {
   children: 'children',
@@ -81,6 +140,7 @@ const handleNodeClick = (data) => {
     treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
   } else {
     aiStore.setCurrentChat(data.id)
+    docChatStore.setCurrentDocChat(null) // Reset doc chat when selecting AI chat
   }
 }
 
@@ -121,11 +181,103 @@ const handleCheck = (data, checked) => {
   aiStore.setSelectedChats(checked.checkedKeys)
 }
 
+const docTreeData = computed(() => {
+  const currentNoteId = noteStore.currentNoteId
+  return docChatStore.docChats
+    .filter(chat => chat.noteId === currentNoteId)
+    .map(chat => ({
+      id: chat.id,
+      title: chat.title,
+    }))
+})
+
+const handleDocNodeClick = (data) => {
+  docChatStore.setCurrentDocChat(data.id)
+  aiStore.setCurrentChat(null) // Reset AI chat when selecting doc chat
+}
+
+const handleDocCommand = async (command, data) => {
+  if (command === 'delete') {
+    await handleDeleteDocChat(data.id)
+  }
+}
+
+const handleDeleteDocChat = async (chatId) => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除这个文档聊天记录吗？',
+      '警告',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    await docChatStore.deleteDocChat(chatId)
+    ElMessage.success('文档聊天记录已删除')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to delete doc chat:', error)
+      ElMessage.error('删除文档聊天记录失败')
+    }
+  }
+}
+
+// 监听 docChats 的变化
+watch(() => docChatStore.docChats, (newDocChats) => {
+  if (activeTab.value === 'docChat' && newDocChats.length > 0) {
+    // 如果当前是文档聊天标签，并且有文档聊天
+    const currentNoteId = noteStore.currentNoteId
+    const currentNoteChats = newDocChats.filter(chat => chat.noteId === currentNoteId)
+    if (currentNoteChats.length > 0) {
+      // 选中最新的聊天
+      const latestChat = currentNoteChats[0]
+      docChatStore.setCurrentDocChat(latestChat.id)
+      nextTick(() => {
+        docTreeRef.value?.setCurrentKey(latestChat.id.toString())
+      })
+    }
+  }
+}, { deep: true })
+
 onMounted(() => {
   if (aiStore.currentChatId) {
     treeRef.value?.setCurrentKey(aiStore.currentChatId.toString())
   }
+  docChatStore.initializeDocChats()
 })
+
+watch(() => noteStore.currentNoteId, () => {
+  activeTab.value = 'docChat'
+})
+
+// 新增：计算属性，获取所有有聊天记录的笔记
+const notesWithChats = computed(() => {
+  const allNotes = Object.values(noteStore.noteTreeMap)
+  return allNotes.filter(note => {
+    const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
+    return chats.length > 0
+  }).map(note => {
+    const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
+    return {
+      id: note.id,
+      title: note.title,
+      chatCount: chats.length,
+      latestChatTitle: chats[0]?.title || '无'
+    }
+  })
+})
+
+// 新增：处理笔记卡片点击事件
+const handleNoteCardClick = (note) => {
+  noteStore.openNote(note)
+  noteStore.setCurrentNote(note.id)
+  activeTab.value = 'docChat'
+  router.push({ name: 'note', params: { id: note.id } })
+}
+
+// 导出 activeTab
+defineExpose({ activeTab })
 </script>
 
 <style scoped>
@@ -202,5 +354,36 @@ onMounted(() => {
 :deep(.el-tree-node__content:active) {
   background-color: var(--gray-3);
   color: var(--gray-5);
+}
+
+.demo-tabs > .el-tabs__content {
+  padding: 32px;
+  color: #6b778c;
+  font-size: 32px;
+  font-weight: 600;
+}
+
+.note-cards-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px;
+}
+
+.note-card {
+  width: calc(50% - 8px);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+
+.note-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+@media (max-width: 768px) {
+  .note-card {
+    width: 100%;
+  }
 }
 </style>
