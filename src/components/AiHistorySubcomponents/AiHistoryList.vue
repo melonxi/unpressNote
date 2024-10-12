@@ -107,6 +107,7 @@ import { useNoteStore } from '@/store/noteStore'
 import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
+import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 
 const props = defineProps({
   modelValue: {
@@ -124,6 +125,7 @@ const filterText = ref('')
 const treeRef = ref(null)
 const docTreeRef = ref(null)
 const router = useRouter()
+const noteOverviewStore = useNoteOverviewStore()
 
 const activeTab = computed({
   get: () => props.modelValue,
@@ -279,10 +281,9 @@ const notesWithChats = computed(() => {
 })
 
 const handleNoteCardClick = (note) => {
-  noteStore.openNote(note)
   noteStore.setCurrentNote(note.id)
-  emit('update:modelValue', 'docChat')
-  router.push({ name: 'note', params: { id: note.id } })
+  noteOverviewStore.setCurrentNoteId(note.id)
+  //aiStore.setActiveTab('noteOverview')
 }
 
 const handleDocCheck = (data, checked) => {

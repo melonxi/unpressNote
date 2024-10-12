@@ -9,6 +9,7 @@ db.version(1).stores({
 
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
   const noteOverviews = ref([])
+  const currentNoteId = ref(null)
 
   async function fetchNoteOverviews() {
     try {
@@ -63,12 +64,17 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
+  function setCurrentNoteId(noteId) {
+    currentNoteId.value = noteId
+  }
+
   return {
     noteOverviews,
     fetchNoteOverviews,
     addOrUpdateNoteOverview,
     getNoteOverview,
     deleteNoteOverview,
+    currentNoteId,
+    setCurrentNoteId,
   }
 })
-
