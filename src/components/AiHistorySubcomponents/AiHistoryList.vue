@@ -108,6 +108,15 @@ import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 
+const props = defineProps({
+  modelValue: {
+    type: String,
+    required: true
+  }
+})
+
+const emit = defineEmits(['update:modelValue'])
+
 const aiStore = useAIStore()
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
@@ -115,14 +124,6 @@ const filterText = ref('')
 const treeRef = ref(null)
 const docTreeRef = ref(null)
 const router = useRouter()
-const emit = defineEmits(['update:modelValue'])
-
-const props = defineProps({
-  modelValue: {
-    type: String,
-    required: true
-  }
-})
 
 const activeTab = computed({
   get: () => props.modelValue,
@@ -238,14 +239,11 @@ const handleDeleteDocChat = async (chatId) => {
   }
 }
 
-// 监听 docChats 的变化
 watch(() => docChatStore.docChats, (newDocChats) => {
   if (activeTab.value === 'docChat' && newDocChats.length > 0) {
-    // 如果当前是文档聊天标签，并且有文档聊天
     const currentNoteId = noteStore.currentNoteId
     const currentNoteChats = newDocChats.filter(chat => chat.noteId === currentNoteId)
     if (currentNoteChats.length > 0) {
-      // 选中最新的聊天
       const latestChat = currentNoteChats[0]
       docChatStore.setCurrentDocChat(latestChat.id)
       nextTick(() => {
@@ -262,17 +260,11 @@ onMounted(() => {
   docChatStore.initializeDocChats()
 })
 
-// 注释掉这个 watch 函数
-// watch(() => noteStore.currentNoteId, () => {
-//   activeTab.value = 'docChat'
-// })
-
-// 新增：计算属性，获取所有有聊天记录的笔记
 const notesWithChats = computed(() => {
   const allNotes = Object.values(noteStore.noteTreeMap)
   return allNotes.filter(note => {
     const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-    return chats.length > 0 && !note.is_trash // 添加 !note.is_trash 条件
+    return chats.length > 0 && !note.is_trash
   }).map(note => {
     const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
     return {
@@ -284,16 +276,12 @@ const notesWithChats = computed(() => {
   })
 })
 
-// 新增：处理笔记卡片点击事件
 const handleNoteCardClick = (note) => {
   noteStore.openNote(note)
   noteStore.setCurrentNote(note.id)
   emit('update:modelValue', 'docChat')
   router.push({ name: 'note', params: { id: note.id } })
 }
-
-// 导出 activeTab
-defineExpose({ activeTab })
 
 const handleDocCheck = (data, checked) => {
   docChatStore.setSelectedDocChats(checked.checkedKeys)
@@ -303,7 +291,6 @@ const handleTabChange = (tab) => {
   emit('update:modelValue', tab)
 }
 
-// Add these new watchers
 watch(() => aiStore.selectedChats, (newSelectedChats) => {
   nextTick(() => {
     if (treeRef.value) {
@@ -348,9 +335,9 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
   padding-left: 8px;
-  text-align: center; /* 新增：文本居中 */
-  display: flex; /* 新增：使用 flex 布局 */
-  align-items: center; /* 新增：垂直居中 */
+  text-align: center;
+  display: flex;
+  align-items: center;
 }
 
 .more-button {

@@ -27,6 +27,8 @@ export const useAIStore = defineStore('ai', () => {
 
   const currentChatTokens = ref(0)
 
+  const activeTab = ref('aiChat')  // 默认激活的标签页
+
   async function initializeChats() {
     if (!isInitialized.value) {
       try {
@@ -467,6 +469,10 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  function setActiveTab(tab) {
+    activeTab.value = tab
+  }
+
   return {
     chats,
     currentChatId,
@@ -500,5 +506,7 @@ export const useAIStore = defineStore('ai', () => {
     refreshCurrentChat,
     editAndResendMessage,
     singleTurnConversation,
+    activeTab,
+    setActiveTab,
   }
 })

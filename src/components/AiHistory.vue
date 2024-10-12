@@ -3,13 +3,13 @@
     <div class="ai-history-inner">
       <el-container class="ai-history-container">
         <el-header :height="noteHeaderHeight" class="ai-history-header">
-          <AiHistoryToolBar v-model="activeTab" />
+          <AiHistoryToolBar v-model="aiStore.activeTab" />
         </el-header>
         <el-main class="ai-history-main">
-          <AiHistoryList v-model="activeTab" />
+          <AiHistoryList v-model="aiStore.activeTab" />
         </el-main>
         <el-footer :height="noteFooterHeight" class="ai-history-footer">
-          <AiHistoryStatusBar v-model="activeTab" />
+          <AiHistoryStatusBar v-model="aiStore.activeTab" />
         </el-footer>
       </el-container>
     </div>
@@ -17,7 +17,7 @@
 </template>
 
 <script setup>
-import { ref, inject, provide, onMounted } from 'vue'
+import { ref, inject, provide, onMounted, computed } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import AiHistoryToolBar from './AiHistorySubcomponents/AiHistoryToolBar.vue'
 import AiHistoryList from './AiHistorySubcomponents/AiHistoryList.vue'
@@ -26,9 +26,10 @@ import AiHistoryStatusBar from './AiHistorySubcomponents/AiHistoryStatusBar.vue'
 const aiStore = useAIStore()
 
 const dataLoaded = ref(false)
-const activeTab = ref('aiChat')  // 默认激活的标签页
+const activeTab = computed(() => aiStore.activeTab)
 
 provide('dataLoaded', dataLoaded)
+provide('activeTab', activeTab)
 
 const showAiHistory = inject('showAiHistory')
 const noteHeaderHeight = inject('noteHeaderHeight')
@@ -40,7 +41,7 @@ onMounted(async () => {
 
 async function fetchData() {
   if (!aiStore.isInitialized) {
-    aiStore.isInitialized = true
+    await aiStore.initializeChats()
   }
   dataLoaded.value = true
 }
