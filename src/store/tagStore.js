@@ -4,8 +4,9 @@ import { ref } from 'vue'
 
 // Define tags database
 const db = new Dexie('TagsDB')
-db.version(1).stores({
-  tags: '++id, name'
+db.version(2).stores({
+  tags: '++id, name',
+  noteTags: '++id, noteId, tagId'
 })
 
 export const useTagStore = defineStore('tags', () => {
@@ -59,11 +60,45 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
+  async function addTagToNote(noteId, tagId) {
+    try {
+      await db.noteTags.add({ noteId, tagId });
+      console.log('Added tag to note:', { noteId, tagId });
+    } catch (error) {
+      console.error('Failed to add tag to note:', error);
+      throw error;
+    }
+  }
+
+  async function removeTagFromNote(noteId, tagId) {
+    try {
+      await db.noteTags.where({ noteId, tagId }).delete();
+      console.log('Removed tag from note:', { noteId, tagId });
+    } catch (error) {
+      console.error('Failed to remove tag from note:', error);
+      throw error;
+    }
+  }
+
+  async function getTagsForNote(noteId) {
+    try {
+      const noteTags = await db.noteTags.where({ noteId }).toArray();
+      const tagIds = noteTags.map(nt => nt.tagId);
+      return tags.value.filter(tag => tagIds.includes(tag.id));
+    } catch (error) {
+      console.error('Failed to get tags for note:', error);
+      throw error;
+    }
+  }
+
   return {
     tags,
     fetchTags,
     addTag,
     updateTag,
     deleteTag,
+    addTagToNote,
+    removeTagFromNote,
+    getTagsForNote,
   };
 });
