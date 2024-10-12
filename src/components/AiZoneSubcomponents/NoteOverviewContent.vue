@@ -1,60 +1,98 @@
 <template>
   <div class="note-overview-content" v-if="currentNote">
-    <div class="subtle-header">
-      <h2>Note Overview</h2>
+    <div class="card overview-section">
+      <h3>{{ currentNote.title }}</h3>
+      <div class="overview-container">
+        <el-input
+          v-if="isEditing"
+          v-model="editableSummary"
+          type="textarea"
+          :rows="4"
+          placeholder="Note overview"
+        />
+        <div v-else-if="isGenerating" class="generating-summary">
+          <Text :text="generatingOverview" />
+        </div>
+        <div v-else class="summary-display">{{ editableSummary || 'No overview available' }}</div>
+      </div>
+      <div class="overview-actions">
+        <el-button v-if="isEditing" @click="saveSummary" type="primary" size="small">保存</el-button>
+        <el-button v-if="isEditing" @click="cancelEditing" size="small">取消</el-button>
+        <el-button v-else @click="startEditing" size="small" class="edit-button">编辑</el-button>
+        <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
+          {{ isGenerating ? '生成中...' : '生成总结' }}
+        </el-button>
+        <el-button v-if="isGenerating" @click="stopGeneration" type="warning" size="small">停止</el-button>
+      </div>
     </div>
-    <div class="note-details">
-      <div class="section tags-section">
-        <div class="tags">
-          <el-input
-            ref="InputRef"
-            v-model="inputValue"
-            class="tag-input"
-            size="small"
-            placeholder="Add new tag"
-            @keyup.enter="handleInputConfirm"
-            @blur="handleInputConfirm"
-          />
-          <el-tag
-            v-for="tag in noteTags"
-            :key="tag.id"
-            closable
-            @close="removeTag(tag.id)"
-          >
-            {{ tag.name }}
-          </el-tag>
-        </div>
-      </div>
 
-      <div class="section overview-section">
-        <div class="overview-container">
-          <el-input
-            v-if="isEditing"
-            v-model="editableSummary"
-            type="textarea"
-            :rows="4"
-            placeholder="Note overview"
-          />
-          <div v-else-if="isGenerating" class="generating-summary">
-            <Text :text="generatingOverview" />
-          </div>
-          <div v-else class="summary-display">{{ editableSummary || 'No overview available' }}</div>
-        </div>
-        <div class="overview-actions">
-          <el-button v-if="isEditing" @click="saveSummary" type="primary">Save</el-button>
-          <el-button v-if="isEditing" @click="cancelEditing">Cancel</el-button>
-          <el-button v-else @click="startEditing">Edit</el-button>
-          <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating">
-            {{ isGenerating ? 'Generating...' : 'Generate Overview' }}
-          </el-button>
-          <el-button v-if="isGenerating" @click="stopGeneration" type="warning">Stop</el-button>
-        </div>
-      </div>
+    <div class="card related-chats-section">
+      <h3>Related Chats</h3>
+      <ul class="related-chats-list">
+        <li v-for="chat in relatedChats" :key="chat.id">{{ chat.title }}</li>
+      </ul>
+    </div>
 
-      <div class="section related-chats-section">
-        <ul class="related-chats-list">
-          <li v-for="chat in relatedChats" :key="chat.id">{{ chat.title }}</li>
-        </ul>
+    <div class="card tags-section">
+      <div class="tags">
+        <el-input
+          ref="InputRef"
+          v-model="inputValue"
+          class="tag-input"
+          size="small"
+          placeholder="Add new tag"
+          @keyup.enter="handleInputConfirm"
+          @blur="handleInputConfirm"
+        />
+        <el-tag
+          v-for="tag in noteTags"
+          :key="tag.id"
+          closable
+          @close="removeTag(tag.id)"
+        >
+          {{ tag.name }}
+        </el-tag>
+      </div>
+    </div>
+
+    <div class="card keywords-section">
+      <h3>Keywords</h3>
+      <div class="keywords">
+        <el-tag
+          v-for="keyword in keywords"
+          :key="keyword"
+          closable
+          @close="removeKeyword(keyword)"
+        >
+          {{ keyword }}
+        </el-tag>
+      </div>
+      <div class="keyword-actions">
+        <el-input
+          v-model="newKeyword"
+          placeholder="Add new keyword"
+          @keyup.enter="addKeyword"
+        />
+        <el-button @click="generateKeywords" :loading="isGeneratingKeywords">
+          {{ isGeneratingKeywords ? 'Generating...' : 'Generate Keywords' }}
+        </el-button>
+      </div>
+    </div>
+
+    <div class="card flashcards-section">
+      <h3>Flashcards</h3>
+      <ul class="flashcards-list">
+        <li v-for="flashcard in flashcards" :key="flashcard.id">
+          <strong>Q: {{ flashcard.question }}</strong>
+          <br />
+          A: {{ flashcard.answer }}
+          <el-button size="small" @click="removeFlashcard(flashcard.id)">Remove</el-button>
+        </li>
+      </ul>
+      <div class="flashcard-actions">
+        <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards">
+          {{ isGeneratingFlashcards ? 'Generating...' : 'Generate Flashcards' }}
+        </el-button>
       </div>
     </div>
   </div>
@@ -98,6 +136,14 @@ const generatingOverview = ref('')
 const isGenerating = ref(false)
 const isInterrupted = ref(false)
 
+const keywords = ref([])
+const flashcards = ref([])
+const newKeyword = ref('')
+const newFlashcard = ref({ question: '', answer: '' })
+
+const isGeneratingKeywords = ref(false)
+const isGeneratingFlashcards = ref(false)
+
 onBeforeMount(async () => {
   await tagStore.fetchTags()
 })
@@ -109,6 +155,8 @@ async function fetchNoteDetails() {
     noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value)
     editableSummary.value = noteOverview.value ? noteOverview.value.summary : ''
     relatedChats.value = docChatStore.docChats.filter(chat => chat.noteId === currentNoteId.value)
+    keywords.value = noteOverview.value ? noteOverview.value.keywords : []
+    flashcards.value = noteOverview.value ? noteOverview.value.flashcards : []
   }
 }
 
@@ -198,6 +246,82 @@ async function saveSummary() {
     ElMessage.error('Failed to save summary')
   }
 }
+
+async function addKeyword() {
+  if (newKeyword.value.trim()) {
+    await noteOverviewStore.addKeyword(currentNoteId.value, newKeyword.value.trim())
+    newKeyword.value = ''
+    await fetchNoteDetails()
+  }
+}
+
+async function removeKeyword(keyword) {
+  await noteOverviewStore.removeKeyword(currentNoteId.value, keyword)
+  await fetchNoteDetails()
+}
+
+async function addFlashcard() {
+  if (newFlashcard.value.question.trim() && newFlashcard.value.answer.trim()) {
+    await noteOverviewStore.addFlashcard(currentNoteId.value, {
+      id: Date.now(), // Simple unique ID generation
+      ...newFlashcard.value
+    })
+    newFlashcard.value = { question: '', answer: '' }
+    await fetchNoteDetails()
+  }
+}
+
+async function removeFlashcard(flashcardId) {
+  await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
+  await fetchNoteDetails()
+}
+
+async function updateFlashcard(flashcardId, updatedFlashcard) {
+  await noteOverviewStore.updateFlashcard(currentNoteId.value, flashcardId, updatedFlashcard)
+  await fetchNoteDetails()
+}
+
+async function generateKeywords() {
+  if (!currentNote.value) return
+
+  isGeneratingKeywords.value = true
+  const noteContent = currentNote.value.content
+  const prompt = `Based on the following note content, generate a list of 5-10 relevant keywords or key phrases. Separate each keyword or phrase with a comma:\n\n${noteContent}`
+
+  try {
+    const { response } = await aiStore.singleTurnConversation(prompt)
+    const generatedKeywords = response.split(',').map(k => k.trim())
+    await noteOverviewStore.setKeywords(currentNoteId.value, generatedKeywords)
+    await fetchNoteDetails()
+    ElMessage.success('Keywords generated successfully')
+  } catch (error) {
+    console.error('Failed to generate keywords:', error)
+    ElMessage.error('Failed to generate keywords')
+  } finally {
+    isGeneratingKeywords.value = false
+  }
+}
+
+async function generateFlashcards() {
+  if (!currentNote.value) return
+
+  isGeneratingFlashcards.value = true
+  const noteContent = currentNote.value.content
+  const prompt = `Based on the following note content, generate 3-5 flashcards. Each flashcard should have a question and an answer. Format the output as JSON, like this: [{"question": "Q1", "answer": "A1"}, {"question": "Q2", "answer": "A2"}]:\n\n${noteContent}`
+
+  try {
+    const { response } = await aiStore.singleTurnConversation(prompt)
+    const generatedFlashcards = JSON.parse(response)
+    await noteOverviewStore.setFlashcards(currentNoteId.value, generatedFlashcards)
+    await fetchNoteDetails()
+    ElMessage.success('Flashcards generated successfully')
+  } catch (error) {
+    console.error('Failed to generate flashcards:', error)
+    ElMessage.error('Failed to generate flashcards')
+  } finally {
+    isGeneratingFlashcards.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -206,77 +330,84 @@ async function saveSummary() {
   height: 100%;
   display: flex;
   flex-direction: column;
+  gap: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
 }
 
-.subtle-header {
-  margin-bottom: 16px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #e0e0e0;
-}
-
-.subtle-header h2 {
-  font-size: 1.2em;
-  font-weight: 500;
-  color: #666;
-  margin: 0;
-}
-
-.note-details {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-
-.section {
+.card {
   background-color: #fff;
-  border-radius: 3px;
-  box-shadow: rgba(15, 15, 15, 0.1) 0px 0px 0px 1px, rgba(15, 15, 15, 0.1) 0px 2px 4px;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
   padding: 16px;
+  transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+}
+
+.card:hover {
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
+}
+
+.card h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: 1.2em;
+  color: #333;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags-section {
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 
 .tags {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: flex-start;
+  align-items: center;
 }
 
 .tag-input {
   width: 120px;
-  margin-bottom: 8px;
-}
-
-.tag-input :deep(.el-input__wrapper) {
-  padding: 0 11px;
-  height: 32px;
-  line-height: 30px;
-}
-
-.el-tag {
-  height: 32px;
-  line-height: 30px;
-  margin-bottom: 8px;
 }
 
 .overview-container {
   margin-bottom: 12px;
-  font-size: 14px;
-  color: #37352f;
-  line-height: 1.5;
 }
 
 .summary-display {
-  min-height: 80px;
-  padding: 8px 12px;
+  min-height: 60px;
+  line-height: 1.5;
+  color: #333;
+}
+
+.generating-summary {
+  min-height: 60px;
+  padding: 8px;
   background-color: #f5f5f5;
-  border: 1px solid #dcdfe6;
   border-radius: 4px;
 }
 
-.generate-btn {
-  width: 100%;
-  margin-top: 8px;
+.overview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.overview-actions .el-button {
+  padding: 8px 12px;
+}
+
+.edit-button {
+  opacity: 0.7;
+  transition: opacity 0.3s;
+}
+
+.edit-button:hover {
+  opacity: 1;
 }
 
 .related-chats-list {
@@ -288,8 +419,6 @@ async function saveSummary() {
 .related-chats-list li {
   padding: 8px 0;
   border-bottom: 1px solid #eee;
-  font-size: 14px;
-  color: #37352f;
 }
 
 .related-chats-list li:last-child {
@@ -305,29 +434,49 @@ async function saveSummary() {
   color: #999;
 }
 
-.overview-actions {
+.keywords-section {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.keywords {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.keyword-actions {
+  display: flex;
   gap: 8px;
   margin-top: 12px;
 }
 
-.overview-actions .el-button {
-  flex: 1;
-  margin-right: 8px;
+.keyword-actions .el-input {
+  flex-grow: 1;
 }
 
-.overview-actions .el-button:last-child {
-  margin-right: 0;
+.flashcards-section {
+  padding-top: 12px;
+  padding-bottom: 12px;
 }
 
-.generating-summary {
-  min-height: 80px;
-  padding: 8px 12px;
-  background-color: #f5f5f5;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
-  overflow-y: auto;
-  max-height: 200px;
+.flashcards-list {
+  list-style-type: none;
+  padding: 0;
+  margin: 0;
+}
+
+.flashcards-list li {
+  margin-bottom: 16px;
+}
+
+.flashcards-list button {
+  margin-top: 8px;
+}
+
+.flashcard-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
 }
 </style>

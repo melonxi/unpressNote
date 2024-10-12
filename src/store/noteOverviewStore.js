@@ -3,8 +3,8 @@ import Dexie from 'dexie'
 import { ref } from 'vue'
 
 const db = new Dexie('NoteOverviewDB')
-db.version(1).stores({
-  noteOverviews: '++id, noteId, summary'
+db.version(2).stores({
+  noteOverviews: '++id, noteId, summary, keywords, flashcards'
 })
 
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
@@ -21,19 +21,19 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function addOrUpdateNoteOverview(noteId, summary) {
+  async function addOrUpdateNoteOverview(noteId, summary, keywords = [], flashcards = []) {
     try {
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
-        await db.noteOverviews.update(existingOverview.id, { summary })
+        await db.noteOverviews.update(existingOverview.id, { summary, keywords, flashcards })
         const index = noteOverviews.value.findIndex(no => no.id === existingOverview.id)
         if (index !== -1) {
-          noteOverviews.value[index] = { ...existingOverview, summary }
+          noteOverviews.value[index] = { ...existingOverview, summary, keywords, flashcards }
         }
-        console.log('Updated note overview:', { noteId, summary })
+        console.log('Updated note overview:', { noteId, summary, keywords, flashcards })
       } else {
-        const id = await db.noteOverviews.add({ noteId, summary })
-        const newOverview = { id, noteId, summary }
+        const id = await db.noteOverviews.add({ noteId, summary, keywords, flashcards })
+        const newOverview = { id, noteId, summary, keywords, flashcards }
         noteOverviews.value.push(newOverview)
         console.log('Added note overview:', newOverview)
       }
@@ -68,6 +68,117 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     currentNoteId.value = noteId
   }
 
+  // Keywords methods
+  async function addKeyword(noteId, keyword) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        const updatedKeywords = [...new Set([...overview.keywords, keyword])]
+        await db.noteOverviews.update(overview.id, { keywords: updatedKeywords })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, keywords: updatedKeywords }
+        }
+        console.log('Added keyword:', keyword, 'to note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to add keyword:', error)
+      throw error
+    }
+  }
+
+  async function removeKeyword(noteId, keyword) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        const updatedKeywords = overview.keywords.filter(k => k !== keyword)
+        await db.noteOverviews.update(overview.id, { keywords: updatedKeywords })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, keywords: updatedKeywords }
+        }
+        console.log('Removed keyword:', keyword, 'from note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to remove keyword:', error)
+      throw error
+    }
+  }
+
+  async function updateKeywords(noteId, keywords) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        await db.noteOverviews.update(overview.id, { keywords })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, keywords }
+        }
+        console.log('Updated keywords for note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to update keywords:', error)
+      throw error
+    }
+  }
+
+  // Flashcards methods
+  async function addFlashcard(noteId, flashcard) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        const updatedFlashcards = [...overview.flashcards, flashcard]
+        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
+        }
+        console.log('Added flashcard to note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to add flashcard:', error)
+      throw error
+    }
+  }
+
+  async function removeFlashcard(noteId, flashcardId) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        const updatedFlashcards = overview.flashcards.filter(f => f.id !== flashcardId)
+        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
+        }
+        console.log('Removed flashcard:', flashcardId, 'from note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to remove flashcard:', error)
+      throw error
+    }
+  }
+
+  async function updateFlashcard(noteId, flashcardId, updatedFlashcard) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        const updatedFlashcards = overview.flashcards.map(f => 
+          f.id === flashcardId ? { ...f, ...updatedFlashcard } : f
+        )
+        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
+        }
+        console.log('Updated flashcard:', flashcardId, 'in note:', noteId)
+      }
+    } catch (error) {
+      console.error('Failed to update flashcard:', error)
+      throw error
+    }
+  }
+
   return {
     noteOverviews,
     fetchNoteOverviews,
@@ -76,5 +187,11 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     deleteNoteOverview,
     currentNoteId,
     setCurrentNoteId,
+    addKeyword,
+    removeKeyword,
+    updateKeywords,
+    addFlashcard,
+    removeFlashcard,
+    updateFlashcard,
   }
 })
