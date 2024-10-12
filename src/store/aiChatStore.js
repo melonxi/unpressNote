@@ -120,7 +120,7 @@ export const useAIStore = defineStore('ai', () => {
   const settingsStore = useSettingsStore()
   const currentProfile = computed(() => settingsStore.currentProfile)
 
-  const sendChatRequest = async (messages, onChunk, signal) => {
+  const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
     if (!currentProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
@@ -162,6 +162,7 @@ export const useAIStore = defineStore('ai', () => {
         n,
         stop,
         response_format,
+        ...options, // 添加这行以支持额外选项，如 response_format
       });
 
       let fullContent = '';
@@ -415,7 +416,7 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const singleTurnConversation = async (message, onChunk, continueFromContent = '') => {
+  const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
     if (!currentProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
@@ -423,7 +424,6 @@ export const useAIStore = defineStore('ai', () => {
     const userMessage = { role: 'user', content: message }
     const messages = [userMessage]
 
-    // 如果有之前的内容，添加一个 assistant 消息
     if (continueFromContent) {
       messages.push({ role: 'assistant', content: continueFromContent })
     }
@@ -431,7 +431,7 @@ export const useAIStore = defineStore('ai', () => {
     try {
       console.log('开始单轮对话')
       isGenerating.value = true
-      isInterrupted.value = false  // 重置中断状态
+      isInterrupted.value = false
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: continueFromContent }
 
@@ -444,7 +444,8 @@ export const useAIStore = defineStore('ai', () => {
             onChunk(content)
           }
         },
-        abortController.value.signal
+        abortController.value.signal,
+        options
       )
 
       console.log('单轮对话完成')

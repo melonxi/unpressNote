@@ -179,6 +179,26 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
+  async function setFlashcards(noteId, flashcards) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      if (overview) {
+        await db.noteOverviews.update(overview.id, { flashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        if (index !== -1) {
+          noteOverviews.value[index] = { ...overview, flashcards }
+        }
+        console.log('Updated flashcards for note:', noteId)
+      } else {
+        // 如果概览不存在，创建一个新的
+        await addOrUpdateNoteOverview(noteId, '', [], flashcards)
+      }
+    } catch (error) {
+      console.error('Failed to set flashcards:', error)
+      throw error
+    }
+  }
+
   return {
     noteOverviews,
     fetchNoteOverviews,
@@ -193,5 +213,6 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     addFlashcard,
     removeFlashcard,
     updateFlashcard,
+    setFlashcards,
   }
 })

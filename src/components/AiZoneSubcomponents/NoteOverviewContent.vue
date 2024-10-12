@@ -79,20 +79,20 @@
       </div>
     </div>
 
-    <div class="card flashcards-section">
-      <h3>Flashcards</h3>
-      <ul class="flashcards-list">
-        <li v-for="flashcard in flashcards" :key="flashcard.id">
-          <strong>Q: {{ flashcard.question }}</strong>
-          <br />
-          A: {{ flashcard.answer }}
-          <el-button size="small" @click="removeFlashcard(flashcard.id)">Remove</el-button>
-        </li>
-      </ul>
-      <div class="flashcard-actions">
-        <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards">
-          {{ isGeneratingFlashcards ? 'Generating...' : 'Generate Flashcards' }}
-        </el-button>
+    <div class="card flashcards-container">
+      <h3>闪卡</h3>
+      <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards">
+        生成闪卡
+      </el-button>
+      <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
+        <el-collapse v-model="activeFlashcards">
+          <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="index" :name="index">
+            <template #title>
+              <div class="flashcard-question">{{ flashcard.question }}</div>
+            </template>
+            <div class="flashcard-answer">{{ flashcard.answer }}</div>
+          </el-collapse-item>
+        </el-collapse>
       </div>
     </div>
   </div>
@@ -143,6 +143,8 @@ const newFlashcard = ref({ question: '', answer: '' })
 
 const isGeneratingKeywords = ref(false)
 const isGeneratingFlashcards = ref(false)
+
+const activeFlashcards = ref([]) // 用于控制哪些闪卡是展开的
 
 onBeforeMount(async () => {
   await tagStore.fetchTags()
@@ -291,7 +293,7 @@ async function generateKeywords() {
   try {
     const { response } = await aiStore.singleTurnConversation(prompt)
     const generatedKeywords = response.split(',').map(k => k.trim())
-    await noteOverviewStore.setKeywords(currentNoteId.value, generatedKeywords)
+    await noteOverviewStore.updateKeywords(currentNoteId.value, generatedKeywords)
     await fetchNoteDetails()
     ElMessage.success('Keywords generated successfully')
   } catch (error) {
@@ -307,17 +309,43 @@ async function generateFlashcards() {
 
   isGeneratingFlashcards.value = true
   const noteContent = currentNote.value.content
-  const prompt = `Based on the following note content, generate 3-5 flashcards. Each flashcard should have a question and an answer. Format the output as JSON, like this: [{"question": "Q1", "answer": "A1"}, {"question": "Q2", "answer": "A2"}]:\n\n${noteContent}`
+  const prompt = `基于以下笔记内容，生成3-5个闪卡。每个闪卡应包含一个问题和一个答案。请以JSON格式输出，格式如下：
+  {
+    "flashcards": [
+      {"question": "问题1", "answer": "答案1"},
+      {"question": "问题2", "answer": "答案2"}
+    ]
+  }
+  
+  笔记内容：
+  ${noteContent}`
 
   try {
-    const { response } = await aiStore.singleTurnConversation(prompt)
-    const generatedFlashcards = JSON.parse(response)
-    await noteOverviewStore.setFlashcards(currentNoteId.value, generatedFlashcards)
-    await fetchNoteDetails()
-    ElMessage.success('Flashcards generated successfully')
+    const { response, isComplete } = await aiStore.singleTurnConversation(
+      prompt,
+      null,
+      null,
+      { response_format: { type: 'json_object' } }
+    )
+
+    if (isComplete) {
+      // 尝试清理响应并解析JSON
+      const cleanedResponse = response.trim().replace(/^[^{]*/, '').replace(/[^}]*$/, '')
+      const parsedResponse = JSON.parse(cleanedResponse)
+      
+      if (parsedResponse && parsedResponse.flashcards) {
+        await noteOverviewStore.setFlashcards(currentNoteId.value, parsedResponse.flashcards)
+        await fetchNoteDetails()
+        ElMessage.success('闪卡生成成功')
+      } else {
+        throw new Error('Invalid flashcard format')
+      }
+    } else {
+      ElMessage.warning('闪卡生成不完整，请重试')
+    }
   } catch (error) {
-    console.error('Failed to generate flashcards:', error)
-    ElMessage.error('Failed to generate flashcards')
+    console.error('生成闪卡失败:', error)
+    ElMessage.error('生成闪卡失败: ' + error.message)
   } finally {
     isGeneratingFlashcards.value = false
   }
@@ -332,6 +360,7 @@ async function generateFlashcards() {
   flex-direction: column;
   gap: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+  overflow-y: auto; /* 添加这一行 */
 }
 
 .card {
@@ -455,28 +484,43 @@ async function generateFlashcards() {
   flex-grow: 1;
 }
 
-.flashcards-section {
-  padding-top: 12px;
-  padding-bottom: 12px;
+.flashcards-container {
+  margin-top: 20px;
+  margin-bottom: 20px; /* 添加这一行，为底部留出一些空间 */
 }
 
 .flashcards-list {
-  list-style-type: none;
-  padding: 0;
-  margin: 0;
+  max-height: 400px; /* 设置最大高度 */
+  overflow-y: auto; /* 添加垂直滚动条 */
+  margin-top: 10px;
 }
 
-.flashcards-list li {
-  margin-bottom: 16px;
+.flashcard-question {
+  font-weight: bold;
 }
 
-.flashcards-list button {
-  margin-top: 8px;
+.flashcard-answer {
+  padding: 10px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  margin-top: 5px;
 }
 
-.flashcard-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
+/* 自定义滚动条样式 */
+.flashcards-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.flashcards-list::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.flashcards-list::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+
+.flashcards-list::-webkit-scrollbar-thumb:hover {
+  background: #555;
 }
 </style>
