@@ -25,6 +25,9 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   const currentProfile = computed(() => settingsStore.currentProfile)
 
+  const selectedDocChats = ref([])
+  const isSelectionMode = ref(false)
+
   async function initializeDocChats() {
     if (!isInitialized.value) {
       try {
@@ -309,6 +312,24 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  function toggleSelectionMode() {
+    isSelectionMode.value = !isSelectionMode.value
+    if (!isSelectionMode.value) {
+      selectedDocChats.value = []
+    }
+  }
+
+  function setSelectedDocChats(chatIds) {
+    selectedDocChats.value = chatIds
+  }
+
+  async function batchDeleteDocChats(chatIds) {
+    for (const chatId of chatIds) {
+      await deleteDocChat(chatId)
+    }
+    selectedDocChats.value = []
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -328,5 +349,10 @@ export const useDocChatStore = defineStore('docChat', () => {
     isInterrupted,
     stopGeneration,
     generateDocChatSummary,
+    selectedDocChats,
+    isSelectionMode,
+    toggleSelectionMode,
+    setSelectedDocChats,
+    batchDeleteDocChats,
   }
 })

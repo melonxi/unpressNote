@@ -10,9 +10,8 @@
         </template>
       </el-input>
     </div>
-    <el-tabs v-model="activeTab" class="demo-tabs">
-      <!-- 新增：笔记聊天概览标签页 -->
-      <el-tab-pane label="笔记聊天概览" name="noteOverview">
+    <el-tabs v-model="activeTab" class="demo-tabs" @tab-change="handleTabChange">
+      <el-tab-pane label="文档聊天概览" name="noteOverview">
         <div class="note-cards-container">
           <el-card
             v-for="note in notesWithChats"
@@ -72,6 +71,8 @@
           node-key="id"
           :current-node-key="docChatStore.currentDocChatId?.toString()"
           @node-click="handleDocNodeClick"
+          :show-checkbox="docChatStore.isSelectionMode"
+          @check="handleDocCheck"
         >
           <template #default="{ node, data }">
             <el-tooltip :content="data.title" placement="right" :show-after="500">
@@ -113,6 +114,7 @@ const treeRef = ref(null)
 const docTreeRef = ref(null)
 const activeTab = ref('aiChat')
 const router = useRouter()
+const emit = defineEmits(['update:active-tab'])
 
 const defaultProps = {
   children: 'children',
@@ -272,12 +274,20 @@ const notesWithChats = computed(() => {
 const handleNoteCardClick = (note) => {
   noteStore.openNote(note)
   noteStore.setCurrentNote(note.id)
-  activeTab.value = 'docChat'
+  emit('update:active-tab', 'docChat')
   router.push({ name: 'note', params: { id: note.id } })
 }
 
 // 导出 activeTab
 defineExpose({ activeTab })
+
+const handleDocCheck = (data, checked) => {
+  docChatStore.setSelectedDocChats(checked.checkedKeys)
+}
+
+const handleTabChange = (tab) => {
+  emit('update:active-tab', tab)
+}
 </script>
 
 <style scoped>
