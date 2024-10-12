@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import Dexie from 'dexie'
 import { ref } from 'vue'
+import { useAIStore } from './aiChatStore'
 
 // Define tags database
 const db = new Dexie('TagsDB')
@@ -91,6 +92,20 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
+  const aiStore = useAIStore()
+
+  async function generateSuggestedTags(noteContent) {
+    try {
+      const prompt = `根据以下笔记内容，生成5-10个相关的标签。每个标签应该是一个单词或短语，用逗号分隔：\n\n${noteContent}`
+      const { response } = await aiStore.singleTurnConversation(prompt)
+      const suggestedTags = response.split(',').map(tag => tag.trim())
+      return suggestedTags
+    } catch (error) {
+      console.error('Failed to generate suggested tags:', error)
+      throw error
+    }
+  }
+
   return {
     tags,
     fetchTags,
@@ -100,5 +115,6 @@ export const useTagStore = defineStore('tags', () => {
     addTagToNote,
     removeTagFromNote,
     getTagsForNote,
+    generateSuggestedTags,
   };
 });

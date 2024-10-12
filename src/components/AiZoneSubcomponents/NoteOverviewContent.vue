@@ -34,13 +34,14 @@
     </div>
 
     <div class="card tags-section">
+      <h3>标签</h3>
       <div class="tags">
         <el-input
           ref="InputRef"
           v-model="inputValue"
           class="tag-input"
           size="small"
-          placeholder="Add new tag"
+          placeholder="添加新标签"
           @keyup.enter="handleInputConfirm"
           @blur="handleInputConfirm"
         />
@@ -53,29 +54,21 @@
           {{ tag.name }}
         </el-tag>
       </div>
-    </div>
-
-    <div class="card keywords-section">
-      <h3>Keywords</h3>
-      <div class="keywords">
-        <el-tag
-          v-for="keyword in keywords"
-          :key="keyword"
-          closable
-          @close="removeKeyword(keyword)"
-        >
-          {{ keyword }}
-        </el-tag>
-      </div>
-      <div class="keyword-actions">
-        <el-input
-          v-model="newKeyword"
-          placeholder="Add new keyword"
-          @keyup.enter="addKeyword"
-        />
-        <el-button @click="generateKeywords" :loading="isGeneratingKeywords">
-          {{ isGeneratingKeywords ? 'Generating...' : 'Generate Keywords' }}
+      <div class="suggested-tags">
+        <h4>建议标签</h4>
+        <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags">
+          {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
         </el-button>
+        <div class="suggested-tag-list">
+          <el-tag
+            v-for="tag in suggestedTags"
+            :key="tag"
+            @click="addSuggestedTag(tag)"
+            style="cursor: pointer; margin-right: 5px; margin-bottom: 5px;"
+          >
+            {{ tag }}
+          </el-tag>
+        </div>
       </div>
     </div>
 
@@ -167,12 +160,12 @@ const generatingOverview = ref('')
 const isGenerating = ref(false)
 const isInterrupted = ref(false)
 
-const keywords = ref([])
+const suggestedTags = ref([])
+const isGeneratingSuggestedTags = ref(false)
+
 const flashcards = ref([])
-const newKeyword = ref('')
 const newFlashcard = ref({ question: '', answer: '' })
 
-const isGeneratingKeywords = ref(false)
 const isGeneratingFlashcards = ref(false)
 
 const activeFlashcards = ref([]) // 用于控制哪些闪卡是展开的
@@ -193,7 +186,6 @@ async function fetchNoteDetails() {
     noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value)
     editableSummary.value = noteOverview.value ? noteOverview.value.summary : ''
     relatedChats.value = docChatStore.docChats.filter(chat => chat.noteId === currentNoteId.value)
-    keywords.value = noteOverview.value ? noteOverview.value.keywords : []
     flashcards.value = noteOverview.value ? noteOverview.value.flashcards : []
   }
 }
@@ -220,7 +212,7 @@ async function handleInputConfirm() {
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
     await fetchNoteDetails()
   }
-  inputValue.value = '' // 清空输入框，而不是隐藏它
+  inputValue.value = ''
 }
 
 async function generateOverview() {
@@ -285,19 +277,6 @@ async function saveSummary() {
   }
 }
 
-async function addKeyword() {
-  if (newKeyword.value.trim()) {
-    await noteOverviewStore.addKeyword(currentNoteId.value, newKeyword.value.trim())
-    newKeyword.value = ''
-    await fetchNoteDetails()
-  }
-}
-
-async function removeKeyword(keyword) {
-  await noteOverviewStore.removeKeyword(currentNoteId.value, keyword)
-  await fetchNoteDetails()
-}
-
 async function addFlashcard() {
   if (newFlashcard.value.question.trim() && newFlashcard.value.answer.trim()) {
     await noteOverviewStore.addFlashcard(currentNoteId.value, {
@@ -317,27 +296,6 @@ async function removeFlashcard(flashcardId) {
 async function updateFlashcard(flashcardId, updatedFlashcard) {
   await noteOverviewStore.updateFlashcard(currentNoteId.value, flashcardId, updatedFlashcard)
   await fetchNoteDetails()
-}
-
-async function generateKeywords() {
-  if (!currentNote.value) return
-
-  isGeneratingKeywords.value = true
-  const noteContent = currentNote.value.content
-  const prompt = `Based on the following note content, generate a list of 5-10 relevant keywords or key phrases. Separate each keyword or phrase with a comma:\n\n${noteContent}`
-
-  try {
-    const { response } = await aiStore.singleTurnConversation(prompt)
-    const generatedKeywords = response.split(',').map(k => k.trim())
-    await noteOverviewStore.updateKeywords(currentNoteId.value, generatedKeywords)
-    await fetchNoteDetails()
-    ElMessage.success('Keywords generated successfully')
-  } catch (error) {
-    console.error('Failed to generate keywords:', error)
-    ElMessage.error('Failed to generate keywords')
-  } finally {
-    isGeneratingKeywords.value = false
-  }
 }
 
 async function generateFlashcards() {
@@ -381,6 +339,32 @@ async function saveFlashcard() {
     await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
   }
   flashcardDialogVisible.value = false
+  await fetchNoteDetails()
+}
+
+async function generateSuggestedTags() {
+  if (!currentNote.value) return
+
+  isGeneratingSuggestedTags.value = true
+  try {
+    const generatedTags = await tagStore.generateSuggestedTags(currentNote.value.content)
+    suggestedTags.value = generatedTags
+    ElMessage.success('标签生成成功')
+  } catch (error) {
+    console.error('生成标签失败:', error)
+    ElMessage.error('生成标签失败')
+  } finally {
+    isGeneratingSuggestedTags.value = false
+  }
+}
+
+async function addSuggestedTag(tagName) {
+  let tag = tagStore.tags.find(t => t.name === tagName)
+  if (!tag) {
+    tag = await tagStore.addTag({ name: tagName })
+  }
+  await tagStore.addTagToNote(currentNoteId.value, tag.id)
+  suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
   await fetchNoteDetails()
 }
 </script>
@@ -496,27 +480,6 @@ async function saveFlashcard() {
   color: #999;
 }
 
-.keywords-section {
-  padding-top: 12px;
-  padding-bottom: 12px;
-}
-
-.keywords {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.keyword-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.keyword-actions .el-input {
-  flex-grow: 1;
-}
-
 .flashcards-container {
   margin-top: 20px;
   margin-bottom: 20px; /* 添加这一行，为底部留出一些空间 */
@@ -571,5 +534,13 @@ async function saveFlashcard() {
 
 .flashcard-actions .el-button {
   margin-left: 10px;
+}
+
+.suggested-tags {
+  margin-top: 15px;
+}
+
+.suggested-tag-list {
+  margin-top: 10px;
 }
 </style>
