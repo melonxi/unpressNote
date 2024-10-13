@@ -71,11 +71,10 @@ const currentTags = computed(() => {
 })
 
 // 修改 watch 函数，使用异步操作
-watch(currentNoteId, async (newNoteId) => {
+watch(currentNoteId, async (newNoteId, oldNoteId) => {
   if (newNoteId) {
-    console.log('currentNoteId changed to:', newNoteId);
-    noteTags.value = await tagStore.getTagsForNote(newNoteId);
-    console.log('Updated noteTags:', noteTags.value);
+    noteTags.value = await tagStore.getTagsForNote(newNoteId)
+    suggestedTags.value = await tagStore.currentSuggestedTags(newNoteId)
   }
 }, { immediate: true })
 
@@ -90,6 +89,8 @@ onMounted(async () => {
 
 async function removeTag(tagId) {
   await tagStore.removeTagFromNote(currentNoteId.value, tagId)
+  // 更新 noteTags
+  noteTags.value = noteTags.value.filter(tag => tag.id !== tagId)
 }
 
 async function handleInputConfirm() {
@@ -100,6 +101,8 @@ async function handleInputConfirm() {
     }
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
   }
+  //刷新noteTags
+  noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
   inputValue.value = ''
 }
 
@@ -108,10 +111,10 @@ async function generateSuggestedTags() {
 
   isGeneratingSuggestedTags.value = true
   try {
-    // 确保 noteTags.value 是一个数组
     const existingTags = Array.isArray(noteTags.value) ? noteTags.value : [];
-    const generatedTags = await tagStore.generateSuggestedTags(currentNote.value.content, existingTags)
-    suggestedTags.value = generatedTags
+    const newSuggestedTags = await tagStore.generateSuggestedTags(currentNoteId.value, currentNote.value.content, existingTags)
+    // 直接更新 suggestedTags
+    suggestedTags.value = newSuggestedTags
     ElMessage.success('标签生成成功')
   } catch (error) {
     console.error('生成标签失败:', error)
@@ -127,8 +130,12 @@ async function addSuggestedTag(tagName) {
     tag = await tagStore.addTag({ name: tagName })
   }
   await tagStore.addTagToNote(currentNoteId.value, tag.id)
+  
+  // 更新 noteTags
+  noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+  
+  // 从建议标签中移除已添加的标签
   suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
-  //emit('fetchNoteDetails')
 }
 </script>
 

@@ -1,13 +1,13 @@
 import { defineStore } from 'pinia'
 import Dexie from 'dexie'
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useAIStore } from './aiChatStore'
 
 // Define tags database
 const db = new Dexie('TagsDB')
-db.version(2).stores({
+db.version(3).stores({
   tags: '++id, name',
-  noteTags: '++id, noteId, tagId'
+  noteTags: '++id, [noteId+tagId], noteId, tagId'
 })
 
 export const useTagStore = defineStore('tags', () => {
@@ -63,8 +63,16 @@ export const useTagStore = defineStore('tags', () => {
 
   async function addTagToNote(noteId, tagId) {
     try {
-      await db.noteTags.add({ noteId, tagId });
-      console.log('Added tag to note:', { noteId, tagId });
+      // 检查标签是否已经与笔记关联
+      const existingNoteTag = await db.noteTags.where({ noteId, tagId }).first();
+      if (!existingNoteTag) {
+        await db.noteTags.add({ noteId, tagId });
+        console.log('Added tag to note:', { noteId, tagId });
+      } else {
+        console.log('Tag already associated with note:', { noteId, tagId });
+      }
+      // 返回更新后的标签列表
+      return await getTagsForNote(noteId);
     } catch (error) {
       console.error('Failed to add tag to note:', error);
       throw error;
@@ -75,6 +83,8 @@ export const useTagStore = defineStore('tags', () => {
     try {
       await db.noteTags.where({ noteId, tagId }).delete();
       console.log('Removed tag from note:', { noteId, tagId });
+      // 返回更新后的标签列表
+      return await getTagsForNote(noteId);
     } catch (error) {
       console.error('Failed to remove tag from note:', error);
       throw error;
@@ -98,7 +108,13 @@ export const useTagStore = defineStore('tags', () => {
 
   const aiStore = useAIStore()
 
-  async function generateSuggestedTags(noteContent, existingTags) {
+  // 新增：用于存储每个笔记的建议标签
+  const suggestedTagsMap = ref({})
+
+  // 新增：根据当前笔记 ID 获取建议标签的计算属性
+  const currentSuggestedTags = computed(() => (noteId) => suggestedTagsMap.value[noteId] || [])
+
+  async function generateSuggestedTags(noteId, noteContent, existingTags) {
     try {
       const existingTagsString = existingTags.map(tag => tag.name).join(', ');
       const prompt = `根据以下笔记内容，生成5-10个相关的标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
@@ -113,7 +129,12 @@ ${existingTagsString}
 
       const { response } = await aiStore.singleTurnConversation(prompt)
       const suggestedTags = response.split(',').map(tag => tag.trim())
-      return suggestedTags.filter(tag => !existingTags.some(existingTag => existingTag.name.toLowerCase() === tag.toLowerCase()))
+      const filteredTags = suggestedTags.filter(tag => !existingTags.some(existingTag => existingTag.name.toLowerCase() === tag.toLowerCase()))
+      
+      // 将生成的建议标签存储到 suggestedTagsMap 中
+      suggestedTagsMap.value[noteId] = filteredTags
+
+      return filteredTags
     } catch (error) {
       console.error('Failed to generate suggested tags:', error)
       throw error
@@ -138,6 +159,11 @@ ${existingTagsString}
     }
   }
 
+  // 新增：清除特定笔记的建议标签
+  function clearSuggestedTags(noteId) {
+    delete suggestedTagsMap.value[noteId]
+  }
+
   return {
     tags,
     fetchTags,
@@ -150,5 +176,7 @@ ${existingTagsString}
     generateSuggestedTags,
     getAllTags,
     getAllNoteTags,
+    currentSuggestedTags,
+    clearSuggestedTags,
   };
 });
