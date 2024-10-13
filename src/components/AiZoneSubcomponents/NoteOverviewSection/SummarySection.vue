@@ -51,33 +51,19 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElButton, ElInput } from 'element-plus'
-
-const props = defineProps({
-  currentNoteId: {
-    type: String,
-    required: true
-  },
-  currentNote: {
-    type: Object,
-    required: true
-  },
-  noteOverview: {
-    type: Object,
-    required: false,
-    default: () => ({})
-  },
-  noteTags: {
-    type: Array,
-    default: () => []
-  }
-})
 
 const emit = defineEmits(['fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
+const noteStore = useNoteStore()
+
+const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+
 
 const editableSummary = ref('')
 const isEditing = ref(false)
@@ -86,17 +72,26 @@ const generatedSummary = ref('')
 const summaryDialogVisible = ref(false)
 const editingGeneratedSummary = ref('')
 
-// Watch for changes in currentNoteId
-watch(() => props.currentNoteId, async (newNoteId) => {
-  if (newNoteId) {
-    editableSummary.value = await noteOverviewStore.getSummary(newNoteId)
-    generatedSummary.value = noteOverviewStore.getGeneratedSummary(newNoteId)
-  }
+// 添加新的计算属性
+const currentSummary = computed(() => {
+  const overview = noteOverviewStore.noteOverviews.find(o => o.noteId === currentNoteId.value)
+  return overview ? overview.summary : ''
 })
 
-// Clear generated summary when component is mounted
+// 当currentNoteId变化时，更新editableSummary和generatedSummary
+watch(currentNoteId, (newNoteId) => {
+  if (newNoteId) {
+    editableSummary.value = currentSummary.value
+    generatedSummary.value = noteOverviewStore.getGeneratedSummary(newNoteId)
+  }
+}, { immediate: true })
+
+// 当组件挂载时，如果currentNoteId有值，则更新editableSummary
 onMounted(() => {
-  noteOverviewStore.clearGeneratedSummary(props.currentNoteId)
+  if (currentNoteId.value) {
+    editableSummary.value = currentSummary.value
+    console.log('editableSummary', editableSummary.value)
+  }
 })
 
 function startEditing() {
@@ -105,12 +100,11 @@ function startEditing() {
 
 function cancelEditing() {
   isEditing.value = false
-  editableSummary.value = props.noteOverview ? props.noteOverview.summary : ''
 }
 
 async function saveSummary() {
   try {
-    await noteOverviewStore.addOrUpdateSummary(props.currentNoteId, editableSummary.value)
+    await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, editableSummary.value)
     isEditing.value = false
     ElMessage.success('Summary saved successfully')
     emit('fetchNoteDetails')
@@ -121,14 +115,14 @@ async function saveSummary() {
 }
 
 async function generateOverview() {
-  if (!props.currentNote) return
+  if (!currentNote.value) return
 
   isGenerating.value = true
   generatedSummary.value = '' // Clear previous generated content
 
   try {
-    const noteContent = props.currentNote.content
-    const response = await noteOverviewStore.generateSummary(props.currentNoteId, noteContent)
+    const noteContent = currentNote.value.content
+    const response = await noteOverviewStore.generateSummary(currentNoteId.value, noteContent)
     generatedSummary.value = response
     ElMessage.success('概述生成成功，您可以查看并编辑它')
   } catch (error) {
@@ -152,7 +146,7 @@ function editGeneratedSummary() {
 
 function discardGeneratedSummary() {
   generatedSummary.value = ''
-  noteOverviewStore.clearGeneratedSummary(props.currentNoteId)
+  noteOverviewStore.clearGeneratedSummary(currentNoteId.value)
 }
 
 function saveEditedGeneratedSummary() {

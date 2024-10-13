@@ -5,10 +5,6 @@
         <div class="section-wrapper">
           <component
             :is="element.component"
-            :currentNoteId="currentNoteId"
-            :currentNote="currentNote"
-            :noteOverview="noteOverview"
-            :noteTags="noteTags"
             @fetchNoteDetails="fetchNoteDetails"
           />
         </div>
@@ -23,25 +19,21 @@
 <script setup>
 import { ref, computed, onMounted, watch, markRaw } from 'vue'
 import draggable from 'vuedraggable'
-
 import { useNoteStore } from '@/store/noteStore'
-import { useTagStore } from '@/store/tagStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { useTagStore } from '@/store/tagStore'
 
 import SummarySection from './NoteOverviewSection/SummarySection.vue'
 import RelatedChatsSection from './NoteOverviewSection/RelatedChatsSection.vue'
 import TagsSection from './NoteOverviewSection/TagsSection.vue'
 import FlashcardsSection from './NoteOverviewSection/FlashcardsSection.vue'
 
+const noteTags = ref([])
 const noteStore = useNoteStore()
-const tagStore = useTagStore()
 const noteOverviewStore = useNoteOverviewStore()
-
+const tagStore = useTagStore()
 const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-
-const noteTags = ref([])
-const noteOverview = ref({})
 
 const sections = ref([
   { name: 'summary', component: markRaw(SummarySection) },
@@ -50,24 +42,51 @@ const sections = ref([
   { name: 'flashcards', component: markRaw(FlashcardsSection) },
 ])
 
-async function fetchNoteDetails() {
-  if (currentNoteId.value) {
-    await tagStore.fetchTags()
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-    noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value) || {}
-  }
-}
+const emit = defineEmits(['fetchNoteDetails'])
 
 function onDragEnd() {
   // 可以在这里添加保存排序顺序的逻辑
 }
 
-onMounted(() => {
-  fetchNoteDetails()
-})
+function fetchNoteDetails() {
+  // 实现获取笔记详情的逻辑
+  // 可能需要调用 store 中的方法或发起 API 请求
+  // 完成后，可能需要更新 currentNote
+}
 
-watch(currentNoteId, () => {
-  fetchNoteDetails()
+// 添加这个函数来打印关联表
+async function printAssociationTable() {
+  try {
+    const allNotes = await noteStore.getAllNotes()
+    const allTags = await tagStore.getAllTags()
+    const allNoteTags = await tagStore.getAllNoteTags()
+
+    console.log('All Notes:', allNotes)
+    console.log('All Tags:', allTags)
+    console.log('All Note-Tag Associations:', allNoteTags)
+
+    // 创建一个更易读的关联表
+    const associationTable = allNotes.map(note => {
+      const noteTags = allNoteTags
+        .filter(nt => nt.noteId === note.id)
+        .map(nt => allTags.find(tag => tag.id === nt.tagId))
+        .filter(tag => tag) // 移除未定义的标签
+
+      return {
+        noteId: note.id,
+        noteTitle: note.title,
+        tags: noteTags.map(tag => ({ id: tag.id, name: tag.name }))
+      }
+    })
+
+    console.log('Association Table:', associationTable)
+  } catch (error) {
+    console.error('Error printing association table:', error)
+  }
+}
+
+onMounted(async () => {
+  await printAssociationTable()
 })
 </script>
 

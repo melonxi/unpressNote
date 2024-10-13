@@ -509,6 +509,15 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function getAllNotes() {
+    try {
+      return await db.notes.toArray()
+    } catch (error) {
+      console.error('Failed to get all notes:', error)
+      throw error
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -538,5 +547,6 @@ export const useNoteStore = defineStore('notes', () => {
     emptyTrash,
     favoriteNotes,
     toggleFavorite,
+    getAllNotes,
   }
 })

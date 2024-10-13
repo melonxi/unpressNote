@@ -40,37 +40,56 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useTagStore } from '@/store/tagStore'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 
-const props = defineProps({
-  currentNoteId: {
-    type: String,
-    required: true
-  },
-  noteTags: {
-    type: Array,
-    required: true
-  },
-  currentNote: {
-    type: Object,
-    required: true
-  }
-})
+import { useTagStore } from '@/store/tagStore'
+import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { useNoteStore } from '@/store/noteStore'
 
-const emit = defineEmits(['fetchNoteDetails'])
+//const emit = defineEmits(['fetchNoteDetails'])
 
 const tagStore = useTagStore()
+const noteStore = useNoteStore()
+const noteOverviewStore = useNoteOverviewStore()
+
+const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const inputValue = ref('')
 const InputRef = ref(null)
 const suggestedTags = ref([])
 const isGeneratingSuggestedTags = ref(false)
+const noteTags = ref([])
+
+// 添加新的计算属性
+const currentTags = computed(() => {
+  console.log('Computing currentTags for noteId:', currentNoteId.value);
+  const tags = tagStore.getTagsForNote(currentNoteId.value);
+  console.log('currentTags:', tags);
+  return tags;
+})
+
+// 修改 watch 函数，使用异步操作
+watch(currentNoteId, async (newNoteId) => {
+  if (newNoteId) {
+    console.log('currentNoteId changed to:', newNoteId);
+    noteTags.value = await tagStore.getTagsForNote(newNoteId);
+    console.log('Updated noteTags:', noteTags.value);
+  }
+}, { immediate: true })
+
+// 修改 onMounted 钩子，使用异步操作
+onMounted(async () => {
+  if (currentNoteId.value) {
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value);
+    console.log("onMounted: noteTags.value", noteTags.value);
+  }
+})
+
 
 async function removeTag(tagId) {
-  await tagStore.removeTagFromNote(props.currentNoteId, tagId)
-  emit('fetchNoteDetails')
+  await tagStore.removeTagFromNote(currentNoteId.value, tagId)
 }
 
 async function handleInputConfirm() {
@@ -79,18 +98,19 @@ async function handleInputConfirm() {
     if (!tag) {
       tag = await tagStore.addTag({ name: inputValue.value })
     }
-    await tagStore.addTagToNote(props.currentNoteId, tag.id)
-    emit('fetchNoteDetails')
+    await tagStore.addTagToNote(currentNoteId.value, tag.id)
   }
   inputValue.value = ''
 }
 
 async function generateSuggestedTags() {
-  if (!props.currentNote) return
+  if (!currentNote.value) return
 
   isGeneratingSuggestedTags.value = true
   try {
-    const generatedTags = await tagStore.generateSuggestedTags(props.currentNote.content, props.noteTags)
+    // 确保 noteTags.value 是一个数组
+    const existingTags = Array.isArray(noteTags.value) ? noteTags.value : [];
+    const generatedTags = await tagStore.generateSuggestedTags(currentNote.value.content, existingTags)
     suggestedTags.value = generatedTags
     ElMessage.success('标签生成成功')
   } catch (error) {
@@ -106,9 +126,9 @@ async function addSuggestedTag(tagName) {
   if (!tag) {
     tag = await tagStore.addTag({ name: tagName })
   }
-  await tagStore.addTagToNote(props.currentNoteId, tag.id)
+  await tagStore.addTagToNote(currentNoteId.value, tag.id)
   suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
-  emit('fetchNoteDetails')
+  //emit('fetchNoteDetails')
 }
 </script>
 

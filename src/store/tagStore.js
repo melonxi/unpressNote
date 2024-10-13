@@ -84,8 +84,12 @@ export const useTagStore = defineStore('tags', () => {
   async function getTagsForNote(noteId) {
     try {
       const noteTags = await db.noteTags.where({ noteId }).toArray();
+      console.log('noteTags for noteId', noteId, ':', noteTags);
       const tagIds = noteTags.map(nt => nt.tagId);
-      return tags.value.filter(tag => tagIds.includes(tag.id));
+      console.log('tagIds:', tagIds);
+      const filteredTags = tags.value.filter(tag => tagIds.includes(tag.id));
+      console.log('filtered tags:', filteredTags);
+      return filteredTags;
     } catch (error) {
       console.error('Failed to get tags for note:', error);
       throw error;
@@ -116,6 +120,24 @@ ${existingTagsString}
     }
   }
 
+  async function getAllTags() {
+    try {
+      return await db.tags.toArray()
+    } catch (error) {
+      console.error('Failed to get all tags:', error)
+      throw error
+    }
+  }
+
+  async function getAllNoteTags() {
+    try {
+      return await db.noteTags.toArray()
+    } catch (error) {
+      console.error('Failed to get all note-tag associations:', error)
+      throw error
+    }
+  }
+
   return {
     tags,
     fetchTags,
@@ -126,5 +148,7 @@ ${existingTagsString}
     removeTagFromNote,
     getTagsForNote,
     generateSuggestedTags,
+    getAllTags,
+    getAllNoteTags,
   };
 });

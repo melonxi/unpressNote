@@ -1,9 +1,9 @@
 <template>
   <div class="card flashcards-section">
     <h3>闪卡</h3>
-    <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
+    <div class="flashcards-list" v-if="flashcards && flashcards.length > 0">
       <el-collapse v-model="activeFlashcards">
-        <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="flashcard.id" :name="index">
+        <el-collapse-item v-for="(flashcard, index) in flashcards" :key="flashcard.id" :name="index">
           <template #title>
             <div class="flashcard-question"><strong>Q:</strong> {{ flashcard.question }}</div>
           </template>
@@ -76,55 +76,46 @@ import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 
-const props = defineProps({
-  currentNoteId: {
-    type: String,
-    required: true
-  },
-  noteOverview: {
-    type: Object,
-    required: true
-  },
-  currentNote: {  // 添加这个 prop 定义
-    type: Object,
-    required: true
-  },
-  noteTags: {  // 添加这个 prop 定义
-    type: Array,
-    default: () => []
-  }
-})
 
 const emit = defineEmits(['fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
 
+// 使用 computed 属性获取 currentNoteId
+const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+
+// 修改：使用计算属性获取当前笔记的闪卡
+const flashcards = computed(() => {
+  const overview = noteOverviewStore.getNoteOverview(currentNoteId.value)
+  return overview ? overview.flashcards || [] : []
+})
+
 const flashcardsToGenerate = ref(3)
 const isGeneratingFlashcards = ref(false)
 const activeFlashcards = ref([])
 const flashcardDialogVisible = ref(false)
 const editingFlashcard = ref({ id: null, question: '', answer: '' })
-const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(props.currentNoteId))
+const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(currentNoteId.value))
 
 async function generateFlashcards() {
-  if (!props.currentNote || !props.currentNote.content) {
+  if (!currentNote.value || !currentNote.value.content) {
     ElMessage.warning('当前没有可用的笔记内容')
     return
   }
 
   isGeneratingFlashcards.value = true
   try {
-    const docContent = props.currentNote.content
-    const existingFlashcards = props.noteOverview?.flashcards || []
+    const docContent = currentNote.value.content
+    const existingFlashcards = flashcards.value || []
     const generatedCards = await noteOverviewStore.generateFlashcards(
-      props.currentNoteId,
+      currentNoteId.value,
       docContent,
       flashcardsToGenerate.value,
       existingFlashcards
     )
-    // 生成后立即保存到 store
-    noteOverviewStore.setGeneratedFlashcards(props.currentNoteId, generatedCards)
+    noteOverviewStore.setGeneratedFlashcards(currentNoteId.value, generatedCards)
     ElMessage.success(`成功生成 ${generatedCards.length} 张闪卡`)
   } catch (error) {
     console.error('生成闪卡失败:', error)
@@ -135,8 +126,8 @@ async function generateFlashcards() {
 }
 
 async function addGeneratedFlashcard(flashcard) {
-  await noteOverviewStore.addFlashcard(props.currentNoteId, flashcard)
-  await noteOverviewStore.removeGeneratedFlashcard(props.currentNoteId, flashcard.id)
+  await noteOverviewStore.addFlashcard(currentNoteId.value, flashcard)
+  await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, flashcard.id)
   emit('fetchNoteDetails')
   ElMessage.success('闪卡已添加')
 }
@@ -147,12 +138,12 @@ function editGeneratedFlashcard(index) {
 }
 
 async function retryGeneration() {
-  await noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
+  await noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   await generateFlashcards()
 }
 
 function discardGeneratedFlashcards() {
-  noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
+  noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   ElMessage.info('已放弃候选闪卡')
 }
 
@@ -168,29 +159,41 @@ async function editFlashcard(flashcard) {
 
 async function saveFlashcard() {
   if (editingFlashcard.value.id) {
-    await noteOverviewStore.updateFlashcard(props.currentNoteId, editingFlashcard.value.id, editingFlashcard.value)
+    await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
   } else {
-    await noteOverviewStore.addFlashcard(props.currentNoteId, editingFlashcard.value)
+    await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
   }
   flashcardDialogVisible.value = false
   emit('fetchNoteDetails')
 }
 
 async function removeFlashcard(flashcardId) {
-  await noteOverviewStore.removeFlashcard(props.currentNoteId, flashcardId)
+  await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
   emit('fetchNoteDetails')
 }
 
-watch(() => props.currentNoteId, (newNoteId) => {
+// 修改：watch 函数，当 currentNoteId 变化时更新闪卡
+watch(currentNoteId, async (newNoteId) => {
   if (newNoteId) {
-    // 切换笔记时，只需要获取新笔记的候选闪卡
-    const savedFlashcards = noteOverviewStore.getGeneratedFlashcards(newNoteId)
-    noteOverviewStore.setGeneratedFlashcards(newNoteId, savedFlashcards)
+    await updateFlashcards(newNoteId)
   }
-})
+}, { immediate: true })
 
-onMounted(() => {
-  noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
+// 新增：更新闪卡的函数
+async function updateFlashcards(noteId) {
+  const overview = await noteOverviewStore.getNoteOverview(noteId)
+  if (overview) {
+    // 如果需要，这里可以进行额外的处理
+    console.log('Updated flashcards for note:', noteId)
+  }
+}
+
+// 修改：onMounted 钩子
+onMounted(async () => {
+  if (currentNoteId.value) {
+    await updateFlashcards(currentNoteId.value)
+    noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
+  }
 })
 </script>
 
