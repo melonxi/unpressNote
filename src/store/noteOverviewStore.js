@@ -162,7 +162,7 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
         `问题：${fc.question}\n答案：${fc.answer}`
       ).join('\n\n');
 
-      const prompt = `根据以下文档内容生成 ${count} 张闪卡。每张闪卡应包含一个问题和相应的答案。请确保生成的闪卡与已存在的闪卡不重复。请以JSON格式返回结果，格式为：[{"question": "问题1", "answer": "答案1"}, {"question": "问题2", "answer": "答案2"}, ...]
+      const prompt = `根据以下文档内容务必生成 ${count} 张闪卡。每张闪卡应包含一个问题和相应的答案。请确保生成的闪卡与已存在的闪卡不重复。请以JSON格式返回结果，格式为：[{"question": "问题1", "answer": "答案1"}, {"question": "问题2", "answer": "答案2"}, ...]
 
 文档内容：
 ${docContent}

@@ -76,29 +76,34 @@ import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 
-
-const emit = defineEmits(['fetchNoteDetails'])
-
+// 初始化 store
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
 
-// 使用 computed 属性获取 currentNoteId
+// 计算属性：获取当前笔记 ID
 const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+// 计算属性：获取当前笔记对象
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
-// 新增：使用 ref 来存储闪卡数据
+// 使用 ref 存储闪卡数据
 const flashcardsData = ref([])
 
-// 修改：使用 ref 数据作为闪卡来源
+// 计算属性：获取闪卡数据
 const flashcards = computed(() => flashcardsData.value)
 
-const flashcardsToGenerate = ref(3)
-const isGeneratingFlashcards = ref(false)
-const activeFlashcards = ref([])
-const flashcardDialogVisible = ref(false)
-const editingFlashcard = ref({ id: null, question: '', answer: '' })
+// 定义响应式变量
+const flashcardsToGenerate = ref(3) // 要生成的闪卡数量
+const isGeneratingFlashcards = ref(false) // 是否正在生成闪卡
+const activeFlashcards = ref([]) // 当前展开的闪卡
+const flashcardDialogVisible = ref(false) // 闪卡编辑对话框是否可见
+const editingFlashcard = ref({ id: null, question: '', answer: '' }) // 正在编辑的闪卡
+// 计算属性：获取生成的闪卡
 const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(currentNoteId.value))
 
+/**
+ * 生成闪卡
+ * 根据当前笔记内容生成指定数量的闪卡
+ */
 async function generateFlashcards() {
   if (!currentNote.value || !currentNote.value.content) {
     ElMessage.warning('当前没有可用的笔记内容')
@@ -125,40 +130,65 @@ async function generateFlashcards() {
   }
 }
 
+/**
+ * 添加生成的闪卡
+ * @param {Object} flashcard - 要添加的闪卡对象
+ */
 async function addGeneratedFlashcard(flashcard) {
   await noteOverviewStore.addFlashcard(currentNoteId.value, flashcard)
   await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, flashcard.id)
-  // 添加这一行来更新闪卡数据
   await updateFlashcards(currentNoteId.value)
-  emit('fetchNoteDetails')
   ElMessage.success('闪卡已添加')
 }
 
+/**
+ * 编辑生成的闪卡
+ * @param {number} index - 要编辑的闪卡索引
+ */
 function editGeneratedFlashcard(index) {
   editingFlashcard.value = { ...generatedFlashcards.value[index] }
   flashcardDialogVisible.value = true
 }
 
+/**
+ * 重新生成闪卡
+ * 清除已生成的闪卡并重新生成
+ */
 async function retryGeneration() {
   await noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   await generateFlashcards()
 }
 
+/**
+ * 放弃生成的闪卡
+ */
 function discardGeneratedFlashcards() {
   noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   ElMessage.info('已放弃候选闪卡')
 }
 
+/**
+ * 添加新闪卡
+ * 打开编辑对话框，准备添加新闪卡
+ */
 async function addNewFlashcard() {
   editingFlashcard.value = { id: null, question: '', answer: '' }
   flashcardDialogVisible.value = true
 }
 
+/**
+ * 编辑现有闪卡
+ * @param {Object} flashcard - 要编辑的闪卡对象
+ */
 async function editFlashcard(flashcard) {
   editingFlashcard.value = { ...flashcard }
   flashcardDialogVisible.value = true
 }
 
+/**
+ * 保存闪卡
+ * 根据闪卡是否有 ID 来决定是更新还是添加新闪卡
+ */
 async function saveFlashcard() {
   if (editingFlashcard.value.id) {
     await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
@@ -166,22 +196,27 @@ async function saveFlashcard() {
     await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
   }
   flashcardDialogVisible.value = false
-  emit('fetchNoteDetails')
 }
 
+/**
+ * 删除闪卡
+ * @param {string} flashcardId - 要删除的闪卡 ID
+ */
 async function removeFlashcard(flashcardId) {
   await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
-  emit('fetchNoteDetails')
 }
 
-// 修改：watch 函数，当 currentNoteId 变化时更新闪卡
+// 监听当前笔记 ID 的变化，更新闪卡数据
 watch(currentNoteId, async (newNoteId) => {
   if (newNoteId) {
     await updateFlashcards(newNoteId)
   }
 }, { immediate: true })
 
-// 修改：更新闪卡的函数
+/**
+ * 更新闪卡数据
+ * @param {string} noteId - 笔记 ID
+ */
 async function updateFlashcards(noteId) {
   const overview = await noteOverviewStore.getNoteOverview(noteId)
   if (overview) {
@@ -190,7 +225,7 @@ async function updateFlashcards(noteId) {
   }
 }
 
-// 修改：onMounted 钩子
+// 组件挂载时，如果有当前笔记 ID，则更新闪卡数据
 onMounted(async () => {
   if (currentNoteId.value) {
     await updateFlashcards(currentNoteId.value)
