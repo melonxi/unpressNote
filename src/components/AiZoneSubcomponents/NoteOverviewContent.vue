@@ -1,28 +1,19 @@
 <template>
   <div class="note-overview-content" v-if="currentNote">
-    <SummarySection
-      :currentNoteId="currentNoteId"
-      :currentNote="currentNote"
-      :noteOverview="noteOverview"
-      @fetchNoteDetails="fetchNoteDetails"
-    />
-
-    <RelatedChatsSection
-      :currentNoteId="currentNoteId"
-    />
-
-    <TagsSection
-      :currentNoteId="currentNoteId"
-      :noteTags="noteTags"
-      :currentNote="currentNote"
-      @fetchNoteDetails="fetchNoteDetails"
-    />
-
-    <FlashcardsSection
-      :currentNoteId="currentNoteId"
-      :noteOverview="noteOverview"
-      @fetchNoteDetails="fetchNoteDetails"
-    />
+    <draggable v-model="sections" item-key="name" @end="onDragEnd" class="draggable-container">
+      <template #item="{ element }">
+        <div class="section-wrapper">
+          <component
+            :is="element.component"
+            :currentNoteId="currentNoteId"
+            :currentNote="currentNote"
+            :noteOverview="noteOverview"
+            :noteTags="noteTags"
+            @fetchNoteDetails="fetchNoteDetails"
+          />
+        </div>
+      </template>
+    </draggable>
   </div>
   <div v-else class="empty-state">
     <p>No note selected</p>
@@ -31,6 +22,7 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import draggable from 'vuedraggable'
 import { useNoteStore } from '@/store/noteStore'
 import { useTagStore } from '@/store/tagStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
@@ -49,12 +41,23 @@ const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 const noteTags = ref([])
 const noteOverview = ref(null)
 
+const sections = ref([
+  { name: 'summary', component: SummarySection },
+  { name: 'relatedChats', component: RelatedChatsSection },
+  { name: 'tags', component: TagsSection },
+  { name: 'flashcards', component: FlashcardsSection },
+])
+
 async function fetchNoteDetails() {
   if (currentNoteId.value) {
     await tagStore.fetchTags()
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
     noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value)
   }
+}
+
+function onDragEnd() {
+  // 可以在这里添加保存排序顺序的逻辑
 }
 
 onMounted(() => {
@@ -72,9 +75,18 @@ watch(currentNoteId, () => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 20px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   overflow-y: auto;
+}
+
+.draggable-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.section-wrapper {
+  width: 100%;
 }
 
 .empty-state {
