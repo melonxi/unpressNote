@@ -86,11 +86,11 @@ const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
-// 修改：使用计算属性获取当前笔记的闪卡
-const flashcards = computed(() => {
-  const overview = noteOverviewStore.getNoteOverview(currentNoteId.value)
-  return overview ? overview.flashcards || [] : []
-})
+// 新增：使用 ref 来存储闪卡数据
+const flashcardsData = ref([])
+
+// 修改：使用 ref 数据作为闪卡来源
+const flashcards = computed(() => flashcardsData.value)
 
 const flashcardsToGenerate = ref(3)
 const isGeneratingFlashcards = ref(false)
@@ -128,6 +128,8 @@ async function generateFlashcards() {
 async function addGeneratedFlashcard(flashcard) {
   await noteOverviewStore.addFlashcard(currentNoteId.value, flashcard)
   await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, flashcard.id)
+  // 添加这一行来更新闪卡数据
+  await updateFlashcards(currentNoteId.value)
   emit('fetchNoteDetails')
   ElMessage.success('闪卡已添加')
 }
@@ -179,12 +181,12 @@ watch(currentNoteId, async (newNoteId) => {
   }
 }, { immediate: true })
 
-// 新增：更新闪卡的函数
+// 修改：更新闪卡的函数
 async function updateFlashcards(noteId) {
   const overview = await noteOverviewStore.getNoteOverview(noteId)
   if (overview) {
-    // 如果需要，这里可以进行额外的处理
-    console.log('Updated flashcards for note:', noteId)
+    flashcardsData.value = overview.flashcards || []
+    console.log('Updated flashcards for note:', noteId, flashcardsData.value)
   }
 }
 
@@ -192,7 +194,6 @@ async function updateFlashcards(noteId) {
 onMounted(async () => {
   if (currentNoteId.value) {
     await updateFlashcards(currentNoteId.value)
-    noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   }
 })
 </script>

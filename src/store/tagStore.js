@@ -16,7 +16,6 @@ export const useTagStore = defineStore('tags', () => {
   async function fetchTags() {
     try {
       tags.value = await db.tags.toArray();
-      console.log('Retrieved tags:', tags.value);
     } catch (error) {
       console.error('Failed to fetch tags:', error);
       throw error;
@@ -28,7 +27,6 @@ export const useTagStore = defineStore('tags', () => {
       const id = await db.tags.add(tag);
       const newTag = { ...tag, id };
       tags.value.push(newTag);
-      console.log('Added tag:', newTag);
       return newTag;
     } catch (error) {
       console.error('Failed to add tag:', error);
@@ -43,7 +41,6 @@ export const useTagStore = defineStore('tags', () => {
       if (index !== -1) {
         tags.value[index] = tag;
       }
-      console.log('Updated tag:', tag);
     } catch (error) {
       console.error('Failed to update tag:', error);
       throw error;
@@ -54,7 +51,6 @@ export const useTagStore = defineStore('tags', () => {
     try {
       await db.tags.delete(tagId);
       tags.value = tags.value.filter(t => t.id !== tagId);
-      console.log('Deleted tag:', tagId);
     } catch (error) {
       console.error('Failed to delete tag:', error);
       throw error;
@@ -63,15 +59,10 @@ export const useTagStore = defineStore('tags', () => {
 
   async function addTagToNote(noteId, tagId) {
     try {
-      // 检查标签是否已经与笔记关联
       const existingNoteTag = await db.noteTags.where({ noteId, tagId }).first();
       if (!existingNoteTag) {
         await db.noteTags.add({ noteId, tagId });
-        console.log('Added tag to note:', { noteId, tagId });
-      } else {
-        console.log('Tag already associated with note:', { noteId, tagId });
       }
-      // 返回更新后的标签列表
       return await getTagsForNote(noteId);
     } catch (error) {
       console.error('Failed to add tag to note:', error);
@@ -82,8 +73,6 @@ export const useTagStore = defineStore('tags', () => {
   async function removeTagFromNote(noteId, tagId) {
     try {
       await db.noteTags.where({ noteId, tagId }).delete();
-      console.log('Removed tag from note:', { noteId, tagId });
-      // 返回更新后的标签列表
       return await getTagsForNote(noteId);
     } catch (error) {
       console.error('Failed to remove tag from note:', error);
@@ -94,11 +83,8 @@ export const useTagStore = defineStore('tags', () => {
   async function getTagsForNote(noteId) {
     try {
       const noteTags = await db.noteTags.where({ noteId }).toArray();
-      console.log('noteTags for noteId', noteId, ':', noteTags);
       const tagIds = noteTags.map(nt => nt.tagId);
-      console.log('tagIds:', tagIds);
       const filteredTags = tags.value.filter(tag => tagIds.includes(tag.id));
-      console.log('filtered tags:', filteredTags);
       return filteredTags;
     } catch (error) {
       console.error('Failed to get tags for note:', error);
