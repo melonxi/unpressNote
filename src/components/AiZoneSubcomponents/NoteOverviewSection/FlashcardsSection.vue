@@ -1,0 +1,201 @@
+<template>
+  <div class="card flashcards-section">
+    <h3>闪卡</h3>
+    <div class="flashcards-actions">
+      <el-input-number
+        v-model="flashcardsToGenerate"
+        :min="1"
+        :max="10"
+        size="small"
+        style="width: 120px; margin-right: 10px;"
+      ></el-input-number>
+      <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
+        {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
+      </el-button>
+      <el-button @click="addNewFlashcard" size="small">添加闪卡</el-button>
+    </div>
+    <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
+      <el-collapse v-model="activeFlashcards">
+        <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="flashcard.id" :name="index">
+          <template #title>
+            <div class="flashcard-question">{{ flashcard.question }}</div>
+          </template>
+          <div class="flashcard-answer">{{ flashcard.answer }}</div>
+          <div class="flashcard-actions">
+            <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
+            <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+          </div>
+        </el-collapse-item>
+      </el-collapse>
+    </div>
+  </div>
+
+  <el-dialog v-model="flashcardDialogVisible" title="编辑闪卡" width="50%">
+    <el-form :model="editingFlashcard" label-width="80px">
+      <el-form-item label="问题">
+        <el-input v-model="editingFlashcard.question" type="textarea" :rows="3"></el-input>
+      </el-form-item>
+      <el-form-item label="答案">
+        <el-input v-model="editingFlashcard.answer" type="textarea" :rows="3"></el-input>
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="flashcardDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveFlashcard">保存</el-button>
+      </span>
+    </template>
+  </el-dialog>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue'
+import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { ElMessage } from 'element-plus'
+
+const props = defineProps({
+  currentNoteId: {
+    type: String,
+    required: true
+  },
+  noteOverview: {
+    type: Object,
+    required: true
+  }
+})
+
+const emit = defineEmits(['fetchNoteDetails'])
+
+const noteOverviewStore = useNoteOverviewStore()
+
+const flashcardsToGenerate = ref(3)
+const isGeneratingFlashcards = ref(false)
+const activeFlashcards = ref([])
+const flashcardDialogVisible = ref(false)
+const editingFlashcard = ref({ id: null, question: '', answer: '' })
+
+async function generateFlashcards() {
+  if (!props.noteOverview || !props.noteOverview.summary) {
+    ElMessage.warning('请先生成笔记概述')
+    return
+  }
+
+  isGeneratingFlashcards.value = true
+  try {
+    const generatedFlashcards = await noteOverviewStore.generateFlashcards(
+      props.currentNoteId,
+      props.noteOverview.summary,
+      flashcardsToGenerate.value
+    )
+    await noteOverviewStore.setFlashcards(props.currentNoteId, generatedFlashcards)
+    emit('fetchNoteDetails')
+    ElMessage.success(`成功生成 ${generatedFlashcards.length} 张闪卡`)
+  } catch (error) {
+    console.error('生成闪卡失败:', error)
+    ElMessage.error(`生成闪卡失败: ${error.message}`)
+  } finally {
+    isGeneratingFlashcards.value = false
+  }
+}
+
+async function addNewFlashcard() {
+  editingFlashcard.value = { id: null, question: '', answer: '' }
+  flashcardDialogVisible.value = true
+}
+
+async function editFlashcard(flashcard) {
+  editingFlashcard.value = { ...flashcard }
+  flashcardDialogVisible.value = true
+}
+
+async function saveFlashcard() {
+  if (editingFlashcard.value.id) {
+    await noteOverviewStore.updateFlashcard(props.currentNoteId, editingFlashcard.value.id, editingFlashcard.value)
+  } else {
+    await noteOverviewStore.addFlashcard(props.currentNoteId, editingFlashcard.value)
+  }
+  flashcardDialogVisible.value = false
+  emit('fetchNoteDetails')
+}
+
+async function removeFlashcard(flashcardId) {
+  await noteOverviewStore.removeFlashcard(props.currentNoteId, flashcardId)
+  emit('fetchNoteDetails')
+}
+</script>
+
+<style scoped>
+.card {
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
+  padding: 16px;
+  transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+}
+
+.card:hover {
+  box-shadow: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
+}
+
+.card h3 {
+  margin-top: 0;
+  margin-bottom: 12px;
+  font-size: 1.2em;
+  color: #333;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flashcards-list {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-top: 10px;
+}
+
+.flashcard-question {
+  font-weight: bold;
+}
+
+.flashcard-answer {
+  padding: 10px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  margin-top: 5px;
+}
+
+.flashcards-actions {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.flashcard-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.flashcard-actions .el-button {
+  margin-left: 10px;
+}
+
+/* 添加滚动条样式 */
+.flashcards-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.flashcards-list::-webkit-scrollbar-track {
+  background: #f1f1f1;
+}
+
+.flashcards-list::-webkit-scrollbar-thumb {
+  background: #888;
+  border-radius: 3px;
+}
+
+.flashcards-list::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+</style>
