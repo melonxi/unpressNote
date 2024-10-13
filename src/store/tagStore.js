@@ -94,12 +94,22 @@ export const useTagStore = defineStore('tags', () => {
 
   const aiStore = useAIStore()
 
-  async function generateSuggestedTags(noteContent) {
+  async function generateSuggestedTags(noteContent, existingTags) {
     try {
-      const prompt = `根据以下笔记内容，生成5-10个相关的标签。每个标签应该是一个单词或短语，用逗号分隔：\n\n${noteContent}`
+      const existingTagsString = existingTags.map(tag => tag.name).join(', ');
+      const prompt = `根据以下笔记内容，生成5-10个相关的标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
+
+笔记内容：
+${noteContent}
+
+已存在的标签（请勿重复生成这些标签）：
+${existingTagsString}
+
+请生成新的、不重复的标签：`
+
       const { response } = await aiStore.singleTurnConversation(prompt)
       const suggestedTags = response.split(',').map(tag => tag.trim())
-      return suggestedTags
+      return suggestedTags.filter(tag => !existingTags.some(existingTag => existingTag.name.toLowerCase() === tag.toLowerCase()))
     } catch (error) {
       console.error('Failed to generate suggested tags:', error)
       throw error

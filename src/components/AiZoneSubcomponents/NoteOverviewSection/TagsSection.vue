@@ -90,7 +90,7 @@ async function generateSuggestedTags() {
 
   isGeneratingSuggestedTags.value = true
   try {
-    const generatedTags = await tagStore.generateSuggestedTags(props.currentNote.content)
+    const generatedTags = await tagStore.generateSuggestedTags(props.currentNote.content, props.noteTags)
     suggestedTags.value = generatedTags
     ElMessage.success('标签生成成功')
   } catch (error) {

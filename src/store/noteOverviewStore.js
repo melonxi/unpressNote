@@ -148,18 +148,27 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function generateFlashcards(noteId, summary, count = 3) {
+  async function generateFlashcards(noteId, docContent, count = 3, existingFlashcards = []) {
     try {
-      const prompt = `根据以下笔记概述生成 ${count} 张闪卡。每张闪卡应包含一个问题和相应的答案。请以JSON格式返回结果，格式为：[{"question": "问题1", "answer": "答案1"}, {"question": "问题2", "answer": "答案2"}, ...]
+      // 将现有闪卡转换为字符串
+      const existingFlashcardsString = existingFlashcards.map(fc => 
+        `问题：${fc.question}\n答案：${fc.answer}`
+      ).join('\n\n');
 
-笔记概述：
-${summary}`
+      const prompt = `根据以下文档内容生成 ${count} 张闪卡。每张闪卡应包含一个问题和相应的答案。请确保生成的闪卡与已存在的闪卡不重复。请以JSON格式返回结果，格式为：[{"question": "问题1", "answer": "答案1"}, {"question": "问题2", "answer": "答案2"}, ...]
+
+文档内容：
+${docContent}
+
+已存在的闪卡（请勿重复生成这些内容）：
+${existingFlashcardsString}
+
+请生成与上述内容不重复的新闪卡。`
 
       const { response } = await aiStore.singleTurnConversation(prompt)
       
       let flashcards
       try {
-        // 移除可能存在的Markdown格式标记
         const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
         flashcards = JSON.parse(cleanedResponse)
       } catch (error) {
