@@ -35,6 +35,14 @@
         <el-tooltip content="新建笔记" placement="bottom">
           <el-button @click="createNewNote" :icon="Plus" circle></el-button>
         </el-tooltip>
+        <el-tooltip :content="noteOverviewTooltipContent" placement="bottom">
+          <el-button 
+            @click="showNoteOverview" 
+            :icon="Document" 
+            circle
+            :disabled="!noteStore.currentNoteId"
+          ></el-button>
+        </el-tooltip>
         <el-dropdown @command="handleCommand">
           <el-button :icon="MoreFilled" circle></el-button>
           <template #dropdown>
@@ -64,12 +72,14 @@
 
 <script setup>
 import { computed, inject, ref } from 'vue'
-import { useNoteStore } from '@/store'
+import { useNoteStore, useAIStore, useNoteOverviewStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, MoreFilled } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, MoreFilled, Document } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
+const aiStore = useAIStore()
+const noteOverviewStore = useNoteOverviewStore()
 const router = useRouter()
 
 const openNotes = computed(() => noteStore.openNotes || [])
@@ -129,8 +139,23 @@ const createNewNote = async () => {
 
 const showSidebar = inject('showSidebar')
 const showAiArea = inject('showAiArea')
+const showAiHistory = inject('showAiHistory')
 const toggleSidebar = inject('toggleSidebar')
 const toggleAiArea = inject('toggleAiArea')
+
+const noteOverviewTooltipContent = computed(() => {
+  return noteStore.currentNoteId ? '笔记概览' : '请先打开一个笔记'
+})
+
+const showNoteOverview = () => {
+  if (!noteStore.currentNoteId) return
+
+  aiStore.setActiveTab('noteOverview')
+  noteOverviewStore.setCurrentNoteId(noteStore.currentNoteId)
+  showSidebar.value = true
+  showAiArea.value = true
+  showAiHistory.value = false
+}
 
 const handleCommand = async (command) => {
   if (command === 'closeAll') {
@@ -294,5 +319,10 @@ const handleCommand = async (command) => {
 
 .tab-actions .el-button {
   margin-left: 8px;
+}
+
+.el-button.is-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>

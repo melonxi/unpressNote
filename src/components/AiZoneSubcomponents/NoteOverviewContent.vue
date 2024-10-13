@@ -237,7 +237,8 @@ async function generateOverview() {
     if (isComplete && !isInterrupted.value) {
       await noteOverviewStore.addOrUpdateNoteOverview(currentNoteId.value, response)
       editableSummary.value = response
-      ElMessage.success('概述生成成功')
+      isEditing.value = true // 设置为编辑状态
+      ElMessage.success('概述生成成功，现在您可以编辑它')
     } else if (isInterrupted.value) {
       ElMessage.warning('概述生成被中断')
     } else {
