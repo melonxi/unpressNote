@@ -97,12 +97,31 @@ const isGeneratingFlashcards = ref(false) // 是否正在生成闪卡
 const activeFlashcards = ref([]) // 当前展开的闪卡
 const flashcardDialogVisible = ref(false) // 闪卡编辑对话框是否可见
 const editingFlashcard = ref({ id: null, question: '', answer: '' }) // 正在编辑的闪卡
+
 // 计算属性：获取生成的闪卡
 const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(currentNoteId.value))
 
+// 监听当前笔记 ID 的变化，更新闪卡数据和生成的闪卡
+watch(currentNoteId, async (newNoteId) => {
+  if (newNoteId) {
+    await updateFlashcards(newNoteId)
+  }
+}, { immediate: true })
+
+/**
+ * 更新闪卡数据
+ * @param {string} noteId - 笔记 ID
+ */
+async function updateFlashcards(noteId) {
+  const overview = await noteOverviewStore.getNoteOverview(noteId)
+  if (overview) {
+    flashcardsData.value = overview.flashcards || []
+    console.log('Updated flashcards for note:', noteId, flashcardsData.value)
+  }
+}
+
 /**
  * 生成闪卡
- * 根据当前笔记内容生成指定数量的闪卡
  */
 async function generateFlashcards() {
   if (!currentNote.value || !currentNote.value.content) {
@@ -120,7 +139,6 @@ async function generateFlashcards() {
       flashcardsToGenerate.value,
       existingFlashcards
     )
-    noteOverviewStore.setGeneratedFlashcards(currentNoteId.value, generatedCards)
     ElMessage.success(`成功生成 ${generatedCards.length} 张闪卡`)
   } catch (error) {
     console.error('生成闪卡失败:', error)
@@ -152,7 +170,6 @@ function editGeneratedFlashcard(index) {
 
 /**
  * 重新生成闪卡
- * 清除已生成的闪卡并重新生成
  */
 async function retryGeneration() {
   await noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
@@ -204,25 +221,6 @@ async function saveFlashcard() {
  */
 async function removeFlashcard(flashcardId) {
   await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
-}
-
-// 监听当前笔记 ID 的变化，更新闪卡数据
-watch(currentNoteId, async (newNoteId) => {
-  if (newNoteId) {
-    await updateFlashcards(newNoteId)
-  }
-}, { immediate: true })
-
-/**
- * 更新闪卡数据
- * @param {string} noteId - 笔记 ID
- */
-async function updateFlashcards(noteId) {
-  const overview = await noteOverviewStore.getNoteOverview(noteId)
-  if (overview) {
-    flashcardsData.value = overview.flashcards || []
-    console.log('Updated flashcards for note:', noteId, flashcardsData.value)
-  }
 }
 
 // 组件挂载时，如果有当前笔记 ID，则更新闪卡数据

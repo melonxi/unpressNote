@@ -157,7 +157,6 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
 
   async function generateFlashcards(noteId, docContent, count = 3, existingFlashcards = []) {
     try {
-      // 将现有闪卡转换为字符串
       const existingFlashcardsString = existingFlashcards.map(fc => 
         `问题：${fc.question}\n答案：${fc.answer}`
       ).join('\n\n');
