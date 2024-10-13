@@ -8,10 +8,16 @@ db.version(2).stores({
   noteOverviews: '++id, noteId, summary, keywords, flashcards'
 })
 
+db.on('ready', () => console.log('NoteOverviewDB is ready'))
+db.on('versionchange', () => console.log('NoteOverviewDB version changed'))
+db.on('populate', () => console.log('NoteOverviewDB is being populated'))
+
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
   const noteOverviews = ref([])
   const currentNoteId = ref(null)
   const aiStore = useAIStore()
+  const generatedFlashcardsMap = ref({})
+  const generatedSummariesMap = ref({})
 
   async function fetchNoteOverviews() {
     try {
@@ -28,19 +34,19 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
         await db.noteOverviews.update(existingOverview.id, { summary, flashcards })
-        const index = noteOverviews.value.findIndex(no => no.id === existingOverview.id)
-        if (index !== -1) {
-          noteOverviews.value[index] = { ...existingOverview, summary, flashcards }
-        }
-        console.log('Updated note overview:', { noteId, summary, flashcards })
+        console.log('Updated note overview in database:', { noteId, summary, flashcards })
       } else {
         const id = await db.noteOverviews.add({ noteId, summary, flashcards })
-        const newOverview = { id, noteId, summary, flashcards }
-        noteOverviews.value.push(newOverview)
-        console.log('Added note overview:', newOverview)
+        console.log('Added new note overview to database:', { id, noteId, summary, flashcards })
       }
+      const index = noteOverviews.value.findIndex(no => no.id === existingOverview.id)
+      if (index !== -1) {
+        noteOverviews.value[index] = { ...existingOverview, summary, flashcards }
+      }
+      console.log('Updated note overview:', { noteId, summary, flashcards })
     } catch (error) {
       console.error('Failed to add or update note overview:', error)
+      console.error('Error details:', error.message, error.stack)
       throw error
     }
   }
@@ -48,6 +54,7 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
   async function getNoteOverview(noteId) {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
+      console.log('Retrieved note overview for noteId:', noteId, overview)
       return overview
     } catch (error) {
       console.error('Failed to get note overview:', error)
@@ -170,7 +177,9 @@ ${existingFlashcardsString}
       let flashcards
       try {
         const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
-        flashcards = JSON.parse(cleanedResponse)
+        flashcards = JSON.parse(cleanedResponse).map(fc => ({ ...fc, id: Date.now() + Math.random() }))
+        // 生成后立即保存到 generatedFlashcardsMap
+        setGeneratedFlashcards(noteId, flashcards)
       } catch (error) {
         console.error('解析AI响应失败:', error)
         throw new Error('生成的闪卡格式不正确')
@@ -180,9 +189,119 @@ ${existingFlashcardsString}
         throw new Error('未能生成有效的闪卡')
       }
 
-      return flashcards.map(fc => ({ ...fc, id: Date.now() + Math.random() }))
+      return flashcards
     } catch (error) {
       console.error('生成闪卡失败:', error)
+      throw error
+    }
+  }
+
+  function getGeneratedFlashcards(noteId) {
+    return generatedFlashcardsMap.value[noteId] || []
+  }
+
+  function setGeneratedFlashcards(noteId, flashcards) {
+    generatedFlashcardsMap.value[noteId] = flashcards
+  }
+
+  function removeGeneratedFlashcard(noteId, flashcardId) {
+    if (generatedFlashcardsMap.value[noteId]) {
+      generatedFlashcardsMap.value[noteId] = generatedFlashcardsMap.value[noteId].filter(f => f.id !== flashcardId)
+    }
+  }
+
+  function clearGeneratedFlashcards(noteId) {
+    if (noteId) {
+      delete generatedFlashcardsMap.value[noteId]
+    } else {
+      generatedFlashcardsMap.value = {}
+    }
+  }
+
+  function getGeneratedSummary(noteId) {
+    return generatedSummariesMap.value[noteId] || ''
+  }
+
+  function setGeneratedSummary(noteId, summary) {
+    generatedSummariesMap.value[noteId] = summary
+  }
+
+  function clearGeneratedSummary(noteId) {
+    if (noteId) {
+      delete generatedSummariesMap.value[noteId]
+    } else {
+      generatedSummariesMap.value = {}
+    }
+  }
+
+  async function initializeNoteOverviews() {
+    try {
+      await db.open()
+      console.log('NoteOverviewDB opened successfully')
+      await fetchNoteOverviews()
+    } catch (error) {
+      console.error('Failed to initialize NoteOverviewDB:', error)
+    }
+  }
+
+  // New functions for summary operations
+  async function addOrUpdateSummary(noteId, summary) {
+    try {
+      const existingOverview = await db.noteOverviews.where({ noteId }).first()
+      if (existingOverview) {
+        await db.noteOverviews.update(existingOverview.id, { summary })
+        console.log('Updated summary in database:', { noteId, summary })
+      } else {
+        const id = await db.noteOverviews.add({ noteId, summary })
+        console.log('Added new summary to database:', { id, noteId, summary })
+      }
+      const index = noteOverviews.value.findIndex(no => no.noteId === noteId)
+      if (index !== -1) {
+        noteOverviews.value[index] = { ...noteOverviews.value[index], summary }
+      } else {
+        noteOverviews.value.push({ noteId, summary })
+      }
+    } catch (error) {
+      console.error('Failed to add or update summary:', error)
+      throw error
+    }
+  }
+
+  async function getSummary(noteId) {
+    try {
+      const overview = await db.noteOverviews.where({ noteId }).first()
+      return overview ? overview.summary : ''
+    } catch (error) {
+      console.error('Failed to get summary:', error)
+      throw error
+    }
+  }
+
+  async function deleteSummary(noteId) {
+    try {
+      const existingOverview = await db.noteOverviews.where({ noteId }).first()
+      if (existingOverview) {
+        await db.noteOverviews.update(existingOverview.id, { summary: '' })
+        console.log('Deleted summary for noteId:', noteId)
+      }
+      const index = noteOverviews.value.findIndex(no => no.noteId === noteId)
+      if (index !== -1) {
+        noteOverviews.value[index] = { ...noteOverviews.value[index], summary: '' }
+      }
+    } catch (error) {
+      console.error('Failed to delete summary:', error)
+      throw error
+    }
+  }
+
+  async function generateSummary(noteId, docContent) {
+    try {
+      const prompt = `请总结以下笔记内容，生成一个100字左右的简洁的概述：\n\n${docContent}`
+      const { response } = await aiStore.singleTurnConversation(prompt)
+      setGeneratedSummary(noteId, response)
+      return response
+    } catch (error) {
+      console.error('Failed to generate summary:', error)
       throw error
     }
   }
@@ -200,5 +319,17 @@ ${existingFlashcardsString}
     updateFlashcard,
     setFlashcards,
     generateFlashcards,
+    getGeneratedFlashcards,
+    setGeneratedFlashcards,
+    removeGeneratedFlashcard,
+    clearGeneratedFlashcards,
+    getGeneratedSummary,
+    setGeneratedSummary,
+    clearGeneratedSummary,
+    initializeNoteOverviews,
+    addOrUpdateSummary,
+    getSummary,
+    deleteSummary,
+    generateSummary,
   }
 })

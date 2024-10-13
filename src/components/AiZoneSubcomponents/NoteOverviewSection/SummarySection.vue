@@ -1,6 +1,6 @@
 <template>
   <div class="card overview-section">
-    <h3>{{ currentNote.title }}</h3>
+    <h3>总结</h3>
     <div class="overview-container">
       <el-input
         v-if="isEditing"
@@ -9,9 +9,6 @@
         :rows="4"
         placeholder="Note overview"
       />
-      <div v-else-if="isGenerating" class="generating-summary">
-        <Text :text="generatingOverview" />
-      </div>
       <div v-else class="summary-display">{{ editableSummary || 'No overview available' }}</div>
     </div>
     <div class="overview-actions">
@@ -21,17 +18,42 @@
       <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
         {{ isGenerating ? '生成中...' : '生成总结' }}
       </el-button>
-      <el-button v-if="isGenerating" @click="stopGeneration" type="warning" size="small">停止</el-button>
+    </div>
+
+    <!-- Modified section for generated summary -->
+    <div v-if="isGenerating || generatedSummary" class="generated-summary">
+      <h4>新生成的总结</h4>
+      <el-input
+        v-model="generatedSummary"
+        type="textarea"
+        :rows="4"
+        placeholder="生成中..."
+        :readonly="true"
+      />
+      <div class="summary-actions" v-if="!isGenerating">
+        <el-button @click="addGeneratedSummary" size="small" type="primary">添加</el-button>
+        <el-button @click="editGeneratedSummary" size="small">编辑</el-button>
+        <el-button @click="discardGeneratedSummary" size="small">丢弃</el-button>
+      </div>
     </div>
   </div>
+
+  <!-- Dialog for editing generated summary -->
+  <el-dialog v-model="summaryDialogVisible" title="编辑总结" width="50%">
+    <el-input v-model="editingGeneratedSummary" type="textarea" :rows="6"></el-input>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button @click="summaryDialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="saveEditedGeneratedSummary">保存</el-button>
+      </span>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup>
-import { ref, nextTick, watch } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
-import { useAIStore } from '@/store/aiChatStore'
 import { ElMessage, ElButton, ElInput } from 'element-plus'
-import Text from '../Text.vue'
 
 const props = defineProps({
   currentNoteId: {
@@ -44,29 +66,38 @@ const props = defineProps({
   },
   noteOverview: {
     type: Object,
-    required: true
+    required: false,
+    default: () => ({})
+  },
+  noteTags: {
+    type: Array,
+    default: () => []
   }
 })
 
 const emit = defineEmits(['fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
-const aiStore = useAIStore()
 
 const editableSummary = ref('')
 const isEditing = ref(false)
-const generatingOverview = ref('')
 const isGenerating = ref(false)
-const isInterrupted = ref(false)
+const generatedSummary = ref('')
+const summaryDialogVisible = ref(false)
+const editingGeneratedSummary = ref('')
 
-// 使用 watch 来监听 props.noteOverview 的变化
-watch(() => props.noteOverview, (newOverview) => {
-  if (newOverview && newOverview.summary) {
-    editableSummary.value = newOverview.summary
-  } else {
-    editableSummary.value = ''
+// Watch for changes in currentNoteId
+watch(() => props.currentNoteId, async (newNoteId) => {
+  if (newNoteId) {
+    editableSummary.value = await noteOverviewStore.getSummary(newNoteId)
+    generatedSummary.value = noteOverviewStore.getGeneratedSummary(newNoteId)
   }
-}, { immediate: true })
+})
+
+// Clear generated summary when component is mounted
+onMounted(() => {
+  noteOverviewStore.clearGeneratedSummary(props.currentNoteId)
+})
 
 function startEditing() {
   isEditing.value = true
@@ -79,7 +110,7 @@ function cancelEditing() {
 
 async function saveSummary() {
   try {
-    await noteOverviewStore.addOrUpdateNoteOverview(props.currentNoteId, editableSummary.value)
+    await noteOverviewStore.addOrUpdateSummary(props.currentNoteId, editableSummary.value)
     isEditing.value = false
     ElMessage.success('Summary saved successfully')
     emit('fetchNoteDetails')
@@ -92,32 +123,14 @@ async function saveSummary() {
 async function generateOverview() {
   if (!props.currentNote) return
 
-  generatingOverview.value = ''
   isGenerating.value = true
-  isInterrupted.value = false
-
-  const noteContent = props.currentNote.content
-  const prompt = `请总结以下笔记内容，生成一个100字左右的简洁的概述：\n\n${noteContent}`
+  generatedSummary.value = '' // Clear previous generated content
 
   try {
-    const { response, isComplete } = await aiStore.singleTurnConversation(
-      prompt,
-      async (chunk) => {
-        generatingOverview.value += chunk
-        await nextTick()
-      }
-    )
-    
-    if (isComplete && !isInterrupted.value) {
-      await noteOverviewStore.addOrUpdateNoteOverview(props.currentNoteId, response)
-      editableSummary.value = response
-      isEditing.value = true
-      ElMessage.success('概述生成成功，现在您可以编辑它')
-    } else if (isInterrupted.value) {
-      ElMessage.warning('概述生成被中断')
-    } else {
-      ElMessage.warning('概述生成不完整，请重试')
-    }
+    const noteContent = props.currentNote.content
+    const response = await noteOverviewStore.generateSummary(props.currentNoteId, noteContent)
+    generatedSummary.value = response
+    ElMessage.success('概述生成成功，您可以查看并编辑它')
   } catch (error) {
     console.error('生成概述失败:', error)
     ElMessage.error('生成概述失败')
@@ -126,9 +139,25 @@ async function generateOverview() {
   }
 }
 
-function stopGeneration() {
-  isInterrupted.value = true
-  aiStore.stopGeneration()
+function addGeneratedSummary() {
+  editableSummary.value = generatedSummary.value
+  saveSummary()
+  discardGeneratedSummary()
+}
+
+function editGeneratedSummary() {
+  editingGeneratedSummary.value = generatedSummary.value
+  summaryDialogVisible.value = true
+}
+
+function discardGeneratedSummary() {
+  generatedSummary.value = ''
+  noteOverviewStore.clearGeneratedSummary(props.currentNoteId)
+}
+
+function saveEditedGeneratedSummary() {
+  generatedSummary.value = editingGeneratedSummary.value
+  summaryDialogVisible.value = false
 }
 </script>
 
@@ -166,11 +195,29 @@ function stopGeneration() {
   color: #333;
 }
 
-.generating-summary {
-  min-height: 60px;
-  padding: 8px;
-  background-color: #f5f5f5;
-  border-radius: 4px;
+.generated-summary {
+  margin-top: 20px;
+}
+
+.generated-summary h4 {
+  margin-bottom: 10px;
+}
+
+.summary-item {
+  margin-bottom: 10px;
+}
+
+.summary-content {
+  font-size: 0.9em;
+  line-height: 1.4;
+  margin-bottom: 10px;
+}
+
+.summary-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
 }
 
 .overview-actions {

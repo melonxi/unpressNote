@@ -1,6 +1,20 @@
 <template>
   <div class="card flashcards-section">
     <h3>闪卡</h3>
+    <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
+      <el-collapse v-model="activeFlashcards">
+        <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="flashcard.id" :name="index">
+          <template #title>
+            <div class="flashcard-question"><strong>Q:</strong> {{ flashcard.question }}</div>
+          </template>
+          <div class="flashcard-answer"><strong>A:</strong> {{ flashcard.answer }}</div>
+          <div class="flashcard-actions">
+            <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
+            <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+          </div>
+        </el-collapse-item>
+      </el-collapse>
+    </div>
     <div class="flashcards-actions">
       <el-input-number
         v-model="flashcardsToGenerate"
@@ -9,6 +23,9 @@
         size="small"
         style="width: 120px; margin-right: 10px;"
       ></el-input-number>
+      <el-button @click="retryGeneration" size="small" type="info" v-if="generatedFlashcards.length > 0">
+        重新生成
+      </el-button>
       <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
         {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
       </el-button>
@@ -31,20 +48,7 @@
         </div>
       </el-card>
       <el-button @click="retryGeneration" size="small" type="info">重新生成</el-button>
-    </div>
-    <div class="flashcards-list" v-if="noteOverview && noteOverview.flashcards">
-      <el-collapse v-model="activeFlashcards">
-        <el-collapse-item v-for="(flashcard, index) in noteOverview.flashcards" :key="flashcard.id" :name="index">
-          <template #title>
-            <div class="flashcard-question"><strong>Q:</strong> {{ flashcard.question }}</div>
-          </template>
-          <div class="flashcard-answer"><strong>A:</strong> {{ flashcard.answer }}</div>
-          <div class="flashcard-actions">
-            <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
-            <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
-          </div>
-        </el-collapse-item>
-      </el-collapse>
+      <el-button @click="discardGeneratedFlashcards" size="small" type="warning">放弃候选闪卡</el-button>
     </div>
   </div>
 
@@ -67,7 +71,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
@@ -80,6 +84,14 @@ const props = defineProps({
   noteOverview: {
     type: Object,
     required: true
+  },
+  currentNote: {  // 添加这个 prop 定义
+    type: Object,
+    required: true
+  },
+  noteTags: {  // 添加这个 prop 定义
+    type: Array,
+    default: () => []
   }
 })
 
@@ -93,26 +105,27 @@ const isGeneratingFlashcards = ref(false)
 const activeFlashcards = ref([])
 const flashcardDialogVisible = ref(false)
 const editingFlashcard = ref({ id: null, question: '', answer: '' })
-const generatedFlashcards = ref([])
+const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(props.currentNoteId))
 
 async function generateFlashcards() {
-  if (!props.noteOverview) {
-    ElMessage.warning('请先生成笔记概述')
+  if (!props.currentNote || !props.currentNote.content) {
+    ElMessage.warning('当前没有可用的笔记内容')
     return
   }
 
   isGeneratingFlashcards.value = true
   try {
-    const note = noteStore.noteTreeMap[props.currentNoteId]
-    const docContent = note.content
-    const existingFlashcards = props.noteOverview.flashcards || []
-    generatedFlashcards.value = await noteOverviewStore.generateFlashcards(
+    const docContent = props.currentNote.content
+    const existingFlashcards = props.noteOverview?.flashcards || []
+    const generatedCards = await noteOverviewStore.generateFlashcards(
       props.currentNoteId,
       docContent,
       flashcardsToGenerate.value,
       existingFlashcards
     )
-    ElMessage.success(`成功生成 ${generatedFlashcards.value.length} 张闪卡`)
+    // 生成后立即保存到 store
+    noteOverviewStore.setGeneratedFlashcards(props.currentNoteId, generatedCards)
+    ElMessage.success(`成功生成 ${generatedCards.length} 张闪卡`)
   } catch (error) {
     console.error('生成闪卡失败:', error)
     ElMessage.error(`生成闪卡失败: ${error.message}`)
@@ -123,7 +136,7 @@ async function generateFlashcards() {
 
 async function addGeneratedFlashcard(flashcard) {
   await noteOverviewStore.addFlashcard(props.currentNoteId, flashcard)
-  generatedFlashcards.value = generatedFlashcards.value.filter(f => f.id !== flashcard.id)
+  await noteOverviewStore.removeGeneratedFlashcard(props.currentNoteId, flashcard.id)
   emit('fetchNoteDetails')
   ElMessage.success('闪卡已添加')
 }
@@ -134,7 +147,13 @@ function editGeneratedFlashcard(index) {
 }
 
 async function retryGeneration() {
+  await noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
   await generateFlashcards()
+}
+
+function discardGeneratedFlashcards() {
+  noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
+  ElMessage.info('已放弃候选闪卡')
 }
 
 async function addNewFlashcard() {
@@ -161,6 +180,18 @@ async function removeFlashcard(flashcardId) {
   await noteOverviewStore.removeFlashcard(props.currentNoteId, flashcardId)
   emit('fetchNoteDetails')
 }
+
+watch(() => props.currentNoteId, (newNoteId) => {
+  if (newNoteId) {
+    // 切换笔记时，只需要获取新笔记的候选闪卡
+    const savedFlashcards = noteOverviewStore.getGeneratedFlashcards(newNoteId)
+    noteOverviewStore.setGeneratedFlashcards(newNoteId, savedFlashcards)
+  }
+})
+
+onMounted(() => {
+  noteOverviewStore.clearGeneratedFlashcards(props.currentNoteId)
+})
 </script>
 
 <style scoped>

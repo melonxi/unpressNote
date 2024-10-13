@@ -21,11 +21,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, markRaw } from 'vue'
 import draggable from 'vuedraggable'
+
 import { useNoteStore } from '@/store/noteStore'
 import { useTagStore } from '@/store/tagStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+
 import SummarySection from './NoteOverviewSection/SummarySection.vue'
 import RelatedChatsSection from './NoteOverviewSection/RelatedChatsSection.vue'
 import TagsSection from './NoteOverviewSection/TagsSection.vue'
@@ -39,20 +41,20 @@ const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const noteTags = ref([])
-const noteOverview = ref(null)
+const noteOverview = ref({})
 
 const sections = ref([
-  { name: 'summary', component: SummarySection },
-  { name: 'relatedChats', component: RelatedChatsSection },
-  { name: 'tags', component: TagsSection },
-  { name: 'flashcards', component: FlashcardsSection },
+  { name: 'summary', component: markRaw(SummarySection) },
+  { name: 'relatedChats', component: markRaw(RelatedChatsSection) },
+  { name: 'tags', component: markRaw(TagsSection) },
+  { name: 'flashcards', component: markRaw(FlashcardsSection) },
 ])
 
 async function fetchNoteDetails() {
   if (currentNoteId.value) {
     await tagStore.fetchTags()
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-    noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value)
+    noteOverview.value = await noteOverviewStore.getNoteOverview(currentNoteId.value) || {}
   }
 }
 
