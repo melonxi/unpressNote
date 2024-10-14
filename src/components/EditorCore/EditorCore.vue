@@ -48,6 +48,21 @@ import Typography from '@tiptap/extension-typography';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
 import AIContentBox from './AIContentBox.vue';
+import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
+import { createLowlight } from 'lowlight'
+
+// Import languages you want to support
+import javascript from 'highlight.js/lib/languages/javascript'
+import python from 'highlight.js/lib/languages/python'
+// Add more languages as needed
+
+// Create a lowlight instance
+const lowlight = createLowlight()
+
+// Register the languages
+lowlight.register('javascript', javascript)
+lowlight.register('python', python)
+// Register more languages as needed
 
 const props = defineProps({
   content: {
@@ -95,7 +110,8 @@ const editor = useEditor({
   autofocus: props.autofocus, // Use the autofocus prop directly
   extensions: [
     StarterKit.configure({
-      // StarterKit configuration, if needed
+      // Disable the default CodeBlock extension
+      codeBlock: false,
     }),
     Placeholder.configure({
       placeholder: '开始写作...',
@@ -124,6 +140,9 @@ const editor = useEditor({
     Typography,
     SlashCommands,
     AiWriter,
+    CodeBlockLowlight.configure({
+      lowlight,
+    }),
   ],
   editorProps: {
     attributes: {
@@ -275,19 +294,69 @@ code {
 }
 
 pre {
-  background: rgba(135, 131, 120, 0.15);
-  border-radius: 3px;
-  color: #37352f;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
-  padding: 16px;
-  overflow-x: auto;
-  margin: 1em 0;
+  background: #0D0D0D;
+  border-radius: 0.5rem;
+  color: #FFF;
+  font-family: 'JetBrainsMono', monospace;
+  padding: 0.75rem 1rem;
 
   code {
     background: none;
     color: inherit;
-    font-size: 0.9em;
+    font-size: 0.8rem;
     padding: 0;
+  }
+
+  .hljs-comment,
+  .hljs-quote {
+    color: #616161;
+  }
+
+  .hljs-variable,
+  .hljs-template-variable,
+  .hljs-attribute,
+  .hljs-tag,
+  .hljs-name,
+  .hljs-regexp,
+  .hljs-link,
+  .hljs-name,
+  .hljs-selector-id,
+  .hljs-selector-class {
+    color: #F98181;
+  }
+
+  .hljs-number,
+  .hljs-meta,
+  .hljs-built_in,
+  .hljs-builtin-name,
+  .hljs-literal,
+  .hljs-type,
+  .hljs-params {
+    color: #FBBC88;
+  }
+
+  .hljs-string,
+  .hljs-symbol,
+  .hljs-bullet {
+    color: #B9F18D;
+  }
+
+  .hljs-title,
+  .hljs-section {
+    color: #FAF594;
+  }
+
+  .hljs-keyword,
+  .hljs-selector-tag {
+    color: #70CFF8;
+  }
+
+  .hljs-emphasis {
+    font-style: italic;
+  }
+
+  .hljs-strong {
+    font-weight: 700;
   }
 }
 

@@ -15,7 +15,90 @@ export const GROUPS = [
             .run()
         },
       },
-      // 添加更多命令...
+      {
+        name: 'heading2',
+        title: '标题 2',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setNode('heading', { level: 2 })
+            .run()
+        },
+      },
+      {
+        name: 'heading3',
+        title: '标题 3',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setNode('heading', { level: 3 })
+            .run()
+        },
+      },
+      {
+        name: 'bulletList',
+        title: '无序列表',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .toggleBulletList()
+            .run()
+        },
+      },
+      {
+        name: 'orderedList',
+        title: '有序列表',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .toggleOrderedList()
+            .run()
+        },
+      },
+      {
+        name: 'taskList',
+        title: '任务列表',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .toggleTaskList()
+            .run()
+        },
+      },
+      {
+        name: 'blockquote',
+        title: '引用',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .toggleBlockquote()
+            .run()
+        },
+      },
+      {
+        name: 'codeBlock',
+        title: '代码块',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setCodeBlock()
+            .run()
+        },
+      },
       {
         name: 'aiWriter',
         title: 'AI 助手',
@@ -30,5 +113,5 @@ export const GROUPS = [
       },
     ],
   },
-  // 添加更多组...
+  // 可以添加更多组...
 ]
