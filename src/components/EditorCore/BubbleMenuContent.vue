@@ -31,10 +31,12 @@
     <AIContentBox
       :show="showAIContentBox"
       :title="aiContentBoxTitle"
-      :content="aiContentBoxContent"
-      :loading="aiContentBoxLoading"
+      :initialContent="aiContentBoxContent"
+      :initialPrompt="aiContentBoxPrompt"
       @close="closeAIContentBox"
       @insert="insertAIContent"
+      @stop="stopGeneration"
+      @contentUpdate="handleContentUpdate"
     />
   </div>
 </template>
@@ -85,75 +87,82 @@ const aiStore = useAIStore()
 const showAIContentBox = ref(false)
 const aiContentBoxTitle = ref('')
 const aiContentBoxContent = ref('')
-const aiContentBoxLoading = ref(false)
-
+const aiContentBoxPrompt = ref('')
+const selectedTo = ref(0)
 const handleAICommand = async (command) => {
   const { from, to } = props.editor.state.selection
   const selectedText = props.editor.state.doc.textBetween(from, to)
+  selectedTo.value = to
   
   if (!selectedText) {
     alert('请先选择文本')
     return
   }
 
+  // 清空 AI 内容框的状态
+  aiContentBoxContent.value = ''
+  aiContentBoxPrompt.value = ''
+  aiContentBoxTitle.value = ''
+
   let prompt = ''
 
   switch (command) {
     case 'translate':
-      prompt = `将以下文本翻译成中文，如果原文是中文，请翻译成英文：${selectedText}`
+      prompt = `将以下文本翻译成中文，如果原文是中文，请翻译成英文：\n\n${selectedText}`
       break
     case 'explain':
-      prompt = `请解释以下内容，包括所有细节：${selectedText}`
+      prompt = `请解释以下内容，包括所有细节：\n\n${selectedText}`
       break
     case 'expand':
-      prompt = `请扩写以下内容，使其更加详细：${selectedText}`
+      prompt = `请扩写以下内容，使其更加详细：\n\n${selectedText}`
       break
     case 'rewrite':
-      prompt = `请用不同的风格改写以下内容：${selectedText}`
+      prompt = `请用不同的风格改写以下内容：\n\n${selectedText}`
       break
     case 'summarize':
-      prompt = `请总结以下内容：${selectedText}`
+      prompt = `请总结以下内容：\n\n${selectedText}`
       break
     case 'improve':
-      prompt = `请优化以下内容，使其更加流畅：${selectedText}`
+      prompt = `请优化以下内容，使其更加流畅：\n\n${selectedText}`
       break
     case 'correct':
-      prompt = `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：${selectedText}`
+      prompt = `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：\n\n${selectedText}`
       break
   }
 
-  showAIContentBox.value = true
+  // 设置新的提示和标题
+  aiContentBoxPrompt.value = prompt
   aiContentBoxTitle.value = aiCommands.find(cmd => cmd.command === command).label
-  aiContentBoxLoading.value = true
+  
+  // 最后才显示 AI 内容框
+  showAIContentBox.value = true
+}
 
-  try {
-    const { response, isComplete } = await aiStore.singleTurnConversation(
-      prompt,
-      (chunk) => {
-        aiContentBoxContent.value += chunk
-      }
-    )
-    
-    if (!isComplete) {
-      aiContentBoxContent.value += ' [生成已中断]'
-    }
-  } catch (error) {
-    console.error('AI API error:', error)
-    aiContentBoxContent.value = '生成内容时出错，请重试。'
-  } finally {
-    aiContentBoxLoading.value = false
-  }
+const insertAIContent = () => {
+  console.log("selectedTo", selectedTo.value)
+  console.log("aiContentBoxContent", aiContentBoxContent.value)
+  props.editor.chain().focus()
+  .insertContentAt(selectedTo.value, "\n\n" + aiContentBoxContent.value)
+  .run()
+  closeAIContentBox()
 }
 
 const closeAIContentBox = () => {
   showAIContentBox.value = false
   aiContentBoxContent.value = ''
+  aiContentBoxPrompt.value = ''
+  aiContentBoxTitle.value = ''
 }
 
-const insertAIContent = () => {
-  props.editor.chain().focus().insertContent(aiContentBoxContent.value).run()
-  closeAIContentBox()
+const stopGeneration = () => {
+  aiStore.stopGeneration()
+  aiContentBoxLoading.value = false
+  isInterrupted.value = true
 }
+
+const handleContentUpdate = (newContent) => {
+  aiContentBoxContent.value = newContent;
+};
 </script>
 
 <style lang="scss" scoped>
