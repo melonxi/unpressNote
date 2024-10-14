@@ -18,6 +18,11 @@ export const useNoteStore = defineStore('notes', () => {
   const selectedNotes = ref([])
   const isSelectionMode = ref(false)
 
+  const currentNote = computed(() => {
+    if (!currentNoteId.value) return null
+    return noteTreeMap.value[currentNoteId.value] || null
+  })
+
   const rootNotes = computed(() => {
     return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0)
   })
@@ -48,6 +53,11 @@ export const useNoteStore = defineStore('notes', () => {
       await loadNotesFromDB()
     }
     isInitialized.value = true
+    if (rootNotes.value.length > 0) {
+      currentNoteId.value = rootNotes.value[0].id
+    } else {
+      currentNoteId.value = null
+    }
   }
 
   async function loadNotesFromDB() {
@@ -548,5 +558,6 @@ export const useNoteStore = defineStore('notes', () => {
     favoriteNotes,
     toggleFavorite,
     getAllNotes,
+    currentNote,
   }
 })

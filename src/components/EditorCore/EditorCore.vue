@@ -148,17 +148,6 @@ const editor = useEditor({
 });
 
 
-watch(editor, (newEditor) => {
-  if (newEditor) {
-    nextTick(() => {
-      // Removed status logs, kept warn log
-    });
-  } else {
-    console.warn('Editor is undefined');
-  }
-}, { immediate: true });
-
-
 watch(() => props.content, (newContent) => {
   if (editor.value && JSON.stringify(newContent) !== JSON.stringify(editor.value.getJSON())) {
     editor.value.commands.setContent(newContent);

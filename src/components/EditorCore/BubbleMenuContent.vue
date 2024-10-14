@@ -108,25 +108,25 @@ const handleAICommand = async (command) => {
 
   switch (command) {
     case 'translate':
-      prompt = `将以下文本翻译成中文，如果原文是中文，请翻译成英文：\n\n${selectedText}`
+      prompt = `将以下文本翻译成中文，如果原文是中文，请翻译成英文：${selectedText}`
       break
     case 'explain':
-      prompt = `请解释以下内容，包括所有细节：\n\n${selectedText}`
+      prompt = `请解释以下内容，包括所有细节：${selectedText}`
       break
     case 'expand':
-      prompt = `请扩写以下内容，使其更加详细：\n\n${selectedText}`
+      prompt = `请扩写以下内容，使其更加详细：${selectedText}`
       break
     case 'rewrite':
-      prompt = `请用不同的风格改写以下内容：\n\n${selectedText}`
+      prompt = `请用不同的风格改写以下内容：${selectedText}`
       break
     case 'summarize':
-      prompt = `请总结以下内容：\n\n${selectedText}`
+      prompt = `请总结以下内容：${selectedText}`
       break
     case 'improve':
-      prompt = `请优化以下内容，使其更加流畅：\n\n${selectedText}`
+      prompt = `请优化以下内容，使其更加流畅：${selectedText}`
       break
     case 'correct':
-      prompt = `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：\n\n${selectedText}`
+      prompt = `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：${selectedText}`
       break
   }
 
@@ -142,7 +142,7 @@ const insertAIContent = () => {
   console.log("selectedTo", selectedTo.value)
   console.log("aiContentBoxContent", aiContentBoxContent.value)
   props.editor.chain().focus()
-  .insertContentAt(selectedTo.value, "\n\n" + aiContentBoxContent.value)
+  .insertContentAt(selectedTo.value, "\n" + aiContentBoxContent.value)
   .run()
   closeAIContentBox()
 }

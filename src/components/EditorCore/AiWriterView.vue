@@ -20,16 +20,33 @@
         @keydown.enter.shift.exact="handleShiftEnter"
       />
 
-      <!-- 按钮组 -->
+      <!-- 修改按钮组 -->
       <div class="button-group">
-        <el-button 
-          type="primary" 
-          @click="generateText" 
-          :loading="isGenerating"
-          :disabled="!prompt.trim() || isGenerating"
+        <el-tooltip
+          :content="prompt.trim() ? '' : '输入框是空的哦，写点想法，让AI帮你生成'"
+          placement="top"
+          :disabled="!!prompt.trim()"
         >
-          {{ buttonText }}
-        </el-button>
+          <el-button 
+            type="primary" 
+            @click="generateText"
+            :loading="isGenerating"
+            :disabled="isGenerating"
+          >
+            {{ buttonText }}
+          </el-button>
+        </el-tooltip>
+        <el-dropdown @command="handleCommand" trigger="hover">
+          <el-button type="info">
+            更多点子 <el-icon class="el-icon--right"><arrow-down /></el-icon>
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="title">根据标题思考</el-dropdown-item>
+              <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <el-button 
           v-if="isGenerating || isInterrupted"
           type="warning" 
@@ -58,11 +75,14 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { ElButton, ElInput } from 'element-plus'
-import { Robot, Close } from '@icon-park/vue-next'
-import { useAIStore } from '@/store/aiChatStore'
+import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip } from 'element-plus'
+import { Robot, Close, ArrowDown } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
+
+import { useAIStore } from '@/store/aiChatStore'
+import { useNoteStore } from '@/store/noteStore'
+
 
 // 定义组件的props
 const props = defineProps({
@@ -72,8 +92,14 @@ const props = defineProps({
   getPos: Function,
 })
 
-// 使用AI store
+// 使用AI store 和 note store
 const aiStore = useAIStore()
+const noteStore = useNoteStore()
+
+const currentNoteId = computed(() => noteStore.currentNoteId)
+const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+
+const currentNoteTitle = computed(() => currentNote.value.title)
 
 // 确保这些是 ref 对象
 const isGenerating = ref(false)
@@ -105,6 +131,7 @@ onMounted(() => {
     }
   }
 })
+
 
 // 处理回车键按下事件
 const handleEnter = (event) => {
@@ -141,10 +168,13 @@ const handleStopGeneration = () => {
 }
 
 // 修改 generateText 函数
-const generateText = async (event) => {
-  if (!prompt.value.trim()) return
+const generateText = async () => {
+  if (!prompt.value.trim()) {
+    ElMessage.warning('请先输入一些想法，让AI帮你生成')
+    return
+  }
   
-  if (event && event.shiftKey) return
+  if (isGenerating.value) return
 
   logState('Before generation');
   isGenerating.value = true
@@ -191,6 +221,44 @@ const generateText = async (event) => {
   } finally {
     isGenerating.value = false
     logState('Generation process ended');
+  }
+}
+
+// 处理下拉菜单的选择
+const handleCommand = (command) => {
+  switch (command) {
+    case 'title':
+      generateFromTitle();
+      break;
+    case 'content':
+      generateFromContent();
+      break;
+  }
+}
+
+// 根据标题生成内容
+const generateFromTitle = async () => {
+  try {
+    const title = currentNoteTitle.value;
+    const titlePrompt = `根据标题"${title}"，请为我生成一些相关的想法和内容大纲：`;
+    prompt.value = titlePrompt;
+    await generateText();
+  } catch (error) {
+    console.error('根据标题生成内容失败:', error);
+    ElMessage.error('根据标题生成内容失败');
+  }
+}
+
+// 根据内容续写
+const generateFromContent = async () => {
+  try {
+    const content = props.editor.getHTML();
+    const contentPrompt = `请在以下内容基础上, 继续写下去,请只关注标签<p>中的内容,生成的内容使用markdown格式: ${content}`;
+    prompt.value = contentPrompt;
+    await generateText();
+  } catch (error) {
+    console.error('根据内容续写失败:', error);
+    ElMessage.error('根据内容续写失败');
   }
 }
 
@@ -256,6 +324,9 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
 watch(prompt, (newPrompt) => {
   props.updateAttributes({ prompt: newPrompt })
 })
+
+
+
 </script>
 
 <style scoped>
@@ -300,7 +371,6 @@ watch(prompt, (newPrompt) => {
 
 .button-group .el-button {
   flex: 1;
-  padding: 8px 12px;
 }
 
 .generated-text {
@@ -339,5 +409,9 @@ watch(prompt, (newPrompt) => {
   to {
     transform: translateY(-5px);
   }
+}
+
+.el-dropdown {
+  display: inline-block;
 }
 </style>
