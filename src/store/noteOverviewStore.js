@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import Dexie from 'dexie'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useAIStore } from './aiChatStore'
 
 const db = new Dexie('NoteOverviewDB')
@@ -31,19 +31,29 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
 
   async function addOrUpdateNoteOverview(noteId, summary, flashcards = []) {
     try {
+      const serializableFlashcards = flashcards.map(fc => ({
+        id: fc.id,
+        question: fc.question,
+        answer: fc.answer
+      }));
+      const overviewData = { noteId, summary, flashcards: serializableFlashcards };
+      
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
-        await db.noteOverviews.update(existingOverview.id, { summary, flashcards })
-        console.log('Updated note overview in database:', { noteId, summary, flashcards })
+        await db.noteOverviews.update(existingOverview.id, overviewData)
+        console.log('Updated note overview in database:', overviewData)
       } else {
-        const id = await db.noteOverviews.add({ noteId, summary, flashcards })
-        console.log('Added new note overview to database:', { id, noteId, summary, flashcards })
+        const id = await db.noteOverviews.add(overviewData)
+        console.log('Added new note overview to database:', { id, ...overviewData })
       }
-      const index = noteOverviews.value.findIndex(no => no.id === existingOverview.id)
+      
+      const index = noteOverviews.value.findIndex(no => no.noteId === noteId)
       if (index !== -1) {
-        noteOverviews.value[index] = { ...existingOverview, summary, flashcards }
+        noteOverviews.value[index] = { ...noteOverviews.value[index], ...overviewData }
+      } else {
+        noteOverviews.value.push(overviewData)
       }
-      console.log('Updated note overview:', { noteId, summary, flashcards })
+      console.log('Updated note overview:', overviewData)
     } catch (error) {
       console.error('Failed to add or update note overview:', error)
       console.error('Error details:', error.message, error.stack)
@@ -81,15 +91,20 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
   async function addFlashcard(noteId, flashcard) {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
+      const newFlashcard = { 
+        id: Date.now(),
+        question: flashcard.question,
+        answer: flashcard.answer
+      }
+      
       if (overview) {
-        const newFlashcard = { ...flashcard, id: Date.now() }
-        const updatedFlashcards = [...overview.flashcards, newFlashcard]
-        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
-        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
-        if (index !== -1) {
-          noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
-        }
-        console.log('Added flashcard to note:', noteId)
+        const currentFlashcards = Array.isArray(overview.flashcards) ? overview.flashcards : []
+        const updatedFlashcards = [...currentFlashcards, newFlashcard]
+        await addOrUpdateNoteOverview(noteId, overview.summary || '', updatedFlashcards)
+        console.log('Added flashcard to existing note:', noteId)
+      } else {
+        await addOrUpdateNoteOverview(noteId, '', [newFlashcard])
+        console.log('Created new overview and added flashcard to note:', noteId)
       }
     } catch (error) {
       console.error('Failed to add flashcard:', error)
@@ -305,6 +320,22 @@ ${existingFlashcardsString}
     }
   }
 
+  // 添加这个新函数
+  async function ensureNoteOverviewExists(noteId) {
+    const existingOverview = await db.noteOverviews.where({ noteId }).first()
+    if (!existingOverview) {
+      await addOrUpdateNoteOverview(noteId, '', [])
+      console.log('Created new empty note overview for noteId:', noteId)
+    }
+  }
+
+  // 添加 watch 函数
+  watch(currentNoteId, async (newNoteId) => {
+    if (newNoteId) {
+      await ensureNoteOverviewExists(newNoteId)
+    }
+  })
+
   return {
     noteOverviews,
     fetchNoteOverviews,
@@ -330,5 +361,6 @@ ${existingFlashcardsString}
     getSummary,
     deleteSummary,
     generateSummary,
+    ensureNoteOverviewExists,
   }
 })

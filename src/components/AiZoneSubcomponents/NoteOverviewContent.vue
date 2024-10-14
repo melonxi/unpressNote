@@ -5,7 +5,6 @@
         <div class="section-wrapper">
           <component
             :is="element.component"
-            @fetchNoteDetails="fetchNoteDetails"
           />
         </div>
       </template>
@@ -42,17 +41,11 @@ const sections = ref([
   { name: 'flashcards', component: markRaw(FlashcardsSection) },
 ])
 
-const emit = defineEmits(['fetchNoteDetails'])
 
 function onDragEnd() {
   // 可以在这里添加保存排序顺序的逻辑
 }
 
-function fetchNoteDetails() {
-  // 实现获取笔记详情的逻辑
-  // 可能需要调用 store 中的方法或发起 API 请求
-  // 完成后，可能需要更新 currentNote
-}
 
 </script>
 

@@ -1,7 +1,7 @@
 <template>
   <div class="card flashcards-section">
     <h3>闪卡</h3>
-    <div class="flashcards-list" v-if="flashcards && flashcards.length > 0">
+    <div v-if="flashcards && flashcards.length > 0" class="flashcards-list">
       <el-collapse v-model="activeFlashcards">
         <el-collapse-item v-for="(flashcard, index) in flashcards" :key="flashcard.id" :name="index">
           <template #title>
@@ -14,6 +14,9 @@
           </div>
         </el-collapse-item>
       </el-collapse>
+    </div>
+    <div v-else class="no-flashcards-message">
+      当前笔记还没有闪卡。您可以生成新的闪卡或手动添加。
     </div>
     <div class="flashcards-actions">
       <el-input-number
@@ -114,10 +117,12 @@ watch(currentNoteId, async (newNoteId) => {
  */
 async function updateFlashcards(noteId) {
   const overview = await noteOverviewStore.getNoteOverview(noteId)
-  if (overview) {
-    flashcardsData.value = overview.flashcards || []
-    console.log('Updated flashcards for note:', noteId, flashcardsData.value)
+  if (overview && overview.flashcards) {
+    flashcardsData.value = overview.flashcards
+  } else {
+    flashcardsData.value = []
   }
+  console.log('Updated flashcards for note:', noteId, flashcardsData.value)
 }
 
 /**
@@ -207,12 +212,20 @@ async function editFlashcard(flashcard) {
  * 根据闪卡是否有 ID 来决定是更新还是添加新闪卡
  */
 async function saveFlashcard() {
-  if (editingFlashcard.value.id) {
-    await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
-  } else {
-    await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
+  try {
+    if (editingFlashcard.value.id) {
+      await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
+    } else {
+      await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
+    }
+    flashcardDialogVisible.value = false
+    // 添加或更新闪卡后，重新获取闪卡列表
+    await updateFlashcards(currentNoteId.value)
+    ElMessage.success('闪卡已保存')
+  } catch (error) {
+    console.error('保存闪卡失败:', error)
+    ElMessage.error(`保存闪卡失败: ${error.message}`)
   }
-  flashcardDialogVisible.value = false
 }
 
 /**
@@ -220,7 +233,15 @@ async function saveFlashcard() {
  * @param {string} flashcardId - 要删除的闪卡 ID
  */
 async function removeFlashcard(flashcardId) {
-  await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
+  try {
+    await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
+    // 删除闪卡后，重新获取闪卡列表
+    await updateFlashcards(currentNoteId.value)
+    ElMessage.success('闪卡已删除')
+  } catch (error) {
+    console.error('删除闪卡失败:', error)
+    ElMessage.error(`删除闪卡失败: ${error.message}`)
+  }
 }
 
 // 组件挂载时，如果有当前笔记 ID，则更新闪卡数据
@@ -326,5 +347,12 @@ onMounted(async () => {
 :deep(.el-collapse-item__content) {
   padding: 8px;
   font-size: 0.9em;
+}
+
+.no-flashcards-message {
+  text-align: center;
+  color: #909399;
+  padding: 20px;
+  font-size: 14px;
 }
 </style>

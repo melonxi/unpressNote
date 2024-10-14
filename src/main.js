@@ -12,3 +12,6 @@ app.use(createPinia())
 app.use(router)
 
 app.mount('#app')
+
+// 在应用挂载后，显式导航到根路由
+router.push('/')

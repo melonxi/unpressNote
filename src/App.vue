@@ -8,15 +8,15 @@ import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore } from '@/s
 
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
-const noteOverviewStore = useNoteOverviewStore()
 const tagStore = useTagStore()
+const noteOverviewStore = useNoteOverviewStore()
 
 onMounted(async () => {
   await Promise.all([
     noteStore.initializeNoteTree(),
     aiStore.initializeAIChatHistory(),
-    noteOverviewStore.initializeNoteOverviews(),
-    tagStore.fetchTags()
+    tagStore.fetchTags(),
+    noteOverviewStore.initializeNoteOverviews()
   ])
 })
 </script>
@@ -152,7 +152,6 @@ html, body {
   box-sizing: border-box;
 }
 
-
 /* 全局按钮样式 */
 .el-button {
   background-color: transparent;
@@ -254,8 +253,4 @@ html, body {
   color: var(--primary-dark);
 }
 
-/* 字体大小 */
-
-
-/* ... 其他样式保持不变 ... */
 </style>
