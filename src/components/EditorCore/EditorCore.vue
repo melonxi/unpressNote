@@ -47,6 +47,7 @@ import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
+import AIContentBox from './AIContentBox.vue';
 
 const props = defineProps({
   content: {

@@ -26,14 +26,25 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+
+    <!-- 新增 AI 内容 Box -->
+    <AIContentBox
+      :show="showAIContentBox"
+      :title="aiContentBoxTitle"
+      :content="aiContentBoxContent"
+      :loading="aiContentBoxLoading"
+      @close="closeAIContentBox"
+      @insert="insertAIContent"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref } from 'vue'
 import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
-import { useAIStore } from '@/store'
+import { useAIStore } from '@/store/aiChatStore'
+import AIContentBox from './AIContentBox.vue'  // 确保这行存在
 
 const props = defineProps({
   editor: {
@@ -71,7 +82,12 @@ const aiCommands = [
 
 const aiStore = useAIStore()
 
-const handleAICommand = (command) => {
+const showAIContentBox = ref(false)
+const aiContentBoxTitle = ref('')
+const aiContentBoxContent = ref('')
+const aiContentBoxLoading = ref(false)
+
+const handleAICommand = async (command) => {
   const { from, to } = props.editor.state.selection
   const selectedText = props.editor.state.doc.textBetween(from, to)
   
@@ -106,16 +122,37 @@ const handleAICommand = (command) => {
       break
   }
 
-  // 修改插入 AiWriter 节点的方式
-  props.editor.chain()
-    .focus()
-    .setMark('highlight', { color: 'blue' })
-    .setTextSelection(to)
-    .insertContent({
-      type: 'aiWriter',
-      attrs: { prompt, command, selectedText, generatedText: '' }
-    })
-    .run()
+  showAIContentBox.value = true
+  aiContentBoxTitle.value = aiCommands.find(cmd => cmd.command === command).label
+  aiContentBoxLoading.value = true
+
+  try {
+    const { response, isComplete } = await aiStore.singleTurnConversation(
+      prompt,
+      (chunk) => {
+        aiContentBoxContent.value += chunk
+      }
+    )
+    
+    if (!isComplete) {
+      aiContentBoxContent.value += ' [生成已中断]'
+    }
+  } catch (error) {
+    console.error('AI API error:', error)
+    aiContentBoxContent.value = '生成内容时出错，请重试。'
+  } finally {
+    aiContentBoxLoading.value = false
+  }
+}
+
+const closeAIContentBox = () => {
+  showAIContentBox.value = false
+  aiContentBoxContent.value = ''
+}
+
+const insertAIContent = () => {
+  props.editor.chain().focus().insertContent(aiContentBoxContent.value).run()
+  closeAIContentBox()
 }
 </script>
 
