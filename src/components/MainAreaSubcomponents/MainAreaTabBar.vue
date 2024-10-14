@@ -43,7 +43,7 @@
             circle
           ></el-button>
         </el-tooltip>
-        <el-tooltip content="AI聊天" placement="bottom">
+        <el-tooltip content="问AI" placement="bottom">
           <el-button 
             @click="switchToAIChat" 
             :icon="ChatLineRound" 
@@ -51,7 +51,7 @@
             circle
           ></el-button>
         </el-tooltip>
-        <el-tooltip content="文档聊天" placement="bottom">
+        <el-tooltip content="问文档" placement="bottom">
           <el-button 
             @click="switchToDocChat" 
             :icon="Files" 
