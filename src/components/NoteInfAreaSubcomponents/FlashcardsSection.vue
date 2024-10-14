@@ -84,7 +84,7 @@ const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
 
 // 计算属性：获取当前笔记 ID
-const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNoteId = computed(() => noteStore.currentNoteId)
 // 计算属性：获取当前笔记对象
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 

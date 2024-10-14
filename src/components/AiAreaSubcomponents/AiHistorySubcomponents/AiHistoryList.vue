@@ -11,21 +11,6 @@
       </el-input>
     </div>
     <el-tabs v-model="activeTab" class="demo-tabs" @tab-change="handleTabChange">
-      <el-tab-pane label="Doc 概览" name="noteOverview">
-        <div class="note-cards-container">
-          <el-card
-            v-for="note in notesWithChats"
-            :key="note.id"
-            class="note-card"
-            @click="handleNoteCardClick(note)"
-          >
-            <h3>{{ note.title }}</h3>
-            <p>聊天数量: {{ note.chatCount }}</p>
-            <p>最新聊天: {{ note.latestChatTitle }}</p>
-          </el-card>
-        </div>
-      </el-tab-pane>
-
       <el-tab-pane label="AI 聊天" name="aiChat">
         <el-tree
           ref="treeRef"
@@ -106,8 +91,6 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
-import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 
 const props = defineProps({
   modelValue: {
@@ -124,8 +107,6 @@ const noteStore = useNoteStore()
 const filterText = ref('')
 const treeRef = ref(null)
 const docTreeRef = ref(null)
-const router = useRouter()
-const noteOverviewStore = useNoteOverviewStore()
 
 const activeTab = computed({
   get: () => props.modelValue,
@@ -263,28 +244,6 @@ onMounted(() => {
   }
   docChatStore.initializeDocChats()
 })
-
-const notesWithChats = computed(() => {
-  const allNotes = Object.values(noteStore.noteTreeMap)
-  return allNotes.filter(note => {
-    const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-    return chats.length > 0 && !note.is_trash
-  }).map(note => {
-    const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-    return {
-      id: note.id,
-      title: note.title,
-      chatCount: chats.length,
-      latestChatTitle: chats[0]?.title || '无'
-    }
-  })
-})
-
-const handleNoteCardClick = (note) => {
-  noteStore.setCurrentNote(note.id)
-  noteOverviewStore.setCurrentNoteId(note.id)
-  //aiStore.setActiveTab('noteOverview')
-}
 
 const handleDocCheck = (data, checked) => {
   docChatStore.setSelectedDocChats(checked.checkedKeys)
@@ -441,29 +400,5 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
 :deep(.el-tabs__content) {
   flex: 1;
   overflow-y: auto;
-}
-
-.note-cards-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 16px;
-}
-
-.note-card {
-  width: calc(50% - 8px);
-  cursor: pointer;
-  transition: all 0.3s;
-}
-
-.note-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
-
-@media (max-width: 768px) {
-  .note-card {
-    width: 100%;
-  }
 }
 </style>

@@ -19,19 +19,17 @@
 import { ref, computed, onMounted, watch, markRaw } from 'vue'
 import draggable from 'vuedraggable'
 import { useNoteStore } from '@/store/noteStore'
-import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 
 
-import SummarySection from './NoteOverviewSection/SummarySection.vue'
-import RelatedChatsSection from './NoteOverviewSection/RelatedChatsSection.vue'
-import TagsSection from './NoteOverviewSection/TagsSection.vue'
-import FlashcardsSection from './NoteOverviewSection/FlashcardsSection.vue'
+import SummarySection from './NoteInfAreaSubcomponents/SummarySection.vue'
+import RelatedChatsSection from './NoteInfAreaSubcomponents/RelatedChatsSection.vue'
+import TagsSection from './NoteInfAreaSubcomponents/TagsSection.vue'
+import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 
 
 const noteTags = ref([])
 const noteStore = useNoteStore()
-const noteOverviewStore = useNoteOverviewStore()
-const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const sections = ref([

@@ -1,17 +1,15 @@
 <template>
-    <el-aside class="ai-area" :style="{ width: `${aiAreaWidth}px` }">
-      <el-container class="ai-area-container">
-        <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
-        <div v-if="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
-        <AIBar :style="{ width: `${computedAiBarWidth}px`, flexGrow: 1 }" class="ai-bar" />
-      </el-container>
-    </el-aside>
+  <el-container class="ai-area-container">
+    <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
+    <div v-if="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
+    <AiBar :style="{ width: `${computedAiBarWidth}px`, flexGrow: 1 }" class="ai-bar" />
+  </el-container>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import AiHistory from './AiHistory.vue'
-import AIBar from './AIBar.vue'
+import AiHistory from './AiAreaSubcomponents/AiHistory.vue'
+import AiBar from './AiAreaSubcomponents/AiBar.vue'
 
 const props = defineProps({
   aiAreaWidth: {

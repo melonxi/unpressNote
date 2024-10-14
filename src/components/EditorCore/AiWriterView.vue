@@ -61,7 +61,7 @@ import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElButton, ElInput } from 'element-plus'
 import { Robot, Close } from '@icon-park/vue-next'
 import { useAIStore } from '@/store/aiChatStore'
-import Text from '@/components/AiZoneSubcomponents/Text.vue'
+import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
 
 // 定义组件的props

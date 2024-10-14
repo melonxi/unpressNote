@@ -1,32 +1,15 @@
 <template>
   <div class="chat-content">
-    <div v-if="currentChat" class="messages" ref="messagesContainer">
-      <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role, { 'editing': editingIndex === index }]">
+    <div v-if="currentDocChat" class="messages" ref="messagesContainer">
+      <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
         <div class="message-content">
           <Text v-if="message.role === 'assistant'" :text="message.content" />
-          <div v-else-if="editingIndex === index">
-            <el-input
-              v-model="editingContent"
-              type="textarea"
-              :rows="3"
-              @keyup.enter="saveEdit(index)"
-            />
-            <el-button @click="saveEdit(index)" size="small" type="primary">确认</el-button>
-            <el-button @click="cancelEdit" size="small">取消</el-button>
-          </div>
           <div v-else>{{ message.content }}</div>
-          <el-button
-            v-if="message.role === 'user' && editingIndex === null"
-            class="edit-button"
-            :icon="Edit"
-            size="small"
-            @click="startEdit(index, message.content)"
-          />
         </div>
       </div>
     </div>
     <div v-else class="no-chat-selected">
-      <p>请打开一个聊天或者新建一个聊天.</p>
+      <p>选择一个文档聊天记录或者新建一个文档聊天.</p>
     </div>
     <div class="input-area">
       <div class="input-container">
@@ -55,11 +38,11 @@
               circle
             ></el-button>
           </el-tooltip>
-          <el-tooltip content="新建聊天" placement="top">
+          <el-tooltip content="新建文档聊天" placement="top">
             <el-button
               type="success"
               :icon="Plus"
-              @click="createNewChat"
+              @click="createNewDocChat"
               :disabled="isGenerating"
               circle
             ></el-button>
@@ -72,82 +55,59 @@
 
 <script setup>
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
-import { useAIStore } from '@/store/aiChatStore'
+import { useDocChatStore } from '@/store/docChatStore'
+import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
-import Text from './Text.vue'
+import { ChatLineRound, VideoPlay, Plus } from '@element-plus/icons-vue'
+import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
 const showAiHistory = inject('showAiHistory', ref(true))
 
-const aiStore = useAIStore()
-const currentChat = computed(() => aiStore.currentChat)
+const docChatStore = useDocChatStore()
+const noteStore = useNoteStore()
+const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
 const messagesContainer = ref(null)
-const isGenerating = computed(() => aiStore.isGenerating)
-
-const editingIndex = ref(null)
-const editingContent = ref('')
-
-const startEdit = (index, content) => {
-  editingIndex.value = index
-  editingContent.value = content
-}
-
-const saveEdit = async (index) => {
-  if (editingContent.value.trim() !== '') {
-    const contentToSend = editingContent.value.trim()
-    cancelEdit()
-    try {
-      await aiStore.editAndResendMessage(currentChat.value.id, index, contentToSend)
-      aiStore.refreshCurrentChat()
-      ElMessage.success('消息已更新，正在生成新的AI回复')
-    } catch (error) {
-      console.error('编辑消息时出错:', error)
-      ElMessage.error('编辑消息失败')
-    }
-  } else {
-    cancelEdit()
-  }
-}
-
-const cancelEdit = () => {
-  editingIndex.value = null
-  editingContent.value = ''
-}
+const isGenerating = computed(() => docChatStore.isGenerating)
 
 const currentMessages = computed(() => {
-  return currentChat.value ? currentChat.value.messages : []
+  return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
-  if (currentChat.value) {
-    await sendMessage()
+  if (currentDocChat.value) {
+    await sendDocMessage()
   } else {
-    await createNewChat()
+    await createNewDocChat()
   }
 }
 
-const createNewChat = async () => {
-  const newChat = await aiStore.createNewChat()
-  ElMessage.success('新的 AI 聊天已创建')
-  return newChat
+const createNewDocChat = async () => {
+  const currentNoteId = noteStore.currentNoteId
+  if (currentNoteId) {
+    const newDocChat = await docChatStore.createNewDocChat(currentNoteId)
+    ElMessage.success('新的文档聊天已创建')
+    return newDocChat
+  } else {
+    ElMessage.warning('请先选择一个文档')
+  }
 }
 
-const sendMessage = async (content = userInput.value) => {
-  if (!content.trim() || isLoading.value) return
+const sendDocMessage = async () => {
+  if (!userInput.value.trim() || isLoading.value) return
 
   isLoading.value = true
   try {
-    await aiStore.sendMessage(content)
+    await docChatStore.sendMessage(userInput.value)
     userInput.value = ''
   } catch (error) {
-    console.error('发送消息时出错:', error)
-    ElMessage.error('发送消息失败')
+    console.error('发送文档消息时出错:', error)
+    ElMessage.error('发送文档消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -156,7 +116,7 @@ const sendMessage = async (content = userInput.value) => {
 }
 
 const stopGeneration = () => {
-  aiStore.stopGeneration()
+  docChatStore.stopGeneration()
   ElMessage.info('生成已停止')
 }
 
@@ -179,7 +139,7 @@ watch([noteHeaderHeight, noteFooterHeight, showAiHistory], updateChatContentHeig
 
 onMounted(() => {
   updateChatContentHeight()
-  aiStore.initializeChats()
+  docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
 })
 
@@ -187,7 +147,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
 })
 
-watch(currentChat, () => {
+watch(currentDocChat, () => {
   nextTick(() => {
     scrollToBottom()
   })
@@ -274,29 +234,5 @@ watch(currentChat, () => {
   .message {
     max-width: 85%;
   }
-}
-
-.edit-button {
-  position: absolute;
-  top: 50%;
-  right: -30px;
-  transform: translateY(-50%);
-  opacity: 0.7;
-  background: transparent;
-  border: none;
-  color: var(--el-text-color-regular);
-}
-
-.edit-button:hover {
-  opacity: 1;
-  background: var(--el-fill-color-light);
-}
-
-.message-content {
-  position: relative;
-}
-
-.message.editing {
-  background-color: var(--el-color-primary-light-9);
 }
 </style>

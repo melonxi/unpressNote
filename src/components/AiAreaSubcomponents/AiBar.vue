@@ -17,11 +17,12 @@
 <script setup>
 import { computed, ref, watch, inject } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
-import AiZoneToolBar from './AiZoneSubcomponents/AiZoneToolBar.vue'
-import AiZoneStatusBar from './AiZoneSubcomponents/AiZoneStatusBar.vue'
-import AiChatContent from './AiZoneSubcomponents/AiChatContent.vue'
-import DocChatContent from './AiZoneSubcomponents/DocChatContent.vue'
-import NoteOverviewContent from './AiZoneSubcomponents/NoteOverviewContent.vue'
+
+
+import AiZoneToolBar from './AiBarSubcomponents/AiZoneToolBar.vue'
+import AiChatContent from './AiBarSubcomponents/AiChatContent.vue'
+import DocChatContent from './AiBarSubcomponents/DocChatContent.vue'
+import AiZoneStatusBar from './AiBarSubcomponents/AiZoneStatusBar.vue'
 
 const aiStore = useAIStore()
 
@@ -38,9 +39,6 @@ const currentContent = computed(() => {
       break
     case 'docChat':
       content = DocChatContent
-      break
-    case 'noteOverview':
-      content = NoteOverviewContent
       break
     default:
       content = AiChatContent

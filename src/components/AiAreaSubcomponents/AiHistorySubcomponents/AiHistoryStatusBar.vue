@@ -4,9 +4,6 @@
     <span class="status-item" v-else-if="modelValue === 'docChat'">
       {{ currentDocName ? `当前的文档：${currentDocName} | 当前文档的聊天：${currentDocChatCount}` : '未选择文档' }}
     </span>
-    <span class="status-item" v-else-if="modelValue === 'noteOverview'">
-      有聊天的文档: {{ docsWithChatCount }} | 总文档聊天: {{ totalDocChatCount }}
-    </span>
   </div>
 </template>
 
@@ -46,25 +43,6 @@ const currentDocChatCount = computed(() => {
     return docChatStore.docChats.filter(chat => chat.noteId === currentNoteId).length
   }
   return 0
-})
-
-const docsWithChatCount = computed(() => {
-  const allNotes = Object.values(noteStore.noteTreeMap)
-  return allNotes.filter(note => {
-    const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-    return chats.length > 0 && !note.is_trash // 添加 !note.is_trash 条件
-  }).length
-})
-
-const totalDocChatCount = computed(() => {
-  const allNotes = Object.values(noteStore.noteTreeMap)
-  return allNotes.reduce((total, note) => {
-    if (!note.is_trash) {
-      const chats = docChatStore.docChats.filter(chat => chat.noteId === note.id)
-      return total + chats.length
-    }
-    return total
-  }, 0)
 })
 </script>
 

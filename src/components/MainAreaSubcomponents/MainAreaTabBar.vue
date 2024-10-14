@@ -35,12 +35,28 @@
         <el-tooltip content="新建笔记" placement="bottom">
           <el-button @click="createNewNote" :icon="Plus" circle></el-button>
         </el-tooltip>
-        <el-tooltip :content="noteOverviewTooltipContent" placement="bottom">
+        <el-tooltip content="笔记信息" placement="bottom">
           <el-button 
-            @click="showNoteOverview" 
+            @click="switchToNoteInfo" 
             :icon="Document" 
+            :class="{ 'is-active': currentPlugin === 'noteInfArea' }"
             circle
-            :disabled="!noteStore.currentNoteId"
+          ></el-button>
+        </el-tooltip>
+        <el-tooltip content="AI聊天" placement="bottom">
+          <el-button 
+            @click="switchToAIChat" 
+            :icon="ChatLineRound" 
+            :class="{ 'is-active': currentPlugin === 'aiArea' && aiStore.activeTab === 'aiChat' }"
+            circle
+          ></el-button>
+        </el-tooltip>
+        <el-tooltip content="文档聊天" placement="bottom">
+          <el-button 
+            @click="switchToDocChat" 
+            :icon="Files" 
+            :class="{ 'is-active': currentPlugin === 'aiArea' && aiStore.activeTab === 'docChat' }"
+            circle
           ></el-button>
         </el-tooltip>
         <el-dropdown @command="handleCommand">
@@ -56,13 +72,13 @@
 
     <div class="right-button">
       <el-tooltip 
-        :content="showAiArea ? '隐藏AI助手' : '显示AI助手'" 
+        :content="showPluginBar ? '隐藏插件栏' : '显示插件栏'" 
         placement="bottom"
       >
         <el-button 
-          @click="toggleAiArea" 
-          :icon="showAiArea ? Fold : Expand"
-          :class="{ 'is-active': showAiArea }"
+          @click="togglePluginBar" 
+          :icon="showPluginBar ? Fold : Expand"
+          :class="{ 'is-active': showPluginBar }"
           circle
         ></el-button>
       </el-tooltip>
@@ -74,7 +90,7 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, MoreFilled, Document } from '@element-plus/icons-vue'
+import { Plus, Fold, Expand, MoreFilled, Document, ChatLineRound, Files } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
@@ -138,24 +154,35 @@ const createNewNote = async () => {
 }
 
 const showSidebar = inject('showSidebar')
-const showAiArea = inject('showAiArea')
+const showPluginBar = inject('showPluginBar')
 const showAiHistory = inject('showAiHistory')
 const toggleSidebar = inject('toggleSidebar')
-const toggleAiArea = inject('toggleAiArea')
+const togglePluginBar = inject('togglePluginBar')
+
+const currentPlugin = inject('currentPlugin')
+const switchPlugin = inject('switchPlugin')
+
+const pluginTooltipContent = computed(() => {
+  return currentPlugin.value === 'aiArea' ? '切换到笔记信息' : '切换到AI助手'
+})
+
+const switchToNoteInfo = () => {
+  if (!showPluginBar.value) {
+    togglePluginBar()
+  }
+  switchPlugin('noteInfArea')
+}
+
+const switchToAIAssistant = () => {
+  if (!showPluginBar.value) {
+    togglePluginBar()
+  }
+  switchPlugin('aiArea')
+}
 
 const noteOverviewTooltipContent = computed(() => {
   return noteStore.currentNoteId ? '笔记概览' : '请先打开一个笔记'
 })
-
-const showNoteOverview = () => {
-  if (!noteStore.currentNoteId) return
-
-  aiStore.setActiveTab('noteOverview')
-  noteOverviewStore.setCurrentNoteId(noteStore.currentNoteId)
-  showSidebar.value = true
-  showAiArea.value = true
-  showAiHistory.value = false
-}
 
 const handleCommand = async (command) => {
   if (command === 'closeAll') {
@@ -171,6 +198,22 @@ const handleCommand = async (command) => {
       // User canceled the operation
     }
   }
+}
+
+const switchToAIChat = () => {
+  if (!showPluginBar.value) {
+    togglePluginBar()
+  }
+  aiStore.setActiveTab('aiChat')
+  switchPlugin('aiArea')
+}
+
+const switchToDocChat = () => {
+  if (!showPluginBar.value) {
+    togglePluginBar()
+  }
+  aiStore.setActiveTab('docChat')
+  switchPlugin('aiArea')
 }
 
 // Remove these functions as they are no longer needed
@@ -325,4 +368,11 @@ const handleCommand = async (command) => {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.tab-actions .el-button.is-active {
+  background-color: var(--el-color-primary);
+  color: var(--el-color-white);
+}
+
+/* Remove styles related to ai-assistant-dropdown if they're no longer needed */
 </style>

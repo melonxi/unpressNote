@@ -5,18 +5,20 @@
     <!-- 左侧边栏调整器 -->
     <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
-    <MainArea :style="{ width: `calc(100% - ${sidebarWidth}px - ${aiAreaWidth}px)` }" />
-    <!-- AI Area 调整器 -->
-    <div v-if="showAiArea" class="resizer ai-area-resizer" @mousedown="startResizing('aiArea', $event)"></div>
-    <!-- AI Area -->
-    <AiArea 
-      v-if="showAiArea" 
-      :aiAreaWidth="aiAreaWidth"
-      :aiHistoryWidth="aiHistoryWidth"
-      :aiBarWidth="aiBarWidth"
-      :showAiHistory="showAiHistory"
-      @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
-    />
+    <MainArea :style="{ width: `calc(100% - ${sidebarWidth}px - ${pluginBarWidth}px)` }" />
+    <!-- 插件栏调整器 -->
+    <div v-if="showPluginBar" class="resizer plugin-bar-resizer" @mousedown="startResizing('pluginBar', $event)"></div>
+    <!-- 插件栏 -->
+    <div v-if="showPluginBar" class="plugin-bar" :style="{ width: `${pluginBarWidth}px` }">
+      <AiArea v-if="currentPlugin === 'aiArea'" 
+        :aiAreaWidth="pluginBarWidth"
+        :aiHistoryWidth="aiHistoryWidth"
+        :aiBarWidth="aiBarWidth"
+        :showAiHistory="showAiHistory"
+        @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
+      />
+      <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
+    </div>
   </el-container>
 </template>
 
@@ -25,35 +27,40 @@ import { ref, provide, watch, computed } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
+import NoteInfArea from '../components/NoteInfArea.vue'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const sidebarWidth = ref(250)
-const aiAreaWidth = ref(350)
-const aiHistoryWidthRatio = ref(0.3) // AiHistory 宽度占 AiArea 的比例
+const pluginBarWidth = ref(350)
+const aiHistoryWidthRatio = ref(0.3)
+
 const showSidebar = ref(true)
-const showAiArea = ref(true)
+const showPluginBar = ref(false)
 const showAiHistory = ref(false)
+
+const currentPlugin = ref('aiArea') // 'aiArea' 或 'noteInfArea'
 
 // 提供变量给子组件
 provide('noteHeaderHeight', noteHeaderHeight)
 provide('noteFooterHeight', noteFooterHeight)
 provide('sidebarWidth', sidebarWidth)
-provide('aiAreaWidth', aiAreaWidth)
+provide('pluginBarWidth', pluginBarWidth)
 provide('showSidebar', showSidebar)
-provide('showAiArea', showAiArea)
+provide('showPluginBar', showPluginBar)
 provide('showAiHistory', showAiHistory)
 provide('aiHistoryWidthRatio', aiHistoryWidthRatio)
+provide('currentPlugin', currentPlugin)
 
 // 切换函数
 const toggleSidebar = () => {
   showSidebar.value = !showSidebar.value
 }
 
-const toggleAiArea = () => {
-  showAiArea.value = !showAiArea.value
-  if (!showAiArea.value) {
+const togglePluginBar = () => {
+  showPluginBar.value = !showPluginBar.value
+  if (!showPluginBar.value) {
     showAiHistory.value = false
   }
 }
@@ -62,16 +69,21 @@ const toggleAiHistory = () => {
   showAiHistory.value = !showAiHistory.value
 }
 
+const switchPlugin = (plugin) => {
+  currentPlugin.value = plugin
+}
+
 // 提供切换函数给子组件
 provide('toggleSidebar', toggleSidebar)
-provide('toggleAiArea', toggleAiArea)
+provide('togglePluginBar', togglePluginBar)
 provide('toggleAiHistory', toggleAiHistory)
+provide('switchPlugin', switchPlugin)
 
 // 调整大小函数
 const startResizing = (type, event) => {
   event.preventDefault()
   const startX = event.clientX
-  const startWidth = type === 'sidebar' ? sidebarWidth.value : aiAreaWidth.value
+  const startWidth = type === 'sidebar' ? sidebarWidth.value : pluginBarWidth.value
 
   const resize = (mouseMoveEvent) => {
     const deltaX = mouseMoveEvent.clientX - startX
@@ -79,9 +91,9 @@ const startResizing = (type, event) => {
     if (type === 'sidebar') {
       newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
-    } else if (type === 'aiArea') {
+    } else if (type === 'pluginBar') {
       newWidth = Math.max(50, Math.min(window.innerWidth * 2/3, startWidth - deltaX))
-      aiAreaWidth.value = newWidth
+      pluginBarWidth.value = newWidth
     }
   }
 
@@ -99,18 +111,18 @@ const startResizing = (type, event) => {
 // 监听窗口大小变化
 window.addEventListener('resize', () => {
   const maxSidebarWidth = window.innerWidth * 2/3
-  const maxAiAreaWidth = window.innerWidth / 3
+  const maxPluginBarWidth = window.innerWidth / 3
   sidebarWidth.value = Math.min(sidebarWidth.value, maxSidebarWidth)
-  aiAreaWidth.value = Math.min(aiAreaWidth.value, maxAiAreaWidth)
+  pluginBarWidth.value = Math.min(pluginBarWidth.value, maxPluginBarWidth)
 })
 
 // 新的计算属性
 const aiHistoryWidth = computed(() => {
-  return showAiHistory.value ? Math.round(aiAreaWidth.value * aiHistoryWidthRatio.value) : 0
+  return showAiHistory.value ? Math.round(pluginBarWidth.value * aiHistoryWidthRatio.value) : 0
 })
 
 const aiBarWidth = computed(() => {
-  return aiAreaWidth.value - aiHistoryWidth.value
+  return pluginBarWidth.value - aiHistoryWidth.value
 })
 
 </script>
@@ -149,5 +161,17 @@ const aiBarWidth = computed(() => {
 .el-container > * {
   position: relative;
   z-index: 2;
+}
+
+.plugin-bar {
+  z-index: 2;
+  height: 100%;
+  overflow: hidden;
+  transition: width 0.2s ease-out;
+  background-color: var(--background-color-page);
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);
+  will-change: width;
 }
 </style>

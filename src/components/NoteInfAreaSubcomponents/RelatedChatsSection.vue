@@ -10,12 +10,13 @@
 <script setup>
 import { computed } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
-import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { useNoteStore } from '@/store/noteStore'
+
 
 const docChatStore = useDocChatStore()
-const noteOverviewStore = useNoteOverviewStore()
+const noteStore = useNoteStore()
 
-const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNoteId = computed(() => noteStore.currentNoteId)
 
 const relatedChats = computed(() => 
   docChatStore.docChats.filter(chat => chat.noteId === currentNoteId.value)

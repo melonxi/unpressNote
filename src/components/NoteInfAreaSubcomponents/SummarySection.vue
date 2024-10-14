@@ -55,13 +55,14 @@ import { ref, watch, onMounted, computed } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElButton, ElInput } from 'element-plus'
+import Text from '@/components/Text.vue'
 
 const emit = defineEmits(['fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
 
-const currentNoteId = computed(() => noteOverviewStore.currentNoteId)
+const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 
