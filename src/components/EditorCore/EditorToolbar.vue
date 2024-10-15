@@ -93,6 +93,16 @@
           <insert-table theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="下划线" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleUnderline().run()" :class="{ 'is-active': editor.isActive('underline') }">
+          <text-underline theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="内联代码" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleCode().run()" :class="{ 'is-active': editor.isActive('code') }">
+          <code-icon theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -117,7 +127,9 @@ import {
   AddPicture, 
   UploadPicture,
   DividingLineOne,
-  InsertTable
+  InsertTable,
+  TextUnderline,
+  Code as CodeIcon
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 

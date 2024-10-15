@@ -103,24 +103,40 @@ const toggleHeaderColumn = () => {
 <style scoped>
 .table-context-menu {
   position: fixed;
-  background: white;
-  border: 1px solid #ccc;
-  box-shadow: 2px 2px 10px rgba(0,0,0,0.1);
-  padding: 5px;
+  background: #ffffff;
+  border-radius: 4px;
+  box-shadow: rgba(15, 15, 15, 0.05) 0px 0px 0px 1px, 
+              rgba(15, 15, 15, 0.1) 0px 3px 6px, 
+              rgba(15, 15, 15, 0.2) 0px 9px 24px;
+  padding: 6px 0;
   z-index: 1000;
+  min-width: 200px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 
 .table-context-menu button {
   display: block;
   width: 100%;
-  padding: 5px 10px;
+  padding: 6px 14px;
   text-align: left;
   background: none;
   border: none;
   cursor: pointer;
+  font-size: 14px;
+  color: #37352f;
+  transition: background-color 0.1s ease;
+  line-height: 1.5;
 }
 
 .table-context-menu button:hover {
-  background-color: #f0f0f0;
+  background-color: rgba(55, 53, 47, 0.08);
+}
+
+.table-context-menu button:active {
+  background-color: rgba(55, 53, 47, 0.16);
+}
+
+.table-context-menu button:not(:last-child) {
+  margin-bottom: 2px;
 }
 </style>

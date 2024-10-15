@@ -44,7 +44,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { TextBold, TextItalic, Strikethrough, HighLight, LinkOne, Robot } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'  // 确保这行存在
@@ -69,7 +69,9 @@ const editButtons = [
   { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run() },
   { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run() },
   { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run() },
+  { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run() },
   { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
+  { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run() },
   { icon: LinkOne, command: 'link', action: addLink },
 ]
 

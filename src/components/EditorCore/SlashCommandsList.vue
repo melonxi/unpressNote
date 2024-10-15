@@ -21,7 +21,7 @@
 import { ref, watch } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 import { 
-  H1, H2, H3, OrderedList, UnorderedList, Code, Quote, 
+  H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, 
   Table, Pic, DividingLineOne, Robot, List, InsertTable
 } from '@icon-park/vue-next'
 
@@ -44,7 +44,7 @@ export default {
     ElMenu,
     ElMenuItem,
     ElIcon,
-    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, DividingLineOne, Robot, List, InsertTable
+    H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, Table, Pic, DividingLineOne, Robot, List, InsertTable
   },
   props: {
     items: {
@@ -158,7 +158,7 @@ export default {
         case 'heading3': return H3
         case 'bulletList': return UnorderedList
         case 'orderedList': return OrderedList
-        case 'codeBlock': return Code
+        case 'codeBlock': return FileCode
         case 'blockquote': return Quote
         case 'table': return Table
         case 'image': return Pic

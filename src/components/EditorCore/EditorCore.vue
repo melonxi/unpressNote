@@ -64,6 +64,8 @@ import TableRow from '@tiptap/extension-table-row'
 import TableHeader from '@tiptap/extension-table-header'
 import TableCell from '@tiptap/extension-table-cell'
 import TableContextMenu from './TableContextMenu.vue';
+import Underline from '@tiptap/extension-underline'
+import Code from '@tiptap/extension-code'
 
 
 // Import languages you want to support
@@ -172,6 +174,8 @@ const editor = useEditor({
     TableRow,
     TableHeader,
     TableCell,
+    Underline,
+    Code,
   ],
   editorProps: {
     attributes: {
@@ -343,12 +347,28 @@ h4, h5, h6 { font-size: 1em; margin-top: 1.4em; }
 
 /* 代码和预格式化文本样式 */
 code {
-  background-color: rgba(135, 131, 120, 0.15);
-  color: #eb5757;
-  border-radius: 3px;
-  font-size: 85%;
+  background-color: rgba(175, 184, 193, 0.2);
+  color: #24292f;
   padding: 0.2em 0.4em;
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-size: 85%;
+  break-inside: avoid;
+  box-decoration-break: clone;
+  transition: background-color 0.3s ease;
+}
+
+code:hover {
+  background-color: rgba(175, 184, 193, 0.3);
+}
+
+.dark-theme code {
+  background-color: rgba(110, 118, 129, 0.4);
+  color: #c9d1d9;
+}
+
+.dark-theme code:hover {
+  background-color: rgba(110, 118, 129, 0.5);
 }
 
 pre {
