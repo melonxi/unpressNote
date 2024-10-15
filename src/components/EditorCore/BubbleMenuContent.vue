@@ -1,8 +1,8 @@
 <template>
   <div class="bubble-menu-content">
-    <!-- 文本编辑按钮 -->
-    <el-button-group>
-      <el-button 
+    <div class="button-group">
+      <!-- 文本编辑按钮 -->
+      <el-button
         v-for="(button, index) in editButtons"
         :key="index"
         class="bubble-menu__button"
@@ -11,23 +11,23 @@
       >
         <component :is="button.icon" theme="outline" />
       </el-button>
-    </el-button-group>
-  
-    <!-- AI 操作按钮 -->
-    <el-dropdown @command="handleAICommand" trigger="click">
-      <el-button class="bubble-menu__button">
-        <robot theme="outline" />
-      </el-button>
-      <template #dropdown>
-        <el-dropdown-menu class="ai-dropdown-menu">
-          <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
-            {{ item.label }}
-          </el-dropdown-item>
-        </el-dropdown-menu>
-      </template>
-    </el-dropdown>
 
-    <!-- 新增 AI 内容 Box -->
+      <!-- AI 操作按钮 -->
+      <el-dropdown @command="handleAICommand" trigger="click">
+        <el-button class="bubble-menu__button">
+          <robot theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu class="ai-dropdown-menu">
+            <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
+              {{ item.label }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+    </div>
+
+    <!-- AI 内容 Box -->
     <AIContentBox
       :show="showAIContentBox"
       :title="aiContentBoxTitle"
@@ -175,6 +175,11 @@ const handleContentUpdate = (newContent) => {
   padding: 4px;
 }
 
+.button-group {
+  display: flex;
+  align-items: center;
+}
+
 .bubble-menu__button {
   padding: 6px;
   margin: 0 2px;
@@ -201,7 +206,9 @@ const handleContentUpdate = (newContent) => {
 }
 
 .el-dropdown {
-  margin-left: 4px;
+  .bubble-menu__button {
+    margin: 0 2px;
+  }
 }
 
 .ai-dropdown-menu {

@@ -22,7 +22,7 @@ import { ref, watch } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 import { 
   H1, H2, H3, OrderedList, UnorderedList, Code, Quote, 
-  Table, Pic, SplitCells, Robot, List, InsertTable
+  Table, Pic, DividingLineOne, Robot, List, InsertTable
 } from '@icon-park/vue-next'
 
 // Add this utility function at the top of your script
@@ -44,7 +44,7 @@ export default {
     ElMenu,
     ElMenuItem,
     ElIcon,
-    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, SplitCells, Robot, List, InsertTable
+    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, DividingLineOne, Robot, List, InsertTable
   },
   props: {
     items: {
@@ -59,8 +59,8 @@ export default {
   setup(props) {
     console.log('Number of items:', props.items.length);
     const selectedIndex = ref(0)
-    const lastKeyPressTime = ref(0)
-    const keyPressDelay = 200 // Adjust this value to change the delay
+    const lastKeyPressTime = ref(0)  // Define lastKeyPressTime as a ref
+    const keyPressDelay = 80 // Adjust this value to change the delay
 
     const selectItem = (index) => {
       const item = props.items[Number(index)]
@@ -162,7 +162,7 @@ export default {
         case 'blockquote': return Quote
         case 'table': return Table
         case 'image': return Pic
-        case 'horizontalRule': return SplitCells
+        case 'horizontalRule': return DividingLineOne
         case 'aiWriter': return Robot
         case 'taskList': return List
         case 'insertTable': return InsertTable

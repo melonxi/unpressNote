@@ -151,8 +151,8 @@ const determineAutofocus = computed(() => {
 
   background-color: transparent;
   font-family: var(--font-family);
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: 32px;
+  padding-right: 32px;
   padding-top: 32px;
   padding-bottom: 32px;
 }
@@ -189,7 +189,6 @@ const determineAutofocus = computed(() => {
 }
 
 :deep(.ProseMirror) {
-  padding: 12px;
   overflow-y: auto;
 }
 </style>

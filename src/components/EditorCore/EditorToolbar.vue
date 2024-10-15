@@ -85,7 +85,7 @@
       />
       <el-tooltip content="水平线" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().setHorizontalRule().run()">
-          <split-cells theme="outline" />
+          <dividing-line-one theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="插入表格" placement="bottom" :show-after="300">
@@ -116,7 +116,7 @@ import {
   List, 
   AddPicture, 
   UploadPicture,
-  SplitCells,
+  DividingLineOne,
   InsertTable
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
@@ -151,38 +151,42 @@ const handleFileUpload = (event) => {
 .editor-toolbar {
   --icon-size: 20px;
   --icon-color: #333;
+  --button-padding: 8px;
+  --button-gap: 4px;
 
-  padding-left: 16px;
-  padding-right: 16px;
+  padding: 8px 16px;
 
   .button-group {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem;
+    gap: var(--button-gap);
   }
 
   :deep(.el-button) {
-    padding: 6px;
+    padding: var(--button-padding);
     border: none;
     background-color: transparent;
+    border-radius: 4px;
+    margin: 0 8px; // 新增：设置左右边距为8px
 
     svg {
       width: var(--icon-size);
       height: var(--icon-size);
       fill: transparent;
+      stroke: var(--icon-color);
     }
 
     &.is-active {
-      background-color: var(--gray-3);
-      color: var(--gray-5);
+      background-color: var(--el-color-primary-light-9);
+      color: var(--el-color-primary);
 
       svg {
-        fill: transparent;
+        stroke: var(--el-color-primary);
       }
     }
 
     &:hover {
-      background-color: var(--gray-3);
+      background-color: var(--el-color-primary-light-9);
     }
   }
 }

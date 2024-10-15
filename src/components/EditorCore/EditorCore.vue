@@ -312,11 +312,12 @@ defineExpose({
 
 .editor-core-content {
   height: 100%;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .ProseMirror {
   outline: none;
-  padding: 16px !important;
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
