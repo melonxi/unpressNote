@@ -85,7 +85,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
@@ -137,6 +137,8 @@ const editButtons = [
   { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
   { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run() },
   { icon: LinkOne, command: 'link', action: toggleLink },
+  { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run() },
+  { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run() },
 ]
 
 const aiCommands = [

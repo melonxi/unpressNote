@@ -67,6 +67,8 @@ import TableContextMenu from './TableContextMenu.vue';
 import Underline from '@tiptap/extension-underline'
 import Code from '@tiptap/extension-code'
 import FontFamily from '@tiptap/extension-font-family'
+import Superscript from '@tiptap/extension-superscript'
+import Subscript from '@tiptap/extension-subscript'
 
 
 // Import languages you want to support
@@ -182,6 +184,8 @@ const editor = useEditor({
     FontFamily.configure({
       types: ['textStyle']
     }),
+    Superscript,
+    Subscript,
   ],
   editorProps: {
     attributes: {
