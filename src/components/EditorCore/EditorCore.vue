@@ -65,7 +65,7 @@ import TableHeader from '@tiptap/extension-table-header'
 import TableCell from '@tiptap/extension-table-cell'
 import TableContextMenu from './TableContextMenu.vue';
 import Underline from '@tiptap/extension-underline'
-import Code from '@tiptap/extension-code'
+//import Code from '@tiptap/extension-code'
 import FontFamily from '@tiptap/extension-font-family'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
@@ -180,7 +180,6 @@ const editor = useEditor({
     TableHeader,
     TableCell,
     Underline,
-    Code,
     FontFamily.configure({
       types: ['textStyle']
     }),
@@ -686,6 +685,29 @@ ul[data-type="taskList"] {
 
     p {
       margin: 0;
+    }
+  }
+
+  .ProseMirror-gapcursor {
+    display: none;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  .ProseMirror-gapcursor:after {
+    content: "";
+    display: block;
+    position: absolute;
+    top: -2px;
+    width: 20px;
+    border-top: 3px solid #ff9500;
+    border-radius: 2px;
+    animation: ProseMirror-cursor-blink 0.8s steps(2, start) infinite;
+  }
+
+  @keyframes ProseMirror-cursor-blink {
+    to {
+      visibility: hidden;
     }
   }
 }

@@ -36,9 +36,19 @@
           <strikethrough theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="下划线" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleUnderline().run()" :class="{ 'is-active': editor.isActive('underline') }">
+          <text-underline theme="outline" />
+        </el-button>
+      </el-tooltip>
       <el-tooltip content="高亮" placement="bottom" :show-after="300">
         <el-button @click="editor.chain().focus().toggleHighlight().run()" :class="{ 'is-active': editor.isActive('highlight') }">
           <high-light theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="内联代码" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleCode().run()" :class="{ 'is-active': editor.isActive('code') }">
+          <code-icon theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="左对齐" placement="bottom" :show-after="300">
@@ -66,11 +76,6 @@
           <add-picture theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip content="任务列表" placement="bottom" :show-after="300">
-        <el-button @click="editor.chain().focus().toggleTaskList().run()" :class="{ 'is-active': editor.isActive('taskList') }">
-          <list theme="outline" />
-        </el-button>
-      </el-tooltip>
       <el-tooltip content="上传图片" placement="bottom" :show-after="300">
         <el-button @click="triggerFileUpload">
           <upload-picture theme="outline" />
@@ -93,14 +98,19 @@
           <insert-table theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip content="下划线" placement="bottom" :show-after="300">
-        <el-button @click="editor.chain().focus().toggleUnderline().run()" :class="{ 'is-active': editor.isActive('underline') }">
-          <text-underline theme="outline" />
+      <el-tooltip content="任务列表" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleTaskList().run()" :class="{ 'is-active': editor.isActive('taskList') }">
+          <list theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip content="内联代码" placement="bottom" :show-after="300">
-        <el-button @click="editor.chain().focus().toggleCode().run()" :class="{ 'is-active': editor.isActive('code') }">
-          <code-icon theme="outline" />
+      <el-tooltip content="无序列表" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleBulletList().run()" :class="{ 'is-active': editor.isActive('bulletList') }">
+          <unordered-list theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="有序列表" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().toggleOrderedList().run()" :class="{ 'is-active': editor.isActive('orderedList') }">
+          <ordered-list theme="outline" />
         </el-button>
       </el-tooltip>
     </div>
@@ -129,7 +139,9 @@ import {
   DividingLineOne,
   InsertTable,
   TextUnderline,
-  Code as CodeIcon
+  Code as CodeIcon,
+  UnorderedList,
+  OrderedList
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
