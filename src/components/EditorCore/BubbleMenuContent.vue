@@ -1,6 +1,20 @@
 <template>
   <div class="bubble-menu-content" ref="bubbleMenuRef">
     <div class="button-group">
+      <!-- AI operation buttons (moved to the left) -->
+      <el-dropdown @command="handleAICommand" trigger="click">
+        <el-button class="bubble-menu__button">
+          <robot theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu class="ai-dropdown-menu">
+            <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
+              {{ item.label }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
       <!-- Text editing buttons -->
       <el-button
         v-for="(button, index) in editButtons"
@@ -13,28 +27,17 @@
       </el-button>
 
       <!-- Font Family Dropdown -->
-      <el-dropdown @command="setFontFamily" trigger="click">
+      <el-dropdown @command="handleFontCommand" trigger="click">
         <el-button class="bubble-menu__button">
           <file-text theme="outline" />
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font">
-              {{ font }}
+            <el-dropdown-item command="unset">
+              <clear-format theme="outline" /> Reset Font
             </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
-      <!-- AI operation buttons -->
-      <el-dropdown @command="handleAICommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <robot theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu class="ai-dropdown-menu">
-            <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
-              {{ item.label }}
+            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
+              {{ font }}
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -85,7 +88,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
@@ -250,9 +253,24 @@ const fontFamilies = [
   'Impact'
 ]
 
+const handleFontCommand = (command) => {
+  if (command === 'unset') {
+    unsetFontFamily()
+  } else {
+    setFontFamily(command)
+  }
+}
+
 const setFontFamily = (font) => {
   props.editor.chain().focus().setFontFamily(font).run()
   console.log(`Font family set to: ${font}`)
+  console.log('Editor HTML:', props.editor.getHTML())
+}
+
+const unsetFontFamily = () => {
+  props.editor.chain().focus().unsetFontFamily().run()
+  console.log('Font family reset')
+  console.log('Editor HTML:', props.editor.getHTML())
 }
 
 const predefinedColors = [
@@ -279,20 +297,24 @@ const unsetColor = () => {
 
 <style lang="scss" scoped>
 .bubble-menu-content {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   background-color: #f5f7fa;
   border-radius: 8px;
   box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
   padding: 4px;
+  white-space: nowrap;
+  overflow-x: visible;
 }
 
 .button-group {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
 }
 
 .bubble-menu__button {
+  flex-shrink: 0;
   padding: 6px;
   margin: 0 2px;
   border: none;
