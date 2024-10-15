@@ -50,6 +50,9 @@ import { AiWriter } from './extensions/AiWriter/AiWriter.js';
 import AIContentBox from './AIContentBox.vue';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight } from 'lowlight'
+// Remove this import if it exists
+// import HorizontalRule from '@tiptap/extension-horizontal-rule';
+
 
 // Import languages you want to support
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -112,6 +115,12 @@ const editor = useEditor({
     StarterKit.configure({
       // Disable the default CodeBlock extension
       codeBlock: false,
+      // You can configure HorizontalRule here if needed
+      // horizontalRule: {
+      //   HTMLAttributes: {
+      //     class: 'my-custom-class',
+      //   },
+      // },
     }),
     Placeholder.configure({
       placeholder: '开始写作...',
@@ -143,6 +152,8 @@ const editor = useEditor({
     CodeBlockLowlight.configure({
       lowlight,
     }),
+    // Remove this line
+    // HorizontalRule,
   ],
   editorProps: {
     attributes: {

@@ -83,6 +83,11 @@
         @change="handleFileUpload"
         accept="image/*"
       />
+      <el-tooltip content="水平线" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().setHorizontalRule().run()">
+          <split-cells theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -105,7 +110,8 @@ import {
   Strikethrough, 
   List, 
   AddPicture, 
-  UploadPicture
+  UploadPicture,
+  SplitCells
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 

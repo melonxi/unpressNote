@@ -82,7 +82,7 @@ export default {
         case 'blockquote': return Quote
         case 'table': return Table
         case 'image': return Pic
-        case 'horizontalRule': return SplitCells // 替换 Divider
+        case 'horizontalRule': return SplitCells
         case 'aiWriter': return Robot
         case 'taskList': return List  // 使用 List 替代 CheckList
         default: return null

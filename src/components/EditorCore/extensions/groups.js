@@ -111,6 +111,18 @@ export const GROUPS = [
             .run()
         },
       },
+      {
+        name: 'horizontalRule',
+        title: '水平线',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setHorizontalRule()
+            .run()
+        },
+      },
     ],
   },
   // 可以添加更多组...

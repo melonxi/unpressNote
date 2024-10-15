@@ -270,7 +270,9 @@ const insertText = () => {
     props.editor
       .chain()
       .focus()
+      .setHorizontalRule()
       .insertContent(generatedText.value)
+      .setHorizontalRule()
       .run()
     
     console.info('AI 写作助手内容已插入')
