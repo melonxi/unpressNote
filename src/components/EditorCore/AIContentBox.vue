@@ -1,52 +1,56 @@
 <template>
   <teleport to="body">
-    <div v-if="show" class="ai-content-box">
-      <div class="ai-content-box__inner">
-        <div class="ai-content-box__header">
-          <h3>{{ title }}</h3>
-          <el-button class="close-button" circle @click="$emit('close')" :disabled="isGenerating">
-            <close theme="outline" />
-          </el-button>
-        </div>
-        <el-input
-          v-model="prompt"
-          type="textarea"
-          :rows="2"
-          placeholder="输入你的提示..."
-          :disabled="isGenerating"
-          @keydown.enter.exact.prevent="handleEnter"
-          @keydown.enter.shift.exact="handleShiftEnter"
-        />
-        <div class="button-group">
-          <el-button 
-            type="primary" 
-            @click="generateText" 
-            :loading="isGenerating"
-            :disabled="!prompt.trim() || isGenerating"
-          >
-            {{ buttonText }}
-          </el-button>
-          <el-button 
-            v-if="isGenerating || isInterrupted"
-            type="warning" 
-            @click="handleStopGeneration"
-            :disabled="!isGenerating"
-          >
-            {{ isGenerating ? '停止' : '已停止' }}
-          </el-button>
-          <el-button 
-            type="success" 
-            @click="$emit('insert')" 
-            :disabled="isGenerating || !content"
-          >
-            插入内容
-          </el-button>
-        </div>
-        <div v-if="content" class="ai-content-box__content" ref="contentContainer">
-          <Text :text="content" />
-        </div>
+    <transition name="fade">
+      <div v-if="show" class="ai-content-box">
+        <transition name="slide-fade">
+          <div v-if="show" class="ai-content-box__inner">
+            <div class="ai-content-box__header">
+              <h3>{{ title }}</h3>
+              <el-button class="close-button" circle @click="closeAIContentBox" :disabled="isGenerating">
+                <close theme="outline" />
+              </el-button>
+            </div>
+            <el-input
+              v-model="prompt"
+              type="textarea"
+              :rows="2"
+              placeholder="输入你的提示..."
+              :disabled="isGenerating"
+              @keydown.enter.exact.prevent="handleEnter"
+              @keydown.enter.shift.exact="handleShiftEnter"
+            />
+            <div class="button-group">
+              <el-button 
+                type="primary" 
+                @click="generateText" 
+                :loading="isGenerating"
+                :disabled="!prompt.trim() || isGenerating"
+              >
+                {{ buttonText }}
+              </el-button>
+              <el-button 
+                v-if="isGenerating || isInterrupted"
+                type="warning" 
+                @click="handleStopGeneration"
+                :disabled="!isGenerating"
+              >
+                {{ isGenerating ? '停止' : '已停止' }}
+              </el-button>
+              <el-button 
+                type="success" 
+                @click="$emit('insert')" 
+                :disabled="isGenerating || !content"
+              >
+                插入内容
+              </el-button>
+            </div>
+            <div v-if="content" class="ai-content-box__content" ref="contentContainer">
+              <Text :text="content" />
+            </div>
+          </div>
+        </transition>
       </div>
-    </div>
+    </transition>
   </teleport>
 </template>
 
@@ -65,7 +69,7 @@ const props = defineProps({
   initialContent: String,  // 添加这行
 });
 
-const emit = defineEmits(['close', 'insert', 'stop', 'contentUpdate']);
+const emit = defineEmits(['close', 'insert', 'stop', 'contentUpdate', 'reset']);
 
 const aiStore = useAIStore();
 
@@ -108,12 +112,27 @@ const handleShiftEnter = (event) => {
   });
 };
 
+const resetState = () => {
+  prompt.value = '';
+  content.value = '';
+  isGenerating.value = false;
+  isInterrupted.value = false;
+  isGenerationComplete.value = false;
+  emit('reset');
+};
+
+const closeAIContentBox = () => {
+  resetState();
+  emit('close');
+};
+
 const handleStopGeneration = () => {
   aiStore.stopGeneration();
   isGenerating.value = false;
   isInterrupted.value = true;
   isGenerationComplete.value = false;
   ElMessage.info('生成已停止');
+  emit('stop');
 };
 
 const generateText = async () => {
@@ -244,5 +263,27 @@ watch(() => props.initialPrompt, (newPrompt) => {
     width: 95%;
     padding: 15px;
   }
+}
+
+/* 添加以下过渡效果样式 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  transform: translateY(-20px);
+  opacity: 0;
 }
 </style>

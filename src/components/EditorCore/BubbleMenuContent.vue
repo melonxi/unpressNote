@@ -37,6 +37,7 @@
       @insert="insertAIContent"
       @stop="stopGeneration"
       @contentUpdate="handleContentUpdate"
+      @reset="resetAIContentBox"
     />
   </div>
 </template>
@@ -89,6 +90,18 @@ const aiContentBoxTitle = ref('')
 const aiContentBoxContent = ref('')
 const aiContentBoxPrompt = ref('')
 const selectedTo = ref(0)
+
+const closeAIContentBox = () => {
+  showAIContentBox.value = false;
+  resetAIContentBox();
+};
+
+const resetAIContentBox = () => {
+  aiContentBoxContent.value = '';
+  aiContentBoxPrompt.value = '';
+  aiContentBoxTitle.value = '';
+};
+
 const handleAICommand = async (command) => {
   const { from, to } = props.editor.state.selection
   const selectedText = props.editor.state.doc.textBetween(from, to)
@@ -99,12 +112,10 @@ const handleAICommand = async (command) => {
     return
   }
 
-  // 清空 AI 内容框的状态
-  aiContentBoxContent.value = ''
-  aiContentBoxPrompt.value = ''
-  aiContentBoxTitle.value = ''
+  // Reset AI content box state
+  resetAIContentBox();
 
-  let prompt = ''
+  let prompt = '';
 
   switch (command) {
     case 'translate':
@@ -130,35 +141,26 @@ const handleAICommand = async (command) => {
       break
   }
 
-  // 设置新的提示和标题
-  aiContentBoxPrompt.value = prompt
-  aiContentBoxTitle.value = aiCommands.find(cmd => cmd.command === command).label
+  // Set new prompt and title
+  aiContentBoxPrompt.value = prompt;
+  aiContentBoxTitle.value = aiCommands.find(cmd => cmd.command === command).label;
   
-  // 最后才显示 AI 内容框
-  showAIContentBox.value = true
-}
+  // Show AI content box
+  showAIContentBox.value = true;
+};
 
 const insertAIContent = () => {
   console.log("selectedTo", selectedTo.value)
   console.log("aiContentBoxContent", aiContentBoxContent.value)
   props.editor.chain().focus()
-  .insertContentAt(selectedTo.value, "\n" + aiContentBoxContent.value)
-  .run()
+    .insertContentAt(selectedTo.value, "\n" + aiContentBoxContent.value)
+    .run()
   closeAIContentBox()
-}
-
-const closeAIContentBox = () => {
-  showAIContentBox.value = false
-  aiContentBoxContent.value = ''
-  aiContentBoxPrompt.value = ''
-  aiContentBoxTitle.value = ''
-}
+};
 
 const stopGeneration = () => {
-  aiStore.stopGeneration()
-  aiContentBoxLoading.value = false
-  isInterrupted.value = true
-}
+  aiStore.stopGeneration();
+};
 
 const handleContentUpdate = (newContent) => {
   aiContentBoxContent.value = newContent;
