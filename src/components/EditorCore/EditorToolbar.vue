@@ -88,6 +88,11 @@
           <split-cells theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="插入表格" placement="bottom" :show-after="300">
+        <el-button @click="editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()">
+          <insert-table theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -111,7 +116,8 @@ import {
   List, 
   AddPicture, 
   UploadPicture,
-  SplitCells
+  SplitCells,
+  InsertTable
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
@@ -138,6 +144,7 @@ const handleFileUpload = (event) => {
   // Reset file input
   event.target.value = '';
 };
+
 </script>
 
 <style lang="scss" scoped>

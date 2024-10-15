@@ -123,6 +123,18 @@ export const GROUPS = [
             .run()
         },
       },
+      {
+        name: 'insertTable',
+        title: '插入表格',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .run()
+        },
+      },
     ],
   },
   // 可以添加更多组...

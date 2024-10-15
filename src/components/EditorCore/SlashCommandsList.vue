@@ -20,7 +20,7 @@ import { ref, watch } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 import { 
   H1, H2, H3, OrderedList, UnorderedList, Code, Quote, 
-  Table, Pic, SplitCells, Robot, List
+  Table, Pic, SplitCells, Robot, List, InsertTable
 } from '@icon-park/vue-next'
 
 export default {
@@ -29,7 +29,7 @@ export default {
     ElMenu,
     ElMenuItem,
     ElIcon,
-    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, SplitCells, Robot, List
+    H1, H2, H3, OrderedList, UnorderedList, Code, Quote, Table, Pic, SplitCells, Robot, List, InsertTable
   },
   props: {
     items: {
@@ -85,6 +85,7 @@ export default {
         case 'horizontalRule': return SplitCells
         case 'aiWriter': return Robot
         case 'taskList': return List  // 使用 List 替代 CheckList
+        case 'insertTable': return InsertTable
         default: return null
       }
     }

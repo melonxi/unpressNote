@@ -1,5 +1,5 @@
 <template>
-  <div class="editor-core" ref="editorRef">
+  <div class="editor-core" ref="editorRef" @contextmenu="onContextMenu">
     <editor-toolbar 
       :editor="editor" 
       v-if="editor" 
@@ -24,6 +24,13 @@
         <button @click="cancelImageInput">取消</button>
       </div>
     </div>
+    <table-context-menu 
+      :editor="editor" 
+      :show="showContextMenu"
+      :x="contextMenuX"
+      :y="contextMenuY"
+      @close="closeContextMenu"
+    />
   </div>
 </template>
 
@@ -52,6 +59,11 @@ import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight } from 'lowlight'
 // Remove this import if it exists
 // import HorizontalRule from '@tiptap/extension-horizontal-rule';
+import Table from '@tiptap/extension-table'
+import TableRow from '@tiptap/extension-table-row'
+import TableHeader from '@tiptap/extension-table-header'
+import TableCell from '@tiptap/extension-table-cell'
+import TableContextMenu from './TableContextMenu.vue';
 
 
 // Import languages you want to support
@@ -154,6 +166,12 @@ const editor = useEditor({
     }),
     // Remove this line
     // HorizontalRule,
+    Table.configure({
+      resizable: true,
+    }),
+    TableRow,
+    TableHeader,
+    TableCell,
   ],
   editorProps: {
     attributes: {
@@ -237,6 +255,38 @@ const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
   return !hasAiWriter;
 };
 
+const showContextMenu = ref(false);
+const contextMenuX = ref(0);
+const contextMenuY = ref(0);
+
+const onContextMenu = (event) => {
+  if (editor.value && editor.value.isActive('table')) {
+    event.preventDefault();
+    showContextMenu.value = true;
+    contextMenuX.value = event.clientX;
+    contextMenuY.value = event.clientY;
+  }
+};
+
+const closeContextMenu = () => {
+  showContextMenu.value = false;
+};
+
+const handleClickOutside = (event) => {
+  if (showContextMenu.value && !event.target.closest('.table-context-menu')) {
+    closeContextMenu();
+  }
+};
+
+onMounted(() => {
+  editorRef.value = document.querySelector('.editor-core');
+  document.addEventListener('click', handleClickOutside);
+});
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleClickOutside);
+});
+
 defineExpose({
   getHTML,
   getText,
@@ -244,10 +294,6 @@ defineExpose({
   redo,
   addImage: showImageInput,
   addImageFromFile,
-});
-
-onMounted(() => {
-  editorRef.value = document.querySelector('.editor-core');
 });
 </script>
 
@@ -555,6 +601,61 @@ ul[data-type="taskList"] {
   height: auto;
   &.ProseMirror-selectednode {
     outline: 2px solid #4285f4;
+  }
+}
+
+.ProseMirror {
+  table {
+    border-collapse: collapse;
+    margin: 0;
+    overflow: hidden;
+    table-layout: fixed;
+    width: 100%;
+
+    td, th {
+      border: 2px solid #ced4da;
+      box-sizing: border-box;
+      min-width: 1em;
+      padding: 3px 5px;
+      position: relative;
+      vertical-align: top;
+
+      > * {
+        margin-bottom: 0;
+      }
+    }
+
+    th {
+      background-color: #f1f3f5;
+      font-weight: bold;
+      text-align: left;
+    }
+
+    .selectedCell:after {
+      background: rgba(200, 200, 255, 0.4);
+      content: '';
+      left: 0;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+      position: absolute;
+      z-index: 2;
+    }
+
+    .column-resize-handle {
+      background-color: #adf;
+      bottom: -2px;
+      position: absolute;
+      right: -2px;
+      pointer-events: none;
+      top: 0;
+      width: 4px;
+    }
+
+    p {
+      margin: 0;
+    }
   }
 }
 </style>
