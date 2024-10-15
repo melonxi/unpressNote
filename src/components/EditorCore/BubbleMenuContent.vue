@@ -40,13 +40,18 @@
         </template>
       </el-dropdown>
 
-      <!-- Add this new color picker dropdown -->
-      <el-dropdown @command="setColor" trigger="click">
+      <!-- Updated color picker dropdown -->
+      <el-dropdown @command="handleColorCommand" trigger="click">
         <el-button class="bubble-menu__button">
           <fill theme="outline" />
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
+            <el-dropdown-item command="unset">
+              <div class="color-item unset-color">
+                <close-small theme="outline" />
+              </div>
+            </el-dropdown-item>
             <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
               <div class="color-item" :style="{ backgroundColor: color }"></div>
             </el-dropdown-item>
@@ -80,7 +85,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
@@ -253,8 +258,20 @@ const predefinedColors = [
   '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff', '#9900ff', '#ff00ff'
 ]
 
+const handleColorCommand = (command) => {
+  if (command === 'unset') {
+    unsetColor()
+  } else {
+    setColor(command)
+  }
+}
+
 const setColor = (color) => {
   props.editor.chain().focus().setColor(color).run()
+}
+
+const unsetColor = () => {
+  props.editor.chain().focus().unsetColor().run()
 }
 </script>
 
@@ -345,5 +362,12 @@ const setColor = (color) => {
   width: 20px;
   height: 20px;
   border-radius: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.unset-color {
+  border: 1px solid #ccc;
 }
 </style>
