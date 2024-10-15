@@ -22,7 +22,7 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
   async function fetchNoteOverviews() {
     try {
       noteOverviews.value = await db.noteOverviews.toArray()
-      console.log('Retrieved note overviews:', noteOverviews.value)
+      //console.log('Retrieved note overviews:', noteOverviews.value)
     } catch (error) {
       console.error('Failed to fetch note overviews:', error)
       throw error

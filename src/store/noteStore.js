@@ -149,7 +149,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function createNote(parentId = '0', title = 'New Note') {
-    console.log('创建笔记, 父ID:', parentId, '标题:', title);
+    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
         id: Date.now().toString(),
@@ -377,7 +377,9 @@ export const useNoteStore = defineStore('notes', () => {
   function closeNote(noteId) {
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
     if (currentNoteId.value === noteId) {
+      
       const nextNote = openNotes.value[0]
+      removeCursorPosition(noteId)
       setCurrentNote(nextNote ? nextNote.id : null)
     }
   }
@@ -530,12 +532,12 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function saveCursorPosition(noteId, position) {
-    console.log('保存光标位置:', noteId, position);
+    //console.log('保存光标位置:', noteId, position);
     cursorPositions.value[noteId] = position
   }
 
   function getCursorPosition(noteId) {
-    console.log('获取光标位置:', noteId, cursorPositions.value[noteId]);
+    //console.log('获取光标位置:', noteId, cursorPositions.value[noteId]);
     return cursorPositions.value[noteId] || null
   }
 

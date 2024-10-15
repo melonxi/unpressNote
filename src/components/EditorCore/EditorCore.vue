@@ -202,8 +202,8 @@ const editor = useEditor({
     },
     handleDOMEvents: {
       focus: (view, event) => {
-        // 移除这个 console.log
-        // console.log('Editor focused');
+        // 移除这个 //console.log
+        // //console.log('Editor focused');
       },
     },
   },
@@ -213,14 +213,15 @@ const editor = useEditor({
   onCreate: ({ editor }) => {
     const savedPosition = noteStore.getCursorPosition(props.noteId);
     if (savedPosition) {
-      editor.commands.setTextSelection(savedPosition);
+      //console.log('onCreate->恢复光标位置:', savedPosition);
+      editor.commands.focus(savedPosition.to);
     } else {
+      //console.log('onCreate->没有保存的光标位置，将光标移动到末尾');
       editor.commands.focus('end');
     }
   },
-  onBlur: ({ editor }) => {
-    const { from, to } = editor.state.selection;
-    noteStore.saveCursorPosition(props.noteId, { from, to });
+  onBlur: ({ event }) => {
+    // 在这里处理 blur 事件，而是通过 handleEditorClick 和 handleOutsideClick 来处理
   },
 });
 
@@ -240,16 +241,18 @@ watch(() => props.editable, (newEditable) => {
 watch(() => props.noteId, (newNoteId, oldNoteId) => {
   if (editor.value) {
     const { from, to } = editor.value.state.selection;
+    //console.log('Id变化，保存光标位置:', oldNoteId, { from, to });
     noteStore.saveCursorPosition(oldNoteId, { from, to });
     
     nextTick(() => {
       const savedPosition = noteStore.getCursorPosition(newNoteId);
       if (savedPosition) {
-        console.log('恢复光标位置:', savedPosition);
-        editor.value.commands.focus(savedPosition.from);
+        //console.log('恢复光标位置:', savedPosition);
+        editor.value.commands.focus(savedPosition.to);
         //editor.value.commands.setTextSelection(savedPosition);
       } else {
-        console.log('没有保存的光标位置，将光标移动到末尾');
+        //console.log('没有保存的光标位置，将光标移动到末尾');
+
         editor.value.commands.focus('end');
       }
     });
@@ -327,10 +330,32 @@ const handleClickOutside = (event) => {
 };
 
 const handleEditorClick = (event) => {
-  if (editor.value && event.target === editorRef.value) {
-    const { state } = editor.value;
-    const lastPos = state.doc.content.size;
-    editor.value.commands.setTextSelection(lastPos);
+  if (editor.value) {
+    const pos = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY });
+    if (pos) {
+      //const node = editor.value.view.state.doc.nodeAt(pos.pos);
+      //if (!node) {
+        // 点击位置没有内容或是空段落
+      ////console.log('handleEditorClick->点击空白区域');
+      //editor.value.commands.focus('end');
+      //} else {
+        // 点击位置有内容
+      ////console.log('handleEditorClick->点击内容区域');
+      editor.value.commands.focus();
+      //}
+    } else {
+      // 点击位置在编辑器外或无法确定位置
+      ////console.log('handleEditorClick->点击位置无法确定');
+      editor.value.commands.focus('end');
+    }
+  }
+};
+
+const handleOutsideClick = (event) => {
+  if (editor.value && !editorRef.value.contains(event.target)) {
+    // 点击编辑器外部
+    const { from, to } = editor.value.state.selection;
+    noteStore.saveCursorPosition(props.noteId, { from, to });
   }
 };
 
@@ -338,15 +363,14 @@ onMounted(() => {
   editorRef.value = document.querySelector('.editor-core');
   // 确保编辑器已经初始化
   if (editor.value) {
-    // 使用 nextTick 确保 DOM 已更新
-    nextTick(() => {
-      editor.value.commands.focus('end');
-    });
+    editor.value.commands.focus('end');
   }
+  document.addEventListener('click', handleOutsideClick);
   document.addEventListener('click', handleClickOutside);
 });
 
 onUnmounted(() => {
+  document.removeEventListener('click', handleOutsideClick);
   document.removeEventListener('click', handleClickOutside);
 });
 
