@@ -4,6 +4,18 @@ export const GROUPS = [
     title: '格式',
     commands: [
       {
+        name: 'aiWriter',
+        title: 'AI 助手',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setAiWriter()
+            .run()
+        },
+      },
+      {
         name: 'heading1',
         title: '标题 1',
         command: ({ editor, range }) => {
@@ -76,6 +88,18 @@ export const GROUPS = [
         },
       },
       {
+        name: 'insertTable',
+        title: '插入表格',
+        command: ({ editor, range }) => {
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+            .run()
+        },
+      },
+      {
         name: 'blockquote',
         title: '引用',
         command: ({ editor, range }) => {
@@ -99,18 +123,7 @@ export const GROUPS = [
             .run()
         },
       },
-      {
-        name: 'aiWriter',
-        title: 'AI 助手',
-        command: ({ editor, range }) => {
-          editor
-            .chain()
-            .focus()
-            .deleteRange(range)
-            .setAiWriter()
-            .run()
-        },
-      },
+      
       {
         name: 'horizontalRule',
         title: '水平线',
@@ -120,18 +133,6 @@ export const GROUPS = [
             .focus()
             .deleteRange(range)
             .setHorizontalRule()
-            .run()
-        },
-      },
-      {
-        name: 'insertTable',
-        title: '插入表格',
-        command: ({ editor, range }) => {
-          editor
-            .chain()
-            .focus()
-            .deleteRange(range)
-            .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
             .run()
         },
       },

@@ -1,18 +1,20 @@
 <template>
-  <el-scrollbar height="200px" class="slash-commands-scrollbar">
-    <ul class="slash-commands-list">
-      <li
-        v-for="(item, index) in items"
-        :key="index"
-        :class="{ 'selected': index === selectedIndex }"
-        @click="selectItem(String(index))"
-      >
-        <component :is="getIcon(item.name)" theme="outline" class="item-icon" />
-        <span class="item-title">{{ item.title }}</span>
-        <span class="item-shortcut" v-if="item.shortcut">{{ item.shortcut }}</span>
-      </li>
-    </ul>
-  </el-scrollbar>
+  <div 
+    class="slash-commands-grid" 
+    @keydown="onKeyDown"
+    tabindex="0"
+  >
+    <div
+      v-for="(item, index) in items"
+      :key="index"
+      :class="{ 'selected': index === selectedIndex }"
+      @click="selectItem(String(index))"
+      class="grid-item"
+    >
+      <component :is="getIcon(item.name)" theme="outline" class="item-icon" />
+      <span class="item-title">{{ item.title }}</span>
+    </div>
+  </div>
 </template>
 
 <script>
@@ -22,6 +24,19 @@ import {
   H1, H2, H3, OrderedList, UnorderedList, Code, Quote, 
   Table, Pic, SplitCells, Robot, List, InsertTable
 } from '@icon-park/vue-next'
+
+// Add this utility function at the top of your script
+function debounce(func, wait) {
+  let timeout;
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout);
+      func(...args);
+    };
+    clearTimeout(timeout);
+    timeout = setTimeout(later, wait);
+  };
+}
 
 export default {
   components: {
@@ -42,11 +57,10 @@ export default {
     },
   },
   setup(props) {
+    console.log('Number of items:', props.items.length);
     const selectedIndex = ref(0)
-
-    watch(() => props.items, () => {
-      selectedIndex.value = 0
-    })
+    const lastKeyPressTime = ref(0)
+    const keyPressDelay = 200 // Adjust this value to change the delay
 
     const selectItem = (index) => {
       const item = props.items[Number(index)]
@@ -56,19 +70,85 @@ export default {
     }
 
     const onKeyDown = ({ event }) => {
+      const gridContainer = document.querySelector('.slash-commands-grid');
+      const totalItems = props.items.length;
+
+      if (!gridContainer) {
+        console.warn('Grid container not found');
+        return false;
+      }
+
+      const gridItems = gridContainer.children;
+      const firstItemStyle = window.getComputedStyle(gridItems[0]);
+      const itemWidth = firstItemStyle.width;
+      const containerWidth = gridContainer.offsetWidth;
+      const columns = Math.floor(containerWidth / parseFloat(itemWidth));
+
+      const rows = Math.ceil(totalItems / columns);
+      const currentRow = Math.floor(selectedIndex.value / columns);
+      const currentCol = selectedIndex.value % columns;
+
+      let newIndex = selectedIndex.value;
+
       if (event.key === 'ArrowUp') {
-        selectedIndex.value = (selectedIndex.value - 1 + props.items.length) % props.items.length
-        return true
+        if (currentRow > 0) {
+          newIndex -= columns;
+        } else {
+          const newCol = (currentCol - 1 + columns) % columns;
+          const newRow = rows - 1;
+          newIndex = Math.min(newRow * columns + newCol, totalItems - 1);
+        }
+      } else if (event.key === 'ArrowDown') {
+        if (currentRow < rows - 1 && selectedIndex.value + columns < totalItems) {
+          newIndex += columns;
+        } else {
+          // Move to the first row of the next column
+          const newCol = (currentCol + 1) % columns;
+          newIndex = newCol;
+        }
+      } else if (event.key === 'ArrowLeft') {
+        if (currentCol > 0) {
+          newIndex--;
+        } else {
+          // Move to the end of the previous row (or last item if in first row)
+          if (currentRow > 0) {
+            const prevRowLastCol = Math.min(columns - 1, (totalItems - 1) % columns);
+            newIndex = (currentRow - 1) * columns + prevRowLastCol;
+          } else {
+            newIndex = totalItems - 1;
+          }
+        }
+      } else if (event.key === 'ArrowRight') {
+        if (currentCol < columns - 1 && selectedIndex.value < totalItems - 1) {
+          newIndex++;
+        } else {
+          // Wrap to the beginning of the next row (or first item if in last row)
+          newIndex = selectedIndex.value - currentCol;
+          if (newIndex + columns < totalItems) {
+            newIndex += columns;
+          } else {
+            newIndex = 0;
+          }
+        }
+      } else if (event.key === 'Enter') {
+        selectItem(selectedIndex.value);
+        return true;
+      } else {
+        return false;
       }
-      if (event.key === 'ArrowDown') {
-        selectedIndex.value = (selectedIndex.value + 1) % props.items.length
-        return true
+
+      const currentTime = Date.now()
+      if (currentTime - lastKeyPressTime.value > keyPressDelay) {
+        selectedIndex.value = newIndex;
+        lastKeyPressTime.value = currentTime;
+      } else {
+        debounce(() => {
+          selectedIndex.value = newIndex;
+          lastKeyPressTime.value = currentTime;
+        }, keyPressDelay)();
       }
-      if (event.key === 'Enter') {
-        selectItem(selectedIndex.value)
-        return true
-      }
-      return false
+
+      return true;
     }
 
     const getIcon = (name) => {
@@ -84,7 +164,7 @@ export default {
         case 'image': return Pic
         case 'horizontalRule': return SplitCells
         case 'aiWriter': return Robot
-        case 'taskList': return List  // 使用 List 替代 CheckList
+        case 'taskList': return List
         case 'insertTable': return InsertTable
         default: return null
       }
@@ -101,55 +181,74 @@ export default {
 </script>
 
 <style scoped>
-.slash-commands-scrollbar {
-  background-color: #f5f7fa;
+.slash-commands-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 8px;
+  padding: 12px;
+  background-color: #ffffff;
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  width: auto;
+  max-width: 420px;
 }
 
-.slash-commands-list {
-  list-style-type: none;
-  padding: 4px 0;
-  margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-}
-
-.slash-commands-list li {
+.grid-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  padding: 8px 12px;
-  margin: 2px 4px;
+  justify-content: center;
+  padding: 8px;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-radius 0.2s ease;
+  transition: all 0.2s ease;
   border-radius: 6px;
+  text-align: center;
+  background-color: #f8f9fa;
 }
 
-.slash-commands-list li:hover,
-.slash-commands-list li.selected {
-  background-color: #e6e8eb;
-}
-
-.slash-commands-list .el-icon {
-  margin-right: 8px;
-  font-size: 18px;
-  color: #409EFF;
-}
-
-.item-title {
-  flex-grow: 1;
-  font-size: 14px;
-  color: #333;
-}
-
-.item-shortcut {
-  font-size: 12px;
-  color: #909399;
-  margin-left: 8px;
+.grid-item:hover,
+.grid-item.selected {
+  background-color: #e9ecef;
+  transform: translateY(-1px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 .item-icon {
-  margin-right: 8px;
-  font-size: 18px;
-  color: #409EFF;
+  font-size: 20px;
+  color: #4a90e2;
+  margin-bottom: 4px;
+  transition: all 0.2s ease;
+}
+
+.grid-item:hover .item-icon,
+.grid-item.selected .item-icon {
+  color: #2c6ecb;
+  transform: scale(1.05);
+}
+
+.item-title {
+  font-size: 11px;
+  color: #495057;
+  font-weight: 500;
+}
+
+@media (max-width: 480px) {
+  .slash-commands-grid {
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    gap: 6px;
+    padding: 8px;
+  }
+
+  .grid-item {
+    padding: 6px;
+  }
+
+  .item-icon {
+    font-size: 18px;
+  }
+
+  .item-title {
+    font-size: 10px;
+  }
 }
 </style>

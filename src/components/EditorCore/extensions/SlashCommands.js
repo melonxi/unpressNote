@@ -31,7 +31,6 @@ export const SlashCommands = Extension.create({
           
           return allCommands
             .filter(item => item.title.toLowerCase().startsWith(query.toLowerCase()))
-            .slice(0, 10)
         },
         render: () => {
           let component

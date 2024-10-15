@@ -19,7 +19,8 @@ import { defineProps, defineEmits } from 'vue';
 const props = defineProps({
   editor: {
     type: Object,
-    required: true,
+    required: false,
+    default: null,
   },
   show: Boolean,
   x: Number,
@@ -29,53 +30,73 @@ const props = defineProps({
 const emit = defineEmits(['close']);
 
 const insertTable = () => {
-  props.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+    emit('close');
+  }
 };
 
 const addColumnAfter = () => {
-  props.editor.chain().focus().addColumnAfter().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().addColumnAfter().run();
+    emit('close');
+  }
 };
 
 const addRowAfter = () => {
-  props.editor.chain().focus().addRowAfter().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().addRowAfter().run();
+    emit('close');
+  }
 };
 
 const deleteColumn = () => {
-  props.editor.chain().focus().deleteColumn().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().deleteColumn().run();
+    emit('close');
+  }
 };
 
 const deleteRow = () => {
-  props.editor.chain().focus().deleteRow().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().deleteRow().run();
+    emit('close');
+  }
 };
 
 const deleteTable = () => {
-  props.editor.chain().focus().deleteTable().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().deleteTable().run();
+    emit('close');
+  }
 };
 
 const mergeCells = () => {
-  props.editor.chain().focus().mergeCells().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().mergeCells().run();
+    emit('close');
+  }
 };
 
 const splitCell = () => {
-  props.editor.chain().focus().splitCell().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().splitCell().run();
+    emit('close');
+  }
 };
 
 const toggleHeaderRow = () => {
-  props.editor.chain().focus().toggleHeaderRow().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().toggleHeaderRow().run();
+    emit('close');
+  }
 };
 
 const toggleHeaderColumn = () => {
-  props.editor.chain().focus().toggleHeaderColumn().run();
-  emit('close');
+  if (props.editor) {
+    props.editor.chain().focus().toggleHeaderColumn().run();
+    emit('close');
+  }
 };
 </script>
 
@@ -103,4 +124,3 @@ const toggleHeaderColumn = () => {
   background-color: #f0f0f0;
 }
 </style>
-
