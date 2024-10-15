@@ -10,6 +10,7 @@
       <editor-core
         ref="editorCore"
         :content="noteContent"
+        :noteId="currentNote.id"
         class="note-content"
         @update:content="updateContent"
         :autofocus="determineAutofocus"
@@ -133,6 +134,12 @@ const determineAutofocus = computed(() => {
 // Remove the watch for currentNote that was calling setEditorFocus
 
 // Remove the defineExpose for setEditorFocus
+
+// Modify the closeNote function
+function closeNote(noteId) {
+  noteStore.closeNote(noteId)
+  noteStore.removeCursorPosition(noteId)
+}
 </script>
 
 <style scoped>

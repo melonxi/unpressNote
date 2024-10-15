@@ -69,6 +69,7 @@ import Underline from '@tiptap/extension-underline'
 import FontFamily from '@tiptap/extension-font-family'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
+import { useNoteStore } from '@/store';
 
 
 // Import languages you want to support
@@ -97,6 +98,10 @@ const props = defineProps({
     type: [Boolean, String],
     default: false,
   },
+  noteId: {
+    type: String,
+    required: true,
+  },
 });
 
 const emit = defineEmits(['update:content']);
@@ -123,6 +128,8 @@ const cancelImageInput = () => {
   showImagePrompt.value = false;
   imageUrl.value = '';
 };
+
+const noteStore = useNoteStore();
 
 const editor = useEditor({
   content: props.content,
@@ -204,8 +211,16 @@ const editor = useEditor({
     emit('update:content', editor.getJSON());
   },
   onCreate: ({ editor }) => {
-    // 在编辑器创建后，将光标移动到末尾
-    editor.commands.focus('end');
+    const savedPosition = noteStore.getCursorPosition(props.noteId);
+    if (savedPosition) {
+      editor.commands.setTextSelection(savedPosition);
+    } else {
+      editor.commands.focus('end');
+    }
+  },
+  onBlur: ({ editor }) => {
+    const { from, to } = editor.state.selection;
+    noteStore.saveCursorPosition(props.noteId, { from, to });
   },
 });
 
@@ -219,6 +234,25 @@ watch(() => props.content, (newContent) => {
 watch(() => props.editable, (newEditable) => {
   if (editor.value) {
     editor.value.setEditable(newEditable);
+  }
+});
+
+watch(() => props.noteId, (newNoteId, oldNoteId) => {
+  if (editor.value) {
+    const { from, to } = editor.value.state.selection;
+    noteStore.saveCursorPosition(oldNoteId, { from, to });
+    
+    nextTick(() => {
+      const savedPosition = noteStore.getCursorPosition(newNoteId);
+      if (savedPosition) {
+        console.log('恢复光标位置:', savedPosition);
+        editor.value.commands.focus(savedPosition.from);
+        //editor.value.commands.setTextSelection(savedPosition);
+      } else {
+        console.log('没有保存的光标位置，将光标移动到末尾');
+        editor.value.commands.focus('end');
+      }
+    });
   }
 });
 

@@ -17,6 +17,7 @@ export const useNoteStore = defineStore('notes', () => {
   const currentNoteId = ref(null)
   const selectedNotes = ref([])
   const isSelectionMode = ref(false)
+  const cursorPositions = ref({})
 
   const currentNote = computed(() => {
     if (!currentNoteId.value) return null
@@ -528,6 +529,21 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  function saveCursorPosition(noteId, position) {
+    console.log('保存光标位置:', noteId, position);
+    cursorPositions.value[noteId] = position
+  }
+
+  function getCursorPosition(noteId) {
+    console.log('获取光标位置:', noteId, cursorPositions.value[noteId]);
+    return cursorPositions.value[noteId] || null
+  }
+
+  function removeCursorPosition(noteId) {
+    console.log('删除光标位置:', noteId, cursorPositions.value[noteId]);
+    delete cursorPositions.value[noteId]
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -559,5 +575,9 @@ export const useNoteStore = defineStore('notes', () => {
     toggleFavorite,
     getAllNotes,
     currentNote,
+    cursorPositions,
+    saveCursorPosition,
+    getCursorPosition,
+    removeCursorPosition,
   }
 })
