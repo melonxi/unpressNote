@@ -66,6 +66,7 @@ import TableCell from '@tiptap/extension-table-cell'
 import TableContextMenu from './TableContextMenu.vue';
 import Underline from '@tiptap/extension-underline'
 import Code from '@tiptap/extension-code'
+import FontFamily from '@tiptap/extension-font-family'
 
 
 // Import languages you want to support
@@ -176,6 +177,9 @@ const editor = useEditor({
     TableCell,
     Underline,
     Code,
+    FontFamily.configure({
+      types: ['textStyle']
+    }),
   ],
   editorProps: {
     attributes: {

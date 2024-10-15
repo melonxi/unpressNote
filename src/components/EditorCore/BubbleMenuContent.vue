@@ -1,7 +1,7 @@
 <template>
-  <div class="bubble-menu-content">
+  <div class="bubble-menu-content" ref="bubbleMenuRef">
     <div class="button-group">
-      <!-- 文本编辑按钮 -->
+      <!-- Text editing buttons -->
       <el-button
         v-for="(button, index) in editButtons"
         :key="index"
@@ -12,7 +12,21 @@
         <component :is="button.icon" theme="outline" />
       </el-button>
 
-      <!-- AI 操作按钮 -->
+      <!-- Font Family Dropdown -->
+      <el-dropdown @command="setFontFamily" trigger="click">
+        <el-button class="bubble-menu__button">
+          <file-text theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font">
+              {{ font }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
+      <!-- AI operation buttons -->
       <el-dropdown @command="handleAICommand" trigger="click">
         <el-button class="bubble-menu__button">
           <robot theme="outline" />
@@ -27,7 +41,7 @@
       </el-dropdown>
     </div>
 
-    <!-- AI 内容 Box -->
+    <!-- AI Content Box -->
     <AIContentBox
       :show="showAIContentBox"
       :title="aiContentBoxTitle"
@@ -39,15 +53,24 @@
       @contentUpdate="handleContentUpdate"
       @reset="resetAIContentBox"
     />
+
+    <!-- Add this new component -->
+    <LinkInputBox
+      v-if="showLinkInput"
+      :position="linkInputPosition"
+      @set-link="setLink"
+      @cancel="cancelLink"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon } from '@icon-park/vue-next'
+import { ref, computed } from 'vue'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
-import AIContentBox from './AIContentBox.vue'  // 确保这行存在
+import AIContentBox from './AIContentBox.vue'
+import LinkInputBox from './linkInputBox.vue'
 
 const props = defineProps({
   editor: {
@@ -56,13 +79,35 @@ const props = defineProps({
   },
 })
 
-const addLink = () => {
-  const url = window.prompt('URL')
-  if (url) {
-    props.editor.chain().focus().setLink({ href: url }).run()
-  } else {
+const showLinkInput = ref(false)
+const linkInputPosition = ref({ top: 0, left: 0 })
+
+const bubbleMenuRef = ref(null)
+
+const toggleLink = () => {
+  if (props.editor.isActive('link')) {
     props.editor.chain().focus().unsetLink().run()
+  } else {
+    showLinkInput.value = true
+    // Get the bubble menu position
+    const bubbleMenu = bubbleMenuRef.value.$el
+    if (bubbleMenu) {
+      const rect = bubbleMenu.getBoundingClientRect()
+      linkInputPosition.value = {
+        top: rect.bottom + window.scrollY,
+        left: rect.left + window.scrollX
+      }
+    }
   }
+}
+
+const setLink = (url) => {
+  props.editor.chain().focus().setLink({ href: url }).run()
+  showLinkInput.value = false
+}
+
+const cancelLink = () => {
+  showLinkInput.value = false
 }
 
 const editButtons = [
@@ -72,7 +117,7 @@ const editButtons = [
   { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run() },
   { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
   { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run() },
-  { icon: LinkOne, command: 'link', action: addLink },
+  { icon: LinkOne, command: 'link', action: toggleLink },
 ]
 
 const aiCommands = [
@@ -167,6 +212,27 @@ const stopGeneration = () => {
 const handleContentUpdate = (newContent) => {
   aiContentBoxContent.value = newContent;
 };
+
+const fontFamilies = [
+  'Arial',
+  'Helvetica',
+  'Times New Roman',
+  'Courier',
+  'Verdana',
+  'Georgia',
+  'Palatino',
+  'Garamond',
+  'Bookman',
+  'Comic Sans MS',
+  'Trebuchet MS',
+  'Arial Black',
+  'Impact'
+]
+
+const setFontFamily = (font) => {
+  props.editor.chain().focus().setFontFamily(font).run()
+  console.log(`Font family set to: ${font}`)
+}
 </script>
 
 <style lang="scss" scoped>
@@ -243,5 +309,12 @@ const handleContentUpdate = (newContent) => {
 @keyframes spin {
   0% { transform: rotate(0deg); }
   100% { transform: rotate(360deg); }
+}
+
+.el-dropdown-menu {
+  .el-dropdown-item {
+    font-size: 14px;
+    padding: 8px 16px;
+  }
 }
 </style>
