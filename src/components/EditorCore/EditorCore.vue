@@ -1,5 +1,5 @@
 <template>
-  <div class="editor-core" ref="editorRef" @contextmenu="onContextMenu">
+  <div class="editor-core" ref="editorRef" @contextmenu="onContextMenu" @click="handleEditorClick">
     <editor-toolbar 
       :editor="editor" 
       v-if="editor" 
@@ -127,7 +127,7 @@ const cancelImageInput = () => {
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
-  autofocus: props.autofocus, // Use the autofocus prop directly
+  autofocus: 'end',
   extensions: [
     StarterKit.configure({
       // Disable the default CodeBlock extension
@@ -195,8 +195,8 @@ const editor = useEditor({
     },
     handleDOMEvents: {
       focus: (view, event) => {
-        // 可以在这里添加自定义的焦点处理逻辑
-        console.log('Editor focused');
+        // 移除这个 console.log
+        // console.log('Editor focused');
       },
     },
   },
@@ -204,7 +204,8 @@ const editor = useEditor({
     emit('update:content', editor.getJSON());
   },
   onCreate: ({ editor }) => {
-    // 如果需要，可以在这里设置初始焦点
+    // 在编辑器创建后，将光标移动到末尾
+    editor.commands.focus('end');
   },
 });
 
@@ -291,8 +292,23 @@ const handleClickOutside = (event) => {
   }
 };
 
+const handleEditorClick = (event) => {
+  if (editor.value && event.target === editorRef.value) {
+    const { state } = editor.value;
+    const lastPos = state.doc.content.size;
+    editor.value.commands.setTextSelection(lastPos);
+  }
+};
+
 onMounted(() => {
   editorRef.value = document.querySelector('.editor-core');
+  // 确保编辑器已经初始化
+  if (editor.value) {
+    // 使用 nextTick 确保 DOM 已更新
+    nextTick(() => {
+      editor.value.commands.focus('end');
+    });
+  }
   document.addEventListener('click', handleClickOutside);
 });
 

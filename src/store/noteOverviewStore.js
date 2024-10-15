@@ -64,7 +64,6 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
   async function getNoteOverview(noteId) {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
-      console.log('Retrieved note overview for noteId:', noteId, overview)
       return overview
     } catch (error) {
       console.error('Failed to get note overview:', error)

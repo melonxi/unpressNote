@@ -57,7 +57,6 @@ export default {
     },
   },
   setup(props) {
-    console.log('Number of items:', props.items.length);
     const selectedIndex = ref(0)
     const lastKeyPressTime = ref(0)  // Define lastKeyPressTime as a ref
     const keyPressDelay = 80 // Adjust this value to change the delay
