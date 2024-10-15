@@ -39,6 +39,20 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+
+      <!-- Add this new color picker dropdown -->
+      <el-dropdown @command="setColor" trigger="click">
+        <el-button class="bubble-menu__button">
+          <fill theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
+              <div class="color-item" :style="{ backgroundColor: color }"></div>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </div>
 
     <!-- AI Content Box -->
@@ -66,7 +80,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
@@ -233,6 +247,15 @@ const setFontFamily = (font) => {
   props.editor.chain().focus().setFontFamily(font).run()
   console.log(`Font family set to: ${font}`)
 }
+
+const predefinedColors = [
+  '#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#efefef', '#f3f3f3', '#ffffff',
+  '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff', '#9900ff', '#ff00ff'
+]
+
+const setColor = (color) => {
+  props.editor.chain().focus().setColor(color).run()
+}
 </script>
 
 <style lang="scss" scoped>
@@ -316,5 +339,11 @@ const setFontFamily = (font) => {
     font-size: 14px;
     padding: 8px 16px;
   }
+}
+
+.color-item {
+  width: 20px;
+  height: 20px;
+  border-radius: 2px;
 }
 </style>

@@ -144,7 +144,9 @@ const editor = useEditor({
     Link.configure({
       openOnClick: false,
     }),
-    Color,
+    Color.configure({
+      types: ['textStyle'],
+    }),
     TextStyle,
     TextAlign.configure({
       types: ['heading', 'paragraph'],
