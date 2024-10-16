@@ -374,7 +374,7 @@ export const useNoteStore = defineStore('notes', () => {
     if (noteToDelete.parent_id !== '0') {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
-        //console.log(`从原父笔记的 children 数组中移除当前笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
+        //console.log(`从原父笔记的 children 数组中移除当前笔记，���ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
         parentNote.children = parentNote.children.filter(child => child.id !== noteId);
       }
     }
@@ -610,7 +610,10 @@ export const useNoteStore = defineStore('notes', () => {
     delete cursorPositions.value[noteId]
   }
 
-
+  function selectAllNotes() {
+    const allNoteIds = Object.keys(noteTreeMap.value).filter(id => !noteTreeMap.value[id].is_trash);
+    selectedNotes.value = allNoteIds;
+  }
 
   return {
     noteTreeMap,
@@ -648,5 +651,6 @@ export const useNoteStore = defineStore('notes', () => {
     getCursorPosition,
     removeCursorPosition,
     moveNoteToTrashAndChildren,
+    selectAllNotes,
   }
 })

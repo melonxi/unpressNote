@@ -1,27 +1,40 @@
 <template>
   <div class="sidebar-toolbar">
     <div class="button-group">
-      <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-        <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
-      </el-tooltip>
-      <el-tooltip content="新建笔记" placement="bottom">
-        <el-button @click="createNewNote" :icon="Plus" circle></el-button>
-      </el-tooltip>
-      <el-tooltip content="同步笔记" placement="bottom">
-        <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
-      </el-tooltip>
-      <el-tooltip content="管理" placement="bottom">
-        <el-button @click="toggleManagement" :icon="Management" circle></el-button>
-      </el-tooltip>
-      <el-tooltip content="设置" placement="bottom">
-        <el-button @click="goToSettings" :icon="Setting" circle></el-button>
-      </el-tooltip>
+      <template v-if="!noteStore.isSelectionMode">
+        <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+          <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="新建笔记" placement="bottom">
+          <el-button @click="createNewNote" :icon="Plus" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="同步笔记" placement="bottom">
+          <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="管理" placement="bottom">
+          <el-button @click="toggleManagement" :icon="Management" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="设置" placement="bottom">
+          <el-button @click="goToSettings" :icon="Setting" circle></el-button>
+        </el-tooltip>
+      </template>
+      <template v-else>
+        <el-tooltip content="全选" placement="bottom">
+          <el-button @click="selectAll" :icon="Select" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="移动到垃圾箱" placement="bottom">
+          <el-button @click="batchMoveToTrash" :icon="Delete" circle></el-button>
+        </el-tooltip>
+        <el-tooltip content="取消选择" placement="bottom">
+          <el-button @click="noteStore.toggleSelectionMode" :icon="Close" circle></el-button>
+        </el-tooltip>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup>
-import { Plus, Refresh, Setting, Select, Close, Management } from '@element-plus/icons-vue'
+import { Plus, Refresh, Setting, Select, Close, Management, Delete } from '@element-plus/icons-vue'
 import { useNoteStore, useSyncStore } from '@/store'
 import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -37,7 +50,7 @@ const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
 const createNewNote = async () => {
   try {
-    const createdNote = await noteStore.createNote('0', 'New Note') // 使用字符串 '0' 作为父ID
+    const createdNote = await noteStore.createNote('0', 'New Note')
     ElMessage.success('新笔记创建成功')
     router.push(`/note/${createdNote.id}`)
   } catch (error) {
@@ -55,10 +68,18 @@ const syncNotes = async () => {
   }
 }
 
-const batchDelete = async () => {
+const goToSettings = () => {
+  router.push('/settings')
+}
+
+const toggleManagement = () => {
+  emit('toggle-management')
+}
+
+const batchMoveToTrash = async () => {
   try {
     await ElMessageBox.confirm(
-      `确定要删除选中的 ${noteStore.selectedNotes.length} 个笔记吗？`,
+      `确定要将选中的 ${noteStore.selectedNotes.length} 个笔记移动到垃圾箱吗？`,
       '警告',
       {
         confirmButtonText: '确定',
@@ -66,40 +87,23 @@ const batchDelete = async () => {
         type: 'warning',
       }
     )
-    await noteStore.batchDeleteNotes(noteStore.selectedNotes)
-    ElMessage.success('选中的笔记已删除')
+    for (const noteId of noteStore.selectedNotes) {
+      await noteStore.moveNoteToTrashAndChildren(noteId)
+    }
+    noteStore.setSelectedNotes([])
+    noteStore.toggleSelectionMode()
+    ElMessage.success('选中的笔记已移动到垃圾箱')
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('Failed to delete notes:', error)
-      ElMessage.error('删除笔记失败')
+      console.error('Failed to move notes to trash:', error)
+      ElMessage.error('移动笔记到垃圾箱失败')
     }
   }
 }
 
-const showClearConfirmation = () => {
-  ElMessageBox.confirm(
-    '确定要清空所有笔记吗？此操作不可逆。',
-    '警告',
-    {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    }
-  )
-    .then(() => {
-      noteStore.clearAllNotes()
-    })
-    .catch(() => {
-      ElMessage.info('已取消清空操作')
-    })
-}
-
-const goToSettings = () => {
-  router.push('/settings')
-}
-
-const toggleManagement = () => {
-  emit('toggle-management')
+const selectAll = () => {
+  noteStore.selectAllNotes()
+  ElMessage.success('已全选所有笔记')
 }
 </script>
 

@@ -26,6 +26,7 @@
         @current-change="handleCurrentChange"
         :show-checkbox="noteStore.isSelectionMode"
         @check="handleCheck"
+        :default-checked-keys="noteStore.selectedNotes"
       >
         <template #default="{ node, data }">
           <span class="custom-tree-node">
@@ -207,6 +208,13 @@ const toggleExpand = (node) => {
   }
   handleNodeClick(node.data)
 }
+
+// 监听 selectedNotes 的变化，更新树的选中状态
+watch(() => noteStore.selectedNotes, (newSelectedNotes) => {
+  if (treeRef.value) {
+    treeRef.value.setCheckedKeys(newSelectedNotes);
+  }
+}, { deep: true });
 
 onMounted(() => {
   if (noteStore.currentNoteId) {
