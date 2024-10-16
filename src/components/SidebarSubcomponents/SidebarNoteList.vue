@@ -121,7 +121,7 @@ const handleAddChildNote = async (parentNote, event) => {
   // 阻止事件冒泡，防止触发 handleNodeClick
   //event.stopPropagation();
   
-  console.log("开始创建子笔记,父笔记Id:", parentNote.id);
+  //console.log("开始创建子笔记,父笔记Id:", parentNote.id);
   try {
     const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
@@ -201,14 +201,14 @@ const toggleNode = (node, data) => {
       if (data.children && data.children.length > 0) {
         treeNode.expanded = !treeNode.expanded;
         if (treeNode.expanded) {
-          console.log('Expanding node');
+          //console.log('Expanding node');
           handleNodeExpand(data, node);
         } else {
-          console.log('Collapsing node');
+          //console.log('Collapsing node');
           handleNodeCollapse(data, node);
         }
       } else {
-        console.log('Leaf node clicked, not toggling expand state');
+        //console.log('Leaf node clicked, not toggling expand state');
         // 可以在这里添加叶子节点的点击逻辑，比如打开笔记
         handleNodeClick(data, node);
       }
@@ -221,19 +221,19 @@ const toggleNode = (node, data) => {
 };
 
 const handleNodeExpand = (data, node) => {
-  console.log('Node expanded:', data.id)
+  //console.log('Node expanded:', data.id)
   noteStore.setExpandedNode(data.id, true)
   noteStore.saveExpandedState()
 }
 
 const handleNodeCollapse = (data, node) => {
-  console.log('Node collapsed:', data.id)
+  //console.log('Node collapsed:', data.id)
   noteStore.setExpandedNode(data.id, false)
   noteStore.saveExpandedState()
 }
 
 const expandSavedNodes = () => {
-  console.log('Expanding saved nodes')
+  //console.log('Expanding saved nodes')
   if (!treeRef.value) return;
 
   const expandedNodesState = noteStore.expandedNodes;
@@ -243,6 +243,13 @@ const expandSavedNodes = () => {
       treeRef.value.store.nodesMap[nodeId].expanded = true;
     }
   }
+
+  // 在展开节点后，重新设置当前选中的节点
+  nextTick(() => {
+    if (noteStore.currentNoteId) {
+      treeRef.value.setCurrentKey(noteStore.currentNoteId);
+    }
+  });
 }
 
 // 监听 selectedNotes 的变化，更新树的选中状态
@@ -253,9 +260,9 @@ watch(() => noteStore.selectedNotes, (newSelectedNotes) => {
 }, { deep: true });
 
 watch(() => noteStore.treeData, (newTreeData, oldTreeData) => {
-  console.log('treeData changed, el-tree might re-render', new Date().toISOString())
-  console.log('newTreeData:', newTreeData)
-  console.log('oldTreeData:', oldTreeData)
+  //console.log('treeData changed, el-tree might re-render', new Date().toISOString())
+  //console.log('newTreeData:', newTreeData)
+  //console.log('oldTreeData:', oldTreeData)
 }, { deep: true });
 
 onMounted(() => {
@@ -270,7 +277,7 @@ onMounted(() => {
 
 // 监听 treeData 的变化，在变化后重新应用展开状态
 watch(() => noteStore.treeData, () => {
-  console.log('treeData changed')
+  //console.log('treeData changed')
   nextTick(() => {
     expandSavedNodes()
   })

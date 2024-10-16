@@ -386,9 +386,9 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function closeNote(noteId) {
-    console.log("关闭笔记:",noteId)
+    //console.log("关闭笔记:",noteId)
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
-    console.log("关闭笔记后:",openNotes.value)
+    //console.log("关闭笔记后:",openNotes.value)
     if (currentNoteId.value === noteId) {
       
       const nextNote = openNotes.value[0]
@@ -489,7 +489,7 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const noteToTrash = noteTreeMap.value[noteId];
       if (!noteToTrash) {
-        console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
+        //console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
         return;
       }
 
@@ -501,11 +501,11 @@ export const useNoteStore = defineStore('notes', () => {
         note.is_favorite = false; // 取消收藏状态
         note.parent_id = '0'; // 将笔记移动到根级别
         
-        console.log('递归移动笔记到垃圾箱:', note.id,"已经标记为垃圾","子笔记列表:",note.children)
+        //console.log('递归移动笔记到垃圾箱:', note.id,"已经标记为垃圾","子笔记列表:",note.children)
 
         // 处理子笔记
         for (const child of note.children) {
-          console.log("当前处理的子笔记ID:",child.id)
+          //console.log("当前处理的子笔记ID:",child.id)
           const childNote = noteTreeMap.value[child.id];
           if (childNote) {
             moveToTrashRecursive(childNote);
@@ -611,7 +611,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function removeCursorPosition(noteId) {
-    console.log('删除光标位置:', noteId, cursorPositions.value[noteId]);
+    //console.log('删除光标位置:', noteId, cursorPositions.value[noteId]);
     delete cursorPositions.value[noteId]
   }
 
@@ -623,26 +623,26 @@ export const useNoteStore = defineStore('notes', () => {
   const expandedNodes = ref({})
 
   function setExpandedNode(nodeId, isExpanded) {
-    console.log('Setting expanded node:', nodeId, isExpanded)
+    //console.log('Setting expanded node:', nodeId, isExpanded)
     expandedNodes.value[nodeId] = isExpanded
   }
 
   function getExpandedNode(nodeId) {
-    console.log('获取节点",nodeId,"的展开状态:', expandedNodes.value[nodeId])
+    //console.log('获取节点",nodeId,"的展开状态:', expandedNodes.value[nodeId])
     return expandedNodes.value[nodeId] || false
   }
 
   function saveExpandedState() {
-    console.log('Saving expanded state:', expandedNodes.value)
+    //console.log('Saving expanded state:', expandedNodes.value)
     localStorage.setItem('expanded-nodes', JSON.stringify(expandedNodes.value))
   }
 
   function loadExpandedState() {
-    console.log('获取展开状态')
+    //console.log('获取展开状态')
     const savedState = localStorage.getItem('expanded-nodes')
     if (savedState) {
       expandedNodes.value = JSON.parse(savedState)
-      console.log('获取到的展开状态:',expandedNodes.value)
+      //console.log('获取到的展开状态:',expandedNodes.value)
     }
   }
 
