@@ -108,7 +108,7 @@ export const useNoteStore = defineStore('notes', () => {
       }
     })
   }
-
+  //实时更新笔记：将内存数据noteTreeMap同步到本地localStorage
   function saveNoteTreeToStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
@@ -119,7 +119,7 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('Failed to save note tree structure')
     }
   }
-
+  //实时更新笔记：将内存数据noteTreeMap同步到数据库
   async function syncToDatabase(plainNoteTreeMap) {
     try {
       const notes = Object.values(plainNoteTreeMap)
@@ -257,7 +257,7 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('更新笔记失败');
     }
   }
-
+  //实时更新笔记：内存更新
   async function updateNoteInEditor(noteId, field, updatedData) {
     try {
       //console.log(`开始更新笔记${field}，ID: ${noteId}`);
