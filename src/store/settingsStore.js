@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import CryptoJS from 'crypto-js'
+import ollama from 'ollama'
 
 const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
@@ -26,7 +27,11 @@ export const useSettingsStore = defineStore('settings', () => {
     stream: false,
     status: 'enabled', // 'enabled' 或 'disabled'
     createdAt: '',
-    updatedAt: ''
+    updatedAt: '',
+    ollama: {
+      model: '',
+      baseUrl: 'http://localhost:11434', // Ollama默认地址
+    },
   }
 
   function encryptApiKey(apiKey) {
@@ -118,6 +123,14 @@ export const useSettingsStore = defineStore('settings', () => {
     return aiProfiles.value.filter(profile => profile.status === 'enabled')
   })
 
+  // 添加一个新的计算属性
+  const currentOllamaProfile = computed(() => {
+    if (currentProfile.value && currentProfile.value.provider === 'ollama') {
+      return currentProfile.value.ollama
+    }
+    return null
+  })
+
   // 初始加载配置
   loadProfiles()
 
@@ -133,6 +146,7 @@ export const useSettingsStore = defineStore('settings', () => {
     setCurrentProfile,
     currentProfile, // 替换 getCurrentProfile
     getProfileByProviderAndModel, // 保持原名，但现在是计算属性
-    enabledProfiles // Add this line
+    enabledProfiles, // Add this line
+    currentOllamaProfile
   }
 })

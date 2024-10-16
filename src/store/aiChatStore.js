@@ -4,6 +4,7 @@ import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
 import OpenAI from "openai"
 import { useSettingsStore } from './settingsStore'
+import ollama from 'ollama'
 
 const db = new Dexie('AIChatDB')
 db.version(1).stores({
@@ -125,6 +126,10 @@ export const useAIStore = defineStore('ai', () => {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
 
+    if (currentProfile.value.provider === 'ollama') {
+      return sendOllamaChatRequest(messages, onChunk, signal, options)
+    }
+
     const {
       apiKey,
       baseURL,
@@ -194,6 +199,46 @@ export const useAIStore = defineStore('ai', () => {
       }
       console.error('发送聊天请求时出错:', error);
       throw error;
+    }
+  }
+
+  const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const ollamaProfile = settingsStore.currentOllamaProfile
+
+    if (!ollamaProfile || !ollamaProfile.model) {
+      throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
+    }
+
+    try {
+      console.log('开始Ollama流式请求')
+      const response = await ollama.chat({
+        model: ollamaProfile.model,
+        messages: messages,
+        stream: true,
+        ...options,
+      })
+
+      let fullContent = ''
+      for await (const part of response) {
+        if (signal.aborted) {
+          break
+        }
+        const content = part.message.content
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      console.log('Ollama流式请求完成，完整生成内容：', fullContent)
+
+      // Ollama目前不提供usage信息，所以我们返回null
+      return { fullContent, usageInfo: null }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Ollama流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('发送Ollama聊天请求时出错:', error)
+      throw error
     }
   }
 
@@ -435,7 +480,14 @@ export const useAIStore = defineStore('ai', () => {
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: continueFromContent }
 
-      const { fullContent, usageInfo } = await sendChatRequest(
+      let chatRequest
+      if (currentProfile.value.provider === 'ollama') {
+        chatRequest = sendOllamaChatRequest
+      } else {
+        chatRequest = sendChatRequest
+      }
+
+      const { fullContent, usageInfo } = await chatRequest(
         messages,
         (chunk) => {
           const content = chunk.choices[0]?.delta?.content || ''

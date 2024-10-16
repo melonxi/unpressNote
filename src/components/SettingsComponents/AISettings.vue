@@ -1,18 +1,38 @@
 <template>
-  <div class="ai-settings">
-    <h2>AI 配置</h2>
+  <div class="ai-settings notion-style">
     <div class="search-and-add">
       <el-input
         v-model="searchQuery"
         placeholder="搜索AI配置"
         prefix-icon="el-icon-search"
         clearable
+        class="search-input"
       />
-      <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+      <el-button type="primary" @click="showAddDialog" class="add-button">
+        添加新的AI配置
+      </el-button>
     </div>
-    <el-table :data="filteredProfiles" style="width: 100%">
+    
+    <el-empty
+      v-if="filteredProfiles.length === 0"
+      description="暂无AI配置"
+    >
+      <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+    </el-empty>
+
+    <el-table 
+      v-else
+      :data="paginatedProfiles" 
+      style="width: 100%"
+      :max-height="tableMaxHeight"
+      :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+    >
       <el-table-column prop="provider" label="供应商" />
-      <el-table-column prop="model" label="模型" />
+      <el-table-column label="模型">
+        <template #default="{ row }">
+          {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+        </template>
+      </el-table-column>
       <el-table-column prop="status" label="状态">
         <template #default="{ row }">
           <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
@@ -34,28 +54,52 @@
           </el-radio>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="220">
+      <el-table-column label="操作" width="240">
         <template #default="{ row }">
-          <el-button-group>
-            <el-button type="primary" size="small" @click="editProfile(row)">编辑</el-button>
+          <div class="action-buttons">
             <el-button 
-              :type="row.status === 'enabled' ? 'warning' : 'success'" 
+              plain
+              size="small" 
+              @click="editProfile(row)"
+              class="action-button edit-button"
+            >
+              编辑
+            </el-button>
+            <el-button 
+              plain
               size="small" 
               @click="toggleProfileStatus(row)"
               :disabled="currentProfileId === row.id"
+              class="action-button toggle-button"
             >
               {{ row.status === 'enabled' ? '禁用' : '启用' }}
             </el-button>
             <el-button 
-              type="danger" 
+              plain
               size="small" 
               @click="deleteProfile(row.id)"
               :disabled="currentProfileId === row.id"
-            >删除</el-button>
-          </el-button-group>
+              class="action-button delete-button"
+            >
+              删除
+            </el-button>
+          </div>
         </template>
       </el-table-column>
     </el-table>
+
+    <div class="pagination-container">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        :page-sizes="[10, 20, 50, 100]"
+        layout="total, sizes, prev, pager, next, jumper"
+        :total="filteredProfiles.length"
+        @size-change="handleSizeChange"
+        @current-change="handleCurrentChange"
+        background
+      />
+    </div>
 
     <el-dialog
       v-model="dialogVisible"
@@ -64,67 +108,81 @@
     >
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
         <el-form-item label="供应商">
-          <el-input v-model="currentProfile.provider" />
-        </el-form-item>
-        <el-form-item label="模型">
-          <el-input v-model="currentProfile.model" />
-        </el-form-item>
-        <el-form-item label="基础URL">
-          <el-input v-model="currentProfile.baseURL" />
-        </el-form-item>
-        <el-form-item label="API密钥">
-          <el-input v-model="currentProfile.apiKey" type="password" show-password />
-        </el-form-item>
-        <el-form-item label="最大令牌数">
-          <el-input-number v-model="currentProfile.max_tokens" :min="1" />
-        </el-form-item>
-        <el-form-item label="温度">
-          <el-slider v-model="currentProfile.temperature" :min="0" :max="1" :step="0.1" />
-        </el-form-item>
-        <el-form-item label="Top P">
-          <el-slider v-model="currentProfile.top_p" :min="0" :max="1" :step="0.1" />
-        </el-form-item>
-        <el-form-item label="N">
-          <el-input-number v-model="currentProfile.n" :min="1" />
-        </el-form-item>
-        <el-form-item label="存在惩罚">
-          <el-slider v-model="currentProfile.presence_penalty" :min="-2" :max="2" :step="0.1" />
-        </el-form-item>
-        <el-form-item label="频率惩罚">
-          <el-slider v-model="currentProfile.frequency_penalty" :min="-2" :max="2" :step="0.1" />
-        </el-form-item>
-        <el-form-item label="响应格式">
-          <el-select v-model="currentProfile.response_format.type">
-            <el-option label="文本" value="text" />
-            <el-option label="JSON" value="json_object" />
+          <el-select v-model="currentProfile.provider">
+            <el-option label="OpenAI" value="openai" />
+            <el-option label="Ollama" value="ollama" />
           </el-select>
         </el-form-item>
-        <el-form-item label="停止词">
-          <el-select
-            v-model="currentProfile.stop"
-            multiple
-            filterable
-            allow-create
-            default-first-option
-            placeholder="输入停止词，按Enter添加"
-          >
-            <el-option
-              v-for="item in currentProfile.stop"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="流式输出">
-          <el-switch v-model="currentProfile.stream" />
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="currentProfile.status">
-            <el-option label="启用" value="enabled" />
-            <el-option label="禁用" value="disabled" />
-          </el-select>
-        </el-form-item>
+        
+        <!-- Ollama specific settings -->
+        <template v-if="currentProfile.provider === 'ollama'">
+          <el-form-item label="Ollama模型">
+            <el-input v-model="currentProfile.ollama.model" />
+          </el-form-item>
+          <el-form-item label="Ollama基础URL">
+            <el-input v-model="currentProfile.ollama.baseUrl" />
+          </el-form-item>
+        </template>
+        
+        <!-- OpenAI specific settings -->
+        <template v-else>
+          <el-form-item label="基础URL">
+            <el-input v-model="currentProfile.baseURL" />
+          </el-form-item>
+          <el-form-item label="API密钥">
+            <el-input v-model="currentProfile.apiKey" type="password" show-password />
+          </el-form-item>
+          <el-form-item label="最大令牌数">
+            <el-input-number v-model="currentProfile.max_tokens" :min="1" />
+          </el-form-item>
+          <el-form-item label="温度">
+            <el-slider v-model="currentProfile.temperature" :min="0" :max="1" :step="0.1" />
+          </el-form-item>
+          <el-form-item label="Top P">
+            <el-slider v-model="currentProfile.top_p" :min="0" :max="1" :step="0.1" />
+          </el-form-item>
+          <el-form-item label="N">
+            <el-input-number v-model="currentProfile.n" :min="1" />
+          </el-form-item>
+          <el-form-item label="存在惩罚">
+            <el-slider v-model="currentProfile.presence_penalty" :min="-2" :max="2" :step="0.1" />
+          </el-form-item>
+          <el-form-item label="频率惩罚">
+            <el-slider v-model="currentProfile.frequency_penalty" :min="-2" :max="2" :step="0.1" />
+          </el-form-item>
+          <el-form-item label="响应格式">
+            <el-select v-model="currentProfile.response_format.type">
+              <el-option label="文本" value="text" />
+              <el-option label="JSON" value="json_object" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="停止词">
+            <el-select
+              v-model="currentProfile.stop"
+              multiple
+              filterable
+              allow-create
+              default-first-option
+              placeholder="输入停止词，按Enter添加"
+            >
+              <el-option
+                v-for="item in currentProfile.stop"
+                :key="item"
+                :label="item"
+                :value="item"
+              />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="流式输出">
+            <el-switch v-model="currentProfile.stream" />
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select v-model="currentProfile.status">
+              <el-option label="启用" value="enabled" />
+              <el-option label="禁用" value="disabled" />
+            </el-select>
+          </el-form-item>
+        </template>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
@@ -137,7 +195,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
@@ -159,10 +217,19 @@ const filteredProfiles = computed(() => {
 })
 
 const formRules = reactive({
-  provider: [{ required: true, message: '请输入供应商', trigger: 'blur' }],
-  model: [{ required: true, message: '请输入模型', trigger: 'blur' }],
-  apiKey: [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
+  provider: [{ required: true, message: '请选择供应商', trigger: 'change' }],
+  'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
   // Add more validation rules as needed
+})
+
+const currentPage = ref(1)
+const pageSize = ref(10)
+const tableMaxHeight = ref('calc(100vh - 200px)')
+
+const paginatedProfiles = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredProfiles.value.slice(start, end)
 })
 
 function showAddDialog() {
@@ -189,7 +256,7 @@ function saveProfile() {
       }
       dialogVisible.value = false
     } else {
-      ElMessage.error('请填写所有必填字段')
+      ElMessage.error('填写所有必字段')
       return false
     }
   })
@@ -243,27 +310,141 @@ function getLabel(key) {
   }
   return labels[key] || key
 }
+
+function handleSizeChange(val) {
+  pageSize.value = val
+  currentPage.value = 1
+}
+
+function handleCurrentChange(val) {
+  currentPage.value = val
+}
+
+function updateTableHeight() {
+  tableMaxHeight.value = 'calc(100vh - 200px)'
+}
+
+onMounted(() => {
+  updateTableHeight()
+  window.addEventListener('resize', updateTableHeight)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', updateTableHeight)
+})
 </script>
 
 <style scoped>
 .ai-settings {
-  max-width: 1200px;
-  margin: 0 auto;
   padding: 20px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  color: #37352f;
 }
+
 .search-and-add {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 20px;
 }
-.search-and-add .el-input {
-  width: 300px;
+
+.search-input {
+  flex-grow: 1;
+  margin-right: 16px;
 }
+
+.add-button {
+  white-space: nowrap;
+}
+
 .el-table {
   margin-bottom: 20px;
+  border: 1px solid #e0e0e0;
+  border-radius: 3px;
 }
-.el-dialog__body {
-  max-height: 70vh;
-  overflow-y: auto;
+
+.pagination-container {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
+:deep(.el-table__header) {
+  font-weight: 600;
+}
+
+:deep(.el-table__row) {
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+:deep(.el-table__row:hover) {
+  background-color: #f5f5f5;
+}
+
+.action-buttons {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.action-button {
+  margin: 0 4px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 3px;
+  transition: all 0.2s ease;
+  background-color: #ffffff;
+  border: 1px solid #e0e0e0;
+  color: #37352f;
+}
+
+.action-button:hover {
+  background-color: #f5f5f5;
+}
+
+:deep(.el-button.is-disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background-color: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #999;
+}
+
+:deep(.el-button.is-disabled:hover) {
+  background-color: #f5f5f5;
+  border-color: #e0e0e0;
+  color: #999;
+}
+
+/* Notion-style overrides */
+:deep(.el-button) {
+  border-radius: 3px;
+}
+
+:deep(.el-input__inner) {
+  border-radius: 3px;
+}
+
+:deep(.el-pagination) {
+  font-weight: normal;
+}
+
+:deep(.el-pagination .el-pagination__total) {
+  font-weight: normal;
+}
+
+:deep(.el-table th) {
+  background-color: #ffffff;
+  font-weight: bold;
+  color: #37352f;
+}
+
+:deep(.el-table td) {
+  color: #37352f;
+}
+
+:deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
+  background-color: #f9f9f9;
 }
 </style>
