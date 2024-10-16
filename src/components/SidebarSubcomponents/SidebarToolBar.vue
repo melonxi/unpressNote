@@ -1,32 +1,70 @@
 <template>
   <div class="sidebar-toolbar">
     <div class="button-group">
-      <template v-if="!noteStore.isSelectionMode">
+      <template v-if="!noteStore.isSelectionMode && !isManagementMode">
         <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-          <el-button @click="noteStore.toggleSelectionMode" :icon="noteStore.isSelectionMode ? Close : Select" circle></el-button>
+          <el-button @click="noteStore.toggleSelectionMode" circle>
+            <Check theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="新建笔记" placement="bottom">
-          <el-button @click="createNewNote" :icon="Plus" circle></el-button>
+          <el-button @click="createNewNote" circle>
+            <Newlybuild theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="同步笔记" placement="bottom">
-          <el-button @click="syncNotes" :icon="Refresh" circle></el-button>
+          <el-button @click="syncNotes" circle>
+            <Sync theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="管理" placement="bottom">
-          <el-button @click="toggleManagement" :icon="Management" circle></el-button>
+          <el-button @click="toggleManagement" circle>
+            <AllApplication theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="设置" placement="bottom">
-          <el-button @click="goToSettings" :icon="Setting" circle></el-button>
+          <el-button @click="goToSettings" circle>
+            <Setting theme="outline" />
+          </el-button>
+        </el-tooltip>
+      </template>
+      <template v-else-if="isManagementMode">
+        <el-tooltip content="垃圾箱" placement="bottom">
+          <el-button @click="changeManagementView('trash')" circle :class="{ 'is-active': currentManagementView === 'trash' }">
+            <RecycleBin theme="outline" />
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="收藏夹" placement="bottom">
+          <el-button @click="changeManagementView('favorites')" circle :class="{ 'is-active': currentManagementView === 'favorites' }">
+            <FolderFocus theme="outline" />
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="标签" placement="bottom">
+          <el-button @click="changeManagementView('tags')" circle :class="{ 'is-active': currentManagementView === 'tags' }">
+            <TagOne theme="outline" />
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="关闭管理" placement="bottom">
+          <el-button @click="toggleManagement" circle>
+            <Close theme="outline" />
+          </el-button>
         </el-tooltip>
       </template>
       <template v-else>
         <el-tooltip content="全选" placement="bottom">
-          <el-button @click="selectAll" :icon="Select" circle></el-button>
+          <el-button @click="selectAll" circle>
+            <FullSelection theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="移动到垃圾箱" placement="bottom">
-          <el-button @click="batchMoveToTrash" :icon="Delete" circle></el-button>
+          <el-button @click="batchMoveToTrash" circle>
+            <DeleteFour theme="outline" />
+          </el-button>
         </el-tooltip>
         <el-tooltip content="取消选择" placement="bottom">
-          <el-button @click="noteStore.toggleSelectionMode" :icon="Close" circle></el-button>
+          <el-button @click="noteStore.toggleSelectionMode" circle>
+            <Close theme="outline" />
+          </el-button>
         </el-tooltip>
       </template>
     </div>
@@ -34,7 +72,7 @@
 </template>
 
 <script setup>
-import { Plus, Refresh, Setting, Select, Close, Management, Delete } from '@element-plus/icons-vue'
+import { Check, Newlybuild, Sync, AllApplication, Setting, FullSelection, DeleteFour, Close, RecycleBin, FolderFocus, TagOne } from '@icon-park/vue-next'
 import { useNoteStore, useSyncStore } from '@/store'
 import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
@@ -44,7 +82,12 @@ const noteStore = useNoteStore()
 const syncStore = useSyncStore()
 const router = useRouter()
 
-const emit = defineEmits(['toggle-management'])
+const props = defineProps({
+  isManagementMode: Boolean,
+  currentManagementView: String,
+})
+
+const emit = defineEmits(['toggle-management', 'change-management-view'])
 
 const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
@@ -105,6 +148,10 @@ const selectAll = () => {
   noteStore.selectAllNotes()
   ElMessage.success('已全选所有笔记')
 }
+
+const changeManagementView = (view) => {
+  emit('change-management-view', view)
+}
 </script>
 
 <style scoped>
@@ -128,5 +175,9 @@ const selectAll = () => {
 
 .button-group :deep(.el-button:last-child) {
   margin-right: 0;
+}
+
+.button-group :deep(.el-button.is-active) {
+  color: var(--el-color-primary);
 }
 </style>

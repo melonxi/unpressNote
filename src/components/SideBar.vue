@@ -2,15 +2,19 @@
   <el-aside v-show="showSidebar" :width="`${sidebarWidth}px`" class="sidebar">
     <el-container class="sidebar-container">
       <el-header :height="noteHeaderHeight" class="sidebar-header">
-        <SidebarToolBar @toggle-management="toggleManagement" />
+        <SidebarToolBar 
+          @toggle-management="toggleManagement" 
+          @change-management-view="changeManagementView"
+          :is-management-mode="showManagement"
+          :current-management-view="currentManagementView"
+        />
       </el-header>
       <el-main class="sidebar-main">
         <!-- 管理区域 -->
         <transition name="fade">
           <SidebarManagement
             v-if="showManagement"
-            :initialView="currentManagementView"
-            @change-management-view="changeManagementView"
+            :currentView="currentManagementView"
             class="management-area"
           />
         </transition>
@@ -60,6 +64,9 @@ async function fetchData() {
 
 function toggleManagement() {
   showManagement.value = !showManagement.value
+  if (!showManagement.value) {
+    currentManagementView.value = 'trash' // Reset to default view when closing
+  }
 }
 
 function changeManagementView(view) {
