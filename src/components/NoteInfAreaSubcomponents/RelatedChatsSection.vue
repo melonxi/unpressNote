@@ -17,7 +17,7 @@ const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
-
+const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 const relatedChats = computed(() => 
   docChatStore.docChats.filter(chat => chat.noteId === currentNoteId.value)
 )

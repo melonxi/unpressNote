@@ -46,13 +46,12 @@ import { ElMessage } from 'element-plus'
 import { useTagStore } from '@/store/tagStore'
 import { useNoteStore } from '@/store/noteStore'
 
-//const emit = defineEmits(['fetchNoteDetails'])
-
 const tagStore = useTagStore()
 const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 
 const inputValue = ref('')
 const InputRef = ref(null)
@@ -60,7 +59,6 @@ const suggestedTags = ref([])
 const isGeneratingSuggestedTags = ref(false)
 const noteTags = ref([])
 
-// 添加新的计算属性
 const currentTags = computed(() => {
   console.log('Computing currentTags for noteId:', currentNoteId.value);
   const tags = tagStore.getTagsForNote(currentNoteId.value);
@@ -68,7 +66,6 @@ const currentTags = computed(() => {
   return tags;
 })
 
-// 修改 watch 函数，使用异步操作
 watch(currentNoteId, async (newNoteId, oldNoteId) => {
   if (newNoteId) {
     noteTags.value = await tagStore.getTagsForNote(newNoteId)
@@ -76,7 +73,6 @@ watch(currentNoteId, async (newNoteId, oldNoteId) => {
   }
 }, { immediate: true })
 
-// 修改 onMounted 钩子，使用异步操作
 onMounted(async () => {
   if (currentNoteId.value) {
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value);
@@ -84,10 +80,8 @@ onMounted(async () => {
   }
 })
 
-
 async function removeTag(tagId) {
   await tagStore.removeTagFromNote(currentNoteId.value, tagId)
-  // 更新 noteTags
   noteTags.value = noteTags.value.filter(tag => tag.id !== tagId)
 }
 
@@ -99,9 +93,39 @@ async function handleInputConfirm() {
     }
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
   }
-  //刷新noteTags
   noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
   inputValue.value = ''
+}
+
+/**
+ * 从 Tiptap JSON 结构中递归提取所有文本内容
+ * @param {Object|Array} node - Tiptap JSON 结构或节点数组
+ * @returns {string} 提取的文本内容
+ */
+function extractAllTextContent(node) {
+  let textContent = '';
+
+  if (Array.isArray(node)) {
+    // 如果是数组，递归处理每个元素
+    node.forEach(item => {
+      textContent += extractAllTextContent(item);
+    });
+  } else if (typeof node === 'object' && node !== null) {
+    if (node.type === 'text' && node.text) {
+      // 如果是文本节点，直接添加文本内容
+      textContent += node.text + ' ';
+    } else if (node.content) {
+      // 如果有子内容，递归处理
+      textContent += extractAllTextContent(node.content);
+    }
+
+    // 对于标题，我们可以添加额外的换行
+    if (node.type === 'heading') {
+      textContent += '\n';
+    }
+  }
+
+  return textContent.trim();
 }
 
 async function generateSuggestedTags() {
@@ -109,9 +133,16 @@ async function generateSuggestedTags() {
 
   isGeneratingSuggestedTags.value = true
   try {
+    const noteContent = currentNoteContent.value
+    console.log('原始笔记内容:', noteContent)
+
+    const extractedText = extractAllTextContent(noteContent)
+    console.log('提取的文本内容:', extractedText)
+
     const existingTags = Array.isArray(noteTags.value) ? noteTags.value : [];
-    const newSuggestedTags = await tagStore.generateSuggestedTags(currentNoteId.value, currentNote.value.content, existingTags)
-    // 直接更新 suggestedTags
+    const newSuggestedTags = await tagStore.generateSuggestedTags(currentNoteId.value, extractedText, existingTags)
+    console.log('生成的建议标签:', newSuggestedTags)
+
     suggestedTags.value = newSuggestedTags
     ElMessage.success('标签生成成功')
   } catch (error) {
@@ -129,10 +160,8 @@ async function addSuggestedTag(tagName) {
   }
   await tagStore.addTagToNote(currentNoteId.value, tag.id)
   
-  // 更新 noteTags
   noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
   
-  // 从建议标签中移除已添加的标签
   suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
 }
 </script>

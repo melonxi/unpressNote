@@ -9,6 +9,7 @@ db.version(1).stores({
 })
 
 const NOTE_TREE_KEY = 'note-tree-structure'
+const NOTE_CONTENTS_KEY = 'note-contents'  // 新增：笔记内容的键
 
 export const useNoteStore = defineStore('notes', () => {
   const noteTreeMap = ref({})
@@ -59,26 +60,22 @@ export const useNoteStore = defineStore('notes', () => {
   }, { deep: true })
 
   async function initializeNoteTree() {
-    //清空本地和db,用于测试
-    //localStorage.removeItem(NOTE_TREE_KEY)
-    //db.notes.clear()
     try {
-      const treeStructure = localStorage.getItem(NOTE_TREE_KEY) //读取本地存储的笔记树结构
-
-      if (treeStructure) {
-        noteTreeMap.value = JSON.parse(treeStructure) //将本地存储的笔记树结构转换为对象
+      const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
+      const contentsStructure = localStorage.getItem(NOTE_CONTENTS_KEY)  // 新增：获取笔记内容
+      if (treeStructure && contentsStructure) {
+        noteTreeMap.value = JSON.parse(treeStructure)
+        noteContents.value = JSON.parse(contentsStructure)  // 新增：解析笔记内容
       } else {
-        await loadNotesFromDB() //如果本地存储的笔记树结构不存在，则从数据库中加载笔记
+        await loadNotesFromDB()
       }
     } catch (error) {
       console.error('Error loading note tree, loading from database...', error)
-      await loadNotesFromDB() //如果本地存储的笔记树结构不存在，则从数据库中加载笔记
+      await loadNotesFromDB()
     }
-    isInitialized.value = true //初始化完成
+    isInitialized.value = true
     if (rootNotes.value.length > 0) {
-
       currentNoteId.value = rootNotes.value[0].id 
-      
     } else {
       currentNoteId.value = null
     }
@@ -118,11 +115,13 @@ export const useNoteStore = defineStore('notes', () => {
   function saveNoteTreeToStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
+      const plainNoteContents = JSON.parse(JSON.stringify(noteContents.value))
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(plainNoteTreeMap))
-      syncToDatabase(plainNoteTreeMap, noteContents.value)
+      localStorage.setItem(NOTE_CONTENTS_KEY, JSON.stringify(plainNoteContents))
+      syncToDatabase(plainNoteTreeMap, plainNoteContents)
     } catch (error) {
-      console.error('Failed to save note tree:', error)
-      ElMessage.error('Failed to save note tree structure')
+      console.error('Failed to save note tree and contents:', error)
+      ElMessage.error('Failed to save notes')
     }
   }
   //实时更新笔记：将内存数据noteTreeMap同步到数据库
@@ -149,7 +148,6 @@ export const useNoteStore = defineStore('notes', () => {
           await db.notes.delete(idToDelete)
         }
       })
-      //console.log('Notes synced to database successfully')
     } catch (error) {
       console.error('Failed to sync notes to database:', error)
       ElMessage.error('Failed to sync notes to database')

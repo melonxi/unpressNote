@@ -87,6 +87,7 @@ const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
 // 计算属性：获取当前笔记对象
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 
 // 使用 ref 存储闪卡数据
 const flashcardsData = ref([])
@@ -126,21 +127,54 @@ async function updateFlashcards(noteId) {
 }
 
 /**
+ * 从 Tiptap JSON 结构中递归提取所有文本内容
+ * @param {Object|Array} node - Tiptap JSON 结构或节点数组
+ * @returns {string} 提取的文本内容
+ */
+function extractAllTextContent(node) {
+  let textContent = '';
+
+  if (Array.isArray(node)) {
+    // 如果是数组，递归处理每个元素
+    node.forEach(item => {
+      textContent += extractAllTextContent(item);
+    });
+  } else if (typeof node === 'object' && node !== null) {
+    if (node.type === 'text' && node.text) {
+      // 如果是文本节点，直接添加文本内容
+      textContent += node.text + ' ';
+    } else if (node.content) {
+      // 如果有子内容，递归处理
+      textContent += extractAllTextContent(node.content);
+    }
+
+    // 对于标题，我们可以添加额外的换行
+    if (node.type === 'heading') {
+      textContent += '\n';
+    }
+  }
+
+  return textContent.trim();
+}
+
+/**
  * 生成闪卡
  */
 async function generateFlashcards() {
-  if (!currentNote.value || !currentNote.value.content) {
+  if (!currentNote.value || !currentNoteContent.value) {
     ElMessage.warning('当前没有可用的笔记内容')
     return
   }
 
   isGeneratingFlashcards.value = true
   try {
-    const docContent = currentNote.value.content
+    const docContent = currentNoteContent.value
+    const textContent = extractAllTextContent(docContent)
+    console.log('提取的文本内容:', textContent)
     const existingFlashcards = flashcards.value || []
     const generatedCards = await noteOverviewStore.generateFlashcards(
       currentNoteId.value,
-      docContent,
+      textContent,
       flashcardsToGenerate.value,
       existingFlashcards
     )

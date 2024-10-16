@@ -20,7 +20,6 @@
       </el-button>
     </div>
 
-    <!-- Modified section for generated summary -->
     <div v-if="isGenerating || generatedSummary" class="generated-summary">
       <h4>新生成的总结</h4>
       <el-input
@@ -38,7 +37,6 @@
     </div>
   </div>
 
-  <!-- Dialog for editing generated summary -->
   <el-dialog v-model="summaryDialogVisible" title="编辑总结" width="50%">
     <el-input v-model="editingGeneratedSummary" type="textarea" :rows="6"></el-input>
     <template #footer>
@@ -64,7 +62,7 @@ const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-
+const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 
 const editableSummary = ref('')
 const isEditing = ref(false)
@@ -73,13 +71,11 @@ const generatedSummary = ref('')
 const summaryDialogVisible = ref(false)
 const editingGeneratedSummary = ref('')
 
-// 添加新的计算属性
 const currentSummary = computed(() => {
   const overview = noteOverviewStore.noteOverviews.find(o => o.noteId === currentNoteId.value)
   return overview ? overview.summary : ''
 })
 
-// 当currentNoteId变化时，更新editableSummary和generatedSummary
 watch(currentNoteId, (newNoteId) => {
   if (newNoteId) {
     editableSummary.value = currentSummary.value
@@ -87,7 +83,6 @@ watch(currentNoteId, (newNoteId) => {
   }
 }, { immediate: true })
 
-// 当组件挂载时，如果currentNoteId有值，则更新editableSummary
 onMounted(() => {
   if (currentNoteId.value) {
     editableSummary.value = currentSummary.value
@@ -115,15 +110,53 @@ async function saveSummary() {
   }
 }
 
+/**
+ * 从 Tiptap JSON 结构中递归提取所有文本内容
+ * @param {Object|Array} node - Tiptap JSON 结构或节点数组
+ * @returns {string} 提取的文本内容
+ */
+function extractAllTextContent(node) {
+  let textContent = '';
+
+  if (Array.isArray(node)) {
+    // 如果是数组，递归处理每个元素
+    node.forEach(item => {
+      textContent += extractAllTextContent(item);
+    });
+  } else if (typeof node === 'object' && node !== null) {
+    if (node.type === 'text' && node.text) {
+      // 如果是文本节点，直接添加文本内容
+      textContent += node.text + ' ';
+    } else if (node.content) {
+      // 如果有子内容，递归处理
+      textContent += extractAllTextContent(node.content);
+    }
+
+    // 对于标题，我们可以添加额外的换行
+    if (node.type === 'heading') {
+      textContent += '\n';
+    }
+  }
+
+  return textContent.trim();
+}
+
 async function generateOverview() {
   if (!currentNote.value) return
 
   isGenerating.value = true
-  generatedSummary.value = '' // Clear previous generated content
+  generatedSummary.value = ''
 
   try {
-    const noteContent = currentNote.value.content
-    const response = await noteOverviewStore.generateSummary(currentNoteId.value, noteContent)
+    const noteContent = currentNoteContent.value
+    console.log('原始笔记内容:', noteContent)
+
+    const extractedText = extractAllTextContent(noteContent)
+    console.log('提取的文本内容:', extractedText)
+
+    const response = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
+    console.log('生成的总结:', response)
+
     generatedSummary.value = response
     ElMessage.success('概述生成成功，您可以查看并编辑它')
   } catch (error) {

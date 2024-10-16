@@ -100,13 +100,13 @@ export const useTagStore = defineStore('tags', () => {
   // 新增：根据当前笔记 ID 获取建议标签的计算属性
   const currentSuggestedTags = computed(() => (noteId) => suggestedTagsMap.value[noteId] || [])
 
-  async function generateSuggestedTags(noteId, noteContent, existingTags) {
+  async function generateSuggestedTags(noteId, extractedText, existingTags) {
     try {
       const existingTagsString = existingTags.map(tag => tag.name).join(', ');
       const prompt = `根据以下笔记内容，生成5-10个相关的标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
 
 笔记内容：
-${noteContent}
+${extractedText}
 
 已存在的标签（请勿重复生成这些标签）：
 ${existingTagsString}
