@@ -137,7 +137,9 @@ const handleCommand = async (command, data) => {
   switch (command) {
     case 'favorite':
     case 'unfavorite':
-      await noteStore.toggleFavorite(data.id)
+      await noteStore.toggleFavorite(data.id) // 切换收藏状态
+      // 在切换收藏状态后重新加载展开状态
+      expandSavedNodes()
       break
     case 'moveToTrash':
       await handleMoveToTrash(data)
@@ -192,30 +194,31 @@ const getNodeIcon = (node, data) => {
 }
 
 const toggleNode = (node, data) => {
-  console.log('treeRef.value:', treeRef.value)
-  console.log('treeRef.value.store:', treeRef.value.store)
-  
   if (treeRef.value && treeRef.value.store) {
-    console.log('Node expanded:', node.expanded)
-    console.log('Node data:', data)
-    
-    const treeNode = treeRef.value.store.nodesMap[data.id]
+    const treeNode = treeRef.value.store.nodesMap[data.id];
     if (treeNode) {
-      treeNode.expanded = !treeNode.expanded
-      if (treeNode.expanded) {
-        console.log('Expanding node')
-        handleNodeExpand(data, node)
+      // 只有非叶子节点才切换展开状态
+      if (data.children && data.children.length > 0) {
+        treeNode.expanded = !treeNode.expanded;
+        if (treeNode.expanded) {
+          console.log('Expanding node');
+          handleNodeExpand(data, node);
+        } else {
+          console.log('Collapsing node');
+          handleNodeCollapse(data, node);
+        }
       } else {
-        console.log('Collapsing node')
-        handleNodeCollapse(data, node)
+        console.log('Leaf node clicked, not toggling expand state');
+        // 可以在这里添加叶子节点的点击逻辑，比如打开笔记
+        handleNodeClick(data, node);
       }
     } else {
-      console.error('Node not found in nodesMap')
+      console.error('Node not found in nodesMap');
     }
   } else {
-    console.error('treeRef.value or treeRef.value.store is null or undefined')
+    console.error('treeRef.value or treeRef.value.store is null or undefined');
   }
-}
+};
 
 const handleNodeExpand = (data, node) => {
   console.log('Node expanded:', data.id)
@@ -231,11 +234,15 @@ const handleNodeCollapse = (data, node) => {
 
 const expandSavedNodes = () => {
   console.log('Expanding saved nodes')
-  noteStore.treeData.forEach(node => {
-    if (noteStore.getExpandedNode(node.id) && treeRef.value) {
-      treeRef.value.store.nodesMap[node.id].expanded = true
+  if (!treeRef.value) return;
+
+  const expandedNodesState = noteStore.expandedNodes;
+  
+  for (const nodeId in expandedNodesState) {
+    if (expandedNodesState[nodeId] && treeRef.value.store.nodesMap[nodeId]) {
+      treeRef.value.store.nodesMap[nodeId].expanded = true;
     }
-  })
+  }
 }
 
 // 监听 selectedNotes 的变化，更新树的选中状态
@@ -371,6 +378,10 @@ watch(() => noteStore.treeData, () => {
   align-items: center;
   cursor: pointer;
   flex: 1;
+}
+
+.node-content > .el-icon {
+  margin-right: 8px;
 }
 
 .node-actions {

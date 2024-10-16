@@ -628,7 +628,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function getExpandedNode(nodeId) {
-    console.log('Getting expanded node:', nodeId, expandedNodes.value[nodeId])
+    console.log('获取节点",nodeId,"的展开状态:', expandedNodes.value[nodeId])
     return expandedNodes.value[nodeId] || false
   }
 
@@ -638,10 +638,11 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function loadExpandedState() {
-    console.log('Loading expanded state')
+    console.log('获取展开状态')
     const savedState = localStorage.getItem('expanded-nodes')
     if (savedState) {
       expandedNodes.value = JSON.parse(savedState)
+      console.log('获取到的展开状态:',expandedNodes.value)
     }
   }
 
