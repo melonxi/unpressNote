@@ -27,6 +27,8 @@
         :show-checkbox="noteStore.isSelectionMode"
         @check="handleCheck"
         :default-checked-keys="noteStore.selectedNotes"
+        @node-expand="handleNodeExpand"
+        @node-collapse="handleNodeCollapse"
       >
         <template #default="{ node, data }">
           <span class="custom-tree-node">
@@ -195,6 +197,24 @@ const toggleExpand = (node) => {
   handleNodeClick(node.data)
 }
 
+const handleNodeExpand = (data) => {
+  noteStore.setExpandedNode(data.id, true)
+  noteStore.saveExpandedState()
+}
+
+const handleNodeCollapse = (data) => {
+  noteStore.setExpandedNode(data.id, false)
+  noteStore.saveExpandedState()
+}
+
+const expandSavedNodes = () => {
+  noteStore.treeData.forEach(node => {
+    if (noteStore.getExpandedNode(node.id)) {
+      treeRef.value.expand(node.id)
+    }
+  })
+}
+
 // 监听 selectedNotes 的变化，更新树的选中状态
 watch(() => noteStore.selectedNotes, (newSelectedNotes) => {
   if (treeRef.value) {
@@ -206,6 +226,8 @@ onMounted(() => {
   if (noteStore.currentNoteId) {
     treeRef.value?.setCurrentKey(noteStore.currentNoteId)
   }
+  noteStore.loadExpandedState()
+  expandSavedNodes()
 })
 </script>
 

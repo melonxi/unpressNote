@@ -637,6 +637,27 @@ export const useNoteStore = defineStore('notes', () => {
     selectedNotes.value = allNoteIds;
   }
 
+  const expandedNodes = ref({})
+
+  function setExpandedNode(nodeId, isExpanded) {
+    expandedNodes.value[nodeId] = isExpanded
+  }
+
+  function getExpandedNode(nodeId) {
+    return expandedNodes.value[nodeId] || false
+  }
+
+  function saveExpandedState() {
+    localStorage.setItem('expanded-nodes', JSON.stringify(expandedNodes.value))
+  }
+
+  function loadExpandedState() {
+    const savedState = localStorage.getItem('expanded-nodes')
+    if (savedState) {
+      expandedNodes.value = JSON.parse(savedState)
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -675,6 +696,11 @@ export const useNoteStore = defineStore('notes', () => {
     moveNoteToTrashAndChildren,
     selectAllNotes,
     treeData,
-    openNoteById
+    openNoteById,
+    expandedNodes,
+    setExpandedNode,
+    getExpandedNode,
+    saveExpandedState,
+    loadExpandedState,
   }
 })
