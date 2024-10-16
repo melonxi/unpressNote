@@ -102,8 +102,9 @@ const openNotes = computed(() => noteStore.openNotes || [])
 
 const getTabLabel = (note) => {
   if (!note) return 'Untitled'
-  const parentNote = noteStore.noteTreeMap[note.parent_id]
-  return parentNote ? `${parentNote.title} > ${note.title}` : note.title
+  const currentNote = noteStore.noteTreeMap[note.id]
+  const parentNote = noteStore.noteTreeMap[currentNote.parent_id]
+  return parentNote ? `${parentNote.title} > ${currentNote.title}` : currentNote.title
 }
 
 const activeTab = computed({
