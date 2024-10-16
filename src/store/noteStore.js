@@ -18,7 +18,6 @@ export const useNoteStore = defineStore('notes', () => {
   const selectedNotes = ref([])
   const isSelectionMode = ref(false)
   const cursorPositions = ref({})
-
   const currentNote = computed(() => {
     if (!currentNoteId.value) return null
     return noteTreeMap.value[currentNoteId.value] || null
@@ -35,6 +34,22 @@ export const useNoteStore = defineStore('notes', () => {
 
   const favoriteNotes = computed(() => {
     return Object.values(noteTreeMap.value).filter(note => note.is_favorite && !note.is_trash)
+  })
+
+  const treeData = computed(() => {
+    const allNotes = Object.values(noteTreeMap.value)
+    const rootNotes = allNotes.filter(note => note.parent_id === '0' && !note.is_trash)
+
+    function addChildrenRecursively(note) {
+      const children = allNotes.filter(n => n.parent_id === note.id && !n.is_trash)
+      const { content, ...noteWithoutContent } = note
+      if (children.length > 0) {
+        noteWithoutContent.children = children.map(addChildrenRecursively)
+      }
+      return noteWithoutContent
+    }
+
+    return rootNotes.map(addChildrenRecursively)
   })
 
   watch(noteTreeMap, () => {
@@ -187,6 +202,14 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  //打开笔记从id
+  async function openNoteById(noteId) {
+    const note = noteTreeMap.value[noteId]
+    if (note) {
+      openNote(note)
+    }
+  }
+
   async function updateNote(updatedNote) {
     try {
       //console.log(`开始更新笔记，ID: ${updatedNote.id}`);
@@ -306,7 +329,7 @@ export const useNoteStore = defineStore('notes', () => {
       //console.log(`调用 saveNoteTreeToStorage 以确保与本地存储同步`);
       saveNoteTreeToStorage();
 
-      //console.log(`关闭已删除的笔记标签，ID: ${noteId}`);
+      //console.log(`闭已删除的笔记标签，ID: ${noteId}`);
       closeNote(noteId);
 
       //console.log(`笔记删除操作完成，ID: ${noteId}`);
@@ -334,7 +357,6 @@ export const useNoteStore = defineStore('notes', () => {
     if (noteToDelete.parent_id !== 0) {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
-        //console.log(`从父笔记的 children 数组中移除笔记，父ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
         parentNote.children = parentNote.children.filter(child => child.id !== noteId);
       }
     }
@@ -374,7 +396,7 @@ export const useNoteStore = defineStore('notes', () => {
     if (noteToDelete.parent_id !== '0') {
       const parentNote = noteTreeMap.value[noteToDelete.parent_id];
       if (parentNote) {
-        //console.log(`从原父笔记的 children 数组中移除当前笔记，���ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
+        //console.log(`从原父笔记的 children 数组中移除当前笔记，ID: ${noteToDelete.parent_id}, 子ID: ${noteId}`);
         parentNote.children = parentNote.children.filter(child => child.id !== noteId);
       }
     }
@@ -523,7 +545,7 @@ export const useNoteStore = defineStore('notes', () => {
       // 移动笔记及其所有子笔记到垃圾箱
       moveToTrashRecursive(noteToTrash);
 
-      // 更新 noteTreeMap 以触发响应式更新
+      // 更新 noteTreeMap 以发响应式更新
       noteTreeMap.value = { ...noteTreeMap.value };
 
       // 保存更改到存储
@@ -652,5 +674,7 @@ export const useNoteStore = defineStore('notes', () => {
     removeCursorPosition,
     moveNoteToTrashAndChildren,
     selectAllNotes,
+    treeData,
+    openNoteById
   }
 })

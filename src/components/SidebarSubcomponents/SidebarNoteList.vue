@@ -15,7 +15,7 @@
         ref="treeRef"
         class="note-tree"
         node-key="id"
-        :data="treeData"
+        :data="noteStore.treeData"
         :props="defaultProps"
         :filter-node-method="filterNode"
         :expand-on-click-node="false"
@@ -70,7 +70,7 @@
         <template #empty>
           <div class="empty-tree">
             <el-icon><DocumentAdd /></el-icon>
-            <span>没有笔记，点击添加按钮创建新笔记</span>
+            <span>没有笔记,点击添加按钮创建新笔记</span>
           </div>
         </template>
       </el-tree>
@@ -79,11 +79,11 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { useNoteStore } from '@/store'
 import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import { ElMessageBox, ElMessage } from 'element-plus' // Add this line
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -93,22 +93,8 @@ const filterText = ref('')
 const defaultProps = {
   children: 'children',
   label: 'title',
+  id: 'id'
 }
-
-const treeData = computed(() => {
-  const allNotes = Object.values(noteStore.noteTreeMap)
-  const rootNotes = allNotes.filter(note => note.parent_id === '0' && !note.is_trash)
-
-  function addChildrenRecursively(note) {
-    const children = allNotes.filter(n => n.parent_id === note.id && !n.is_trash)
-    if (children.length > 0) {
-      note.children = children.map(addChildrenRecursively)
-    }
-    return note
-  }
-
-  return rootNotes.map(addChildrenRecursively)
-})
 
 watch(filterText, (val) => {
   treeRef.value?.filter(val)
@@ -123,8 +109,8 @@ const handleNodeClick = (data) => {
   if (noteStore.isSelectionMode) {
     treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
   } else {
-    noteStore.openNote(data)
-    noteStore.setCurrentNote(data.id)
+    noteStore.openNoteById(data.id)
+    //noteStore.setCurrentNote(data.id)
     router.push(`/note/${data.id}`)
   }
 }
