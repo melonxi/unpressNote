@@ -42,20 +42,26 @@ export const useNoteStore = defineStore('notes', () => {
   }, { deep: true })
 
   async function initializeNoteTree() {
+    //清空本地和db,用于测试
+    //localStorage.removeItem(NOTE_TREE_KEY)
+    //db.notes.clear()
     try {
-      const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
+      const treeStructure = localStorage.getItem(NOTE_TREE_KEY) //读取本地存储的笔记树结构
+
       if (treeStructure) {
-        noteTreeMap.value = JSON.parse(treeStructure)
+        noteTreeMap.value = JSON.parse(treeStructure) //将本地存储的笔记树结构转换为对象
       } else {
-        await loadNotesFromDB()
+        await loadNotesFromDB() //如果本地存储的笔记树结构不存在，则从数据库中加载笔记
       }
     } catch (error) {
-      //console.log('Error loading note tree, loading from database...', error)
-      await loadNotesFromDB()
+      console.error('Error loading note tree, loading from database...', error)
+      await loadNotesFromDB() //如果本地存储的笔记树结构不存在，则从数据库中加载笔记
     }
-    isInitialized.value = true
+    isInitialized.value = true //初始化完成
     if (rootNotes.value.length > 0) {
-      currentNoteId.value = rootNotes.value[0].id
+
+      currentNoteId.value = rootNotes.value[0].id 
+      
     } else {
       currentNoteId.value = null
     }
@@ -375,7 +381,9 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function closeNote(noteId) {
+    console.log("关闭笔记:",noteId)
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
+    console.log("关闭笔记后:",openNotes.value)
     if (currentNoteId.value === noteId) {
       
       const nextNote = openNotes.value[0]
@@ -396,7 +404,7 @@ export const useNoteStore = defineStore('notes', () => {
       openNotes.value = []
       currentNoteId.value = null
       localStorage.removeItem(NOTE_TREE_KEY)
-      ElMessage.success('所有笔记已清空')
+      ElMessage.success('所有笔记已彻底删除')
     } catch (error) {
       console.error('Failed to clear all notes:', error)
       ElMessage.error('清空笔记失败')
@@ -469,6 +477,62 @@ export const useNoteStore = defineStore('notes', () => {
     } catch (error) {
       console.error('移动笔记到垃圾箱失败:', error);
       ElMessage.error('移动笔记到垃圾箱失败');
+    }
+  }
+
+  async function moveNoteToTrashAndChildren(noteId) {
+    try {
+      const noteToTrash = noteTreeMap.value[noteId];
+      if (!noteToTrash) {
+        console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
+        return;
+      }
+
+      // 递归函数来处理笔记及其子笔记
+      const moveToTrashRecursive = (note) => {
+        // 将笔记标记为垃圾
+        closeNote(note.id);  // 关闭当前笔记
+        note.is_trash = true; // 标记为垃圾
+        note.is_favorite = false; // 取消收藏状态
+        note.parent_id = '0'; // 将笔记移动到根级别
+        
+        console.log('递归移动笔记到垃圾箱:', note.id,"已经标记为垃圾","子笔记列表:",note.children)
+
+        // 处理子笔记
+        for (const child of note.children) {
+          console.log("当前处理的子笔记ID:",child.id)
+          const childNote = noteTreeMap.value[child.id];
+          if (childNote) {
+            moveToTrashRecursive(childNote);
+          }
+        }
+        // 清空当前笔记的子笔记列表
+        note.children = []
+        //console.log("清空子笔记列表后:",note.children)
+        
+      };
+
+      // 从父笔记中移除当前笔记
+      if (noteToTrash.parent_id !== '0') {
+        const parentNote = noteTreeMap.value[noteToTrash.parent_id];
+        if (parentNote) {
+          parentNote.children = parentNote.children.filter(childId => childId !== noteId);
+        }
+      }
+
+      // 移动笔记及其所有子笔记到垃圾箱
+      moveToTrashRecursive(noteToTrash);
+
+      // 更新 noteTreeMap 以触发响应式更新
+      noteTreeMap.value = { ...noteTreeMap.value };
+
+      // 保存更改到存储
+      saveNoteTreeToStorage();
+
+      ElMessage.success('笔记及其子笔记已移动到垃圾箱');
+    } catch (error) {
+      console.error('移动笔记及其子笔记到垃圾箱失败:', error);
+      ElMessage.error('移动笔记及其子笔记到垃圾箱失败');
     }
   }
 
@@ -546,6 +610,8 @@ export const useNoteStore = defineStore('notes', () => {
     delete cursorPositions.value[noteId]
   }
 
+
+
   return {
     noteTreeMap,
     rootNotes,
@@ -581,5 +647,6 @@ export const useNoteStore = defineStore('notes', () => {
     saveCursorPosition,
     getCursorPosition,
     removeCursorPosition,
+    moveNoteToTrashAndChildren,
   }
 })

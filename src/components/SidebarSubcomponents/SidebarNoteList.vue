@@ -57,11 +57,8 @@
                     <el-dropdown-item command="moveToTrash">
                       <el-icon><Delete /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
-                    <el-dropdown-item command="delete">
-                      <el-icon><Delete /></el-icon>删除笔记
-                    </el-dropdown-item>
-                    <el-dropdown-item command="deleteWithChildren">
-                      <el-icon><DeleteFilled /></el-icon>删除笔记及子笔记
+                    <el-dropdown-item command="moveToTrashWithChildren">
+                      <el-icon><Delete /></el-icon>移动到垃圾箱（包括子笔记）
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -83,7 +80,7 @@
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { Plus, Delete, DeleteFilled, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
+import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus' // Add this line
 
@@ -139,9 +136,9 @@ const handleCurrentChange = (data) => {
 
 const handleAddChildNote = async (parentNote, event) => {
   // 阻止事件冒泡，防止触发 handleNodeClick
-  event.stopPropagation();
+  //event.stopPropagation();
   
-  console.log('Parent Note:', parentNote.id);
+  console.log("开始创建子笔记,父笔记Id:", parentNote.id);
   try {
     const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
@@ -162,66 +159,29 @@ const handleCommand = async (command, data) => {
     case 'moveToTrash':
       await handleMoveToTrash(data)
       break
-    case 'delete':
-      await handleDeleteNote(data)
-      break
-    case 'deleteWithChildren':
-      await handleDeleteNoteAndChildren(data)
+    case 'moveToTrashWithChildren':
+      await handleMoveToTrashWithChildren(data)
       break
   }
 }
 
 const handleMoveToTrash = async (note) => {
   try {
-    await ElMessageBox.confirm('确定要将这个笔记移动到垃圾箱吗？', '警告', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
     await noteStore.moveNoteToTrash(note.id)
     ElMessage.success(`笔记已移动到垃圾箱: ${note.title}`)
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to move note to trash:', error)
-      ElMessage.error('移动笔记到垃圾箱失败')
-    }
+    console.error('Failed to move note to trash:', error)
+    ElMessage.error('移动笔记到垃圾箱失败')
   }
 }
 
-const handleDeleteNote = async (note) => {
-  console.log('Deleting note:', note.id)
+const handleMoveToTrashWithChildren = async (note) => {
   try {
-    await ElMessageBox.confirm('确定要删除这个笔记吗？', '警告', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-    console.log('User confirmed deletion')
-    await noteStore.deleteNote(note.id, false)
-    console.log('Note deleted successfully')
-    ElMessage.success(`笔记已删除: ${note.title}`)
+    await noteStore.moveNoteToTrashAndChildren(note.id)
+    ElMessage.success(`笔记及其子笔记已移动到垃圾箱: ${note.title}`)
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete note:', error)
-      ElMessage.error('删除笔记失败')
-    }
-  }
-}
-
-const handleDeleteNoteAndChildren = async (note) => {
-  try {
-    await ElMessageBox.confirm('确定要删除这个笔记及其所有子笔记吗？此操作不可逆。', '警告', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning',
-    })
-    await noteStore.deleteNote(note.id, true)
-    ElMessage.success(`笔记及其子笔记已删除: ${note.title}`)
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete note and children:', error)
-      ElMessage.error('删除笔记及子笔记失败')
-    }
+    console.error('Failed to move note and children to trash:', error)
+    ElMessage.error('移动笔记及其子笔记到垃圾箱失败')
   }
 }
 
