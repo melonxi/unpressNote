@@ -12,6 +12,7 @@ const NOTE_TREE_KEY = 'note-tree-structure'
 
 export const useNoteStore = defineStore('notes', () => {
   const noteTreeMap = ref({})
+  const noteContents = ref({})  // 新增：用于存储笔记内容
   const isInitialized = ref(false)
   const openNotes = ref([])
   const currentNoteId = ref(null)
@@ -42,7 +43,8 @@ export const useNoteStore = defineStore('notes', () => {
 
     function addChildrenRecursively(note) {
       const children = allNotes.filter(n => n.parent_id === note.id && !n.is_trash)
-      const { content, ...noteWithoutContent } = note
+      const { id, title, parent_id, is_favorite, is_trash } = note
+      const noteWithoutContent = { id, title, parent_id, is_favorite, is_trash }
       if (children.length > 0) {
         noteWithoutContent.children = children.map(addChildrenRecursively)
       }
@@ -86,10 +88,14 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const notes = await db.notes.toArray()
       const treeMap = {}
+      const contents = {}
       notes.forEach(note => {
-        treeMap[note.id] = { ...note, children: [], content: typeof note.content === 'string' ? JSON.parse(note.content) : note.content }
+        const { content, ...noteWithoutContent } = note
+        treeMap[note.id] = { ...noteWithoutContent, children: [] }
+        contents[note.id] = typeof content === 'string' ? JSON.parse(content) : content
       })
       noteTreeMap.value = treeMap
+      noteContents.value = contents
       buildTreeStructure()
       saveNoteTreeToStorage()
     } catch (error) {
@@ -113,16 +119,19 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(plainNoteTreeMap))
-      syncToDatabase(plainNoteTreeMap)
+      syncToDatabase(plainNoteTreeMap, noteContents.value)
     } catch (error) {
       console.error('Failed to save note tree:', error)
       ElMessage.error('Failed to save note tree structure')
     }
   }
   //实时更新笔记：将内存数据noteTreeMap同步到数据库
-  async function syncToDatabase(plainNoteTreeMap) {
+  async function syncToDatabase(plainNoteTreeMap, contents) {
     try {
-      const notes = Object.values(plainNoteTreeMap)
+      const notes = Object.values(plainNoteTreeMap).map(note => ({
+        ...note,
+        content: JSON.stringify(contents[note.id] || null)
+      }))
       await db.transaction('rw', db.notes, async () => {
         const existingIds = await db.notes.toCollection().primaryKeys()
         const existingIdSet = new Set(existingIds)
@@ -259,47 +268,21 @@ export const useNoteStore = defineStore('notes', () => {
   }
   //实时更新笔记：内存更新
   async function updateNoteInEditor(noteId, field, updatedData) {
-    try {
-      //console.log(`开始更新笔记${field}，ID: ${noteId}`);
-      const note = noteTreeMap.value[noteId];
-      if (note) {
-        const updatedNote = {
-          ...note,
-          [field]: field === 'content' ? JSON.stringify(updatedData) : updatedData.trim(),
-          updated_at: new Date().toISOString()
-        };
-
-        // 更新 noteTreeMap
-        noteTreeMap.value[noteId] = updatedNote;
-
-        // 更新 openNotes
-        const openNoteIndex = openNotes.value.findIndex(n => n.id === noteId);
-        if (openNoteIndex !== -1) {
-          openNotes.value[openNoteIndex] = updatedNote;
-          // 触发响应式更新
-          openNotes.value = [...openNotes.value];
-        }
-
-        // 如果是更新标题，还需要更新父笔记的 children
-        if (field === 'title' && updatedNote.parent_id !== 0) {
-          const parentNote = noteTreeMap.value[updatedNote.parent_id];
-          if (parentNote) {
-            const childIndex = parentNote.children.findIndex(child => child.id === noteId);
-            if (childIndex !== -1) {
-              parentNote.children[childIndex] = updatedNote;
-            }
-          }
-        }
-
-        noteTreeMap.value = { ...noteTreeMap.value };
-        saveNoteTreeToStorage();
-        //console.log(`笔记${field}更新完成，ID: ${noteId}`);
+    const note = noteTreeMap.value[noteId]
+    if (note) {
+      if (field === 'content') {
+        noteContents.value[noteId] = updatedData
       } else {
-        //console.log(`未找到要更新的笔记，ID: ${noteId}`);
+        const oldValue = note[field]
+        note[field] = updatedData.trim()
+        note.updated_at = new Date().toISOString()
+        
+        // 只有在标题真正改变时才更新 noteTreeMap
+        if (field === 'title' && oldValue !== updatedData.trim()) {
+          noteTreeMap.value = { ...noteTreeMap.value }
+        }
       }
-    } catch (error) {
-      console.error(`更新笔记${field}失败:`, error);
-      ElMessage.error(`更新笔记${field}失败`);
+      saveNoteTreeToStorage()
     }
   }
 
@@ -545,7 +528,7 @@ export const useNoteStore = defineStore('notes', () => {
       // 移动笔记及其所有子笔记到垃圾箱
       moveToTrashRecursive(noteToTrash);
 
-      // 更新 noteTreeMap 以发响应式更新
+      // 新 noteTreeMap 以发响应式更新
       noteTreeMap.value = { ...noteTreeMap.value };
 
       // 保存更改到存储
@@ -640,18 +623,22 @@ export const useNoteStore = defineStore('notes', () => {
   const expandedNodes = ref({})
 
   function setExpandedNode(nodeId, isExpanded) {
+    console.log('Setting expanded node:', nodeId, isExpanded)
     expandedNodes.value[nodeId] = isExpanded
   }
 
   function getExpandedNode(nodeId) {
+    console.log('Getting expanded node:', nodeId, expandedNodes.value[nodeId])
     return expandedNodes.value[nodeId] || false
   }
 
   function saveExpandedState() {
+    console.log('Saving expanded state:', expandedNodes.value)
     localStorage.setItem('expanded-nodes', JSON.stringify(expandedNodes.value))
   }
 
   function loadExpandedState() {
+    console.log('Loading expanded state')
     const savedState = localStorage.getItem('expanded-nodes')
     if (savedState) {
       expandedNodes.value = JSON.parse(savedState)
@@ -702,5 +689,6 @@ export const useNoteStore = defineStore('notes', () => {
     getExpandedNode,
     saveExpandedState,
     loadExpandedState,
+    noteContents,  // 新增：暴露 noteContents
   }
 })

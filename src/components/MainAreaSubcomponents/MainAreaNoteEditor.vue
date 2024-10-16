@@ -59,21 +59,16 @@ const saveNote = debounce((field) => {
 // Update content and trigger save
 const updateContent = (newContent) => {
   noteContent.value = newContent
-  saveNote('content')
+  if (currentNote.value) {
+    noteStore.updateNoteInEditor(currentNote.value.id, 'content', newContent)
+  }
 }
 
 // Load note data into the editor
 const loadNote = (note) => {
-  //console.log('Loading note:', note)
   if (note) {
     noteTitle.value = note.title
-    try {
-      const parsedContent = typeof note.content === 'string' ? JSON.parse(note.content) : note.content
-      noteContent.value = validateContent(parsedContent)
-    } catch (error) {
-      console.error('Error parsing note content:', error)
-      noteContent.value = createEmptyContent()
-    }
+    noteContent.value = validateContent(noteStore.noteContents[note.id])
   } else {
     noteTitle.value = ''
     noteContent.value = createEmptyContent()

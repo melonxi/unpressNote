@@ -12,6 +12,7 @@
     </div>
     <div class="tree-container">
       <el-tree
+        :key="noteStore.treeKey"
         ref="treeRef"
         class="note-tree"
         node-key="id"
@@ -31,18 +32,12 @@
         @node-collapse="handleNodeCollapse"
       >
         <template #default="{ node, data }">
-          <span class="custom-tree-node">
-            <span class="node-content" @click="toggleExpand(node)">
-              <el-icon v-if="!data.children || data.children.length === 0">
-                <Document />
+          <span class="custom-tree-node" v-memo="[data.id, data.title, data.is_favorite, node.expanded]">
+            <span class="node-content">
+              <el-icon @click.stop="toggleNode(node, data)">
+                <component :is="getNodeIcon(node, data)" />
               </el-icon>
-              <el-icon v-else-if="!node.expanded">
-                <Folder />
-              </el-icon>
-              <el-icon v-else>
-                <FolderOpened />
-              </el-icon>
-              <span>{{ node.label }}</span>
+              <span @click="handleNodeClick(data, node)">{{ node.label }}</span>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
             </span>
             <span class="node-actions">
@@ -81,7 +76,7 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, nextTick } from 'vue'
 import { useNoteStore } from '@/store'
 import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
@@ -107,12 +102,11 @@ const filterNode = (value, data) => {
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const handleNodeClick = (data) => {
+const handleNodeClick = (data, node) => {
   if (noteStore.isSelectionMode) {
     treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
   } else {
     noteStore.openNoteById(data.id)
-    //noteStore.setCurrentNote(data.id)
     router.push(`/note/${data.id}`)
   }
 }
@@ -190,27 +184,56 @@ const handleCheck = (data, checked) => {
   noteStore.setSelectedNotes(checked.checkedKeys)
 }
 
-const toggleExpand = (node) => {
-  if (!node.isLeaf) {
-    node.expanded = !node.expanded
+const getNodeIcon = (node, data) => {
+  if (!data.children || data.children.length === 0) {
+    return Document
   }
-  handleNodeClick(node.data)
+  return node.expanded ? FolderOpened : Folder
 }
 
-const handleNodeExpand = (data) => {
+const toggleNode = (node, data) => {
+  console.log('treeRef.value:', treeRef.value)
+  console.log('treeRef.value.store:', treeRef.value.store)
+  
+  if (treeRef.value && treeRef.value.store) {
+    console.log('Node expanded:', node.expanded)
+    console.log('Node data:', data)
+    
+    const treeNode = treeRef.value.store.nodesMap[data.id]
+    if (treeNode) {
+      treeNode.expanded = !treeNode.expanded
+      if (treeNode.expanded) {
+        console.log('Expanding node')
+        handleNodeExpand(data, node)
+      } else {
+        console.log('Collapsing node')
+        handleNodeCollapse(data, node)
+      }
+    } else {
+      console.error('Node not found in nodesMap')
+    }
+  } else {
+    console.error('treeRef.value or treeRef.value.store is null or undefined')
+  }
+}
+
+const handleNodeExpand = (data, node) => {
+  console.log('Node expanded:', data.id)
   noteStore.setExpandedNode(data.id, true)
   noteStore.saveExpandedState()
 }
 
-const handleNodeCollapse = (data) => {
+const handleNodeCollapse = (data, node) => {
+  console.log('Node collapsed:', data.id)
   noteStore.setExpandedNode(data.id, false)
   noteStore.saveExpandedState()
 }
 
 const expandSavedNodes = () => {
+  console.log('Expanding saved nodes')
   noteStore.treeData.forEach(node => {
-    if (noteStore.getExpandedNode(node.id)) {
-      treeRef.value.expand(node.id)
+    if (noteStore.getExpandedNode(node.id) && treeRef.value) {
+      treeRef.value.store.nodesMap[node.id].expanded = true
     }
   })
 }
@@ -222,13 +245,29 @@ watch(() => noteStore.selectedNotes, (newSelectedNotes) => {
   }
 }, { deep: true });
 
+watch(() => noteStore.treeData, (newTreeData, oldTreeData) => {
+  console.log('treeData changed, el-tree might re-render', new Date().toISOString())
+  console.log('newTreeData:', newTreeData)
+  console.log('oldTreeData:', oldTreeData)
+}, { deep: true });
+
 onMounted(() => {
   if (noteStore.currentNoteId) {
     treeRef.value?.setCurrentKey(noteStore.currentNoteId)
   }
   noteStore.loadExpandedState()
-  expandSavedNodes()
+  nextTick(() => {
+    expandSavedNodes()
+  })
 })
+
+// 监听 treeData 的变化，在变化后重新应用展开状态
+watch(() => noteStore.treeData, () => {
+  console.log('treeData changed')
+  nextTick(() => {
+    expandSavedNodes()
+  })
+}, { deep: true })
 </script>
 
 <style scoped>
