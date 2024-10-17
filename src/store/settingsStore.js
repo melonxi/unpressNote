@@ -8,6 +8,8 @@ const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 export const useSettingsStore = defineStore('settings', () => {
   const aiProfiles = ref([])
   const currentProfileId = ref(null)
+  const currentEmbeddingProfileId = ref(null)
+  const currentRankerProfileId = ref(null)
 
   // 定义配置文件模板
   const profileTemplate = {
@@ -32,6 +34,7 @@ export const useSettingsStore = defineStore('settings', () => {
       model: '',
       baseUrl: 'http://localhost:11434', // Ollama默认地址
     },
+    type: 'chat', // New field to distinguish between chat, embedding, and ranker
   }
 
   function encryptApiKey(apiKey) {
@@ -53,6 +56,8 @@ export const useSettingsStore = defineStore('settings', () => {
       }))
     }
     currentProfileId.value = localStorage.getItem('currentProfileId')
+    currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
+    currentRankerProfileId.value = localStorage.getItem('currentRankerProfileId')
   }
 
   function saveProfiles() {
@@ -62,6 +67,8 @@ export const useSettingsStore = defineStore('settings', () => {
     }))
     localStorage.setItem('aiProfiles', JSON.stringify(profilesToSave))
     localStorage.setItem('currentProfileId', currentProfileId.value)
+    localStorage.setItem('currentEmbeddingProfileId', currentEmbeddingProfileId.value)
+    localStorage.setItem('currentRankerProfileId', currentRankerProfileId.value)
   }
 
   function addProfile(profile) {
@@ -131,6 +138,36 @@ export const useSettingsStore = defineStore('settings', () => {
     return null
   })
 
+  // Add new computed properties
+  const currentEmbeddingProfile = computed(() => {
+    return aiProfiles.value.find(p => p.id === currentEmbeddingProfileId.value) || null
+  })
+
+  const currentRankerProfile = computed(() => {
+    return aiProfiles.value.find(p => p.id === currentRankerProfileId.value) || null
+  })
+
+  // Add new functions to set current embedding and ranker profiles
+  function setCurrentEmbeddingProfile(id) {
+    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
+    if (profile && profile.status === 'enabled') {
+      currentEmbeddingProfileId.value = id
+      saveProfiles()
+    } else {
+      console.warn('Attempted to set a disabled or non-existent embedding profile as current')
+    }
+  }
+
+  function setCurrentRankerProfile(id) {
+    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'ranker')
+    if (profile && profile.status === 'enabled') {
+      currentRankerProfileId.value = id
+      saveProfiles()
+    } else {
+      console.warn('Attempted to set a disabled or non-existent ranker profile as current')
+    }
+  }
+
   // 初始加载配置
   loadProfiles()
 
@@ -147,6 +184,12 @@ export const useSettingsStore = defineStore('settings', () => {
     currentProfile, // 替换 getCurrentProfile
     getProfileByProviderAndModel, // 保持原名，但现在是计算属性
     enabledProfiles, // Add this line
-    currentOllamaProfile
+    currentOllamaProfile,
+    currentEmbeddingProfileId,
+    currentRankerProfileId,
+    currentEmbeddingProfile,
+    currentRankerProfile,
+    setCurrentEmbeddingProfile,
+    setCurrentRankerProfile,
   }
 })

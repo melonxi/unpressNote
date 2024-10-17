@@ -13,80 +13,240 @@
       </el-button>
     </div>
     
-    <el-empty
-      v-if="filteredProfiles.length === 0"
-      description="暂无AI配置"
-    >
-      <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
-    </el-empty>
+    <el-tabs v-model="activeTab">
+      <el-tab-pane label="聊天模型" name="chat">
+        <el-empty
+          v-if="filteredChatProfiles.length === 0"
+          description="暂无聊天AI配置"
+        >
+          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+        </el-empty>
 
-    <el-table 
-      v-else
-      :data="paginatedProfiles" 
-      style="width: 100%"
-      :max-height="tableMaxHeight"
-      :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
-    >
-      <el-table-column prop="provider" label="供应商" />
-      <el-table-column label="模型">
-        <template #default="{ row }">
-          {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
-        </template>
-      </el-table-column>
-      <el-table-column prop="status" label="状态">
-        <template #default="{ row }">
-          <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
-            {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
-          </el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="createdAt" label="创建时间" />
-      <el-table-column prop="updatedAt" label="更新时间" />
-      <el-table-column label="当前使用">
-        <template #default="{ row }">
-          <el-radio
-            v-model="currentProfileId"
-            :label="row.id"
-            :disabled="row.status !== 'enabled'"
-            @change="setCurrentProfile(row.id)"
-          >
-            {{ currentProfileId === row.id ? '使用中' : '选择' }}
-          </el-radio>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="240">
-        <template #default="{ row }">
-          <div class="action-buttons">
-            <el-button 
-              plain
-              size="small" 
-              @click="editProfile(row)"
-              class="action-button edit-button"
-            >
-              编辑
-            </el-button>
-            <el-button 
-              plain
-              size="small" 
-              @click="toggleProfileStatus(row)"
-              :disabled="currentProfileId === row.id"
-              class="action-button toggle-button"
-            >
-              {{ row.status === 'enabled' ? '禁用' : '启用' }}
-            </el-button>
-            <el-button 
-              plain
-              size="small" 
-              @click="deleteProfile(row.id)"
-              :disabled="currentProfileId === row.id"
-              class="action-button delete-button"
-            >
-              删除
-            </el-button>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+        <el-table 
+          v-else
+          :data="paginatedChatProfiles" 
+          style="width: 100%"
+          :max-height="tableMaxHeight"
+          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+        >
+          <el-table-column prop="provider" label="供应商" />
+          <el-table-column label="模型">
+            <template #default="{ row }">
+              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+                {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" />
+          <el-table-column prop="updatedAt" label="更新时间" />
+          <el-table-column label="当前使用">
+            <template #default="{ row }">
+              <el-radio
+                v-model="currentProfileId"
+                :label="row.id"
+                :disabled="row.status !== 'enabled'"
+                @change="setCurrentProfile(row.id)"
+              >
+                {{ currentProfileId === row.id ? '使用中' : '选择' }}
+              </el-radio>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="editProfile(row)"
+                  class="action-button edit-button"
+                >
+                  编辑
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="toggleProfileStatus(row)"
+                  :disabled="currentProfileId === row.id"
+                  class="action-button toggle-button"
+                >
+                  {{ row.status === 'enabled' ? '禁用' : '启用' }}
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="deleteProfile(row.id)"
+                  :disabled="currentProfileId === row.id"
+                  class="action-button delete-button"
+                >
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="Embedding模型" name="embedding">
+        <el-empty
+          v-if="filteredEmbeddingProfiles.length === 0"
+          description="暂无Embedding AI配置"
+        >
+          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+        </el-empty>
+
+        <el-table 
+          v-else
+          :data="paginatedEmbeddingProfiles" 
+          style="width: 100%"
+          :max-height="tableMaxHeight"
+          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+        >
+          <!-- Similar columns as chat model table, but for embedding models -->
+          <el-table-column prop="provider" label="供应商" />
+          <el-table-column label="模型">
+            <template #default="{ row }">
+              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+                {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" />
+          <el-table-column prop="updatedAt" label="更新时间" />
+          <el-table-column label="当前使用">
+            <template #default="{ row }">
+              <el-radio
+                v-model="currentEmbeddingProfileId"
+                :label="row.id"
+                :disabled="row.status !== 'enabled'"
+                @change="setCurrentEmbeddingProfile(row.id)"
+              >
+                {{ currentEmbeddingProfileId === row.id ? '使用中' : '选择' }}
+              </el-radio>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="editProfile(row)"
+                  class="action-button edit-button"
+                >
+                  编辑
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="toggleProfileStatus(row)"
+                  :disabled="currentEmbeddingProfileId === row.id"
+                  class="action-button toggle-button"
+                >
+                  {{ row.status === 'enabled' ? '禁用' : '启用' }}
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="deleteProfile(row.id)"
+                  :disabled="currentEmbeddingProfileId === row.id"
+                  class="action-button delete-button"
+                >
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="Ranker模型" name="ranker">
+        <el-empty
+          v-if="filteredRankerProfiles.length === 0"
+          description="暂无Ranker AI配置"
+        >
+          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+        </el-empty>
+
+        <el-table 
+          v-else
+          :data="paginatedRankerProfiles" 
+          style="width: 100%"
+          :max-height="tableMaxHeight"
+          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+        >
+          <!-- Similar columns as chat model table, but for ranker models -->
+          <el-table-column prop="provider" label="供应商" />
+          <el-table-column label="模型">
+            <template #default="{ row }">
+              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+                {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" />
+          <el-table-column prop="updatedAt" label="更新时间" />
+          <el-table-column label="当前使用">
+            <template #default="{ row }">
+              <el-radio
+                v-model="currentRankerProfileId"
+                :label="row.id"
+                :disabled="row.status !== 'enabled'"
+                @change="setCurrentRankerProfile(row.id)"
+              >
+                {{ currentRankerProfileId === row.id ? '使用中' : '选择' }}
+              </el-radio>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="editProfile(row)"
+                  class="action-button edit-button"
+                >
+                  编辑
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="toggleProfileStatus(row)"
+                  :disabled="currentRankerProfileId === row.id"
+                  class="action-button toggle-button"
+                >
+                  {{ row.status === 'enabled' ? '禁用' : '启用' }}
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="deleteProfile(row.id)"
+                  :disabled="currentRankerProfileId === row.id"
+                  class="action-button delete-button"
+                >
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+    </el-tabs>
 
     <div class="pagination-container">
       <el-pagination
@@ -94,7 +254,7 @@
         v-model:page-size="pageSize"
         :page-sizes="[10, 20, 50, 100]"
         layout="total, sizes, prev, pager, next, jumper"
-        :total="filteredProfiles.length"
+        :total="totalProfiles"
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
         background
@@ -107,6 +267,13 @@
       width="60%"
     >
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
+        <el-form-item label="类型">
+          <el-select v-model="currentProfile.type">
+            <el-option label="聊天" value="chat" />
+            <el-option label="Embedding" value="embedding" />
+            <el-option label="Ranker" value="ranker" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="供应商">
           <el-select v-model="currentProfile.provider">
             <el-option label="OpenAI" value="openai" />
@@ -201,15 +368,35 @@ import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
 
 const settingsStore = useSettingsStore()
-const { currentProfileId, enabledProfiles } = storeToRefs(settingsStore)
+const { currentProfileId, currentEmbeddingProfileId, currentRankerProfileId, enabledProfiles } = storeToRefs(settingsStore)
 const searchQuery = ref('')
 const dialogVisible = ref(false)
 const isEditing = ref(false)
 const currentProfile = ref({})
 const profileForm = ref(null)
+const activeTab = ref('chat')
 
-const filteredProfiles = computed(() => {
+const filteredChatProfiles = computed(() => {
   return settingsStore.aiProfiles.filter(profile =>
+    profile.type === 'chat' &&
+    Object.values(profile).some(value =>
+      String(value).toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
+  )
+})
+
+const filteredEmbeddingProfiles = computed(() => {
+  return settingsStore.aiProfiles.filter(profile =>
+    profile.type === 'embedding' &&
+    Object.values(profile).some(value =>
+      String(value).toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
+  )
+})
+
+const filteredRankerProfiles = computed(() => {
+  return settingsStore.aiProfiles.filter(profile =>
+    profile.type === 'ranker' &&
     Object.values(profile).some(value =>
       String(value).toLowerCase().includes(searchQuery.value.toLowerCase())
     )
@@ -226,10 +413,33 @@ const currentPage = ref(1)
 const pageSize = ref(10)
 const tableMaxHeight = ref('calc(100vh - 200px)')
 
-const paginatedProfiles = computed(() => {
+const paginatedChatProfiles = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
   const end = start + pageSize.value
-  return filteredProfiles.value.slice(start, end)
+  return filteredChatProfiles.value.slice(start, end)
+})
+
+const paginatedEmbeddingProfiles = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredEmbeddingProfiles.value.slice(start, end)
+})
+
+const paginatedRankerProfiles = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredRankerProfiles.value.slice(start, end)
+})
+
+const totalProfiles = computed(() => {
+  switch (activeTab.value) {
+    case 'chat':
+      return filteredChatProfiles.value.length
+    case 'embedding':
+      return filteredEmbeddingProfiles.value.length
+    case 'ranker':
+      return filteredRankerProfiles.value.length
+  }
 })
 
 function showAddDialog() {
