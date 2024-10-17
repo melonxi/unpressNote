@@ -368,7 +368,24 @@ import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
 
 const settingsStore = useSettingsStore()
-const { currentProfileId, currentEmbeddingProfileId, currentRankerProfileId, enabledProfiles } = storeToRefs(settingsStore)
+const { 
+  currentProfileId, 
+  currentEmbeddingProfileId, 
+  currentRankerProfileId, 
+  enabledProfiles,
+  aiProfiles
+} = storeToRefs(settingsStore)
+
+// 直接从 settingsStore 中获取方法，不使用 storeToRefs
+const { 
+  setCurrentProfile, 
+  setCurrentEmbeddingProfile, 
+  setCurrentRankerProfile,
+  updateProfile,
+  deleteProfile,
+  addProfile
+} = settingsStore
+
 const searchQuery = ref('')
 const dialogVisible = ref(false)
 const isEditing = ref(false)
@@ -458,26 +475,26 @@ function saveProfile() {
   profileForm.value.validate((valid) => {
     if (valid) {
       if (isEditing.value) {
-        settingsStore.updateProfile(currentProfile.value.id, currentProfile.value)
+        updateProfile(currentProfile.value.id, currentProfile.value)
         ElMessage.success('AI配置已更新')
       } else {
-        const id = settingsStore.addProfile(currentProfile.value)
+        const id = addProfile(currentProfile.value)
         ElMessage.success('新的AI配置已添加')
       }
       dialogVisible.value = false
     } else {
-      ElMessage.error('填写所有必字段')
+      ElMessage.error('请填写所有必填字段')
       return false
     }
   })
 }
 
-function deleteProfile(id) {
+function deleteProfileWrapper(id) {
   if (id === currentProfileId.value) {
     ElMessage.warning('无法删除当前使用的配置文件')
     return
   }
-  settingsStore.deleteProfile(id)
+  deleteProfile(id)
   ElMessage.success('AI配置已删除')
 }
 
@@ -487,14 +504,14 @@ function toggleProfileStatus(profile) {
     return
   }
   const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
-  settingsStore.updateProfile(profile.id, { status: newStatus })
+  updateProfile(profile.id, { status: newStatus })
   ElMessage.success(`AI配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
 }
 
-function setCurrentProfile(id) {
-  const profile = settingsStore.aiProfiles.find(p => p.id === id)
+function setCurrentProfileWrapper(id) {
+  const profile = aiProfiles.value.find(p => p.id === id)
   if (profile && profile.status === 'enabled') {
-    settingsStore.setCurrentProfile(id)
+    setCurrentProfile(id)
     ElMessage.success('当前使用的AI配置已更新')
   } else {
     ElMessage.warning('无法选择禁用的配置文件')
@@ -542,6 +559,27 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('resize', updateTableHeight)
 })
+
+// 替换原来的 setCurrentProfile 函数
+function setCurrentEmbeddingProfileWrapper(id) {
+  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
+  if (profile && profile.status === 'enabled') {
+    setCurrentEmbeddingProfile(id)
+    ElMessage.success('当前使用的Embedding AI配置已更新')
+  } else {
+    ElMessage.warning('无法选择禁用的Embedding配置文件')
+  }
+}
+
+function setCurrentRankerProfileWrapper(id) {
+  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'ranker')
+  if (profile && profile.status === 'enabled') {
+    setCurrentRankerProfile(id)
+    ElMessage.success('当前使用的Ranker AI配置已更新')
+  } else {
+    ElMessage.warning('无法选择禁用的Ranker配置文件')
+  }
+}
 </script>
 
 <style scoped>

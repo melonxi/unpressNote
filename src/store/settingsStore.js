@@ -174,16 +174,16 @@ export const useSettingsStore = defineStore('settings', () => {
   return {
     aiProfiles,
     currentProfileId,
-    profileTemplate, // Add this line to expose the template
+    profileTemplate,
     loadProfiles,
     saveProfiles,
     addProfile,
     updateProfile,
     deleteProfile,
     setCurrentProfile,
-    currentProfile, // 替换 getCurrentProfile
-    getProfileByProviderAndModel, // 保持原名，但现在是计算属性
-    enabledProfiles, // Add this line
+    currentProfile,
+    getProfileByProviderAndModel,
+    enabledProfiles,
     currentOllamaProfile,
     currentEmbeddingProfileId,
     currentRankerProfileId,

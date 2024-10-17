@@ -5,6 +5,13 @@ import { ElMessage } from 'element-plus'
 import OpenAI from "openai"
 import { useSettingsStore } from './settingsStore'
 import { useNoteStore } from './noteStore'
+import { useRagStore } from './ragStore'
+import { ChatOpenAI } from "@langchain/openai"
+import { Ollama } from "@langchain/ollama"
+import { StringOutputParser } from "@langchain/core/output_parsers"
+import { ChatPromptTemplate } from "@langchain/core/prompts"
+import { RunnableSequence } from "@langchain/core/runnables"
+import { ChatOllama } from "@langchain/ollama"
 
 const db = new Dexie('DocChatDB')
 db.version(1).stores({
@@ -14,6 +21,7 @@ db.version(1).stores({
 export const useDocChatStore = defineStore('docChat', () => {
   const noteStore = useNoteStore()
   const settingsStore = useSettingsStore()
+  const ragStore = useRagStore()
 
   const docChats = ref([])
   const currentDocChatId = ref(null)
@@ -28,6 +36,10 @@ export const useDocChatStore = defineStore('docChat', () => {
   const selectedDocChats = ref([])
   const isSelectionMode = ref(false)
 
+  // 新增 RAG 聊天相关的状态和方法
+  const isRagChatInitialized = ref(false)
+  const ragChatMessages = ref([])
+
   async function initializeDocChats() {
     if (!isInitialized.value) {
       try {
@@ -36,6 +48,14 @@ export const useDocChatStore = defineStore('docChat', () => {
         isInitialized.value = true
         currentDocChat.value = null
         currentDocChatId.value = null
+
+        // Remove the automatic vector store initialization
+        // await ragStore.initializeVectorStore()
+
+        // Remove the automatic addition of all notes to the vector store
+        // for (const noteId of Object.keys(noteStore.noteTreeMap)) {
+        //   await ragStore.addDocumentToVectorStore(noteId)
+        // }
       } catch (error) {
         console.error('Failed to initialize doc chats:', error)
         ElMessage.error('Failed to load doc chat history')
@@ -119,66 +139,39 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
 
     const {
-      apiKey,
       baseURL,
       model,
-      max_tokens,
       temperature,
-      top_p,
-      frequency_penalty,
-      presence_penalty,
-      n,
-      stop,
-      response_format
     } = currentProfile.value
 
-    if (!apiKey) {
-      throw new Error('API key is missing. Please set it in AI settings.')
+    if (!baseURL) {
+      throw new Error('Ollama base URL is missing. Please set it in AI settings.')
     }
-
-    const openai = new OpenAI({
-      baseURL: baseURL || undefined,
-      apiKey: apiKey,
-      dangerouslyAllowBrowser: true
-    });
 
     try {
       console.log('Starting streaming request')
-      const stream = await openai.beta.chat.completions.stream({
-        messages,
-        model,
-        max_tokens,
-        temperature,
-        top_p,
-        frequency_penalty,
-        presence_penalty,
-        n,
-        stop,
-        response_format,
+      const chatModel = new ChatOllama({
+        baseUrl: baseURL,
+        model: model,
+        temperature: temperature,
       });
 
+      const stream = await chatModel.stream(messages, { signal });
+
       let fullContent = '';
-      let usageInfo = null;
 
       for await (const chunk of stream) {
         if (signal.aborted) {
-          stream.abort();
           break;
         }
-        const content = chunk.choices[0]?.delta?.content || '';
+        const content = chunk.content;
         fullContent += content;
         onChunk({ choices: [{ delta: { content } }] });
       }
 
-      if (!signal.aborted) {
-        const chatCompletion = await stream.finalChatCompletion();
-        usageInfo = chatCompletion.usage;
-      }
-
       console.log('Streaming request completed, full generated content:', fullContent)
-      console.log('Usage information:', usageInfo)
 
-      return { fullContent, usageInfo };
+      return { fullContent, usageInfo: null };
     } catch (error) {
       if (error.name === 'AbortError') {
         console.log('Streaming request was interrupted');
@@ -203,8 +196,18 @@ export const useDocChatStore = defineStore('docChat', () => {
       let assistantMessage = { role: 'assistant', content: '' }
       await addMessageToCurrentDocChat(assistantMessage)
 
+      // Perform RAG query
+      const ragResult = await ragStore.performRAG(message)
+
+      // Prepare messages for the AI, including RAG context
+      const messagesForAI = [
+        ...currentDocChat.value.messages.slice(0, -1), // Exclude the empty assistant message
+        { role: 'system', content: `Use the following context to help answer the user's question: ${ragResult}` },
+        userMessage
+      ]
+
       const { fullContent, usageInfo } = await sendChatRequest(
-        currentDocChat.value.messages,
+        messagesForAI,
         (chunk) => {
           console.log('Received chunk:', chunk)
           assistantMessage.content += chunk.choices[0]?.delta?.content || ''
@@ -330,6 +333,72 @@ export const useDocChatStore = defineStore('docChat', () => {
     selectedDocChats.value = []
   }
 
+  // 新增 RAG 聊天相关的方法
+  const initializeRagChat = async () => {
+    if (!isRagChatInitialized.value) {
+      await ragStore.initializeVectorStore()
+      isRagChatInitialized.value = true
+    }
+  }
+
+  const sendRagChatMessage = async (message) => {
+    if (!isRagChatInitialized.value) {
+      await initializeRagChat()
+    }
+
+    const userMessage = { role: 'user', content: message }
+    ragChatMessages.value.push(userMessage)
+
+    try {
+      let llm
+      const currentProfile = settingsStore.currentProfile
+
+      if (currentProfile.provider === 'openai') {
+        llm = new ChatOpenAI({
+          modelName: currentProfile.model,
+          temperature: currentProfile.temperature,
+          openAIApiKey: currentProfile.apiKey,
+        })
+      } else if (currentProfile.provider === 'ollama') {
+        llm = new Ollama({
+          baseUrl: currentProfile.ollama.baseUrl,
+          model: currentProfile.ollama.model,
+        })
+      } else {
+        throw new Error('Unsupported AI provider')
+      }
+
+      const ragPrompt = ChatPromptTemplate.fromTemplate(`
+        You are an assistant for question-answering tasks. Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. Use three sentences maximum and keep the answer concise.
+        Question: {question} 
+        Context: {context} 
+        Answer:
+      `)
+
+      const ragChain = RunnableSequence.from([
+        {
+          context: (input) => ragStore.performRAG(input.question),
+          question: (input) => input.question,
+        },
+        ragPrompt,
+        llm,
+        new StringOutputParser(),
+      ])
+
+      const response = await ragChain.invoke({
+        question: message,
+      })
+
+      const assistantMessage = { role: 'assistant', content: response }
+      ragChatMessages.value.push(assistantMessage)
+
+      return assistantMessage
+    } catch (error) {
+      console.error('Error in RAG chat:', error)
+      throw error
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -354,5 +423,10 @@ export const useDocChatStore = defineStore('docChat', () => {
     toggleSelectionMode,
     setSelectedDocChats,
     batchDeleteDocChats,
+    //updateRagForNote,
+    isRagChatInitialized,
+    ragChatMessages,
+    initializeRagChat,
+    sendRagChatMessage,
   }
 })

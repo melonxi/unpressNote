@@ -1,6 +1,27 @@
 <template>
   <div class="chat-content">
-    <div v-if="currentDocChat" class="messages" ref="messagesContainer">
+    <el-switch
+      v-model="isRagMode"
+      active-text="RAG模式"
+      inactive-text="普通模式"
+      @change="docChatStore.initializeRagChat"
+    />
+    <!-- Add new buttons for manual vector generation -->
+    <el-button @click="generateVectorForCurrentNote" :disabled="!noteStore.currentNoteId">
+      为当前文档生成向量
+    </el-button>
+    <el-button @click="generateVectorForAllNotes">
+      为所有文档生成向量
+    </el-button>
+    <div v-if="isRagMode" class="messages" ref="messagesContainer">
+      <div v-for="(message, index) in ragMessages" :key="index" :class="['message', message.role]">
+        <div class="message-content">
+          <Text v-if="message.role === 'assistant'" :text="message.content" />
+          <div v-else>{{ message.content }}</div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="currentDocChat" class="messages" ref="messagesContainer">
       <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
         <div class="message-content">
           <Text v-if="message.role === 'assistant'" :text="message.content" />
@@ -9,7 +30,7 @@
       </div>
     </div>
     <div v-else class="no-chat-selected">
-      <p>选择一个文档聊天记录或者新建一个文档聊天.</p>
+      <p>选择一个文档聊天记录或者新建一个文档聊天，或切换到RAG模式.</p>
     </div>
     <div class="input-area">
       <div class="input-container">
@@ -60,6 +81,7 @@ import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus } from '@element-plus/icons-vue'
 import Text from '@/components/Text.vue'
+import { useRagStore } from '@/store/ragStore'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -77,10 +99,17 @@ const currentMessages = computed(() => {
   return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
+const isRagMode = ref(false)
+const ragMessages = computed(() => docChatStore.ragChatMessages)
+
+const ragStore = useRagStore()
+
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
-  if (currentDocChat.value) {
+  if (isRagMode.value) {
+    await sendRagMessage()
+  } else if (currentDocChat.value) {
     await sendDocMessage()
   } else {
     await createNewDocChat()
@@ -147,11 +176,46 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
 })
 
+const sendRagMessage = async () => {
+  if (!userInput.value.trim() || isLoading.value) return
+
+  isLoading.value = true
+  try {
+    await docChatStore.sendRagChatMessage(userInput.value)
+    userInput.value = ''
+  } catch (error) {
+    console.error('发送RAG消息时出错:', error)
+    ElMessage.error('发送RAG消息失败')
+  } finally {
+    isLoading.value = false
+    await nextTick()
+    scrollToBottom()
+  }
+}
+
 watch(currentDocChat, () => {
   nextTick(() => {
     scrollToBottom()
   })
 })
+
+const generateVectorForCurrentNote = async () => {
+  const currentNoteId = noteStore.currentNoteId
+  if (currentNoteId) {
+    await ragStore.addDocumentToVectorStore(currentNoteId)
+    ElMessage.success('当前文档的向量已生成并添加到数据库')
+  } else {
+    ElMessage.warning('请先选择一个文档')
+  }
+}
+
+const generateVectorForAllNotes = async () => {
+  const noteIds = Object.keys(noteStore.noteTreeMap)
+  for (const noteId of noteIds) {
+    await ragStore.addDocumentToVectorStore(noteId)
+  }
+  ElMessage.success('所有文档的向量已生成并添加到数据库')
+}
 </script>
 
 <style scoped>
@@ -234,5 +298,11 @@ watch(currentDocChat, () => {
   .message {
     max-width: 85%;
   }
+}
+
+/* Add styles for the new buttons if needed */
+.el-button {
+  margin-right: 10px;
+  margin-bottom: 10px;
 }
 </style>
