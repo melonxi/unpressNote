@@ -14,6 +14,7 @@ export const useSettingsStore = defineStore('settings', () => {
   // 定义配置文件模板
   const profileTemplate = {
     id: '',
+    interfaceType: '', // 新增接口类型字段
     provider: '',
     model: '',
     baseURL: '',

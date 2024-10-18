@@ -6,13 +6,7 @@
       inactive-text="普通模式"
       @change="docChatStore.initializeRagChat"
     />
-    <!-- Add new buttons for manual vector generation -->
-    <el-button @click="generateVectorForCurrentNote" :disabled="!noteStore.currentNoteId">
-      为当前文档生成向量
-    </el-button>
-    <el-button @click="generateVectorForAllNotes">
-      为所有文档生成向量
-    </el-button>
+    <!-- Remove the vector generation buttons from here -->
     <div v-if="isRagMode" class="messages" ref="messagesContainer">
       <div v-for="(message, index) in ragMessages" :key="index" :class="['message', message.role]">
         <div class="message-content">
@@ -81,7 +75,6 @@ import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus } from '@element-plus/icons-vue'
 import Text from '@/components/Text.vue'
-import { useRagStore } from '@/store/ragStore'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -101,8 +94,6 @@ const currentMessages = computed(() => {
 
 const isRagMode = ref(false)
 const ragMessages = computed(() => docChatStore.ragChatMessages)
-
-const ragStore = useRagStore()
 
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
@@ -198,24 +189,6 @@ watch(currentDocChat, () => {
     scrollToBottom()
   })
 })
-
-const generateVectorForCurrentNote = async () => {
-  const currentNoteId = noteStore.currentNoteId
-  if (currentNoteId) {
-    await ragStore.addDocumentToVectorStore(currentNoteId)
-    ElMessage.success('当前文档的向量已生成并添加到数据库')
-  } else {
-    ElMessage.warning('请先选择一个文档')
-  }
-}
-
-const generateVectorForAllNotes = async () => {
-  const noteIds = Object.keys(noteStore.noteTreeMap)
-  for (const noteId of noteIds) {
-    await ragStore.addDocumentToVectorStore(noteId)
-  }
-  ElMessage.success('所有文档的向量已生成并添加到数据库')
-}
 </script>
 
 <style scoped>

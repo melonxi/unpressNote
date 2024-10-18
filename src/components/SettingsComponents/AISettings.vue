@@ -8,18 +8,18 @@
         clearable
         class="search-input"
       />
-      <el-button type="primary" @click="showAddDialog" class="add-button">
-        添加新的AI配置
-      </el-button>
     </div>
     
     <el-tabs v-model="activeTab">
       <el-tab-pane label="聊天模型" name="chat">
+        <el-button type="primary" @click="showAddDialog('chat')" class="add-button">
+          添加新的聊天AI配置
+        </el-button>
         <el-empty
           v-if="filteredChatProfiles.length === 0"
           description="暂无聊天AI配置"
         >
-          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+          <el-button type="primary" @click="showAddDialog('chat')">添加新的AI配置</el-button>
         </el-empty>
 
         <el-table 
@@ -29,10 +29,11 @@
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
-          <el-table-column prop="provider" label="供应商" />
+          <el-table-column prop="interfaceType" label="接口类型" />
+          <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
             <template #default="{ row }">
-              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+              {{ getModelName(row) }}
             </template>
           </el-table-column>
           <el-table-column prop="status" label="状态">
@@ -92,11 +93,14 @@
       </el-tab-pane>
 
       <el-tab-pane label="Embedding模型" name="embedding">
+        <el-button type="primary" @click="showAddDialog('embedding')" class="add-button">
+          添加新的Embedding AI配置
+        </el-button>
         <el-empty
           v-if="filteredEmbeddingProfiles.length === 0"
           description="暂无Embedding AI配置"
         >
-          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+          <el-button type="primary" @click="showAddDialog('embedding')">添加新的AI配置</el-button>
         </el-empty>
 
         <el-table 
@@ -107,10 +111,11 @@
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
           <!-- Similar columns as chat model table, but for embedding models -->
-          <el-table-column prop="provider" label="供应商" />
+          <el-table-column prop="interfaceType" label="接口类型" />
+          <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
             <template #default="{ row }">
-              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+              {{ getModelName(row) }}
             </template>
           </el-table-column>
           <el-table-column prop="status" label="状态">
@@ -170,11 +175,14 @@
       </el-tab-pane>
 
       <el-tab-pane label="Ranker模型" name="ranker">
+        <el-button type="primary" @click="showAddDialog('ranker')" class="add-button">
+          添加新的Ranker AI配置
+        </el-button>
         <el-empty
           v-if="filteredRankerProfiles.length === 0"
           description="暂无Ranker AI配置"
         >
-          <el-button type="primary" @click="showAddDialog">添加新的AI配置</el-button>
+          <el-button type="primary" @click="showAddDialog('ranker')">添加新的AI配置</el-button>
         </el-empty>
 
         <el-table 
@@ -185,10 +193,11 @@
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
           <!-- Similar columns as chat model table, but for ranker models -->
-          <el-table-column prop="provider" label="供应商" />
+          <el-table-column prop="interfaceType" label="接口类型" />
+          <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
             <template #default="{ row }">
-              {{ row.provider === 'ollama' ? row.ollama.model : row.model }}
+              {{ getModelName(row) }}
             </template>
           </el-table-column>
           <el-table-column prop="status" label="状态">
@@ -267,22 +276,18 @@
       width="60%"
     >
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
-        <el-form-item label="类型">
-          <el-select v-model="currentProfile.type">
-            <el-option label="聊天" value="chat" />
-            <el-option label="Embedding" value="embedding" />
-            <el-option label="Ranker" value="ranker" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="供应商">
-          <el-select v-model="currentProfile.provider">
-            <el-option label="OpenAI" value="openai" />
+        <el-form-item label="接口类型">
+          <el-select v-model="currentProfile.interfaceType">
+            <el-option label="OpenAI兼容" value="openai" />
             <el-option label="Ollama" value="ollama" />
           </el-select>
         </el-form-item>
+        <el-form-item label="提供商">
+          <el-input v-model="currentProfile.provider" />
+        </el-form-item>
         
         <!-- Ollama specific settings -->
-        <template v-if="currentProfile.provider === 'ollama'">
+        <template v-if="currentProfile.interfaceType === 'ollama'">
           <el-form-item label="Ollama模型">
             <el-input v-model="currentProfile.ollama.model" />
           </el-form-item>
@@ -291,8 +296,11 @@
           </el-form-item>
         </template>
         
-        <!-- OpenAI specific settings -->
+        <!-- OpenAI and other providers specific settings -->
         <template v-else>
+          <el-form-item label="模型" prop="model">
+            <el-input v-model="currentProfile.model" />
+          </el-form-item>
           <el-form-item label="基础URL">
             <el-input v-model="currentProfile.baseURL" />
           </el-form-item>
@@ -421,8 +429,10 @@ const filteredRankerProfiles = computed(() => {
 })
 
 const formRules = reactive({
-  provider: [{ required: true, message: '请选择供应商', trigger: 'change' }],
+  interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
+  provider: [{ required: true, message: '请输入提供商', trigger: 'blur' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
+  model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
   // Add more validation rules as needed
 })
 
@@ -459,9 +469,9 @@ const totalProfiles = computed(() => {
   }
 })
 
-function showAddDialog() {
+function showAddDialog(type) {
   isEditing.value = false
-  currentProfile.value = { ...settingsStore.profileTemplate }
+  currentProfile.value = { ...settingsStore.profileTemplate, type }
   dialogVisible.value = true
 }
 
@@ -580,6 +590,14 @@ function setCurrentRankerProfileWrapper(id) {
     ElMessage.warning('无法选择禁用的Ranker配置文件')
   }
 }
+
+function getModelName(profile) {
+  if (profile.interfaceType === 'ollama') {
+    return profile.ollama?.model || '未设置'
+  } else {
+    return profile.model || '未设置'
+  }
+}
 </script>
 
 <style scoped>
@@ -602,7 +620,7 @@ function setCurrentRankerProfileWrapper(id) {
 }
 
 .add-button {
-  white-space: nowrap;
+  margin-bottom: 20px;
 }
 
 .el-table {

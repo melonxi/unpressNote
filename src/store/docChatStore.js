@@ -12,6 +12,7 @@ import { StringOutputParser } from "@langchain/core/output_parsers"
 import { ChatPromptTemplate } from "@langchain/core/prompts"
 import { RunnableSequence } from "@langchain/core/runnables"
 import { ChatOllama } from "@langchain/ollama"
+import ollama from 'ollama'
 
 const db = new Dexie('DocChatDB')
 db.version(1).stores({
@@ -133,52 +134,123 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendChatRequest = async (messages, onChunk, signal) => {
+  const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
     if (!currentProfile.value) {
-      throw new Error('No AI profile selected. Please select a profile in settings.')
+      throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
+    }
+
+    if (currentProfile.value.provider === 'ollama') {
+      return sendOllamaChatRequest(messages, onChunk, signal, options)
     }
 
     const {
+      apiKey,
       baseURL,
       model,
+      max_tokens,
       temperature,
+      top_p,
+      frequency_penalty,
+      presence_penalty,
+      n,
+      stop,
+      response_format
     } = currentProfile.value
 
-    if (!baseURL) {
-      throw new Error('Ollama base URL is missing. Please set it in AI settings.')
+    if (!apiKey) {
+      throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
     }
 
+    const openai = new OpenAI({
+      baseURL: baseURL || undefined,
+      apiKey: apiKey,
+      dangerouslyAllowBrowser: true
+    });
+
     try {
-      console.log('Starting streaming request')
-      const chatModel = new ChatOllama({
-        baseUrl: baseURL,
-        model: model,
-        temperature: temperature,
+      console.log('开始流式请求')
+      const stream = await openai.beta.chat.completions.stream({
+        messages,
+        model,
+        max_tokens,
+        temperature,
+        top_p,
+        frequency_penalty,
+        presence_penalty,
+        n,
+        stop,
+        response_format,
+        ...options,
       });
 
-      const stream = await chatModel.stream(messages, { signal });
-
       let fullContent = '';
+      let usageInfo = null;
 
       for await (const chunk of stream) {
         if (signal.aborted) {
+          stream.abort();
           break;
         }
-        const content = chunk.content;
+        const content = chunk.choices[0]?.delta?.content || '';
         fullContent += content;
         onChunk({ choices: [{ delta: { content } }] });
       }
 
-      console.log('Streaming request completed, full generated content:', fullContent)
+      if (!signal.aborted) {
+        const chatCompletion = await stream.finalChatCompletion();
+        usageInfo = chatCompletion.usage;
+      }
 
-      return { fullContent, usageInfo: null };
+      console.log('流式请求完成，完整生成内容：', fullContent)
+      console.log('Usage information:', usageInfo)
+
+      return { fullContent, usageInfo };
     } catch (error) {
       if (error.name === 'AbortError') {
-        console.log('Streaming request was interrupted');
+        console.log('流式请求被中断');
         return { fullContent: '', usageInfo: null };
       }
-      console.error('Error sending chat request:', error);
+      console.error('发送聊天请求时出错:', error);
       throw error;
+    }
+  }
+
+  const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const ollamaProfile = settingsStore.currentOllamaProfile
+
+    if (!ollamaProfile || !ollamaProfile.model) {
+      throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
+    }
+
+    try {
+      console.log('开始Ollama流式请求')
+      const response = await ollama.chat({
+        model: ollamaProfile.model,
+        messages: messages,
+        stream: true,
+        ...options,
+      })
+
+      let fullContent = ''
+      for await (const part of response) {
+        if (signal.aborted) {
+          break
+        }
+        const content = part.message.content
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      console.log('Ollama流式请求完成，完整生成内容：', fullContent)
+
+      return { fullContent, usageInfo: null }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Ollama流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('发送Ollama聊天请求时出错:', error)
+      throw error
     }
   }
 
@@ -352,24 +424,28 @@ export const useDocChatStore = defineStore('docChat', () => {
     try {
       let llm
       const currentProfile = settingsStore.currentProfile
-
-      if (currentProfile.provider === 'openai') {
-        llm = new ChatOpenAI({
-          modelName: currentProfile.model,
-          temperature: currentProfile.temperature,
-          openAIApiKey: currentProfile.apiKey,
-        })
-      } else if (currentProfile.provider === 'ollama') {
+      console.log("当前的模型是：", currentProfile)
+      if (currentProfile.interfaceType === 'ollama') {
         llm = new Ollama({
           baseUrl: currentProfile.ollama.baseUrl,
           model: currentProfile.ollama.model,
         })
+      } else if (currentProfile.interfaceType === 'openai') {
+        console.log("使用openai兼容接口")
+        llm = new ChatOpenAI({
+          modelName: currentProfile.model,
+          temperature: currentProfile.temperature,
+          openAIApiKey: currentProfile.apiKey,
+          configuration: {
+            baseURL: currentProfile.baseURL,
+          },
+        })
       } else {
-        throw new Error('Unsupported AI provider')
+        throw new Error('Unsupported AI interface type or missing configuration')
       }
 
       const ragPrompt = ChatPromptTemplate.fromTemplate(`
-        You are an assistant for question-answering tasks. Use the following pieces of retrieved context to answer the question. If you don't know the answer, just say that you don't know. Use three sentences maximum and keep the answer concise.
+        你是一个RAG输出专用的助手，你的目标是融合问题和检索到内容。请根据以下检索到的上下文来回答问题。如果你不知道答案，直接说你不知道。
         Question: {question} 
         Context: {context} 
         Answer:

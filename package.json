@@ -10,7 +10,16 @@
     ],
     "directories": {
       "buildResources": "resources"
-    }
+    },
+    "extraResources": [
+      {
+        "from": "node_modules/hnswlib-node/build/Release/",
+        "to": "hnswlib-node",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ]
   },
   "scripts": {
     "dev": "vite",
@@ -73,10 +82,12 @@
     "@vscode/markdown-it-katex": "^1.1.0",
     "axios": "^1.7.7",
     "chromadb": "^1.9.2",
+    "closevector-node": "^0.1.6",
     "crypto-js": "^4.2.0",
     "dexie": "^4.0.8",
     "element-plus": "^2.8.4",
     "highlight.js": "^11.10.0",
+    "hnswlib-node": "^3.0.0",
     "idb": "^8.0.0",
     "katex": "^0.16.11",
     "langchain": "^0.3.2",
