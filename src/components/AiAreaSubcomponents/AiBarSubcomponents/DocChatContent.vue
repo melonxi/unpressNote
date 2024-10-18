@@ -1,47 +1,37 @@
 <template>
   <div class="chat-content">
-    <el-switch
-      v-model="isRagMode"
-      active-text="RAG模式"
-      inactive-text="普通模式"
-      @change="docChatStore.initializeRagChat"
-    />
-    <!-- Remove the vector generation buttons from here -->
-    <div v-if="isRagMode" class="messages" ref="messagesContainer">
-      <div v-for="(message, index) in ragMessages" :key="index" :class="['message', message.role]">
-        <div class="message-content">
-          <Text v-if="message.role === 'assistant'" :text="message.content" />
-          <div v-else>{{ message.content }}</div>
+    <div class="messages" ref="messagesContainer">
+      <template v-if="currentMessages.length">
+        <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
+          <div class="message-content">
+            <Text v-if="message.role === 'assistant'" :text="message.content" />
+            <div v-else>{{ message.content }}</div>
+          </div>
         </div>
+      </template>
+      <div v-else class="no-chat-selected">
+        <p>选择一个文档聊天记录或者新建一个文档聊天，或切换到RAG模式.</p>
       </div>
-    </div>
-    <div v-else-if="currentDocChat" class="messages" ref="messagesContainer">
-      <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
-        <div class="message-content">
-          <Text v-if="message.role === 'assistant'" :text="message.content" />
-          <div v-else>{{ message.content }}</div>
-        </div>
-      </div>
-    </div>
-    <div v-else class="no-chat-selected">
-      <p>选择一个文档聊天记录或者新建一个文档聊天，或切换到RAG模式.</p>
     </div>
     <div class="input-area">
       <div class="input-container">
         <el-input
           v-model="userInput"
           placeholder="输入您的问题"
-          @keyup.enter="handleSendOrCreate"
+          @keyup.enter="handleSend"
           :disabled="isGenerating"
         />
         <div class="button-group">
+          <el-tooltip content="使用RAG" placement="top">
+            <el-switch v-model="useRag" active-text="RAG" inactive-text="普通" />
+          </el-tooltip>
           <el-tooltip content="发送消息" placement="top">
             <el-button
               type="primary"
               :icon="ChatLineRound"
               :loading="isLoading"
               :disabled="!userInput.trim() || isGenerating"
-              @click="handleSendOrCreate"
+              @click="handleSend"
               circle
             ></el-button>
           </el-tooltip>
@@ -62,6 +52,16 @@
               circle
             ></el-button>
           </el-tooltip>
+          <!-- 新增总结按钮 -->
+          <el-tooltip content="总结聊天" placement="top">
+            <el-button
+              type="info"
+              :icon="Document"
+              @click="summarizeDocChat"
+              :disabled="!currentDocChat || isGenerating"
+              circle
+            ></el-button>
+          </el-tooltip>
         </div>
       </div>
     </div>
@@ -73,7 +73,7 @@ import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus } from '@element-plus/icons-vue'
+import { ChatLineRound, VideoPlay, Plus, Document } from '@element-plus/icons-vue'
 import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
@@ -92,18 +92,21 @@ const currentMessages = computed(() => {
   return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
-const isRagMode = ref(false)
-const ragMessages = computed(() => docChatStore.ragChatMessages)
+const useRag = ref(false)
 
-const handleSendOrCreate = async () => {
+const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
-  if (isRagMode.value) {
-    await sendRagMessage()
-  } else if (currentDocChat.value) {
-    await sendDocMessage()
-  } else {
-    await createNewDocChat()
+  try {
+    if (!currentDocChat.value) {
+      // 如果没有当前文档聊天，创建一个新的
+      await createNewDocChat()
+    }
+    // 无论是新创建的还是已存在的文档聊天，都发送消息
+    await sendMessage()
+  } catch (error) {
+    console.error('创建文档聊天或发送消息时出错:', error)
+    ElMessage.error('操作失败')
   }
 }
 
@@ -114,20 +117,22 @@ const createNewDocChat = async () => {
     ElMessage.success('新的文档聊天已创建')
     return newDocChat
   } else {
-    ElMessage.warning('请先选择一个文档')
+    throw new Error('请先选择一个文档')
   }
 }
 
-const sendDocMessage = async () => {
-  if (!userInput.value.trim() || isLoading.value) return
+const sendMessage = async () => {
+  if (!currentDocChat.value) {
+    throw new Error('没有选中的文档聊天')
+  }
 
   isLoading.value = true
   try {
-    await docChatStore.sendMessage(userInput.value)
+    await docChatStore.sendMessage(userInput.value, useRag.value)
     userInput.value = ''
   } catch (error) {
-    console.error('发送文档消息时出错:', error)
-    ElMessage.error('发送文档消息失败')
+    console.error('发送消息时出错:', error)
+    throw error
   } finally {
     isLoading.value = false
     await nextTick()
@@ -167,28 +172,18 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
 })
 
-const sendRagMessage = async () => {
-  if (!userInput.value.trim() || isLoading.value) return
+const summarizeDocChat = async () => {
+  if (!currentDocChat.value || isGenerating.value) return
 
-  isLoading.value = true
   try {
-    await docChatStore.sendRagChatMessage(userInput.value)
-    userInput.value = ''
+    ElMessage.info('正在总结文档聊天...')
+    await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id)
+    ElMessage.success('文档聊天已总结并更新标题')
   } catch (error) {
-    console.error('发送RAG消息时出错:', error)
-    ElMessage.error('发送RAG消息失败')
-  } finally {
-    isLoading.value = false
-    await nextTick()
-    scrollToBottom()
+    console.error('总结文档聊天时出错:', error)
+    ElMessage.error('总结文档聊天失败')
   }
 }
-
-watch(currentDocChat, () => {
-  nextTick(() => {
-    scrollToBottom()
-  })
-})
 </script>
 
 <style scoped>

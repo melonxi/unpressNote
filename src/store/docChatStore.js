@@ -256,7 +256,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendMessage = async (message) => {
+  const sendMessage = async (message, useRag = false) => {
     if (!currentDocChat.value) return
 
     console.log('Starting to send message:', message)
@@ -270,20 +270,23 @@ export const useDocChatStore = defineStore('docChat', () => {
       let assistantMessage = { role: 'assistant', content: '' }
       await addMessageToCurrentDocChat(assistantMessage)
 
-      // Perform RAG query
-      const ragResult = await ragStore.performRAG(message)
+      let context = ''
+      if (useRag) {
+        // Perform RAG query
+        context = await ragStore.performRAG(message)
+      }
 
-      // Prepare messages for the AI, including RAG context
+      // Prepare messages for the AI, including RAG context if used
       const messagesForAI = [
         ...currentDocChat.value.messages.slice(0, -1), // Exclude the empty assistant message
-        { role: 'system', content: `Use the following context to help answer the user's question: ${ragResult}` },
+        ...(useRag ? [{ role: 'system', content: `Use the following context to help answer the user's question: ${context}` }] : []),
         userMessage
       ]
 
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
         (chunk) => {
-          console.log('Received chunk:', chunk)
+          //console.log('Received chunk:', chunk)
           assistantMessage.content += chunk.choices[0]?.delta?.content || ''
           updateLastMessage(assistantMessage)
         },
@@ -328,13 +331,14 @@ export const useDocChatStore = defineStore('docChat', () => {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
 
+    // 检查是否有新消息需要总结
     if (docChat.messages.length <= docChat.lastSummarizedMessageCount) {
       console.log('No new messages to summarize')
       return
     }
 
     try {
-      console.log('Starting to summarize doc chat')
+      console.log('开始总结文档聊天')
       const summary = await generateDocChatSummary(docChat.messages)
       const newTitle = summary.slice(0, 50) + (summary.length > 50 ? '...' : '')
 
@@ -342,6 +346,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       docChat.lastSummarizedMessageCount = docChat.messages.length
       await saveDocChat(docChat)
 
+      // Update the docChat in the docChats array
       const index = docChats.value.findIndex(c => c.id === docChatId)
       if (index !== -1) {
         docChats.value[index] = docChat
@@ -354,26 +359,31 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function generateDocChatSummary(messages) {
-    const prompt = [
-      { role: 'system', content: 'Please summarize this conversation concisely for use as a chat title, in no more than 10 words.' },
-      ...messages
-    ]
+    // 创建一个新的消息数组，包含系统消息和原始消息
+    const summaryMessages = [
+      {
+        role: 'system',
+        content: '请简洁地总结以下对话，以便用作这段对话的标题，不要超过50个字符。'
+      },
+      ...messages // 展开原始消息数组
+    ];
 
     try {
-      console.log('Starting to generate doc chat summary')
-      const tempController = new AbortController()
+      console.log('开始生成文档聊天摘要');
+      console.log('消息数组:', summaryMessages);
+      const tempController = new AbortController();
 
       const { fullContent } = await sendChatRequest(
-        prompt,
-        () => {}, // We don't need to handle each chunk
+        summaryMessages,
+        () => {}, // 我们不需要处理每个 chunk
         tempController.signal
-      )
+      );
 
-      console.log('Doc chat summary generation completed:', fullContent.trim())
-      return fullContent.trim()
+      console.log('文档聊天摘要生成完成:', fullContent.trim());
+      return fullContent.trim();
     } catch (error) {
-      console.error('Error generating doc chat summary:', error)
-      throw error
+      console.error('Error generating doc chat summary:', error);
+      throw error;
     }
   }
 

@@ -135,10 +135,16 @@ const currentMessages = computed(() => {
 const handleSendOrCreate = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
-  if (currentChat.value) {
+  try {
+    if (!currentChat.value) {
+      // 如果没有当前聊天，创建一个新的
+      await createNewChat()
+    }
+    // 无论是新创建的还是已存在的聊天，都发送消息
     await sendMessage()
-  } else {
-    await createNewChat()
+  } catch (error) {
+    console.error('创建聊天或发送消息时出错:', error)
+    ElMessage.error('操作失败')
   }
 }
 
@@ -153,7 +159,10 @@ const sendMessage = async (content = userInput.value) => {
 
   isLoading.value = true
   try {
-    await aiStore.multiTurnConversation(content)  // 这里改用 multiTurnConversation
+    if (!currentChat.value) {
+      throw new Error('没有选中的聊天')
+    }
+    await aiStore.multiTurnConversation(content)
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)

@@ -319,7 +319,7 @@ export const useAIStore = defineStore('ai', () => {
       const { fullContent, usageInfo } = await sendChatRequest(
         currentChat.value.messages,
         (chunk) => {
-          console.log('Received chunk:', chunk)
+          //console.log('Received chunk:', chunk)
           assistantMessage.content += chunk.choices[0]?.delta?.content || ''
           updateLastMessage(assistantMessage)
         },
@@ -408,6 +408,14 @@ export const useAIStore = defineStore('ai', () => {
       {
         role: 'system',
         content: '请简洁地总结以下对话，以便用作这段对话的标题，不要超过50个字符。'
+      },
+      {
+          "role": "user",
+          "content": "为什么Notion可以被很多人使用"
+      },
+      {
+          "role": "assistant",
+          "content": "Notion作为一个多功能笔记和知识管理工具，能够被很多人所喜爱和广泛使用，主要得益于以下几个方面的原因：\n\n1. **灵活性与可定制性**：Notion允许用户根据自己的需求自定义页面布局、样式和插件。这种高度的个性化定制使得Notion可以适应各种不同的工作或学习场景。\n\n2. **协作功能强大**：Notion提供了强大的协作工具，包括实时同步编辑、评论、版本控制等特性，非常适合团队项目管理或者与他人共享文档时使用。\n\n3. **跨平台支持**：Notion可以在多种设备和操作系统上运行，包括iOS、Android、Windows、Mac以及网页端。这意味着用户可以随时随地访问自己的数据。\n\n4. **丰富的插件生态系统**：Notion拥有庞大的插件市场（即插件商店），通过安装合适的插件，用户可以获得更广泛的功能来满足特定需求，比如时间管理、日程安排、任务列表等。\n\n5. **易于学习和使用**：尽管功能强大，Notion的界面友好且易于上手。它提供了详细的文档教程和视频指南，帮助新用户快速掌握基本操作，并深入了解其全部潜力。\n\n6. **强大的搜索功能**：Notion内置了强大的搜索工具，在庞大的笔记结构中能够迅速找到所需的条目。\n\n7. **社区活跃**：Notion有一个积极的开发者社区以及广泛的用户群。这不仅有助于技术问题的解决，也促进了新功能和改进的提出与实现。\n\n综上所述，这些特性使得Notion成为一个适合个人使用、团队协作以及专业项目管理等多种需求的强大工具。"
       },
       ...messages // 展开原始消息数组
     ];
