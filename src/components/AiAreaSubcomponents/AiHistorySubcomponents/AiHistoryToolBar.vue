@@ -6,20 +6,24 @@
         <el-button 
           @click="aiStore.toggleSelectionMode" 
           @contextmenu.prevent="selectAllAiChats"
-          :icon="aiStore.isSelectionMode ? Close : Select" 
           circle
-        ></el-button>
+        >
+          <component :is="aiStore.isSelectionMode ? Close : Check" theme="outline" />
+        </el-button>
       </el-tooltip>
       <el-tooltip content="新建聊天" placement="bottom">
-        <el-button @click="createNewChat" :icon="Plus" circle></el-button>
+        <el-button @click="createNewChat" circle>
+          <Newlybuild theme="outline" />
+        </el-button>
       </el-tooltip>
       <el-tooltip content="批量删除" placement="bottom">
         <el-button 
           @click="batchDelete" 
-          :icon="Delete" 
           circle 
           :disabled="!hasSelectedChats"
-        ></el-button>
+        >
+          <DeleteFour theme="outline" />
+        </el-button>
       </el-tooltip>
     </div>
     <div class="button-group" v-else-if="modelValue === 'docChat'">
@@ -28,20 +32,24 @@
         <el-button 
           @click="docChatStore.toggleSelectionMode" 
           @contextmenu.prevent="selectAllDocChats"
-          :icon="docChatStore.isSelectionMode ? Close : Select" 
           circle
-        ></el-button>
+        >
+          <component :is="docChatStore.isSelectionMode ? Close : Check" theme="outline" />
+        </el-button>
       </el-tooltip>
       <el-tooltip content="新建文档聊天" placement="bottom">
-        <el-button @click="createNewDocChat" :icon="Plus" circle></el-button>
+        <el-button @click="createNewDocChat" circle>
+          <Newlybuild theme="outline" />
+        </el-button>
       </el-tooltip>
       <el-tooltip content="批量删除" placement="bottom">
         <el-button 
           @click="batchDeleteDocChats" 
-          :icon="Delete" 
           circle 
           :disabled="!hasSelectedDocChats"
-        ></el-button>
+        >
+          <DeleteFour theme="outline" />
+        </el-button>
       </el-tooltip>
     </div>
   </div>
@@ -52,7 +60,7 @@ import { computed } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { Plus, Delete, Select, Close } from '@element-plus/icons-vue'
+import { Check, Newlybuild, DeleteFour, Close } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const props = defineProps({

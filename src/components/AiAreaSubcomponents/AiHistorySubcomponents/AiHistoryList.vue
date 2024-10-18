@@ -29,7 +29,10 @@
         >
           <template #default="{ node, data }">
             <el-tooltip :content="data.title" placement="right" :show-after="500">
-              <span class="chat-title">{{ data.title }}</span>
+              <span class="chat-title">
+                <icon-communication theme="outline" class="chat-icon" />
+                {{ data.title }}
+              </span>
             </el-tooltip>
             <el-dropdown @command="(command) => handleCommand(command, data)">
               <span class="more-button">
@@ -63,7 +66,10 @@
         >
           <template #default="{ node, data }">
             <el-tooltip :content="data.title" placement="right" :show-after="500">
-              <span class="chat-title">{{ data.title }}</span>
+              <span class="chat-title">
+                <icon-communication theme="outline" class="chat-icon" />
+                {{ data.title }}
+              </span>
             </el-tooltip>
             <el-dropdown @command="(command) => handleDocCommand(command, data)">
               <span class="more-button">
@@ -91,6 +97,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import { Communication as IconCommunication } from '@icon-park/vue-next'
 
 const props = defineProps({
   modelValue: {
@@ -307,9 +314,14 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
   padding-left: 8px;
-  text-align: center;
+  text-align: left;
   display: flex;
   align-items: center;
+}
+
+.chat-icon {
+  margin-right: 8px;
+  font-size: 16px;
 }
 
 .more-button {
