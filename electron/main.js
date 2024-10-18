@@ -115,7 +115,7 @@ app.whenReady().then(() => {
   ipcMain.handle('performRAG', async (event, query, k) => {
     console.log(`Performing RAG search with query: "${query}", k: ${k}`);
     try {
-      const results = await vectorStore.similaritySearch(query, k);
+      const results = await vectorStore.similaritySearchWithScore(query, k);
       console.log(`RAG search completed, found ${results.length} results`);
       return results;
     } catch (error) {

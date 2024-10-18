@@ -4,6 +4,18 @@
       <template v-if="currentMessages.length">
         <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
           <div class="message-content">
+            <div class="message-header">
+              <span class="message-role">{{ message.role === 'user' ? '用户' : 'AI' }}</span>
+              <el-tag v-if="message.isRag" size="small" type="success">RAG</el-tag>
+            </div>
+            <!-- 新增：RAG 信息显示 -->
+            <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
+              <div v-for="(info, infoIndex) in message.ragInfo" :key="infoIndex" class="rag-item">
+                <span class="rag-score">Score: {{ info.score.toFixed(4) }}</span>
+                <span class="rag-preview">Preview: {{ info.preview }}</span>
+                <span class="rag-note">From: {{ info.noteTitle }}</span>
+              </div>
+            </div>
             <Text v-if="message.role === 'assistant'" :text="message.content" />
             <div v-else>{{ message.content }}</div>
           </div>
@@ -272,5 +284,57 @@ const summarizeDocChat = async () => {
 .el-button {
   margin-right: 10px;
   margin-bottom: 10px;
+}
+
+.message-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.message-role {
+  font-weight: bold;
+}
+
+.el-tag {
+  margin-left: 5px;
+}
+
+/* 新增 RAG 信息样式 */
+.rag-info {
+  background-color: var(--background-light);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+  font-size: 0.9em;
+}
+
+.rag-item {
+  margin-bottom: 5px;
+  padding: 5px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.rag-item:last-child {
+  border-bottom: none;
+}
+
+.rag-score, .rag-preview, .rag-note {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.rag-score {
+  font-weight: bold;
+  color: var(--primary-color);
+}
+
+.rag-preview {
+  font-style: italic;
+}
+
+.rag-note {
+  color: var(--text-secondary);
 }
 </style>

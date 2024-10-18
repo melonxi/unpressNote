@@ -107,7 +107,8 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function addMessageToCurrentDocChat(message) {
     if (currentDocChat.value) {
       const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
-      updatedDocChat.messages.push(message)
+      // Add isRag property to the message
+      updatedDocChat.messages.push(message) // Remove the spread and useRag reference
       updatedDocChat.timestamp = new Date().toISOString()
       await saveDocChat(updatedDocChat)
       currentDocChat.value = updatedDocChat
@@ -210,7 +211,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         console.log('流式请求被中断');
         return { fullContent: '', usageInfo: null };
       }
-      console.error('发送聊天请求时出错:', error);
+      console.error('发送聊天请求时错:', error);
       throw error;
     }
   }
@@ -260,38 +261,51 @@ export const useDocChatStore = defineStore('docChat', () => {
     if (!currentDocChat.value) return
 
     console.log('Starting to send message:', message)
-    const userMessage = { role: 'user', content: message }
+    const userMessage = { role: 'user', content: message, isRag: useRag }
     await addMessageToCurrentDocChat(userMessage)
 
     try {
       isGenerating.value = true
       console.log('Creating new AbortController')
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: '' }
+      let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
       await addMessageToCurrentDocChat(assistantMessage)
 
       let context = ''
+      let ragInfo = null
       if (useRag) {
-        // Perform RAG query
-        context = await ragStore.performRAG(message)
+        // 执行 RAG 查询并获取详细信息
+        const ragResults = await ragStore.performRAG(message)
+        ragInfo = ragResults.map(([doc, score]) => ({
+          score,
+          preview: doc.pageContent.substring(0, 10),
+          noteId: doc.metadata.noteId,
+          noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
+        }))
+        context = ragResults.map(([doc]) => doc.pageContent).join('\n')
+        console.log('被生成模型使用的content:', context)
       }
 
-      // Prepare messages for the AI, including RAG context if used
+      // 准备发送给 AI 的消息，包括 RAG 上下文（如果使用）
       const messagesForAI = [
-        ...currentDocChat.value.messages.slice(0, -1), // Exclude the empty assistant message
-        ...(useRag ? [{ role: 'system', content: `Use the following context to help answer the user's question: ${context}` }] : []),
+        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消息
+        ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
         userMessage
       ]
 
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
         (chunk) => {
-          //console.log('Received chunk:', chunk)
           assistantMessage.content += chunk.choices[0]?.delta?.content || ''
           updateLastMessage(assistantMessage)
         },
         abortController.value.signal
-      );
+      )
+
+      // 如果使用了 RAG，将 RAG 信息添加到 assistant 消息中
+      if (useRag && ragInfo) {
+        assistantMessage.ragInfo = ragInfo
+      }
 
       console.log('Message sending completed')
       return assistantMessage

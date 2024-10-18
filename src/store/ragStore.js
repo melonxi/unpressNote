@@ -108,19 +108,34 @@ export const useRagStore = defineStore('rag', () => {
     const results = await window.electronAPI.performRAG(query, k);
     console.timeEnd('similaritySearch');
     
+    console.log('Raw results:', results);
+
+    if (!Array.isArray(results)) {
+      console.error('Expected results to be an array, but got:', typeof results);
+      return 'Error: Unexpected result format from RAG query';
+    }
+
     console.log(`Retrieved ${results.length} results:`);
-    results.forEach((doc, index) => {
+    const processedResults = results.map((result, index) => {
+      if (!Array.isArray(result) || result.length !== 2) {
+        console.error(`Unexpected format for result ${index}:`, result);
+        return `[Error: Invalid result format] Unable to process this result`;
+      }
+      const [document, score] = result;
       console.log(`Result ${index + 1}:`);
-      console.log(`  Content: ${doc.pageContent.substring(0, 50)}...`);
-      console.log(`  Metadata:`, doc.metadata);
+      console.log(`  Content: ${document.pageContent.substring(0, 100)}...`);
+      console.log(`  Metadata:`, document.metadata);
+      console.log(`  Score: ${score}`);
+      return `[Score: ${score.toFixed(4)}] ${document.pageContent}`;
     });
 
     console.log('Current ranker profile:', currentRankerProfile.value);
 
-    const combinedResults = results.map(doc => doc.pageContent).join('\n');
-    console.log('Combined results length:', combinedResults.length);
-
-    return combinedResults;
+    const combinedResults = processedResults.join('\n\n');
+    
+    console.log('Combined results:', combinedResults);
+    return results;
+    //return combinedResults;
   }
 
   async function removeDocumentFromVectorStore(noteId) {
