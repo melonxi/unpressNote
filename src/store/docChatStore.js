@@ -139,7 +139,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
 
-    if (currentProfile.value.provider === 'ollama') {
+    if (currentProfile.value.interfaceType === 'ollama') {
       return sendOllamaChatRequest(messages, onChunk, signal, options)
     }
 
@@ -216,7 +216,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = settingsStore.currentOllamaProfile
+    const ollamaProfile = currentProfile.value.ollama
 
     if (!ollamaProfile || !ollamaProfile.model) {
       throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
@@ -229,6 +229,8 @@ export const useDocChatStore = defineStore('docChat', () => {
         messages: messages,
         stream: true,
         ...options,
+      }, {
+        baseUrl: ollamaProfile.baseUrl || 'http://localhost:11434',
       })
 
       let fullContent = ''
@@ -426,9 +428,10 @@ export const useDocChatStore = defineStore('docChat', () => {
       const currentProfile = settingsStore.currentProfile
       console.log("当前的模型是：", currentProfile)
       if (currentProfile.interfaceType === 'ollama') {
-        llm = new Ollama({
+        llm = new ChatOllama({
           baseUrl: currentProfile.ollama.baseUrl,
           model: currentProfile.ollama.model,
+          // 可以添加其他ChatOllama支持的参数
         })
       } else if (currentProfile.interfaceType === 'openai') {
         console.log("使用openai兼容接口")

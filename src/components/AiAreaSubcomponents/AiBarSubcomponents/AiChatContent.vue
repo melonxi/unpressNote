@@ -64,6 +64,16 @@
               circle
             ></el-button>
           </el-tooltip>
+          <!-- 新增总结按钮 -->
+          <el-tooltip content="总结聊天" placement="top">
+            <el-button
+              type="info"
+              :icon="Document"
+              @click="summarizeChat"
+              :disabled="!currentChat || isGenerating"
+              circle
+            ></el-button>
+          </el-tooltip>
         </div>
       </div>
     </div>
@@ -74,7 +84,7 @@
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
+import { ChatLineRound, VideoPlay, Plus, Edit, Document } from '@element-plus/icons-vue'
 import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
@@ -143,7 +153,7 @@ const sendMessage = async (content = userInput.value) => {
 
   isLoading.value = true
   try {
-    await aiStore.sendMessage(content)
+    await aiStore.multiTurnConversation(content)  // 这里改用 multiTurnConversation
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)
@@ -192,6 +202,19 @@ watch(currentChat, () => {
     scrollToBottom()
   })
 })
+
+const summarizeChat = async () => {
+  if (!currentChat.value || isGenerating.value) return
+
+  try {
+    ElMessage.info('正在总结聊天...')
+    await aiStore.summarizeAndUpdateChat(currentChat.value.id)
+    ElMessage.success('聊天已总结并更新标题')
+  } catch (error) {
+    console.error('总结聊天时出错:', error)
+    ElMessage.error('总结聊天失败')
+  }
+}
 </script>
 
 <style scoped>

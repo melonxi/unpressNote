@@ -15,20 +15,17 @@ export const useAIStore = defineStore('ai', () => {
   const chats = ref([])
   const currentChatId = ref(null)
   const currentChat = ref(null)
-
   const isInitialized = ref(false)
   const isGenerating = ref(false)
   const isInterrupted = ref(false)  // 添加这行
   const abortController = ref(null)
-
   const selectedChats = ref([])
   const totalTokens = ref(0)
-
   const isSelectionMode = ref(false)
-
   const currentChatTokens = ref(0)
-
   const activeTab = ref('aiChat')  // 默认激活的标签页
+  const settingsStore = useSettingsStore()
+  const currentProfile = computed(() => settingsStore.currentProfile)
 
   async function initializeChats() {
     if (!isInitialized.value) {
@@ -118,18 +115,67 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const settingsStore = useSettingsStore()
-  const currentProfile = computed(() => settingsStore.currentProfile)
-
   const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
     if (!currentProfile.value) {
-      throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
+      throw new Error('未选择 AI 配置文件。请在设置中选择一个Chat配置文件')
     }
 
-    if (currentProfile.value.provider === 'ollama') {
+    if (currentProfile.value.interfaceType === 'ollama') {
       return sendOllamaChatRequest(messages, onChunk, signal, options)
     }
+    else if (currentProfile.value.interfaceType === 'openai') {
+      return sendOpenaiChatRequest(messages, onChunk, signal, options)
+    }
+    else {
+      throw new Error('没有读取到Chat配置文件中合适的接口类型')
+    }
 
+    return sendOpenaiChatRequest(messages, onChunk, signal, options)
+  }
+
+  const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const ollamaProfile = currentProfile.value.ollama
+
+    if (!ollamaProfile || !ollamaProfile.model) {
+      throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
+    }
+
+    try {
+      console.log('开始Ollama流式请求')
+      console.log('mess：', ollamaProfile)
+      const response = await ollama.chat({
+        model: ollamaProfile.model,
+        messages: messages,
+        stream: true,
+        baseUrl: ollamaProfile.baseUrl, // 使用 ollama 配置中的 baseUrl
+        ...options,
+      })
+
+      let fullContent = ''
+      for await (const part of response) {
+        if (signal.aborted) {
+          break
+        }
+        const content = part.message.content
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      console.log('Ollama流式请求完成，完整生成内容：', fullContent)
+
+      // Ollama目前不提供usage信息，所以我们返回null
+      return { fullContent, usageInfo: null }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Ollama流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('发送Ollama聊天请求时出错:', error)
+      throw error
+    }
+  }
+
+  const sendOpenaiChatRequest = async (messages, onChunk, signal, options = {}) => {
     const {
       apiKey,
       baseURL,
@@ -145,7 +191,7 @@ export const useAIStore = defineStore('ai', () => {
     } = currentProfile.value
 
     if (!apiKey) {
-      throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
+      throw new Error('API 密钥缺失。请在 AI Chat设置的当前使用的配置文件中设置它。')
     }
 
     const openai = new OpenAI({
@@ -167,7 +213,7 @@ export const useAIStore = defineStore('ai', () => {
         n,
         stop,
         response_format,
-        ...options, // 添加这行以支持额外选项，如 response_format
+        ...options,
       });
 
       let fullContent = '';
@@ -202,50 +248,64 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = settingsStore.currentOllamaProfile
+  const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
+    if (!currentProfile.value) {
+      throw new Error('未选择 AI 配置文件。请在���中选择一个配置文件。')
+    }
 
-    if (!ollamaProfile || !ollamaProfile.model) {
-      throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
+    const userMessage = { role: 'user', content: message }
+    const messages = [userMessage]
+
+    if (continueFromContent) {
+      messages.push({ role: 'assistant', content: continueFromContent })
     }
 
     try {
-      console.log('开始Ollama流式请求')
-      const response = await ollama.chat({
-        model: ollamaProfile.model,
-        messages: messages,
-        stream: true,
-        ...options,
-      })
+      console.log('开始单轮对话')
+      isGenerating.value = true
+      isInterrupted.value = false
+      abortController.value = new AbortController()
+      let assistantMessage = { role: 'assistant', content: continueFromContent }
 
-      let fullContent = ''
-      for await (const part of response) {
-        if (signal.aborted) {
-          break
-        }
-        const content = part.message.content
-        fullContent += content
-        onChunk({ choices: [{ delta: { content } }] })
+      const { fullContent, usageInfo } = await sendChatRequest(
+        messages,
+        (chunk) => {
+          const content = chunk.choices[0]?.delta?.content || ''
+          assistantMessage.content += content
+          if (onChunk) {
+            onChunk(content)
+          }
+        },
+        abortController.value.signal,
+        options
+      )
+
+      console.log('单轮对话完成')
+      console.log('Usage information:', usageInfo)
+
+      return {
+        response: assistantMessage.content,
+        usage: usageInfo,
+        isComplete: !isInterrupted.value
       }
-
-      console.log('Ollama流式请求完成，完整生成内容：', fullContent)
-
-      // Ollama目前不提供usage信息，所以我们返回null
-      return { fullContent, usageInfo: null }
     } catch (error) {
-      if (error.name === 'AbortError') {
-        console.log('Ollama流式请求被中断')
-        return { fullContent: '', usageInfo: null }
+      console.error('Error in singleTurnConversation:', error)
+      return { 
+        response: assistantMessage.content, 
+        usage: null, 
+        isComplete: false,
+        error: error.message
       }
-      console.error('发送Ollama聊天请求时出错:', error)
-      throw error
+    } finally {
+      isGenerating.value = false
+      abortController.value = null
     }
   }
 
-  const sendMessage = async (message) => {
+  const multiTurnConversation = async (message) => {
     if (!currentChat.value) return
 
-    console.log('开始发送消息:', message)
+    console.log('开始多轮对话:', message)
     const userMessage = { role: 'user', content: message }
     await addMessageToCurrentChat(userMessage)
 
@@ -277,10 +337,10 @@ export const useAIStore = defineStore('ai', () => {
         console.log('No usage information available')
       }
 
-      console.log('消息发送完成')
+      console.log('多轮对话完成')
       return assistantMessage
     } catch (error) {
-      console.error('Error in sendMessage:', error)
+      console.error('Error in multiTurnConversation:', error)
       if (error.name === 'AbortError') {
         console.log('处理中断错误')
         const interruptedMessage = ' [生成已中断]'
@@ -343,26 +403,31 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   async function generateChatSummary(messages) {
-    const prompt = [
-      { role: 'system', content: '请简洁地总结这段对话，以便用作聊天标题,绝对不要超过10个字。' },
-      ...messages
-    ]
+    // 创建一个新的消息数组，包含系统消息和原始消息
+    const summaryMessages = [
+      {
+        role: 'system',
+        content: '请简洁地总结以下对话，以便用作这段对话的标题，不要超过50个字符。'
+      },
+      ...messages // 展开原始消息数组
+    ];
 
     try {
-      console.log('开始生成聊天摘要')
-      const tempController = new AbortController() // 创建一个临时的 AbortController
+      console.log('开始生成聊天摘要');
+      console.log('消息数组:', summaryMessages);
+      const tempController = new AbortController();
 
       const { fullContent } = await sendChatRequest(
-        prompt,
+        summaryMessages,
         () => {}, // 我们不需要处理每个 chunk
         tempController.signal
-      )
+      );
 
-      console.log('聊天摘要生成完成:', fullContent.trim())
-      return fullContent.trim()
+      console.log('聊天摘要生成完成:', fullContent.trim());
+      return fullContent.trim();
     } catch (error) {
-      console.error('Error generating chat summary:', error)
-      throw error
+      console.error('Error generating chat summary:', error);
+      throw error;
     }
   }
 
@@ -461,67 +526,6 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
-    if (!currentProfile.value) {
-      throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
-    }
-
-    const userMessage = { role: 'user', content: message }
-    const messages = [userMessage]
-
-    if (continueFromContent) {
-      messages.push({ role: 'assistant', content: continueFromContent })
-    }
-
-    try {
-      console.log('开始单轮对话')
-      isGenerating.value = true
-      isInterrupted.value = false
-      abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: continueFromContent }
-
-      let chatRequest
-      if (currentProfile.value.provider === 'ollama') {
-        chatRequest = sendOllamaChatRequest
-      } else {
-        chatRequest = sendChatRequest
-      }
-
-      const { fullContent, usageInfo } = await chatRequest(
-        messages,
-        (chunk) => {
-          const content = chunk.choices[0]?.delta?.content || ''
-          assistantMessage.content += content
-          if (onChunk) {
-            onChunk(content)
-          }
-        },
-        abortController.value.signal,
-        options
-      )
-
-      console.log('单轮对话完成')
-      console.log('Usage information:', usageInfo)
-
-      return {
-        response: assistantMessage.content,
-        usage: usageInfo,
-        isComplete: !isInterrupted.value
-      }
-    } catch (error) {
-      console.error('Error in singleTurnConversation:', error)
-      return { 
-        response: assistantMessage.content, 
-        usage: null, 
-        isComplete: false,
-        error: error.message
-      }
-    } finally {
-      isGenerating.value = false
-      abortController.value = null
-    }
-  }
-
   function setActiveTab(tab) {
     activeTab.value = tab
   }
@@ -539,7 +543,7 @@ export const useAIStore = defineStore('ai', () => {
     deleteChat,
     sendChatRequest,
     initializeAIChatHistory,
-    sendMessage,
+    multiTurnConversation,
     updateLastMessage,
     summarizeAndUpdateChat,
     summarizeAllChats,
