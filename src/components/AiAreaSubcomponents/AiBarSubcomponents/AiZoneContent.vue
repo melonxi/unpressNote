@@ -3,7 +3,7 @@
     <div v-if="currentChat || currentDocChat" class="messages" ref="messagesContainer">
       <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role, { 'editing': editingIndex === index }]">
         <div class="message-content">
-          <Text v-if="message.role === 'assistant'" :text="message.content" />
+          <Text v-if="message.role === 'assistant'" :text="message.content" class="assistant-text" />
           <div v-else-if="editingIndex === index">
             <el-input
               v-model="editingContent"
@@ -273,11 +273,12 @@ watch([currentChat, currentDocChat], () => {
 }
 
 .message.assistant {
-  align-self: stretch; /* 改为stretch以占据整个宽度 */
+  align-self: stretch;
   background-color: var(--secondary-dark);
   color: var(--text-primary);
   border-bottom-left-radius: 4px;
   box-shadow: 0 1px 2px var(--shadow-light);
+  padding: 15px; /* 增加内边距 */
 }
 
 .no-chat-selected {
@@ -349,5 +350,35 @@ watch([currentChat, currentDocChat], () => {
 
 .message.editing {
   background-color: var(--el-color-primary-light-9);
+}
+
+.assistant-text {
+  /* 为Text组件添加样式 */
+  background-color: var(--secondary-dark);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+
+.assistant-text :deep(.rag-item) {
+  /* 为RAG条目添加样式 */
+  background-color: var(--el-color-primary-light-9);
+  border-radius: 6px;
+  padding: 8px;
+  margin-bottom: 8px;
+  border-left: 3px solid var(--el-color-primary);
+}
+
+.assistant-text :deep(.rag-item-title) {
+  /* 为RAG条目标题添加样式 */
+  font-weight: bold;
+  margin-bottom: 4px;
+  color: var(--el-color-primary);
+}
+
+.assistant-text :deep(.rag-item-content) {
+  /* 为RAG条目内容添加样式 */
+  font-size: 0.95em;
+  color: var(--text-secondary);
 }
 </style>
