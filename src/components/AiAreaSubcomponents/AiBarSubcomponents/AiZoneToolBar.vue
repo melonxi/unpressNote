@@ -124,6 +124,7 @@ const generateVectorForCurrentNote = async () => {
 }
 
 const generateVectorForAllNotes = async () => {
+  console.log('开始串行生成所有文档的向量');
   const noteIds = Object.keys(noteStore.noteTreeMap);
   for (const noteId of noteIds) {
     await ragStore.addDocumentToVectorStore(noteId);
