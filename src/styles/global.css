@@ -1,0 +1,238 @@
+:root {
+  --font-size-xxxsmall: 10px;
+  --font-size-xxsmall: 12px;
+  --font-size-xsmall: 14px;
+  --font-size-small: 16px;
+  --font-size-medium: 18px;
+  --font-size-large: 20px;
+  --font-size-xlarge: 24px;
+  --font-size-xxlarge: 28px;
+  --font-size-xxxlarge: 32px;
+
+  --font-size-base: var(--font-size-small);
+  --black: #000000;
+  --white: #FFFFFF;
+  --gray-1: #F8F9FA;
+  --gray-2: #E9ECEF;
+  --gray-3: #DEE2E6;
+  --gray-4: #CED4DA;
+  --gray-4-footer: #5a5e62;
+  --gray-5: #373232;
+
+  --primary-color: #6667AB;
+  --primary-light: #9091CE;
+  --primary-dark: #444472;
+  
+  --secondary-color: #9BC4E2;
+  --secondary-light: #CADEF0;
+  --secondary-dark: #649AC4;
+
+  --background-color: #F0F2FF;
+  --background-color-light: #CACDFF;
+  --background-color-middle: #DCDCDC;
+  --background-color-dark: #32323C;
+  --background-color-page: #CADEF0;
+  --background-color-page-dark: #2D2D37;
+  --background-color-page-light: #FFFFFF;
+
+  --surface-color: #FFFFFF;
+  --surface-light: #F5F7FF;
+  --surface-dark: #E1E3F0;
+
+  --text-primary: #32323C;
+  --text-secondary: #78787E;
+  --text-inverted: #FFFFFF;
+
+  --border-color: #C8C8DC;
+  --border-color-dark: #78787E;
+
+  --hover-primary: #7B7CBE;
+  --hover-secondary: #A8CDEC;
+  --hover-background: #F0F0FF;
+
+  --error-color: #E81123;
+  --error-light: #FF8080;
+  --error-dark: #BF0000;
+
+  --success-color: #4CAF50;
+  --success-light: #81C784;
+  --success-dark: #388E3C;
+
+  --warning-color: #FFB74D;
+  --warning-light: #FFF3B0;
+  --warning-dark: #FF8E4E;
+
+  --info-color: #00BCD4;
+  --info-light: #80DEEA;
+  --info-dark: #0097A7;
+
+  --button-primary-bg: #6667AB;
+  --button-primary-text: #FFFFFF;
+  --button-secondary-bg: #9BC4E2;
+  --button-secondary-text: #FFFFFF;
+
+  --shadow-color: rgba(0, 0, 0, 0.1);
+  --shadow-dark: rgba(0, 0, 0, 0.2);
+  --shadow-light: rgba(0, 0, 0, 0.05);
+}
+
+#app {
+  height: 100vh;
+  overflow: hidden;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: var(--font-family);
+  color: var(--text-primary);
+  background-color: transparent;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(144, 147, 153, 0.3);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(144, 147, 153, 0.5);
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.el-button {
+  background-color: transparent;
+  border: none;
+  color: var(--gray-5);
+  transition: all 0.3s;
+  padding: 0;
+  border-radius: 4px;
+}
+
+.el-button:hover {
+  background-color: var(--gray-3) !important;
+  color: var(--gray-5) !important;
+}
+
+.el-button:active,
+.el-button.is-active {
+  background-color: var(--gray-3) !important;
+  color: var(--gray-5) !important;
+}
+
+.el-button.is-disabled {
+  background-color: transparent !important;
+  color: var(--text-disabled) !important;
+}
+
+.el-button.is-circle {
+  border-radius: 4px;
+  padding: 0;
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.toolbar-buttons.button-group {
+  display: flex;
+  gap: 8px;
+}
+
+.status-bar {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 16px;
+  overflow: hidden;
+}
+
+.status-item {
+  color: var(--text-secondary);
+  font-size: var(--font-size-xxsmall);
+  margin-left: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.status-bar > :first-child {
+  margin-left: auto;
+  flex-grow: 1;
+}
+
+.el-tree {
+  background-color: transparent !important;
+}
+
+.el-tree .el-tree-node__content {
+  height: 32px;
+  border-radius: 4px;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  padding-right: 8px;
+  padding-left: 8px;
+  background-color: transparent;
+  color: var(--text-secondary);
+}
+
+.el-tree .el-tree-node__content:hover {
+  background-color: var(--gray-3) !important;
+  color: var(--gray-5) !important;
+}
+
+.el-tree .el-tree-node.is-current > .el-tree-node__content {
+  background-color: var(--gray-3) !important;
+  color: var(--gray-5) !important;
+}
+
+.el-tree .el-tree-node__content:active {
+  background-color: var(--gray-3) !important;
+  color: var(--gray-5) !important;
+}
+
+.el-popper.el-tooltip__popper {
+  --el-tooltip-padding: 8px 12px !important;
+  --el-tooltip-border-radius: 4px !important;
+  --el-tooltip-font-size: var(--font-size-xxsmall) !important;
+  --el-tooltip-color: var(--text-inverted) !important;
+  --el-tooltip-bg-color: rgba(0, 0, 0, 0.75) !important;
+  --el-tooltip-border-color: transparent !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
+}
+
+:deep(.el-popper.el-tooltip__popper .el-popper__arrow) {
+  display: none;
+}
+
+.el-popper.el-tooltip__popper.is-light {
+  --el-tooltip-bg-color: var(--surface-color) !important;
+  --el-tooltip-color: var(--text-primary) !important;
+  border: 1px solid var(--border-color) !important;
+}
+
+.el-popper-fade-enter-active,
+.el-popper-fade-leave-active {
+  transition: opacity 0.2s ease-in-out !important;
+}
+
+.el-popper-fade-enter-from,
+.el-popper-fade-leave-to {
+  opacity: 0 !important;
+}
+

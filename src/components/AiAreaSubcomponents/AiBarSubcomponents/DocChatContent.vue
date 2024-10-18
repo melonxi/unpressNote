@@ -32,49 +32,51 @@
           placeholder="输入您的问题"
           @keyup.enter="handleSend"
           :disabled="isGenerating"
-        />
-        <div class="button-group">
-          <el-tooltip content="使用RAG" placement="top">
-            <el-switch v-model="useRag" active-text="RAG" inactive-text="普通" />
-          </el-tooltip>
-          <el-tooltip content="发送消息" placement="top">
-            <el-button
-              type="primary"
-              :icon="ChatLineRound"
-              :loading="isLoading"
-              :disabled="!userInput.trim() || isGenerating"
-              @click="handleSend"
-              circle
-            ></el-button>
-          </el-tooltip>
-          <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
-            <el-button
-              type="warning"
-              :icon="VideoPlay"
-              @click="stopGeneration"
-              circle
-            ></el-button>
-          </el-tooltip>
-          <el-tooltip content="新建文档聊天" placement="top">
-            <el-button
-              type="success"
-              :icon="Plus"
-              @click="createNewDocChat"
-              :disabled="isGenerating"
-              circle
-            ></el-button>
-          </el-tooltip>
-          <!-- 新增总结按钮 -->
-          <el-tooltip content="总结聊天" placement="top">
-            <el-button
-              type="info"
-              :icon="Document"
-              @click="summarizeDocChat"
-              :disabled="!currentDocChat || isGenerating"
-              circle
-            ></el-button>
-          </el-tooltip>
-        </div>
+        >
+          <template #prepend>
+            <el-tooltip content="使用RAG" placement="top">
+              <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+            </el-tooltip>
+          </template>
+        </el-input>
+        <el-tooltip content="发送消息" placement="top">
+          <el-button
+            class="action-button"
+            :disabled="!userInput.trim() || isGenerating"
+            @click="handleSend"
+            circle
+          >
+            <icon-send theme="outline" />
+          </el-button>
+        </el-tooltip>
+        <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
+          <el-button
+            class="action-button"
+            :icon="VideoPlay"
+            @click="stopGeneration"
+            circle
+          ></el-button>
+        </el-tooltip>
+        <el-tooltip content="新建文档聊天" placement="top">
+          <el-button
+            class="action-button"
+            @click="createNewDocChat"
+            :disabled="isGenerating"
+            circle
+          >
+            <icon-add theme="outline" />
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="总结聊天" placement="top">
+          <el-button
+            class="action-button"
+            @click="summarizeDocChat"
+            :disabled="!currentDocChat || isGenerating"
+            circle
+          >
+            <icon-compression theme="outline" />
+          </el-button>
+        </el-tooltip>
       </div>
     </div>
   </div>
@@ -85,7 +87,8 @@ import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus, Document } from '@element-plus/icons-vue'
+import { VideoPlay } from '@element-plus/icons-vue'
+import { Send as IconSend, Add as IconAdd, Compression as IconCompression } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
@@ -129,7 +132,7 @@ const createNewDocChat = async () => {
     ElMessage.success('新的文档聊天已创建')
     return newDocChat
   } else {
-    throw new Error('请先选择一个文档')
+    throw new Error('请先选择���个文档')
   }
 }
 
@@ -252,7 +255,7 @@ const summarizeDocChat = async () => {
 
 .input-container {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: center;
 }
 
@@ -260,31 +263,38 @@ const summarizeDocChat = async () => {
   flex-grow: 1;
 }
 
-.button-group {
-  display: flex;
-  gap: 8px;
+.rag-switch {
+  --el-switch-on-color: var(--primary-color);
+  --el-switch-off-color: var(--border-color);
+}
+
+.el-input-group__prepend {
+  padding: 0 10px;
+  background-color: var(--background-light);
+}
+
+.el-button {
+  flex-shrink: 0;
 }
 
 @media (max-width: 768px) {
   .input-container {
-    flex-direction: column;
-  }
-
-  .button-group {
-    width: 100%;
+    flex-wrap: wrap;
     justify-content: space-between;
   }
 
-  .message {
-    max-width: 85%;
+  .el-input {
+    flex-basis: 100%;
+    margin-bottom: 12px;
+  }
+
+  .el-button {
+    flex-grow: 1;
   }
 }
 
 /* Add styles for the new buttons if needed */
-.el-button {
-  margin-right: 10px;
-  margin-bottom: 10px;
-}
+
 
 .message-header {
   display: flex;
@@ -336,5 +346,11 @@ const summarizeDocChat = async () => {
 
 .rag-note {
   color: var(--text-secondary);
+}
+
+.action-button {
+  --el-button-hover-bg-color: var(--primary-color);
+  --el-button-hover-text-color: var(--text-inverted);
+  --el-button-hover-border-color: var(--primary-color);
 }
 </style>
