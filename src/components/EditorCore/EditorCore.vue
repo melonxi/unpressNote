@@ -330,24 +330,18 @@ const handleClickOutside = (event) => {
 };
 
 const handleEditorClick = (event) => {
-  if (editor.value) {
+  if (!editor.value) return;
+
+  try {
     const pos = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY });
     if (pos) {
-      //const node = editor.value.view.state.doc.nodeAt(pos.pos);
-      //if (!node) {
-        // 点击位置没有内容或是空段落
-      ////console.log('handleEditorClick->点击空白区域');
-      //editor.value.commands.focus('end');
-      //} else {
-        // 点击位置有内容
-      ////console.log('handleEditorClick->点击内容区域');
-      editor.value.commands.focus();
-      //}
+      editor.value.commands.setTextSelection(pos.pos);
     } else {
-      // 点击位置在编辑器外或无法确定位置
-      ////console.log('handleEditorClick->点击位置无法确定');
-      editor.value.commands.focus('end');
+      editor.value.commands.focus();
     }
+  } catch (error) {
+    console.error('Error handling editor click:', error);
+    editor.value.commands.focus();
   }
 };
 
