@@ -7,7 +7,7 @@
       >
         <el-button 
           @click="toggleSidebar" 
-          :icon="showSidebar ? Fold : Expand" 
+          :icon="showSidebar ? ExpandRight : ExpandLeft" 
           :class="{ 'is-active': showSidebar }"
           circle
         ></el-button>
@@ -33,34 +33,14 @@
       </el-tabs>
       <div class="tab-actions">
         <el-tooltip content="新建笔记" placement="bottom">
-          <el-button @click="createNewNote" :icon="Plus" circle></el-button>
-        </el-tooltip>
-        <el-tooltip content="笔记信息" placement="bottom">
-          <el-button 
-            @click="switchToNoteInfo" 
-            :icon="Document" 
-            :class="{ 'is-active': currentPlugin === 'noteInfArea' }"
-            circle
-          ></el-button>
-        </el-tooltip>
-        <el-tooltip content="问AI" placement="bottom">
-          <el-button 
-            @click="switchToAIChat" 
-            :icon="ChatLineRound" 
-            :class="{ 'is-active': currentPlugin === 'aiArea' && aiStore.activeTab === 'aiChat' }"
-            circle
-          ></el-button>
-        </el-tooltip>
-        <el-tooltip content="问文档" placement="bottom">
-          <el-button 
-            @click="switchToDocChat" 
-            :icon="Files" 
-            :class="{ 'is-active': currentPlugin === 'aiArea' && aiStore.activeTab === 'docChat' }"
-            circle
-          ></el-button>
+          <el-button @click="createNewNote" circle>
+            <newlybuild theme="outline"/>
+          </el-button>
         </el-tooltip>
         <el-dropdown @command="handleCommand">
-          <el-button :icon="MoreFilled" circle></el-button>
+          <el-button circle>
+            <more-one theme="outline"/>
+          </el-button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
@@ -71,17 +51,31 @@
     </div>
 
     <div class="right-button">
-      <el-tooltip 
-        :content="showPluginBar ? '隐藏插件栏' : '显示插件栏'" 
-        placement="bottom"
+      <el-dropdown 
+        @command="handlePluginCommand" 
+        trigger="hover"
+        :hide-on-click="false"
       >
         <el-button 
-          @click="togglePluginBar" 
-          :icon="showPluginBar ? Fold : Expand"
+          :icon="showPluginBar ? ExpandLeft : ExpandRight"
           :class="{ 'is-active': showPluginBar }"
+          @click="handlePluginButtonClick"
           circle
         ></el-button>
-      </el-tooltip>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="noteInfo">
+              <doc-detail theme="outline" /> 笔记信息
+            </el-dropdown-item>
+            <el-dropdown-item command="aiChat">
+              <robot theme="outline" /> 问AI
+            </el-dropdown-item>
+            <el-dropdown-item command="docChat">
+              <brain theme="outline" /> 问文档
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </div>
   </div>
 </template>
@@ -90,7 +84,7 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Plus, Fold, Expand, MoreFilled, Document, ChatLineRound, Files } from '@element-plus/icons-vue'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, Robot } from '@icon-park/vue-next'
 import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
@@ -217,17 +211,35 @@ const switchToDocChat = () => {
   switchPlugin('aiArea')
 }
 
-// Remove these functions as they are no longer needed
-// const logTooltipShow = (tooltipName) => {
-//   console.log(`Tooltip ${tooltipName} shown at ${new Date().toISOString()}`)
-// }
+const handlePluginButtonClick = () => {
+  if (showPluginBar.value) {
+    togglePluginBar()
+  }
+}
 
-// const logTooltipHide = (tooltipName) => {
-//   console.log(`Tooltip ${tooltipName} hidden at ${new Date().toISOString()}`)
-// }
+const handlePluginCommand = (command) => {
+  if (!showPluginBar.value) {
+    togglePluginBar()
+  }
+  switch (command) {
+    case 'noteInfo':
+      switchPlugin('noteInfArea')
+      break
+    case 'aiChat':
+      aiStore.setActiveTab('aiChat')
+      switchPlugin('aiArea')
+      break
+    case 'docChat':
+      aiStore.setActiveTab('docChat')
+      switchPlugin('aiArea')
+      break
+  }
+}
 
-// Remove the handleToggleSidebar and handleToggleAiArea functions
-// as we're now directly using the injected toggle functions
+// Remove or comment out the following functions as they're no longer needed:
+// switchToNoteInfo
+// switchToAIChat
+// switchToDocChat
 </script>
 
 <style scoped>
@@ -376,4 +388,20 @@ const switchToDocChat = () => {
 }
 
 /* Remove styles related to ai-assistant-dropdown if they're no longer needed */
+
+/* Add this new style */
+.right-button .el-dropdown {
+  display: inline-block;
+}
+
+/* 添加新的样式以调整图标大小 */
+:deep(.i-icon) {
+  font-size: 16px;
+}
+
+:deep(.el-dropdown-menu__item .i-icon) {
+  margin-right: 5px;
+  font-size: 16px;
+  vertical-align: middle;
+}
 </style>

@@ -332,10 +332,16 @@ const handleClickOutside = (event) => {
 const handleEditorClick = (event) => {
   if (!editor.value) return;
 
+  // 如果已经有选择，不要干扰它
+  if (!editor.value.state.selection.empty) return;
+
   try {
     const pos = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY });
     if (pos) {
-      editor.value.commands.setTextSelection(pos.pos);
+      // 只在点击位置不在当前选择范围内时设置新的光标位置
+      if (pos.pos !== editor.value.state.selection.from) {
+        editor.value.commands.setTextSelection(pos.pos);
+      }
     } else {
       editor.value.commands.focus();
     }
@@ -780,3 +786,4 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+

@@ -1,6 +1,18 @@
 <template>
   <div class="toolbar ai-zone-toolbar">
     <div class="left-group">
+      <el-tooltip :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
+        <el-button 
+          @click="toggleAiHistory" 
+          :class="{ 'is-active': showAiHistory }"
+          circle
+        >
+          <expand-left v-if="showAiHistory" theme="outline" size="18" :strokeWidth="3"/>
+          <expand-right v-else theme="outline" size="18" :strokeWidth="3"/>
+        </el-button>
+      </el-tooltip>
+    </div>
+    <div class="middle-group">
       <el-select
         v-if="hasChatProfiles"
         v-model="currentProfileId"
@@ -15,11 +27,10 @@
       </el-select>
       <span v-else>没有可用的聊天配置文件</span>
     </div>
-    <div class="middle-group">
+    <div class="right-group">
       <el-dropdown @command="handleVectorCommand">
-        <el-button type="primary">
+        <el-button type="primary" circle>
           <data-all theme="outline" size="18" fill="#fff" :strokeWidth="3"/>
-          向量操作
         </el-button>
         <template #dropdown>
           <el-dropdown-menu>
@@ -31,23 +42,12 @@
         </template>
       </el-dropdown>
     </div>
-    <div class="right-group">
-      <el-tooltip :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
-        <el-button 
-          @click="toggleAiHistory" 
-          :icon="showAiHistory ? Fold : Expand" 
-          :class="{ 'is-active': showAiHistory }"
-          circle
-        ></el-button>
-      </el-tooltip>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { inject, computed } from 'vue'
-import { Fold, Expand } from '@element-plus/icons-vue'
-import { DataAll } from '@icon-park/vue-next'
+import { DataAll, ExpandLeft, ExpandRight } from '@icon-park/vue-next'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useRagStore } from '@/store/ragStore'
@@ -186,5 +186,9 @@ const removeVectorForCurrentNote = async () => {
   cursor: pointer;
   display: flex;
   align-items: center;
+}
+
+.right-group .el-button {
+  padding: 8px;
 }
 </style>
