@@ -46,26 +46,66 @@ export const useRagStore = defineStore('rag', () => {
     }
   }
 
-  function extractAllTextContent(node) {
-    let textContent = '';
-
+  function extractAllTextContent(node, depth = 0) {
+    let result = [];
     if (Array.isArray(node)) {
       node.forEach(item => {
-        textContent += extractAllTextContent(item);
+        result = result.concat(extractAllTextContent(item, depth));
       });
     } else if (typeof node === 'object' && node !== null) {
-      if (node.type === 'text' && node.text) {
-        textContent += node.text + ' ';
-      } else if (node.content) {
-        textContent += extractAllTextContent(node.content);
-      }
-
       if (node.type === 'heading') {
-        textContent += '\n';
+        const headingLevel = '#'.repeat(node.attrs.level);
+        result.push({ type: 'heading', content: `${headingLevel} ${extractAllTextContent(node.content, depth + 1)[0].content}`, depth });
+      } else if (node.type === 'paragraph' || node.type === 'bulletList' || node.type === 'orderedList') {
+        result.push({ type: node.type, content: extractAllTextContent(node.content, depth + 1).map(item => item.content).join(' '), depth });
+      } else if (node.type === 'text' && node.text) {
+        result.push({ type: 'text', content: node.text, depth });
+      } else if (node.content) {
+        result = result.concat(extractAllTextContent(node.content, depth));
       }
     }
 
-    return textContent.trim();
+    return result;
+  }
+
+  function splitDocumentIntoChunks(structuredContent, maxChunkSize = 1000) {
+    let chunks = [];
+    let currentChunk = '';
+    let currentHeadings = [];
+
+    function addChunk() {
+      if (currentChunk.trim()) {
+        chunks.push(currentHeadings.join(' ') + '\n' + currentChunk.trim());
+        currentChunk = '';
+      }
+    }
+
+    structuredContent.forEach(item => {
+      if (item.type === 'heading') {
+        // Update current headings based on depth
+        currentHeadings = currentHeadings.slice(0, item.depth - 1);
+        currentHeadings[item.depth - 1] = item.content;
+        currentChunk += item.content + '\n';
+      } else if (item.type === 'paragraph') {
+        // Add the previous chunk if it exists
+        addChunk();
+        // Start a new chunk with this paragraph
+        currentChunk = item.content + '\n';
+      } else {
+        // For other types (like lists), just add to the current chunk
+        currentChunk += item.content + '\n';
+      }
+
+      // If the current chunk exceeds maxChunkSize, add it and start a new one
+      if (currentChunk.length > maxChunkSize) {
+        addChunk();
+      }
+    });
+
+    // Add any remaining content as the last chunk
+    addChunk();
+
+    return chunks;
   }
 
   async function addDocumentToVectorStore(noteId) {
@@ -78,21 +118,23 @@ export const useRagStore = defineStore('rag', () => {
       console.error(`Note content not found for noteId: ${noteId}`);
       return;
     }
+    console.log('noteContent:', noteContent);
+    const structuredContent = extractAllTextContent(noteContent);
+    console.log('Structured content:', structuredContent);
     
-    const extractedText = extractAllTextContent(noteContent);
-    console.log('Extracted text content:', extractedText);
-    
-    const splitter = new RecursiveCharacterTextSplitter({
-      chunkSize: 100,
-      chunkOverlap: 10,
-    });
-    
-    const docs = await splitter.createDocuments([extractedText], [{ 
-      noteId, 
-      source: 'your_app_name',
-      timestamp: Date.now() // Add a timestamp for versioning
-    }]);
-    console.log('Created document chunks:', docs);
+    const chunks = splitDocumentIntoChunks(structuredContent);
+    console.log('Created document chunks:', chunks);
+
+    const docs = chunks.map((chunk, index) => ({
+      pageContent: chunk,
+      metadata: { 
+        noteId, 
+        source: 'your_app_name',
+        timestamp: Date.now(),
+        chunkIndex: index
+      }
+    }));
+
     await window.electronAPI.addDocumentToVectorStore(docs);
   }
 
