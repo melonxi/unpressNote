@@ -64,13 +64,16 @@
         ></el-button>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item command="noteInfo">
+            <el-dropdown-item 
+              command="noteInfo"
+              :class="{ 'is-active': currentPlugin === 'noteInfArea' }"
+            >
               <doc-detail theme="outline" /> 笔记信息
             </el-dropdown-item>
-            <el-dropdown-item command="aiChat">
-              <robot theme="outline" /> 问AI
-            </el-dropdown-item>
-            <el-dropdown-item command="docChat">
+            <el-dropdown-item 
+              command="docChat"
+              :class="{ 'is-active': currentPlugin === 'aiArea' }"
+            >
               <brain theme="outline" /> 问文档
             </el-dropdown-item>
           </el-dropdown-menu>
@@ -84,7 +87,7 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, Robot } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain } from '@icon-park/vue-next'
 import { ElMessageBox } from 'element-plus'
 
 const noteStore = useNoteStore()
@@ -150,7 +153,6 @@ const createNewNote = async () => {
 
 const showSidebar = inject('showSidebar')
 const showPluginBar = inject('showPluginBar')
-const showAiHistory = inject('showAiHistory')
 const toggleSidebar = inject('toggleSidebar')
 const togglePluginBar = inject('togglePluginBar')
 
@@ -160,20 +162,6 @@ const switchPlugin = inject('switchPlugin')
 const pluginTooltipContent = computed(() => {
   return currentPlugin.value === 'aiArea' ? '切换到笔记信息' : '切换到AI助手'
 })
-
-const switchToNoteInfo = () => {
-  if (!showPluginBar.value) {
-    togglePluginBar()
-  }
-  switchPlugin('noteInfArea')
-}
-
-const switchToAIAssistant = () => {
-  if (!showPluginBar.value) {
-    togglePluginBar()
-  }
-  switchPlugin('aiArea')
-}
 
 const noteOverviewTooltipContent = computed(() => {
   return noteStore.currentNoteId ? '笔记概览' : '请先打开一个笔记'
@@ -195,26 +183,8 @@ const handleCommand = async (command) => {
   }
 }
 
-const switchToAIChat = () => {
-  if (!showPluginBar.value) {
-    togglePluginBar()
-  }
-  aiStore.setActiveTab('aiChat')
-  switchPlugin('aiArea')
-}
-
-const switchToDocChat = () => {
-  if (!showPluginBar.value) {
-    togglePluginBar()
-  }
-  aiStore.setActiveTab('docChat')
-  switchPlugin('aiArea')
-}
-
 const handlePluginButtonClick = () => {
-  if (showPluginBar.value) {
-    togglePluginBar()
-  }
+  togglePluginBar()
 }
 
 const handlePluginCommand = (command) => {
@@ -225,12 +195,7 @@ const handlePluginCommand = (command) => {
     case 'noteInfo':
       switchPlugin('noteInfArea')
       break
-    case 'aiChat':
-      aiStore.setActiveTab('aiChat')
-      switchPlugin('aiArea')
-      break
     case 'docChat':
-      aiStore.setActiveTab('docChat')
       switchPlugin('aiArea')
       break
   }
@@ -403,5 +368,15 @@ const handlePluginCommand = (command) => {
   margin-right: 5px;
   font-size: 16px;
   vertical-align: middle;
+}
+
+/* Add these new styles */
+:deep(.el-dropdown-menu__item.is-active) {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+:deep(.el-dropdown-menu__item.is-active:hover) {
+  background-color: var(--el-color-primary-light-8);
 }
 </style>

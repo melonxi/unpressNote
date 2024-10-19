@@ -10,130 +10,72 @@
         </template>
       </el-input>
     </div>
-    <el-tabs v-model="activeTab" class="demo-tabs" @tab-change="handleTabChange">
-      <el-tab-pane label="AI 聊天" name="aiChat">
-        <el-tree
-          ref="treeRef"
-          class="ai-history-tree"
-          :data="treeData"
-          :props="defaultProps"
-          :filter-node-method="filterNode"
-          :expand-on-click-node="false"
-          node-key="id"
-          :current-node-key="aiStore.currentChatId?.toString()"
-          @node-click="handleNodeClick"
-          @current-change="handleCurrentChange"
-          :show-checkbox="aiStore.isSelectionMode"
-          @check="handleCheck"
-          :default-checked-keys="aiStore.selectedChats"
-        >
-          <template #default="{ node, data }">
-            <el-tooltip :content="data.title" placement="right" :show-after="500">
-              <span class="chat-title">
-                <icon-communication theme="outline" class="chat-icon" />
-                {{ data.title }}
-              </span>
-            </el-tooltip>
-            <el-dropdown @command="(command) => handleCommand(command, data)">
-              <span class="more-button">
-                <el-icon><MoreFilled /></el-icon>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="delete">
-                    <el-icon><Delete /></el-icon>删除
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
+    <el-tree
+      ref="docTreeRef"
+      class="ai-history-tree"
+      :data="docTreeData"
+      :props="defaultProps"
+      :filter-node-method="filterNode"
+      :expand-on-click-node="false"
+      node-key="id"
+      :current-node-key="docChatStore.currentDocChatId?.toString()"
+      @node-click="handleDocNodeClick"
+      :show-checkbox="docChatStore.isSelectionMode"
+      @check="handleDocCheck"
+      :default-checked-keys="docChatStore.selectedDocChats"
+    >
+      <template #default="{ node, data }">
+        <el-tooltip :content="data.title" placement="right" :show-after="500">
+          <span class="chat-title">
+            <icon-communication theme="outline" class="chat-icon" />
+            {{ data.title }}
+          </span>
+        </el-tooltip>
+        <el-dropdown @command="(command) => handleDocCommand(command, data)">
+          <span class="more-button">
+            <el-icon><MoreFilled /></el-icon>
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="delete">
+                <el-icon><Delete /></el-icon>删除
+              </el-dropdown-item>
+              <el-dropdown-item command="associate">
+                <el-icon><Plus /></el-icon>关联笔记
+              </el-dropdown-item>
+              <el-dropdown-item command="disassociate">
+                <el-icon><Minus /></el-icon>解除笔记关联
+              </el-dropdown-item>
+            </el-dropdown-menu>
           </template>
-        </el-tree>
-      </el-tab-pane>
-      <el-tab-pane label="Doc 聊天" name="docChat">
-        <el-tree
-          ref="docTreeRef"
-          class="ai-history-tree"
-          :data="docTreeData"
-          :props="defaultProps"
-          :filter-node-method="filterNode"
-          :expand-on-click-node="false"
-          node-key="id"
-          :current-node-key="docChatStore.currentDocChatId?.toString()"
-          @node-click="handleDocNodeClick"
-          :show-checkbox="docChatStore.isSelectionMode"
-          @check="handleDocCheck"
-          :default-checked-keys="docChatStore.selectedDocChats"
-        >
-          <template #default="{ node, data }">
-            <el-tooltip :content="data.title" placement="right" :show-after="500">
-              <span class="chat-title">
-                <icon-communication theme="outline" class="chat-icon" />
-                {{ data.title }}
-              </span>
-            </el-tooltip>
-            <el-dropdown @command="(command) => handleDocCommand(command, data)">
-              <span class="more-button">
-                <el-icon><MoreFilled /></el-icon>
-              </span>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="delete">
-                    <el-icon><Delete /></el-icon>删除
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </template>
-        </el-tree>
-      </el-tab-pane>
-    </el-tabs>
+        </el-dropdown>
+      </template>
+    </el-tree>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { Delete, MoreFilled, Search } from '@element-plus/icons-vue'
+import { useRagStore } from '@/store/ragStore'
+import { Delete, MoreFilled, Search, Plus, Minus } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Communication as IconCommunication } from '@icon-park/vue-next'
 
-const props = defineProps({
-  modelValue: {
-    type: String,
-    required: true
-  }
-})
-
-const emit = defineEmits(['update:modelValue'])
-
-const aiStore = useAIStore()
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
+const ragStore = useRagStore()
 const filterText = ref('')
-const treeRef = ref(null)
 const docTreeRef = ref(null)
-
-const activeTab = computed({
-  get: () => props.modelValue,
-  set: (value) => emit('update:modelValue', value)
-})
 
 const defaultProps = {
   children: 'children',
   label: 'title',
 }
 
-const treeData = computed(() => {
-  return aiStore.chats.map(chat => ({
-    id: chat.id,
-    title: chat.title,
-  }))
-})
-
 watch(filterText, (val) => {
-  treeRef.value?.filter(val)
+  docTreeRef.value?.filter(val)
 })
 
 const filterNode = (value, data) => {
@@ -141,72 +83,29 @@ const filterNode = (value, data) => {
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const handleNodeClick = (data) => {
-  if (aiStore.isSelectionMode) {
-    treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
-  } else {
-    aiStore.setCurrentChat(data.id)
-    // Remove this line:
-    // docChatStore.setCurrentDocChat(null) // Reset doc chat when selecting AI chat
-  }
-}
-
-const handleCurrentChange = (data) => {
-  if (data) {
-    aiStore.setCurrentChat(data.id)
-  }
-}
-
-const handleCommand = async (command, data) => {
-  if (command === 'delete') {
-    await handleDeleteChat(data.id)
-  }
-}
-
-const handleDeleteChat = async (chatId) => {
-  try {
-    await ElMessageBox.confirm(
-      '确定要删除这个聊天记录吗？',
-      '警告',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-    await aiStore.deleteChat(chatId)
-    ElMessage.success('聊天记录已删除')
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to delete chat:', error)
-      ElMessage.error('删除聊天记录失败')
-    }
-  }
-}
-
-const handleCheck = (data, checked) => {
-  aiStore.setSelectedChats(checked.checkedKeys)
-}
-
 const docTreeData = computed(() => {
-  const currentNoteId = noteStore.currentNoteId
-  return docChatStore.docChats
-    .filter(chat => chat.noteId === currentNoteId)
-    .map(chat => ({
-      id: chat.id,
-      title: chat.title,
-    }))
+  return docChatStore.docChats.map(chat => ({
+    id: chat.id,
+    title: chat.title,
+    noteId: chat.noteId,
+  }))
 })
 
-const handleDocNodeClick = (data) => {
+const handleDocNodeClick = async (data) => {
   docChatStore.setCurrentDocChat(data.id)
-  // Remove this line:
-  // aiStore.setCurrentChat(null) // Reset AI chat when selecting doc chat
+  // 获取关联的笔记
+  const associatedNotes = await docChatStore.getAssociatedNotes(data.id)
+  console.log('Associated notes:', associatedNotes)
+  // 这里可以添加显示关联笔记的逻辑
 }
 
 const handleDocCommand = async (command, data) => {
   if (command === 'delete') {
     await handleDeleteDocChat(data.id)
+  } else if (command === 'associate') {
+    await handleAssociateNote(data.id)
+  } else if (command === 'disassociate') {
+    await handleDisassociateNote(data.id)
   }
 }
 
@@ -231,8 +130,27 @@ const handleDeleteDocChat = async (chatId) => {
   }
 }
 
+const handleAssociateNote = async (chatId) => {
+  // 这里添加关联笔记的逻辑
+  // 例如，打开一个对话框让用户选择要关联的笔记
+  const noteId = await selectNoteToAssociate() // 这个函数需要实现
+  if (noteId) {
+    await docChatStore.associateChatWithNote(chatId, noteId)
+    ElMessage.success('笔记已关联到聊天')
+  }
+}
+
+const handleDisassociateNote = async (chatId) => {
+  // 这里添加解除笔记关联的逻辑
+  const noteId = await selectNoteToDisassociate(chatId) // 这个函数需要实现
+  if (noteId) {
+    await docChatStore.disassociateChatFromNote(chatId, noteId)
+    ElMessage.success('笔记已从聊天中解除关联')
+  }
+}
+
 watch(() => docChatStore.docChats, (newDocChats) => {
-  if (activeTab.value === 'docChat' && newDocChats.length > 0) {
+  if (newDocChats.length > 0) {
     const currentNoteId = noteStore.currentNoteId
     const currentNoteChats = newDocChats.filter(chat => chat.noteId === currentNoteId)
     if (currentNoteChats.length > 0) {
@@ -246,37 +164,12 @@ watch(() => docChatStore.docChats, (newDocChats) => {
 }, { deep: true })
 
 onMounted(() => {
-  if (aiStore.currentChatId) {
-    treeRef.value?.setCurrentKey(aiStore.currentChatId.toString())
-  }
   docChatStore.initializeDocChats()
 })
 
 const handleDocCheck = (data, checked) => {
   docChatStore.setSelectedDocChats(checked.checkedKeys)
 }
-
-const handleTabChange = (tab) => {
-  emit('update:modelValue', tab)
-  // Add this code to update the current chat based on the active tab
-  if (tab === 'aiChat' && aiStore.currentChatId) {
-    nextTick(() => {
-      treeRef.value?.setCurrentKey(aiStore.currentChatId.toString())
-    })
-  } else if (tab === 'docChat' && docChatStore.currentDocChatId) {
-    nextTick(() => {
-      docTreeRef.value?.setCurrentKey(docChatStore.currentDocChatId.toString())
-    })
-  }
-}
-
-watch(() => aiStore.selectedChats, (newSelectedChats) => {
-  nextTick(() => {
-    if (treeRef.value) {
-      treeRef.value.setCheckedKeys(newSelectedChats)
-    }
-  })
-})
 
 watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
   nextTick(() => {

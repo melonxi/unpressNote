@@ -17,13 +17,12 @@ export const useAIStore = defineStore('ai', () => {
   const currentChat = ref(null)
   const isInitialized = ref(false)
   const isGenerating = ref(false)
-  const isInterrupted = ref(false)  // 添加这行
+  const isInterrupted = ref(false)
   const abortController = ref(null)
   const selectedChats = ref([])
   const totalTokens = ref(0)
   const isSelectionMode = ref(false)
   const currentChatTokens = ref(0)
-  const activeTab = ref('aiChat')  // 默认激活的标签页
   const settingsStore = useSettingsStore()
   const currentProfile = computed(() => settingsStore.currentProfile)
 
@@ -250,7 +249,7 @@ export const useAIStore = defineStore('ai', () => {
 
   const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
     if (!currentProfile.value) {
-      throw new Error('未选择 AI 配置文件。请在���中选择一个配置文件。')
+      throw new Error('未选择 AI 配置文件。请在中选择一个配置文件。')
     }
 
     const userMessage = { role: 'user', content: message }
@@ -534,10 +533,6 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  function setActiveTab(tab) {
-    activeTab.value = tab
-  }
-
   return {
     chats,
     currentChatId,
@@ -556,7 +551,7 @@ export const useAIStore = defineStore('ai', () => {
     summarizeAndUpdateChat,
     summarizeAllChats,
     isGenerating,
-    isInterrupted,  // 确保这里也返回 isInterrupted
+    isInterrupted,
     stopGeneration,
     generateChatSummary,
     selectedChats,
@@ -571,7 +566,5 @@ export const useAIStore = defineStore('ai', () => {
     refreshCurrentChat,
     editAndResendMessage,
     singleTurnConversation,
-    activeTab,
-    setActiveTab,
   }
 })

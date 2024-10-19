@@ -3,13 +3,13 @@
     <div class="ai-history-inner">
       <el-container class="ai-history-container">
         <el-header :height="noteHeaderHeight" class="ai-history-header">
-          <AiHistoryToolBar v-model="aiStore.activeTab" />
+          <AiHistoryToolBar />
         </el-header>
         <el-main class="ai-history-main">
-          <AiHistoryList v-model="aiStore.activeTab" />
+          <AiHistoryList />
         </el-main>
         <el-footer :height="noteFooterHeight" class="ai-history-footer">
-          <AiHistoryStatusBar v-model="aiStore.activeTab" />
+          <AiHistoryStatusBar />
         </el-footer>
       </el-container>
     </div>
@@ -17,34 +17,13 @@
 </template>
 
 <script setup>
-import { ref, inject, provide, onMounted, computed } from 'vue'
-import { useAIStore } from '@/store/aiChatStore'
+import { inject } from 'vue'
 import AiHistoryToolBar from './AiHistorySubcomponents/AiHistoryToolBar.vue'
 import AiHistoryList from './AiHistorySubcomponents/AiHistoryList.vue'
 import AiHistoryStatusBar from './AiHistorySubcomponents/AiHistoryStatusBar.vue'
 
-const aiStore = useAIStore()
-
-const dataLoaded = ref(false)
-const activeTab = computed(() => aiStore.activeTab)
-
-provide('dataLoaded', dataLoaded)
-provide('activeTab', activeTab)
-
-const showAiHistory = inject('showAiHistory')
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
-
-onMounted(async () => {
-  await fetchData()
-})
-
-async function fetchData() {
-  if (!aiStore.isInitialized) {
-    await aiStore.initializeChats()
-  }
-  dataLoaded.value = true
-}
 </script>
 
 <style scoped>

@@ -15,8 +15,9 @@ import { ChatOllama } from "@langchain/ollama"
 import ollama from 'ollama'
 
 const db = new Dexie('DocChatDB')
-db.version(1).stores({
-  docChats: '++id, noteId, title, messages, timestamp, lastSummarizedMessageCount',
+db.version(2).stores({
+  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount',
+  chatNoteAssociations: '++id, chatId, noteId'
 })
 
 export const useDocChatStore = defineStore('docChat', () => {
@@ -50,13 +51,6 @@ export const useDocChatStore = defineStore('docChat', () => {
         currentDocChat.value = null
         currentDocChatId.value = null
 
-        // Remove the automatic vector store initialization
-        // await ragStore.initializeVectorStore()
-
-        // Remove the automatic addition of all notes to the vector store
-        // for (const noteId of Object.keys(noteStore.noteTreeMap)) {
-        //   await ragStore.addDocumentToVectorStore(noteId)
-        // }
       } catch (error) {
         console.error('Failed to initialize doc chats:', error)
         ElMessage.error('Failed to load doc chat history')
@@ -64,16 +58,10 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function createNewDocChat(noteId) {
-    const note = noteStore.noteTreeMap[noteId]
-    if (!note) {
-      throw new Error('Note not found')
-    }
-
+  async function createNewDocChat() {
     const newDocChat = {
       id: Date.now(),
-      noteId: noteId,
-      title: `Chat for: ${note.title}`,
+      title: `新建聊天 ${new Date().toLocaleString()}`,
       messages: [],
       timestamp: new Date().toISOString(),
     }
@@ -286,7 +274,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         console.log('被生成模型使用的content:', context)
       }
 
-      // 准备发送给 AI 的消息，包括 RAG 上下文（如果使用）
+      // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
       const messagesForAI = [
         ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消息
         ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
@@ -302,7 +290,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         abortController.value.signal
       )
 
-      // 如果使用了 RAG，将 RAG 信息添加到 assistant 消息中
+      // 如果使用了 RAG将 RAG 信息添加到 assistant 消息中
       if (useRag && ragInfo) {
         assistantMessage.ragInfo = ragInfo
       }
@@ -393,7 +381,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         tempController.signal
       );
 
-      console.log('文档聊天摘要生成完成:', fullContent.trim());
+      console.log('文档天摘要生成完成:', fullContent.trim());
       return fullContent.trim();
     } catch (error) {
       console.error('Error generating doc chat summary:', error);
@@ -502,6 +490,28 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  // 新增：获取与聊天关的笔记
+  async function getAssociatedNotes(chatId) {
+    const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
+    return associations.map(assoc => noteStore.noteTreeMap[assoc.noteId]).filter(Boolean)
+  }
+
+  // 新增：获取与笔记关联的聊天
+  async function getAssociatedChats(noteId) {
+    const associations = await db.chatNoteAssociations.where('noteId').equals(noteId).toArray()
+    return associations.map(assoc => docChats.value.find(chat => chat.id === assoc.chatId)).filter(Boolean)
+  }
+
+  // 新增：关联聊天和笔记
+  async function associateChatWithNote(chatId, noteId) {
+    await db.chatNoteAssociations.add({ chatId, noteId })
+  }
+
+  // 新增：解除聊天和笔记的关联
+  async function disassociateChatFromNote(chatId, noteId) {
+    await db.chatNoteAssociations.where({ chatId, noteId }).delete()
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -531,5 +541,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     ragChatMessages,
     initializeRagChat,
     sendRagChatMessage,
+    getAssociatedNotes,
+    getAssociatedChats,
+    associateChatWithNote,
+    disassociateChatFromNote,
   }
 })

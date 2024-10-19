@@ -126,13 +126,14 @@ const handleSend = async () => {
 }
 
 const createNewDocChat = async () => {
-  const currentNoteId = noteStore.currentNoteId
-  if (currentNoteId) {
-    const newDocChat = await docChatStore.createNewDocChat(currentNoteId)
-    ElMessage.success('新的文档聊天已创建')
+  try {
+    const newDocChat = await docChatStore.createNewDocChat()
+    ElMessage.success('新的聊天已创建')
     return newDocChat
-  } else {
-    throw new Error('请先选择���个文档')
+  } catch (error) {
+    console.error('创建新聊天时出错:', error)
+    ElMessage.error('创建新聊天失败')
+    throw error
   }
 }
 
@@ -354,3 +355,4 @@ const summarizeDocChat = async () => {
   --el-button-hover-border-color: var(--primary-color);
 }
 </style>
+

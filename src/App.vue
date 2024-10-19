@@ -4,19 +4,21 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore } from '@/store'
+import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore,useDocChatStore } from '@/store'
 
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
 const tagStore = useTagStore()
 const noteOverviewStore = useNoteOverviewStore()
+const docChatStore = useDocChatStore()
 
 onMounted(async () => {
   await Promise.all([
     noteStore.initializeNoteTree(),
     aiStore.initializeAIChatHistory(),
     tagStore.fetchTags(),
-    noteOverviewStore.initializeNoteOverviews()
+    noteOverviewStore.initializeNoteOverviews(),
+    docChatStore.initializeDocChats()
   ])
 })
 </script>

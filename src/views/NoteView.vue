@@ -37,7 +37,7 @@ const pluginBarWidth = ref(350)
 const aiHistoryWidthRatio = ref(0.3)
 
 const showSidebar = ref(true)
-const showPluginBar = ref(false)
+const showPluginBar = ref(true)
 const showAiHistory = ref(false)
 
 const currentPlugin = ref('aiArea') // 'aiArea' 或 'noteInfArea'

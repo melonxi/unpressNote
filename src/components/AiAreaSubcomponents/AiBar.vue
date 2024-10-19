@@ -5,7 +5,7 @@
         <AiZoneToolBar />
       </el-header>
       <el-main class="ai-bar-main">
-        <component :is="currentContent" />
+        <DocChatContent />
       </el-main>
       <el-footer :height="noteFooterHeight" class="ai-bar-footer">
         <AiZoneStatusBar />
@@ -15,42 +15,13 @@
 </template>
 
 <script setup>
-import { computed, ref, watch, inject } from 'vue'
-import { useAIStore } from '@/store/aiChatStore'
-
-
+import { inject } from 'vue'
 import AiZoneToolBar from './AiBarSubcomponents/AiZoneToolBar.vue'
-import AiChatContent from './AiBarSubcomponents/AiChatContent.vue'
 import DocChatContent from './AiBarSubcomponents/DocChatContent.vue'
 import AiZoneStatusBar from './AiBarSubcomponents/AiZoneStatusBar.vue'
 
-const aiStore = useAIStore()
-
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
-
-const activeTab = computed(() => aiStore.activeTab)
-
-const currentContent = computed(() => {
-  let content
-  switch (activeTab.value) {
-    case 'aiChat':
-      content = AiChatContent
-      break
-    case 'docChat':
-      content = DocChatContent
-      break
-    default:
-      content = AiChatContent
-  }
-  //console.log(`Switching to ${activeTab.value} content`)
-  return content
-})
-
-// Update the watch to use the store's activeTab
-watch(() => aiStore.activeTab, (newTab, oldTab) => {
-  //console.log(`Tab changed from ${oldTab} to ${newTab}`)
-})
 </script>
 
 <style scoped>
