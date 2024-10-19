@@ -29,54 +29,56 @@
       <div class="input-container">
         <el-input
           v-model="userInput"
+          type="textarea"
+          :rows="3"
           placeholder="输入您的问题"
-          @keyup.enter="handleSend"
+          @keyup.enter.ctrl="handleSend"
           :disabled="isGenerating"
         >
-          <template #prepend>
-            <el-tooltip content="使用RAG" placement="top">
-              <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
-            </el-tooltip>
-          </template>
         </el-input>
-        <el-tooltip content="发送消息" placement="top">
-          <el-button
-            class="action-button"
-            :disabled="!userInput.trim() || isGenerating"
-            @click="handleSend"
-            circle
-          >
-            <icon-send theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
-          <el-button
-            class="action-button"
-            :icon="VideoPlay"
-            @click="stopGeneration"
-            circle
-          ></el-button>
-        </el-tooltip>
-        <el-tooltip content="新建文档聊天" placement="top">
-          <el-button
-            class="action-button"
-            @click="createNewDocChat"
-            :disabled="isGenerating"
-            circle
-          >
-            <icon-add theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="总结聊天" placement="top">
-          <el-button
-            class="action-button"
-            @click="summarizeDocChat"
-            :disabled="!currentDocChat || isGenerating"
-            circle
-          >
-            <icon-compression theme="outline" />
-          </el-button>
-        </el-tooltip>
+        <div class="action-buttons">
+          <el-tooltip content="使用RAG" placement="top">
+            <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+          </el-tooltip>
+          <el-tooltip content="发送消息" placement="top">
+            <el-button
+              class="action-button"
+              :disabled="!userInput.trim() || isGenerating"
+              @click="handleSend"
+              circle
+            >
+              <icon-send theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
+            <el-button
+              class="action-button"
+              :icon="VideoPlay"
+              @click="stopGeneration"
+              circle
+            ></el-button>
+          </el-tooltip>
+          <el-tooltip content="新建文档聊天" placement="top">
+            <el-button
+              class="action-button"
+              @click="createNewDocChat"
+              :disabled="isGenerating"
+              circle
+            >
+              <icon-add theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="总结聊天" placement="top">
+            <el-button
+              class="action-button"
+              @click="summarizeDocChat"
+              :disabled="!currentDocChat || isGenerating"
+              circle
+            >
+              <icon-compression theme="outline" />
+            </el-button>
+          </el-tooltip>
+        </div>
       </div>
     </div>
   </div>
@@ -256,22 +258,33 @@ const summarizeDocChat = async () => {
 
 .input-container {
   display: flex;
+  flex-direction: column;
   gap: 12px;
-  align-items: center;
 }
 
 .el-input {
-  flex-grow: 1;
+  width: 100%;
+}
+
+.el-textarea__inner {
+  background-color: var(--background-light);
+  border-color: var(--border-color);
+  color: var(--text-primary);
+}
+
+.el-textarea__inner:focus {
+  border-color: var(--primary-color);
+}
+
+.action-buttons {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .rag-switch {
   --el-switch-on-color: var(--primary-color);
   --el-switch-off-color: var(--border-color);
-}
-
-.el-input-group__prepend {
-  padding: 0 10px;
-  background-color: var(--background-light);
 }
 
 .el-button {
@@ -290,6 +303,15 @@ const summarizeDocChat = async () => {
   }
 
   .el-button {
+    flex-grow: 1;
+  }
+
+  .action-buttons {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .action-button {
     flex-grow: 1;
   }
 }
@@ -355,4 +377,3 @@ const summarizeDocChat = async () => {
   --el-button-hover-border-color: var(--primary-color);
 }
 </style>
-
