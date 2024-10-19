@@ -18,6 +18,8 @@
       <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
         {{ isGenerating ? '生成中...' : '生成总结' }}
       </el-button>
+      <!-- 添加删除按钮 -->
+      <el-button v-if="!isEditing && editableSummary" @click="deleteSummary" size="small" type="danger">删除</el-button>
     </div>
 
     <div v-if="isGenerating || generatedSummary" class="generated-summary">
@@ -186,6 +188,18 @@ function discardGeneratedSummary() {
 function saveEditedGeneratedSummary() {
   generatedSummary.value = editingGeneratedSummary.value
   summaryDialogVisible.value = false
+}
+
+async function deleteSummary() {
+  try {
+    await noteOverviewStore.deleteSummary(currentNoteId.value)
+    editableSummary.value = ''
+    ElMessage.success('Summary deleted successfully')
+    emit('fetchNoteDetails')
+  } catch (error) {
+    console.error('Failed to delete summary:', error)
+    ElMessage.error('Failed to delete summary')
+  }
 }
 </script>
 

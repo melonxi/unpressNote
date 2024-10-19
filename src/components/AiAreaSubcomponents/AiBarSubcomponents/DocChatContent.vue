@@ -1,18 +1,38 @@
 <template>
   <div class="chat-content">
-    <!-- 修改：简化关联笔记展示区域 -->
+    <!-- 修改：添加总结显示区域 -->
     <div class="associated-notes-container">
-      <div class="associated-notes-list" v-show="showAssociatedNotes">
-        <el-tag
-          v-for="note in associatedNotes"
-          :key="note.id"
-          @click="openAssociatedNote(note.id)"
-          class="associated-note-tag"
-          closable
-          @close="disassociateNote(note.id)"
-        >
-          {{ note.title }}
-        </el-tag>
+      <div class="associated-notes-and-summary">
+        <div class="associated-notes-list" v-show="showAssociatedNotes">
+          <el-tag
+            v-for="note in associatedNotes"
+            :key="note.id"
+            @click="openAssociatedNote(note.id)"
+            class="associated-note-tag"
+            closable
+            @close="disassociateNote(note.id)"
+          >
+            {{ note.title }}
+          </el-tag>
+        </div>
+        <div class="chat-summary" v-if="currentDocChat">
+          <h4>对话总结：</h4>
+          <p>{{ currentDocChat.summary || '暂无总结' }}</p>
+        </div>
+        <!-- 新增：相似笔记按钮和列表 -->
+        <div class="similar-notes">
+          <el-button @click="findSimilarNotes" size="small">查找相似笔记</el-button>
+          <div v-if="similarNotes.length" class="similar-notes-list">
+            <el-tag
+              v-for="note in similarNotes"
+              :key="note.id"
+              @click="openAssociatedNote(note.id)"
+              class="similar-note-tag"
+            >
+              {{ note.title }}
+            </el-tag>
+          </div>
+        </div>
       </div>
       <el-button 
         @click="toggleAssociatedNotes" 
@@ -226,7 +246,7 @@ const handleSend = async () => {
     // 无论是新创建的还是已存在的文档聊天，都发送消息
     await sendMessage()
   } catch (error) {
-    console.error('创建文档聊天或发送消息时出错:', error)
+    console.error('创建文档聊天或发送消息时出���:', error)
     ElMessage.error('操作失败')
   }
 }
@@ -333,6 +353,15 @@ const handleCloseRagDetails = () => {
   ragDetailsVisible.value = false
   selectedRagInfo.value = null
 }
+
+// 新增：相似笔记相关的状态和方法
+const similarNotes = ref([])
+
+const findSimilarNotes = async () => {
+  if (currentDocChat.value) {
+    similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
+  }
+}
 </script>
 
 <style scoped>
@@ -350,10 +379,36 @@ const handleCloseRagDetails = () => {
   position: relative; /* 添加这行以确保切换按钮定位正确 */
 }
 
+.associated-notes-and-summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
 .associated-notes-list {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.chat-summary {
+  flex: 1;
+  max-width: 50%;
+  padding-left: 16px;
+  border-left: 1px solid var(--border-color);
+}
+
+.chat-summary h4 {
+  margin-top: 0;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+
+.chat-summary p {
+  margin: 0;
+  font-size: 0.9em;
+  color: var(--text-secondary);
 }
 
 .associated-note-tag {
@@ -590,5 +645,26 @@ pre {
 :deep(.el-collapse-item.is-active .el-collapse-item__content) {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+
+.similar-notes {
+  margin-top: 10px;
+}
+
+.similar-notes-list {
+  margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.similar-note-tag {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.similar-note-tag:hover {
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
 }
 </style>

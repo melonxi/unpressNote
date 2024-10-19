@@ -17,7 +17,7 @@ import ollama from 'ollama'
 
 const db = new Dexie('DocChatDB')
 db.version(2).stores({
-  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount',
+  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary',
   chatNoteAssociations: '++id, chatId, noteId'
 })
 
@@ -66,6 +66,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       title: `新建聊天 ${new Date().toLocaleString()}`,
       messages: [],
       timestamp: new Date().toISOString(),
+      summary: '', // 添加初始空总结
     }
     docChats.value.unshift(newDocChat)
     await saveDocChat(newDocChat)
@@ -279,7 +280,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
       const messagesForAI = [
-        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消��
+        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消
         ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
         userMessage
       ]
@@ -348,6 +349,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       const newTitle = summary.slice(0, 50) + (summary.length > 50 ? '...' : '')
 
       docChat.title = newTitle
+      docChat.summary = summary // 保存完整的总结
       docChat.lastSummarizedMessageCount = docChat.messages.length
       await saveDocChat(docChat)
 
@@ -516,6 +518,27 @@ export const useDocChatStore = defineStore('docChat', () => {
     await db.chatNoteAssociations.where({ chatId, noteId }).delete()
   }
 
+  // 新增方法：搜索相似笔记
+  async function searchSimilarNotes(chatId) {
+    const docChat = docChats.value.find(c => c.id === chatId)
+    if (!docChat || !docChat.summary) {
+      console.log('No summary available for this chat')
+      return []
+    }
+
+    try {
+      const similarNotes = await window.electronAPI.searchSimilarNotes(docChat.summary, 5)
+      return similarNotes.map(note => ({
+        id: note.metadata.noteId,
+        title: noteStore.noteTreeMap[note.metadata.noteId]?.title || 'Unknown Note',
+        content: note.pageContent
+      }))
+    } catch (error) {
+      console.error('Error searching similar notes:', error)
+      return []
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -549,5 +572,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     getAssociatedChats,
     associateChatWithNote,
     disassociateChatFromNote,
+    searchSimilarNotes, // 添加新方法到返回对象
   }
 })

@@ -79,21 +79,41 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+      
+      <!-- Add new vector generation dropdown -->
+      <el-dropdown @command="handleVectorCommand" class="vector-dropdown">
+        <el-button circle>
+          <data-all theme="outline"/>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="current" :disabled="!currentNoteId">为当前文档生成向量</el-dropdown-item>
+            <el-dropdown-item command="all">为所有文档生成向量</el-dropdown-item>
+            <el-dropdown-item command="update" :disabled="!currentNoteId">更新当前文档向量</el-dropdown-item>
+            <el-dropdown-item command="remove" :disabled="!currentNoteId">删除当前文档向量</el-dropdown-item>
+            <el-dropdown-item command="summarizeNote" :disabled="!currentNoteId">为当前文档总结生成向量</el-dropdown-item>
+            <el-dropdown-item command="summarizeChat" :disabled="!currentDocChatId">为当前对话总结生成向量</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed, inject, ref } from 'vue'
-import { useNoteStore, useAIStore, useNoteOverviewStore } from '@/store'
+import { useNoteStore, useAIStore, useNoteOverviewStore, useRagStore, useGlobalStore, useDocChatStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain } from '@icon-park/vue-next'
-import { ElMessageBox } from 'element-plus'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, DataAll } from '@icon-park/vue-next'
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
 const noteOverviewStore = useNoteOverviewStore()
 const router = useRouter()
+const ragStore = useRagStore()
+const globalStore = useGlobalStore()
+const docChatStore = useDocChatStore()
 
 const openNotes = computed(() => noteStore.openNotes || [])
 
@@ -198,6 +218,120 @@ const handlePluginCommand = (command) => {
     case 'docChat':
       switchPlugin('aiArea')
       break
+  }
+}
+
+const currentDocChatId = computed(() => docChatStore.currentDocChatId)
+
+// 将 currentNoteId 定义为计算属性
+const currentNoteId = computed(() => noteStore.currentNoteId)
+
+const handleVectorCommand = async (command) => {
+  try {
+    await globalStore.initializeVectorStores();
+    
+    switch (command) {
+      case 'current':
+        if (currentNoteId.value) {
+          await generateVectorForCurrentNote();
+        } else {
+          ElMessage.warning('请先选择一个文档');
+        }
+        break;
+      case 'all':
+        await generateVectorForAllNotes();
+        break;
+      case 'update':
+        await updateVectorForCurrentNote();
+        break;
+      case 'remove':
+        await removeVectorForCurrentNote();
+        break;
+      case 'summarizeNote':
+        await summarizeAndVectorizeNote();
+        break;
+      case 'summarizeChat':
+        await summarizeAndVectorizeChat();
+        break;
+    }
+  } catch (error) {
+    ElMessage.error(`操作失败: ${error.message}`);
+  }
+}
+
+const generateVectorForCurrentNote = async () => {
+  if (currentNoteId.value) {
+    await ragStore.addDocumentToVectorStore(currentNoteId.value);
+    ElMessage.success('当前文档的向量已生成并添加到数据库');
+  } else {
+    ElMessage.warning('请先选择一个文档');
+  }
+}
+
+const generateVectorForAllNotes = async () => {
+  console.log('开始串行生成所有文档的向量');
+  const noteIds = Object.keys(noteStore.noteTreeMap);
+  for (const noteId of noteIds) {
+    await ragStore.addDocumentToVectorStore(noteId);
+  }
+  ElMessage.success('所有文档的向量已生成并添加到数据库');
+}
+
+const updateVectorForCurrentNote = async () => {
+  if (noteStore.currentNoteId) {
+    await ragStore.updateDocumentInVectorStore(noteStore.currentNoteId);
+    ElMessage.success('当前文档的向量已更新');
+  } else {
+    ElMessage.warning('请先选择一个文档');
+  }
+}
+
+const removeVectorForCurrentNote = async () => {
+  if (noteStore.currentNoteId) {
+    await ragStore.removeDocumentFromVectorStore(noteStore.currentNoteId);
+    ElMessage.success('当前文档的向量已删除');
+  } else {
+    ElMessage.warning('请先选择一个文档');
+  }
+}
+
+const summarizeAndVectorizeNote = async () => {
+  if (noteStore.currentNoteId) {
+    const summary = await noteOverviewStore.getSummary(noteStore.currentNoteId);
+    if (!summary) {
+      // 从 noteContents 中获取笔记内容
+      const noteContent = noteStore.noteContents[noteStore.currentNoteId];
+      if (noteContent) {
+        const generatedSummary = await noteOverviewStore.generateSummary(noteStore.currentNoteId, noteContent);
+        await noteOverviewStore.addOrUpdateSummary(noteStore.currentNoteId, generatedSummary);
+      } else {
+        ElMessage.warning('无法获取笔记内容');
+        return;
+      }
+    }
+    await window.electronAPI.addNoteToVectorStore(noteStore.currentNoteId, summary);
+    ElMessage.success('当前文档的总结已生成向量并添加到数据库');
+  } else {
+    ElMessage.warning('请先选择一个文档');
+  }
+}
+
+const summarizeAndVectorizeChat = async () => {
+  if (currentDocChatId.value) {
+    const currentChat = docChatStore.currentDocChat;
+    if (currentChat) {
+      let summary = currentChat.summary;
+      if (!summary) {
+        summary = await docChatStore.generateDocChatSummary(currentChat.messages);
+        await docChatStore.summarizeAndUpdateDocChat(currentDocChatId.value);
+      }
+      await window.electronAPI.addChatToVectorStore(currentDocChatId.value, summary);
+      ElMessage.success('当前对话的总结已生成向量并添加到数据库');
+    } else {
+      ElMessage.warning('无法获取当前对话');
+    }
+  } else {
+    ElMessage.warning('请先选择一个对话');
   }
 }
 
@@ -379,4 +513,9 @@ const handlePluginCommand = (command) => {
 :deep(.el-dropdown-menu__item.is-active:hover) {
   background-color: var(--el-color-primary-light-8);
 }
+
+.vector-dropdown {
+  margin-left: 8px;
+}
 </style>
+
