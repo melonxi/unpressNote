@@ -1,23 +1,63 @@
 <template>
   <div class="chat-content">
+    <!-- 修改：简化关联笔记展示区域 -->
+    <div class="associated-notes-container">
+      <div class="associated-notes-list" v-show="showAssociatedNotes">
+        <el-tag
+          v-for="note in associatedNotes"
+          :key="note.id"
+          @click="openAssociatedNote(note.id)"
+          class="associated-note-tag"
+          closable
+          @close="disassociateNote(note.id)"
+        >
+          {{ note.title }}
+        </el-tag>
+      </div>
+      <el-button 
+        @click="toggleAssociatedNotes" 
+        size="small" 
+        class="toggle-associated-notes-btn"
+        :icon="showAssociatedNotes ? ArrowUp : ArrowDown"
+      />
+    </div>
+
     <div class="messages" ref="messagesContainer">
       <template v-if="currentMessages.length">
         <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
           <div class="message-content">
             <div class="message-header">
               <span class="message-role">{{ message.role === 'user' ? '用户' : 'AI' }}</span>
-              <el-tag v-if="message.isRag" size="small" type="success">RAG</el-tag>
-            </div>
-            <!-- 新增：RAG 信息显示 -->
-            <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
-              <div v-for="(info, infoIndex) in message.ragInfo" :key="infoIndex" class="rag-item">
-                <span class="rag-score">Score: {{ info.score.toFixed(4) }}</span>
-                <span class="rag-preview">Preview: {{ info.preview }}</span>
-                <span class="rag-note">From: {{ info.noteTitle }}</span>
-              </div>
+              <!-- 只在 AI 消息上显示 RAG 标签 -->
+              <el-tag v-if="message.role === 'assistant' && message.isRag" size="small" type="success">RAG</el-tag>
             </div>
             <Text v-if="message.role === 'assistant'" :text="message.content" />
             <div v-else>{{ message.content }}</div>
+            
+            <!-- 直接显示 RAG 信息 -->
+            <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
+              <div v-for="(groupedInfo, noteId) in groupRagInfoByNoteId(message.ragInfo)" :key="noteId" class="rag-group">
+                <div class="rag-group-header">
+                  <h4 class="rag-note-title">{{ groupedInfo[0].noteTitle }}</h4>
+                  <el-button
+                    size="small"
+                    @click="associateNote(noteId)"
+                    :disabled="isNoteAssociated(noteId)"
+                  >
+                    {{ isNoteAssociated(noteId) ? '已关联' : '关联' }}
+                  </el-button>
+                </div>
+                <div class="rag-items">
+                  <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
+                    <el-tooltip :content="info.preview" placement="top">
+                      <span class="rag-score" @click="showRagDetails(info)">
+                        Score: {{ info.score.toFixed(4) }}
+                      </span>
+                    </el-tooltip>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </template>
@@ -81,6 +121,20 @@
         </div>
       </div>
     </div>
+    
+    <!-- 新增：RAG 详情对话框 -->
+    <el-dialog
+      v-model="ragDetailsVisible"
+      title="RAG 详细信息"
+      width="50%"
+      :before-close="handleCloseRagDetails"
+    >
+      <div v-if="selectedRagInfo">
+        <p><strong>笔记标题：</strong>{{ selectedRagInfo.noteTitle }}</p>
+        <p><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(4) }}</p>
+        <p><strong>完整内容：</strong>{{ selectedRagInfo.content }}</p>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -88,8 +142,8 @@
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { VideoPlay } from '@element-plus/icons-vue'
+import { ElMessage, ElInput, ElButton, ElTag, ElCollapse, ElCollapseItem, ElTooltip } from 'element-plus'
+import { VideoPlay, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
 import { Send as IconSend, Add as IconAdd, Compression as IconCompression } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 
@@ -110,6 +164,49 @@ const currentMessages = computed(() => {
 })
 
 const useRag = ref(false)
+
+// 新增：关联笔记相关的状态和方法
+const showAssociatedNotes = ref(true)
+const associatedNotes = ref([])
+
+const toggleAssociatedNotes = () => {
+  showAssociatedNotes.value = !showAssociatedNotes.value
+}
+
+const loadAssociatedNotes = async () => {
+  if (currentDocChat.value) {
+    associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
+  }
+}
+
+const openAssociatedNote = (noteId) => {
+  noteStore.openNoteById(noteId)
+}
+
+const associateNote = async (noteId) => {
+  if (currentDocChat.value) {
+    await docChatStore.associateChatWithNote(currentDocChat.value.id, noteId)
+    await loadAssociatedNotes()
+    ElMessage.success('笔记已关联')
+  }
+}
+
+const disassociateNote = async (noteId) => {
+  if (currentDocChat.value) {
+    await docChatStore.disassociateChatFromNote(currentDocChat.value.id, noteId)
+    await loadAssociatedNotes()
+    ElMessage.success('笔记关联已解除')
+  }
+}
+
+const isNoteAssociated = (noteId) => {
+  return associatedNotes.value.some(note => note.id === noteId)
+}
+
+// 监听当前聊天的变化，更新关联笔记
+watch(currentDocChat, async () => {
+  await loadAssociatedNotes()
+})
 
 const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
@@ -202,6 +299,31 @@ const summarizeDocChat = async () => {
     ElMessage.error('总结文档聊天失败')
   }
 }
+
+// 新增：将 RAG 信息按 noteId 分组
+const groupRagInfoByNoteId = (ragInfo) => {
+  return ragInfo.reduce((acc, info) => {
+    if (!acc[info.noteId]) {
+      acc[info.noteId] = [];
+    }
+    acc[info.noteId].push(info);
+    return acc;
+  }, {});
+};
+
+// 新增：RAG 详情相关的状态和方法
+const ragDetailsVisible = ref(false)
+const selectedRagInfo = ref(null)
+
+const showRagDetails = (info) => {
+  selectedRagInfo.value = info
+  ragDetailsVisible.value = true
+}
+
+const handleCloseRagDetails = () => {
+  ragDetailsVisible.value = false
+  selectedRagInfo.value = null
+}
 </script>
 
 <style scoped>
@@ -210,6 +332,37 @@ const summarizeDocChat = async () => {
   height: 100%;
   width: 100%;
   flex-direction: column;
+  background-color: var(--background-light);
+}
+
+.associated-notes-container {
+  padding: 16px;
+  border-bottom: 1px solid var(--border-color);
+  position: relative; /* 添加这行以确保切换按钮定位正确 */
+}
+
+.associated-notes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.associated-note-tag {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.associated-note-tag:hover {
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
+}
+
+.toggle-associated-notes-btn {
+  position: absolute;
+  right: 16px;
+  bottom: -12px; /* 调整按钮位置 */
+  transform: translateY(50%);
+  z-index: 1;
 }
 
 .messages {
@@ -223,37 +376,102 @@ const summarizeDocChat = async () => {
 .message {
   max-width: 100%;
   margin-bottom: 15px;
-  padding: 10px 15px;
-  border-radius: 18px;
+  padding: 12px 16px;
+  border-radius: 12px;
   word-wrap: break-word;
+  box-shadow: 0 1px 3px var(--shadow-light);
 }
 
 .message.user {
-  align-self: stretch;
-  background-color: var(--secondary-color);
+  align-self: flex-end;
+  background-color: var(--primary-color);
   color: var(--text-inverted);
-  border-bottom-right-radius: 4px;
 }
 
 .message.assistant {
-  align-self: stretch;
+  align-self: flex-start;
   background-color: var(--secondary-dark);
   color: var(--text-primary);
-  border-bottom-left-radius: 4px;
-  box-shadow: 0 1px 2px var(--shadow-light);
 }
 
-.no-chat-selected {
-  flex-grow: 1;
+.message-header {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
-  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.message-role {
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.message-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.rag-info {
+  margin-top: 10px;
+  font-size: 0.9em;
+  background-color: var(--background-light);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.rag-info h4 {
+  margin-top: 0;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+
+.rag-group {
+  margin-bottom: 12px;
+  padding: 8px;
+  background-color: var(--background-color);
+  border-radius: 8px;
+}
+
+.rag-group-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.rag-note-title {
+  font-weight: bold;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.rag-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rag-item {
+  display: inline-block;
+}
+
+.rag-score {
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.rag-score:hover {
+  background-color: var(--primary-color-dark);
 }
 
 .input-area {
   padding: 16px;
-  box-shadow: 0 -5px 5px -5px var(--shadow-color);
+  background-color: var(--background-color);
+  border-top: 1px solid var(--border-color);
 }
 
 .input-container {
@@ -270,6 +488,7 @@ const summarizeDocChat = async () => {
   background-color: var(--background-light);
   border-color: var(--border-color);
   color: var(--text-primary);
+  border-radius: 8px;
 }
 
 .el-textarea__inner:focus {
@@ -287,8 +506,10 @@ const summarizeDocChat = async () => {
   --el-switch-off-color: var(--border-color);
 }
 
-.el-button {
-  flex-shrink: 0;
+.action-button {
+  --el-button-hover-bg-color: var(--primary-color);
+  --el-button-hover-text-color: var(--text-inverted);
+  --el-button-hover-border-color: var(--primary-color);
 }
 
 @media (max-width: 768px) {
@@ -302,10 +523,6 @@ const summarizeDocChat = async () => {
     margin-bottom: 12px;
   }
 
-  .el-button {
-    flex-grow: 1;
-  }
-
   .action-buttons {
     flex-wrap: wrap;
     gap: 8px;
@@ -316,64 +533,53 @@ const summarizeDocChat = async () => {
   }
 }
 
-/* Add styles for the new buttons if needed */
-
-
-.message-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 5px;
+/* 新增：RAG 详情对话框样式 */
+.el-dialog__body {
+  max-height: 60vh;
+  overflow-y: auto;
 }
 
-.message-role {
-  font-weight: bold;
+pre {
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  background-color: var(--background-light);
+  padding: 10px;
+  border-radius: 4px;
 }
 
-.el-tag {
-  margin-left: 5px;
+/* 新增：自定义 el-collapse 和 el-collapse-item 的样式 */
+:deep(.el-collapse) {
+  border: none;
+  border-radius: 8px;
+  overflow: hidden;
+  background-color: var(--background-light);
 }
 
-/* 新增 RAG 信息样式 */
-.rag-info {
+:deep(.el-collapse-item__header) {
   background-color: var(--background-light);
   border-radius: 8px;
-  padding: 10px;
-  margin-bottom: 10px;
-  font-size: 0.9em;
+  border: none;
+  padding: 8px 16px;
 }
 
-.rag-item {
-  margin-bottom: 5px;
-  padding: 5px;
-  border-bottom: 1px solid var(--border-color);
+:deep(.el-collapse-item__wrap) {
+  border: none;
 }
 
-.rag-item:last-child {
-  border-bottom: none;
+:deep(.el-collapse-item__content) {
+  padding: 16px;
+  background-color: var(--background-light);
+  border-radius: 8px;
 }
 
-.rag-score, .rag-preview, .rag-note {
-  display: block;
-  margin-bottom: 3px;
+/* 新增：处理展开状态下的圆角 */
+:deep(.el-collapse-item.is-active .el-collapse-item__header) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 
-.rag-score {
-  font-weight: bold;
-  color: var(--primary-color);
-}
-
-.rag-preview {
-  font-style: italic;
-}
-
-.rag-note {
-  color: var(--text-secondary);
-}
-
-.action-button {
-  --el-button-hover-bg-color: var(--primary-color);
-  --el-button-hover-text-color: var(--text-inverted);
-  --el-button-hover-border-color: var(--primary-color);
+:deep(.el-collapse-item.is-active .el-collapse-item__content) {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
 }
 </style>

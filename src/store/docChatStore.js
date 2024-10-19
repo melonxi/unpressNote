@@ -266,7 +266,8 @@ export const useDocChatStore = defineStore('docChat', () => {
         const ragResults = await ragStore.performRAG(message)
         ragInfo = ragResults.map(([doc, score]) => ({
           score,
-          preview: doc.pageContent.substring(0, 10),
+          preview: doc.pageContent.substring(0, 100), // 保留预览，但增加长度
+          content: doc.pageContent, // 添加完整内容
           noteId: doc.metadata.noteId,
           noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
         }))
@@ -290,7 +291,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         abortController.value.signal
       )
 
-      // 如果使用了 RAG将 RAG 信息添加到 assistant 消息中
+      // 如果使用了 RAG，将 RAG 信息添加到 assistant 消息中
       if (useRag && ragInfo) {
         assistantMessage.ragInfo = ragInfo
       }
@@ -361,7 +362,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function generateDocChatSummary(messages) {
-    // 创建一个新的消息数组，包含系统消息和原始消息
+    // 创建一个新的消数组，包含系统消息和原始消息
     const summaryMessages = [
       {
         role: 'system',
