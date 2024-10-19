@@ -38,7 +38,7 @@ export const useRagStore = defineStore('rag', () => {
         console.log('向主进程传递的参数:', serializableConfig);
         await window.electronAPI.initializeVectorStore(serializableConfig);
         isInitialized.value = true;
-        console.log('获取到初始化信号:', isInitialized.value, "初始化完成");
+        console.log('初始化信号:', isInitialized.value, "初始化完成");
       } catch (error) {
         console.error('向量存储初始化失败:', error);
         throw new Error(`Failed to initialize vector store: ${error.message}`);
@@ -72,37 +72,42 @@ export const useRagStore = defineStore('rag', () => {
     let chunks = [];
     let currentChunk = '';
     let currentHeadings = [];
+    let lastHeadingDepth = 0;
 
-    function addChunk() {
+    function addChunk(forceNewChunk = false) {
       if (currentChunk.trim()) {
-        chunks.push(currentHeadings.join(' ') + '\n' + currentChunk.trim());
-        currentChunk = '';
+        const fullChunk = currentHeadings.join('\n') + '\n' + currentChunk.trim();
+        chunks.push(fullChunk);
+        if (forceNewChunk) {
+          currentChunk = '';
+        }
       }
     }
 
     structuredContent.forEach(item => {
       if (item.type === 'heading') {
-        // Update current headings based on depth
+        // 如果遇到新的标题，且不是子标题，则强制创建新的块
+        if (item.depth <= lastHeadingDepth) {
+          addChunk(true);
+        }
+        
+        // 更新当前标题层级
         currentHeadings = currentHeadings.slice(0, item.depth - 1);
         currentHeadings[item.depth - 1] = item.content;
+        lastHeadingDepth = item.depth;
+        
         currentChunk += item.content + '\n';
-      } else if (item.type === 'paragraph') {
-        // Add the previous chunk if it exists
-        addChunk();
-        // Start a new chunk with this paragraph
-        currentChunk = item.content + '\n';
       } else {
-        // For other types (like lists), just add to the current chunk
         currentChunk += item.content + '\n';
       }
 
-      // If the current chunk exceeds maxChunkSize, add it and start a new one
+      // 如果当前块超过最大大小，添加到chunks并开始新的块
       if (currentChunk.length > maxChunkSize) {
-        addChunk();
+        addChunk(true);
       }
     });
 
-    // Add any remaining content as the last chunk
+    // 添加最后剩余的内容
     addChunk();
 
     return chunks;
