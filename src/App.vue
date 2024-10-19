@@ -4,13 +4,14 @@
 
 <script setup>
 import { onMounted } from 'vue'
-import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore,useDocChatStore } from '@/store'
+import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore } from '@/store'
 
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
 const tagStore = useTagStore()
 const noteOverviewStore = useNoteOverviewStore()
 const docChatStore = useDocChatStore()
+const globalStore = useGlobalStore()
 
 onMounted(async () => {
   await Promise.all([
@@ -18,7 +19,8 @@ onMounted(async () => {
     aiStore.initializeAIChatHistory(),
     tagStore.fetchTags(),
     noteOverviewStore.initializeNoteOverviews(),
-    docChatStore.initializeDocChats()
+    docChatStore.initializeDocChats(),
+    globalStore.initializeVectorStores()
   ])
 })
 </script>

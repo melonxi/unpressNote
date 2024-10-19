@@ -6,6 +6,7 @@ import OpenAI from "openai"
 import { useSettingsStore } from './settingsStore'
 import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
+import { useGlobalStore } from './globalStore'  // 新增这行
 import { ChatOpenAI } from "@langchain/openai"
 import { Ollama } from "@langchain/ollama"
 import { StringOutputParser } from "@langchain/core/output_parsers"
@@ -24,6 +25,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   const noteStore = useNoteStore()
   const settingsStore = useSettingsStore()
   const ragStore = useRagStore()
+  const globalStore = useGlobalStore()  // 新增这行
 
   const docChats = ref([])
   const currentDocChatId = ref(null)
@@ -39,7 +41,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   const isSelectionMode = ref(false)
 
   // 新增 RAG 聊天相关的状态和方法
-  const isRagChatInitialized = ref(false)
+  //const isRagChatInitialized = ref(false)
   const ragChatMessages = ref([])
 
   async function initializeDocChats() {
@@ -277,7 +279,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
       const messagesForAI = [
-        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消息
+        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消��
         ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
         userMessage
       ]
@@ -421,16 +423,17 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 新增 RAG 聊天相关的方法
-  const initializeRagChat = async () => {
-    if (!isRagChatInitialized.value) {
-      await ragStore.initializeVectorStore()
-      isRagChatInitialized.value = true
-    }
-  }
+  //const initializeRagChat = async () => {
+  //  if (!isRagChatInitialized.value) {
+  //    await ragStore.initializeVectorStore()
+  //    isRagChatInitialized.value = true
+  //  }
+  //}
 
   const sendRagChatMessage = async (message) => {
-    if (!isRagChatInitialized.value) {
-      await initializeRagChat()
+    // 使用 globalStore 检查向量存储是否已初始化
+    if (!globalStore.isVectorStoreInitialized) {
+      await globalStore.initializeVectorStores()
     }
 
     const userMessage = { role: 'user', content: message }
@@ -538,9 +541,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     setSelectedDocChats,
     batchDeleteDocChats,
     //updateRagForNote,
-    isRagChatInitialized,
+    // isRagChatInitialized,
     ragChatMessages,
-    initializeRagChat,
+    //initializeRagChat,
     sendRagChatMessage,
     getAssociatedNotes,
     getAssociatedChats,

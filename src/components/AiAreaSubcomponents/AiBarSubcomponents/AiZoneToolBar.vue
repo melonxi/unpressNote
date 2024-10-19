@@ -51,6 +51,7 @@ import { DataAll, ExpandLeft, ExpandRight } from '@icon-park/vue-next'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useRagStore } from '@/store/ragStore'
+import { useGlobalStore } from '@/store/globalStore'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 
@@ -60,6 +61,7 @@ const toggleAiHistory = inject('toggleAiHistory')
 const settingsStore = useSettingsStore()
 const noteStore = useNoteStore()
 const ragStore = useRagStore()
+const globalStore = useGlobalStore()
 const { aiProfiles } = storeToRefs(settingsStore)
 
 const chatProfiles = computed(() => {
@@ -93,7 +95,7 @@ const currentNoteId = computed(() => noteStore.currentNoteId)
 
 const handleVectorCommand = async (command) => {
   try {
-    await ragStore.initializeVectorStore();
+    await globalStore.initializeVectorStores();
     
     switch (command) {
       case 'current':

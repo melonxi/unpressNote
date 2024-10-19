@@ -1,15 +1,20 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('electronAPI', {
-  initializeVectorStore: (config) => ipcRenderer.invoke('initializeVectorStore', config),
+const electronAPI = {
+  initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
   performRAG: (query, k) => ipcRenderer.invoke('performRAG', query, k),
   saveVectorStore: () => ipcRenderer.invoke('saveVectorStore'),
   loadVectorStore: (config) => ipcRenderer.invoke('loadVectorStore', config),
   deleteSavedIndex: () => ipcRenderer.invoke('deleteSavedIndex'),
-  // Add the new method for removing documents
-  removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId)
-});
+  removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId),
+  addNoteToVectorStore: (noteId, summary) => ipcRenderer.invoke('addNoteToVectorStore', noteId, summary),
+  addChatToVectorStore: (chatId, summary) => ipcRenderer.invoke('addChatToVectorStore', chatId, summary),
+  searchSimilarNotes: (query, k) => ipcRenderer.invoke('searchSimilarNotes', query, k),
+  searchSimilarChats: (query, k) => ipcRenderer.invoke('searchSimilarChats', query, k),
+};
+
+contextBridge.exposeInMainWorld('electronAPI', electronAPI);
 
 window.addEventListener('DOMContentLoaded', () => {
   const replaceText = (selector, text) => {
@@ -20,4 +25,4 @@ window.addEventListener('DOMContentLoaded', () => {
   for (const dependency of ['chrome', 'node', 'electron']) {
     replaceText(`${dependency}-version`, process.versions[dependency])
   }
-})
+});

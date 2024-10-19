@@ -1,8 +1,8 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
-const { HNSWLib } = require("@langchain/community/vectorstores/hnswlib");
-const { OpenAIEmbeddings } = require("@langchain/openai");
-const { OllamaEmbeddings } = require("@langchain/ollama");
+const ragVector = require('./RagVector');
+const noteVectorStore = require('./noteVector');
+const chatVectorStore = require('./chatVector');
 
 let vectorStore;
 let globalEmbeddingConfig;
@@ -30,81 +30,34 @@ function createWindow () {
   }
 }
 
-async function initializeVectorStore(embeddingConfig) {
-  console.log('当前在主进程的初始化呈现中，从渲染进程获取到:', JSON.stringify(embeddingConfig));
-  globalEmbeddingConfig = embeddingConfig;
-  
-  if (embeddingConfig.interfaceType === 'openai') {
-    globalEmbeddings = new OpenAIEmbeddings({
-      openAIApiKey: embeddingConfig.apiKey,
-      modelName: embeddingConfig.model,
-    });
-  } else if (embeddingConfig.interfaceType === 'ollama') {
-    globalEmbeddings = new OllamaEmbeddings({
-      baseUrl: embeddingConfig.baseUrl,
-      model: embeddingConfig.model,
-      requestOptions: {
-        useMmap: embeddingConfig.useMmap,
-        numThread: embeddingConfig.numThread,
-        numGpu: embeddingConfig.numGpu,
-      },
-    });
-  } else {
-    throw new Error('Unsupported embedding interface type');
-  }
-  
-  try {
-    vectorStore = await HNSWLib.load(vectorStoreDirectory, globalEmbeddings);
-    console.log('现有向量存储加载成功');
-  } catch (error) {
-    console.log('未找到现有向量存储或加载出错，初始化新的向量存储');
-    // Create an empty vector store without calling fromDocuments
-    vectorStore = new HNSWLib(globalEmbeddings, {
-      space: 'cosine',
-      numDimensions: globalEmbeddings.dimensions
-    });
-    console.log('hnswLib初始化成功，创建了一个空的向量库实例');
-    // Don't auto-save here, as the store is empty
-  }
+
+async function initializeVectorStores(embeddingConfig) {
+  await ragVector.initialize(embeddingConfig);
+  await noteVectorStore.initialize(embeddingConfig);
+  await chatVectorStore.initialize(embeddingConfig);
 }
 
 app.whenReady().then(() => {
   console.log('App ready');
   createWindow();
   app.on('activate', function () {
-    console.log('App activate');
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 
   // 设置 IPC 处理程序
-  ipcMain.handle('initializeVectorStore', async (event, embeddingConfig) => {
-    console.log('Received request to initialize vector store');
+  ipcMain.handle('initializeVectorStores', async (event, embeddingConfig) => {
     try {
-      // 确保只传递必要的、可序列化的配置
-      const serializableConfig = {
-        interfaceType: embeddingConfig.interfaceType,
-        apiKey: embeddingConfig.apiKey,
-        model: embeddingConfig.model,
-        baseUrl: embeddingConfig.baseUrl,
-        useMmap: embeddingConfig.useMmap,
-        numThread: embeddingConfig.numThread,
-        numGpu: embeddingConfig.numGpu,
-      };
-      await initializeVectorStore(serializableConfig);
-      console.log('Vector store initialization completed');
+      await initializeVectorStores(embeddingConfig);
       return true;
     } catch (error) {
-      console.error('Error initializing vector store:', error);
+      console.error('Error initializing vector stores:', error);
       throw error;
     }
   });
 
   ipcMain.handle('addDocumentToVectorStore', async (event, docs) => {
-    console.log(`Adding ${docs.length} documents to vector store`);
     try {
-      await vectorStore.addDocuments(docs);
-      console.log('Documents added successfully');
-      await autoSaveVectorStore(); // 自动保存
+      await ragVector.addDocuments(docs);
       return true;
     } catch (error) {
       console.error('Error adding documents to vector store:', error);
@@ -113,11 +66,8 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('performRAG', async (event, query, k) => {
-    console.log(`Performing RAG search with query: "${query}", k: ${k}`);
     try {
-      const results = await vectorStore.similaritySearchWithScore(query, k);
-      console.log(`RAG search completed, found ${results.length} results`);
-      return results;
+      return await ragVector.performRAG(query, k);
     } catch (error) {
       console.error('Error performing RAG search:', error);
       throw error;
@@ -125,18 +75,19 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('saveVectorStore', async () => {
-    await vectorStore.save(vectorStoreDirectory);
-    return vectorStoreDirectory;
+    try {
+      await ragVector.save();
+      return ragVector.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error saving vector store:', error);
+      throw error;
+    }
   });
 
   ipcMain.handle('loadVectorStore', async (event, embeddingConfig) => {
-    if (!globalEmbeddings) {
-      await initializeVectorStore(embeddingConfig);
-    }
     try {
-      vectorStore = await HNSWLib.load(vectorStoreDirectory, globalEmbeddings);
-      console.log('Vector store loaded successfully');
-      return vectorStoreDirectory;
+      await ragVector.load(embeddingConfig);
+      return ragVector.vectorStoreDirectory;
     } catch (error) {
       console.error('Error loading vector store:', error);
       throw error;
@@ -144,24 +95,61 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('deleteSavedIndex', async () => {
-    await HNSWLib.delete({ directory: vectorStoreDirectory });
-    return vectorStoreDirectory;
+    try {
+      await ragVector.deleteSavedIndex();
+      return ragVector.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error deleting saved index:', error);
+      throw error;
+    }
   });
 
   ipcMain.handle('removeDocumentsFromVectorStore', async (event, noteId) => {
-    console.log(`Removing documents for noteId: ${noteId} from vector store`);
     try {
-      const documentsToKeep = await vectorStore.similaritySearch("", vectorStore.index.getCurrentCount());
-      const filteredDocuments = documentsToKeep.filter(doc => doc.metadata.noteId !== noteId);
-      
-      // 使用全局 embeddings 变量重新初始化向量存储
-      vectorStore = await HNSWLib.fromDocuments(filteredDocuments, globalEmbeddings);
-      
-      console.log(`Documents for noteId ${noteId} removed successfully`);
-      await autoSaveVectorStore();
+      await ragVector.removeDocuments(noteId);
       return true;
     } catch (error) {
       console.error('Error removing documents from vector store:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('addNoteToVectorStore', async (event, noteId, summary) => {
+    try {
+      await noteVectorStore.addNote(noteId, summary);
+      await noteVectorStore.save();
+      return true;
+    } catch (error) {
+      console.error('Error adding note to vector store:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('addChatToVectorStore', async (event, chatId, summary) => {
+    try {
+      await chatVectorStore.addChat(chatId, summary);
+      await chatVectorStore.save();
+      return true;
+    } catch (error) {
+      console.error('Error adding chat to vector store:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('searchSimilarNotes', async (event, query, k) => {
+    try {
+      return await noteVectorStore.searchSimilarNotes(query, k);
+    } catch (error) {
+      console.error('Error searching similar notes:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('searchSimilarChats', async (event, query, k) => {
+    try {
+      return await chatVectorStore.searchSimilarChats(query, k);
+    } catch (error) {
+      console.error('Error searching similar chats:', error);
       throw error;
     }
   });

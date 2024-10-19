@@ -2,43 +2,42 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { useNoteStore } from './noteStore'
 import { useSettingsStore } from './settingsStore'
+import { useGlobalStore } from './globalStore'
 import { RecursiveCharacterTextSplitter } from "langchain/text_splitter"
 
 export const useRagStore = defineStore('rag', () => {
   const noteStore = useNoteStore() 
   const settingsStore = useSettingsStore()
+  const globalStore = useGlobalStore()
 
-  const isInitialized = ref(false)
-
-  const currentEmbeddingProfile = computed(() => settingsStore.currentEmbeddingProfile)
   const currentRankerProfile = computed(() => settingsStore.currentRankerProfile)
 
   async function initializeVectorStore() {
-    if (!isInitialized.value) {
+    if (!globalStore.isVectorStoreInitialized) {
       console.log('尚未初始化，开始尝试初始化,');
       try {
-        console.log('当前的embedding配置:', currentEmbeddingProfile.value);
+        console.log('当前的embedding配置:', currentRankerProfile.value);
         const serializableConfig = {
-          interfaceType: currentEmbeddingProfile.value.interfaceType,
-          apiKey: currentEmbeddingProfile.value.apiKey,
-          useMmap: currentEmbeddingProfile.value.useMmap,
-          numThread: currentEmbeddingProfile.value.numThread,
-          numGpu: currentEmbeddingProfile.value.numGpu,
+          interfaceType: currentRankerProfile.value.interfaceType,
+          apiKey: currentRankerProfile.value.apiKey,
+          useMmap: currentRankerProfile.value.useMmap,
+          numThread: currentRankerProfile.value.numThread,
+          numGpu: currentRankerProfile.value.numGpu,
         };
 
         // 根据interfaceType设置model和baseUrl
-        if (currentEmbeddingProfile.value.interfaceType === 'ollama') {
-          serializableConfig.model = currentEmbeddingProfile.value.ollama.model;
-          serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl;
+        if (currentRankerProfile.value.interfaceType === 'ollama') {
+          serializableConfig.model = currentRankerProfile.value.ollama.model;
+          serializableConfig.baseUrl = currentRankerProfile.value.ollama.baseUrl;
         } else {
-          serializableConfig.model = currentEmbeddingProfile.value.model;
-          serializableConfig.baseUrl = currentEmbeddingProfile.value.baseUrl;
+          serializableConfig.model = currentRankerProfile.value.model;
+          serializableConfig.baseUrl = currentRankerProfile.value.baseUrl;
         }
 
         console.log('向主进程传递的参数:', serializableConfig);
-        await window.electronAPI.initializeVectorStore(serializableConfig);
-        isInitialized.value = true;
-        console.log('初始化信号:', isInitialized.value, "初始化完成");
+        await window.electronAPI.initializeVectorStores(serializableConfig);
+        globalStore.isVectorStoreInitialized = true;
+        console.log('初始化信号:', globalStore.isVectorStoreInitialized, "初始化完成");
       } catch (error) {
         console.error('向量存储初始化失败:', error);
         throw new Error(`Failed to initialize vector store: ${error.message}`);
@@ -68,7 +67,7 @@ export const useRagStore = defineStore('rag', () => {
     return result;
   }
 
-  function splitDocumentIntoChunks(structuredContent, maxChunkSize = 1000) {
+  function splitDocumentIntoChunks(structuredContent, maxChunkSize = 200) {
     let chunks = [];
     let currentChunk = '';
     let currentHeadings = [];
@@ -114,8 +113,8 @@ export const useRagStore = defineStore('rag', () => {
   }
 
   async function addDocumentToVectorStore(noteId) {
-    if (!isInitialized.value) {
-      await initializeVectorStore();
+    if (!globalStore.isVectorStoreInitialized) {
+      await globalStore.initializeVectorStores();
     }
     
     const noteContent = noteStore.noteContents[noteId];
@@ -144,9 +143,9 @@ export const useRagStore = defineStore('rag', () => {
   }
 
   async function performRAG(query, k = 5) {
-    if (!isInitialized.value) {
+    if (!globalStore.isVectorStoreInitialized) {
       console.log('Vector store not initialized. Initializing...');
-      await initializeVectorStore();
+      await globalStore.initializeVectorStores();
     }
     
     console.log(`Performing RAG query: "${query}" with k=${k}`);
@@ -186,7 +185,7 @@ export const useRagStore = defineStore('rag', () => {
   }
 
   async function removeDocumentFromVectorStore(noteId) {
-    if (!isInitialized.value) {
+    if (!globalStore.isVectorStoreInitialized) {
       console.error('Vector store is not initialized');
       return;
     }
@@ -206,7 +205,7 @@ export const useRagStore = defineStore('rag', () => {
   }
 
   async function saveVectorStore() {
-    if (isInitialized.value) {
+    if (globalStore.isVectorStoreInitialized) {
       // 使用 IPC 调用主进程来获取正确的路径和保存向量存储
       const result = await window.electronAPI.saveVectorStore();
       console.log('Vector store saved:', result);
@@ -219,21 +218,21 @@ export const useRagStore = defineStore('rag', () => {
     try {
       // 创建一个只包含必要、可序列化数据的配置对象
       const serializableConfig = {
-        interfaceType: currentEmbeddingProfile.value.interfaceType,
-        apiKey: currentEmbeddingProfile.value.apiKey,
-        model: currentEmbeddingProfile.value.model,
-        baseUrl: currentEmbeddingProfile.value.baseUrl,
-        useMmap: currentEmbeddingProfile.value.useMmap,
-        numThread: currentEmbeddingProfile.value.numThread,
-        numGpu: currentEmbeddingProfile.value.numGpu,
+        interfaceType: currentRankerProfile.value.interfaceType,
+        apiKey: currentRankerProfile.value.apiKey,
+        model: currentRankerProfile.value.model,
+        baseUrl: currentRankerProfile.value.baseUrl,
+        useMmap: currentRankerProfile.value.useMmap,
+        numThread: currentRankerProfile.value.numThread,
+        numGpu: currentRankerProfile.value.numGpu,
       };
 
       const result = await window.electronAPI.loadVectorStore(serializableConfig);
-      isInitialized.value = true;
+      globalStore.isVectorStoreInitialized = true;
       console.log('Vector store loaded:', result);
     } catch (error) {
       console.error('Error loading vector store:', error);
-      isInitialized.value = false;
+      globalStore.isVectorStoreInitialized = false;
     }
   }
 
@@ -241,11 +240,10 @@ export const useRagStore = defineStore('rag', () => {
     // 使用 IPC 调用主进程来删除保存的索引
     const result = await window.electronAPI.deleteSavedIndex();
     console.log('Deleted saved index:', result);
-    isInitialized.value = false;
+    globalStore.isVectorStoreInitialized = false;
   }
 
   return {
-    initializeVectorStore,
     addDocumentToVectorStore,
     performRAG,
     removeDocumentFromVectorStore,

@@ -142,7 +142,8 @@
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { ElMessage, ElInput, ElButton, ElTag, ElCollapse, ElCollapseItem, ElTooltip } from 'element-plus'
+import { useGlobalStore } from '@/store/globalStore' // 新增这行
+import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
 import { VideoPlay, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
 import { Send as IconSend, Add as IconAdd, Compression as IconCompression } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
@@ -153,6 +154,7 @@ const showAiHistory = inject('showAiHistory', ref(true))
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
+const globalStore = useGlobalStore() // 新增这行
 const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
@@ -212,6 +214,11 @@ const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
 
   try {
+    // 确保向量存储已初始化
+    if (!globalStore.isVectorStoreInitialized) {
+      await globalStore.initializeVectorStores()
+    }
+
     if (!currentDocChat.value) {
       // 如果没有当前文档聊天，创建一个新的
       await createNewDocChat()
@@ -281,6 +288,8 @@ onMounted(() => {
   updateChatContentHeight()
   docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
+  // 可以考虑在这里初始化向量存储，如果需要的话
+  // globalStore.initializeVectorStores()
 })
 
 onBeforeUnmount(() => {
