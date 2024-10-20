@@ -1,6 +1,6 @@
 <template>
   <div class="card related-chats-section">
-    <h3>Related Chats</h3>
+    <h3>相关对话</h3>
     <div class="button-group">
       <el-button @click="findSimilarChats" size="small">Find Similar Chats</el-button>
       <el-button @click="showLinkChatDialog" size="small">Link New Chat</el-button>

@@ -51,6 +51,23 @@
     </div>
 
     <div class="right-button">
+      <!-- Add new vector generation dropdown -->
+      <el-dropdown @command="handleVectorCommand" class="vector-dropdown">
+        <el-button circle>
+          <data-all theme="outline"/>
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="current" :disabled="!currentNoteId">为当前文档生成向量</el-dropdown-item>
+            <el-dropdown-item command="all">为所有文档生成向量</el-dropdown-item>
+            <el-dropdown-item command="update" :disabled="!currentNoteId">更新当前文档向量</el-dropdown-item>
+            <el-dropdown-item command="remove" :disabled="!currentNoteId">删除当前文档向量</el-dropdown-item>
+            <el-dropdown-item command="summarizeNote" :disabled="!currentNoteId">为当前文档总结生成向量</el-dropdown-item>
+            <el-dropdown-item command="summarizeChat" :disabled="!currentDocChatId">为当前对话总结生成向量</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
       <el-dropdown 
         @command="handlePluginCommand" 
         trigger="hover"
@@ -76,23 +93,6 @@
             >
               <brain theme="outline" /> 问文档
             </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-      
-      <!-- Add new vector generation dropdown -->
-      <el-dropdown @command="handleVectorCommand" class="vector-dropdown">
-        <el-button circle>
-          <data-all theme="outline"/>
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="current" :disabled="!currentNoteId">为当前文档生成向量</el-dropdown-item>
-            <el-dropdown-item command="all">为所有文档生成向量</el-dropdown-item>
-            <el-dropdown-item command="update" :disabled="!currentNoteId">更新当前文档向量</el-dropdown-item>
-            <el-dropdown-item command="remove" :disabled="!currentNoteId">删除当前文档向量</el-dropdown-item>
-            <el-dropdown-item command="summarizeNote" :disabled="!currentNoteId">为当前文档总结生成向量</el-dropdown-item>
-            <el-dropdown-item command="summarizeChat" :disabled="!currentDocChatId">为当前对话总结生成向量</el-dropdown-item>
           </el-dropdown-menu>
         </template>
       </el-dropdown>
