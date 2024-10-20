@@ -155,19 +155,10 @@ app.whenReady().then(() => {
   });
 });
 
-// 自动保存函数
-async function autoSaveVectorStore() {
-  if (vectorStore) {
-    await vectorStore.save(vectorStoreDirectory);
-    console.log('Vector store auto-saved',"保存路径：",vectorStoreDirectory);
-  }
-}
-
-// 在应用退出前保存
-app.on('will-quit', async (event) => {
-  event.preventDefault(); // 防止应用立即退出
-  await autoSaveVectorStore();
-  app.exit(0);
+// 修改应用退出前的处理
+app.on('will-quit', (event) => {
+  // 不再需要阻止应用立即退出，因为不需要手动保存
+  console.log('应用程序正在退出');
 });
 
 app.on('window-all-closed', function () {

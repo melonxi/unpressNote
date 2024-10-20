@@ -1,29 +1,49 @@
-const { HNSWLib } = require("@langchain/community/vectorstores/hnswlib");
 const { OpenAIEmbeddings } = require("@langchain/openai");
 const { OllamaEmbeddings } = require("@langchain/ollama");
 const path = require('path');
 const { app } = require('electron');
+const lancedb = require("@lancedb/lancedb");
+const arrow = require("apache-arrow");
 
 class ChatVectorStore {
   constructor() {
     this.vectorStore = null;
     this.embeddings = null;
-    this.vectorStoreDirectory = path.join(app.getPath('userData'), 'chatVectorStore');
+    this.vectorStoreDirectory = path.join(app.getPath('userData'), 'LanceDB', 'chatVectorStore');
+    this.db = null;
+    this.table = null;
   }
 
   async initialize(embeddingConfig) {
-    console.log('Initializing chat vector store with config:', JSON.stringify(embeddingConfig));
+    console.log('初始化聊天向量存储，配置：', JSON.stringify(embeddingConfig));
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
-      this.vectorStore = await HNSWLib.load(this.vectorStoreDirectory, this.embeddings);
-      console.log('Existing chat vector store loaded');
+      console.log("尝试连接LanceDB数据库，路径：", this.vectorStoreDirectory);
+      this.db = await lancedb.connect(this.vectorStoreDirectory);
+      
+      try {
+        this.table = await this.db.openTable("chat_vectors");
+        console.log('已加载现有聊天向量存储表');
+      } catch (error) {
+        console.log('创建新的聊天向量存储表');
+        
+        const embeddingDimension = await this.getEmbeddingDimension();
+        
+        const schema = new arrow.Schema([
+          new arrow.Field("vector", new arrow.Float32()),
+          new arrow.Field("content", new arrow.Utf8()),
+          new arrow.Field("chatId", new arrow.Utf8())
+        ]);
+        this.table = await this.db.createEmptyTable("chat_vectors", schema);
+      }
+      console.log("chat_vectors表初始化完成");
+      console.log("chat_vectors表行数：",this.table.countRows());
+      console.log("chat_vectors表概略：",this.table.display());
+      console.log('LanceDB聊天向量存储初始化完成');
     } catch (error) {
-      console.log('Initializing new chat vector store');
-      this.vectorStore = new HNSWLib(this.embeddings, {
-        space: 'cosine',
-        numDimensions: this.embeddings.dimensions
-      });
+      console.error('初始化LanceDB时出错：', error);
+      throw error;
     }
   }
 
@@ -39,12 +59,13 @@ class ChatVectorStore {
         model: embeddingConfig.model,
       });
     } else {
-      throw new Error('Unsupported embedding interface type');
+      throw new Error('不支持的嵌入接口类型');
     }
   }
 
   async addChat(chatId, summary) {
-    await this.vectorStore.addDocuments([{ pageContent: summary, metadata: { chatId } }]);
+    const vector = await this.embeddings.embedQuery(summary);
+    await this.table.add([{ vector, content: summary, chatId }]);
   }
 
   async updateChat(chatId, newSummary) {
@@ -53,19 +74,23 @@ class ChatVectorStore {
   }
 
   async removeChat(chatId) {
-    const documents = await this.vectorStore.similaritySearch("", this.vectorStore.index.getCurrentCount());
-    const filteredDocuments = documents.filter(doc => doc.metadata.chatId !== chatId);
-    this.vectorStore = await HNSWLib.fromDocuments(filteredDocuments, this.embeddings);
+    await this.table.delete(`metadata.chatId = '${chatId}'`);
   }
 
   async searchSimilarChats(query, k = 5) {
-    return await this.vectorStore.similaritySearch(query, k);
+    const queryVector = await this.embeddings.embedQuery(query);
+    return await this.table.search(queryVector).limit(k).execute();
   }
 
   async save() {
-    await this.vectorStore.save(this.vectorStoreDirectory);
+    console.log('LanceDB自动保存数据，无需手动保存');
+  }
+
+  // 添加这个新方法来获取嵌入维度
+  async getEmbeddingDimension() {
+    const testEmbedding = await this.embeddings.embedQuery("测试文本");
+    return testEmbedding.length;
   }
 }
 
 module.exports = new ChatVectorStore();
-
