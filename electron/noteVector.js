@@ -31,9 +31,15 @@ class NoteVectorStore {
         const embeddingDimension = await this.getEmbeddingDimension();
         
         const schema = new arrow.Schema([
-          new arrow.Field("vector", new arrow.Float32()),
-          new arrow.Field("content", new arrow.Utf8()),
-          new arrow.Field("noteId", new arrow.Utf8())
+            new arrow.Field(
+                "vector",
+                new arrow.FixedSizeList(
+                  2,
+                  new arrow.Field("item", new arrow.Float32(), true),
+                ),
+              ),
+          new arrow.Field("content", new arrow.Utf8(), true),
+          new arrow.Field("noteid", new arrow.Utf8(), true)
         ]);
         this.table = await this.db.createEmptyTable("notes", schema);
       }
@@ -64,8 +70,15 @@ class NoteVectorStore {
   }
 
   async addNote(noteId, summary) {
+    console.log(`添加笔记，noteId: ${noteId}`);
     const vector = await this.embeddings.embedQuery(summary);
-    await this.table.add([{ vector, content: summary, noteId }]);
+    const record = {
+      vector: vector,
+      content: summary,
+      noteid: noteId.toString()
+    };
+    await this.table.add([record]);
+    console.log('笔记添加成功');
   }
 
   async updateNote(noteId, newSummary) {
@@ -74,7 +87,20 @@ class NoteVectorStore {
   }
 
   async removeNote(noteId) {
-    await this.table.delete(`noteId = '${noteId}'`);
+    console.log(`开始从向量存储中移除noteId为 ${noteId} 的笔记`);
+    const initialCount = await this.table.countRows();
+    console.log("移除前数据库中笔记向量存储表的行数：", initialCount);
+
+    try {
+      await this.table.delete(`noteid = "${noteId}"`);
+      console.log(`已执行删除操作`);
+      const finalCount = await this.table.countRows();
+      console.log("移除后数据库中笔记向量存储表的行数：", finalCount);
+      console.log(`实际删除的行数：${initialCount - finalCount}`);
+    } catch (error) {
+      console.error('删除笔记时出错：', error);
+      throw error;
+    }
   }
 
   async searchSimilarNotes(query, k = 5) {

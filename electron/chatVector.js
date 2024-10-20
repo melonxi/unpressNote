@@ -31,9 +31,15 @@ class ChatVectorStore {
         const embeddingDimension = await this.getEmbeddingDimension();
         
         const schema = new arrow.Schema([
-          new arrow.Field("vector", new arrow.Float32()),
-          new arrow.Field("content", new arrow.Utf8()),
-          new arrow.Field("chatId", new arrow.Utf8())
+            new arrow.Field(
+                "vector",
+                new arrow.FixedSizeList(
+                  2,
+                  new arrow.Field("item", new arrow.Float32(), true),
+                ),
+              ),
+          new arrow.Field("content", new arrow.Utf8(), true),
+          new arrow.Field("chatid", new arrow.Utf8(), true)
         ]);
         this.table = await this.db.createEmptyTable("chat_vectors", schema);
       }
@@ -64,8 +70,15 @@ class ChatVectorStore {
   }
 
   async addChat(chatId, summary) {
+    console.log(`添加聊天记录，chatId: ${chatId}`);
     const vector = await this.embeddings.embedQuery(summary);
-    await this.table.add([{ vector, content: summary, chatId }]);
+    const record = {
+      vector: vector,
+      content: summary,
+      chatid: chatId.toString()
+    };
+    await this.table.add([record]);
+    console.log('聊天记录添加成功');
   }
 
   async updateChat(chatId, newSummary) {
@@ -74,7 +87,20 @@ class ChatVectorStore {
   }
 
   async removeChat(chatId) {
-    await this.table.delete(`metadata.chatId = '${chatId}'`);
+    console.log(`开始从向量存储中移除chatId为 ${chatId} 的聊天记录`);
+    const initialCount = await this.table.countRows();
+    console.log("移除前数据库中聊天向量存储表的行数：", initialCount);
+
+    try {
+      await this.table.delete(`chatid = "${chatId}"`);
+      console.log(`已执行删除操作`);
+      const finalCount = await this.table.countRows();
+      console.log("移除后数据库中聊天向量存储表的行数：", finalCount);
+      console.log(`实际删除的行数：${initialCount - finalCount}`);
+    } catch (error) {
+      console.error('删除聊天记录时出错：', error);
+      throw error;
+    }
   }
 
   async searchSimilarChats(query, k = 5) {

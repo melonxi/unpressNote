@@ -15,16 +15,13 @@ class RagVector {
   }
 
   async initialize(embeddingConfig) {
-    console.log('初始化RAG向量存储，配置：', JSON.stringify(embeddingConfig));
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
-      console.log("尝试连接LanceDB数据库，路径：", this.vectorStoreDirectory);
       this.db = await lancedb.connect(this.vectorStoreDirectory);
       
       try {
         this.table = await this.db.openTable("rag_vectors");
-        console.log('已加载现有RAG向量存储表');
       } catch (error) 
         {
         console.log('创建新的RAG向量存储表');
@@ -32,19 +29,22 @@ class RagVector {
         const embeddingDimension = await this.getEmbeddingDimension();
         
         const schema = new arrow.Schema([
-          new arrow.Field("vector", new arrow.Float32()),
-          new arrow.Field("text", new arrow.Utf8()),
-          new arrow.Field("noteId", new arrow.Utf8()),
-          new arrow.Field("source", new arrow.Utf8()),
-          new arrow.Field("timestamp", new arrow.Int64()),
-          new arrow.Field("chunkIndex", new arrow.Int32())
+            new arrow.Field(
+                "vector",
+                new arrow.FixedSizeList(
+                  2,
+                  new arrow.Field("item", new arrow.Float32(), true),
+                ),
+              ),
+          new arrow.Field("text", new arrow.Utf8(), true),
+          new arrow.Field("noteid", new arrow.Utf8(), true),
+          new arrow.Field("source", new arrow.Utf8(), true),
+          new arrow.Field("timestamp", new arrow.Int64(), true),
+          new arrow.Field("chunkindex", new arrow.Int32(), true)
         ]);
         this.table = await this.db.createEmptyTable("rag_vectors", schema);
       }
       console.log("rag_vectors表初始化完成");
-      console.log("rag_vectors表行数：",this.table.countRows());
-      console.log("rag_vectors表概略：",this.table.display());
-      console.log('LanceDB RAG向量存储初始化完成');
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
       throw error;
@@ -73,16 +73,19 @@ class RagVector {
   }
 
   async addDocuments(docs) {
-    console.log(`向向量存储添加 ${docs.length} 个文档`);
+    console.log("添加前数据库中RAG向量存储表的行数：", await this.table.countRows());
+    console.log(`向向量存储添加 ${docs.length} 个档`);
     const vectors = await this.embeddings.embedDocuments(docs.map(doc => doc.pageContent));
+    //console.log("通过嵌入模型得到的向量vectors：",vectors);
     const records = docs.map((doc, index) => ({
       vector: vectors[index],
       text: doc.pageContent,
-      noteId: doc.metadata.noteId,
+      noteid: doc.metadata.noteId.toString(), // 确保 noteId 是字符串
       source: doc.metadata.source,
       timestamp: doc.metadata.timestamp,
-      chunkIndex: doc.metadata.chunkIndex
+      chunkindex: doc.metadata.chunkIndex
     }));
+    console.log("添加的记录records：",records);
     await this.table.add(records);
     console.log('文档添加成功');
   }
@@ -118,9 +121,20 @@ class RagVector {
   }
 
   async removeDocuments(noteId) {
-    console.log(`从向量存储中移除noteId为 ${noteId} 的文档`);
-    await this.table.delete(`noteId = '${noteId}'`);
-    console.log(`已成功移除noteId ${noteId} 的文档`);
+    console.log(`开始从向量存储中移除noteId为 ${noteId} 的文档`);
+    const initialCount = await this.table.countRows();
+    console.log("移除前数据库中RAG向量存储表的行数：", initialCount);
+
+    try {
+      await this.table.delete(`noteid = "${noteId}"`);
+      console.log(`已执行删除操作`);
+      const finalCount = await this.table.countRows();
+      console.log("移除后数据库中RAG向量存储表的行数：", finalCount);
+      console.log(`实际删除的行数：${initialCount - finalCount}`);
+    } catch (error) {
+      console.error('删除文档时出错：', error);
+      throw error;
+    }
   }
 
   // 添加这个新方法来获取嵌入维度
