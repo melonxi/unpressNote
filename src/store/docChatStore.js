@@ -515,7 +515,19 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   // 新增：解除聊天和笔记的关联
   async function disassociateChatFromNote(chatId, noteId) {
-    await db.chatNoteAssociations.where({ chatId, noteId }).delete()
+    try {
+      await db.chatNoteAssociations.where({ chatId, noteId }).delete()
+      // 可能还需要更新本地状态
+      const index = docChats.value.findIndex(chat => chat.id === chatId)
+      if (index !== -1) {
+        const updatedChat = { ...docChats.value[index] }
+        updatedChat.associatedNotes = updatedChat.associatedNotes.filter(id => id !== noteId)
+        docChats.value[index] = updatedChat
+      }
+    } catch (error) {
+      console.error('Error disassociating chat from note:', error)
+      throw error
+    }
   }
 
   // 新增方法：搜索相似笔记
@@ -528,8 +540,9 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       const similarNotes = await window.electronAPI.searchSimilarNotes(docChat.summary, 5)
-      return similarNotes.map(note => ({
+      return similarNotes.map(([note, score]) => ({
         id: note.metadata.noteId,
+        score: 1 - score, // 将距离转换为相似度分数
         title: noteStore.noteTreeMap[note.metadata.noteId]?.title || 'Unknown Note',
         content: note.pageContent
       }))
@@ -537,6 +550,11 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.error('Error searching similar notes:', error)
       return []
     }
+  }
+
+  async function isChatLinkedToNote(chatId, noteId) {
+    const association = await db.chatNoteAssociations.where({ chatId, noteId }).first()
+    return !!association
   }
 
   return {
@@ -573,5 +591,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     associateChatWithNote,
     disassociateChatFromNote,
     searchSimilarNotes, // 添加新方法到返回对象
+    isChatLinkedToNote,
   }
 })

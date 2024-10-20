@@ -15,7 +15,6 @@ class NoteVectorStore {
   }
 
   async initialize(embeddingConfig) {
-    console.log('初始化笔记向量存储，配置：', JSON.stringify(embeddingConfig));
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
@@ -34,7 +33,7 @@ class NoteVectorStore {
             new arrow.Field(
                 "vector",
                 new arrow.FixedSizeList(
-                  2,
+                    embeddingDimension,
                   new arrow.Field("item", new arrow.Float32(), true),
                 ),
               ),
@@ -43,10 +42,6 @@ class NoteVectorStore {
         ]);
         this.table = await this.db.createEmptyTable("notes", schema);
       }
-      console.log("notes表初始化完成");
-      console.log("notes表行数：",this.table.countRows());
-      console.log("notes表概略：",this.table.display());
-      console.log('LanceDB笔记向量存储初始化完成');
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
       throw error;
@@ -87,16 +82,8 @@ class NoteVectorStore {
   }
 
   async removeNote(noteId) {
-    console.log(`开始从向量存储中移除noteId为 ${noteId} 的笔记`);
-    const initialCount = await this.table.countRows();
-    console.log("移除前数据库中笔记向量存储表的行数：", initialCount);
-
     try {
       await this.table.delete(`noteid = "${noteId}"`);
-      console.log(`已执行删除操作`);
-      const finalCount = await this.table.countRows();
-      console.log("移除后数据库中笔记向量存储表的行数：", finalCount);
-      console.log(`实际删除的行数：${initialCount - finalCount}`);
     } catch (error) {
       console.error('删除笔记时出错：', error);
       throw error;
@@ -104,8 +91,27 @@ class NoteVectorStore {
   }
 
   async searchSimilarNotes(query, k = 5) {
+    console.log(`执行笔记搜索，查询: "${query}", k: ${k}`);
     const queryVector = await this.embeddings.embedQuery(query);
-    return await this.table.search(queryVector).limit(k).execute();
+    const results = await this.table.search(queryVector)
+    .distanceType("cosine")
+    .limit(k)
+    .toArray();
+    console.log("笔记搜索完成",results.map(item=>item._distance));
+    const scoredResults = results.map(item => {
+        //console.log("处理结果项:", item.vector.length);
+        //const score = this.cosineSimilarity(queryVector, item.vector);
+        return [
+          {
+            pageContent: item.content,
+            metadata: {
+              noteId: item.noteid,
+            }
+          },
+          item._distance
+        ];
+    });
+    return scoredResults;
   }
 
   async save() {

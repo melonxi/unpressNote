@@ -32,7 +32,7 @@ class RagVector {
             new arrow.Field(
                 "vector",
                 new arrow.FixedSizeList(
-                  2,
+                    embeddingDimension,
                   new arrow.Field("item", new arrow.Float32(), true),
                 ),
               ),
@@ -73,38 +73,61 @@ class RagVector {
   }
 
   async addDocuments(docs) {
-    console.log("添加前数据库中RAG向量存储表的行数：", await this.table.countRows());
-    console.log(`向向量存储添加 ${docs.length} 个档`);
+    const beforeCount = await this.table.countRows();
+    console.log(`向向量存储添加 ${docs.length} 个文档的chunk`);
     const vectors = await this.embeddings.embedDocuments(docs.map(doc => doc.pageContent));
-    //console.log("通过嵌入模型得到的向量vectors：",vectors);
     const records = docs.map((doc, index) => ({
       vector: vectors[index],
       text: doc.pageContent,
-      noteid: doc.metadata.noteId.toString(), // 确保 noteId 是字符串
+      noteid: doc.metadata.noteId.toString(), 
       source: doc.metadata.source,
       timestamp: doc.metadata.timestamp,
       chunkindex: doc.metadata.chunkIndex
     }));
-    console.log("添加的记录records：",records);
     await this.table.add(records);
-    console.log('文档添加成功');
+    const afterCount = await this.table.countRows();
+    console.log(`完成添加，实际添加的行数：${afterCount - beforeCount}`);
   }
 
   async performRAG(query, k) {
     console.log(`执行RAG搜索，查询: "${query}", k: ${k}`);
-    const queryVector = await this.embeddings.embedQuery(query);
-    const results = await this.table.search(queryVector).limit(k).execute();
-    console.log(`RAG搜索完成，找到 ${results.length} 个结果`);
-    return results.map(item => ({
-      pageContent: item.text,
-      metadata: {
-        noteId: item.noteId,
-        source: item.source,
-        timestamp: item.timestamp,
-        chunkIndex: item.chunkIndex
-      },
-      score: item.score
-    }));
+    try {
+      const queryVector = await this.embeddings.embedQuery(query);
+      //console.log("查询向量queryVector：", queryVector);
+
+      const results = await this.table.search(queryVector)
+      .distanceType("cosine")
+      .limit(k)
+      .toArray();
+
+      console.log(`RAG搜索完成，找到 ${results.length} 个结果`);
+      
+      // 计算每个结果的相似度分数
+      const scoredResults = results.map(item => {
+        //console.log("处理结果项:", item.vector.length);
+        //const score = this.cosineSimilarity(queryVector, item.vector);
+        return [
+          {
+            pageContent: item.text,
+            metadata: {
+              noteId: item.noteid,
+              source: item.source,
+              timestamp: item.timestamp,
+              chunkIndex: item.chunkindex
+            }
+            
+          },
+          item._distance
+          
+        ];
+      });
+
+      //console.log("最终评分结果:", scoredResults);
+      return scoredResults;
+    } catch (error) {
+      console.error('执行RAG搜索时出错：', error);
+      throw error;
+    }
   }
 
   async save() {
@@ -123,14 +146,11 @@ class RagVector {
   async removeDocuments(noteId) {
     console.log(`开始从向量存储中移除noteId为 ${noteId} 的文档`);
     const initialCount = await this.table.countRows();
-    console.log("移除前数据库中RAG向量存储表的行数：", initialCount);
 
     try {
       await this.table.delete(`noteid = "${noteId}"`);
-      console.log(`已执行删除操作`);
       const finalCount = await this.table.countRows();
-      console.log("移除后数据库中RAG向量存储表的行数：", finalCount);
-      console.log(`实际删除的行数：${initialCount - finalCount}`);
+      console.log(`删除完成，实际删除的行数：${initialCount - finalCount}`);
     } catch (error) {
       console.error('删除文档时出错：', error);
       throw error;
@@ -163,6 +183,29 @@ class RagVector {
   // 新增方法：执行复杂查询
   async executeQuery(query) {
     return await this.table.query(query).execute();
+  }
+
+  // 新增方法：计算余弦相似度
+  cosineSimilarity(vecA, vecB) {
+    // 确保两个向量都是数组
+    const arrayA = Array.isArray(vecA) ? vecA : Object.values(vecA);
+    const arrayB = Array.isArray(vecB) ? vecB : Object.values(vecB);
+
+    if (arrayA.length !== arrayB.length) {
+      console.error('向量长度不匹配:', arrayA.length, arrayB.length);
+      return 0; // 或者抛出一个错误
+    }
+
+    const dotProduct = arrayA.reduce((sum, a, i) => sum + a * arrayB[i], 0);
+    const magnitudeA = Math.sqrt(arrayA.reduce((sum, a) => sum + a * a, 0));
+    const magnitudeB = Math.sqrt(arrayB.reduce((sum, b) => sum + b * b, 0));
+
+    if (magnitudeA === 0 || magnitudeB === 0) {
+      console.error('向量大小为零');
+      return 0; // 避免除以零
+    }
+
+    return dotProduct / (magnitudeA * magnitudeB);
   }
 }
 

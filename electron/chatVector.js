@@ -15,7 +15,6 @@ class ChatVectorStore {
   }
 
   async initialize(embeddingConfig) {
-    console.log('初始化聊天向量存储，配置：', JSON.stringify(embeddingConfig));
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
@@ -34,7 +33,7 @@ class ChatVectorStore {
             new arrow.Field(
                 "vector",
                 new arrow.FixedSizeList(
-                  2,
+                    embeddingDimension,
                   new arrow.Field("item", new arrow.Float32(), true),
                 ),
               ),
@@ -44,9 +43,6 @@ class ChatVectorStore {
         this.table = await this.db.createEmptyTable("chat_vectors", schema);
       }
       console.log("chat_vectors表初始化完成");
-      console.log("chat_vectors表行数：",this.table.countRows());
-      console.log("chat_vectors表概略：",this.table.display());
-      console.log('LanceDB聊天向量存储初始化完成');
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
       throw error;
@@ -70,7 +66,6 @@ class ChatVectorStore {
   }
 
   async addChat(chatId, summary) {
-    console.log(`添加聊天记录，chatId: ${chatId}`);
     const vector = await this.embeddings.embedQuery(summary);
     const record = {
       vector: vector,
@@ -88,15 +83,9 @@ class ChatVectorStore {
 
   async removeChat(chatId) {
     console.log(`开始从向量存储中移除chatId为 ${chatId} 的聊天记录`);
-    const initialCount = await this.table.countRows();
-    console.log("移除前数据库中聊天向量存储表的行数：", initialCount);
-
     try {
       await this.table.delete(`chatid = "${chatId}"`);
       console.log(`已执行删除操作`);
-      const finalCount = await this.table.countRows();
-      console.log("移除后数据库中聊天向量存储表的行数：", finalCount);
-      console.log(`实际删除的行数：${initialCount - finalCount}`);
     } catch (error) {
       console.error('删除聊天记录时出错：', error);
       throw error;
@@ -105,7 +94,23 @@ class ChatVectorStore {
 
   async searchSimilarChats(query, k = 5) {
     const queryVector = await this.embeddings.embedQuery(query);
-    return await this.table.search(queryVector).limit(k).execute();
+    const results = await this.table.search(queryVector)
+    .distanceType("cosine")
+    .limit(k)
+    .toArray();
+    console.log("聊天搜索完成",results.map(item=>item._distance));
+    const scoredResults = results.map(item => {
+        return [
+            {
+                pageContent: item.content,
+                metadata: {
+                    chatId: item.chatid,
+                }
+            },
+            item._distance
+        ];
+    });
+    return scoredResults;
   }
 
   async save() {

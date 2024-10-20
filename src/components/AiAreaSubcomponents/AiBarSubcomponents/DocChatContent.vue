@@ -29,7 +29,7 @@
               @click="openAssociatedNote(note.id)"
               class="similar-note-tag"
             >
-              {{ note.title }}
+              {{ note.title }} ({{ note.score.toFixed(3) }})
             </el-tag>
           </div>
         </div>
@@ -71,7 +71,7 @@
                   <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
                     <el-tooltip :content="info.preview" placement="top">
                       <span class="rag-score" @click="showRagDetails(info)">
-                        Score: {{ info.score.toFixed(4) }}
+                        Score: {{ info.score.toFixed(3) }}
                       </span>
                     </el-tooltip>
                   </div>
@@ -151,7 +151,7 @@
     >
       <div v-if="selectedRagInfo">
         <p><strong>笔记标题：</strong>{{ selectedRagInfo.noteTitle }}</p>
-        <p><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(4) }}</p>
+        <p><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
         <p><strong>完整内容：</strong>{{ selectedRagInfo.content }}</p>
       </div>
     </el-dialog>
@@ -246,7 +246,7 @@ const handleSend = async () => {
     // 无论是新创建的还是已存在的文档聊天，都发送消息
     await sendMessage()
   } catch (error) {
-    console.error('创建文档聊天或发送消息时出���:', error)
+    console.error('创建文档聊天或发送消息时出:', error)
     ElMessage.error('操作失败')
   }
 }
@@ -668,3 +668,4 @@ pre {
   color: var(--text-inverted);
 }
 </style>
+
