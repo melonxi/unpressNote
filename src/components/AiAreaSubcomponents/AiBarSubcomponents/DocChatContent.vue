@@ -19,20 +19,6 @@
           <h4>对话总结：</h4>
           <p>{{ currentDocChat.summary || '暂无总结' }}</p>
         </div>
-        <!-- 新增：相似笔记按钮和列表 -->
-        <div class="similar-notes">
-          <el-button @click="findSimilarNotes" size="small">查找相似笔记</el-button>
-          <div v-if="similarNotes.length" class="similar-notes-list">
-            <el-tag
-              v-for="note in similarNotes"
-              :key="note.id"
-              @click="openAssociatedNote(note.id)"
-              class="similar-note-tag"
-            >
-              {{ note.title }} ({{ note.score.toFixed(3) }})
-            </el-tag>
-          </div>
-        </div>
       </div>
       <el-button 
         @click="toggleAssociatedNotes" 
@@ -85,6 +71,22 @@
         <p>选择一个文档聊天记录或者新建一个文档聊天，或切换到RAG模式.</p>
       </div>
     </div>
+
+    <!-- 新位置：相似笔记功能区域 -->
+    <div class="similar-notes-area">
+      <el-button @click="findSimilarNotes" size="small">查找相似笔记</el-button>
+      <div v-if="similarNotes.length" class="similar-notes-list">
+        <el-tag
+          v-for="note in similarNotes"
+          :key="note.id"
+          @click="openAssociatedNote(note.id)"
+          class="similar-note-tag"
+        >
+          {{ note.title }} ({{ note.score.toFixed(3) }})
+        </el-tag>
+      </div>
+    </div>
+
     <div class="input-area">
       <div class="input-container">
         <el-input
@@ -535,7 +537,7 @@ const findSimilarNotes = async () => {
 .input-area {
   padding: 16px;
   background-color: var(--background-color);
-  border-top: 1px solid var(--border-color);
+  /* 移除了 border-top */
 }
 
 .input-container {
@@ -653,6 +655,30 @@ pre {
 
 .similar-notes-list {
   margin-top: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.similar-note-tag {
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.similar-note-tag:hover {
+  background-color: var(--primary-color);
+  color: var(--text-inverted);
+}
+
+/* 新增：相似笔记区域样式 */
+.similar-notes-area {
+  padding: 10px 16px;
+  background-color: var(--background-light);
+  border-top: 1px solid var(--border-color);
+}
+
+.similar-notes-list {
+  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
