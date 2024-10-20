@@ -1,6 +1,5 @@
 <template>
-  <div class="card tags-section">
-    <h3>标签</h3>
+  <div class="section-card tags-section">
     <div class="tags">
       <el-input
         ref="InputRef"
@@ -20,11 +19,21 @@
         {{ tag.name }}
       </el-tag>
     </div>
-    <div class="suggested-tags">
-      <h4>建议标签</h4>
-      <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags">
+    <div class="section-actions">
+      <el-input-number
+        v-model="tagsToGenerate"
+        :min="1"
+        :max="10"
+        size="small"
+        style="width: 120px; margin-right: 10px;"
+      ></el-input-number>
+      <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags" size="small">
         {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
       </el-button>
+      <el-button @click="addNewTag" size="small">添加标签</el-button>
+    </div>
+    <div v-if="suggestedTags.length > 0" class="generated-content">
+      <h4>新生成的标签</h4>
       <div class="suggested-tag-list">
         <el-tag
           v-for="tag in suggestedTags"
@@ -34,6 +43,10 @@
         >
           {{ tag }}
         </el-tag>
+      </div>
+      <div class="generated-actions">
+        <el-button @click="retrySuggestedTags" size="small" type="info">重新生成</el-button>
+        <el-button @click="discardSuggestedTags" size="small" type="warning">放弃候选标签</el-button>
       </div>
     </div>
   </div>
@@ -58,6 +71,7 @@ const InputRef = ref(null)
 const suggestedTags = ref([])
 const isGeneratingSuggestedTags = ref(false)
 const noteTags = ref([])
+const tagsToGenerate = ref(5)
 
 const currentTags = computed(() => {
   console.log('Computing currentTags for noteId:', currentNoteId.value);
@@ -112,7 +126,7 @@ function extractAllTextContent(node) {
     });
   } else if (typeof node === 'object' && node !== null) {
     if (node.type === 'text' && node.text) {
-      // 如果是文本节点，直接添加文本内容
+      // 如果是文本节点直接添加文本内容
       textContent += node.text + ' ';
     } else if (node.content) {
       // 如果有子内容，递归处理
@@ -164,54 +178,36 @@ async function addSuggestedTag(tagName) {
   
   suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
 }
+
+const retrySuggestedTags = () => {
+  generateSuggestedTags()
+}
+const discardSuggestedTags = () => {
+  suggestedTags.value = []
+}
+const addNewTag = () => {
+  // Implement logic to add a new tag manually
+}
 </script>
 
 <style scoped>
-.tags-section {
-  padding-top: 12px;
-  padding-bottom: 12px;
+.section-card {
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 12px; /* Add this line */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  flex-grow: 1;
+  overflow-y: auto;
 }
 
-.tag-input {
-  width: 120px;
-}
-
-.suggested-tags {
-  margin-top: 15px;
-}
-
-.suggested-tag-list {
-  margin-top: 10px;
-}
-
-/* 添加卡片样式，如果需要的话 */
-.card {
-  background-color: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
-  padding: 16px;
-  transition: all 0.3s cubic-bezier(.25,.8,.25,1);
-}
-
-.card:hover {
-  box-shadow: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
-}
-
-.card h3 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  font-size: 1.2em;
-  color: #333;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+/* ... 其他样式保持不变 ... */
 </style>

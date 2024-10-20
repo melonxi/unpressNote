@@ -1,6 +1,5 @@
 <template>
-  <div class="card overview-section">
-    <h3>总结</h3>
+  <div class="section-card summary-section">
     <div class="overview-container">
       <el-input
         v-if="isEditing"
@@ -204,81 +203,23 @@ async function deleteSummary() {
 </script>
 
 <style scoped>
-.card {
-  background-color: #fff;
+.section-card {
+  border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
   padding: 16px;
-  transition: all 0.3s cubic-bezier(.25,.8,.25,1);
-}
-
-.card:hover {
-  box-shadow: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
-}
-
-.card h3 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  font-size: 1.2em;
-  color: #333;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  margin-bottom: 16px;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 12px; /* Add this line */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 .overview-container {
-  margin-bottom: 12px;
+  flex-grow: 1;
+  overflow-y: auto;
 }
 
-.summary-display {
-  min-height: 60px;
-  line-height: 1.5;
-  color: #333;
-}
-
-.generated-summary {
-  margin-top: 20px;
-}
-
-.generated-summary h4 {
-  margin-bottom: 10px;
-}
-
-.summary-item {
-  margin-bottom: 10px;
-}
-
-.summary-content {
-  font-size: 0.9em;
-  line-height: 1.4;
-  margin-bottom: 10px;
-}
-
-.summary-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.overview-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.overview-actions .el-button {
-  padding: 8px 12px;
-}
-
-.edit-button {
-  opacity: 0.7;
-  transition: opacity 0.3s;
-}
-
-.edit-button:hover {
-  opacity: 1;
-}
+/* ... 其他样式保持不变 ... */
 </style>

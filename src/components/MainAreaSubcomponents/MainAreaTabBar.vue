@@ -68,34 +68,16 @@
         </template>
       </el-dropdown>
 
-      <el-dropdown 
-        @command="handlePluginCommand" 
-        trigger="hover"
-        :hide-on-click="false"
-      >
+      <!-- Modified plugin button -->
+      <el-tooltip content="问文档" placement="bottom">
         <el-button 
-          :icon="showPluginBar ? ExpandLeft : ExpandRight"
+          @click="toggleDocChat"
           :class="{ 'is-active': showPluginBar }"
-          @click="handlePluginButtonClick"
           circle
-        ></el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item 
-              command="noteInfo"
-              :class="{ 'is-active': currentPlugin === 'noteInfArea' }"
-            >
-              <doc-detail theme="outline" /> 笔记信息
-            </el-dropdown-item>
-            <el-dropdown-item 
-              command="docChat"
-              :class="{ 'is-active': currentPlugin === 'aiArea' }"
-            >
-              <brain theme="outline" /> 问文档
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+        >
+          <brain theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -176,8 +158,14 @@ const showPluginBar = inject('showPluginBar')
 const toggleSidebar = inject('toggleSidebar')
 const togglePluginBar = inject('togglePluginBar')
 
-const currentPlugin = inject('currentPlugin')
-const switchPlugin = inject('switchPlugin')
+// New function to toggle doc chat
+const toggleDocChat = () => {
+  togglePluginBar()
+  if (!showPluginBar.value) {
+    // If the plugin bar is being opened, switch to AI Area
+    switchPlugin('aiArea')
+  }
+}
 
 const pluginTooltipContent = computed(() => {
   return currentPlugin.value === 'aiArea' ? '切换到笔记信息' : '切换到AI助手'
@@ -200,24 +188,6 @@ const handleCommand = async (command) => {
     } catch (error) {
       // User canceled the operation
     }
-  }
-}
-
-const handlePluginButtonClick = () => {
-  togglePluginBar()
-}
-
-const handlePluginCommand = (command) => {
-  if (!showPluginBar.value) {
-    togglePluginBar()
-  }
-  switch (command) {
-    case 'noteInfo':
-      switchPlugin('noteInfArea')
-      break
-    case 'docChat':
-      switchPlugin('aiArea')
-      break
   }
 }
 

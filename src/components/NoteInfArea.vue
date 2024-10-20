@@ -1,14 +1,10 @@
 <template>
   <div class="note-overview-content" v-if="currentNote">
-    <draggable v-model="sections" item-key="name" @end="onDragEnd" class="draggable-container">
-      <template #item="{ element }">
-        <div class="section-wrapper">
-          <component
-            :is="element.component"
-          />
-        </div>
-      </template>
-    </draggable>
+    <div class="sections-container">
+      <div v-for="section in sections" :key="section.name" class="section-wrapper">
+        <component :is="section.component" />
+      </div>
+    </div>
   </div>
   <div v-else class="empty-state">
     <p>No note selected</p>
@@ -16,55 +12,60 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch, markRaw } from 'vue'
-import draggable from 'vuedraggable'
+import { ref, computed } from 'vue'
 import { useNoteStore } from '@/store/noteStore'
-
 
 import SummarySection from './NoteInfAreaSubcomponents/SummarySection.vue'
 import RelatedChatsSection from './NoteInfAreaSubcomponents/RelatedChatsSection.vue'
 import TagsSection from './NoteInfAreaSubcomponents/TagsSection.vue'
-import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 
-
-const noteTags = ref([])
 const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const sections = ref([
-  { name: 'summary', component: markRaw(SummarySection) },
-  { name: 'relatedChats', component: markRaw(RelatedChatsSection) },
-  { name: 'tags', component: markRaw(TagsSection) },
-  { name: 'flashcards', component: markRaw(FlashcardsSection) },
+  { name: 'summary', title: '总结', component: SummarySection },
+  { name: 'relatedChats', title: '相关对话', component: RelatedChatsSection },
+  { name: 'tags', title: '标签', component: TagsSection },
 ])
-
-
-function onDragEnd() {
-  // 可以在这里添加保存排序顺序的逻辑
-}
-
-
 </script>
 
 <style scoped>
 .note-overview-content {
-  padding: 20px;
   height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
-  overflow-y: auto;
 }
 
-.draggable-container {
+.sections-container {
+  padding-top: 10px;
+  flex-grow: 1;
   display: flex;
-  flex-direction: column;
-  gap: 20px;
+  flex-wrap: nowrap;
+  gap: 15px;
+  overflow: hidden;
 }
 
 .section-wrapper {
-  width: 100%;
+  flex: 1 0 calc(25% - 15px);
+  min-width: 200px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Adjust responsive breakpoints */
+@media (max-width: 1200px) {
+  .section-wrapper {
+    flex: 1 0 calc(50% - 15px);
+  }
+}
+
+@media (max-width: 900px) {
+  .section-wrapper {
+    flex: 1 0 100%;
+  }
 }
 
 .empty-state {

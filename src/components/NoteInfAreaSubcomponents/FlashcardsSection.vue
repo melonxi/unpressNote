@@ -1,24 +1,29 @@
 <template>
-  <div class="card flashcards-section">
-    <h3>闪卡</h3>
-    <div v-if="flashcards && flashcards.length > 0" class="flashcards-list">
-      <el-collapse v-model="activeFlashcards">
-        <el-collapse-item v-for="(flashcard, index) in flashcards" :key="flashcard.id" :name="index">
-          <template #title>
-            <div class="flashcard-question"><strong>Q:</strong> {{ flashcard.question }}</div>
-          </template>
-          <div class="flashcard-answer"><strong>A:</strong> {{ flashcard.answer }}</div>
-          <div class="flashcard-actions">
-            <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
-            <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+  <div class="section-card flashcards-section">
+    <div v-if="flashcards && flashcards.length > 0" class="flashcards-grid">
+      <div v-for="flashcard in flashcards" :key="flashcard.id" class="flashcard-wrapper">
+        <div class="flashcard" :class="{ 'is-flipped': flashcard.isFlipped }" @click="toggleFlashcard(flashcard)">
+          <div class="flashcard-front">
+            <div class="flashcard-content">
+              <strong>Q:</strong> {{ flashcard.question }}
+            </div>
           </div>
-        </el-collapse-item>
-      </el-collapse>
+          <div class="flashcard-back">
+            <div class="flashcard-content">
+              <strong>A:</strong> {{ flashcard.answer }}
+            </div>
+          </div>
+        </div>
+        <div class="flashcard-actions">
+          <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
+          <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+        </div>
+      </div>
     </div>
     <div v-else class="no-flashcards-message">
       当前笔记还没有闪卡。您可以生成新的闪卡或手动添加。
     </div>
-    <div class="flashcards-actions">
+    <div class="section-actions">
       <el-input-number
         v-model="flashcardsToGenerate"
         :min="1"
@@ -26,15 +31,12 @@
         size="small"
         style="width: 120px; margin-right: 10px;"
       ></el-input-number>
-      <el-button @click="retryGeneration" size="small" type="info" v-if="generatedFlashcards.length > 0">
-        重新生成
-      </el-button>
       <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
         {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
       </el-button>
       <el-button @click="addNewFlashcard" size="small">添加闪卡</el-button>
     </div>
-    <div v-if="generatedFlashcards.length > 0" class="generated-flashcards">
+    <div v-if="generatedFlashcards.length > 0" class="generated-content">
       <h4>新生成的闪卡</h4>
       <el-card v-for="(flashcard, index) in generatedFlashcards" :key="index" class="flashcard-item">
         <div class="flashcard-content">
@@ -50,8 +52,10 @@
           <el-button @click="editGeneratedFlashcard(index)" size="small">编辑</el-button>
         </div>
       </el-card>
-      <el-button @click="retryGeneration" size="small" type="info">重新生成</el-button>
-      <el-button @click="discardGeneratedFlashcards" size="small" type="warning">放弃候选闪卡</el-button>
+      <div class="generated-actions">
+        <el-button @click="retryGeneration" size="small" type="info">重新生成</el-button>
+        <el-button @click="discardGeneratedFlashcards" size="small" type="warning">放弃候选闪卡</el-button>
+      </div>
     </div>
   </div>
 
@@ -92,14 +96,14 @@ const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.v
 // 使用 ref 存储闪卡数据
 const flashcardsData = ref([])
 
-// 计算属性：获取闪卡数据
+// 计算属：获取闪卡数据
 const flashcards = computed(() => flashcardsData.value)
 
 // 定义响应式变量
 const flashcardsToGenerate = ref(3) // 要生成的闪卡数量
 const isGeneratingFlashcards = ref(false) // 是否正在生成闪卡
 const activeFlashcards = ref([]) // 当前展开的闪卡
-const flashcardDialogVisible = ref(false) // 闪卡编辑对话框是否可见
+const flashcardDialogVisible = ref(false) // 闪卡编辑对话框是否见
 const editingFlashcard = ref({ id: null, question: '', answer: '' }) // 正在编辑的闪卡
 
 // 计算属性：获取生成的闪卡
@@ -119,7 +123,10 @@ watch(currentNoteId, async (newNoteId) => {
 async function updateFlashcards(noteId) {
   const overview = await noteOverviewStore.getNoteOverview(noteId)
   if (overview && overview.flashcards) {
-    flashcardsData.value = overview.flashcards
+    flashcardsData.value = overview.flashcards.map(flashcard => ({
+      ...flashcard,
+      isFlipped: false
+    }))
   } else {
     flashcardsData.value = []
   }
@@ -200,7 +207,7 @@ async function addGeneratedFlashcard(flashcard) {
 
 /**
  * 编辑生成的闪卡
- * @param {number} index - 要编辑的闪卡索引
+ * @param {number} index - 要编��的闪卡索引
  */
 function editGeneratedFlashcard(index) {
   editingFlashcard.value = { ...generatedFlashcards.value[index] }
@@ -278,7 +285,12 @@ async function removeFlashcard(flashcardId) {
   }
 }
 
-// 组件挂载时，如果有当前笔记 ID，则更新闪卡数据
+// 添加一个新的函数来切换闪卡的翻转状态
+function toggleFlashcard(flashcard) {
+  flashcard.isFlipped = !flashcard.isFlipped
+}
+
+// 组件挂载时，如果有当前记 ID，则更新闪卡数据
 onMounted(async () => {
   if (currentNoteId.value) {
     await updateFlashcards(currentNoteId.value)
@@ -287,106 +299,143 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.card {
-  background-color: #fff;
+.section-card {
   border-radius: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.24);
   padding: 16px;
-  transition: all 0.3s cubic-bezier(.25,.8,.25,1);
+  margin-bottom: 16px;
+  background-color: transparent;
+  box-shadow: none;
+  font-size: 12px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-.card:hover {
-  box-shadow: 0 14px 28px rgba(0,0,0,0.25), 0 10px 10px rgba(0,0,0,0.22);
+.flashcards-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 16px;
 }
 
-.card h3 {
-  margin-top: 0;
-  margin-bottom: 12px;
-  font-size: 1.2em;
-  color: #333;
-  font-weight: 600;
+.flashcard-wrapper {
+  width: calc(25% - 12px); 
+  perspective: 1000px;
 }
 
-.flashcards-list {
-  max-height: 400px;
-  overflow-y: auto;
-  margin-top: 10px;
+.flashcard {
+  position: relative;
+  width: 100%;
+  height: 100px; 
+  cursor: pointer;
+  transform-style: preserve-3d;
+  transition: transform 0.6s;
 }
 
-.flashcard-item {
-  margin-bottom: 10px;
+.flashcard.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-front,
+.flashcard-back {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  padding: 8px; 
+  background-color: var(--el-bg-color);
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
 }
 
 .flashcard-content {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.flashcard-question, .flashcard-answer {
-  font-size: 0.9em;
-  line-height: 1.4;
-  margin: 0;
+  text-align: center;
+  font-size: 12px; 
+  line-height: 1.3; 
 }
 
 .flashcard-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   margin-top: 8px;
 }
 
 .flashcard-actions .el-button {
-  margin-left: 8px;
+  margin: 0 4px;
 }
 
-.flashcards-actions {
+.section-actions {
   display: flex;
-  align-items: center;
-  margin-bottom: 10px;
+  justify-content: flex-end;
+  margin-top: 16px;
+  margin-bottom: 16px;
 }
 
-.generated-flashcards {
+.generated-content {
   margin-top: 20px;
-  margin-bottom: 20px;
+  border-top: 1px solid var(--el-border-color-light);
+  padding-top: 20px;
 }
 
-.generated-flashcards h4 {
-  margin-bottom: 10px;
+.generated-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 
 /* 添加滚动条样式 */
-.flashcards-list::-webkit-scrollbar {
+.flashcards-grid::-webkit-scrollbar {
   width: 6px;
 }
 
-.flashcards-list::-webkit-scrollbar-track {
+.flashcards-grid::-webkit-scrollbar-track {
   background: #f1f1f1;
 }
 
-.flashcards-list::-webkit-scrollbar-thumb {
+.flashcards-grid::-webkit-scrollbar-thumb {
   background: #888;
   border-radius: 3px;
 }
 
-.flashcards-list::-webkit-scrollbar-thumb:hover {
+.flashcards-grid::-webkit-scrollbar-thumb:hover {
   background: #555;
 }
 
-/* 优化折叠面板样式 */
-:deep(.el-collapse-item__header) {
-  font-size: 0.9em;
-  padding: 8px;
+/* 响应式布局 */
+@media (max-width: 1200px) {
+  .flashcard-wrapper {
+    width: calc(33.33% - 11px); 
+  }
 }
 
-:deep(.el-collapse-item__content) {
-  padding: 8px;
-  font-size: 0.9em;
+@media (max-width: 992px) { 
+  .flashcard-wrapper {
+    width: calc(50% - 8px);
+  }
+}
+
+@media (max-width: 768px) {
+  .flashcard-wrapper {
+    width: 100%;
+  }
 }
 
 .no-flashcards-message {
   text-align: center;
   color: #909399;
   padding: 20px;
-  font-size: 14px;
+  font-size: 12px;
+}
+
+.el-button {
+  font-size: 12px;
 }
 </style>
+

@@ -4,7 +4,13 @@
       <MainAreaTabBar />
     </el-header>
     <el-main class="main-content">
-      <MainAreaNoteEditor />
+      <MainAreaNoteEditor class="editor" />
+      <transition name="slide-fade">
+        <div v-if="isInfoAreaVisible || isFlashcardsVisible" class="info-area">
+          <NoteInfArea v-if="isInfoAreaVisible && !isFlashcardsVisible" />
+          <FlashcardsSection v-if="isFlashcardsVisible" />
+        </div>
+      </transition>
     </el-main>
     <el-footer :height="noteFooterHeight" class="main-footer">
       <MainAreaStatusBar />
@@ -13,13 +19,37 @@
 </template>
 
 <script setup>
-import { inject } from 'vue'
+import { inject, ref, provide } from 'vue'
 import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
+import NoteInfArea from './NoteInfArea.vue'
+import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
+
+const isInfoAreaVisible = ref(true)
+const isFlashcardsVisible = ref(false)
+
+const toggleInfoArea = () => {
+  isInfoAreaVisible.value = !isInfoAreaVisible.value
+  if (isInfoAreaVisible.value) {
+    isFlashcardsVisible.value = false
+  }
+}
+
+const toggleFlashcards = () => {
+  isFlashcardsVisible.value = !isFlashcardsVisible.value
+  if (isFlashcardsVisible.value) {
+    isInfoAreaVisible.value = false
+  }
+}
+
+provide('isInfoAreaVisible', isInfoAreaVisible)
+provide('toggleInfoArea', toggleInfoArea)
+provide('isFlashcardsVisible', isFlashcardsVisible)
+provide('toggleFlashcards', toggleFlashcards)
 </script>
 
 <style scoped>
@@ -41,9 +71,40 @@ const noteFooterHeight = inject('noteFooterHeight')
 }
 
 .main-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  padding: var(--padding);
+}
+
+.editor {
   flex: 1;
   overflow: auto;
-  padding: var(--padding);
+  margin-bottom: var(--padding);
+  transition: flex 0.3s ease-out;
+}
+
+.editor-expanded {
+  flex: 1;
+}
+
+.info-area {
+  height: 200px;
+  overflow: auto;
+  border-top: 1px solid var(--border-color);
+  transition: all 0.3s ease-out;
+}
+
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: all 0.3s ease-out;
+}
+
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  transform: translateY(20px);
+  opacity: 0;
 }
 
 .main-footer {
