@@ -72,6 +72,7 @@ import Subscript from '@tiptap/extension-subscript'
 import { useNoteStore } from '@/store';
 import { NoteLink } from './extensions/NoteLink';
 import { useRouter } from 'vue-router';
+import { useNoteOverviewStore } from '@/store/noteOverviewStore';
 
 
 // Import languages you want to support
@@ -132,6 +133,7 @@ const cancelImageInput = () => {
 };
 
 const noteStore = useNoteStore();
+const noteOverviewStore = useNoteOverviewStore();
 
 const router = useRouter();
 
@@ -149,6 +151,17 @@ const editor = useEditor({
       //     class: 'my-custom-class',
       //   },
       // },
+      bold: {
+        HTMLAttributes: {
+          class: 'font-bold',
+        },
+      },
+      italic: {
+        HTMLAttributes: {
+          class: 'italic',
+        },
+      },
+      // 为其他可能的标记也添加类似的配置
     }),
     Placeholder.configure({
       placeholder: '开始写作...',
@@ -156,6 +169,10 @@ const editor = useEditor({
     Highlight,
     Link.configure({
       openOnClick: true,
+      HTMLAttributes: {
+        class: 'editor-link',
+        rel: 'noopener noreferrer nofollow',
+      },
     }),
     Color.configure({
       types: ['textStyle'],
@@ -201,6 +218,14 @@ const editor = useEditor({
         noteStore.openNoteById(noteId);
         router.push({ name: 'note', params: { id: noteId } });
       },
+      getSummary: async (noteId) => {
+        const overview = await noteOverviewStore.getNoteOverview(noteId);
+        return overview?.summary || '';
+      },
+      getTitle: (noteId) => {
+        const note = noteStore.noteTreeMap[noteId];
+        return note?.title || '';
+      },
     }),
   ],
   editorProps: {
@@ -215,6 +240,23 @@ const editor = useEditor({
         // 移除这个 //console.log
         // //console.log('Editor focused');
       },
+    },
+    handleKeyDown: (view, event) => {
+      if (event.key === 'Enter') {
+        const { selection } = view.state;
+        const { $from, empty } = selection;
+        
+        if (empty) {
+          const marks = $from.marks();
+          if (marks.length > 0) {
+            // 如果有活动的标记，移除最后一个标记
+            view.dispatch(view.state.tr
+              .removeStoredMark(marks[marks.length - 1].type));
+            return true; // 阻止默认行为
+          }
+        }
+      }
+      return false; // 允许其他键的默认行为
     },
   },
   onUpdate: ({ editor }) => {
@@ -390,6 +432,51 @@ const setNoteLink = (noteId) => {
     editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
   }
 };
+
+const updateNoteLinkTooltips = async () => {
+  if (!editor.value) return;
+
+  const noteLinkNodes = [];
+  editor.value.state.doc.descendants((node, pos) => {
+    node.marks.forEach(mark => {
+      if (mark.type.name === 'noteLink') {
+        noteLinkNodes.push({ node, pos, mark });
+      }
+    });
+  });
+
+  for (const { node, pos, mark } of noteLinkNodes) {
+    const noteId = mark.attrs.noteId;
+    let summary = await noteOverviewStore.getSummary(noteId);
+    const title = noteStore.noteTreeMap[noteId]?.title || '';
+    
+    // 格式化 tooltip 内容，保留换行符
+    const tooltipContent = `${title}\n\n${summary}`.trim();
+
+    editor.value.view.dispatch(
+      editor.value.state.tr.addMark(
+        pos,
+        pos + node.nodeSize,
+        editor.value.schema.marks.noteLink.create({
+          ...mark.attrs,
+          'data-tooltip': tooltipContent,
+        })
+      )
+    );
+  }
+};
+
+// 在编辑器创建后调用此函数
+onMounted(() => {
+  if (editor.value) {
+    updateNoteLinkTooltips();
+  }
+});
+
+// 当笔记内容更新时，也更新 tooltips
+watch(() => props.content, () => {
+  updateNoteLinkTooltips();
+});
 
 defineExpose({
   getHTML,
@@ -806,16 +893,77 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   span[data-note-id] {
+    color: #fff;
+    cursor: pointer;
+    position: relative;
+    border-radius: 4px;
+    background-color:  var(--gray-5);
+
+    &:hover::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 50%; // 将左边缘设置为父元素的中心
+      transform: translateX(-50%); // 向左移动自身宽度的一半
+      bottom: 100%;
+      background-color: var(--gray-5);
+      color: #fff;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      z-index: 1000;
+      
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      min-width: 200px; // 设置最小宽度
+      max-width: 300px; // 设置最大宽度
+      width: max-content; // 根据内容自动调整宽度
+      max-height: 150px;
+      overflow-y: auto;
+      
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      transition: opacity 0.3s;
+    }
+  }
+}
+
+.ProseMirror {
+  .editor-link {
     color: #2196f3;
     text-decoration: underline;
     cursor: pointer;
+    position: relative;
 
     &:hover {
       color: #1976d2;
+
+      &::after {
+        content: attr(href);
+        position: absolute;
+        left: 0;
+        bottom: 100%;
+        background-color: #333;
+        color: #fff;
+        padding: 5px 10px;
+        border-radius: 4px;
+        font-size: 12px;
+        white-space: nowrap;
+        z-index: 1000;
+      }
     }
   }
 }
 </style>
+
+
+
+
+
+
+
+
+
+
+
 
 
 

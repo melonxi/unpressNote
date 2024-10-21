@@ -8,6 +8,8 @@ export const NoteLink = Mark.create({
     return {
       HTMLAttributes: {},
       openNote: () => {},
+      getSummary: () => {}, // 新增：获取笔记总结的函数
+      getTitle: () => {},   // 新增：获取笔记标题的函数
     }
   },
 
@@ -22,19 +24,18 @@ export const NoteLink = Mark.create({
           }
           return {
             'data-note-id': attributes.noteId,
+            'data-tooltip': attributes['data-tooltip'] || '',
           }
         },
       },
-      title: {
+      'data-tooltip': {
         default: null,
-        parseHTML: element => element.getAttribute('data-note-title'),
+        parseHTML: element => element.getAttribute('data-tooltip'),
         renderHTML: attributes => {
-          if (!attributes.title) {
+          if (!attributes['data-tooltip']) {
             return {}
           }
-          return {
-            'data-note-title': attributes.title,
-          }
+          return { 'data-tooltip': attributes['data-tooltip'] }
         },
       },
     }
