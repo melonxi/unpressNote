@@ -2,6 +2,7 @@
   <div class="section-card flashcards-section">
     <div class="flashcards-container" :class="{ 'with-generated': generatedFlashcards.length > 0 }">
       <div class="main-flashcards">
+        <!-- 当有闪卡时显示闪卡网格 -->
         <div v-if="flashcards && flashcards.length > 0" class="flashcards-grid">
           <div v-for="flashcard in flashcards" :key="flashcard.id" class="flashcard-wrapper">
             <div class="flashcard" :class="{ 'is-flipped': flashcard.isFlipped }" @click="toggleFlashcard(flashcard)">
@@ -49,8 +50,34 @@
             </div>
           </div>
         </div>
-        <div v-else class="no-flashcards-message">
-          当前笔记还没有闪卡。点击添加或生成新的闪卡。
+        
+        <!-- 当没有闪卡时只显示功能卡 -->
+        <div v-else class="flashcard-actions-container">
+          <div class="flashcard-wrapper actions-flashcard">
+            <div class="flashcard">
+              <div class="flashcard-front">
+                <div class="flashcard-content">
+                  <div class="action-item" @click="addNewFlashcard">
+                    <el-icon :size="24"><Plus /></el-icon>
+                    <div>添加闪卡</div>
+                  </div>
+                  <div class="action-separator"></div>
+                  <div class="action-item generate-flashcards">
+                    <el-input-number
+                      v-model="flashcardsToGenerate"
+                      :min="1"
+                      :max="10"
+                      size="small"
+                      controls-position="right"
+                    ></el-input-number>
+                    <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
+                      {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
+                    </el-button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       
@@ -334,14 +361,19 @@ onMounted(async () => {
 <style scoped>
 .section-card {
   border-radius: 8px;
-  padding: 16px;
-  margin-bottom: 16px;
+  padding-left: 16px;
+  padding-right: 16px;
   background-color: transparent;
   box-shadow: none;
   font-size: 12px;
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.section-card.flashcards-section {
+  margin-top: 16px;
+  margin-bottom: 0;
 }
 
 .flashcards-container {
@@ -351,6 +383,8 @@ onMounted(async () => {
 
 .main-flashcards,
 .generated-content {
+  margin-top: 0;
+  margin-bottom: 0;
   flex: 1;
   width: 50%;
 }
@@ -417,7 +451,6 @@ onMounted(async () => {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
-  margin-top: 16px;
 }
 
 .flashcard-wrapper {
@@ -538,13 +571,6 @@ onMounted(async () => {
   .flashcard-wrapper {
     width: 100%;
   }
-}
-
-.no-flashcards-message {
-  text-align: center;
-  color: #909399;
-  padding: 20px;
-  font-size: 12px;
 }
 
 .el-button {
@@ -719,5 +745,8 @@ onMounted(async () => {
 .action-item.generate-flashcards .el-input-number {
   width: 80px;
 }
-</style>
 
+.flashcard-actions-container {
+  margin-top: 16px;
+}
+</style>
