@@ -98,7 +98,7 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
       
       if (overview) {
         const currentFlashcards = Array.isArray(overview.flashcards) ? overview.flashcards : []
-        const updatedFlashcards = [...currentFlashcards, newFlashcard]
+        const updatedFlashcards = [newFlashcard, ...currentFlashcards] // 将新闪卡添加到数组开头
         await addOrUpdateNoteOverview(noteId, overview.summary || '', updatedFlashcards)
         console.log('Added flashcard to existing note:', noteId)
       } else {
@@ -199,7 +199,7 @@ ${existingFlashcardsString}
       }
 
       if (!Array.isArray(flashcards) || flashcards.length === 0) {
-        throw new Error('未能生成有效的闪卡')
+        throw new Error('未能生��有效的闪卡')
       }
 
       return flashcards

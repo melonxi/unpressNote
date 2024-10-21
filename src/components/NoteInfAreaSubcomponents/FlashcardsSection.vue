@@ -1,80 +1,111 @@
 <template>
   <div class="section-card flashcards-section">
-    <div v-if="flashcards && flashcards.length > 0" class="flashcards-grid">
-      <div v-for="flashcard in flashcards" :key="flashcard.id" class="flashcard-wrapper">
-        <div class="flashcard" :class="{ 'is-flipped': flashcard.isFlipped }" @click="toggleFlashcard(flashcard)">
-          <div class="flashcard-front">
-            <div class="flashcard-content">
-              <strong>Q:</strong> {{ flashcard.question }}
+    <div class="flashcards-container" :class="{ 'with-generated': generatedFlashcards.length > 0 }">
+      <div class="main-flashcards">
+        <div v-if="flashcards && flashcards.length > 0" class="flashcards-grid">
+          <div v-for="flashcard in flashcards" :key="flashcard.id" class="flashcard-wrapper">
+            <div class="flashcard" :class="{ 'is-flipped': flashcard.isFlipped }" @click="toggleFlashcard(flashcard)">
+              <div class="flashcard-front">
+                <div class="flashcard-content">
+                  <strong>Q:</strong> {{ flashcard.question }}
+                </div>
+              </div>
+              <div class="flashcard-back">
+                <div class="flashcard-content">
+                  <strong>A:</strong> {{ flashcard.answer }}
+                </div>
+              </div>
+            </div>
+            <div class="flashcard-actions">
+              <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
+              <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
             </div>
           </div>
-          <div class="flashcard-back">
-            <div class="flashcard-content">
-              <strong>A:</strong> {{ flashcard.answer }}
+          
+          <!-- Add new flashcard and generate flashcards card -->
+          <div class="flashcard-wrapper actions-flashcard">
+            <div class="flashcard">
+              <div class="flashcard-front">
+                <div class="flashcard-content">
+                  <div class="action-item" @click="addNewFlashcard">
+                    <el-icon :size="24"><Plus /></el-icon>
+                    <div>添加闪卡</div>
+                  </div>
+                  <div class="action-separator"></div>
+                  <div class="action-item generate-flashcards">
+                    <el-input-number
+                      v-model="flashcardsToGenerate"
+                      :min="1"
+                      :max="10"
+                      size="small"
+                      controls-position="right"
+                    ></el-input-number>
+                    <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
+                      {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
+                    </el-button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <div class="flashcard-actions">
-          <el-button @click.stop="editFlashcard(flashcard)" size="small">编辑</el-button>
-          <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
+        <div v-else class="no-flashcards-message">
+          当前笔记还没有闪卡。点击添加或生成新的闪卡。
+        </div>
+      </div>
+      
+      <div v-if="generatedFlashcards.length > 0" class="generated-content">
+        <div class="generated-flashcards-grid">
+          <div v-for="(flashcard, index) in generatedFlashcards" :key="index" class="flashcard-item generated">
+            <div class="flashcard-content">
+              <div class="flashcard-question">
+                <strong>Q:</strong> {{ flashcard.question }}
+              </div>
+              <div class="flashcard-answer">
+                <strong>A:</strong> {{ flashcard.answer }}
+              </div>
+            </div>
+            <div class="flashcard-actions">
+              <el-button @click="addGeneratedFlashcard(flashcard)" size="small" type="primary">添加</el-button>
+              <el-button @click="editGeneratedFlashcard(index)" size="small">编辑</el-button>
+            </div>
+          </div>
+          
+          <!-- Add actions card for generated flashcards -->
+          <div class="flashcard-item generated actions-flashcard">
+            <div class="flashcard-content">
+              <div class="action-item" @click="retryGeneration">
+                <magic theme="outline" size="24" fill="#333"/>
+                <div>重新生成</div>
+              </div>
+              <div class="action-separator"></div>
+              <div class="action-item" @click="discardGeneratedFlashcards">
+                <el-icon :size="24"><Close /></el-icon>
+                <div>放弃候选</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    <div v-else class="no-flashcards-message">
-      当前笔记还没有闪卡。您可以生成新的闪卡或手动添加。
-    </div>
-    <div class="section-actions">
-      <el-input-number
-        v-model="flashcardsToGenerate"
-        :min="1"
-        :max="10"
-        size="small"
-        style="width: 120px; margin-right: 10px;"
-      ></el-input-number>
-      <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
-        {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
-      </el-button>
-      <el-button @click="addNewFlashcard" size="small">添加闪卡</el-button>
-    </div>
-    <div v-if="generatedFlashcards.length > 0" class="generated-content">
-      <h4>新生成的闪卡</h4>
-      <el-card v-for="(flashcard, index) in generatedFlashcards" :key="index" class="flashcard-item">
-        <div class="flashcard-content">
-          <div class="flashcard-question">
-            <strong>Q:</strong> {{ flashcard.question }}
-          </div>
-          <div class="flashcard-answer">
-            <strong>A:</strong> {{ flashcard.answer }}
-          </div>
-        </div>
-        <div class="flashcard-actions">
-          <el-button @click="addGeneratedFlashcard(flashcard)" size="small" type="primary">添加</el-button>
-          <el-button @click="editGeneratedFlashcard(index)" size="small">编辑</el-button>
-        </div>
-      </el-card>
-      <div class="generated-actions">
-        <el-button @click="retryGeneration" size="small" type="info">重新生成</el-button>
-        <el-button @click="discardGeneratedFlashcards" size="small" type="warning">放弃候选闪卡</el-button>
-      </div>
-    </div>
-  </div>
 
-  <el-dialog v-model="flashcardDialogVisible" title="编辑闪卡" width="50%">
-    <el-form :model="editingFlashcard" label-width="80px">
-      <el-form-item label="问题">
-        <el-input v-model="editingFlashcard.question" type="textarea" :rows="3"></el-input>
-      </el-form-item>
-      <el-form-item label="答案">
-        <el-input v-model="editingFlashcard.answer" type="textarea" :rows="3"></el-input>
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <span class="dialog-footer">
-        <el-button @click="flashcardDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveFlashcard">保存</el-button>
-      </span>
-    </template>
-  </el-dialog>
+    <el-dialog v-model="flashcardDialogVisible" title="编辑闪卡" width="50%">
+      <el-form :model="editingFlashcard" label-width="80px">
+        <el-form-item label="问题">
+          <el-input v-model="editingFlashcard.question" type="textarea" :rows="3"></el-input>
+        </el-form-item>
+        <el-form-item label="答案">
+          <el-input v-model="editingFlashcard.answer" type="textarea" :rows="3"></el-input>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="flashcardDialogVisible = false">取消</el-button>
+          <el-button type="primary" @click="saveFlashcard">保存</el-button>
+        </span>
+      </template>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
@@ -82,6 +113,8 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
+import { Plus, Close } from '@element-plus/icons-vue'
+import { Magic } from '@icon-park/vue-next'
 
 // 初始化 store
 const noteOverviewStore = useNoteOverviewStore()
@@ -207,7 +240,7 @@ async function addGeneratedFlashcard(flashcard) {
 
 /**
  * 编辑生成的闪卡
- * @param {number} index - 要编��的闪卡索引
+ * @param {number} index - 要编的闪卡索
  */
 function editGeneratedFlashcard(index) {
   editingFlashcard.value = { ...generatedFlashcards.value[index] }
@@ -276,7 +309,7 @@ async function saveFlashcard() {
 async function removeFlashcard(flashcardId) {
   try {
     await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
-    // 删除闪卡后，重新获取闪卡列表
+    // 删除闪卡后，重新获取闪卡列
     await updateFlashcards(currentNoteId.value)
     ElMessage.success('闪卡已删除')
   } catch (error) {
@@ -285,7 +318,7 @@ async function removeFlashcard(flashcardId) {
   }
 }
 
-// 添加一个新的函数来切换闪卡的翻转状态
+// 添加一个新的函数来换闪卡的翻转状态
 function toggleFlashcard(flashcard) {
   flashcard.isFlipped = !flashcard.isFlipped
 }
@@ -309,6 +342,75 @@ onMounted(async () => {
   height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.flashcards-container {
+  display: flex;
+  gap: 20px;
+}
+
+.main-flashcards,
+.generated-content {
+  flex: 1;
+  width: 50%;
+}
+
+.generated-content {
+  border-left: 1px solid var(--el-border-color-light);
+  padding-left: 20px;
+}
+
+.generated-content .el-card {
+  margin-bottom: 16px;
+}
+
+.generated-flashcards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.flashcard-item {
+  margin-bottom: 0;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.flashcard-item .flashcard-content {
+  flex-grow: 1;
+  padding: 8px;
+  background-color: var(--el-bg-color);
+}
+
+.flashcard-item .flashcard-question,
+.flashcard-item .flashcard-answer {
+  font-size: 12px;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+
+.flashcard-item .flashcard-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+  background-color: var(--el-bg-color-secondary);
+}
+
+.flashcard-item .flashcard-actions .el-button {
+  margin-left: 8px;
+}
+
+.flashcards-container.with-generated .flashcards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.flashcards-container.with-generated .flashcard-wrapper {
+  width: 100%;
 }
 
 .flashcards-grid {
@@ -378,12 +480,6 @@ onMounted(async () => {
   margin-bottom: 16px;
 }
 
-.generated-content {
-  margin-top: 20px;
-  border-top: 1px solid var(--el-border-color-light);
-  padding-top: 20px;
-}
-
 .generated-actions {
   display: flex;
   justify-content: flex-end;
@@ -410,8 +506,25 @@ onMounted(async () => {
 
 /* 响应式布局 */
 @media (max-width: 1200px) {
-  .flashcard-wrapper {
-    width: calc(33.33% - 11px); 
+  .flashcards-container {
+    flex-direction: column;
+  }
+
+  .main-flashcards,
+  .generated-content {
+    width: 100%;
+  }
+
+  .generated-content {
+    border-left: none;
+    border-top: 1px solid var(--el-border-color-light);
+    padding-left: 0;
+    padding-top: 20px;
+  }
+
+  .flashcards-container.with-generated .flashcards-grid,
+  .generated-flashcards-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -436,6 +549,175 @@ onMounted(async () => {
 
 .el-button {
   font-size: 12px;
+}
+
+.flashcard-item {
+  margin-bottom: 16px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.flashcard-item .flashcard-content {
+  padding: 8px;
+  background-color: var(--el-bg-color);
+}
+
+.flashcard-item .flashcard-question,
+.flashcard-item .flashcard-answer {
+  font-size: 12px;
+  line-height: 1.3;
+  margin-bottom: 8px;
+}
+
+.flashcard-item .flashcard-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+  background-color: var(--el-bg-color-secondary);
+}
+
+.flashcard-item .flashcard-actions .el-button {
+  margin-left: 8px;
+}
+
+.flashcard-item.generated {
+  border: 2px dashed var(--el-color-primary-light-5);
+  background-color: var(--el-color-primary-light-9);
+  transition: all 0.3s ease;
+}
+
+.flashcard-item.generated:hover {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 10px rgba(var(--el-color-primary-rgb), 0.2);
+}
+
+.flashcard-item.generated .flashcard-content {
+  background-color: transparent;
+}
+
+.flashcard-item.generated .flashcard-actions {
+  background-color: var(--el-color-primary-light-8);
+}
+
+.flashcard-item.generated::before {
+  content: '待选择';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background-color: var(--el-color-primary-light-3);
+  color: var(--el-color-primary-dark-2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: bold;
+}
+
+.actions-flashcard .flashcard {
+  border: 2px dashed var(--el-border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  border-radius: 8px;
+}
+
+.actions-flashcard .flashcard-front,
+.actions-flashcard .flashcard-back {
+  border: none; 
+}
+
+.actions-flashcard .flashcard-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  width: 100%;
+}
+
+.actions-flashcard .action-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--el-text-color-secondary);
+  padding: 10px;
+  transition: all 0.3s ease;
+}
+
+.actions-flashcard .action-item:hover {
+  color: var(--el-color-primary);
+}
+
+.actions-flashcard .action-separator {
+  width: 1px;
+  height: 40px;
+  background-color: var(--el-border-color-lighter);
+}
+
+.actions-flashcard .flashcard-content .el-icon,
+.actions-flashcard .flashcard-content .i-icon {
+  margin-bottom: 8px;
+}
+
+.generated-flashcards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.flashcard-item.generated {
+  border: 2px dashed var(--el-color-primary-light-5);
+  background-color: var(--el-color-primary-light-9);
+  transition: all 0.3s ease;
+}
+
+.flashcard-item.generated:hover {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 10px rgba(var(--el-color-primary-rgb), 0.2);
+}
+
+.flashcard-item.generated .flashcard-content {
+  background-color: transparent;
+}
+
+.flashcard-item.generated.actions-flashcard .flashcard-content {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  height: 100%;
+}
+
+.flashcard-item.generated.actions-flashcard .action-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.flashcard-item.generated.actions-flashcard .action-item:hover {
+  color: var(--el-color-primary);
+}
+
+.flashcard-item.generated.actions-flashcard .action-separator {
+  width: 1px;
+  height: 40px;
+  background-color: var(--el-border-color-lighter);
+}
+
+.flashcard-item.generated.actions-flashcard .el-icon,
+.flashcard-item.generated.actions-flashcard .i-icon {
+  margin-bottom: 8px;
+}
+
+.action-item.generate-flashcards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-item.generate-flashcards .el-input-number {
+  width: 80px;
 }
 </style>
 
