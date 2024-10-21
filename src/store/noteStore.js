@@ -201,6 +201,31 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function createSubNote(parentId = '0', title = 'New Note') {
+    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
+    try {
+      const newNote = {
+        id: Date.now().toString(),
+        title: title,
+        content: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        parent_id: parentId,
+        children: []
+      };
+      //console.log('createNote 创建的新笔记:', newNote);
+      const createdNote = await addNote(newNote);
+
+      //openNote(createdNote);
+      //setCurrentNote(createdNote.id);
+      return createdNote;
+    } catch (error) {
+      console.error('创建新笔记失败:', error);
+      ElMessage.error('创建新笔记失败');
+      throw error;
+    }
+  }
+
   function openNote(note) {
     //console.log('Opening note:', note);
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
@@ -689,5 +714,6 @@ export const useNoteStore = defineStore('notes', () => {
     saveExpandedState,
     loadExpandedState,
     noteContents,  // 新增：暴露 noteContents
+    createSubNote,
   }
 })

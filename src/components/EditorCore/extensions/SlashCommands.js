@@ -69,8 +69,12 @@ export const SlashCommands = Extension.create({
               return component.ref?.onKeyDown(props)
             },
             onExit() {
-              popup[0].destroy()
-              component.destroy()
+              if (popup && popup[0]) {
+                popup[0].destroy()
+              }
+              if (component) {
+                component.destroy()
+              }
             },
           }
         },

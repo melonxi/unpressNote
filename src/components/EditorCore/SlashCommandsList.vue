@@ -22,7 +22,7 @@ import { ref, watch } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 import { 
   H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, 
-  Table, Pic, DividingLineOne, Robot, List, InsertTable
+  Table, Pic, DividingLineOne, Robot, List, InsertTable, DocAdd
 } from '@icon-park/vue-next'
 
 // Add this utility function at the top of your script
@@ -44,7 +44,7 @@ export default {
     ElMenu,
     ElMenuItem,
     ElIcon,
-    H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, Table, Pic, DividingLineOne, Robot, List, InsertTable
+    H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, Table, Pic, DividingLineOne, Robot, List, InsertTable, DocAdd
   },
   props: {
     items: {
@@ -165,6 +165,7 @@ export default {
         case 'aiWriter': return Robot
         case 'taskList': return List
         case 'insertTable': return InsertTable
+        case 'createSubdocument': return DocAdd
         default: return null
       }
     }

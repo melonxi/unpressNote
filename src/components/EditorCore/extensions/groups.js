@@ -1,3 +1,5 @@
+import { useNoteStore } from '@/store'
+
 export const GROUPS = [
   {
     name: 'format',
@@ -134,6 +136,30 @@ export const GROUPS = [
             .deleteRange(range)
             .setHorizontalRule()
             .run()
+        },
+      },
+      {
+        name: 'createSubdocument',
+        title: '创建子文档',
+        command: async ({ editor, range }) => {
+          const noteStore = useNoteStore()
+          const currentNoteId = noteStore.currentNoteId
+          
+          if (currentNoteId) {
+            try {
+              const newNote = await noteStore.createSubNote(currentNoteId, '新子文档')
+              editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent(newNote.title)
+                .setTextSelection({ from: range.from, to: range.from + newNote.title.length })
+                .setNoteLink({ noteId: newNote.id, title: newNote.title })
+                .run()
+            } catch (error) {
+              console.error('Failed to create subdocument:', error)
+            }
+          }
         },
       },
     ],

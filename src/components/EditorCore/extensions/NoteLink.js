@@ -25,6 +25,18 @@ export const NoteLink = Mark.create({
           }
         },
       },
+      title: {
+        default: null,
+        parseHTML: element => element.getAttribute('data-note-title'),
+        renderHTML: attributes => {
+          if (!attributes.title) {
+            return {}
+          }
+          return {
+            'data-note-title': attributes.title,
+          }
+        },
+      },
     }
   },
 
@@ -38,6 +50,14 @@ export const NoteLink = Mark.create({
 
   renderHTML({ HTMLAttributes }) {
     return ['span', mergeAttributes(this.options.HTMLAttributes, HTMLAttributes), 0]
+  },
+
+  addCommands() {
+    return {
+      setNoteLink: attributes => ({ chain }) => {
+        return chain().setMark(this.name, attributes).run()
+      },
+    }
   },
 
   addProseMirrorPlugins() {
@@ -62,4 +82,3 @@ export const NoteLink = Mark.create({
     ]
   },
 })
-
