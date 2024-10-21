@@ -70,6 +70,8 @@ import FontFamily from '@tiptap/extension-font-family'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
 import { useNoteStore } from '@/store';
+import { NoteLink } from './extensions/NoteLink';
+import { useRouter } from 'vue-router';
 
 
 // Import languages you want to support
@@ -131,6 +133,8 @@ const cancelImageInput = () => {
 
 const noteStore = useNoteStore();
 
+const router = useRouter();
+
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
@@ -151,7 +155,7 @@ const editor = useEditor({
     }),
     Highlight,
     Link.configure({
-      openOnClick: false,
+      openOnClick: true,
     }),
     Color.configure({
       types: ['textStyle'],
@@ -192,6 +196,12 @@ const editor = useEditor({
     }),
     Superscript,
     Subscript,
+    NoteLink.configure({
+      openNote: (noteId) => {
+        noteStore.openNoteById(noteId);
+        router.push({ name: 'note', params: { id: noteId } });
+      },
+    }),
   ],
   editorProps: {
     attributes: {
@@ -374,6 +384,13 @@ onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
 });
 
+// 添加一个新方法来设置 NoteLink
+const setNoteLink = (noteId) => {
+  if (editor.value) {
+    editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
+  }
+};
+
 defineExpose({
   getHTML,
   getText,
@@ -381,6 +398,7 @@ defineExpose({
   redo,
   addImage: showImageInput,
   addImageFromFile,
+  setNoteLink,
 });
 </script>
 
@@ -785,5 +803,19 @@ ul[data-type="taskList"] {
     }
   }
 }
+
+.ProseMirror {
+  span[data-note-id] {
+    color: #2196f3;
+    text-decoration: underline;
+    cursor: pointer;
+
+    &:hover {
+      color: #1976d2;
+    }
+  }
+}
 </style>
+
+
 

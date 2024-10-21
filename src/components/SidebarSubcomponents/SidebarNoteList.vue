@@ -52,6 +52,9 @@
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
                     </el-dropdown-item>
+                    <el-dropdown-item command="copyNoteId">
+                      <el-icon><DocumentCopy /></el-icon>复制笔记ID
+                    </el-dropdown-item>
                     <el-dropdown-item command="moveToTrash">
                       <el-icon><Delete /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
@@ -78,7 +81,7 @@
 <script setup>
 import { ref, watch, onMounted, nextTick } from 'vue'
 import { useNoteStore } from '@/store'
-import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled } from '@element-plus/icons-vue'
+import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
@@ -137,8 +140,7 @@ const handleCommand = async (command, data) => {
   switch (command) {
     case 'favorite':
     case 'unfavorite':
-      await noteStore.toggleFavorite(data.id) // 切换收藏状态
-      // 在切换收藏状态后重新加载展开状态
+      await noteStore.toggleFavorite(data.id)
       expandSavedNodes()
       break
     case 'moveToTrash':
@@ -146,6 +148,9 @@ const handleCommand = async (command, data) => {
       break
     case 'moveToTrashWithChildren':
       await handleMoveToTrashWithChildren(data)
+      break
+    case 'copyNoteId':
+      await copyNoteId(data.id)
       break
   }
 }
@@ -282,6 +287,17 @@ watch(() => noteStore.treeData, () => {
     expandSavedNodes()
   })
 }, { deep: true })
+
+// 新增复制笔记 ID 的函数
+const copyNoteId = async (noteId) => {
+  try {
+    await navigator.clipboard.writeText(noteId)
+    ElMessage.success('笔记 ID 已复制到剪贴板')
+  } catch (err) {
+    console.error('Failed to copy note ID:', err)
+    ElMessage.error('复制笔记 ID 失败')
+  }
+}
 </script>
 
 <style scoped>

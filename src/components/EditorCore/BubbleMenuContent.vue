@@ -61,6 +61,16 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
+
+      <!-- Add this new component -->
+      <button
+        class="bubble-menu__button"
+        @click="openNoteLinkModal"
+        :class="{ 'is-active': editor.isActive('noteLink') }"
+        title="Add Note Link"
+      >
+        <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
+      </button>
     </div>
 
     <!-- AI Content Box -->
@@ -83,6 +93,12 @@
       @set-link="setLink"
       @cancel="cancelLink"
     />
+
+    <note-link-modal
+      :is-open="isNoteLinkModalOpen"
+      @close="closeNoteLinkModal"
+      @confirm="addNoteLink"
+    />
   </div>
 </template>
 
@@ -90,9 +106,11 @@
 import { ref, computed } from 'vue'
 import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
+import { LinkFour } from '@icon-park/vue-next';
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
 import LinkInputBox from './linkInputBox.vue'
+import NoteLinkModal from './NoteLinkModal.vue'
 
 const props = defineProps({
   editor: {
@@ -293,6 +311,23 @@ const setColor = (color) => {
 const unsetColor = () => {
   props.editor.chain().focus().unsetColor().run()
 }
+
+const isNoteLinkModalOpen = ref(false);
+
+const openNoteLinkModal = () => {
+  isNoteLinkModalOpen.value = true;
+};
+
+const closeNoteLinkModal = () => {
+  isNoteLinkModalOpen.value = false;
+};
+
+const addNoteLink = (noteId) => {
+  if (noteId) {
+    props.editor.chain().focus().toggleMark('noteLink', { noteId }).run();
+  }
+  closeNoteLinkModal();
+};
 </script>
 
 <style lang="scss" scoped>
@@ -395,3 +430,4 @@ const unsetColor = () => {
   border: 1px solid #ccc;
 }
 </style>
+
