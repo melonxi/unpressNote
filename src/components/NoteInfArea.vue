@@ -1,8 +1,11 @@
 <template>
   <div class="note-overview-content" v-if="currentNote">
-    <div class="sections-container">
+    <div v-if="editingSection" class="editing-section">
+      <component :is="editingSection.component" :isEditing="true" @finishEditing="finishEditing" />
+    </div>
+    <div v-else class="sections-container">
       <div v-for="section in sections" :key="section.name" class="section-wrapper">
-        <component :is="section.component" />
+        <component :is="section.component" :isEditing="false" @startEditing="startEditing(section)" />
       </div>
     </div>
   </div>
@@ -28,6 +31,16 @@ const sections = ref([
   { name: 'relatedChats', title: '相关对话', component: RelatedChatsSection },
   { name: 'tags', title: '标签', component: TagsSection },
 ])
+
+const editingSection = ref(null)
+
+function startEditing(section) {
+  editingSection.value = section
+}
+
+function finishEditing() {
+  editingSection.value = null
+}
 </script>
 
 <style scoped>
@@ -75,5 +88,10 @@ const sections = ref([
   height: 100%;
   font-size: 16px;
   color: #999;
+}
+
+.editing-section {
+  height: 100%;
+  width: 100%;
 }
 </style>

@@ -1,54 +1,72 @@
 <template>
-  <div class="section-card tags-section">
-    <div class="tags">
-      <el-input
-        ref="InputRef"
-        v-model="inputValue"
-        class="tag-input"
-        size="small"
-        placeholder="添加新标签"
-        @keyup.enter="handleInputConfirm"
-        @blur="handleInputConfirm"
-      />
-      <el-tag
-        v-for="tag in noteTags"
-        :key="tag.id"
-        closable
-        @close="removeTag(tag.id)"
-      >
-        {{ tag.name }}
-      </el-tag>
-    </div>
-    <div class="section-actions">
-      <el-input-number
-        v-model="tagsToGenerate"
-        :min="1"
-        :max="10"
-        size="small"
-        style="width: 120px; margin-right: 10px;"
-      ></el-input-number>
-      <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags" size="small">
-        {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
-      </el-button>
-      <el-button @click="addNewTag" size="small">添加标签</el-button>
-    </div>
-    <div v-if="suggestedTags.length > 0" class="generated-content">
-      <h4>新生成的标签</h4>
-      <div class="suggested-tag-list">
+  <div class="section-card tags-section" :class="{ 'editing': isEditing }">
+    <template v-if="!isEditing">
+      <div class="tags">
         <el-tag
-          v-for="tag in suggestedTags"
-          :key="tag"
-          @click="addSuggestedTag(tag)"
-          style="cursor: pointer; margin-right: 5px; margin-bottom: 5px;"
+          v-for="tag in noteTags"
+          :key="tag.id"
+          size="small"
         >
-          {{ tag }}
+          {{ tag.name }}
         </el-tag>
       </div>
-      <div class="generated-actions">
-        <el-button @click="retrySuggestedTags" size="small" type="info">重新生成</el-button>
-        <el-button @click="discardSuggestedTags" size="small" type="warning">放弃候选标签</el-button>
+      <el-button @click="$emit('startEditing')" size="small">编辑标签</el-button>
+    </template>
+    
+    <template v-else>
+      <div class="editing-container">
+        <div class="current-tags">
+          <h4>当前标签</h4>
+          <div class="tags">
+            <el-tag
+              v-for="tag in noteTags"
+              :key="tag.id"
+              closable
+              @close="removeTag(tag.id)"
+            >
+              {{ tag.name }}
+            </el-tag>
+          </div>
+          <el-input
+            v-model="inputValue"
+            class="tag-input"
+            size="small"
+            placeholder="添加新标签"
+            @keyup.enter="handleInputConfirm"
+            @blur="handleInputConfirm"
+          />
+        </div>
+        
+        <div class="suggested-tags">
+          <h4>建议标签</h4>
+          <div class="section-actions">
+            <el-input-number
+              v-model="tagsToGenerate"
+              :min="1"
+              :max="10"
+              size="small"
+              style="width: 120px; margin-right: 10px;"
+            ></el-input-number>
+            <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags" size="small">
+              {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
+            </el-button>
+          </div>
+          <div v-if="suggestedTags.length > 0" class="suggested-tag-list">
+            <el-tag
+              v-for="tag in suggestedTags"
+              :key="tag"
+              @click="addSuggestedTag(tag)"
+              style="cursor: pointer; margin-right: 5px; margin-bottom: 5px;"
+            >
+              {{ tag }}
+            </el-tag>
+          </div>
+        </div>
       </div>
-    </div>
+      <div class="editing-actions">
+        <el-button @click="$emit('finishEditing')" size="small" type="primary">完成编辑</el-button>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -59,6 +77,12 @@ import { ElMessage } from 'element-plus'
 import { useTagStore } from '@/store/tagStore'
 import { useNoteStore } from '@/store/noteStore'
 
+const props = defineProps({
+  isEditing: Boolean
+})
+
+const emit = defineEmits(['startEditing', 'finishEditing'])
+
 const tagStore = useTagStore()
 const noteStore = useNoteStore()
 
@@ -67,7 +91,6 @@ const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 
 const inputValue = ref('')
-const InputRef = ref(null)
 const suggestedTags = ref([])
 const isGeneratingSuggestedTags = ref(false)
 const noteTags = ref([])
@@ -198,7 +221,7 @@ const addNewTag = () => {
   margin-bottom: 16px;
   background-color: transparent;
   box-shadow: none;
-  font-size: 12px; /* Add this line */
+  font-size: 12px;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -207,6 +230,22 @@ const addNewTag = () => {
 .tags {
   flex-grow: 1;
   overflow-y: auto;
+  margin-bottom: 10px;
+}
+
+.editing-container {
+  display: flex;
+  height: 100%;
+}
+
+.current-tags, .suggested-tags {
+  flex: 1;
+  padding: 10px;
+}
+
+.editing-actions {
+  margin-top: 10px;
+  text-align: right;
 }
 
 /* ... 其他样式保持不变 ... */

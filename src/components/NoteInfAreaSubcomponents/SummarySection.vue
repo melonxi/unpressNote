@@ -1,41 +1,49 @@
 <template>
-  <div class="section-card summary-section">
-    <div class="overview-container">
-      <el-input
-        v-if="isEditing"
-        v-model="editableSummary"
-        type="textarea"
-        :rows="4"
-        placeholder="Note overview"
-      />
-      <div v-else class="summary-display">{{ editableSummary || 'No overview available' }}</div>
-    </div>
-    <div class="overview-actions">
-      <el-button v-if="isEditing" @click="saveSummary" type="primary" size="small">保存</el-button>
-      <el-button v-if="isEditing" @click="cancelEditing" size="small">取消</el-button>
-      <el-button v-else @click="startEditing" size="small" class="edit-button">编辑</el-button>
-      <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
-        {{ isGenerating ? '生成中...' : '生成总结' }}
-      </el-button>
-      <!-- 添加删除按钮 -->
-      <el-button v-if="!isEditing && editableSummary" @click="deleteSummary" size="small" type="danger">删除</el-button>
-    </div>
-
-    <div v-if="isGenerating || generatedSummary" class="generated-summary">
-      <h4>新生成的总结</h4>
-      <el-input
-        v-model="generatedSummary"
-        type="textarea"
-        :rows="4"
-        placeholder="生成中..."
-        :readonly="true"
-      />
-      <div class="summary-actions" v-if="!isGenerating">
-        <el-button @click="addGeneratedSummary" size="small" type="primary">添加</el-button>
-        <el-button @click="editGeneratedSummary" size="small">编辑</el-button>
-        <el-button @click="discardGeneratedSummary" size="small">丢弃</el-button>
+  <div class="section-card summary-section" :class="{ 'editing': isEditing }">
+    <template v-if="!isEditing">
+      <div class="summary-display">{{ editableSummary || 'No overview available' }}</div>
+      <el-button @click="$emit('startEditing')" size="small">编辑总结</el-button>
+    </template>
+    
+    <template v-else>
+      <div class="editing-container">
+        <div class="current-summary">
+          <h4>当前总结</h4>
+          <el-input
+            v-model="editableSummary"
+            type="textarea"
+            :rows="6"
+            placeholder="Note overview"
+          />
+          <div class="summary-actions">
+            <el-button @click="saveSummary" type="primary" size="small">保存</el-button>
+            <el-button @click="deleteSummary" size="small" type="danger">删除</el-button>
+          </div>
+        </div>
+        
+        <div class="generated-summary">
+          <h4>生成总结</h4>
+          <el-input
+            v-model="generatedSummary"
+            type="textarea"
+            :rows="6"
+            placeholder="生成的总结将显示在这里"
+            :readonly="true"
+          />
+          <div class="summary-actions">
+            <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
+              {{ isGenerating ? '生成中...' : '生成总结' }}
+            </el-button>
+            <el-button @click="addGeneratedSummary" size="small" :disabled="!generatedSummary">添加</el-button>
+            <el-button @click="editGeneratedSummary" size="small" :disabled="!generatedSummary">编辑</el-button>
+            <el-button @click="discardGeneratedSummary" size="small" :disabled="!generatedSummary">丢弃</el-button>
+          </div>
+        </div>
       </div>
-    </div>
+      <div class="editing-actions">
+        <el-button @click="$emit('finishEditing')" size="small" type="primary">完成编辑</el-button>
+      </div>
+    </template>
   </div>
 
   <el-dialog v-model="summaryDialogVisible" title="编辑总结" width="50%">
@@ -53,10 +61,13 @@
 import { ref, watch, onMounted, computed } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
-import { ElMessage, ElButton, ElInput } from 'element-plus'
-import Text from '@/components/Text.vue'
+import { ElMessage } from 'element-plus'
 
-const emit = defineEmits(['fetchNoteDetails'])
+const props = defineProps({
+  isEditing: Boolean
+})
+
+const emit = defineEmits(['startEditing', 'finishEditing', 'fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
@@ -66,7 +77,6 @@ const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
 
 const editableSummary = ref('')
-const isEditing = ref(false)
 const isGenerating = ref(false)
 const generatedSummary = ref('')
 const summaryDialogVisible = ref(false)
@@ -87,22 +97,12 @@ watch(currentNoteId, (newNoteId) => {
 onMounted(() => {
   if (currentNoteId.value) {
     editableSummary.value = currentSummary.value
-    console.log('editableSummary', editableSummary.value)
   }
 })
-
-function startEditing() {
-  isEditing.value = true
-}
-
-function cancelEditing() {
-  isEditing.value = false
-}
 
 async function saveSummary() {
   try {
     await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, editableSummary.value)
-    isEditing.value = false
     ElMessage.success('Summary saved successfully')
     emit('fetchNoteDetails')
   } catch (error) {
@@ -210,15 +210,29 @@ async function deleteSummary() {
   margin-bottom: 16px;
   background-color: transparent;
   box-shadow: none;
-  font-size: 12px; /* Add this line */
+  font-size: 12px;
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.overview-container {
-  flex-grow: 1;
-  overflow-y: auto;
+.editing-container {
+  display: flex;
+  height: 100%;
+}
+
+.current-summary, .generated-summary {
+  flex: 1;
+  padding: 10px;
+}
+
+.summary-actions {
+  margin-top: 10px;
+}
+
+.editing-actions {
+  margin-top: 10px;
+  text-align: right;
 }
 
 /* ... 其他样式保持不变 ... */
