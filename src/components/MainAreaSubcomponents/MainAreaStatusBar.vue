@@ -2,20 +2,14 @@
   <div class="status-bar main-status-bar">
     <span class="status-item">{{ statusMessage }}</span>
     <span class="status-item">last saved: {{ lastSaved }}</span>
-    <el-button
-      class="toggle-info-button"
-      :icon="isInfoAreaVisible ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"
-      @click="toggleInfoArea"
-    >
-      {{ isInfoAreaVisible ? 'Hide' : 'Show' }} Info
-    </el-button>
-    <el-button
-      class="toggle-flashcards-button"
-      :icon="isFlashcardsVisible ? 'el-icon-arrow-down' : 'el-icon-arrow-up'"
-      @click="toggleFlashcards"
-    >
-      {{ isFlashcardsVisible ? 'Hide' : 'Show' }} Flashcards
-    </el-button>
+    <div class="button-group">
+      <span class="status-item button" @click="toggleInfoArea">
+        {{ isInfoAreaVisible ? 'Hide' : 'Show' }} Info
+      </span>
+      <span class="status-item button" @click="toggleFlashcards">
+        {{ isFlashcardsVisible ? 'Hide' : 'Show' }} Flashcards
+      </span>
+    </div>
   </div>
 </template>
 
@@ -58,14 +52,28 @@ const lastSaved = computed(() => {
 }
 
 .status-item {
+  margin-left: 15px;
   margin-right: 15px;
 }
 
-.toggle-info-button {
-  margin-left: auto;
+
+.button-group {
+  display: flex;
+  gap: 1px;
 }
 
-.toggle-flashcards-button {
-  margin-left: 10px;
+.button {
+  cursor: pointer;
+  padding: 5px 10px;
+  margin: 1px;
+  background-color: #e0e0e0;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
+}
+
+.button:hover {
+  background-color: #d0d0d0;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 </style>

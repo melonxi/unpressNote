@@ -1,31 +1,9 @@
 <template>
   <div class="chat-content">
-    <!-- 修改：添加总结显示区域 -->
-    <div class="associated-notes-container">
-      <div class="associated-notes-and-summary">
-        <div class="associated-notes-list" v-show="showAssociatedNotes">
-          <el-tag
-            v-for="note in associatedNotes"
-            :key="note.id"
-            @click="openAssociatedNote(note.id)"
-            class="associated-note-tag"
-            closable
-            @close="disassociateNote(note.id)"
-          >
-            {{ note.title }}
-          </el-tag>
-        </div>
-        <div class="chat-summary" v-if="currentDocChat">
-          <h4>对话总结：</h4>
-          <p>{{ currentDocChat.summary || '暂无总结' }}</p>
-        </div>
-      </div>
-      <el-button 
-        @click="toggleAssociatedNotes" 
-        size="small" 
-        class="toggle-associated-notes-btn"
-        :icon="showAssociatedNotes ? ArrowUp : ArrowDown"
-      />
+    <!-- 修改总结框样式 -->
+    <div class="summary-card">
+      <h4>对话总结</h4>
+      <p>{{ currentDocChat?.summary || '暂无总结' }}</p>
     </div>
 
     <div class="messages" ref="messagesContainer">
@@ -68,22 +46,69 @@
         </div>
       </template>
       <div v-else class="no-chat-selected">
-        <p>选择一个文档聊天记录或者新建一个文档聊天，或切换到RAG模式.</p>
+        <p>选择一个文档聊天记录或者新建一个文档聊天，切换到RAG模式.</p>
       </div>
     </div>
 
-    <!-- 新位置：相似笔记功能区域 -->
-    <div class="similar-notes-area">
-      <el-button @click="findSimilarNotes" size="small">查找相似笔记</el-button>
-      <div v-if="similarNotes.length" class="similar-notes-list">
-        <el-tag
-          v-for="note in similarNotes"
-          :key="note.id"
-          @click="openAssociatedNote(note.id)"
-          class="similar-note-tag"
-        >
-          {{ note.title }} ({{ note.score.toFixed(3) }})
-        </el-tag>
+    <!-- 修改：优化关联笔记和相似笔记区域 -->
+    <div class="notes-area">
+      <el-button 
+        class="toggle-notes-button"
+        @click="toggleNotesArea" 
+        size="small" 
+        :icon="showNotesArea ? ArrowUp : ArrowDown"
+      />
+      <div v-show="showNotesArea" class="notes-content">
+        <div class="notes-section">
+          <h5>关联笔记</h5>
+          <div class="tags-container">
+            <el-tag
+              v-for="note in associatedNotes"
+              :key="note.id"
+              @click="openAssociatedNote(note.id)"
+              class="note-tag associated-note-tag"
+            >
+              {{ note.title }}
+              <el-button
+                class="link-button"
+                @click.stop="disassociateNote(note.id)"
+                :icon="Unlink"
+                size="small"
+              />
+            </el-tag>
+          </div>
+        </div>
+
+        <div class="notes-section">
+          <div class="section-header">
+            <h5>相似笔记</h5>
+            <el-button 
+              v-if="similarNotes.length > initialDisplayCount"
+              @click="toggleShowAllSimilarNotes" 
+              size="small"
+              text
+            >
+              {{ showAllSimilarNotes ? '收起' : '展开全部' }}
+            </el-button>
+          </div>
+          <div class="tags-container">
+            <el-tag
+              v-for="note in displayedSimilarNotes"
+              :key="note.id"
+              @click="openAssociatedNote(note.id)"
+              class="note-tag similar-note-tag"
+            >
+              {{ note.title }} ({{ note.score.toFixed(3) }})
+              <el-button
+                v-if="!isNoteAssociated(note.id)"
+                class="link-button"
+                @click.stop="associateNote(note.id)"
+                :icon="LinkOne"
+                size="small"
+              />
+            </el-tag>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -140,6 +165,17 @@
               <icon-compression theme="outline" />
             </el-button>
           </el-tooltip>
+          <!-- 新增：查找相似笔记按钮 -->
+          <el-tooltip content="查找相似笔记" placement="top">
+            <el-button
+              class="action-button"
+              @click="findSimilarNotes"
+              :disabled="!currentDocChat || isGenerating"
+              circle
+            >
+              <icon-doc-search theme="outline" />
+            </el-button>
+          </el-tooltip>
         </div>
       </div>
     </div>
@@ -164,10 +200,10 @@
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { useGlobalStore } from '@/store/globalStore' // 新增这行
+import { useGlobalStore } from '@/store/globalStore'
 import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
 import { VideoPlay, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
-import { Send as IconSend, Add as IconAdd, Compression as IconCompression } from '@icon-park/vue-next'
+import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
@@ -176,7 +212,7 @@ const showAiHistory = inject('showAiHistory', ref(true))
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
-const globalStore = useGlobalStore() // 新增这行
+const globalStore = useGlobalStore()
 const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
@@ -190,12 +226,7 @@ const currentMessages = computed(() => {
 const useRag = ref(false)
 
 // 新增：关联笔记相关的状态和方法
-const showAssociatedNotes = ref(true)
 const associatedNotes = ref([])
-
-const toggleAssociatedNotes = () => {
-  showAssociatedNotes.value = !showAssociatedNotes.value
-}
 
 const loadAssociatedNotes = async () => {
   if (currentDocChat.value) {
@@ -210,7 +241,7 @@ const openAssociatedNote = (noteId) => {
 const associateNote = async (noteId) => {
   if (currentDocChat.value) {
     await docChatStore.associateChatWithNote(currentDocChat.value.id, noteId)
-    await loadAssociatedNotes()
+    await loadAllNotes()
     ElMessage.success('笔记已关联')
   }
 }
@@ -218,7 +249,7 @@ const associateNote = async (noteId) => {
 const disassociateNote = async (noteId) => {
   if (currentDocChat.value) {
     await docChatStore.disassociateChatFromNote(currentDocChat.value.id, noteId)
-    await loadAssociatedNotes()
+    await loadAllNotes()
     ElMessage.success('笔记关联已解除')
   }
 }
@@ -260,7 +291,7 @@ const createNewDocChat = async () => {
     return newDocChat
   } catch (error) {
     console.error('创建新聊天时出错:', error)
-    ElMessage.error('创建新聊天失败')
+    ElMessage.error('建新聊天失败')
     throw error
   }
 }
@@ -361,8 +392,47 @@ const similarNotes = ref([])
 
 const findSimilarNotes = async () => {
   if (currentDocChat.value) {
+    ElMessage.info('正在查找相似笔记...')
+    similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
+    if (similarNotes.value.length === 0) {
+      ElMessage.info('未找到相似笔记')
+    }
+  }
+}
+
+// 修改：合并显示状态
+const showNotesArea = ref(true)
+
+const toggleNotesArea = () => {
+  showNotesArea.value = !showNotesArea.value
+}
+
+// 修改：将 loadAssociatedNotes 和 findSimilarNotes 合并
+const loadAllNotes = async () => {
+  if (currentDocChat.value) {
+    associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
     similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
   }
+}
+
+// 监听当前聊天的变化，更新所有笔记
+watch(currentDocChat, async () => {
+  await loadAllNotes()
+})
+
+const initialDisplayCount = 3 // 或者您想要的初始显示数量
+const showAllSimilarNotes = ref(false)
+
+const displayedSimilarNotes = computed(() => {
+  if (showAllSimilarNotes.value) {
+    return similarNotes.value
+  } else {
+    return similarNotes.value.slice(0, initialDisplayCount)
+  }
+})
+
+const toggleShowAllSimilarNotes = () => {
+  showAllSimilarNotes.value = !showAllSimilarNotes.value
 }
 </script>
 
@@ -375,66 +445,33 @@ const findSimilarNotes = async () => {
   background-color: var(--background-light);
 }
 
-.associated-notes-container {
+.summary-card {
+  background-color: var(--background-color);
+  border-radius: 8px; /* 与其他卡片保持一致的圆角 */
   padding: 16px;
-  border-bottom: 1px solid var(--border-color);
-  position: relative; /* 添加这行以确保切换按钮定位正确 */
+  margin-left: 16px;
+  margin-right: 16px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 添加轻微阴影以增强卡片效果 */
 }
 
-.associated-notes-and-summary {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.associated-notes-list {
-  flex: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chat-summary {
-  flex: 1;
-  max-width: 50%;
-  padding-left: 16px;
-  border-left: 1px solid var(--border-color);
-}
-
-.chat-summary h4 {
+.summary-card h4 {
   margin-top: 0;
   margin-bottom: 8px;
   color: var(--text-primary);
 }
 
-.chat-summary p {
+.summary-card p {
   margin: 0;
-  font-size: 0.9em;
   color: var(--text-secondary);
-}
-
-.associated-note-tag {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.associated-note-tag:hover {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-}
-
-.toggle-associated-notes-btn {
-  position: absolute;
-  right: 16px;
-  bottom: -12px; /* 调整按钮位置 */
-  transform: translateY(50%);
-  z-index: 1;
 }
 
 .messages {
   flex-grow: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding-left: 16px;
+  padding-right: 10px;
   display: flex;
   flex-direction: column;
 }
@@ -443,20 +480,20 @@ const findSimilarNotes = async () => {
   max-width: 100%;
   margin-bottom: 15px;
   padding: 12px 16px;
-  border-radius: 12px;
+  border-radius: 8px; 
   word-wrap: break-word;
   box-shadow: 0 1px 3px var(--shadow-light);
 }
 
 .message.user {
   align-self: flex-end;
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
+  background-color: var(--surface-dark);
+  color: var(--text-primary);
 }
 
 .message.assistant {
   align-self: flex-start;
-  background-color: var(--secondary-dark);
+  background-color: var(--surface-dark);
   color: var(--text-primary);
 }
 
@@ -536,7 +573,7 @@ const findSimilarNotes = async () => {
 
 .input-area {
   padding: 16px;
-  background-color: var(--background-color);
+  background-color: var(--background-light); 
   /* 移除了 border-top */
 }
 
@@ -550,14 +587,14 @@ const findSimilarNotes = async () => {
   width: 100%;
 }
 
-.el-textarea__inner {
-  background-color: var(--background-light);
+:deep(.el-textarea__inner) {
+  background-color: var(--background-color);
   border-color: var(--border-color);
   color: var(--text-primary);
   border-radius: 8px;
 }
 
-.el-textarea__inner:focus {
+:deep(.el-textarea__inner:focus) {
   border-color: var(--primary-color);
 }
 
@@ -576,6 +613,7 @@ const findSimilarNotes = async () => {
   --el-button-hover-bg-color: var(--primary-color);
   --el-button-hover-text-color: var(--text-inverted);
   --el-button-hover-border-color: var(--primary-color);
+  border-radius: 8px; /* 设置按钮圆角，与卡片和输入框保持一致 */
 }
 
 @media (max-width: 768px) {
@@ -610,7 +648,7 @@ pre {
   word-wrap: break-word;
   background-color: var(--background-light);
   padding: 10px;
-  border-radius: 4px;
+  border-radius: 8px; 
 }
 
 /* 新增：自定义 el-collapse 和 el-collapse-item 的样式 */
@@ -623,7 +661,7 @@ pre {
 
 :deep(.el-collapse-item__header) {
   background-color: var(--background-light);
-  border-radius: 8px;
+  border-radius: 8px 8px 0 0; 
   border: none;
   padding: 8px 16px;
 }
@@ -635,11 +673,11 @@ pre {
 :deep(.el-collapse-item__content) {
   padding: 16px;
   background-color: var(--background-light);
-  border-radius: 8px;
+  border-radius: 0 0 8px 8px; 
 }
 
 /* 新增：处理展开状态下的圆角 */
-:deep(.el-collapse-item.is-active .el-collapse-item__header) {
+/* :deep(.el-collapse-item.is-active .el-collapse-item__header) {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -647,7 +685,7 @@ pre {
 :deep(.el-collapse-item.is-active .el-collapse-item__content) {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
-}
+} */
 
 .similar-notes {
   margin-top: 10px;
@@ -675,10 +713,11 @@ pre {
   padding: 10px 16px;
   background-color: var(--background-light);
   border-top: 1px solid var(--border-color);
+  max-height: 200px; /* 将最大高度从 100px 增加到 200px */
+  
 }
 
 .similar-notes-list {
-  margin-top: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
@@ -692,6 +731,130 @@ pre {
 .similar-note-tag:hover {
   background-color: var(--primary-color);
   color: var(--text-inverted);
+}
+
+/* 修改：合并笔记区域样式 */
+.notes-area {
+  position: relative;
+  padding-left: 16px;
+  padding-right: 16px;
+  background-color: var(--background-light);
+
+  width: 100%; /* 确保notes-area占据全宽 */
+}
+
+.toggle-notes-button {
+
+  position: absolute;
+  right: 16px;
+  z-index: 1;
+}
+
+.notes-content {
+  display: flex;
+  gap: 16px;
+  margin-top: 24px;
+}
+
+.notes-section {
+  flex: 1;
+  background-color: var(--background-color);
+  border-radius: 8px; /* 设置卡片圆角 */
+  padding-left: 16px;
+  padding-right: 16px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  min-width: 0;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 为保持一致，也可以给笔记区域添加阴影 */
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.tags-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto; /* 添加垂直滚动条 */
+  max-height: 200px; /* 设置最大高度，超出时显示滚动条 */
+}
+
+.note-tag {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  overflow: hidden;
+}
+
+.note-tag :deep(.el-tag__content) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-button {
+  flex-shrink: 0;
+  margin-left: 4px;
+  padding: 2px;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  color: var(--primary-color);
+}
+
+/* 响应式布局 */
+@media (max-width: 768px) {
+  .notes-content {
+    flex-direction: column;
+  }
+}
+
+/* 新增：统一消息内容的字体大小 */
+.message-content {
+  font-size: 14px; /* 与 Text 组件中的 .markdown-body 字体大小一致 */
+}
+
+/* 覆盖 Text 组件的样式 */
+.message.assistant :deep(.markdown-body) {
+  font-size: 14px; /* 确保与其他文本一致 */
+}
+
+/* 可选：调整用户消息的字体大小，如果需要的话 */
+.message.user {
+  font-size: 14px;
+}
+
+/* 可选：调整其他文本元素的字体大小 */
+.message-role,
+.rag-info,
+.summary-card p {
+  font-size: 14px;
+}
+
+/* 可选：如果需要调整标题大小 */
+.summary-card h4,
+.rag-note-title {
+  font-size: 16px; /* 或其他适当的大小 */
+}
+
+/* 保持输入区域的字体大小一致 */
+:deep(.el-textarea__inner) {
+  font-size: 14px;
+}
+
+/* 调整按钮和标签的字体大小 */
+.el-button,
+.el-tag {
+  font-size: 14px;
 }
 </style>
 

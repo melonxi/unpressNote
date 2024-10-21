@@ -496,7 +496,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  // 新增：获取与聊天关的笔记
+  // ��增：获取与聊天关��笔记
   async function getAssociatedNotes(chatId) {
     const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
     return associations.map(assoc => noteStore.noteTreeMap[assoc.noteId]).filter(Boolean)
@@ -510,20 +510,25 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   // 新增：关联聊天和笔记
   async function associateChatWithNote(chatId, noteId) {
-    await db.chatNoteAssociations.add({ chatId, noteId })
+    const existing = await isChatLinkedToNote(chatId, noteId)
+    if (!existing) {
+      await db.chatNoteAssociations.add({ chatId, noteId })
+      console.log(`Associated chat ${chatId} with note ${noteId}`)
+    } else {
+      console.log(`Chat ${chatId} is already associated with note ${noteId}`)
+    }
   }
 
   // 新增：解除聊天和笔记的关联
   async function disassociateChatFromNote(chatId, noteId) {
     try {
+      // 从数据库中删除关联
       await db.chatNoteAssociations.where({ chatId, noteId }).delete()
-      // 可能还需要更新本地状态
-      const index = docChats.value.findIndex(chat => chat.id === chatId)
-      if (index !== -1) {
-        const updatedChat = { ...docChats.value[index] }
-        updatedChat.associatedNotes = updatedChat.associatedNotes.filter(id => id !== noteId)
-        docChats.value[index] = updatedChat
-      }
+
+      // 不需要更新本地 docChats 状态，因为关联信息不存储在 docChats 中
+      // 相反，我们可以触发一个事件或者更新一个计算属性来反映这个变化
+
+      console.log(`Disassociated chat ${chatId} from note ${noteId}`)
     } catch (error) {
       console.error('Error disassociating chat from note:', error)
       throw error
@@ -555,6 +560,12 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function isChatLinkedToNote(chatId, noteId) {
     const association = await db.chatNoteAssociations.where({ chatId, noteId }).first()
     return !!association
+  }
+
+  // 获取与特定聊天关联的所有笔记ID
+  async function getAssociatedNoteIds(chatId) {
+    const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
+    return associations.map(assoc => assoc.noteId)
   }
 
   return {
@@ -592,5 +603,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     disassociateChatFromNote,
     searchSimilarNotes, // 添加新方法到返回对象
     isChatLinkedToNote,
+    getAssociatedNoteIds,
   }
 })
