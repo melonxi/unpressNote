@@ -1,74 +1,85 @@
 <template>
   <div class="section-card related-chats-section" :class="{ 'editing': isEditing }">
+    <template v-if="isEditing">
+      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+        <left theme="outline" size="18" />
+      </el-button>
+    </template>
+    
     <template v-if="!isEditing">
+      <div class="section-header" @click="$emit('startEditing')">
+        <communication theme="outline" size="18" />
+        <h3 class="section-title">相关对话</h3>
+      </div>
       <ul v-if="relatedChats.length > 0" class="related-chats-list">
         <li v-for="chat in relatedChats" :key="chat.id">
           <span @click="showChatInfo(chat)" class="chat-title">
             {{ chat.title }}
           </span>
+          <div class="chat-actions">
+            <el-button size="small" @click="disassociateChat(chat)" title="Unlink">
+              <unlink theme="outline" size="16" />
+            </el-button>
+          </div>
         </li>
       </ul>
-      <p v-else class="no-chats-message">No related chats</p>
-      <div class="section-actions">
-        <el-button @click="$emit('startEditing')" size="small">编辑相关对话</el-button>
-      </div>
+      <p v-else class="no-chats-message">暂无相关对话</p>
     </template>
     
     <template v-else>
       <div class="editing-container">
-        <div class="current-chats">
-          <h4>当前相关对话</h4>
-          <ul class="related-chats-list">
-            <li v-for="chat in relatedChats" :key="chat.id">
-              <span @click="showChatInfo(chat)" class="chat-title">
-                {{ chat.title }}
-              </span>
-              <div class="chat-actions">
-                <el-button size="small" @click="showSettings(chat)" title="Settings">
-                  <i class="el-icon-setting"></i>
-                </el-button>
-                <el-button size="small" @click="disassociateChat(chat)" title="Disassociate">
-                  <i class="el-icon-close"></i>
-                </el-button>
-              </div>
-            </li>
-          </ul>
-        </div>
-        
-        <div class="found-chats">
-          <h4>查找相似对话</h4>
-          <div class="section-actions">
-            <el-input-number
-              v-model="chatsToFind"
-              :min="1"
-              :max="10"
-              size="small"
-              style="width: 120px; margin-right: 10px;"
-            ></el-input-number>
-            <el-button @click="findSimilarChats" :loading="isFindingChats" size="small">
-              {{ isFindingChats ? '查找中...' : '查找相似对话' }}
-            </el-button>
+        <div class="chats-columns">
+          <div class="current-chats column">
+            <h4>当前相关对话</h4>
+            <ul class="related-chats-list">
+              <li v-for="chat in relatedChats" :key="chat.id">
+                <span @click="showChatInfo(chat)" class="chat-title">
+                  {{ chat.title }}
+                </span>
+                <div class="chat-actions">
+                  <el-button size="small" @click="showSettings(chat)" title="Settings">
+                    <i class="el-icon-setting"></i>
+                  </el-button>
+                  <el-button size="small" @click="disassociateChat(chat)" title="Disassociate">
+                    <i class="el-icon-close"></i>
+                  </el-button>
+                </div>
+              </li>
+            </ul>
           </div>
-          <ul v-if="foundChats.length > 0" class="found-chats-list">
-            <li v-for="chat in foundChats" :key="chat.id">
-              <span @click="showChatInfo(chat)" class="chat-title">
-                {{ chat.title }}
-                <template v-if="chat.score !== undefined">
-                  (Score: {{ chat.score.toFixed(3) }})
-                </template>
-              </span>
-              <div class="chat-actions">
-                <el-button size="small" @click="linkChat(chat)" v-if="!chat.isLinked" title="Link Chat">
-                  <i class="el-icon-link"></i>
-                </el-button>
-              </div>
-            </li>
-          </ul>
+          
+          <div class="found-chats column">
+            <h4>查找相似对话</h4>
+            <div class="section-actions">
+              <el-input-number
+                v-model="chatsToFind"
+                :min="1"
+                :max="10"
+                size="small"
+                style="width: 120px; margin-right: 10px;"
+              ></el-input-number>
+              <el-button @click="findSimilarChats" :loading="isFindingChats" size="small">
+                {{ isFindingChats ? '查找中...' : '查找相似对话' }}
+              </el-button>
+              <el-button @click="showLinkChatDialog" size="small">链接新对话</el-button>
+            </div>
+            <ul v-if="foundChats.length > 0" class="found-chats-list">
+              <li v-for="chat in foundChats" :key="chat.id">
+                <span @click="showChatInfo(chat)" class="chat-title">
+                  {{ chat.title }}
+                  <template v-if="chat.score !== undefined">
+                    (Score: {{ chat.score.toFixed(3) }})
+                  </template>
+                </span>
+                <div class="chat-actions">
+                  <el-button size="small" @click="linkChat(chat)" v-if="!isLinked(chat)" title="Link Chat">
+                    <link-one theme="outline" size="16" />
+                  </el-button>
+                </div>
+              </li>
+            </ul>
+          </div>
         </div>
-      </div>
-      <div class="editing-actions">
-        <el-button @click="showLinkChatDialog" size="small">链接新对话</el-button>
-        <el-button @click="$emit('finishEditing')" size="small" type="primary">完成编辑</el-button>
       </div>
     </template>
 
@@ -135,12 +146,11 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { ElDialog, ElButton, ElMessageBox, ElMessage } from 'element-plus'
+import { Communication, Left, LinkOne, Unlink } from '@icon-park/vue-next'
 
 const props = defineProps({
   isEditing: Boolean
 })
-
-const emit = defineEmits(['startEditing', 'finishEditing'])
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
@@ -166,10 +176,15 @@ const foundChats = ref([])
 
 const fetchRelatedChats = async () => {
   if (currentNoteId.value) {
-    relatedChats.value = await docChatStore.getAssociatedChats(currentNoteId.value)
+    const chats = await docChatStore.getAssociatedChats(currentNoteId.value)
+    relatedChats.value = [...chats] // 使用新数组触发响应式更新
   } else {
     relatedChats.value = []
   }
+}
+
+const isLinked = (chat) => {
+  return relatedChats.value.some(relatedChat => relatedChat.id === chat.id)
 }
 
 onMounted(fetchRelatedChats)
@@ -216,9 +231,15 @@ const findSimilarChats = async () => {
 
 const linkChat = async (chat) => {
   try {
+    console.log('Linking chat:', chat.id, 'to note:', currentNoteId.value)
     await docChatStore.associateChatWithNote(chat.id, currentNoteId.value)
-    chat.isLinked = true
-    await fetchRelatedChats()
+    await fetchRelatedChats() // 等待这个操作完成
+    console.log('Related chats after linking:', relatedChats.value)
+    
+    // 强制更新 relatedChats
+    relatedChats.value = [...relatedChats.value, chat]
+    
+    foundChats.value = foundChats.value.filter(c => c.id !== chat.id) // Remove the linked chat from foundChats
     ElMessage.success('Chat linked successfully')
   } catch (error) {
     console.error('Failed to link chat:', error)
@@ -234,7 +255,7 @@ const showSettings = (chat) => {
 const disassociateChat = async (chat) => {
   try {
     await ElMessageBox.confirm(
-      'Are you sure you want to disassociate this chat?',
+      'Are you sure you want to unlink this chat?',
       'Warning',
       {
         confirmButtonText: 'OK',
@@ -243,9 +264,13 @@ const disassociateChat = async (chat) => {
       }
     )
     await docChatStore.disassociateChatFromNote(chat.id, currentNoteId.value)
-    await fetchRelatedChats()
+    await fetchRelatedChats() // Refresh the related chats list
+    ElMessage.success('Chat unlinked successfully')
   } catch (error) {
-    console.error('Failed to disassociate chat:', error)
+    if (error !== 'cancel') {
+      console.error('Failed to unlink chat:', error)
+      ElMessage.error('Failed to unlink chat')
+    }
   }
 }
 
@@ -277,33 +302,98 @@ const discardFoundChats = () => {
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
-  background-color: transparent;
-  box-shadow: none;
-  font-size: 12px;
+  background-color: var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-light);
+  font-size: var(--font-size-xxsmall);
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+.section-card.editing {
+  border: none;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
-.related-chats-list {
-  flex-grow: 1;
-  overflow-y: auto;
+.section-header {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--el-text-color-primary);
+  margin: 0 0 0 8px;
 }
 
 .editing-container {
   display: flex;
+  flex-direction: column;
   height: 100%;
 }
 
-.current-chats, .found-chats {
+.chats-columns {
+  display: flex;
+  flex-grow: 1;
+  gap: 16px;
+}
+
+.column {
   flex: 1;
+  min-width: 0;
+}
+
+.current-chats, .found-chats {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   padding: 10px;
 }
 
-.editing-actions {
-  margin-top: 10px;
-  text-align: right;
+.related-chats-list, .found-chats-list {
+  overflow-y: auto;
+  flex-grow: 1;
 }
 
-/* ... 其他样式保持不变 ... */
+.finish-editing-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px;
+  z-index: 1;
+}
+
+.chat-actions {
+  display: flex;
+  align-items: center;
+}
+
+.chat-actions .el-button {
+  padding: 2px;
+  margin-left: 5px;
+}
+
+.related-chats-list li, .found-chats-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+
+.chat-title {
+  flex-grow: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-actions {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
 </style>

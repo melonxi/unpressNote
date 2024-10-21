@@ -370,7 +370,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: '请简洁地总结以下对话，以便用作这段对话的标题，不要超过50个字符。'
+        content: '请简洁地总结以下对话内容，不要超过50个字符。'
       },
       ...messages // 展开原始消息数组
     ];

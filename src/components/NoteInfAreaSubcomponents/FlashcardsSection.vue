@@ -141,7 +141,7 @@ import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'
-import { Magic } from '@icon-park/vue-next'
+import { Magic,Add } from '@icon-park/vue-next'
 
 // 初始化 store
 const noteOverviewStore = useNoteOverviewStore()

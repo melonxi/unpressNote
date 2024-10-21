@@ -1,6 +1,16 @@
 <template>
   <div class="section-card tags-section" :class="{ 'editing': isEditing }">
+    <template v-if="isEditing">
+      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+        <left theme="outline" size="18" />
+      </el-button>
+    </template>
+    
     <template v-if="!isEditing">
+      <div class="section-header" @click="$emit('startEditing')">
+        <tag-one theme="outline" size="18" />
+        <h3 class="section-title">标签</h3>
+      </div>
       <div class="tags">
         <el-tag
           v-for="tag in noteTags"
@@ -10,7 +20,6 @@
           {{ tag.name }}
         </el-tag>
       </div>
-      <el-button @click="$emit('startEditing')" size="small">编辑标签</el-button>
     </template>
     
     <template v-else>
@@ -26,53 +35,58 @@
             >
               {{ tag.name }}
             </el-tag>
+            <el-tag
+              class="new-tag"
+              @click="showInput"
+              effect="plain"
+            >
+              + 新标签
+            </el-tag>
           </div>
           <el-input
+            v-if="inputVisible"
             v-model="inputValue"
             class="tag-input"
             size="small"
-            placeholder="添加新标签"
             @keyup.enter="handleInputConfirm"
             @blur="handleInputConfirm"
+            ref="saveTagInput"
           />
         </div>
         
         <div class="suggested-tags">
           <h4>建议标签</h4>
-          <div class="section-actions">
-            <el-input-number
-              v-model="tagsToGenerate"
-              :min="1"
-              :max="10"
-              size="small"
-              style="width: 120px; margin-right: 10px;"
-            ></el-input-number>
-            <el-button @click="generateSuggestedTags" :loading="isGeneratingSuggestedTags" size="small">
-              {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
-            </el-button>
-          </div>
-          <div v-if="suggestedTags.length > 0" class="suggested-tag-list">
+          <div class="suggested-tag-list">
             <el-tag
               v-for="tag in suggestedTags"
               :key="tag"
               @click="addSuggestedTag(tag)"
-              style="cursor: pointer; margin-right: 5px; margin-bottom: 5px;"
+              type="info"
+              effect="plain"
+              class="suggested-tag"
             >
               {{ tag }}
             </el-tag>
+            <el-tag
+              @click="generateSuggestedTags"
+              :loading="isGeneratingSuggestedTags"
+              type="success"
+              effect="plain"
+              class="generate-tag"
+            >
+              {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
+            </el-tag>
           </div>
         </div>
-      </div>
-      <div class="editing-actions">
-        <el-button @click="$emit('finishEditing')" size="small" type="primary">完成编辑</el-button>
       </div>
     </template>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
+import { TagOne, Left } from '@icon-park/vue-next'
 
 import { useTagStore } from '@/store/tagStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -129,34 +143,26 @@ async function handleInputConfirm() {
       tag = await tagStore.addTag({ name: inputValue.value })
     }
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
   }
-  noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+  inputVisible.value = false
   inputValue.value = ''
 }
 
-/**
- * 从 Tiptap JSON 结构中递归提取所有文本内容
- * @param {Object|Array} node - Tiptap JSON 结构或节点数组
- * @returns {string} 提取的文本内容
- */
 function extractAllTextContent(node) {
   let textContent = '';
 
   if (Array.isArray(node)) {
-    // 如果是数组，递归处理每个元素
     node.forEach(item => {
       textContent += extractAllTextContent(item);
     });
   } else if (typeof node === 'object' && node !== null) {
     if (node.type === 'text' && node.text) {
-      // 如果是文本节点直接添加文本内容
       textContent += node.text + ' ';
     } else if (node.content) {
-      // 如果有子内容，递归处理
       textContent += extractAllTextContent(node.content);
     }
 
-    // 对于标题，我们可以添加额外的换行
     if (node.type === 'heading') {
       textContent += '\n';
     }
@@ -211,6 +217,16 @@ const discardSuggestedTags = () => {
 const addNewTag = () => {
   // Implement logic to add a new tag manually
 }
+
+const inputVisible = ref(false)
+const saveTagInput = ref(null)
+
+function showInput() {
+  inputVisible.value = true
+  nextTick(() => {
+    saveTagInput.value.focus()
+  })
+}
 </script>
 
 <style scoped>
@@ -219,12 +235,33 @@ const addNewTag = () => {
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
-  background-color: transparent;
-  box-shadow: none;
-  font-size: 12px;
+  background-color: var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-light);
+  font-size: var(--font-size-xxsmall);
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.section-card.editing {
+  border: none;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--el-text-color-primary);
+  margin: 0 0 0 8px;
 }
 
 .tags {
@@ -248,5 +285,68 @@ const addNewTag = () => {
   text-align: right;
 }
 
-/* ... 其他样式保持不变 ... */
+.tag-input {
+  margin-top: 10px;
+}
+
+.suggested-tag-list {
+  margin-top: 10px;
+}
+
+.section-actions {
+  margin-bottom: 10px;
+}
+
+.finish-editing-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px;
+  z-index: 1;
+}
+
+.new-tag {
+  cursor: pointer;
+  height: 24px;
+  line-height: 22px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-left: 5px;
+  background-color: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+}
+
+.new-tag:hover {
+  background-color: var(--el-color-primary-light-7);
+}
+
+.el-tag {
+  margin-right: 5px;
+  margin-bottom: 5px;
+}
+
+.suggested-tag {
+  cursor: pointer;
+  margin-right: 5px;
+  margin-bottom: 5px;
+  background-color: var(--el-color-info-light-9);
+  border-color: var(--el-color-info-light-5);
+  color: var(--el-color-info);
+}
+
+.suggested-tag:hover {
+  background-color: var(--el-color-info-light-7);
+}
+
+.generate-tag {
+  cursor: pointer;
+  background-color: var(--el-color-success-light-9);
+  border-color: var(--el-color-success-light-5);
+  color: var(--el-color-success);
+}
+
+.generate-tag:hover {
+  background-color: var(--el-color-success-light-7);
+}
 </style>

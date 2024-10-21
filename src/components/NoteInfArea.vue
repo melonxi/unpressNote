@@ -15,7 +15,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, markRaw } from 'vue'
 import { useNoteStore } from '@/store/noteStore'
 
 import SummarySection from './NoteInfAreaSubcomponents/SummarySection.vue'
@@ -27,9 +27,9 @@ const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const sections = ref([
-  { name: 'summary', title: '总结', component: SummarySection },
-  { name: 'relatedChats', title: '相关对话', component: RelatedChatsSection },
-  { name: 'tags', title: '标签', component: TagsSection },
+  { name: 'summary', title: '总结', component: markRaw(SummarySection) },
+  { name: 'relatedChats', title: '相关对话', component: markRaw(RelatedChatsSection) },
+  { name: 'tags', title: '标签', component: markRaw(TagsSection) },
 ])
 
 const editingSection = ref(null)

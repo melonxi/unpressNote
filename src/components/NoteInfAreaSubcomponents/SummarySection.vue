@@ -1,8 +1,17 @@
 <template>
   <div class="section-card summary-section" :class="{ 'editing': isEditing }">
+    <template v-if="isEditing">
+      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+        <left theme="outline" size="18" />
+      </el-button>
+    </template>
+    
     <template v-if="!isEditing">
-      <div class="summary-display">{{ editableSummary || 'No overview available' }}</div>
-      <el-button @click="$emit('startEditing')" size="small">编辑总结</el-button>
+      <div class="section-header" @click="$emit('startEditing')">
+        <newspaper-folding theme="outline" size="18" />
+        <h3 class="section-title">笔记总结</h3>
+      </div>
+      <div class="summary-display">{{ editableSummary || '暂无总结' }}</div>
     </template>
     
     <template v-else>
@@ -32,7 +41,7 @@
           />
           <div class="summary-actions">
             <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
-              {{ isGenerating ? '生成中...' : '生成总结' }}
+              {{ isGenerating ? '生成中...' : '生成' }}
             </el-button>
             <el-button @click="addGeneratedSummary" size="small" :disabled="!generatedSummary">添加</el-button>
             <el-button @click="editGeneratedSummary" size="small" :disabled="!generatedSummary">编辑</el-button>
@@ -40,13 +49,10 @@
           </div>
         </div>
       </div>
-      <div class="editing-actions">
-        <el-button @click="$emit('finishEditing')" size="small" type="primary">完成编辑</el-button>
-      </div>
     </template>
   </div>
 
-  <el-dialog v-model="summaryDialogVisible" title="编辑总结" width="50%">
+  <el-dialog v-model="summaryDialogVisible" title="编辑" width="50%">
     <el-input v-model="editingGeneratedSummary" type="textarea" :rows="6"></el-input>
     <template #footer>
       <span class="dialog-footer">
@@ -62,6 +68,8 @@ import { ref, watch, onMounted, computed } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
+import { NewspaperFolding } from '@icon-park/vue-next'
+import { Left } from '@icon-park/vue-next'
 
 const props = defineProps({
   isEditing: Boolean
@@ -208,12 +216,38 @@ async function deleteSummary() {
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 16px;
-  background-color: transparent;
-  box-shadow: none;
-  font-size: 12px;
+  background-color: var(--el-bg-color);
+  box-shadow: var(--el-box-shadow-light);
+  font-size: var(--font-size-xxsmall);
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
+}
+
+.section-card.editing {
+  border: none;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  margin-bottom: 12px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--el-text-color-primary);
+  margin: 0 0 0 8px;
+}
+
+.summary-display {
+  flex-grow: 1;
+  overflow-y: auto;
 }
 
 .editing-container {
@@ -230,9 +264,12 @@ async function deleteSummary() {
   margin-top: 10px;
 }
 
-.editing-actions {
-  margin-top: 10px;
-  text-align: right;
+.finish-editing-btn {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 5px;
+  z-index: 1;
 }
 
 /* ... 其他样式保持不变 ... */
