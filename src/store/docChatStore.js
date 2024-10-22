@@ -14,6 +14,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts"
 import { RunnableSequence } from "@langchain/core/runnables"
 import { ChatOllama } from "@langchain/ollama"
 import ollama from 'ollama'
+import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
 const db = new Dexie('DocChatDB')
 db.version(2).stores({
@@ -61,12 +62,14 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function createNewDocChat() {
+    const now = new Date();
     const newDocChat = {
-      id: Date.now(),
-      title: `新建聊天 ${new Date().toLocaleString()}`,
+      id: uuidv4(),  // 使用 UUID 替代 Date.now()
+      title: `新建聊天 ${now.toLocaleString()}`,
       messages: [],
-      timestamp: new Date().toISOString(),
-      summary: '', // 添加初始空总结
+      created_at: now.toISOString(),
+      updated_at: now.toISOString(),
+      summary: '',
     }
     docChats.value.unshift(newDocChat)
     await saveDocChat(newDocChat)
@@ -98,9 +101,8 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function addMessageToCurrentDocChat(message) {
     if (currentDocChat.value) {
       const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
-      // Add isRag property to the message
-      updatedDocChat.messages.push(message) // Remove the spread and useRag reference
-      updatedDocChat.timestamp = new Date().toISOString()
+      updatedDocChat.messages.push(message)
+      updatedDocChat.updated_at = new Date().toISOString()
       await saveDocChat(updatedDocChat)
       currentDocChat.value = updatedDocChat
       const index = docChats.value.findIndex(c => c.id === updatedDocChat.id)

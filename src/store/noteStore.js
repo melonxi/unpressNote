@@ -4,6 +4,7 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useNoteOverviewStore } from './noteOverviewStore'
 import { useDocChatStore } from './docChatStore'
+import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
 
 const db = new Dexie('NotesDB')
 db.version(1).stores({
@@ -38,6 +39,10 @@ export const useNoteStore = defineStore('notes', () => {
 
   const favoriteNotes = computed(() => {
     return Object.values(noteTreeMap.value).filter(note => note.is_favorite && !note.is_trash)
+  })
+
+  const allFavoriteNotes = computed(() => {
+    return Object.values(noteTreeMap.value).filter(note => note.is_favorite)
   })
 
   const treeData = computed(() => {
@@ -113,7 +118,7 @@ export const useNoteStore = defineStore('notes', () => {
       }
     })
   }
-  //实时更新笔记：将内存数据noteTreeMap同步到本地localStorage
+  //实时更新笔记：将内存数据noteTreeMap同步到本localStorage
   function saveNoteTreeToStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
@@ -157,10 +162,15 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function addNote(note) {
-    //console.log('添加笔记到 noteTreeMap:', note);
     try {
-      const id = note.id ? note.id.toString() : Date.now().toString();
-      noteTreeMap.value[id] = { ...note, id, is_trash: false };
+      const id = note.id || uuidv4();  // 使用 UUID 替代 Date.now().toString()
+      noteTreeMap.value[id] = { 
+        ...note, 
+        id, 
+        is_trash: false,
+        is_in_knowledge_base: false,
+        is_favorite: note.is_favorite || false  // 确保设置默认值
+      };
       if (note.parent_id !== '0') {
         const parentNote = noteTreeMap.value[note.parent_id];
         if (parentNote) {
@@ -179,20 +189,20 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   async function createNote(parentId = '0', title = 'New Note') {
-    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
-        id: Date.now().toString(),
+        id: uuidv4(),  // 使用 UUID
         title: title,
         content: null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         parent_id: parentId,
-        children: []
+        children: [],
+        is_trash: false,
+        is_favorite: false,  // 明确设置默认值
+        is_in_knowledge_base: false,
       };
-      //console.log('createNote 创建的新笔记:', newNote);
       const createdNote = await addNote(newNote);
-
       openNote(createdNote);
       setCurrentNote(createdNote.id);
       return createdNote;
@@ -207,7 +217,7 @@ export const useNoteStore = defineStore('notes', () => {
     //console.log('创建笔记, 父ID:', parentId, '标题:', title);
     try {
       const newNote = {
-        id: Date.now().toString(),
+        id: uuidv4(),  // 使用 UUID
         title: title,
         content: null,
         created_at: new Date().toISOString(),
@@ -223,7 +233,7 @@ export const useNoteStore = defineStore('notes', () => {
       return createdNote;
     } catch (error) {
       console.error('创建新笔记失败:', error);
-      ElMessage.error('创建新笔记失败');
+      ElMessage.error('建笔记失败');
       throw error;
     }
   }
@@ -246,13 +256,17 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function updateNote(updatedNote) {
     try {
-      //console.log(`开始更新笔记，ID: ${updatedNote.id}`);
-      
       if (noteTreeMap.value[updatedNote.id]) {
         noteTreeMap.value[updatedNote.id] = {
           ...noteTreeMap.value[updatedNote.id],
           ...updatedNote,
-          children: noteTreeMap.value[updatedNote.id].children
+          children: noteTreeMap.value[updatedNote.id].children,
+          is_in_knowledge_base: updatedNote.is_in_knowledge_base !== undefined 
+            ? updatedNote.is_in_knowledge_base 
+            : noteTreeMap.value[updatedNote.id].is_in_knowledge_base,
+          is_favorite: updatedNote.is_favorite !== undefined
+            ? updatedNote.is_favorite
+            : noteTreeMap.value[updatedNote.id].is_favorite
         };
 
         // 更新 openNotes
@@ -316,7 +330,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function deleteNote(noteId, deleteChildren = true) {
     try {
-      //console.log(`开始删除笔记，ID: ${noteId}, 删除子笔记: ${deleteChildren}`);
+      //console.log(`开始删笔记，ID: ${noteId}, 删除子笔记: ${deleteChildren}`);
       const noteToDelete = noteTreeMap.value[noteId];
       if (!noteToDelete) {
         //console.log(`未找到要删除的笔记，ID: ${noteId}`);
@@ -452,7 +466,7 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.success('所有笔记已彻底删除')
     } catch (error) {
       console.error('Failed to clear all notes:', error)
-      ElMessage.error('清空笔记失���')
+      ElMessage.error('清空笔记失')
     }
   }
 
@@ -488,7 +502,6 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const noteToTrash = noteTreeMap.value[noteId];
       if (!noteToTrash) {
-        //console.log(`未找到要移动到垃圾箱的笔记，ID: ${noteId}`);
         return;
       }
 
@@ -512,7 +525,8 @@ export const useNoteStore = defineStore('notes', () => {
       noteToTrash.is_trash = true;
       noteToTrash.parent_id = '0';
       noteToTrash.children = [];
-      noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
+      // 可以考虑给用户一个选择，或者保持收藏状态
+      // noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
       noteTreeMap.value = { ...noteTreeMap.value };
       saveNoteTreeToStorage();
@@ -543,7 +557,7 @@ export const useNoteStore = defineStore('notes', () => {
         
         //console.log('递归移动笔记到垃圾箱:', note.id,"已经标记为垃圾","子笔记列表:",note.children)
 
-        // 处理���笔记
+        // 处理笔记
         for (const child of note.children) {
           //console.log("当前处理的子笔记ID:",child.id)
           const childNote = noteTreeMap.value[child.id];
@@ -621,9 +635,15 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const note = noteTreeMap.value[noteId]
       if (note) {
+        if (note.is_trash) {
+          ElMessage.warning('不能收藏垃圾箱中的笔记')
+          return
+        }
         note.is_favorite = !note.is_favorite
         await updateNote(note)
         ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除')
+      } else {
+        ElMessage.error('笔记不存在')
       }
     } catch (error) {
       console.error('切换收藏状态失败:', error)
@@ -686,6 +706,21 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  // 添加新方法来切换笔记的知识库状态
+  async function toggleKnowledgeBaseStatus(noteId) {
+    try {
+      const note = noteTreeMap.value[noteId];
+      if (note) {
+        note.is_in_knowledge_base = !note.is_in_knowledge_base;
+        await updateNote(note);
+        ElMessage.success(note.is_in_knowledge_base ? '已添加到知识库' : '已从知识库移除');
+      }
+    } catch (error) {
+      console.error('切换知识库状态失败:', error);
+      ElMessage.error('切换知识库状态失败');
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
@@ -714,6 +749,7 @@ export const useNoteStore = defineStore('notes', () => {
     restoreNoteFromTrash,
     emptyTrash,
     favoriteNotes,
+    allFavoriteNotes,
     toggleFavorite,
     getAllNotes,
     currentNote,
@@ -732,5 +768,6 @@ export const useNoteStore = defineStore('notes', () => {
     loadExpandedState,
     noteContents,  // 新增：暴露 noteContents
     createSubNote,
+    toggleKnowledgeBaseStatus,  // 添加新方法到返回对象
   }
 })
