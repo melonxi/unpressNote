@@ -4,12 +4,33 @@
       <!-- AI operation buttons (moved to the left) -->
       <el-dropdown @command="handleAICommand" trigger="click">
         <el-button class="bubble-menu__button">
-          <robot theme="outline" />
+          <Robot theme="outline" />
         </el-button>
         <template #dropdown>
           <el-dropdown-menu class="ai-dropdown-menu">
-            <el-dropdown-item v-for="item in aiCommands" :key="item.command" :command="item.command">
-              {{ item.label }}
+            <el-dropdown-item v-for="(item, index) in aiCommands" :key="promptStore.getCommandIdentifier(item.label)" :command="promptStore.getCommandIdentifier(item.label)">
+              <div class="ai-command-item">
+                <span>{{ item.label }}</span>
+                <div class="ai-command-actions">
+                  <el-button class="action-button" @click.stop="openCustomPromptModal(index)">
+                    <Edit theme="outline" size="12" />
+                  </el-button>
+                  <el-button class="action-button" @click.stop="removeCommand(index)">
+                    <Delete theme="outline" size="12" />
+                  </el-button>
+                  <el-button class="action-button" @click.stop="moveCommand(index, index - 1)" :disabled="index === 0">
+                    <ArrowUp theme="outline" size="12" />
+                  </el-button>
+                  <el-button class="action-button" @click.stop="moveCommand(index, index + 1)" :disabled="index === aiCommands.length - 1">
+                    <ArrowDown theme="outline" size="12" />
+                  </el-button>
+                </div>
+              </div>
+            </el-dropdown-item>
+            <el-dropdown-item>
+              <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
+                <Plus theme="outline" size="12" /> 添加新指令
+              </el-button>
             </el-dropdown-item>
           </el-dropdown-menu>
         </template>
@@ -99,18 +120,28 @@
       @close="closeNoteLinkModal"
       @confirm="addNoteLink"
     />
+
+    <CustomPromptModal
+      v-if="showCustomPromptModal"
+      :show="showCustomPromptModal"
+      :command="editingCommandIndex === -1 ? {} : aiCommands[editingCommandIndex]"
+      @close="closeCustomPromptModal"
+      @update="updateAICommand"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat } from '@icon-park/vue-next'
+import { ref, computed, watch, onMounted } from 'vue'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { LinkFour } from '@icon-park/vue-next';
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
 import LinkInputBox from './linkInputBox.vue'
 import NoteLinkModal from './NoteLinkModal.vue'
+import CustomPromptModal from './CustomPromptModal.vue'
+import { usePromptStore } from '@/store/promptStore'
 
 const props = defineProps({
   editor: {
@@ -162,23 +193,50 @@ const editButtons = [
   { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run() },
 ]
 
-const aiCommands = [
-  { label: '翻译', command: 'translate' },
-  { label: '解释', command: 'explain' },
-  { label: '扩写', command: 'expand' },
-  { label: '改写', command: 'rewrite' },
-  { label: '总结', command: 'summarize' },
-  { label: '优化', command: 'improve' },
-  { label: '校对', command: 'correct' },
-]
+const promptStore = usePromptStore()
 
-const aiStore = useAIStore()
+// 替换之前的 aiCommands ref
+const aiCommands = computed(() => promptStore.aiCommands)
 
 const showAIContentBox = ref(false)
 const aiContentBoxTitle = ref('')
 const aiContentBoxContent = ref('')
 const aiContentBoxPrompt = ref('')
 const selectedTo = ref(0)
+
+const showCustomPromptModal = ref(false)
+const editingCommandIndex = ref(-1)
+
+const openCustomPromptModal = (index) => {
+  editingCommandIndex.value = index
+  showCustomPromptModal.value = true
+}
+
+const closeCustomPromptModal = () => {
+  showCustomPromptModal.value = false
+  editingCommandIndex.value = -1
+}
+
+const updateAICommand = (updatedCommand) => {
+  if (editingCommandIndex.value === -1) {
+    promptStore.addCommand(updatedCommand)
+  } else {
+    promptStore.updateCommand(editingCommandIndex.value, updatedCommand)
+  }
+  closeCustomPromptModal()
+}
+
+const removeCommand = (index) => {
+  promptStore.removeCommand(index)
+}
+
+const moveCommand = (fromIndex, toIndex) => {
+  promptStore.moveCommand(fromIndex, toIndex)
+}
+
+onMounted(() => {
+  promptStore.initializeStore()
+})
 
 const closeAIContentBox = () => {
   showAIContentBox.value = false;
@@ -206,33 +264,14 @@ const handleAICommand = async (command) => {
 
   let prompt = '';
 
-  switch (command) {
-    case 'translate':
-      prompt = `将以下文本翻译成中文，如果原文是中文，请翻译成英文：${selectedText}`
-      break
-    case 'explain':
-      prompt = `请解释以下内容，包括所有细节：${selectedText}`
-      break
-    case 'expand':
-      prompt = `请扩写以下内容，使其更加详细：${selectedText}`
-      break
-    case 'rewrite':
-      prompt = `请用不同的风格改写以下内容：${selectedText}`
-      break
-    case 'summarize':
-      prompt = `请总结以下内容：${selectedText}`
-      break
-    case 'improve':
-      prompt = `请优化以下内容，使其更加流畅：${selectedText}`
-      break
-    case 'correct':
-      prompt = `请校对以下内容，指出其中的错别字，语法错误，逻辑错误等问题：${selectedText}`
-      break
+  const selectedCommand = aiCommands.value.find(cmd => promptStore.getCommandIdentifier(cmd.label) === command)
+  if (selectedCommand) {
+    prompt = `${selectedCommand.prompt}${selectedText}`
   }
 
   // Set new prompt and title
   aiContentBoxPrompt.value = prompt;
-  aiContentBoxTitle.value = aiCommands.find(cmd => cmd.command === command).label;
+  aiContentBoxTitle.value = aiCommands.value.find(cmd => promptStore.getCommandIdentifier(cmd.label) === command).label;
   
   // Show AI content box
   showAIContentBox.value = true;
@@ -442,4 +481,46 @@ const addNoteLink = (noteId) => {
 .unset-color {
   border: 1px solid #ccc;
 }
+
+.edit-button {
+  margin-left: 8px;
+  padding: 2px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.ai-command-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.ai-command-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.action-button {
+  padding: 2px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.add-command-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
 </style>
+
+
+
+
+
+
+
