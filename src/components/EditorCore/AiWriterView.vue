@@ -63,6 +63,13 @@
         >
           插入到原文
         </el-button>
+        <el-button 
+          type="primary" 
+          @click="createSubdocumentAndInsert" 
+          :disabled="isGenerating || !generatedText"
+        >
+          创建子文档并插入
+        </el-button>
       </div>
 
       <!-- 生成的文本显示区域 -->
@@ -80,6 +87,8 @@ import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElToolti
 import { Robot, Close, ArrowDown } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
+import Paragraph from '@tiptap/extension-paragraph'
+import { generateJSON } from '@tiptap/html'
 
 import { useAIStore } from '@/store/aiChatStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -230,7 +239,7 @@ const generateText = async () => {
   }
 }
 
-// 处���下拉菜单的选择
+// 处下拉菜单的选择
 const handleCommand = (command) => {
   switch (command) {
     case 'title':
@@ -246,7 +255,7 @@ const handleCommand = (command) => {
 const generateFromTitle = async () => {
   try {
     const title = currentNoteTitle.value;
-    const titlePrompt = `根据标题"${title}"，请为我生成一些相关的想法和内容大纲：`;
+    const titlePrompt = `根据标题"${title}"，请为我生成一篇合适的文档：`;
     prompt.value = titlePrompt;
     await generateText();
   } catch (error) {
@@ -331,7 +340,56 @@ watch(prompt, (newPrompt) => {
   props.updateAttributes({ prompt: newPrompt })
 })
 
+const createSubdocumentAndInsert = async () => {
+  if (!generatedText.value) {
+    ElMessage.warning('没有生成的内容可插入')
+    return
+  }
 
+  try {
+    const aiStore = useAIStore()
+    
+    const titlePrompt = `请为以下内容生成一个简短的标题（不超过10个字符）：\n${generatedText.value}...`
+    const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
+    //const generatedTitle = "test"
+    const parentNoteId = noteStore.currentNoteId
+    const newNoteId = noteStore.createNote(parentNoteId)
+    await noteStore.updateNoteInEditor(newNoteId, 'title', generatedTitle || '新子文档')
+
+    // 创建一个符合 ProseMirror 文档结构的对象
+    // 这里存在一个问题生成内容的格式通过这种方式包裹后会丢失
+    // 需要找到一种方式来保留原始的markdown格式
+    const contentObject = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: generatedText.value }]
+        }
+      ]
+    }
+
+    // 使用新的 contentObject 更新笔记内容
+    console.log("contentObject", contentObject)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', contentObject)
+
+    const start = props.editor.state.selection.from
+    props.editor
+      .chain()
+      .focus()
+      .insertContent(generatedTitle)
+      .setTextSelection({ from: start-1, to: start + generatedTitle.length+1 })
+      .setNoteLink({ noteId: newNoteId, title: generatedTitle })
+      .setTextSelection(start + generatedTitle)
+      .unsetAllMarks()
+      .run()
+
+    ElMessage.success('子文档已创建并插入链接')
+  } catch (error) {
+    console.error('创建子文档并插入链接失败:', error)
+    ElMessage.error('创建子文档并插入链接失败')
+  }
+}
 
 </script>
 
@@ -421,3 +479,4 @@ watch(prompt, (newPrompt) => {
   display: inline-block;
 }
 </style>
+

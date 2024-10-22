@@ -78,7 +78,7 @@ import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
 
-const noteStore = useNoteStore()
+const noteStore = useNoteStore() 
 const syncStore = useSyncStore()
 const router = useRouter()
 
@@ -91,13 +91,15 @@ const emit = defineEmits(['toggle-management', 'change-management-view'])
 
 const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
-const createNewNote = async () => {
+const createNewNote = () => {
   try {
-    const createdNote = await noteStore.createNote('0', 'New Note')
-    ElMessage.success('新笔记创建成功')
-    router.push(`/note/${createdNote.id}`)
+    const newNoteId = noteStore.createNote('0') // '0' 作为根笔记的 ID
+    ElMessage.success('根笔记创建成功')
+    noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
   } catch (error) {
-    ElMessage.error('创建新笔记失败')
+    console.error('Failed to create new note:', error)
+    ElMessage.error('创建根笔记失败')
   }
 }
 

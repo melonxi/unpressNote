@@ -64,11 +64,10 @@ const updateContent = (newContent) => {
   }
 }
 
-// Load note data into the editor
 const loadNote = (note) => {
   if (note) {
     noteTitle.value = note.title
-    noteContent.value = validateContent(noteStore.noteContents[note.id])
+    noteContent.value = noteStore.noteContents[note.id]
   } else {
     noteTitle.value = ''
     noteContent.value = createEmptyContent()
@@ -79,13 +78,6 @@ const createEmptyContent = () => ({
   type: 'doc',
   content: []
 })
-
-const validateContent = (content) => {
-  if (content && content.type === 'doc' && Array.isArray(content.content)) {
-    return content
-  }
-  return createEmptyContent()
-}
 
 // Watch for changes in the current note
 watch(currentNote, (newNote) => {

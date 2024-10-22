@@ -190,29 +190,28 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function createNote(parentId = '0', title = 'New Note') {
-    try {
-      const newNote = {
-        id: uuidv4(),  // 使用 UUID
-        title: title,
-        content: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        parent_id: parentId,
-        children: [],
-        is_trash: false,
-        is_favorite: false,  // 明确设置默认值
-        is_in_knowledge_base: false,
-      };
-      const createdNote = await addNote(newNote);
-      openNote(createdNote);
-      setCurrentNote(createdNote.id);
-      return createdNote;
-    } catch (error) {
-      console.error('创建新笔记失败:', error);
-      ElMessage.error('创建新笔记失败');
-      throw error;
+  function createEmptyContent() {
+    return {
+      type: 'doc',
+      content: []
     }
+  }
+
+  function createNote(parentId = null) {
+    const newNote = {
+      id: uuidv4(),  // 使用 uuid 生成唯一 ID
+      title: 'New Note',
+      parent_id: parentId,
+      children: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }
+    console.log(newNote)
+    const addedNote = addNote(newNote)
+    noteTreeMap.value[addedNote.id] = addedNote
+    noteContents.value[addedNote.id] = createEmptyContent()
+    saveNoteTreeToStorage()
+    return newNote.id
   }
 
   async function createSubNote(parentId = '0', title = 'New Note') {
@@ -579,7 +578,7 @@ export const useNoteStore = defineStore('notes', () => {
         }
       }
 
-      // 移动笔记及其所有子笔记到垃圾箱
+      // 移动笔记及其所有子笔记到垃圾���
       moveToTrashRecursive(noteToTrash);
 
       // 新 noteTreeMap 以发响应式更新
@@ -666,7 +665,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function getCursorPosition(noteId) {
-    //console.log('获取光标位置:', noteId, cursorPositions.value[noteId]);
+    //console.log('获��光标位置:', noteId, cursorPositions.value[noteId]);
     return cursorPositions.value[noteId] || null
   }
 
@@ -778,3 +777,4 @@ export const useNoteStore = defineStore('notes', () => {
     toggleKnowledgeBaseStatus,  // 添加新方法到返回对象
   }
 })
+

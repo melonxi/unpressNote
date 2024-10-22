@@ -136,13 +136,13 @@ const handleCurrentChange = (data) => {
 
 const handleAddChildNote = async (parentNote, event) => {
   try {
-    const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
-    ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
-    noteStore.openNote(createdNote)
-    router.push(`/note/${createdNote.id}`)
+    const createdNoteId = await noteStore.createNote(parentNote.id)
+    ElMessage.success(`成功创建子笔记`)
+    noteStore.openNoteById(createdNoteId)
+    router.push(`/note/${createdNoteId}`)
   } catch (error) {
     console.error('Failed to add child note:', error)
-    ElMessage.error('添子笔记失败')
+    ElMessage.error('创建子笔记失败')
   }
 }
 

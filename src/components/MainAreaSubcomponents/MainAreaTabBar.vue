@@ -146,10 +146,12 @@ const switchTab = async (tab) => {
 
 const createNewNote = async () => {
   try {
-    const createdNote = await noteStore.createNote('0', 'New Note') // 使用字符串 '0' 作为根笔记的父ID
-    router.push(`/note/${createdNote.id}`)
+    const createdNoteId = await noteStore.createNote('0') 
+    noteStore.openNoteById(createdNoteId)
+    router.push(`/note/${createdNoteId}`)
   } catch (error) {
-    // Error is already handled in the store
+    console.error('Failed to add root note:', error)
+    ElMessage.error('创建根笔记失败')
   }
 }
 
