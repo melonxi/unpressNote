@@ -45,6 +45,7 @@
             <el-dropdown-menu>
               <el-dropdown-item command="title">根据标题思考</el-dropdown-item>
               <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
+              <el-dropdown-item command="subdocument">创建相关子文档</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -62,13 +63,6 @@
           :disabled="isGenerating || !generatedText"
         >
           插入到原文
-        </el-button>
-        <el-button 
-          type="primary" 
-          @click="createSubdocumentAndInsert" 
-          :disabled="isGenerating || !generatedText"
-        >
-          创建子文档并插入
         </el-button>
       </div>
 
@@ -248,6 +242,9 @@ const handleCommand = (command) => {
     case 'content':
       generateFromContent();
       break;
+    case 'subdocument':
+      createSubdocumentAndInsert();
+      break;
   }
 }
 
@@ -255,7 +252,7 @@ const handleCommand = (command) => {
 const generateFromTitle = async () => {
   try {
     const title = currentNoteTitle.value;
-    const titlePrompt = `根据标题"${title}"，请为我生成一篇合适的文档：`;
+    const titlePrompt = `你是tiptap编辑器的续写助手，请根据标题"${title}"，为我生成一篇合适的文档，遵循tiptap的html格式，但不要带任何的html标志。`;
     prompt.value = titlePrompt;
     await generateText();
   } catch (error) {
@@ -268,7 +265,7 @@ const generateFromTitle = async () => {
 const generateFromContent = async () => {
   try {
     const content = props.editor.getHTML();
-    const contentPrompt = `你是tiptap编辑器的续写助手，请在以下内容基础上, 继续写下去，遵序基本的markdown格式，但是不要包括markdown标签: ${content}`;
+    const contentPrompt = `你是tiptap编辑器的续写助手，请在以下内容基础上, 继续写下去，遵循tiptap的html格式，但不要带任何的html标志。: ${content}`;
     prompt.value = contentPrompt;
     await generateText();
   } catch (error) {
@@ -341,37 +338,36 @@ watch(prompt, (newPrompt) => {
 })
 
 const createSubdocumentAndInsert = async () => {
-  if (!generatedText.value) {
-    ElMessage.warning('没有生成的内容可插入')
-    return
-  }
-
   try {
-    const aiStore = useAIStore()
-    
-    const titlePrompt = `请为以下内容生成一个简短的标题（不超过10个字符）：\n${generatedText.value}...`
-    const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
-    //const generatedTitle = "test"
-    const parentNoteId = noteStore.currentNoteId
-    const newNoteId = noteStore.createNote(parentNoteId)
-    await noteStore.updateNoteInEditor(newNoteId, 'title', generatedTitle || '新子文档')
-
-    // 创建一个符合 ProseMirror 文档结构的对象
-    // 这里存在一个问题生成内容的格式通过这种方式包裹后会丢失
-    // 需要找到一种方式来保留原始的markdown格式
-    const contentObject = {
+    const contentPrompt = `你是tiptap编辑器的AI助手，请根据以下用户的提示生成内容，用户的提示是：${prompt.value}。遵循如下的tiptap的json格式，灵活使用titptap各种内置node和mark：{
       type: 'doc',
       content: [
         {
           type: 'paragraph',
-          content: [{ type: 'text', text: generatedText.value }]
-        }
-      ]
+         content: [{ type: 'text', text: "" }]
+       }
+     ]
+    }。使用纯的json字符串，不要带json标志。`
+
+    prompt.value = contentPrompt;
+    console.log("prompt.value", prompt.value)
+    await generateText();
+
+    if (!generatedText.value) {
+      ElMessage.warning('没有生成的内容可插入')
+      return
     }
 
-    // 使用新的 contentObject 更新笔记内容
-    console.log("contentObject", contentObject)
-    await noteStore.updateNoteInEditor(newNoteId, 'content', contentObject)
+    const aiStore = useAIStore()
+    
+    const titlePrompt = `请为以下内容生成一个简短的标题（不超过10个字符）：\n${generatedText.value}...`
+    const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
+    
+    const parentNoteId = noteStore.currentNoteId
+    const newNoteId = noteStore.createNote(parentNoteId)
+    await noteStore.updateNoteInEditor(newNoteId, 'title', generatedTitle || '新子文档')
+
+    await noteStore.updateNoteInEditor(newNoteId, 'content', JSON.parse(generatedText.value))
 
     const start = props.editor.state.selection.from
     props.editor
