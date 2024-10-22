@@ -4,6 +4,7 @@ import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useNoteOverviewStore } from './noteOverviewStore'
 import { useDocChatStore } from './docChatStore'
+import { useRagStore } from './ragStore'
 import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
 
 const db = new Dexie('NotesDB')
@@ -15,6 +16,7 @@ const NOTE_TREE_KEY = 'note-tree-structure'
 const NOTE_CONTENTS_KEY = 'note-contents'  // 新增：笔记内容的键
 
 export const useNoteStore = defineStore('notes', () => {
+  const ragStore = useRagStore()
   const noteTreeMap = ref({})
   const noteContents = ref({})  // 新增：用于存储笔记内容
   const isInitialized = ref(false)
@@ -169,7 +171,7 @@ export const useNoteStore = defineStore('notes', () => {
         id, 
         is_trash: false,
         is_in_knowledge_base: false,
-        is_favorite: note.is_favorite || false  // 确保设置默认值
+        is_favorite:  false  // 确保设置默认值
       };
       if (note.parent_id !== '0') {
         const parentNote = noteTreeMap.value[note.parent_id];
@@ -269,37 +271,35 @@ export const useNoteStore = defineStore('notes', () => {
             : noteTreeMap.value[updatedNote.id].is_favorite
         };
 
-        // 更新 openNotes
-        const openNoteIndex = openNotes.value.findIndex(n => n.id === updatedNote.id);
-        if (openNoteIndex !== -1) {
-          openNotes.value[openNoteIndex] = {
-            ...openNotes.value[openNoteIndex],
-            ...updatedNote
-          };
-          // 触发响应式更新
-          openNotes.value = [...openNotes.value];
-        }
-
-        if (updatedNote.parent_id !== '0') {
-          const parentNote = noteTreeMap.value[updatedNote.parent_id];
-          if (parentNote) {
-            const childIndex = parentNote.children.findIndex(child => child.id === updatedNote.id);
-            if (childIndex !== -1) {
-              parentNote.children[childIndex] = {
-                ...parentNote.children[childIndex],
-                ...updatedNote
-              };
-            }
-          }
-        }
-
-        //console.log(`笔记更新完成，ID: ${updatedNote.id}`);
-      } else {
-        //console.log(`未找到要更新的笔记，ID: ${updatedNote.id}`);
+        // 触发响应式更新
+        noteTreeMap.value = { ...noteTreeMap.value };
       }
 
-      noteTreeMap.value = { ...noteTreeMap.value };
-      saveNoteTreeToStorage();
+      // 更新 openNotes
+      const openNoteIndex = openNotes.value.findIndex(n => n.id === updatedNote.id);
+      if (openNoteIndex !== -1) {
+        openNotes.value[openNoteIndex] = {
+          ...openNotes.value[openNoteIndex],
+          ...updatedNote
+        };
+        // 触发响应式更新
+        openNotes.value = [...openNotes.value];
+      }
+
+      if (updatedNote.parent_id !== '0') {
+        const parentNote = noteTreeMap.value[updatedNote.parent_id];
+        if (parentNote) {
+          const childIndex = parentNote.children.findIndex(child => child.id === updatedNote.id);
+          if (childIndex !== -1) {
+            parentNote.children[childIndex] = {
+              ...parentNote.children[childIndex],
+              ...updatedNote
+            };
+          }
+        }
+      }
+
+      //console.log(`笔记更新完成，ID: ${updatedNote.id}`);
     } catch (error) {
       console.error('更新笔记失败:', error);
       ElMessage.error('更新笔记失败');
@@ -712,6 +712,11 @@ export const useNoteStore = defineStore('notes', () => {
       const note = noteTreeMap.value[noteId];
       if (note) {
         note.is_in_knowledge_base = !note.is_in_knowledge_base;
+        if (note.is_in_knowledge_base) {
+          await ragStore.addDocumentToVectorStore(noteId);
+        } else {
+          await ragStore.removeDocumentFromVectorStore(noteId);
+        }
         await updateNote(note);
         ElMessage.success(note.is_in_knowledge_base ? '已添加到知识库' : '已从知识库移除');
       }
@@ -719,7 +724,9 @@ export const useNoteStore = defineStore('notes', () => {
       console.error('切换知识库状态失败:', error);
       ElMessage.error('切换知识库状态失败');
     }
+    console.log("切换知识库状态后:",noteTreeMap.value[noteId])
   }
+
 
   return {
     noteTreeMap,

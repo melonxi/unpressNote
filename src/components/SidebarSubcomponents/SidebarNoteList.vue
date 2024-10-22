@@ -32,13 +32,14 @@
         @node-collapse="handleNodeCollapse"
       >
         <template #default="{ node, data }">
-          <span class="custom-tree-node" v-memo="[data.id, data.title, data.is_favorite, node.expanded]">
+          <span class="custom-tree-node">
             <span class="node-content">
               <el-icon @click.stop="toggleNode(node, data)">
                 <component :is="getNodeIcon(node, data)" />
               </el-icon>
               <span @click="handleNodeClick(data, node)">{{ node.label }}</span>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
+              <el-icon v-if="getLatestKnowledgeBaseStatus(data.id)" class="knowledge-base-icon"><CircleCheckFilled /></el-icon>
             </span>
             <span class="node-actions">
               <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)"><Plus /></el-icon>
@@ -48,7 +49,7 @@
                   <el-dropdown-menu>
                     <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
                       <el-icon :class="{ 'is-favorite': data.is_favorite }">
-                        <component :is="data.is_favorite ? 'StarFilled' : 'Star'" />
+                        <component :is="data.is_favorite ? StarFilled : Star" />
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
                     </el-dropdown-item>
@@ -60,6 +61,12 @@
                     </el-dropdown-item>
                     <el-dropdown-item command="moveToTrashWithChildren">
                       <el-icon><Delete /></el-icon>移动到垃圾箱（包括子笔记）
+                    </el-dropdown-item>
+                    <el-dropdown-item :command="getLatestKnowledgeBaseStatus(data.id) ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase'">
+                      <el-icon>
+                        <component :is="getLatestKnowledgeBaseStatus(data.id) ? CircleCheckFilled : Plus" />
+                      </el-icon>
+                      {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -79,9 +86,9 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, nextTick } from 'vue'
-import { useNoteStore } from '@/store'
-import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy } from '@element-plus/icons-vue'
+import { ref, watch, onMounted, nextTick, computed } from 'vue'
+import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
+import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy, CircleCheckFilled } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
@@ -89,6 +96,13 @@ const noteStore = useNoteStore()
 const router = useRouter()
 const treeRef = ref(null)
 const filterText = ref('')
+const ragStore = useRagStore()
+const globalStore = useGlobalStore()
+
+const getLatestKnowledgeBaseStatus = computed(() => (noteId) => {
+  return noteStore.noteTreeMap[noteId]?.is_in_knowledge_base || false;
+});
+
 
 const defaultProps = {
   children: 'children',
@@ -121,10 +135,6 @@ const handleCurrentChange = (data) => {
 }
 
 const handleAddChildNote = async (parentNote, event) => {
-  // 阻止事件冒泡，防止触发 handleNodeClick
-  //event.stopPropagation();
-  
-  //console.log("开始创建子笔记,父笔记Id:", parentNote.id);
   try {
     const createdNote = await noteStore.createNote(parentNote.id, '_New Note')
     ElMessage.success(`成功创建子笔记: ${createdNote.title}`)
@@ -132,7 +142,7 @@ const handleAddChildNote = async (parentNote, event) => {
     router.push(`/note/${createdNote.id}`)
   } catch (error) {
     console.error('Failed to add child note:', error)
-    ElMessage.error('添加子笔记失败')
+    ElMessage.error('添子笔记失败')
   }
 }
 
@@ -151,6 +161,11 @@ const handleCommand = async (command, data) => {
       break
     case 'copyNoteId':
       await copyNoteId(data.id)
+      break
+    case 'addToKnowledgeBase':
+    case 'removeFromKnowledgeBase':
+      await noteStore.toggleKnowledgeBaseStatus(data.id)
+      expandSavedNodes()
       break
   }
 }
@@ -202,43 +217,31 @@ const toggleNode = (node, data) => {
   if (treeRef.value && treeRef.value.store) {
     const treeNode = treeRef.value.store.nodesMap[data.id];
     if (treeNode) {
-      // 只有非叶子节点才切换展开状态
       if (data.children && data.children.length > 0) {
         treeNode.expanded = !treeNode.expanded;
         if (treeNode.expanded) {
-          //console.log('Expanding node');
           handleNodeExpand(data, node);
         } else {
-          //console.log('Collapsing node');
           handleNodeCollapse(data, node);
         }
       } else {
-        //console.log('Leaf node clicked, not toggling expand state');
-        // 可以在这里添加叶子节点的点击逻辑，比如打开笔记
         handleNodeClick(data, node);
       }
-    } else {
-      console.error('Node not found in nodesMap');
     }
-  } else {
-    console.error('treeRef.value or treeRef.value.store is null or undefined');
   }
 };
 
 const handleNodeExpand = (data, node) => {
-  //console.log('Node expanded:', data.id)
   noteStore.setExpandedNode(data.id, true)
   noteStore.saveExpandedState()
 }
 
 const handleNodeCollapse = (data, node) => {
-  //console.log('Node collapsed:', data.id)
   noteStore.setExpandedNode(data.id, false)
   noteStore.saveExpandedState()
 }
 
 const expandSavedNodes = () => {
-  //console.log('Expanding saved nodes')
   if (!treeRef.value) return;
 
   const expandedNodesState = noteStore.expandedNodes;
@@ -249,7 +252,6 @@ const expandSavedNodes = () => {
     }
   }
 
-  // 在展开节点后，重新设置当前选中的节点
   nextTick(() => {
     if (noteStore.currentNoteId) {
       treeRef.value.setCurrentKey(noteStore.currentNoteId);
@@ -257,17 +259,10 @@ const expandSavedNodes = () => {
   });
 }
 
-// 监听 selectedNotes 的变化，更新树的选中状态
 watch(() => noteStore.selectedNotes, (newSelectedNotes) => {
   if (treeRef.value) {
     treeRef.value.setCheckedKeys(newSelectedNotes);
   }
-}, { deep: true });
-
-watch(() => noteStore.treeData, (newTreeData, oldTreeData) => {
-  //console.log('treeData changed, el-tree might re-render', new Date().toISOString())
-  //console.log('newTreeData:', newTreeData)
-  //console.log('oldTreeData:', oldTreeData)
 }, { deep: true });
 
 onMounted(() => {
@@ -280,15 +275,12 @@ onMounted(() => {
   })
 })
 
-// 监听 treeData 的变化，在变化后重新应用展开状态
 watch(() => noteStore.treeData, () => {
-  //console.log('treeData changed')
   nextTick(() => {
     expandSavedNodes()
   })
 }, { deep: true })
 
-// 新增复制笔记 ID 的函数
 const copyNoteId = async (noteId) => {
   try {
     await navigator.clipboard.writeText(noteId)
@@ -298,6 +290,7 @@ const copyNoteId = async (noteId) => {
     ElMessage.error('复制笔记 ID 失败')
   }
 }
+
 </script>
 
 <style scoped>
@@ -454,11 +447,13 @@ const copyNoteId = async (noteId) => {
 .favorite-icon {
   margin-left: 5px;
   color: #ffd700; /* 金色 */
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .el-dropdown-item .el-icon {
   margin-right: 5px;
+  font-size: 16px;
+  vertical-align: middle;
 }
 
 .el-dropdown-item .el-icon.is-favorite {
@@ -472,4 +467,11 @@ const copyNoteId = async (noteId) => {
 .node-content .favorite-icon {
   visibility: visible;
 }
+
+.knowledge-base-icon {
+  margin-left: 5px;
+  color: #4CAF50; /* 绿色 */
+  font-size: 14px;
+}
 </style>
+
