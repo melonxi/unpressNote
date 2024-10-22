@@ -12,6 +12,7 @@ const electronAPI = {
   addChatToVectorStore: (chatId, summary) => ipcRenderer.invoke('addChatToVectorStore', chatId, summary),
   searchSimilarNotes: (query, k) => ipcRenderer.invoke('searchSimilarNotes', query, k),
   searchSimilarChats: (query, k) => ipcRenderer.invoke('searchSimilarChats', query, k),
+  removeNoteFromVectorStore: (noteId) => ipcRenderer.invoke('removeNoteFromVectorStore', noteId),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

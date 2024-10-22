@@ -496,7 +496,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  // ��增：获取与聊天关��笔记
+  // 增：获取与聊天关笔记
   async function getAssociatedNotes(chatId) {
     const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
     return associations.map(assoc => noteStore.noteTreeMap[assoc.noteId]).filter(Boolean)
@@ -568,6 +568,16 @@ export const useDocChatStore = defineStore('docChat', () => {
     return associations.map(assoc => assoc.noteId)
   }
 
+  async function deleteAssociationsForNote(noteId) {
+    try {
+      await db.chatNoteAssociations.where('noteId').equals(noteId).delete()
+      console.log(`Deleted all chat associations for note ${noteId}`)
+    } catch (error) {
+      console.error('Error deleting chat associations for note:', error)
+      throw error
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -604,5 +614,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     searchSimilarNotes, // 添加新方法到返回对象
     isChatLinkedToNote,
     getAssociatedNoteIds,
+    deleteAssociationsForNote,
   }
 })

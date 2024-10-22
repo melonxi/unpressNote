@@ -84,8 +84,9 @@ class NoteVectorStore {
   async removeNote(noteId) {
     try {
       await this.table.delete(`noteid = "${noteId}"`);
+      console.log('笔记向量删除成功');
     } catch (error) {
-      console.error('删除笔记时出错：', error);
+      console.error('删除笔记向量时出错：', error);
       throw error;
     }
   }

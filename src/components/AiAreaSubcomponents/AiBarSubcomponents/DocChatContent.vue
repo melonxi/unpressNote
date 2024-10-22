@@ -46,7 +46,7 @@
         </div>
       </template>
       <div v-else class="no-chat-selected">
-        <p>选择一个文档聊天记录或者新建一个文档聊天，切换到RAG模式.</p>
+        <p>选择列表对话，或者直接在输入框开始新对话</p>
       </div>
     </div>
 
@@ -437,6 +437,13 @@ const toggleShowAllSimilarNotes = () => {
 </script>
 
 <style scoped>
+.no-chat-selected {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  color: var(--text-secondary);
+}
 .chat-content {
   display: flex;
   height: 100%;

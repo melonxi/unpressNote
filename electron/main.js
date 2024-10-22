@@ -153,6 +153,16 @@ app.whenReady().then(() => {
       throw error;
     }
   });
+
+  ipcMain.handle('removeNoteFromVectorStore', async (event, noteId) => {
+    try {
+      await noteVectorStore.removeNote(noteId);
+      return true;
+    } catch (error) {
+      console.error('Error removing note from vector store:', error);
+      throw error;
+    }
+  });
 });
 
 // 修改应用退出前的处理

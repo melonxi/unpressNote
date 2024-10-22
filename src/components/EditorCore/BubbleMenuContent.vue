@@ -324,7 +324,20 @@ const closeNoteLinkModal = () => {
 
 const addNoteLink = (noteId) => {
   if (noteId) {
-    props.editor.chain().focus().toggleMark('noteLink', { noteId }).run();
+    props.editor
+      .chain()
+      .focus()
+      .toggleMark('noteLink', { noteId })
+      .run();
+
+    // 移动光标到选区末尾并取消 mark 状态
+    const { to } = props.editor.state.selection;
+    props.editor
+      .chain()
+      .focus()
+      .setTextSelection(to)
+      .unsetMark('noteLink')
+      .run();
   }
   closeNoteLinkModal();
 };
@@ -430,4 +443,3 @@ const addNoteLink = (noteId) => {
   border: 1px solid #ccc;
 }
 </style>
-

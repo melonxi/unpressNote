@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import Dexie from 'dexie'
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useNoteOverviewStore } from './noteOverviewStore'
+import { useDocChatStore } from './docChatStore'
 
 const db = new Dexie('NotesDB')
 db.version(1).stores({
@@ -309,6 +311,9 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  const noteOverviewStore = useNoteOverviewStore()
+  const docChatStore = useDocChatStore()
+
   async function deleteNote(noteId, deleteChildren = true) {
     try {
       //console.log(`开始删除笔记，ID: ${noteId}, 删除子笔记: ${deleteChildren}`);
@@ -321,6 +326,18 @@ export const useNoteStore = defineStore('notes', () => {
       if (noteToDelete.is_trash) {
         // Permanently delete the note
         delete noteTreeMap.value[noteId];
+
+        // Delete associated noteOverview
+        await noteOverviewStore.deleteNoteOverview(noteId)
+
+        // Delete associated chatNoteAssociations
+        await docChatStore.deleteAssociationsForNote(noteId)
+
+        // Delete from RAG vector store
+        await window.electronAPI.removeDocumentsFromVectorStore(noteId)
+
+        // Delete from noteVector store
+        await window.electronAPI.removeNoteFromVectorStore(noteId)
       } else {
         // Move to trash instead of deleting
         await moveNoteToTrash(noteId);
@@ -435,7 +452,7 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.success('所有笔记已彻底删除')
     } catch (error) {
       console.error('Failed to clear all notes:', error)
-      ElMessage.error('清空笔记失败')
+      ElMessage.error('清空笔记失���')
     }
   }
 
@@ -526,7 +543,7 @@ export const useNoteStore = defineStore('notes', () => {
         
         //console.log('递归移动笔记到垃圾箱:', note.id,"已经标记为垃圾","子笔记列表:",note.children)
 
-        // 处理子笔记
+        // 处理���笔记
         for (const child of note.children) {
           //console.log("当前处理的子笔记ID:",child.id)
           const childNote = noteTreeMap.value[child.id];

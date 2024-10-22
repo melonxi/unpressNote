@@ -148,13 +148,17 @@ export const GROUPS = [
           if (currentNoteId) {
             try {
               const newNote = await noteStore.createSubNote(currentNoteId, '新子文档')
+              const start = editor.state.selection.from
               editor
                 .chain()
                 .focus()
                 .deleteRange(range)
                 .insertContent(newNote.title)
-                .setTextSelection({ from: range.from, to: range.from + newNote.title.length })
+                .setTextSelection({ from: start-1, to: start + newNote.title.length })
                 .setNoteLink({ noteId: newNote.id, title: newNote.title })
+                .setTextSelection(start + newNote.title.length)
+                // 使用 unsetMark 命令来退出 NoteLink 标记状态
+                .unsetAllMarks()
                 .run()
             } catch (error) {
               console.error('Failed to create subdocument:', error)

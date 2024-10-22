@@ -18,6 +18,7 @@
         :disabled="isGenerating"
         @keydown.enter.exact.prevent="handleEnter"
         @keydown.enter.shift.exact="handleShiftEnter"
+        ref="promptInput"
       />
 
       <!-- 修改按钮组 -->
@@ -110,6 +111,7 @@ const isGenerationComplete = ref(false)
 const prompt = ref(props.node.attrs.prompt || '') // 用户输入的提示
 const generatedText = ref(props.node.attrs.generatedText || '') // 生成的文本
 const textContainer = ref(null) // 生成文本的容器引用
+const promptInput = ref(null);
 
 // 计算属性：根据当前状态决定按钮文本
 const buttonText = computed(() => {
@@ -130,8 +132,12 @@ onMounted(() => {
       generateText()
     }
   }
+  
+  // Focus on the input field after component is mounted
+  nextTick(() => {
+    promptInput.value.focus();
+  });
 })
-
 
 // 处理回车键按下事件
 const handleEnter = (event) => {
@@ -224,7 +230,7 @@ const generateText = async () => {
   }
 }
 
-// 处理下拉菜单的选择
+// 处���下拉菜单的选择
 const handleCommand = (command) => {
   switch (command) {
     case 'title':

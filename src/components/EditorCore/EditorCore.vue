@@ -868,9 +868,11 @@ ul[data-type="taskList"] {
   }
 
   .ProseMirror-gapcursor {
-    display: none;
+    display: inline-block; /* 改为 inline-block */
     pointer-events: none;
-    position: absolute;
+    position: relative; /* 改为 relative */
+    width: 0;
+    height: 1em; /* 设置一个高度 */
   }
 
   .ProseMirror-gapcursor:after {
@@ -878,8 +880,10 @@ ul[data-type="taskList"] {
     display: block;
     position: absolute;
     top: -2px;
-    width: 20px;
-    border-top: 3px solid #ff9500;
+    left: -2px; /* 添加 left 属性 */
+    width: 4px; /* 减小宽度 */
+    height: 1em; /* 设置高度 */
+    border-left: 4px solid #ff9500; /* 改为左边框 */
     border-radius: 2px;
     animation: ProseMirror-cursor-blink 0.8s steps(2, start) infinite;
   }
@@ -893,11 +897,11 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   span[data-note-id] {
-    color: #fff;
+    color: #000000;
     cursor: pointer;
     position: relative;
     border-radius: 4px;
-    background-color:  var(--gray-5);
+    background-color:  var(--gray-3);
 
     &:hover::after {
       content: attr(data-tooltip);
@@ -953,6 +957,7 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
 
 
 
