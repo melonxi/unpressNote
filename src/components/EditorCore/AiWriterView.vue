@@ -259,7 +259,7 @@ const generateFromTitle = async () => {
 const generateFromContent = async () => {
   try {
     const content = props.editor.getHTML();
-    const contentPrompt = `请在以下内容基础上, 继续写下去,请只关注标签<p>中的内容,生成的内容使用markdown格式: ${content}`;
+    const contentPrompt = `你是tiptap编辑器的续写助手，请在以下内容基础上, 继续写下去，遵序基本的markdown格式，但是不要包括markdown标签: ${content}`;
     prompt.value = contentPrompt;
     await generateText();
   } catch (error) {
@@ -276,9 +276,7 @@ const insertText = () => {
     props.editor
       .chain()
       .focus()
-      .setHorizontalRule()
       .insertContent(generatedText.value)
-      .setHorizontalRule()
       .run()
     
     console.info('AI 写作助手内容已插入')
