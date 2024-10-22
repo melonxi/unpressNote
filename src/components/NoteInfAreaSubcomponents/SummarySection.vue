@@ -7,9 +7,26 @@
     </template>
     
     <template v-if="!isEditing">
-      <div class="section-header" @click="$emit('startEditing')">
-        <newspaper-folding theme="outline" size="18" />
-        <h3 class="section-title">笔记总结</h3>
+      <div class="section-header">
+        <div class="section-title-wrapper" @click="$emit('startEditing')">
+          <newspaper-folding theme="outline" size="18" />
+          <h3 class="section-title">笔记总结</h3>
+        </div>
+        <el-tooltip
+          :content="isGenerateDisabled ? '当前笔记内容为空' : '生成笔记总结'"
+          placement="top"
+          :disabled="!isGenerateDisabled"
+        >
+          <el-button 
+            class="generate-btn" 
+            @click="generateAndSyncSummary" 
+            :loading="isGenerating" 
+            :disabled="isGenerateDisabled"
+            size="small"
+          >
+            {{ isGenerating ? '生成中...' : '生成' }}
+          </el-button>
+        </el-tooltip>
       </div>
       <div class="summary-display">{{ editableSummary || '暂无总结' }}</div>
     </template>
@@ -70,6 +87,7 @@ import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 import { NewspaperFolding } from '@icon-park/vue-next'
 import { Left } from '@icon-park/vue-next'
+import { useRagStore } from '@/store/ragStore'
 
 const props = defineProps({
   isEditing: Boolean
@@ -79,6 +97,7 @@ const emit = defineEmits(['startEditing', 'finishEditing', 'fetchNoteDetails'])
 
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
+const ragStore = useRagStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
@@ -128,7 +147,7 @@ function extractAllTextContent(node) {
   let textContent = '';
 
   if (Array.isArray(node)) {
-    // 如果是数组，递归处理每个元素
+    // 如果是数组，递归处理每个元
     node.forEach(item => {
       textContent += extractAllTextContent(item);
     });
@@ -208,6 +227,40 @@ async function deleteSummary() {
     ElMessage.error('Failed to delete summary')
   }
 }
+
+async function generateAndSyncSummary() {
+  if (isGenerateDisabled.value) return
+
+  isGenerating.value = true
+
+  try {
+    const noteContent = currentNoteContent.value
+    const extractedText = extractAllTextContent(noteContent)
+
+    const generatedSummary = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
+    
+    // 更新 editableSummary 和保存到 noteOverviews
+    editableSummary.value = generatedSummary
+    await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, generatedSummary)
+
+    // 将笔记总结写入向量库
+    await ragStore.addDocumentToVectorStore(currentNoteId.value, generatedSummary)
+
+    ElMessage.success('笔记总结已生成并同步到向量库')
+    emit('fetchNoteDetails')
+  } catch (error) {
+    console.error('生成和同步笔记总结失败:', error)
+    ElMessage.error('生成和同步笔记总结失败')
+  } finally {
+    isGenerating.value = false
+  }
+}
+
+const isGenerateDisabled = computed(() => {
+  const noteContent = currentNoteContent.value
+  const extractedText = extractAllTextContent(noteContent)
+  return !extractedText.trim()
+})
 </script>
 
 <style scoped>
@@ -233,9 +286,15 @@ async function deleteSummary() {
 
 .section-header {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-title-wrapper {
+  display: flex;
   align-items: center;
   cursor: pointer;
-  margin-bottom: 12px;
 }
 
 .section-title {
@@ -270,6 +329,11 @@ async function deleteSummary() {
   left: 10px;
   padding: 5px;
   z-index: 1;
+}
+
+.generate-btn {
+  font-size: 12px;
+  padding: 6px 10px;
 }
 
 /* ... 其他样式保持不变 ... */
