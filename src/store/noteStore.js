@@ -578,7 +578,7 @@ export const useNoteStore = defineStore('notes', () => {
         }
       }
 
-      // 移动笔记及其所有子笔记到垃圾���
+      // 移动笔记及其所有子笔记到垃圾
       moveToTrashRecursive(noteToTrash);
 
       // 新 noteTreeMap 以发响应式更新
@@ -665,7 +665,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function getCursorPosition(noteId) {
-    //console.log('获��光标位置:', noteId, cursorPositions.value[noteId]);
+    //console.log('获光标位置:', noteId, cursorPositions.value[noteId]);
     return cursorPositions.value[noteId] || null
   }
 
@@ -726,6 +726,85 @@ export const useNoteStore = defineStore('notes', () => {
     console.log("切换知识库状态后:",noteTreeMap.value[noteId])
   }
 
+  async function copyNote(noteId) {
+    try {
+      const originalNote = noteTreeMap.value[noteId]
+      if (!originalNote) {
+        throw new Error('Note not found')
+      }
+
+      const newNote = {
+        ...originalNote,
+        id: uuidv4(),
+        title: `${originalNote.title} (复制)`,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        children: []
+      }
+
+      const addedNote = await addNote(newNote)
+      noteContents.value[addedNote.id] = JSON.parse(JSON.stringify(noteContents.value[noteId]))
+      saveNoteTreeToStorage()
+
+      return addedNote
+    } catch (error) {
+      console.error('Failed to copy note:', error)
+      throw error
+    }
+  }
+
+  async function moveNote(noteId, targetParentId) {
+    try {
+      if (noteId === targetParentId) {
+        throw new Error('不能将笔记移动到自身下')
+      }
+
+      const noteToMove = noteTreeMap.value[noteId]
+      const targetParent = noteTreeMap.value[targetParentId]
+
+      if (!noteToMove) {
+        throw new Error('要移动的笔记不存在')
+      }
+
+      if (!targetParent) {
+        throw new Error('目标父笔记不存在')
+      }
+
+      // 检查是否试图将笔记移动到其子笔记下
+      let currentParent = targetParent
+      while (currentParent) {
+        if (currentParent.id === noteId) {
+          throw new Error('不能将笔记移动到其子笔记下')
+        }
+        currentParent = noteTreeMap.value[currentParent.parent_id]
+      }
+
+      // 从原父笔记的children中移除
+      if (noteToMove.parent_id !== '0') {
+        const originalParent = noteTreeMap.value[noteToMove.parent_id]
+        originalParent.children = originalParent.children.filter(child => child.id !== noteId)
+      }
+
+      // 更新笔记的parent_id
+      noteToMove.parent_id = targetParentId
+
+      // 将笔记添加到新父笔记的children中
+      if (!targetParent.children) {
+        targetParent.children = []
+      }
+      targetParent.children.push(noteToMove)
+
+      // 更新noteTreeMap以触发响应式更新
+      noteTreeMap.value = { ...noteTreeMap.value }
+
+      // 保存更改到存储
+      saveNoteTreeToStorage()
+
+    } catch (error) {
+      console.error('移动笔记失败:', error)
+      throw error
+    }
+  }
 
   return {
     noteTreeMap,
@@ -775,6 +854,7 @@ export const useNoteStore = defineStore('notes', () => {
     noteContents,  // 新增：暴露 noteContents
     createSubNote,
     toggleKnowledgeBaseStatus,  // 添加新方法到返回对象
+    copyNote,
+    moveNote,
   }
 })
-

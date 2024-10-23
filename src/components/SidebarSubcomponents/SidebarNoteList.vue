@@ -68,6 +68,15 @@
                       </el-icon>
                       {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
                     </el-dropdown-item>
+                    <el-dropdown-item command="copyNote">
+                      <el-icon><DocumentCopy /></el-icon>复制笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item command="renameNote">
+                      <el-icon><Edit /></el-icon>重命名笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item command="moveNote">
+                      <el-icon><Position /></el-icon>移动笔记
+                    </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
               </el-dropdown>
@@ -88,7 +97,7 @@
 <script setup>
 import { ref, watch, onMounted, nextTick, computed } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
-import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy, CircleCheckFilled } from '@element-plus/icons-vue'
+import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy, CircleCheckFilled, Edit, Position } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
@@ -137,7 +146,7 @@ const handleCurrentChange = (data) => {
 const handleAddChildNote = async (parentNote, event) => {
   try {
     const createdNoteId = await noteStore.createNote(parentNote.id)
-    ElMessage.success(`成功创建子笔记`)
+    ElMessage.success(`成功创子笔记`)
     noteStore.openNoteById(createdNoteId)
     router.push(`/note/${createdNoteId}`)
   } catch (error) {
@@ -166,6 +175,15 @@ const handleCommand = async (command, data) => {
     case 'removeFromKnowledgeBase':
       await noteStore.toggleKnowledgeBaseStatus(data.id)
       expandSavedNodes()
+      break
+    case 'copyNote':
+      await copyNote(data)
+      break
+    case 'renameNote':
+      renameNote(data)
+      break
+    case 'moveNote':
+      moveNote(data)
       break
   }
 }
@@ -289,6 +307,51 @@ const copyNoteId = async (noteId) => {
     console.error('Failed to copy note ID:', err)
     ElMessage.error('复制笔记 ID 失败')
   }
+}
+
+const copyNote = async (note) => {
+  try {
+    const copiedNote = await noteStore.copyNote(note.id)
+    ElMessage.success(`笔记已复制: ${copiedNote.title}`)
+  } catch (error) {
+    console.error('Failed to copy note:', error)
+    ElMessage.error('复制笔记失败')
+  }
+}
+
+const renameNote = (note) => {
+  ElMessageBox.prompt('请输入新的笔记名称', '重命名笔记', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    inputValue: note.title,
+    inputValidator: (value) => {
+      return value.trim().length > 0 || '笔记名称不能为空'
+    },
+  }).then(({ value }) => {
+    noteStore.updateNote({ ...note, title: value.trim() })
+    ElMessage.success(`笔记已重命名为: ${value.trim()}`)
+  }).catch(() => {
+    // 用户取消操作，不需要做任何事
+  })
+}
+
+const moveNote = (note) => {
+  ElMessageBox.prompt('请输入目标笔记的ID', '移动笔记', {
+    confirmButtonText: '确定',
+    cancelButtonText: '取消',
+    inputPattern: /^[a-zA-Z0-9-]+$/,
+    inputErrorMessage: '笔记ID格式不正确'
+  }).then(({ value }) => {
+    noteStore.moveNote(note.id, value)
+      .then(() => {
+        ElMessage.success(`笔记已移动`)
+      })
+      .catch((error) => {
+        ElMessage.error(error.message)
+      })
+  }).catch(() => {
+    // 用户取消操作，不需要做任何事
+  })
 }
 
 </script>
