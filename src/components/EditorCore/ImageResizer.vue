@@ -1,0 +1,128 @@
+<template>
+  <div v-if="selectedImage" class="image-resizer">
+    <input 
+      type="range" 
+      min="10" 
+      max="200" 
+      :value="imageScale" 
+      @input="resizeImage" 
+      class="image-scale-slider"
+    >
+    <span class="image-scale-value">{{ imageScale }}%</span>
+  </div>
+</template>
+
+<script setup>
+import { ref, watch } from 'vue';
+
+const props = defineProps({
+  selectedImage: {
+    type: Object,
+    default: null
+  },
+  editor: {
+    type: Object,
+    required: true
+  }
+});
+
+const emit = defineEmits(['update:selectedImage']);
+
+const originalWidth = ref(0);
+const originalHeight = ref(0);
+const imageScale = ref(100);
+
+watch(() => props.selectedImage, (newImage) => {
+  if (newImage) {
+    originalWidth.value = newImage.naturalWidth;
+    originalHeight.value = newImage.naturalHeight;
+    imageScale.value = Math.round((newImage.width / originalWidth.value) * 100);
+  }
+});
+
+const resizeImage = (event) => {
+  if (!props.selectedImage) return;
+
+  const scale = event.target.value;
+  imageScale.value = scale;
+
+  const newWidth = Math.round((originalWidth.value * scale) / 100);
+  const newHeight = Math.round((originalHeight.value * scale) / 100);
+
+  props.selectedImage.style.width = `${newWidth}px`;
+  props.selectedImage.style.height = `${newHeight}px`;
+
+  if (props.editor) {
+    const { state } = props.editor;
+    const { from } = state.selection;
+    const node = state.doc.nodeAt(from);
+
+    if (node && node.type.name === 'image') {
+      props.editor.chain().focus().setImage({
+        ...node.attrs,
+        width: newWidth,
+        height: newHeight,
+      }).run();
+    }
+  }
+};
+</script>
+
+<style scoped>
+.image-resizer {
+  position: relative;
+  background-color: rgba(255, 255, 255, 0.8);
+  padding: 5px;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  margin-bottom: 10px;
+}
+
+.image-scale-slider {
+  width: 150px;
+  margin-right: 10px;
+}
+
+.image-scale-value {
+  font-size: 12px;
+  color: #333;
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 5px;
+  border-radius: 5px;  
+  background: #d3d3d3;
+  outline: none;
+  opacity: 0.7;
+  transition: opacity .2s;
+}
+
+input[type="range"]:hover {
+  opacity: 1;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%; 
+  background: #4285f4;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #4285f4;
+  cursor: pointer;
+}
+</style>
+

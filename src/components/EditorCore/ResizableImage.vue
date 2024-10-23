@@ -1,0 +1,86 @@
+<template>
+  <div class="resizable-image-wrapper" :style="wrapperStyle">
+    <img
+      :src="node.attrs.src"
+      :alt="node.attrs.alt"
+      :title="node.attrs.title"
+      @click="selectImage"
+      :style="imageStyle"
+    />
+    <div v-if="selected" class="resize-handles">
+      <div class="resize-handle top-left" @mousedown="startResize('top-left')"></div>
+      <div class="resize-handle top-right" @mousedown="startResize('top-right')"></div>
+      <div class="resize-handle bottom-left" @mousedown="startResize('bottom-left')"></div>
+      <div class="resize-handle bottom-right" @mousedown="startResize('bottom-right')"></div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, computed } from 'vue';
+
+const props = defineProps({
+  node: Object,
+  updateAttributes: Function,
+  selected: Boolean,
+});
+
+const width = ref(props.node.attrs.width || '100%');
+const height = ref(props.node.attrs.height || 'auto');
+const float = ref(props.node.attrs.float || 'none');
+
+const wrapperStyle = computed(() => ({
+  width: width.value,
+  height: height.value,
+  float: float.value,
+}));
+
+const imageStyle = computed(() => ({
+  width: '100%',
+  height: '100%',
+  objectFit: 'contain',
+}));
+
+const selectImage = () => {
+  // 通知编辑器选中了这个图片
+};
+
+const startResize = (handle) => {
+  // 实现调整大小的逻辑
+};
+
+// 实现调整位置的方法
+const setFloat = (newFloat) => {
+  float.value = newFloat;
+  props.updateAttributes({ float: newFloat });
+};
+</script>
+
+<style scoped>
+.resizable-image-wrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.resize-handles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.resize-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  background-color: white;
+  border: 1px solid blue;
+}
+
+.top-left { top: -5px; left: -5px; cursor: nwse-resize; }
+.top-right { top: -5px; right: -5px; cursor: nesw-resize; }
+.bottom-left { bottom: -5px; left: -5px; cursor: nesw-resize; }
+.bottom-right { bottom: -5px; right: -5px; cursor: nwse-resize; }
+</style>
+

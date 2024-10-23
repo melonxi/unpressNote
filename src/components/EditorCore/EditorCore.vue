@@ -9,6 +9,11 @@
       @redo="redo"
       @export="handleExport"
     />
+    <image-resizer 
+      :selected-image="selectedImage" 
+      :editor="editor" 
+      @update:selected-image="selectedImage = $event"
+    />
     <bubble-menu 
       :editor="editor" 
       v-if="editor" 
@@ -57,18 +62,14 @@ import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
-import AIContentBox from './AIContentBox.vue';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight } from 'lowlight'
-// Remove this import if it exists
-// import HorizontalRule from '@tiptap/extension-horizontal-rule';
 import Table from '@tiptap/extension-table'
 import TableRow from '@tiptap/extension-table-row'
 import TableHeader from '@tiptap/extension-table-header'
 import TableCell from '@tiptap/extension-table-cell'
 import TableContextMenu from './TableContextMenu.vue';
 import Underline from '@tiptap/extension-underline'
-//import Code from '@tiptap/extension-code'
 import FontFamily from '@tiptap/extension-font-family'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
@@ -77,13 +78,11 @@ import { NoteLink } from './extensions/NoteLink';
 import { useRouter } from 'vue-router';
 import { useNoteOverviewStore } from '@/store/noteOverviewStore';
 import html2pdf from 'html2pdf.js';
-import html2canvas from 'html2canvas';
 import TurndownService from 'turndown';
 import JSZip from 'jszip';
-
-// 添加这些导入
 import * as pdfjsLib from 'pdfjs-dist';
 import { getDocument } from 'pdfjs-dist/build/pdf';
+import ImageResizer from './ImageResizer.vue';
 
 // 设置 worker
 if (typeof window !== 'undefined') {
@@ -158,14 +157,7 @@ const editor = useEditor({
   autofocus: 'end',
   extensions: [
     StarterKit.configure({
-      // Disable the default CodeBlock extension
       codeBlock: false,
-      // You can configure HorizontalRule here if needed
-      // horizontalRule: {
-      //   HTMLAttributes: {
-      //     class: 'my-custom-class',
-      //   },
-      // },
       bold: {
         HTMLAttributes: {
           class: 'font-bold',
@@ -176,7 +168,6 @@ const editor = useEditor({
           class: 'italic',
         },
       },
-      // 为其他可能的标记也添加类似的配置
     }),
     Placeholder.configure({
       placeholder: '开始写作...',
@@ -196,7 +187,13 @@ const editor = useEditor({
     TextAlign.configure({
       types: ['heading', 'paragraph'],
     }),
-    Image,
+    Image.configure({
+      inline: true,
+      allowBase64: true,
+      HTMLAttributes: {
+        class: 'editor-image resizable-image',
+      },
+    }),
     Markdown.configure({
       transformPastedText: true,
       transformCopiedText: true,
@@ -214,8 +211,6 @@ const editor = useEditor({
     CodeBlockLowlight.configure({
       lowlight,
     }),
-    // Remove this line
-    // HorizontalRule,
     Table.configure({
       resizable: true,
     }),
@@ -252,8 +247,6 @@ const editor = useEditor({
     },
     handleDOMEvents: {
       focus: (view, event) => {
-        // 移除这个 //console.log
-        // //console.log('Editor focused');
       },
     },
     handleKeyDown: (view, event) => {
@@ -676,6 +669,29 @@ const convertPdfToImages = async (pdfData) => {
   return images;
 };
 
+const selectedImage = ref(null);
+
+const selectImage = (event) => {
+  const target = event.target;
+  if (target.tagName === 'IMG') {
+    selectedImage.value = target;
+  } else {
+    selectedImage.value = null;
+  }
+};
+
+onMounted(() => {
+  if (editorRef.value) {
+    editorRef.value.addEventListener('click', selectImage);
+  }
+});
+
+onUnmounted(() => {
+  if (editorRef.value) {
+    editorRef.value.removeEventListener('click', selectImage);
+  }
+});
+
 defineExpose({
   getHTML,
   getText,
@@ -694,6 +710,7 @@ defineExpose({
   flex-direction: column;
   height: 100%;
   background-color: #ffffff;
+  position: relative;
 }
 
 .editor-content-wrapper {
@@ -1105,8 +1122,8 @@ ul[data-type="taskList"] {
     &:hover::after {
       content: attr(data-tooltip);
       position: absolute;
-      left: 50%; // 将左边置为父元素的中心
-      transform: translateX(-50%); // 向左移动自身宽度的一半
+      left: 50%; // 将左边为父元素的中心
+      transform: translateX(-50%); // 向移动自身宽度的一半
       bottom: 100%;
       background-color: var(--gray-5);
       color: #fff;
@@ -1156,6 +1173,15 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
+
+
+
+
+
+
+
 
 
 
