@@ -1,7 +1,96 @@
 <template>
   <div class="bubble-menu-content" ref="bubbleMenuRef">
     <div class="button-group">
-      <!-- AI operation buttons (moved to the left) -->
+      <!-- Text formatting buttons -->
+      <el-button
+        v-for="button in textFormattingButtons"
+        :key="button.command"
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive(button.command) }"
+        @click="button.action"
+      >
+        <component :is="button.icon" theme="outline" />
+      </el-button>
+
+      <div class="separator"></div>
+
+      <!-- Font and color buttons -->
+      <el-dropdown @command="handleFontCommand" trigger="click">
+        <el-button class="bubble-menu__button">
+          <file-text theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="unset">
+              <clear-format theme="outline" /> Reset Font
+            </el-dropdown-item>
+            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
+              {{ font }}
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
+      <el-dropdown @command="handleColorCommand" trigger="click">
+        <el-button class="bubble-menu__button">
+          <fill theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="unset">
+              <div class="color-item unset-color">
+                <close-small theme="outline" />
+              </div>
+            </el-dropdown-item>
+            <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
+              <div class="color-item" :style="{ backgroundColor: color }"></div>
+            </el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
+
+      <div class="separator"></div>
+
+      <!-- Link buttons -->
+      <el-button
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive('link') }"
+        @click="toggleLink"
+      >
+        <LinkOne theme="outline" />
+      </el-button>
+
+      <button
+        class="bubble-menu__button"
+        @click="openNoteLinkModal"
+        :class="{ 'is-active': editor.isActive('noteLink') }"
+        title="Add Note Link"
+      >
+        <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
+      </button>
+
+      <div class="separator"></div>
+
+      <!-- Utility buttons -->
+      <el-button
+        class="bubble-menu__button"
+        @click="copyUnformattedText"
+        title="Copy unformatted text"
+      >
+        <clipboard theme="outline" />
+      </el-button>
+
+      <el-button
+        class="bubble-menu__button"
+        @click="clearFormatting"
+        title="Clear formatting"
+      >
+        <ClearFormat theme="outline" />
+      </el-button>
+
+      <div class="separator"></div>
+
+      <!-- AI operation button -->
       <el-dropdown @command="handleAICommand" trigger="click">
         <el-button class="bubble-menu__button">
           <Robot theme="outline" />
@@ -35,71 +124,6 @@
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-
-      <!-- Text editing buttons -->
-      <el-button
-        v-for="(button, index) in editButtons"
-        :key="index"
-        class="bubble-menu__button"
-        :class="{ 'is-active': editor.isActive(button.command) }"
-        @click="button.action"
-      >
-        <component :is="button.icon" theme="outline" />
-      </el-button>
-
-      <!-- Font Family Dropdown -->
-      <el-dropdown @command="handleFontCommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <file-text theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="unset">
-              <clear-format theme="outline" /> Reset Font
-            </el-dropdown-item>
-            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
-              {{ font }}
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
-      <!-- Updated color picker dropdown -->
-      <el-dropdown @command="handleColorCommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <fill theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="unset">
-              <div class="color-item unset-color">
-                <close-small theme="outline" />
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
-              <div class="color-item" :style="{ backgroundColor: color }"></div>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
-      <!-- Add this new component -->
-      <button
-        class="bubble-menu__button"
-        @click="openNoteLinkModal"
-        :class="{ 'is-active': editor.isActive('noteLink') }"
-        title="Add Note Link"
-      >
-        <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
-      </button>
-
-      <el-button
-        class="bubble-menu__button"
-        @click="copyUnformattedText"
-        title="Copy unformatted text"
-      >
-        <clipboard theme="outline" />
-      </el-button>
     </div>
 
     <!-- AI Content Box -->
@@ -194,18 +218,15 @@ const clearFormatting = () => {
   props.editor.chain().focus().clearNodes().unsetAllMarks().run()
 }
 
-const editButtons = [
+const textFormattingButtons = [
   { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run() },
   { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run() },
   { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run() },
   { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run() },
   { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
   { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run() },
-  { icon: LinkOne, command: 'link', action: toggleLink },
   { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run() },
   { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run() },
-  // Add the new clear formatting button
-  { icon: ClearFormat, command: 'clearFormatting', action: clearFormatting },
 ]
 
 const promptStore = usePromptStore()
@@ -560,7 +581,15 @@ const copyUnformattedText = () => {
   justify-content: center;
   gap: 4px;
 }
+
+.separator {
+  width: 1px;
+  height: 20px;
+  background-color: #dcdfe6;
+  margin: 0 4px;
+}
 </style>
+
 
 
 
