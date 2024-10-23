@@ -5,6 +5,9 @@
       v-if="editor" 
       @add-image="showImageInput"
       @add-image-from-file="addImageFromFile"
+      @undo="undo"
+      @redo="redo"
+      @export="handleExport"
     />
     <bubble-menu 
       :editor="editor" 
@@ -73,6 +76,9 @@ import { useNoteStore } from '@/store';
 import { NoteLink } from './extensions/NoteLink';
 import { useRouter } from 'vue-router';
 import { useNoteOverviewStore } from '@/store/noteOverviewStore';
+import html2pdf from 'html2pdf.js';
+import html2canvas from 'html2canvas';
+import TurndownService from 'turndown';
 
 
 // Import languages you want to support
@@ -310,11 +316,19 @@ watch(() => props.noteId, (newNoteId, oldNoteId) => {
     });
   }
 });
-
+const getJSON = () => editor.value?.getJSON();
 const getHTML = () => editor.value?.getHTML();
 const getText = () => editor.value?.getText();
-const undo = () => editor.value?.chain().focus().undo().run();
-const redo = () => editor.value?.chain().focus().redo().run();
+const undo = () => {
+  if (editor.value) {
+    editor.value.chain().focus().undo().run();
+  }
+};
+const redo = () => {
+  if (editor.value) {
+    editor.value.chain().focus().redo().run();
+  }
+};
 
 const addImageFromFile = (file) => {
   const reader = new FileReader();
@@ -478,6 +492,87 @@ watch(() => props.content, () => {
   updateNoteLinkTooltips();
 });
 
+const handleExport = async (format) => {
+  if (!editor.value) return;
+
+  let content;
+  let filename;
+  let mimeType;
+
+  switch (format) {
+    case 'json':
+      content = JSON.stringify(editor.value.getJSON(), null, 2);
+      filename = 'export.json';
+      mimeType = 'application/json';
+      break;
+    case 'html':
+      content = editor.value.getHTML();
+      filename = 'export.html';
+      mimeType = 'text/html';
+      break;
+    case 'txt':
+      content = editor.value.getText();
+      filename = 'export.txt';
+      mimeType = 'text/plain';
+      break;
+    case 'pdf':
+      await exportToPDF();
+      return;
+    case 'markdown':
+      content = convertToMarkdown(editor.value.getHTML());
+      filename = 'export.md';
+      mimeType = 'text/markdown';
+      break;
+    case 'image':
+      await exportToImage();
+      return;
+    default:
+      console.error('Unsupported export format');
+      return;
+  }
+
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+};
+
+const exportToPDF = async () => {
+  const element = document.querySelector('.editor-core-content');
+  const opt = {
+    margin: 10,
+    filename: 'export.pdf',
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+  
+  await html2pdf().from(element).set(opt).save();
+};
+
+const convertToMarkdown = (html) => {
+  const turndownService = new TurndownService();
+  return turndownService.turndown(html);
+};
+
+const exportToImage = async () => {
+  const element = document.querySelector('.editor-core-content');
+  const canvas = await html2canvas(element);
+  const dataUrl = canvas.toDataURL('image/png');
+  
+  const link = document.createElement('a');
+  link.href = dataUrl;
+  link.download = 'export.png';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
 defineExpose({
   getHTML,
   getText,
@@ -486,6 +581,7 @@ defineExpose({
   addImage: showImageInput,
   addImageFromFile,
   setNoteLink,
+  handleExport,
 });
 </script>
 
@@ -906,7 +1002,7 @@ ul[data-type="taskList"] {
     &:hover::after {
       content: attr(data-tooltip);
       position: absolute;
-      left: 50%; // 将左边缘设置为父元素的中心
+      left: 50%; // 将左边��设置为父元素的中心
       transform: translateX(-50%); // 向左移动自身宽度的一半
       bottom: 100%;
       background-color: var(--gray-5);
@@ -957,6 +1053,9 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
+
 
 
 

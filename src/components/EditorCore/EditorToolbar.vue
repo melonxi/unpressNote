@@ -113,13 +113,38 @@
           <ordered-list theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="撤销" placement="bottom" :show-after="300">
+        <el-button @click="$emit('undo')">
+          <undo theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="重做" placement="bottom" :show-after="300">
+        <el-button @click="$emit('redo')">
+          <redo theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-dropdown @command="handleExport">
+        <el-button>
+          <export theme="outline" />
+        </el-button>
+        <template #dropdown>
+          <el-dropdown-menu>
+            <el-dropdown-item command="json">导出为 JSON</el-dropdown-item>
+            <el-dropdown-item command="html">导出为 HTML</el-dropdown-item>
+            <el-dropdown-item command="txt">导出为 TXT</el-dropdown-item>
+            <el-dropdown-item command="pdf">导出为 PDF</el-dropdown-item>
+            <el-dropdown-item command="markdown">导出为 Markdown</el-dropdown-item>
+            <el-dropdown-item command="image">导出为图片</el-dropdown-item>
+          </el-dropdown-menu>
+        </template>
+      </el-dropdown>
     </div>
   </div>
 </template>
 
 <script setup>
 import { defineProps, defineEmits, ref } from 'vue';
-import { ElButton, ElTooltip } from 'element-plus';
+import { ElButton, ElTooltip, ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus';
 import { 
   AlignTextLeft, 
   AlignTextCenter, 
@@ -141,7 +166,10 @@ import {
   TextUnderline,
   Code as CodeIcon,
   UnorderedList,
-  OrderedList
+  OrderedList,
+  Undo,
+  Redo,
+  Export
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
@@ -152,7 +180,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['add-image', 'add-image-from-file']);
+const emit = defineEmits(['add-image', 'add-image-from-file', 'undo', 'redo', 'export']);
 
 const fileInput = ref(null);
 
@@ -167,6 +195,10 @@ const handleFileUpload = (event) => {
   }
   // Reset file input
   event.target.value = '';
+};
+
+const handleExport = (command) => {
+  emit('export', command);
 };
 
 </script>
