@@ -35,47 +35,51 @@
           <span class="custom-tree-node">
             <span class="node-content">
               <el-icon @click.stop="toggleNode(node, data)">
-                <component :is="getNodeIcon(node, data)" />
+                <component :is="getNodeIcon(node, data)" theme="outline" />
               </el-icon>
               <span @click="handleNodeClick(data, node)">{{ node.label }}</span>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
               <el-icon v-if="getLatestKnowledgeBaseStatus(data.id)" class="knowledge-base-icon"><CircleCheckFilled /></el-icon>
             </span>
             <span class="node-actions">
-              <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)"><Plus /></el-icon>
-              <el-dropdown @command="(command) => handleCommand(command, data)">
-                <el-icon class="action-icon"><MoreFilled /></el-icon>
+              <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)">
+                <add-one theme="outline" />
+              </el-icon>
+              <el-dropdown @command="(command) => handleCommand(command, data)" trigger="click">
+                <el-icon class="action-icon" @click.stop>
+                  <more-two theme="outline" />
+                </el-icon>
                 <template #dropdown>
                   <el-dropdown-menu>
                     <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
                       <el-icon :class="{ 'is-favorite': data.is_favorite }">
-                        <component :is="data.is_favorite ? StarFilled : Star" />
+                        <component :is="iconComponents[data.is_favorite ? 'StarOne' : 'Star']" />
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
                     </el-dropdown-item>
                     <el-dropdown-item command="copyNoteId">
-                      <el-icon><DocumentCopy /></el-icon>复制笔记ID
+                      <el-icon><CopyLink theme="outline" /></el-icon>复制笔记ID
                     </el-dropdown-item>
                     <el-dropdown-item command="moveToTrash">
-                      <el-icon><Delete /></el-icon>移动到垃圾箱
+                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
                     <el-dropdown-item command="moveToTrashWithChildren">
-                      <el-icon><Delete /></el-icon>移动到垃圾箱（包括子笔记）
+                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱（包括子笔记）
                     </el-dropdown-item>
                     <el-dropdown-item :command="getLatestKnowledgeBaseStatus(data.id) ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase'">
                       <el-icon>
-                        <component :is="getLatestKnowledgeBaseStatus(data.id) ? CircleCheckFilled : Plus" />
+                        <component :is="iconComponents[getLatestKnowledgeBaseStatus(data.id) ? 'DatabaseSuccess' : 'DatabaseSync']" />
                       </el-icon>
                       {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
                     </el-dropdown-item>
                     <el-dropdown-item command="copyNote">
-                      <el-icon><DocumentCopy /></el-icon>复制笔记
+                      <el-icon><CopyOne theme="outline" /></el-icon>复制笔记
                     </el-dropdown-item>
                     <el-dropdown-item command="renameNote">
-                      <el-icon><Edit /></el-icon>重命名笔记
+                      <el-icon><FileEditingOne theme="outline" /></el-icon>重命名笔记
                     </el-dropdown-item>
                     <el-dropdown-item command="moveNote">
-                      <el-icon><Position /></el-icon>移动笔记
+                      <el-icon><AfferentThree theme="outline" /></el-icon>移动笔记
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -98,8 +102,10 @@
 import { ref, watch, onMounted, nextTick, computed } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
 import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy, CircleCheckFilled, Edit, Position } from '@element-plus/icons-vue'
+import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, AfferentThree, FileEditingOne, CopyOne, CopyLink } from '@icon-park/vue-next'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import { AddOne, MoreTwo, Notes, FolderClose, FolderOpen } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -112,6 +118,22 @@ const getLatestKnowledgeBaseStatus = computed(() => (noteId) => {
   return noteStore.noteTreeMap[noteId]?.is_in_knowledge_base || false;
 });
 
+const iconComponents = {
+  StarOne,
+  Star,
+  DatabaseSuccess,
+  DatabaseSync,
+  RecycleBin,
+  AfferentThree,
+  FileEditingOne,
+  CopyOne,
+  CopyLink,
+  AddOne,
+  MoreTwo,
+  Notes,
+  FolderClose,
+  FolderOpen,
+}
 
 const defaultProps = {
   children: 'children',
@@ -226,9 +248,9 @@ const handleCheck = (data, checked) => {
 
 const getNodeIcon = (node, data) => {
   if (!data.children || data.children.length === 0) {
-    return Document
+    return Notes
   }
-  return node.expanded ? FolderOpened : Folder
+  return node.expanded ? FolderOpen : FolderClose
 }
 
 const toggleNode = (node, data) => {
@@ -302,7 +324,7 @@ watch(() => noteStore.treeData, () => {
 const copyNoteId = async (noteId) => {
   try {
     await navigator.clipboard.writeText(noteId)
-    ElMessage.success('笔记 ID 已复制到剪贴板')
+    ElMessage.success('笔 ID 已复制到剪贴板')
   } catch (err) {
     console.error('Failed to copy note ID:', err)
     ElMessage.error('复制笔记 ID 失败')
@@ -466,7 +488,7 @@ const moveNote = (note) => {
 .node-actions {
   display: flex;
   align-items: center;
-  visibility: hidden;
+  visibility: hidden; /* Hide by default */
 }
 
 .action-icon {
@@ -481,7 +503,7 @@ const moveNote = (note) => {
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {
-  visibility: visible;
+  visibility: visible; /* Show on hover */
 }
 
 :deep(.el-tree-node__expand-icon) {
@@ -535,6 +557,23 @@ const moveNote = (note) => {
   margin-left: 5px;
   color: #4CAF50; /* 绿色 */
   font-size: 14px;
+}
+
+/* Ensure favorite and knowledge base icons are always visible */
+.node-content .favorite-icon,
+.node-content .knowledge-base-icon {
+  visibility: visible;
+}
+
+/* 可能需要调整图标的样式 */
+.el-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.custom-tree-node .el-icon {
+  font-size: 16px; /* 调整大小以匹配其他图标 */
 }
 </style>
 
