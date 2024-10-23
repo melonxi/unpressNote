@@ -1,0 +1,288 @@
+<template>
+  <teleport to="body">
+    <el-dialog v-model="dialogVisible" title="导入内容" width="80%" class="import-dialog">
+      <el-row :gutter="20">
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>剪藏网页</span>
+              </div>
+            </template>
+            <el-input v-model="url" placeholder="请输入要剪藏的网页URL"></el-input>
+            <el-button @click="clipWebContent" type="primary" style="margin-top: 10px; width: 100%;">剪藏</el-button>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>从图片导入</span>
+              </div>
+            </template>
+            <p>图片导入功能即将推出</p>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>从PDF导入</span>
+              </div>
+            </template>
+            <p>PDF导入功能即将推出</p>
+          </el-card>
+        </el-col>
+      </el-row>
+      <el-row :gutter="20" style="margin-top: 20px;">
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>从JSON导入</span>
+              </div>
+            </template>
+            <el-upload
+              class="upload-demo"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleJsonChange"
+              accept=".json"
+            >
+              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <div class="el-upload__text">
+                拖拽文件到此处或 <em>点击上传</em>
+              </div>
+              <template #tip>
+                <div class="el-upload__tip">
+                  只能上传 .json 文件
+                </div>
+              </template>
+            </el-upload>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>从HTML导入</span>
+              </div>
+            </template>
+            <el-upload
+              class="upload-demo"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleHtmlChange"
+              accept=".html,.htm"
+            >
+              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <div class="el-upload__text">
+                拖拽文件到此处或 <em>点击上传</em>
+              </div>
+              <template #tip>
+                <div class="el-upload__tip">
+                  只能上传 .html 或 .htm 文件
+                </div>
+              </template>
+            </el-upload>
+          </el-card>
+        </el-col>
+        <el-col :span="8">
+          <el-card class="import-card">
+            <template #header>
+              <div class="card-header">
+                <span>从Markdown导入</span>
+              </div>
+            </template>
+            <el-upload
+              class="upload-demo"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleMarkdownChange"
+              accept=".md"
+            >
+              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <div class="el-upload__text">
+                拖拽文件到此处或 <em>点击上传</em>
+              </div>
+              <template #tip>
+                <div class="el-upload__tip">
+                  只能上传 .md 文件
+                </div>
+              </template>
+            </el-upload>
+          </el-card>
+        </el-col>
+      </el-row>
+    </el-dialog>
+  </teleport>
+</template>
+
+<script setup>
+import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { useNoteStore } from '@/store'
+import { useRouter } from 'vue-router'
+import { generateJSON } from '@tiptap/html'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import Heading from '@tiptap/extension-heading'
+import BulletList from '@tiptap/extension-bullet-list'
+import OrderedList from '@tiptap/extension-ordered-list'
+import ListItem from '@tiptap/extension-list-item'
+import Bold from '@tiptap/extension-bold'
+import Italic from '@tiptap/extension-italic'
+import Strike from '@tiptap/extension-strike'
+import Link from '@tiptap/extension-link'
+import Image from '@tiptap/extension-image'
+import CodeBlock from '@tiptap/extension-code-block'
+import Blockquote from '@tiptap/extension-blockquote'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
+import Table from '@tiptap/extension-table'
+import TableRow from '@tiptap/extension-table-row'
+import TableCell from '@tiptap/extension-table-cell'
+import TableHeader from '@tiptap/extension-table-header'
+import { UploadFilled } from '@element-plus/icons-vue'
+import * as marked from 'marked'
+
+const noteStore = useNoteStore()
+const router = useRouter()
+
+const dialogVisible = ref(false)
+const url = ref('')
+
+const clipWebContent = async () => {
+  try {
+    if (url.value) {
+      const { title, content } = await window.electronAPI.clipWebContent(url.value)
+      
+      const tiptapJson = generateJSON(content, [
+        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+        HorizontalRule, Table, TableRow, TableCell, TableHeader,
+      ])
+
+      const newNoteId = noteStore.createNote('0')
+      await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
+      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+      await noteStore.openNoteById(newNoteId)
+      router.push(`/note/${newNoteId}`)
+      
+      ElMessage.success('网页内容已成功剪藏')
+      dialogVisible.value = false
+    }
+  } catch (error) {
+    console.error('剪藏失败:', error)
+    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+  }
+}
+
+const handleMarkdownChange = (file) => {
+  const reader = new FileReader()
+  reader.onload = async (e) => {
+    const content = e.target.result
+    try {
+      // 使用 marked.parse 而不是 marked
+      const html = marked.parse(content)
+      
+      // 使用 generateJSON 将 HTML 转换为 Tiptap JSON
+      const tiptapJson = generateJSON(html, [
+        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+        HorizontalRule, Table, TableRow, TableCell, TableHeader,
+      ])
+
+      const newNoteId = noteStore.createNote('0')
+      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.md', ''))
+      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+      await noteStore.openNoteById(newNoteId)
+      router.push(`/note/${newNoteId}`)
+      
+      ElMessage.success('Markdown 文件已成功导入')
+      dialogVisible.value = false
+    } catch (error) {
+      console.error('Markdown 导入失败:', error)
+      ElMessage.error('Markdown 导入失败: ' + (error.message || '未知错误'))
+    }
+  }
+  reader.readAsText(file.raw)
+}
+
+const handleJsonChange = (file) => {
+  const reader = new FileReader()
+  reader.onload = async (e) => {
+    try {
+      const content = JSON.parse(e.target.result)
+      const newNoteId = noteStore.createNote('0')
+      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.json', ''))
+      await noteStore.updateNoteInEditor(newNoteId, 'content', content)
+      await noteStore.openNoteById(newNoteId)
+      router.push(`/note/${newNoteId}`)
+      
+      ElMessage.success('JSON 文件已成功导入')
+      dialogVisible.value = false
+    } catch (error) {
+      console.error('JSON 导入失败:', error)
+      ElMessage.error('JSON 导入失败: ' + (error.message || '未知错误'))
+    }
+  }
+  reader.readAsText(file.raw)
+}
+
+const handleHtmlChange = (file) => {
+  const reader = new FileReader()
+  reader.onload = async (e) => {
+    try {
+      const htmlContent = e.target.result
+      const tiptapJson = generateJSON(htmlContent, [
+        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+        HorizontalRule, Table, TableRow, TableCell, TableHeader,
+      ])
+
+      const newNoteId = noteStore.createNote('0')
+      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace(/\.(html|htm)$/, ''))
+      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+      await noteStore.openNoteById(newNoteId)
+      router.push(`/note/${newNoteId}`)
+      
+      ElMessage.success('HTML 文件已成功导入')
+      dialogVisible.value = false
+    } catch (error) {
+      console.error('HTML 导入失败:', error)
+      ElMessage.error('HTML 导入失败: ' + (error.message || '未知错误'))
+    }
+  }
+  reader.readAsText(file.raw)
+}
+
+defineExpose({
+  showDialog: () => {
+    dialogVisible.value = true
+  }
+})
+</script>
+
+<style scoped>
+.import-dialog {
+  max-width: 1000px;
+}
+
+.import-card {
+  height: 100%;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.upload-demo {
+  width: 100%;
+}
+</style>

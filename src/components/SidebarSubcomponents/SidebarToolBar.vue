@@ -1,107 +1,92 @@
 <template>
-  <div class="sidebar-toolbar">
-    <div class="button-group">
-      <template v-if="!noteStore.isSelectionMode && !isManagementMode">
-        <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
-          <el-button @click="noteStore.toggleSelectionMode" circle>
-            <Check theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="新建笔记" placement="bottom">
-          <el-button @click="createNewNote" circle>
-            <Newlybuild theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="同步笔记" placement="bottom">
-          <el-button @click="syncNotes" circle>
-            <Sync theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="管理" placement="bottom">
-          <el-button @click="toggleManagement" circle>
-            <AllApplication theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="设置" placement="bottom">
-          <el-button @click="goToSettings" circle>
-            <Setting theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="剪藏网页" placement="bottom">
-          <el-button @click="showClipDialog" circle>
-            <Warehousing theme="outline" />
-          </el-button>
-        </el-tooltip>
-      </template>
-      <template v-else-if="isManagementMode">
-        <el-tooltip content="垃圾箱" placement="bottom">
-          <el-button @click="changeManagementView('trash')" circle :class="{ 'is-active': currentManagementView === 'trash' }">
-            <RecycleBin theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="收藏夹" placement="bottom">
-          <el-button @click="changeManagementView('favorites')" circle :class="{ 'is-active': currentManagementView === 'favorites' }">
-            <FolderFocus theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="标签" placement="bottom">
-          <el-button @click="changeManagementView('tags')" circle :class="{ 'is-active': currentManagementView === 'tags' }">
-            <TagOne theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="关闭管理" placement="bottom">
-          <el-button @click="toggleManagement" circle>
-            <Close theme="outline" />
-          </el-button>
-        </el-tooltip>
-      </template>
-      <template v-else>
-        <el-tooltip content="全选" placement="bottom">
-          <el-button @click="selectAll" circle>
-            <FullSelection theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="移动到垃圾箱" placement="bottom">
-          <el-button @click="batchMoveToTrash" circle>
-            <DeleteFour theme="outline" />
-          </el-button>
-        </el-tooltip>
-        <el-tooltip content="取消选择" placement="bottom">
-          <el-button @click="noteStore.toggleSelectionMode" circle>
-            <Close theme="outline" />
-          </el-button>
-        </el-tooltip>
-      </template>
+  <div>
+    <div class="sidebar-toolbar">
+      <div class="button-group">
+        <template v-if="!noteStore.isSelectionMode && !isManagementMode">
+          <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+            <el-button @click="noteStore.toggleSelectionMode" circle>
+              <Check theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="新建笔记" placement="bottom">
+            <el-button @click="createNewNote" circle>
+              <Newlybuild theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="同步笔记" placement="bottom">
+            <el-button @click="syncNotes" circle>
+              <Sync theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="管理" placement="bottom">
+            <el-button @click="toggleManagement" circle>
+              <AllApplication theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="设置" placement="bottom">
+            <el-button @click="goToSettings" circle>
+              <Setting theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="导入" placement="bottom">
+            <el-button @click="showImportDialog" circle>
+              <BringForward theme="outline" />
+            </el-button>
+          </el-tooltip>
+        </template>
+        <template v-else-if="isManagementMode">
+          <el-tooltip content="垃圾箱" placement="bottom">
+            <el-button @click="changeManagementView('trash')" circle :class="{ 'is-active': currentManagementView === 'trash' }">
+              <RecycleBin theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="收藏夹" placement="bottom">
+            <el-button @click="changeManagementView('favorites')" circle :class="{ 'is-active': currentManagementView === 'favorites' }">
+              <FolderFocus theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="标签" placement="bottom">
+            <el-button @click="changeManagementView('tags')" circle :class="{ 'is-active': currentManagementView === 'tags' }">
+              <TagOne theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="关闭管理" placement="bottom">
+            <el-button @click="toggleManagement" circle>
+              <Close theme="outline" />
+            </el-button>
+          </el-tooltip>
+        </template>
+        <template v-else>
+          <el-tooltip content="全选" placement="bottom">
+            <el-button @click="selectAll" circle>
+              <FullSelection theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="移动到垃圾箱" placement="bottom">
+            <el-button @click="batchMoveToTrash" circle>
+              <DeleteFour theme="outline" />
+            </el-button>
+          </el-tooltip>
+          <el-tooltip content="取消选择" placement="bottom">
+            <el-button @click="noteStore.toggleSelectionMode" circle>
+              <Close theme="outline" />
+            </el-button>
+          </el-tooltip>
+        </template>
+      </div>
     </div>
+    <ImportView ref="importView" />
   </div>
 </template>
 
 <script setup>
-import { Check, Newlybuild, Sync, AllApplication, Setting, FullSelection, DeleteFour, Close, RecycleBin, FolderFocus, TagOne, Warehousing } from '@icon-park/vue-next'
+import { ref } from 'vue'
+import { Check, Newlybuild, Sync, AllApplication, Setting, FullSelection, DeleteFour, Close, RecycleBin, FolderFocus, TagOne, BringForward } from '@icon-park/vue-next'
 import { useNoteStore, useSyncStore } from '@/store'
 import { computed } from 'vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { generateJSON } from '@tiptap/html'
-import Document from '@tiptap/extension-document'
-import Paragraph from '@tiptap/extension-paragraph'
-import Text from '@tiptap/extension-text'
-import Heading from '@tiptap/extension-heading'
-import BulletList from '@tiptap/extension-bullet-list'
-import OrderedList from '@tiptap/extension-ordered-list'
-import ListItem from '@tiptap/extension-list-item'
-import Bold from '@tiptap/extension-bold'
-import Italic from '@tiptap/extension-italic'
-import Strike from '@tiptap/extension-strike'
-import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
-import CodeBlock from '@tiptap/extension-code-block'
-import Blockquote from '@tiptap/extension-blockquote'
-import HorizontalRule from '@tiptap/extension-horizontal-rule'
-import Table from '@tiptap/extension-table'
-import TableRow from '@tiptap/extension-table-row'
-import TableCell from '@tiptap/extension-table-cell'
-import TableHeader from '@tiptap/extension-table-header'
+import ImportView from '@/components/ImportSubcomponents/ImportView.vue'
 
 const noteStore = useNoteStore() 
 const syncStore = useSyncStore()
@@ -180,57 +165,10 @@ const changeManagementView = (view) => {
   emit('change-management-view', view)
 }
 
-const showClipDialog = async () => {
-  try {
-    const { value: url } = await ElMessageBox.prompt('请输入要剪藏的网页URL', '剪藏网页', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-    })
-    if (url) {
-      const { title, content } = await window.electronAPI.clipWebContent(url)
-      
-      // Convert HTML content to Tiptap-compatible JSON format using generateJSON
-      const tiptapJson = generateJSON(content, [
-        Document,
-        Paragraph,
-        Text,
-        Heading,
-        BulletList,
-        OrderedList,
-        ListItem,
-        Bold,
-        Italic,
-        Strike,
-        Link,
-        Image,
-        CodeBlock,
-        Blockquote,
-        HorizontalRule,
-        Table,
-        TableRow,
-        TableCell,
-        TableHeader,
-      ])
+const importView = ref(null)
 
-      // Create new note
-      const newNoteId = noteStore.createNote('0') // Create root note
-      
-      // Update note title
-      await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
-      
-      // Update note content with the generated JSON
-      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-      
-      // Open the newly created note
-      await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
-      
-      ElMessage.success('网页内容已成功剪藏')
-    }
-  } catch (error) {
-    console.error('剪藏失败:', error)
-    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
-  }
+const showImportDialog = () => {
+  importView.value.showDialog()
 }
 </script>
 
