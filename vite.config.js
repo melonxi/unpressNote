@@ -17,5 +17,12 @@ export default defineConfig(async () => {
         include: [/node_modules/],
       },
     },
+    optimizeDeps: {
+      include: ['pdfjs-dist/build/pdf', 'pdfjs-dist/build/pdf.worker'],
+    },
+    // 添加这个配置来处理 worker 文件
+    worker: {
+      format: 'es'
+    },
   }
 })

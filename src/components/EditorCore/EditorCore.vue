@@ -79,7 +79,16 @@ import { useNoteOverviewStore } from '@/store/noteOverviewStore';
 import html2pdf from 'html2pdf.js';
 import html2canvas from 'html2canvas';
 import TurndownService from 'turndown';
+import JSZip from 'jszip';
 
+// 添加这些导入
+import * as pdfjsLib from 'pdfjs-dist';
+import { getDocument } from 'pdfjs-dist/build/pdf';
+
+// 设置 worker
+if (typeof window !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf-worker/pdf.worker.min.mjs';
+}
 
 // Import languages you want to support
 import javascript from 'highlight.js/lib/languages/javascript'
@@ -255,14 +264,14 @@ const editor = useEditor({
         if (empty) {
           const marks = $from.marks();
           if (marks.length > 0) {
-            // 如果有活动的标记，移除最后一个标记
+            // 如果有动的标记，移除最后一个标记
             view.dispatch(view.state.tr
               .removeStoredMark(marks[marks.length - 1].type));
             return true; // 阻止默认行为
           }
         }
       }
-      return false; // 允许其他键的默认行为
+      return false; // 允许其键的默认行为
     },
   },
   onUpdate: ({ editor }) => {
@@ -404,7 +413,7 @@ const handleEditorClick = (event) => {
   try {
     const pos = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY });
     if (pos) {
-      // 只在点击位置不在当前选择范围内时设置新的光标位置
+      // 只在点击位置在当前选择范围内时设置新的光标位置
       if (pos.pos !== editor.value.state.selection.from) {
         editor.value.commands.setTextSelection(pos.pos);
       }
@@ -440,7 +449,7 @@ onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
 });
 
-// 添加一个新方法来设置 NoteLink
+// 添加一个新方法设置 NoteLink
 const setNoteLink = (noteId) => {
   if (editor.value) {
     editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
@@ -562,15 +571,108 @@ const convertToMarkdown = (html) => {
 
 const exportToImage = async () => {
   const element = document.querySelector('.editor-core-content');
-  const canvas = await html2canvas(element);
-  const dataUrl = canvas.toDataURL('image/png');
-  
-  const link = document.createElement('a');
-  link.href = dataUrl;
-  link.download = 'export.png';
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+  const opt = {
+    margin: 10,
+    filename: 'export.pdf',
+    image: { type: 'jpeg', quality: 0.98 },
+    html2canvas: { scale: 2 },
+    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+  };
+
+  // 首先生成 PDF
+  const pdf = await html2pdf().from(element).set(opt).outputPdf();
+
+  // 将 PDF 转换为图片
+  const images = await convertPdfToImages(pdf);
+
+  // 创建一个 ZIP 文件
+  const zip = new JSZip();
+
+  // 添加单独的图片到 ZIP
+  images.forEach((image, index) => {
+    zip.file(`page_${index + 1}.png`, image.split('base64,')[1], {base64: true});
+  });
+
+  // 创建长图
+  const longImage = await createLongImage(images);
+  zip.file('full_content.png', longImage.split('base64,')[1], {base64: true});
+
+  // 生成并下载 ZIP 文件
+  zip.generateAsync({type:"blob"}).then(function(content) {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(content);
+    link.download = 'exported_images.zip';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  });
+};
+
+const createLongImage = async (images) => {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  let totalHeight = 0;
+  let maxWidth = 0;
+
+  // 计算总高度和最大宽度
+  for (const image of images) {
+    const img = await loadImage(image);
+    totalHeight += img.height;
+    maxWidth = Math.max(maxWidth, img.width);
+  }
+
+  canvas.width = maxWidth;
+  canvas.height = totalHeight;
+
+  let yOffset = 0;
+  for (const image of images) {
+    const img = await loadImage(image);
+    ctx.drawImage(img, 0, yOffset);
+    yOffset += img.height;
+  }
+
+  return canvas.toDataURL('image/png');
+};
+
+const loadImage = (src) => {
+  return new Promise((resolve, reject) => {
+    const img = document.createElement('img');
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      resolve(canvas);
+    };
+    img.onerror = reject;
+    img.src = src;
+  });
+};
+
+const convertPdfToImages = async (pdfData) => {
+  const loadingTask = getDocument({ data: pdfData });
+  const pdf = await loadingTask.promise;
+  const scale = 2; // 加分辨率
+  const images = [];
+
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('2d');
+    canvas.height = viewport.height;
+    canvas.width = viewport.width;
+
+    await page.render({
+      canvasContext: context,
+      viewport: viewport
+    }).promise;
+
+    images.push(canvas.toDataURL('image/png'));
+  }
+
+  return images;
 };
 
 defineExpose({
@@ -1002,7 +1104,7 @@ ul[data-type="taskList"] {
     &:hover::after {
       content: attr(data-tooltip);
       position: absolute;
-      left: 50%; // 将左边��设置为父元素的中心
+      left: 50%; // 将左边置为父元素的中心
       transform: translateX(-50%); // 向左移动自身宽度的一半
       bottom: 100%;
       background-color: var(--gray-5);
@@ -1053,6 +1155,14 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
+
+
+
+
+
+
 
 
 
