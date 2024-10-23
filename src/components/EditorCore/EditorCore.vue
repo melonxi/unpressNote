@@ -264,7 +264,6 @@ const editor = useEditor({
         if (empty) {
           const marks = $from.marks();
           if (marks.length > 0) {
-            // 如果有动的标记，移除最后一个标记
             view.dispatch(view.state.tr
               .removeStoredMark(marks[marks.length - 1].type));
             return true; // 阻止默认行为
@@ -366,19 +365,19 @@ const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
     return false;
   }
 
-  // Check if the selection contains an AiWriter node
+  // Check if the selection contains an AiWriter node or an image
   const { doc, selection } = state;
-  let hasAiWriter = false;
+  let hasAiWriterOrImage = false;
 
   doc.nodesBetween(selection.from, selection.to, (node) => {
-    if (node.type.name === 'aiWriter') {
-      hasAiWriter = true;
+    if (node.type.name === 'aiWriter' || node.type.name === 'image') {
+      hasAiWriterOrImage = true;
       return false; // Stop iteration
     }
   });
 
-  // Don't show bubble menu if there's an AiWriter node in the selection
-  return !hasAiWriter;
+  // Don't show bubble menu if there's an AiWriter node or an image in the selection
+  return !hasAiWriterOrImage;
 };
 
 const showContextMenu = ref(false);
@@ -418,11 +417,13 @@ const handleEditorClick = (event) => {
         editor.value.commands.setTextSelection(pos.pos);
       }
     } else {
-      editor.value.commands.focus();
+      // 如果无法确定位置，尝试创建一个新段落
+      editor.value.commands.createParagraphNear();
     }
   } catch (error) {
     console.error('Error handling editor click:', error);
-    editor.value.commands.focus();
+    // 如果出错，尝试创建一个新段落
+    editor.value.commands.createParagraphNear();
   }
 };
 
@@ -1155,6 +1156,8 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
 
 
 
