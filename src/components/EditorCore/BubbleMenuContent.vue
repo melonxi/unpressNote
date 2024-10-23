@@ -2,128 +2,145 @@
   <div class="bubble-menu-content" ref="bubbleMenuRef">
     <div class="button-group">
       <!-- Text formatting buttons -->
-      <el-button
+      <el-tooltip
         v-for="button in textFormattingButtons"
         :key="button.command"
-        class="bubble-menu__button"
-        :class="{ 'is-active': editor.isActive(button.command) }"
-        @click="button.action"
+        :content="button.tooltip"
+        effect="dark"
+        placement="top"
       >
-        <component :is="button.icon" theme="outline" />
-      </el-button>
+        <el-button
+          class="bubble-menu__button"
+          :class="{ 'is-active': editor.isActive(button.command) }"
+          @click="button.action"
+        >
+          <component :is="button.icon" theme="outline" />
+        </el-button>
+      </el-tooltip>
 
       <div class="separator"></div>
 
       <!-- Font and color buttons -->
-      <el-dropdown @command="handleFontCommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <file-text theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="unset">
-              <clear-format theme="outline" /> Reset Font
-            </el-dropdown-item>
-            <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
-              {{ font }}
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <el-tooltip content="字体" effect="dark" placement="top">
+        <el-dropdown @command="handleFontCommand" trigger="click">
+          <el-button class="bubble-menu__button">
+            <file-text theme="outline" />
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="unset">
+                <clear-format theme="outline" /> Reset Font
+              </el-dropdown-item>
+              <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
+                {{ font }}
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </el-tooltip>
 
-      <el-dropdown @command="handleColorCommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <fill theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="unset">
-              <div class="color-item unset-color">
-                <close-small theme="outline" />
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
-              <div class="color-item" :style="{ backgroundColor: color }"></div>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <el-tooltip content="文字颜色" effect="dark" placement="top">
+        <el-dropdown @command="handleColorCommand" trigger="click">
+          <el-button class="bubble-menu__button">
+            <fill theme="outline" />
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item command="unset">
+                <div class="color-item unset-color">
+                  <close-small theme="outline" />
+                </div>
+              </el-dropdown-item>
+              <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
+                <div class="color-item" :style="{ backgroundColor: color }"></div>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </el-tooltip>
 
       <div class="separator"></div>
 
       <!-- Link buttons -->
-      <el-button
-        class="bubble-menu__button"
-        :class="{ 'is-active': editor.isActive('link') }"
-        @click="toggleLink"
-      >
-        <LinkOne theme="outline" />
-      </el-button>
+      <el-tooltip content="添加链接" effect="dark" placement="top">
+        <el-button
+          class="bubble-menu__button"
+          :class="{ 'is-active': editor.isActive('link') }"
+          @click="toggleLink"
+        >
+          <LinkOne theme="outline" />
+        </el-button>
+      </el-tooltip>
 
-      <button
-        class="bubble-menu__button"
-        @click="openNoteLinkModal"
-        :class="{ 'is-active': editor.isActive('noteLink') }"
-        title="Add Note Link"
-      >
-        <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
-      </button>
+      <el-tooltip content="添加笔记链接" effect="dark" placement="top">
+        <button
+          class="bubble-menu__button"
+          @click="openNoteLinkModal"
+          :class="{ 'is-active': editor.isActive('noteLink') }"
+        >
+          <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
+        </button>
+      </el-tooltip>
 
       <div class="separator"></div>
 
       <!-- Utility buttons -->
-      <el-button
-        class="bubble-menu__button"
-        @click="copyUnformattedText"
-        title="Copy unformatted text"
-      >
-        <clipboard theme="outline" />
-      </el-button>
+      <el-tooltip content="复制无格式文本" effect="dark" placement="top">
+        <el-button
+          class="bubble-menu__button"
+          @click="copyUnformattedText"
+        >
+          <clipboard theme="outline" />
+        </el-button>
+      </el-tooltip>
 
-      <el-button
-        class="bubble-menu__button"
-        @click="clearFormatting"
-        title="Clear formatting"
-      >
-        <ClearFormat theme="outline" />
-      </el-button>
+      <el-tooltip content="清除格式" effect="dark" placement="top">
+        <el-button
+          class="bubble-menu__button"
+          @click="clearFormatting"
+        >
+          <ClearFormat theme="outline" />
+        </el-button>
+      </el-tooltip>
 
       <div class="separator"></div>
 
       <!-- AI operation button -->
-      <el-dropdown @command="handleAICommand" trigger="click">
-        <el-button class="bubble-menu__button">
-          <Robot theme="outline" />
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu class="ai-dropdown-menu">
-            <el-dropdown-item v-for="(item, index) in aiCommands" :key="promptStore.getCommandIdentifier(item.label)" :command="promptStore.getCommandIdentifier(item.label)">
-              <div class="ai-command-item">
-                <span>{{ item.label }}</span>
-                <div class="ai-command-actions">
-                  <el-button class="action-button" @click.stop="openCustomPromptModal(index)">
-                    <Edit theme="outline" size="12" />
-                  </el-button>
-                  <el-button class="action-button" @click.stop="removeCommand(index)">
-                    <Delete theme="outline" size="12" />
-                  </el-button>
-                  <el-button class="action-button" @click.stop="moveCommand(index, index - 1)" :disabled="index === 0">
-                    <ArrowUp theme="outline" size="12" />
-                  </el-button>
-                  <el-button class="action-button" @click.stop="moveCommand(index, index + 1)" :disabled="index === aiCommands.length - 1">
-                    <ArrowDown theme="outline" size="12" />
-                  </el-button>
+      <el-tooltip content="AI 操作" effect="dark" placement="top">
+        <el-dropdown @command="handleAICommand" trigger="click">
+          <el-button class="bubble-menu__button">
+            <Robot theme="outline" />
+          </el-button>
+          <template #dropdown>
+            <el-dropdown-menu class="ai-dropdown-menu">
+              <el-dropdown-item v-for="(item, index) in aiCommands" :key="promptStore.getCommandIdentifier(item.label)" :command="promptStore.getCommandIdentifier(item.label)">
+                <div class="ai-command-item">
+                  <span>{{ item.label }}</span>
+                  <div class="ai-command-actions">
+                    <el-button class="action-button" @click.stop="openCustomPromptModal(index)">
+                      <Edit theme="outline" size="12" />
+                    </el-button>
+                    <el-button class="action-button" @click.stop="removeCommand(index)">
+                      <Delete theme="outline" size="12" />
+                    </el-button>
+                    <el-button class="action-button" @click.stop="moveCommand(index, index - 1)" :disabled="index === 0">
+                      <ArrowUp theme="outline" size="12" />
+                    </el-button>
+                    <el-button class="action-button" @click.stop="moveCommand(index, index + 1)" :disabled="index === aiCommands.length - 1">
+                      <ArrowDown theme="outline" size="12" />
+                    </el-button>
+                  </div>
                 </div>
-              </div>
-            </el-dropdown-item>
-            <el-dropdown-item>
-              <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
-                <Plus theme="outline" size="12" /> 添加新指令
-              </el-button>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+              </el-dropdown-item>
+              <el-dropdown-item>
+                <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
+                  <Plus theme="outline" size="12" /> 添加新指令
+                </el-button>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </el-tooltip>
     </div>
 
     <!-- AI Content Box -->
@@ -175,6 +192,7 @@ import NoteLinkModal from './NoteLinkModal.vue'
 import CustomPromptModal from './CustomPromptModal.vue'
 import { usePromptStore } from '@/store/promptStore'
 import { ElMessage } from 'element-plus'
+import { ElTooltip } from 'element-plus'
 
 const props = defineProps({
   editor: {
@@ -219,14 +237,14 @@ const clearFormatting = () => {
 }
 
 const textFormattingButtons = [
-  { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run() },
-  { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run() },
-  { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run() },
-  { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run() },
-  { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run() },
-  { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run() },
-  { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run() },
-  { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run() },
+  { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run(), tooltip: '粗体' },
+  { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run(), tooltip: '斜体' },
+  { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run(), tooltip: '删除线' },
+  { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run(), tooltip: '下划线' },
+  { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run(), tooltip: '高亮' },
+  { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run(), tooltip: '代码' },
+  { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run(), tooltip: '上标' },
+  { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run(), tooltip: '下标' },
 ]
 
 const promptStore = usePromptStore()
@@ -589,6 +607,7 @@ const copyUnformattedText = () => {
   margin: 0 4px;
 }
 </style>
+
 
 
 

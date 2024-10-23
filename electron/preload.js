@@ -13,6 +13,7 @@ const electronAPI = {
   searchSimilarNotes: (query, k) => ipcRenderer.invoke('searchSimilarNotes', query, k),
   searchSimilarChats: (query, k) => ipcRenderer.invoke('searchSimilarChats', query, k),
   removeNoteFromVectorStore: (noteId) => ipcRenderer.invoke('removeNoteFromVectorStore', noteId),
+  clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

@@ -3,6 +3,7 @@ const path = require('path');
 const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
+const { clipWebContent } = require('./clipper');
 
 let vectorStore;
 let globalEmbeddingConfig;
@@ -162,6 +163,10 @@ app.whenReady().then(() => {
       console.error('Error removing note from vector store:', error);
       throw error;
     }
+  });
+
+  ipcMain.handle('clip-web-content', async (event, url) => {
+    return await clipWebContent(url);
   });
 });
 
