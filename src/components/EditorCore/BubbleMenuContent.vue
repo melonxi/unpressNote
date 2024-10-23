@@ -92,6 +92,14 @@
       >
         <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
       </button>
+
+      <el-button
+        class="bubble-menu__button"
+        @click="copyUnformattedText"
+        title="Copy unformatted text"
+      >
+        <clipboard theme="outline" />
+      </el-button>
     </div>
 
     <!-- AI Content Box -->
@@ -133,7 +141,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus, Clipboard } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { LinkFour } from '@icon-park/vue-next';
 import { useAIStore } from '@/store/aiChatStore'
@@ -142,6 +150,7 @@ import LinkInputBox from './linkInputBox.vue'
 import NoteLinkModal from './NoteLinkModal.vue'
 import CustomPromptModal from './CustomPromptModal.vue'
 import { usePromptStore } from '@/store/promptStore'
+import { ElMessage } from 'element-plus'
 
 const props = defineProps({
   editor: {
@@ -181,6 +190,10 @@ const cancelLink = () => {
   showLinkInput.value = false
 }
 
+const clearFormatting = () => {
+  props.editor.chain().focus().clearNodes().unsetAllMarks().run()
+}
+
 const editButtons = [
   { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run() },
   { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run() },
@@ -191,6 +204,8 @@ const editButtons = [
   { icon: LinkOne, command: 'link', action: toggleLink },
   { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run() },
   { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run() },
+  // Add the new clear formatting button
+  { icon: ClearFormat, command: 'clearFormatting', action: clearFormatting },
 ]
 
 const promptStore = usePromptStore()
@@ -380,6 +395,35 @@ const addNoteLink = (noteId) => {
   }
   closeNoteLinkModal();
 };
+
+const copyUnformattedText = () => {
+  const { from, to } = props.editor.state.selection
+  const selectedText = props.editor.state.doc.textBetween(from, to, ' ', ' ')
+  
+  if (selectedText) {
+    // Copy unformatted text to clipboard
+    navigator.clipboard.writeText(selectedText).then(() => {
+      ElMessage({
+        message: '无格式文本已复制到剪贴板',
+        type: 'success',
+        duration: 2000
+      })
+    }).catch(err => {
+      console.error('Failed to copy text: ', err)
+      ElMessage({
+        message: '复制失败',
+        type: 'error',
+        duration: 2000
+      })
+    })
+  } else {
+    ElMessage({
+      message: '请先选择要复制的文本',
+      type: 'warning',
+      duration: 2000
+    })
+  }
+}
 </script>
 
 <style lang="scss" scoped>
@@ -517,6 +561,9 @@ const addNoteLink = (noteId) => {
   gap: 4px;
 }
 </style>
+
+
+
 
 
 
