@@ -10,6 +10,7 @@
       @export="handleExport"
     />
     <image-resizer 
+      v-if="editor"  
       :selected-image="selectedImage" 
       :editor="editor" 
       @update:selected-image="selectedImage = $event"
@@ -86,7 +87,7 @@ import ImageResizer from './ImageResizer.vue';
 
 // 设置 worker
 if (typeof window !== 'undefined') {
-  pdfjsLib.GlobalWorkerOptions.workerSrc = '/pdf-worker/pdf.worker.min.mjs';
+  pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('/pdf-worker/pdf.worker.min.mjs', import.meta.url).href;
 }
 
 // Import languages you want to support
@@ -1174,6 +1175,8 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
 
 
 

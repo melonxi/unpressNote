@@ -4,9 +4,11 @@ import { resolve } from 'path'
 
 export default defineConfig(async ({ command, mode }) => {
   const isElectron = process.env.ELECTRON === "true"
+  const base = isElectron ? './' : '/'
+
   return {
     plugins: [vue()],
-    base: isElectron ? './' : '/',
+    base,
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src'),
@@ -36,7 +38,19 @@ export default defineConfig(async ({ command, mode }) => {
       exclude: ['@lancedb/lancedb']
     },
     worker: {
-      format: 'es'
+      format: 'es',
+      // 使用 import.meta.url 来正确解析 worker 路径
+      plugins: [
+        {
+          name: 'resolve-worker-path',
+          resolveId(source) {
+            if (source.includes('pdf.worker.min.mjs')) {
+              return resolve(__dirname, 'dist/pdf-worker/pdf.worker.min.mjs');
+            }
+            return null;
+          }
+        }
+      ]
     },
   }
 })
