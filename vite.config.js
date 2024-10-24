@@ -2,10 +2,11 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
 
-export default defineConfig(async () => {
+export default defineConfig(async ({ command, mode }) => {
+  const isElectron = process.env.ELECTRON === "true"
   return {
     plugins: [vue()],
-    base: process.env.ELECTRON=="true" ? './' : '.',
+    base: isElectron ? './' : '/',
     resolve: {
       alias: {
         '@': resolve(__dirname, 'src'),
@@ -13,14 +14,27 @@ export default defineConfig(async () => {
     },
     build: {
       outDir: 'dist',
+      emptyOutDir: true,
       commonjsOptions: {
         include: [/node_modules/],
       },
+      rollupOptions: {
+        external: ['@lancedb/lancedb'],
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              return 'vendor';
+            }
+          },
+        },
+      },
+      assetsInlineLimit: 0,
+      chunkSizeWarningLimit: 1000,
     },
     optimizeDeps: {
       include: ['pdfjs-dist/build/pdf', 'pdfjs-dist/build/pdf.worker'],
+      exclude: ['@lancedb/lancedb']
     },
-    // 添加这个配置来处理 worker 文件
     worker: {
       format: 'es'
     },

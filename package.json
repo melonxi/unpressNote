@@ -11,20 +11,19 @@
     "directories": {
       "buildResources": "resources"
     },
-    "extraResources": [
+    "extraFiles": [
       {
-        "from": "node_modules/hnswlib-node/build/Release/",
-        "to": "hnswlib-node",
+        "from": "node_modules/@lancedb/lancedb/dist",
+        "to": "node_modules/@lancedb/lancedb/dist",
         "filter": [
           "**/*"
         ]
       }
     ],
-    "extraFiles": [
+    "extraResources": [
       {
-        "from": "node_modules/@lancedb/lancedb/dist/cjs",
-        "to": "node_modules/@lancedb/lancedb/dist/cjs",
-        "filter": ["**/*"]
+        "from": "node_modules/@lancedb/lancedb/dist",
+        "to": "lancedb"
       }
     ]
   },
@@ -33,7 +32,7 @@
     "build": "vite build",
     "serve": "vite preview",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
-    "electron:build": "vite build && electron-builder"
+    "electron:build": "cross-env ELECTRON=true vite build && electron-builder"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
@@ -90,7 +89,6 @@
     "@vscode/markdown-it-katex": "^1.1.0",
     "apache-arrow": "^17.0.0",
     "axios": "^1.7.7",
-    "canvas": "^2.11.2",
     "cheerio": "^1.0.0",
     "chromadb": "^1.9.2",
     "closevector-node": "^0.1.6",
@@ -98,7 +96,6 @@
     "dexie": "^4.0.8",
     "element-plus": "^2.8.4",
     "highlight.js": "^11.10.0",
-    "hnswlib-node": "^3.0.0",
     "html2canvas": "^1.4.1",
     "html2pdf.js": "^0.10.2",
     "idb": "^8.0.0",

@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import CryptoJS from 'crypto-js'
-import ollama from 'ollama'
 
 const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 

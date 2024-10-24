@@ -13,7 +13,7 @@ import { StringOutputParser } from "@langchain/core/output_parsers"
 import { ChatPromptTemplate } from "@langchain/core/prompts"
 import { RunnableSequence } from "@langchain/core/runnables"
 import { ChatOllama } from "@langchain/ollama"
-import ollama from 'ollama'
+import ollama from 'ollama/browser'
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
 const db = new Dexie('DocChatDB')

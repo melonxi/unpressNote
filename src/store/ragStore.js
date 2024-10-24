@@ -3,7 +3,6 @@ import { ref, computed } from 'vue'
 import { useNoteStore } from './noteStore'
 import { useSettingsStore } from './settingsStore'
 import { useGlobalStore } from './globalStore'
-import { RecursiveCharacterTextSplitter } from "langchain/text_splitter"
 
 export const useRagStore = defineStore('rag', () => {
   const noteStore = useNoteStore() 

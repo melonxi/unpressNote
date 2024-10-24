@@ -5,6 +5,11 @@ const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
 const arrow = require("apache-arrow");
 
+// 设置 LanceDB 的路径
+process.env.LANCEDB_LIBRARY_PATH = app.isPackaged
+  ? path.join(process.resourcesPath, 'lancedb')
+  : path.join(__dirname, '../node_modules/@lancedb/lancedb/dist');
+
 class ChatVectorStore {
   constructor() {
     this.vectorStore = null;

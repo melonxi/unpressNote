@@ -4,7 +4,7 @@ import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
 import OpenAI from "openai"
 import { useSettingsStore } from './settingsStore'
-import ollama from 'ollama'
+import ollama from 'ollama/browser'
 
 const db = new Dexie('AIChatDB')
 db.version(1).stores({
