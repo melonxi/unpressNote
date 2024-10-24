@@ -429,6 +429,7 @@ const handleOutsideClick = (event) => {
 };
 
 onMounted(() => {
+  
   editorRef.value = document.querySelector('.editor-core');
   // 确保编辑器已经初始化
   if (editor.value) {

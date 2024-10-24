@@ -19,6 +19,13 @@
           "**/*"
         ]
       }
+    ],
+    "extraFiles": [
+      {
+        "from": "node_modules/@lancedb/lancedb/dist/cjs",
+        "to": "node_modules/@lancedb/lancedb/dist/cjs",
+        "filter": ["**/*"]
+      }
     ]
   },
   "scripts": {

@@ -411,13 +411,14 @@ const toggleNotesArea = () => {
 const loadAllNotes = async () => {
   if (currentDocChat.value) {
     associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
-    similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
+    // 移除: similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
   }
 }
 
-// 监听当前聊天的变化，更新所有笔记
+// 监听当前聊天的变化，只更新关联笔记
 watch(currentDocChat, async () => {
-  await loadAllNotes()
+  await loadAssociatedNotes()
+  // 不再调用 loadAllNotes
 })
 
 const initialDisplayCount = 3 // 或者您想要的初始显示数量
@@ -864,4 +865,5 @@ pre {
   font-size: 14px;
 }
 </style>
+
 
