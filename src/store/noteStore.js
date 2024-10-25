@@ -8,8 +8,8 @@ import { useRagStore } from './ragStore'
 import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
 
 const db = new Dexie('NotesDB')
-db.version(1).stores({
-  notes: '++id, title, content, created_at, updated_at, parent_id',
+db.version(2).stores({
+  notes: '++id, title, content, created_at, updated_at, parent_id, is_trash, is_in_knowledge_base, is_favorite',
 })
 
 const NOTE_TREE_KEY = 'note-tree-structure'
@@ -97,7 +97,13 @@ export const useNoteStore = defineStore('notes', () => {
       const contents = {}
       notes.forEach(note => {
         const { content, ...noteWithoutContent } = note
-        treeMap[note.id] = { ...noteWithoutContent, children: [] }
+        treeMap[note.id] = { 
+          ...noteWithoutContent, 
+          children: [],
+          is_trash: note.is_trash || false,
+          is_in_knowledge_base: note.is_in_knowledge_base || false,
+          is_favorite: note.is_favorite || false
+        }
         contents[note.id] = typeof content === 'string' ? JSON.parse(content) : content
       })
       noteTreeMap.value = treeMap
@@ -120,7 +126,7 @@ export const useNoteStore = defineStore('notes', () => {
       }
     })
   }
-  //实时更新笔记：将内存数据noteTreeMap同步到本localStorage
+  //实时更新笔记：将内存数据noteTreeMap完整同步到本地的localStorage
   function saveNoteTreeToStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
@@ -133,12 +139,19 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('Failed to save notes')
     }
   }
-  //实时更新笔记：将内存数据noteTreeMap同步到数据库
+  //实时更新笔记：将内存数据noteTreeMap完整同步到本地的dexie数据库
   async function syncToDatabase(plainNoteTreeMap, contents) {
     try {
       const notes = Object.values(plainNoteTreeMap).map(note => ({
-        ...note,
-        content: JSON.stringify(contents[note.id] || null)
+        id: note.id,
+        title: note.title,
+        content: JSON.stringify(contents[note.id] || null),
+        created_at: note.created_at,
+        updated_at: note.updated_at,
+        parent_id: note.parent_id,
+        is_trash: note.is_trash || false,
+        is_in_knowledge_base: note.is_in_knowledge_base || false,
+        is_favorite: note.is_favorite || false
       }))
       await db.transaction('rw', db.notes, async () => {
         const existingIds = await db.notes.toCollection().primaryKeys()
@@ -162,6 +175,93 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('Failed to sync notes to database')
     }
   }
+
+  // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的localStorage
+function updateNoteToLocalStorage(noteId, field, updatedData) {
+  try {
+    const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
+    const storedContents = JSON.parse(localStorage.getItem(NOTE_CONTENTS_KEY) || '{}')
+
+    if (field === 'content') {
+      storedContents[noteId] = updatedData
+      localStorage.setItem(NOTE_CONTENTS_KEY, JSON.stringify(storedContents))
+    } else {
+      if (storedTreeMap[noteId]) {
+        storedTreeMap[noteId][field] = updatedData
+        storedTreeMap[noteId].updated_at = new Date().toISOString()
+        localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
+      }
+    }
+  } catch (error) {
+    console.error('Failed to update note in local storage:', error)
+    ElMessage.error('Failed to save note to local storage')
+  }
+}
+
+// 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的dexie数据库
+async function updateNoteToDatabase(noteId, field, updatedData) {
+  try {
+    const note = await db.notes.get(noteId)
+    if (note) {
+      if (field === 'content') {
+        note.content = JSON.stringify(updatedData)
+      } else {
+        note[field] = updatedData
+      }
+      note.updated_at = new Date().toISOString()
+      await db.notes.update(noteId, note)
+    }
+  } catch (error) {
+    console.error('Failed to update note in database:', error)
+    ElMessage.error('Failed to save note to database')
+  }
+}
+
+// 实时增量更新笔记系统
+// 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
+// 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
+async function updateNoteInEditor(noteId, field, updatedData) {
+  const note = noteTreeMap.value[noteId]
+  if (note) {
+    if (field === 'content') {
+      noteContents.value[noteId] = updatedData
+    } else {
+      const oldValue = note[field]
+      note[field] = updatedData.trim()
+      note.updated_at = new Date().toISOString()
+      
+      if (field === 'title' && oldValue !== updatedData.trim()) {
+        noteTreeMap.value = { ...noteTreeMap.value }
+      }
+    }
+    
+    // 使用新的增量更新函数
+    updateNoteToLocalStorage(noteId, field, updatedData)
+    await updateNoteToDatabase(noteId, field, updatedData)
+  }
+}
+
+  //实时更新完整笔记到内存和本地存储以及数据库
+async function updateNoteInEditorToAll(noteId, field, updatedData) {
+  const note = noteTreeMap.value[noteId]
+  if (note) {
+    if (field === 'content') {
+      noteContents.value[noteId] = updatedData
+    } else {
+      const oldValue = note[field]
+      note[field] = updatedData.trim()
+      note.updated_at = new Date().toISOString()
+      
+      // 只有在标题真正改变时才更新 noteTreeMap
+      if (field === 'title' && oldValue !== updatedData.trim()) {
+        noteTreeMap.value = { ...noteTreeMap.value }
+      }
+    }
+    saveNoteTreeToStorage()
+  }
+}
+
+
 
   async function addNote(note) {
     try {
@@ -302,25 +402,6 @@ export const useNoteStore = defineStore('notes', () => {
     } catch (error) {
       console.error('更新笔记失败:', error);
       ElMessage.error('更新笔记失败');
-    }
-  }
-  //实时更新笔记：内存更新
-  async function updateNoteInEditor(noteId, field, updatedData) {
-    const note = noteTreeMap.value[noteId]
-    if (note) {
-      if (field === 'content') {
-        noteContents.value[noteId] = updatedData
-      } else {
-        const oldValue = note[field]
-        note[field] = updatedData.trim()
-        note.updated_at = new Date().toISOString()
-        
-        // 只有在标题真正改变时才更新 noteTreeMap
-        if (field === 'title' && oldValue !== updatedData.trim()) {
-          noteTreeMap.value = { ...noteTreeMap.value }
-        }
-      }
-      saveNoteTreeToStorage()
     }
   }
 

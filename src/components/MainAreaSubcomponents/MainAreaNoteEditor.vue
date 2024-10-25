@@ -4,7 +4,7 @@
       v-model="noteTitle"
       class="note-title"
       placeholder="Enter note title"
-      @input="saveNote('title')"
+      @input="updateNoteTitle"
     />
     <div class="note-content-wrapper">
       <editor-core
@@ -12,7 +12,7 @@
         :content="noteContent"
         :noteId="currentNote.id"
         class="note-content"
-        @update:content="updateContent"
+        @update:content="updateNoteContent"
         :autofocus="determineAutofocus"
       />
     </div>
@@ -34,36 +34,42 @@ const noteStore = useNoteStore()
 const route = useRoute()
 const router = useRouter()
 
-// Compute the current note based on the store's state
+const noteTitle = ref('')
+const noteContent = ref()
+const editorCore = ref(null)
+
+// 从打开的笔记中找到当前的笔记
 const currentNote = computed(() => {
-  //console.log('Computing currentNote, openNotes:', noteStore.openNotes, 'currentNoteId:', noteStore.currentNoteId)
   if (noteStore.openNotes.length === 0) {
     return null
   }
   return noteStore.openNotes.find(note => note.id === noteStore.currentNoteId)
 })
 
-const noteTitle = ref('')
-const noteContent = ref();
-
-// Debounced function to save note changes
-const saveNote = debounce((field) => {
+// 更新笔记标题，使用防抖函数，防止频繁更新
+const updateNoteTitle = debounce(() => {
   if (currentNote.value) {
-    const updatedData = field === 'title' ? noteTitle.value : noteContent.value
-    noteStore.updateNoteInEditor(currentNote.value.id, field, updatedData)
+    noteStore.updateNoteInEditor(currentNote.value.id, 'title', noteTitle.value)
   } else {
-    console.warn('saveNote called but currentNote is null')
+    console.warn('updateNoteTitle called but currentNote is null')
   }
-}, 300)
+}, 100)
 
-// Update content and trigger save
-const updateContent = (newContent) => {
+// 更新笔记内容，不使用防抖函数，因为笔记内容更新频繁
+const updateNoteContent = (newContent) => {
   noteContent.value = newContent
   if (currentNote.value) {
     noteStore.updateNoteInEditor(currentNote.value.id, 'content', newContent)
+  } else {
+    console.warn('updateNoteContent called but currentNote is null')
   }
 }
 
+// 加载笔记的方法，从笔记内容中加载笔记标题和笔记内容
+// 逻辑是：当前笔记变量是计算属性，依赖于noteStore.openNotes和noteStore.currentNoteId
+// 所以当noteStore.currentNoteId发生变化时，当前笔记变量会自动更新
+// 通过设置watch监听currentNote变量，当其变化时，调用loadNote方法
+// 入参是当前笔记的结构信息,不包含笔记内容
 const loadNote = (note) => {
   if (note) {
     noteTitle.value = note.title
@@ -105,28 +111,14 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
   }
 }, { deep: true })
 
-const editorCore = ref(null)
 
 // Remove table-related handler functions
-
 const determineAutofocus = computed(() => {
   if (!noteContent.value || !noteContent.value.content || noteContent.value.content.length === 0) {
     return 'start'; // Focus at the start for new or empty notes
   }
   return 'end'; // Focus at the end for existing notes with content
 });
-
-// Remove the setEditorFocus function and its usage
-
-// Remove the watch for currentNote that was calling setEditorFocus
-
-// Remove the defineExpose for setEditorFocus
-
-// Modify the closeNote function
-function closeNote(noteId) {
-  noteStore.closeNote(noteId)
-  noteStore.removeCursorPosition(noteId)
-}
 </script>
 
 <style scoped>
