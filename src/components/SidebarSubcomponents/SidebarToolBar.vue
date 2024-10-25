@@ -9,7 +9,7 @@
             </el-button>
           </el-tooltip>
           <el-tooltip content="新建笔记" placement="bottom">
-            <el-button @click="createNewNote" circle>
+            <el-button @click="createRootNote" circle>
               <Newlybuild theme="outline" />
             </el-button>
           </el-tooltip>
@@ -101,15 +101,13 @@ const emit = defineEmits(['toggle-management', 'change-management-view'])
 
 const hasSelectedNotes = computed(() => noteStore.selectedNotes.length > 0)
 
-const createNewNote = () => {
+const createRootNote = async () => {
   try {
-    const newNoteId = noteStore.createNote('0') // '0' 作为根笔记的 ID
-    ElMessage.success('根笔记创建成功')
+    const newNoteId = await noteStore.createNote('0',"根笔记") 
     noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
   } catch (error) {
     console.error('Failed to create new note:', error)
-    ElMessage.error('创建根笔记失败')
   }
 }
 

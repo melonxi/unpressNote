@@ -33,7 +33,7 @@
       </el-tabs>
       <div class="tab-actions">
         <el-tooltip content="新建笔记" placement="bottom">
-          <el-button @click="createNewNote" circle>
+          <el-button @click="createRootNote" circle>
             <newlybuild theme="outline"/>
           </el-button>
         </el-tooltip>
@@ -144,14 +144,13 @@ const switchTab = async (tab) => {
   }
 }
 
-const createNewNote = async () => {
+const createRootNote = async () => {
   try {
-    const createdNoteId = await noteStore.createNote('0') 
+    const createdNoteId = await noteStore.createNote('0',"根笔记") 
     noteStore.openNoteById(createdNoteId)
     router.push(`/note/${createdNoteId}`)
   } catch (error) {
     console.error('Failed to add root note:', error)
-    ElMessage.error('创建根笔记失败')
   }
 }
 

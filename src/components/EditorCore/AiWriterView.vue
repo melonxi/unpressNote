@@ -364,7 +364,7 @@ const createSubdocumentAndInsert = async () => {
     const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
     
     const parentNoteId = noteStore.currentNoteId
-    const newNoteId = noteStore.createNote(parentNoteId)
+    const newNoteId = noteStore.createNote(parentNoteId, generatedTitle || '新子文档')
     await noteStore.updateNoteInEditor(newNoteId, 'title', generatedTitle || '新子文档')
 
     await noteStore.updateNoteInEditor(newNoteId, 'content', JSON.parse(generatedText.value))

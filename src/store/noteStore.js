@@ -297,17 +297,17 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     }
   }
 
-  function createNote(parentId = null) {
+  async function createNote(parentId = null, title = 'New Note') {
     const newNote = {
       id: uuidv4(),  // 使用 uuid 生成唯一 ID
-      title: 'New Note',
+      title: title,
       parent_id: parentId,
       children: [],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }
     console.log(newNote)
-    const addedNote = addNote(newNote)
+    const addedNote = await addNote(newNote)
     noteTreeMap.value[addedNote.id] = addedNote
     noteContents.value[addedNote.id] = createEmptyContent()
     saveNoteTreeToStorage()

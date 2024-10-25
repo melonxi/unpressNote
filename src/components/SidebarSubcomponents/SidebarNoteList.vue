@@ -167,7 +167,7 @@ const handleCurrentChange = (data) => {
 
 const handleAddChildNote = async (parentNote, event) => {
   try {
-    const createdNoteId = await noteStore.createNote(parentNote.id)
+    const createdNoteId = await noteStore.createNote(parentNote.id,"子笔记")
     ElMessage.success(`成功创子笔记`)
     noteStore.openNoteById(createdNoteId)
     router.push(`/note/${createdNoteId}`)
