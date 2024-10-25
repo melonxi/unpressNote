@@ -70,10 +70,10 @@ const updateNoteContent = (newContent) => {
 // 所以当noteStore.currentNoteId发生变化时，当前笔记变量会自动更新
 // 通过设置watch监听currentNote变量，当其变化时，调用loadNote方法
 // 入参是当前笔记的结构信息,不包含笔记内容
-const loadNote = (note) => {
+const loadNote = async (note) => {
   if (note) {
     noteTitle.value = note.title
-    noteContent.value = noteStore.noteContents[note.id]
+    noteContent.value = await noteStore.getNoteContent(note.id)
   } else {
     noteTitle.value = ''
     noteContent.value = createEmptyContent()
@@ -86,8 +86,8 @@ const createEmptyContent = () => ({
 })
 
 // Watch for changes in the current note
-watch(currentNote, (newNote) => {
-  loadNote(newNote)
+watch(currentNote, async (newNote) => {
+  await loadNote(newNote)
 }, { immediate: true })
 
 // Watch for changes in the route params

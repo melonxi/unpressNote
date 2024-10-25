@@ -234,7 +234,7 @@ const handleDragEnd = async (draggingNode, dropNode, dropType) => {
   try {
     const draggedNote = draggingNode.data
     const newParentId = dropType === 'inner' ? dropNode.data.id : dropNode.data.parent_id
-    await noteStore.updateNote({ ...draggedNote, parent_id: newParentId })
+    await noteStore.moveNote(draggedNote.id, newParentId)
     ElMessage.success('笔记已移动')
   } catch (error) {
     console.error('Failed to move note:', error)
@@ -576,4 +576,5 @@ const moveNote = (note) => {
   font-size: 16px; /* 调整大小以匹配其他图标 */
 }
 </style>
+
 
