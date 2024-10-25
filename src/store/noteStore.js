@@ -31,7 +31,7 @@ export const useNoteStore = defineStore('notes', () => {
   })
 
   const rootNotes = computed(() => {
-    return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0)
+    return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0 && !note.is_trash)
   })
 
   // Add a new computed property for trash notes
@@ -43,9 +43,6 @@ export const useNoteStore = defineStore('notes', () => {
     return Object.values(noteTreeMap.value).filter(note => note.is_favorite && !note.is_trash)
   })
 
-  const allFavoriteNotes = computed(() => {
-    return Object.values(noteTreeMap.value).filter(note => note.is_favorite)
-  })
 
   const treeData = computed(() => {
     const allNotes = Object.values(noteTreeMap.value)
@@ -177,89 +174,69 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的localStorage
-function updateNoteToLocalStorage(noteId, field, updatedData) {
-  try {
-    const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
-    const storedContents = JSON.parse(localStorage.getItem(NOTE_CONTENTS_KEY) || '{}')
+  function updateNoteToLocalStorage(noteId, field, updatedData) {
+    try {
+      const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
+      const storedContents = JSON.parse(localStorage.getItem(NOTE_CONTENTS_KEY) || '{}')
 
-    if (field === 'content') {
-      storedContents[noteId] = updatedData
-      localStorage.setItem(NOTE_CONTENTS_KEY, JSON.stringify(storedContents))
-    } else {
-      if (storedTreeMap[noteId]) {
-        storedTreeMap[noteId][field] = updatedData
-        storedTreeMap[noteId].updated_at = new Date().toISOString()
-        localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
+      if (field === 'content') {
+        storedContents[noteId] = updatedData
+        localStorage.setItem(NOTE_CONTENTS_KEY, JSON.stringify(storedContents))
+      } else {
+        if (storedTreeMap[noteId]) {
+          storedTreeMap[noteId][field] = updatedData
+          storedTreeMap[noteId].updated_at = new Date().toISOString()
+          localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
+        }
       }
+    } catch (error) {
+      console.error('Failed to update note in local storage:', error)
+      ElMessage.error('Failed to save note to local storage')
     }
-  } catch (error) {
-    console.error('Failed to update note in local storage:', error)
-    ElMessage.error('Failed to save note to local storage')
   }
-}
 
-// 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的dexie数据库
-async function updateNoteToDatabase(noteId, field, updatedData) {
-  try {
-    const note = await db.notes.get(noteId)
+  // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的dexie数据库
+  async function updateNoteToDatabase(noteId, field, updatedData) {
+    try {
+      const note = await db.notes.get(noteId)
+      if (note) {
+        if (field === 'content') {
+          note.content = JSON.stringify(updatedData)
+        } else {
+          note[field] = updatedData
+        }
+        note.updated_at = new Date().toISOString()
+        await db.notes.update(noteId, note)
+      }
+    } catch (error) {
+      console.error('Failed to update note in database:', error)
+      ElMessage.error('Failed to save note to database')
+    }
+  }
+
+  // 实时增量更新笔记系统
+  // 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
+  // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
+  async function updateNoteInEditor(noteId, field, updatedData) {
+    const note = noteTreeMap.value[noteId]
     if (note) {
       if (field === 'content') {
-        note.content = JSON.stringify(updatedData)
+        noteContents.value[noteId] = updatedData
       } else {
-        note[field] = updatedData
+        const oldValue = note[field]
+        note[field] = updatedData.trim()
+        note.updated_at = new Date().toISOString()
+        
+        if (field === 'title' && oldValue !== updatedData.trim()) {
+          noteTreeMap.value = { ...noteTreeMap.value }
+        }
       }
-      note.updated_at = new Date().toISOString()
-      await db.notes.update(noteId, note)
-    }
-  } catch (error) {
-    console.error('Failed to update note in database:', error)
-    ElMessage.error('Failed to save note to database')
-  }
-}
-
-// 实时增量更新笔记系统
-// 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
-// 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
-async function updateNoteInEditor(noteId, field, updatedData) {
-  const note = noteTreeMap.value[noteId]
-  if (note) {
-    if (field === 'content') {
-      noteContents.value[noteId] = updatedData
-    } else {
-      const oldValue = note[field]
-      note[field] = updatedData.trim()
-      note.updated_at = new Date().toISOString()
       
-      if (field === 'title' && oldValue !== updatedData.trim()) {
-        noteTreeMap.value = { ...noteTreeMap.value }
-      }
+      // 使用新的增量更新函数
+      updateNoteToLocalStorage(noteId, field, updatedData)
+      await updateNoteToDatabase(noteId, field, updatedData)
     }
-    
-    // 使用新的增量更新函数
-    updateNoteToLocalStorage(noteId, field, updatedData)
-    await updateNoteToDatabase(noteId, field, updatedData)
   }
-}
-
-  //实时更新完整笔记到内存和本地存储以及数据库
-async function updateNoteInEditorToAll(noteId, field, updatedData) {
-  const note = noteTreeMap.value[noteId]
-  if (note) {
-    if (field === 'content') {
-      noteContents.value[noteId] = updatedData
-    } else {
-      const oldValue = note[field]
-      note[field] = updatedData.trim()
-      note.updated_at = new Date().toISOString()
-      
-      // 只有在标题真正改变时才更新 noteTreeMap
-      if (field === 'title' && oldValue !== updatedData.trim()) {
-        noteTreeMap.value = { ...noteTreeMap.value }
-      }
-    }
-    saveNoteTreeToStorage()
-  }
-}
 
 
 
@@ -314,30 +291,7 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     return newNote.id
   }
 
-  async function createSubNote(parentId = '0', title = 'New Note') {
-    //console.log('创建笔记, 父ID:', parentId, '标题:', title);
-    try {
-      const newNote = {
-        id: uuidv4(),  // 使用 UUID
-        title: title,
-        content: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        parent_id: parentId,
-        children: []
-      };
-      //console.log('createNote 创建的新笔记:', newNote);
-      const createdNote = await addNote(newNote);
 
-      //openNote(createdNote);
-      //setCurrentNote(createdNote.id);
-      return createdNote;
-    } catch (error) {
-      console.error('创建新笔记失败:', error);
-      ElMessage.error('建笔记失败');
-      throw error;
-    }
-  }
 
   function openNote(note) {
     //console.log('Opening note:', note);
@@ -352,56 +306,6 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     const note = noteTreeMap.value[noteId]
     if (note) {
       openNote(note)
-    }
-  }
-
-  async function updateNote(updatedNote) {
-    try {
-      if (noteTreeMap.value[updatedNote.id]) {
-        noteTreeMap.value[updatedNote.id] = {
-          ...noteTreeMap.value[updatedNote.id],
-          ...updatedNote,
-          children: noteTreeMap.value[updatedNote.id].children,
-          is_in_knowledge_base: updatedNote.is_in_knowledge_base !== undefined 
-            ? updatedNote.is_in_knowledge_base 
-            : noteTreeMap.value[updatedNote.id].is_in_knowledge_base,
-          is_favorite: updatedNote.is_favorite !== undefined
-            ? updatedNote.is_favorite
-            : noteTreeMap.value[updatedNote.id].is_favorite
-        };
-
-        // 触发响应式更新
-        noteTreeMap.value = { ...noteTreeMap.value };
-      }
-
-      // 更新 openNotes
-      const openNoteIndex = openNotes.value.findIndex(n => n.id === updatedNote.id);
-      if (openNoteIndex !== -1) {
-        openNotes.value[openNoteIndex] = {
-          ...openNotes.value[openNoteIndex],
-          ...updatedNote
-        };
-        // 触发响应式更新
-        openNotes.value = [...openNotes.value];
-      }
-
-      if (updatedNote.parent_id !== '0') {
-        const parentNote = noteTreeMap.value[updatedNote.parent_id];
-        if (parentNote) {
-          const childIndex = parentNote.children.findIndex(child => child.id === updatedNote.id);
-          if (childIndex !== -1) {
-            parentNote.children[childIndex] = {
-              ...parentNote.children[childIndex],
-              ...updatedNote
-            };
-          }
-        }
-      }
-
-      //console.log(`笔记更新完成，ID: ${updatedNote.id}`);
-    } catch (error) {
-      console.error('更新笔记失败:', error);
-      ElMessage.error('更新笔记失败');
     }
   }
 
@@ -438,7 +342,7 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
         return;
       }
 
-      //console.log(`强制更新 noteTreeMap 以触发 UI 更新`);
+      //console.log(`强���更新 noteTreeMap 以触发 UI 更新`);
       noteTreeMap.value = { ...noteTreeMap.value };
       
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -568,9 +472,7 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     }
   }
 
-  async function createNewNote() {
-    return createNote()
-  }
+
 
   async function closeAllNotes() {
     openNotes.value = []
@@ -713,21 +615,20 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
 
   async function toggleFavorite(noteId) {
     try {
-      const note = noteTreeMap.value[noteId]
+      const note = noteTreeMap.value[noteId];
       if (note) {
         if (note.is_trash) {
-          ElMessage.warning('不能收藏垃圾箱中的笔记')
-          return
+          ElMessage.warning('不能收藏垃圾箱中的笔记');
+          return;
         }
-        note.is_favorite = !note.is_favorite
-        await updateNote(note)
-        ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除')
+        await updateNoteProperty(noteId, 'is_favorite', !note.is_favorite);
+        ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除');
       } else {
-        ElMessage.error('笔记不存在')
+        ElMessage.error('笔记不存在');
       }
     } catch (error) {
-      console.error('切换收藏状态失败:', error)
-      ElMessage.error('切换收藏状态失败')
+      console.error('切换收藏状态失败:', error);
+      ElMessage.error('切换收藏状态失败');
     }
   }
 
@@ -786,25 +687,24 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     }
   }
 
-  // 添加新方法来切换笔记的知识库状态
+  // 添加新方法来切换笔记的知识库态
   async function toggleKnowledgeBaseStatus(noteId) {
     try {
       const note = noteTreeMap.value[noteId];
       if (note) {
-        note.is_in_knowledge_base = !note.is_in_knowledge_base;
-        if (note.is_in_knowledge_base) {
+        const newStatus = !note.is_in_knowledge_base;
+        if (newStatus) {
           await ragStore.addDocumentToVectorStore(noteId);
         } else {
           await ragStore.removeDocumentFromVectorStore(noteId);
         }
-        await updateNote(note);
-        ElMessage.success(note.is_in_knowledge_base ? '已添加到知识库' : '已从知识库移除');
+        await updateNoteProperty(noteId, 'is_in_knowledge_base', newStatus);
+        ElMessage.success(newStatus ? '已添加到知识库' : '已从知识库移除');
       }
     } catch (error) {
       console.error('切换知识库状态失败:', error);
       ElMessage.error('切换知识库状态失败');
     }
-    console.log("切换知识库状态后:",noteTreeMap.value[noteId])
   }
 
   async function copyNote(noteId) {
@@ -887,13 +787,50 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     }
   }
 
+  async function updateNoteProperty(noteId, property, value) {
+    try {
+      const note = noteTreeMap.value[noteId];
+      if (!note) {
+        throw new Error('笔记不存在');
+      }
+
+      note[property] = value;
+      noteTreeMap.value = { ...noteTreeMap.value };
+
+      // 更新 openNotes
+      const openNoteIndex = openNotes.value.findIndex(n => n.id === noteId);
+      if (openNoteIndex !== -1) {
+        openNotes.value[openNoteIndex] = { ...openNotes.value[openNoteIndex], [property]: value };
+        openNotes.value = [...openNotes.value];
+      }
+
+      // 更新父笔记的 children 数组
+      if (note.parent_id !== '0') {
+        const parentNote = noteTreeMap.value[note.parent_id];
+        if (parentNote) {
+          const childIndex = parentNote.children.findIndex(child => child.id === noteId);
+          if (childIndex !== -1) {
+            parentNote.children[childIndex] = { ...parentNote.children[childIndex], [property]: value };
+          }
+        }
+      }
+
+      // 保存到本地存储和数据库
+      updateNoteToLocalStorage(noteId, property, value);
+      await updateNoteToDatabase(noteId, property, value);
+
+    } catch (error) {
+      console.error(`更新笔记属性 ${property} 失败:`, error);
+      ElMessage.error(`更新笔记属性 ${property} 失败`);
+    }
+  }
+
   return {
     noteTreeMap,
     rootNotes,
     isInitialized,
     initializeNoteTree,
     addNote,
-    updateNote,
     updateNoteInEditor,
     deleteNote,
     openNotes,
@@ -908,14 +845,12 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     isSelectionMode,
     toggleSelectionMode,
     createNote,
-    createNewNote,
     closeAllNotes,
     trashNotes,
     moveNoteToTrash,
     restoreNoteFromTrash,
     emptyTrash,
     favoriteNotes,
-    allFavoriteNotes,
     toggleFavorite,
     getAllNotes,
     currentNote,
@@ -933,7 +868,6 @@ async function updateNoteInEditorToAll(noteId, field, updatedData) {
     saveExpandedState,
     loadExpandedState,
     noteContents,  // 新增：暴露 noteContents
-    createSubNote,
     toggleKnowledgeBaseStatus,  // 添加新方法到返回对象
     copyNote,
     moveNote,
