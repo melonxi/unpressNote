@@ -166,7 +166,7 @@ const clipWebContent = async () => {
         HorizontalRule, Table, TableRow, TableCell, TableHeader,
       ])
 
-      const newNoteId = noteStore.createNote('0')
+      const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
       await noteStore.openNoteById(newNoteId)
@@ -196,7 +196,7 @@ const handleMarkdownChange = (file) => {
         HorizontalRule, Table, TableRow, TableCell, TableHeader,
       ])
 
-      const newNoteId = noteStore.createNote('0')
+      const newNoteId = await noteStore.createNote('0', file.name.replace('.md', ''))
       await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.md', ''))
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
       await noteStore.openNoteById(newNoteId)
@@ -217,7 +217,7 @@ const handleJsonChange = (file) => {
   reader.onload = async (e) => {
     try {
       const content = JSON.parse(e.target.result)
-      const newNoteId = noteStore.createNote('0')
+      const newNoteId = await noteStore.createNote('0', file.name.replace('.json', ''))
       await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.json', ''))
       await noteStore.updateNoteInEditor(newNoteId, 'content', content)
       await noteStore.openNoteById(newNoteId)
@@ -244,7 +244,7 @@ const handleHtmlChange = (file) => {
         HorizontalRule, Table, TableRow, TableCell, TableHeader,
       ])
 
-      const newNoteId = noteStore.createNote('0')
+      const newNoteId = await noteStore.createNote('0', file.name.replace(/\.(html|htm)$/, ''))
       await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace(/\.(html|htm)$/, ''))
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
       await noteStore.openNoteById(newNoteId)

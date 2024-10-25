@@ -50,7 +50,7 @@ const showClipDialog = async () => {
         HorizontalRule, Table, TableRow, TableCell, TableHeader,
       ])
 
-      const newNoteId = noteStore.createNote('0')
+      const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
       await noteStore.openNoteById(newNoteId)

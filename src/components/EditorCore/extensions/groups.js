@@ -147,7 +147,8 @@ export const GROUPS = [
           
           if (currentNoteId) {
             try {
-              const newNote = await noteStore.createSubNote(currentNoteId, '新子文档')
+              const newNoteId = await noteStore.createNote(currentNoteId, '新子文档')
+              const newNote = noteStore.noteTreeMap[newNoteId]
               const start = editor.state.selection.from
               editor
                 .chain()
@@ -157,7 +158,6 @@ export const GROUPS = [
                 .setTextSelection({ from: start-1, to: start + newNote.title.length })
                 .setNoteLink({ noteId: newNote.id, title: newNote.title })
                 .setTextSelection(start + newNote.title.length)
-                // 使用 unsetMark 命令来退出 NoteLink 标记状态
                 .unsetAllMarks()
                 .run()
             } catch (error) {

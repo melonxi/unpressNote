@@ -45,7 +45,7 @@
             <el-dropdown-menu>
               <el-dropdown-item command="title">根据标题思考</el-dropdown-item>
               <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
-              <el-dropdown-item command="subdocument">创建相关子文档</el-dropdown-item>
+              <el-dropdown-item command="subdocument">创建相关���文档</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -364,8 +364,7 @@ const createSubdocumentAndInsert = async () => {
     const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
     
     const parentNoteId = noteStore.currentNoteId
-    const newNoteId = noteStore.createNote(parentNoteId, generatedTitle || '新子文档')
-    await noteStore.updateNoteInEditor(newNoteId, 'title', generatedTitle || '新子文档')
+    const newNoteId = await noteStore.createNote(parentNoteId, generatedTitle || '新子文档')
 
     await noteStore.updateNoteInEditor(newNoteId, 'content', JSON.parse(generatedText.value))
 
@@ -376,7 +375,7 @@ const createSubdocumentAndInsert = async () => {
       .insertContent(generatedTitle)
       .setTextSelection({ from: start-1, to: start + generatedTitle.length+1 })
       .setNoteLink({ noteId: newNoteId, title: generatedTitle })
-      .setTextSelection(start + generatedTitle)
+      .setTextSelection(start + generatedTitle.length)
       .unsetAllMarks()
       .run()
 
