@@ -109,7 +109,8 @@ export const useNoteStore = defineStore('notes', () => {
       })
       noteTreeMap.value = treeMap
       buildTreeStructure()
-      saveNoteTreeToStorage()
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
     } catch (error) {
       console.error('Failed to fetch notes:', error)
       ElMessage.error('Failed to load notes')
@@ -126,21 +127,22 @@ export const useNoteStore = defineStore('notes', () => {
       }
     })
   }
-  //实时更新笔记：将内存数据noteTreeMap完整同步到本地的localStorage
-  function saveNoteTreeToStorage() {
+
+  // 重命名为 saveNoteTreeToLocalStorage
+  function saveNoteTreeToLocalStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(plainNoteTreeMap))
-      syncToDatabase(plainNoteTreeMap)
     } catch (error) {
-      console.error('Failed to save note tree:', error)
-      ElMessage.error('Failed to save notes')
+      console.error('Failed to save note tree to local storage:', error)
+      ElMessage.error('Failed to save notes to local storage')
     }
   }
-  //实时更新笔记：将内存数据noteTreeMap��整同步到本地的dexie数据库
-  async function syncToDatabase(plainNoteTreeMap) {
+
+// 重命名为 syncNotesToDatabase 并优化
+  async function syncNotesToDatabase() {
     try {
-      const notes = Object.values(plainNoteTreeMap).map(note => ({
+      const notesToSync = Object.values(noteTreeMap.value).map(note => ({
         id: note.id,
         title: note.title,
         created_at: note.created_at,
@@ -148,13 +150,15 @@ export const useNoteStore = defineStore('notes', () => {
         parent_id: note.parent_id,
         is_trash: note.is_trash || false,
         is_in_knowledge_base: note.is_in_knowledge_base || false,
-        is_favorite: note.is_favorite || false
+        is_favorite: note.is_favorite || false,
+        content: JSON.stringify(noteContents.value[note.id] || createEmptyContent())
       }))
+
       await db.transaction('rw', db.notes, async () => {
         const existingIds = await db.notes.toCollection().primaryKeys()
         const existingIdSet = new Set(existingIds)
 
-        for (const note of notes) {
+        for (const note of notesToSync) {
           if (existingIdSet.has(note.id)) {
             await db.notes.update(note.id, note)
           } else {
@@ -163,6 +167,7 @@ export const useNoteStore = defineStore('notes', () => {
           existingIdSet.delete(note.id)
         }
 
+        // 删除数据库中不存在于 noteTreeMap 中的笔记
         for (const idToDelete of existingIdSet) {
           await db.notes.delete(idToDelete)
         }
@@ -172,6 +177,7 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('Failed to sync notes to database')
     }
   }
+
 
   // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的localStorage
   function updateNoteToLocalStorage(noteId, field, updatedData) {
@@ -210,7 +216,7 @@ export const useNoteStore = defineStore('notes', () => {
   // 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
   // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
   async function updateNoteInEditor(noteId, field, updatedData) {
-    // 1. 更���内存数据
+    // 1. 更内存数据
     const note = noteTreeMap.value[noteId]
     if (note) {
       if (field === 'content') {
@@ -272,6 +278,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  // 更新 createNote 函数
   async function createNote(parentId = null, title = 'New Note') {
     const newNote = {
       id: uuidv4(),
@@ -281,11 +288,13 @@ export const useNoteStore = defineStore('notes', () => {
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     }
-    console.log(newNote)
     const addedNote = await addNote(newNote)
     noteTreeMap.value[addedNote.id] = addedNote
     noteContents.value[addedNote.id] = createEmptyContent()
-    saveNoteTreeToStorage()
+    
+    saveNoteTreeToLocalStorage()
+    await syncNotesToDatabase()
+    
     return newNote.id
   }
 
@@ -325,7 +334,7 @@ export const useNoteStore = defineStore('notes', () => {
       if (noteToDelete.is_trash) {
         // Permanently delete the note
         delete noteTreeMap.value[noteId];
-
+        noteContents.value[noteId] = null
         // Delete associated noteOverview
         await noteOverviewStore.deleteNoteOverview(noteId)
 
@@ -348,8 +357,8 @@ export const useNoteStore = defineStore('notes', () => {
       
       await new Promise(resolve => setTimeout(resolve, 0));
       
-      //console.log(`调用 saveNoteTreeToStorage 以确保与本地存储同步`);
-      saveNoteTreeToStorage();
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
 
       //console.log(`闭已删除的笔记标签，ID: ${noteId}`);
       closeNote(noteId);
@@ -449,7 +458,8 @@ export const useNoteStore = defineStore('notes', () => {
       // noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
       noteTreeMap.value = { ...noteTreeMap.value };
-      saveNoteTreeToStorage();
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
       closeNote(noteId);
 
       ElMessage.success('笔记已移动到垃圾箱');
@@ -506,7 +516,8 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = { ...noteTreeMap.value };
 
       // 保存更改到存储
-      saveNoteTreeToStorage();
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
 
       ElMessage.success('笔记及其子笔记已移动到垃圾箱');
     } catch (error) {
@@ -528,7 +539,8 @@ export const useNoteStore = defineStore('notes', () => {
       noteToRestore.parent_id = '0';  // Restore as a root note
 
       noteTreeMap.value = { ...noteTreeMap.value };
-      saveNoteTreeToStorage();
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
 
       ElMessage.success('笔记已从垃圾箱恢复');
     } catch (error) {
@@ -652,48 +664,47 @@ export const useNoteStore = defineStore('notes', () => {
         throw new Error('原始笔记不存在')
       }
 
-      // 确保原始笔记内容已加载
-      if (!noteContents.value[noteId]) {
-        await getNoteContent(noteId)
+      // 确保原始笔记内容已加载，并等待加载完成
+      const originalContent = await getNoteContent(noteId)
+      if (!originalContent) {
+        throw new Error('无法加载原始笔记内容')
       }
 
       const newNote = {
-        ...originalNote,
+        is_trash: originalNote.is_trash,
+        is_favorite: originalNote.is_favorite,
+        is_in_knowledge_base: originalNote.is_in_knowledge_base,
         id: uuidv4(),
         title: `${originalNote.title} (复制)`,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         children: [],
-        parent_id: originalNote.parent_id // 保持原始的父子关系
+        parent_id: originalNote.parent_id
       }
 
-      // 添加新笔记到 noteTreeMap
-      const addedNote = await addNote(newNote)
+      // 添加newNote笔记结构到内存noteTreeMap，并处理父子结构
+      noteTreeMap.value[newNote.id] = newNote
       
-      // 复制笔记内容
-      noteContents.value[addedNote.id] = JSON.parse(JSON.stringify(noteContents.value[noteId]))
+      // 复制笔记内容到内存
+      noteContents.value[newNote.id] = JSON.parse(JSON.stringify(originalContent))
       
-      // 更新父笔记的 children 数组
-      if (newNote.parent_id !== '0') {
-        const parentNote = noteTreeMap.value[newNote.parent_id]
-        if (parentNote) {
-          parentNote.children.push(addedNote)
-        }
-      }
-
       // 保存到本地存储
-      saveNoteTreeToStorage()
+      saveNoteTreeToLocalStorage()
 
-      // 保存到数据库
-      await db.notes.add({
-        ...addedNote,
-        content: JSON.stringify(noteContents.value[addedNote.id])
-      })
+      // 保存到数据库，确保包含内容
+      await syncNotesToDatabase()
 
-      return addedNote
+      // 验证复制是否成功
+      const copiedContent = await getNoteContent(newNote.id)
+      console.log('复制的笔记内容:', copiedContent)
+      if (!copiedContent || Object.keys(copiedContent).length === 0) {
+        throw new Error('复制的笔记内容为空')
+      }
+
+      ElMessage.success('笔记复制成功') 
     } catch (error) {
       console.error('复制笔记失败:', error)
-      ElMessage.error('复制笔记失败')
+      ElMessage.error(`复制笔记失败: ${error.message}`)
       throw error
     }
   }
@@ -743,7 +754,8 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = { ...noteTreeMap.value }
 
       // 保存更改到存储
-      saveNoteTreeToStorage()
+      saveNoteTreeToLocalStorage()
+      syncNotesToDatabase()
 
     } catch (error) {
       console.error('移动笔记失败:', error)
@@ -858,4 +870,5 @@ export const useNoteStore = defineStore('notes', () => {
     getNoteContent,
   }
 })
+
 

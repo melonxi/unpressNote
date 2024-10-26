@@ -333,8 +333,7 @@ const copyNoteId = async (noteId) => {
 
 const copyNote = async (note) => {
   try {
-    const copiedNote = await noteStore.copyNote(note.id)
-    ElMessage.success(`笔记已复制: ${copiedNote.title}`)
+    await noteStore.copyNote(note.id)
   } catch (error) {
     console.error('Failed to copy note:', error)
     ElMessage.error('复制笔记失败')
