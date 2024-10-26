@@ -101,7 +101,12 @@ const ragStore = useRagStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
+const currentNoteContent = computed(() => {
+  if (currentNoteId.value) {
+    return noteStore.getNoteContent(currentNoteId.value)
+  }
+  return null
+})
 
 const editableSummary = ref('')
 const isGenerating = ref(false)

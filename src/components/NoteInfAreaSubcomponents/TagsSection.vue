@@ -102,7 +102,12 @@ const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
+const currentNoteContent = computed(() => {
+  if (currentNoteId.value) {
+    return noteStore.getNoteContent(currentNoteId.value)
+  }
+  return null
+})
 
 const inputValue = ref('')
 const suggestedTags = ref([])

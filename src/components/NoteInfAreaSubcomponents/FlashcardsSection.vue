@@ -151,7 +151,12 @@ const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
 // 计算属性：获取当前笔记对象
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = computed(() => noteStore.noteContents[currentNoteId.value])
+const currentNoteContent = computed(() => {
+  if (currentNoteId.value) {
+    return noteStore.getNoteContent(currentNoteId.value)
+  }
+  return null
+})
 
 // 使用 ref 存储闪卡数据
 const flashcardsData = ref([])
