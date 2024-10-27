@@ -6,16 +6,16 @@
       placeholder="Enter note title"
       @input="updateNoteTitle"
     />
-    <div class="note-content-wrapper">
+    <div class="note-content-wrapper" v-if="!isLoading">
       <editor-core
         ref="editorCore"
         :content="noteContent"
         :noteId="currentNote.id"
         class="note-content"
         @update:content="updateNoteContent"
-        :autofocus="determineAutofocus"
       />
     </div>
+    <div v-else class="loading">Loading...</div>
   </div>
   <div v-else class="welcome-page">
     <h1>Welcome to Your Note App</h1>
@@ -37,6 +37,8 @@ const router = useRouter()
 const noteTitle = ref('')
 const noteContent = ref()
 const editorCore = ref(null)
+
+const isLoading = ref(true)
 
 // 从打开的笔记中找到当前的笔记
 const currentNote = computed(() => {
@@ -71,6 +73,7 @@ const updateNoteContent = (newContent) => {
 // 通过设置watch监听currentNote变量，当其变化时，调用loadNote方法
 // 入参是当前笔记的结构信息,不包含笔记内容
 const loadNote = async (note) => {
+  isLoading.value = true
   if (note) {
     noteTitle.value = note.title
     noteContent.value = await noteStore.getNoteContent(note.id)
@@ -78,6 +81,7 @@ const loadNote = async (note) => {
     noteTitle.value = ''
     noteContent.value = createEmptyContent()
   }
+  isLoading.value = false
 }
 
 const createEmptyContent = () => ({
@@ -110,15 +114,6 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
     router.push(`/note/${newOpenNotes[0].id}`)
   }
 }, { deep: true })
-
-
-// Remove table-related handler functions
-const determineAutofocus = computed(() => {
-  if (!noteContent.value || !noteContent.value.content || noteContent.value.content.length === 0) {
-    return 'start'; // Focus at the start for new or empty notes
-  }
-  return 'end'; // Focus at the end for existing notes with content
-});
 </script>
 
 <style scoped>

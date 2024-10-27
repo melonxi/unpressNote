@@ -1,5 +1,5 @@
 <template>
-  <div class="editor-core" ref="editorRef" @contextmenu="onContextMenu" @click="handleEditorClick">
+  <div class="editor-core" ref="editorRef">
     <editor-toolbar 
       :editor="editor" 
       v-if="editor" 
@@ -44,7 +44,7 @@
 </template>
 
 <script setup>
-import { ref, watch, nextTick, computed, onMounted, onUnmounted } from 'vue';
+import { ref, watch, nextTick, onMounted, onUnmounted, computed } from 'vue';
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
@@ -74,10 +74,7 @@ import Underline from '@tiptap/extension-underline'
 import FontFamily from '@tiptap/extension-font-family'
 import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
-import { useNoteStore } from '@/store';
 import { NoteLink } from './extensions/NoteLink';
-import { useRouter } from 'vue-router';
-import { useNoteOverviewStore } from '@/store/noteOverviewStore';
 import html2pdf from 'html2pdf.js';
 import TurndownService from 'turndown';
 import JSZip from 'jszip';
@@ -93,7 +90,6 @@ if (typeof window !== 'undefined') {
 // Import languages you want to support
 import javascript from 'highlight.js/lib/languages/javascript'
 import python from 'highlight.js/lib/languages/python'
-// Add more languages as needed
 
 // Create a lowlight instance
 const lowlight = createLowlight()
@@ -101,7 +97,6 @@ const lowlight = createLowlight()
 // Register the languages
 lowlight.register('javascript', javascript)
 lowlight.register('python', python)
-// Register more languages as needed
 
 const props = defineProps({
   content: {
@@ -111,10 +106,6 @@ const props = defineProps({
   editable: {
     type: Boolean,
     default: true,
-  },
-  autofocus: {
-    type: [Boolean, String],
-    default: false,
   },
   noteId: {
     type: String,
@@ -147,15 +138,10 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
-const noteStore = useNoteStore();
-const noteOverviewStore = useNoteOverviewStore();
-
-const router = useRouter();
-
 const editor = useEditor({
   content: props.content,
   editable: props.editable,
-  autofocus: 'end',
+  autofocus: 'end', // 将 autofocus 改为 'end'
   extensions: [
     StarterKit.configure({
       codeBlock: false,
@@ -226,16 +212,15 @@ const editor = useEditor({
     Subscript,
     NoteLink.configure({
       openNote: (noteId) => {
-        noteStore.openNoteById(noteId);
-        router.push({ name: 'note', params: { id: noteId } });
+        // 实现打开笔记的逻辑
       },
       getSummary: async (noteId) => {
-        const overview = await noteOverviewStore.getNoteOverview(noteId);
-        return overview?.summary || '';
+        // 实现获取笔记摘要的逻辑
+        return '';
       },
       getTitle: (noteId) => {
-        const note = noteStore.noteTreeMap[noteId];
-        return note?.title || '';
+        // 实现获取笔记标题的逻辑
+        return '';
       },
     }),
   ],
@@ -243,54 +228,19 @@ const editor = useEditor({
     attributes: {
       spellcheck: 'false',
     },
-    handlePaste: (view, event, slice) => {
-      return false;
-    },
-    handleDOMEvents: {
-      focus: (view, event) => {
-      },
-    },
-    handleKeyDown: (view, event) => {
-      if (event.key === 'Enter') {
-        const { selection } = view.state;
-        const { $from, empty } = selection;
-        
-        if (empty) {
-          const marks = $from.marks();
-          if (marks.length > 0) {
-            view.dispatch(view.state.tr
-              .removeStoredMark(marks[marks.length - 1].type));
-            return true; // 阻止默认行为
-          }
-        }
-      }
-      return false; // 允许其键的默认行为
-    },
   },
   onUpdate: ({ editor }) => {
     emit('update:content', editor.getJSON());
   },
-  onCreate: ({ editor }) => {
-    const savedPosition = noteStore.getCursorPosition(props.noteId);
-    if (savedPosition) {
-      //console.log('onCreate->恢复光标位置:', savedPosition);
-      editor.commands.focus(savedPosition.to);
-    } else {
-      //console.log('onCreate->没有保存的光标位置，将光标移动到末尾');
-      editor.commands.focus('end');
-    }
-  },
-  onBlur: ({ event }) => {
-    // 在这里处理 blur 事件，而是通过 handleEditorClick 和 handleOutsideClick 来处理
-  },
 });
 
 
-watch(() => props.content, (newContent) => {
-  if (editor.value && JSON.stringify(newContent) !== JSON.stringify(editor.value.getJSON())) {
-    editor.value.commands.setContent(newContent);
+
+watch(() => props.content, (newContent, oldContent) => {
+  if (editor.value) {
+    editor.value.commands.updateContent(newContent)
   }
-});
+}, { deep: true })
 
 watch(() => props.editable, (newEditable) => {
   if (editor.value) {
@@ -298,26 +248,10 @@ watch(() => props.editable, (newEditable) => {
   }
 });
 
-watch(() => props.noteId, (newNoteId, oldNoteId) => {
-  if (editor.value) {
-    const { from, to } = editor.value.state.selection;
-    //console.log('Id变化，保存光标位置:', oldNoteId, { from, to });
-    noteStore.saveCursorPosition(oldNoteId, { from, to });
-    
-    nextTick(() => {
-      const savedPosition = noteStore.getCursorPosition(newNoteId);
-      if (savedPosition) {
-        //console.log('恢复光标位置:', savedPosition);
-        editor.value.commands.focus(savedPosition.to);
-        //editor.value.commands.setTextSelection(savedPosition);
-      } else {
-        //console.log('没有保存的光标位置，将光标移动到末尾');
-
-        editor.value.commands.focus('end');
-      }
-    });
-  }
+watch(() => props.content, () => {
+  updateNoteLinkTooltips();
 });
+
 const getJSON = () => editor.value?.getJSON();
 const getHTML = () => editor.value?.getHTML();
 const getText = () => editor.value?.getText();
@@ -352,25 +286,21 @@ const addImageFromFile = (file) => {
 const editorRef = ref(null);
 const bubbleMenuRef = ref(null);
 
-// Add this new function
 const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
-  // Check if the selection is empty (cursor only)
   if (from === to) {
     return false;
   }
 
-  // Check if the selection contains an AiWriter node or an image
   const { doc, selection } = state;
   let hasAiWriterOrImage = false;
 
   doc.nodesBetween(selection.from, selection.to, (node) => {
     if (node.type.name === 'aiWriter' || node.type.name === 'image') {
       hasAiWriterOrImage = true;
-      return false; // Stop iteration
+      return false;
     }
   });
 
-  // Don't show bubble menu if there's an AiWriter node or an image in the selection
   return !hasAiWriterOrImage;
 };
 
@@ -397,55 +327,25 @@ const handleClickOutside = (event) => {
   }
 };
 
-const handleEditorClick = (event) => {
-  if (!editor.value) return;
-
-  // 如果已经有选择，不要干扰它
-  if (!editor.value.state.selection.empty) return;
-
-  try {
-    const pos = editor.value.view.posAtCoords({ left: event.clientX, top: event.clientY });
-    if (pos) {
-      // 只在点击位置在当前选择范围内时设置新的光标位置
-      if (pos.pos !== editor.value.state.selection.from) {
-        editor.value.commands.setTextSelection(pos.pos);
-      }
-    } else {
-      // 如果无法确定位置，尝试创建一个新段落
-      editor.value.commands.createParagraphNear();
-    }
-  } catch (error) {
-    console.error('Error handling editor click:', error);
-    // 如果出错，尝试创建一个新段落
-    editor.value.commands.createParagraphNear();
-  }
-};
-
-const handleOutsideClick = (event) => {
-  if (editor.value && !editorRef.value.contains(event.target)) {
-    // 点击编辑器外部
-    const { from, to } = editor.value.state.selection;
-    noteStore.saveCursorPosition(props.noteId, { from, to });
-  }
-};
-
 onMounted(() => {
-  
+  console.log('onMounted->挂载编辑器');
   editorRef.value = document.querySelector('.editor-core');
-  // 确保编辑器已经初始化
-  if (editor.value) {
-    editor.value.commands.focus('end');
-  }
-  document.addEventListener('click', handleOutsideClick);
   document.addEventListener('click', handleClickOutside);
+  if (editor.value) {
+    updateNoteLinkTooltips();
+  }
+  if (editorRef.value) {
+    editorRef.value.addEventListener('click', selectImage);
+  }
 });
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleOutsideClick);
   document.removeEventListener('click', handleClickOutside);
+  if (editorRef.value) {
+    editorRef.value.removeEventListener('click', selectImage);
+  }
 });
 
-// 添加一个新方法设置 NoteLink
 const setNoteLink = (noteId) => {
   if (editor.value) {
     editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
@@ -466,10 +366,9 @@ const updateNoteLinkTooltips = async () => {
 
   for (const { node, pos, mark } of noteLinkNodes) {
     const noteId = mark.attrs.noteId;
-    let summary = await noteOverviewStore.getSummary(noteId);
-    const title = noteStore.noteTreeMap[noteId]?.title || '';
+    let summary = await editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getSummary(noteId);
+    const title = editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getTitle(noteId);
     
-    // 格式化 tooltip 内容，保留换行符
     const tooltipContent = `${title}\n\n${summary}`.trim();
 
     editor.value.view.dispatch(
@@ -484,18 +383,6 @@ const updateNoteLinkTooltips = async () => {
     );
   }
 };
-
-// 在编辑器创建后调用此函数
-onMounted(() => {
-  if (editor.value) {
-    updateNoteLinkTooltips();
-  }
-});
-
-// 当笔记内容更新时，也更新 tooltips
-watch(() => props.content, () => {
-  updateNoteLinkTooltips();
-});
 
 const handleExport = async (format) => {
   if (!editor.value) return;
@@ -575,25 +462,17 @@ const exportToImage = async () => {
     jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
   };
 
-  // 首先生成 PDF
   const pdf = await html2pdf().from(element).set(opt).outputPdf();
-
-  // 将 PDF 转换为图片
   const images = await convertPdfToImages(pdf);
-
-  // 创建一个 ZIP 文件
   const zip = new JSZip();
 
-  // 添加单独的图片到 ZIP
   images.forEach((image, index) => {
     zip.file(`page_${index + 1}.png`, image.split('base64,')[1], {base64: true});
   });
 
-  // 创建长图
   const longImage = await createLongImage(images);
   zip.file('full_content.png', longImage.split('base64,')[1], {base64: true});
 
-  // 生成并下载 ZIP 文件
   zip.generateAsync({type:"blob"}).then(function(content) {
     const link = document.createElement('a');
     link.href = URL.createObjectURL(content);
@@ -610,7 +489,6 @@ const createLongImage = async (images) => {
   let totalHeight = 0;
   let maxWidth = 0;
 
-  // 计算总高度和最大宽度
   for (const image of images) {
     const img = await loadImage(image);
     totalHeight += img.height;
@@ -649,7 +527,7 @@ const loadImage = (src) => {
 const convertPdfToImages = async (pdfData) => {
   const loadingTask = getDocument({ data: pdfData });
   const pdf = await loadingTask.promise;
-  const scale = 2; // 加分辨率
+  const scale = 2;
   const images = [];
 
   for (let i = 1; i <= pdf.numPages; i++) {
@@ -682,18 +560,6 @@ const selectImage = (event) => {
   }
 };
 
-onMounted(() => {
-  if (editorRef.value) {
-    editorRef.value.addEventListener('click', selectImage);
-  }
-});
-
-onUnmounted(() => {
-  if (editorRef.value) {
-    editorRef.value.removeEventListener('click', selectImage);
-  }
-});
-
 defineExpose({
   getHTML,
   getText,
@@ -707,6 +573,7 @@ defineExpose({
 </script>
 
 <style lang="scss">
+// 样式保持不变
 .editor-core {
   display: flex;
   flex-direction: column;
@@ -1086,11 +953,11 @@ ul[data-type="taskList"] {
   }
 
   .ProseMirror-gapcursor {
-    display: inline-block; /* 改为 inline-block */
+    display: inline-block;
     pointer-events: none;
-    position: relative; /* 改为 relative */
+    position: relative;
     width: 0;
-    height: 1em; /* 设置一个高度 */
+    height: 1em;
   }
 
   .ProseMirror-gapcursor:after {
@@ -1098,10 +965,10 @@ ul[data-type="taskList"] {
     display: block;
     position: absolute;
     top: -2px;
-    left: -2px; /* 添加 left 属性 */
-    width: 4px; /* 减小宽度 */
-    height: 1em; /* 设置高度 */
-    border-left: 4px solid #ff9500; /* 改为左边框 */
+    left: -2px;
+    width: 4px;
+    height: 1em;
+    border-left: 4px solid #ff9500;
     border-radius: 2px;
     animation: ProseMirror-cursor-blink 0.8s steps(2, start) infinite;
   }
@@ -1124,8 +991,8 @@ ul[data-type="taskList"] {
     &:hover::after {
       content: attr(data-tooltip);
       position: absolute;
-      left: 50%; // 将左边为父元素的中心
-      transform: translateX(-50%); // 向移动自身宽度的一半
+      left: 50%;
+      transform: translateX(-50%);
       bottom: 100%;
       background-color: var(--gray-5);
       color: #fff;
@@ -1136,9 +1003,9 @@ ul[data-type="taskList"] {
       
       white-space: pre-wrap;
       word-wrap: break-word;
-      min-width: 200px; // 设置最小宽度
-      max-width: 300px; // 设置最大宽度
-      width: max-content; // 根据内容自动调整宽度
+      min-width: 200px;
+      max-width: 300px;
+      width: max-content;
       max-height: 150px;
       overflow-y: auto;
       
@@ -1175,43 +1042,5 @@ ul[data-type="taskList"] {
   }
 }
 </style>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 

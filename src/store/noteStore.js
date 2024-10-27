@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import { useNoteOverviewStore } from './noteOverviewStore'
 import { useDocChatStore } from './docChatStore'
 import { useRagStore } from './ragStore'
+import { useGlobalStore } from './globalStore'
 import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
 
 const db = new Dexie('NotesDB')
@@ -18,6 +19,7 @@ export const useNoteStore = defineStore('notes', () => {
   const ragStore = useRagStore()
   const noteOverviewStore = useNoteOverviewStore()
   const docChatStore = useDocChatStore()
+  const globalStore = useGlobalStore()
 
   const noteTreeMap = ref({})
   const noteContents = ref({})  // 保留这个，但初始化时不会填充所有内容
@@ -27,7 +29,6 @@ export const useNoteStore = defineStore('notes', () => {
   const currentNoteId = ref(null)
   const isInitialized = ref(false)
   const isSelectionMode = ref(false)
-  const cursorPositions = ref({})
   const currentNote = computed(() => {
     if (!currentNoteId.value) return null
     return noteTreeMap.value[currentNoteId.value] || null
@@ -128,7 +129,11 @@ export const useNoteStore = defineStore('notes', () => {
     })
   }
 
-  // 重命名为 saveNoteTreeToLocalStorage
+  // 功能：将内存中的noteTreeMap保存到localStorage
+  // 步骤：
+  // 1. 将noteTreeMap深拷贝到plainNoteTreeMap
+  // 2. 将plainNoteTreeMap转换为JSON字符串
+  // 3. 将JSON字符串保存到localStorage中
   function saveNoteTreeToLocalStorage() {
     try {
       const plainNoteTreeMap = JSON.parse(JSON.stringify(noteTreeMap.value))
@@ -138,8 +143,13 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.error('Failed to save notes to local storage')
     }
   }
+  
 
-// 重命名为 syncNotesToDatabase 并优化
+  // 功能：将内存中的noteTreeMap同步到本地的dexie数据库
+  // 步骤：
+  // 1. 将noteTreeMap转换为数组notesToSync
+  // 2. 遍历notesToSync，根据id判断是否存在，如果存在则更新，不存在则添加
+  // 3. 删除数据库中不存在于noteTreeMap中的笔记
   async function syncNotesToDatabase() {
     try {
       const notesToSync = Object.values(noteTreeMap.value).map(note => ({
@@ -178,33 +188,60 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-
-  // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的localStorage
+  // 功能：将内存中的单个笔记noteTreeMap的指定字段或完整笔记结构同步到本地的localStorage
+  // 步骤：
+  // 1. 从localStorage中获取noteTreeMap
+  // 2. 更新noteTreeMap中指定笔记的指定字段或完整笔记结构
+  // 3. 将更新后的noteTreeMap保存到localStorage中
+  // 注意：由于保存笔记树的localStorage的结构只有一个键值对，所以更新时需要遍历整个noteTreeMap
   function updateNoteToLocalStorage(noteId, field, updatedData) {
     const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
     if (storedTreeMap[noteId]) {
-      if (field === 'content') {
+      if (field === 'All') {
+        // 更新整个笔记对象，但不包括内容
+        const { content, ...updatedDataWithoutContent } = updatedData
+        storedTreeMap[noteId] = {
+          ...storedTreeMap[noteId],
+          ...updatedDataWithoutContent,
+          updated_at: new Date().toISOString()
+        }
+      } else if (field === 'content') {
         // 不在 localStorage 中存储内容
         return
+      } else {
+        storedTreeMap[noteId][field] = updatedData
+        storedTreeMap[noteId].updated_at = new Date().toISOString()
       }
-      storedTreeMap[noteId][field] = updatedData
-      storedTreeMap[noteId].updated_at = new Date().toISOString()
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
     }
   }
+  
 
-  // 实时更新笔记：将内存数据noteTreeMap中某一个笔记的局部更新同步到本地的dexie数据库
+  // 功能：将内存中的单个笔记noteTreeMap的指定字段或完整笔记同步到本地的dexie数据库
+  // 步骤：
+  // 1. 从数据库中获取指定笔记
+  // 2. 更新指定字段或完整笔记
+  // 3. 更新updated_at
+  // 4. 更新数据库
   async function updateNoteToDatabase(noteId, field, updatedData) {
     try {
       const note = await db.notes.get(noteId)
       if (note) {
-        if (field === 'content') {
+        if (field === 'All') {
+          // 更新整个笔记对象
+          await db.notes.update(noteId, {
+            ...updatedData,
+            updated_at: new Date().toISOString()
+          })
+        } else if (field === 'content') {
           note.content = JSON.stringify(updatedData)
+          note.updated_at = new Date().toISOString()
+          await db.notes.update(noteId, note)
         } else {
           note[field] = updatedData
+          note.updated_at = new Date().toISOString()
+          await db.notes.update(noteId, note)
         }
-        note.updated_at = new Date().toISOString()
-        await db.notes.update(noteId, note)
       }
     } catch (error) {
       console.error('Failed to update note in database:', error)
@@ -241,8 +278,6 @@ export const useNoteStore = defineStore('notes', () => {
       await updateNoteToDatabase(noteId, field, updatedData)
     }
   }
-
-
 
   async function addNote(note) {
     try {
@@ -371,19 +406,15 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   function closeNote(noteId) {
-    //console.log("关闭笔记:",noteId)
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
-    //console.log("关闭笔记后:",openNotes.value)
     if (currentNoteId.value === noteId) {
-      
       const nextNote = openNotes.value[0]
-      removeCursorPosition(noteId)
+      globalStore.removeCursorPosition(noteId)
       setCurrentNote(nextNote ? nextNote.id : null)
     }
   }
 
   function setCurrentNote(id) {
-    //console.log('Setting current note:', id);
     currentNoteId.value = id
   }
 
@@ -454,7 +485,7 @@ export const useNoteStore = defineStore('notes', () => {
       noteToTrash.is_trash = true;
       noteToTrash.parent_id = '0';
       noteToTrash.children = [];
-      // 可以考虑给用户一个选择，或者保持收藏状态
+      // 可以考虑给用���一个选择，或者保持收藏状态
       // noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
       noteTreeMap.value = { ...noteTreeMap.value };
@@ -591,21 +622,6 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function saveCursorPosition(noteId, position) {
-    //console.log('保存光标位置:', noteId, position);
-    cursorPositions.value[noteId] = position
-  }
-
-  function getCursorPosition(noteId) {
-    //console.log('获光标位置:', noteId, cursorPositions.value[noteId]);
-    return cursorPositions.value[noteId] || null
-  }
-
-  function removeCursorPosition(noteId) {
-    //console.log('删除光标位置:', noteId, cursorPositions.value[noteId]);
-    delete cursorPositions.value[noteId]
-  }
-
   function selectAllNotes() {
     const allNoteIds = Object.keys(noteTreeMap.value).filter(id => !noteTreeMap.value[id].is_trash);
     selectedNotes.value = allNoteIds;
@@ -614,26 +630,21 @@ export const useNoteStore = defineStore('notes', () => {
   const expandedNodes = ref({})
 
   function setExpandedNode(nodeId, isExpanded) {
-    //console.log('Setting expanded node:', nodeId, isExpanded)
     expandedNodes.value[nodeId] = isExpanded
   }
 
   function getExpandedNode(nodeId) {
-    //console.log('获取节点",nodeId,"的展开状态:', expandedNodes.value[nodeId])
     return expandedNodes.value[nodeId] || false
   }
 
   function saveExpandedState() {
-    //console.log('Saving expanded state:', expandedNodes.value)
     localStorage.setItem('expanded-nodes', JSON.stringify(expandedNodes.value))
   }
 
   function loadExpandedState() {
-    //console.log('获取展开状态')
     const savedState = localStorage.getItem('expanded-nodes')
     if (savedState) {
       expandedNodes.value = JSON.parse(savedState)
-      //console.log('获取到的展开状态:',expandedNodes.value)
     }
   }
 
@@ -822,17 +833,22 @@ export const useNoteStore = defineStore('notes', () => {
 
 
   return {
+    treeData,
     noteTreeMap,
+    noteContents,  // 新增：暴露 noteContents
+    currentNoteId,
     rootNotes,
     isInitialized,
     initializeNoteTree,
+    createNote,
     addNote,
     updateNoteInEditor,
     deleteNote,
     openNotes,
-    currentNoteId,
     openNote,
+    openNoteById,
     closeNote,
+    closeAllNotes,
     setCurrentNote,
     clearAllNotes,
     selectedNotes,
@@ -840,8 +856,6 @@ export const useNoteStore = defineStore('notes', () => {
     batchDeleteNotes,
     isSelectionMode,
     toggleSelectionMode,
-    createNote,
-    closeAllNotes,
     trashNotes,
     moveNoteToTrash,
     restoreNoteFromTrash,
@@ -850,25 +864,20 @@ export const useNoteStore = defineStore('notes', () => {
     toggleFavorite,
     getAllNotes,
     currentNote,
-    cursorPositions,
-    saveCursorPosition,
-    getCursorPosition,
-    removeCursorPosition,
-    moveNoteToTrashAndChildren,
     selectAllNotes,
-    treeData,
-    openNoteById,
     expandedNodes,
     setExpandedNode,
     getExpandedNode,
     saveExpandedState,
     loadExpandedState,
-    noteContents,  // 新增：暴露 noteContents
     toggleKnowledgeBaseStatus,  // 添加新方法到返回对象
     copyNote,
     moveNote,
     getNoteContent,
   }
 })
+
+
+
 
 

@@ -132,7 +132,7 @@ watch(currentNoteId, async (newNoteId, oldNoteId) => {
 onMounted(async () => {
   if (currentNoteId.value) {
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value);
-    console.log("onMounted: noteTags.value", noteTags.value);
+    //console.log("onMounted: noteTags.value", noteTags.value);
   }
 })
 

@@ -5,6 +5,7 @@ import { useSettingsStore } from './settingsStore'
 export const useGlobalStore = defineStore('global', () => {
   const settingsStore = useSettingsStore()
   const isVectorStoreInitialized = ref(false)
+  const cursorPositions = ref({})
 
   const currentEmbeddingProfile = computed(() => settingsStore.currentEmbeddingProfile)
 
@@ -41,9 +42,24 @@ export const useGlobalStore = defineStore('global', () => {
     }
   }
 
+  function saveCursorPosition(noteId, position) {
+    cursorPositions.value[noteId] = position
+  }
+
+  function getCursorPosition(noteId) {
+    return cursorPositions.value[noteId] || null
+  }
+
+  function removeCursorPosition(noteId) {
+    delete cursorPositions.value[noteId]
+  }
+
   return {
     isVectorStoreInitialized,
-    initializeVectorStores
+    initializeVectorStores,
+    cursorPositions,
+    saveCursorPosition,
+    getCursorPosition,
+    removeCursorPosition
   }
 })
-
