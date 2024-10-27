@@ -8,11 +8,9 @@
     />
     <div class="note-content-wrapper" v-if="!isLoading">
       <editor-core
-        ref="editorCore"
-        :content="noteContent"
+        v-model="noteContent"
         :noteId="currentNote.id"
         class="note-content"
-        @update:content="updateNoteContent"
       />
     </div>
     <div v-else class="loading">Loading...</div>
@@ -35,7 +33,7 @@ const route = useRoute()
 const router = useRouter()
 
 const noteTitle = ref('')
-const noteContent = ref()
+const noteContent = ref({ type: 'doc', content: [] })
 const editorCore = ref(null)
 
 const isLoading = ref(true)
@@ -57,15 +55,14 @@ const updateNoteTitle = debounce(() => {
   }
 }, 100)
 
-// 更新笔记内容，不使用防抖函数，因为笔记内容更新频繁
-const updateNoteContent = (newContent) => {
-  noteContent.value = newContent
+// 更新笔记内容
+watch(noteContent, (newContent) => {
   if (currentNote.value) {
     noteStore.updateNoteInEditor(currentNote.value.id, 'content', newContent)
   } else {
-    console.warn('updateNoteContent called but currentNote is null')
+    console.warn('noteContent changed but currentNote is null')
   }
-}
+}, { deep: true })
 
 // 加载笔记的方法，从笔记内容中加载笔记标题和笔记内容
 // 逻辑是：当前笔记变量是计算属性，依赖于noteStore.openNotes和noteStore.currentNoteId
@@ -79,15 +76,10 @@ const loadNote = async (note) => {
     noteContent.value = await noteStore.getNoteContent(note.id)
   } else {
     noteTitle.value = ''
-    noteContent.value = createEmptyContent()
+    noteContent.value = { type: 'doc', content: [] }
   }
   isLoading.value = false
 }
-
-const createEmptyContent = () => ({
-  type: 'doc',
-  content: []
-})
 
 // Watch for changes in the current note
 watch(currentNote, async (newNote) => {

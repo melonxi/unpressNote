@@ -99,7 +99,7 @@ lowlight.register('javascript', javascript)
 lowlight.register('python', python)
 
 const props = defineProps({
-  content: {
+  modelValue: {
     type: Object,
     default: () => ({ type: 'doc', content: [] }),
   },
@@ -113,7 +113,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['update:content']);
+const emit = defineEmits(['update:modelValue']);
 
 const showImagePrompt = ref(false);
 const imageUrl = ref('');
@@ -139,7 +139,7 @@ const cancelImageInput = () => {
 };
 
 const editor = useEditor({
-  content: props.content,
+  content: props.modelValue,
   editable: props.editable,
   autofocus: 'end', // 将 autofocus 改为 'end'
   extensions: [
@@ -230,13 +230,13 @@ const editor = useEditor({
     },
   },
   onUpdate: ({ editor }) => {
-    emit('update:content', editor.getJSON());
+    emit('update:modelValue', editor.getJSON());
   },
 });
 
 
 
-watch(() => props.content, (newContent, oldContent) => {
+watch(() => props.modelValue, (newContent, oldContent) => {
   if (editor.value) {
     editor.value.commands.updateContent(newContent)
   }
@@ -248,7 +248,7 @@ watch(() => props.editable, (newEditable) => {
   }
 });
 
-watch(() => props.content, () => {
+watch(() => props.modelValue, () => {
   updateNoteLinkTooltips();
 });
 
@@ -571,7 +571,6 @@ defineExpose({
   handleExport,
 });
 </script>
-
 <style lang="scss">
 // 样式保持不变
 .editor-core {
@@ -1042,5 +1041,7 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
 
 

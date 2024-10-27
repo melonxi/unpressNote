@@ -238,7 +238,6 @@ const handleDragEnd = async (draggingNode, dropNode, dropType) => {
     ElMessage.success('笔记已移动')
   } catch (error) {
     console.error('Failed to move note:', error)
-    ElMessage.error('移动笔记失败')
   }
 }
 

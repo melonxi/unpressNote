@@ -26,9 +26,14 @@
         <el-tab-pane
           v-for="note in openNotes" 
           :key="note.id"  
-          :label="getTabLabel(note)"  
+          :label="note.title"  
           :name="note.id ? note.id.toString() : ''" 
         >
+          <template #label>
+            <el-tooltip :content="getFullPath(note)" placement="bottom" :show-after="500">
+              <span>{{ note.title }}</span>
+            </el-tooltip>
+          </template>
         </el-tab-pane>
       </el-tabs>
       <div class="tab-actions">
@@ -98,13 +103,6 @@ const globalStore = useGlobalStore()
 const docChatStore = useDocChatStore()
 
 const openNotes = computed(() => noteStore.openNotes || [])
-
-const getTabLabel = (note) => {
-  if (!note) return 'Untitled'
-  const currentNote = noteStore.noteTreeMap[note.id]
-  const parentNote = noteStore.noteTreeMap[currentNote.parent_id]
-  return parentNote ? `${parentNote.title} > ${currentNote.title}` : currentNote.title
-}
 
 const activeTab = computed({
   get: () => noteStore.currentNoteId,
@@ -310,6 +308,20 @@ const summarizeAndVectorizeChat = async () => {
 // switchToNoteInfo
 // switchToAIChat
 // switchToDocChat
+
+// Add this new function
+const getFullPath = (note) => {
+  if (!note) return 'Untitled'
+  const path = []
+  let currentNote = noteStore.noteTreeMap[note.id]
+  
+  while (currentNote) {
+    path.unshift(currentNote.title)
+    currentNote = noteStore.noteTreeMap[currentNote.parent_id]
+  }
+  
+  return path.join(' > ')
+}
 </script>
 
 <style scoped>
