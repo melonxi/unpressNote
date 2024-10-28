@@ -225,20 +225,30 @@ const bubbleMenuRef = ref(null)
 
 const toggleLink = () => {
   if (props.editor.isActive('link')) {
-    props.editor.chain().focus().unsetLink().run()
+    props.editor.chain().focus().unsetLink().run();
   } else {
-    showLinkInput.value = true
-    // Get the bubble menu position
-    const bubbleMenu = bubbleMenuRef.value.$el
-    if (bubbleMenu) {
-      const rect = bubbleMenu.getBoundingClientRect()
-      linkInputPosition.value = {
-        top: rect.bottom + window.scrollY,
-        left: rect.left + window.scrollX
-      }
-    }
+    showLinkInput.value = true;
+    // 获取选中文本的位置
+    const { from, to } = props.editor.state.selection;
+    const start = props.editor.view.coordsAtPos(from);
+    const end = props.editor.view.coordsAtPos(to);
+    
+    // 计算选中文本的中心位置
+    const centerX = (start.left + end.left) / 2;
+    const bottomY = Math.max(start.bottom, end.bottom);
+
+    // 考虑编辑器的滚动位置
+    const editorElement = props.editor.view.dom.closest('.editor-content-wrapper');
+    const editorRect = editorElement.getBoundingClientRect();
+    const scrollTop = editorElement.scrollTop;
+    
+    // 设置链接框位置
+    linkInputPosition.value = {
+      top: bottomY - editorRect.top + scrollTop + 5, // 添加小偏移
+      left: Math.max(10, Math.min(centerX - editorRect.left, editorRect.width - 320)) // 确保不超出编辑器边界
+    };
   }
-}
+};
 
 const setLink = (url) => {
   props.editor.chain().focus().setLink({ href: url }).run()
@@ -710,6 +720,7 @@ const aiDropdownVisible = ref(false)
   }
 }
 </style>
+
 
 
 

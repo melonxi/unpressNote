@@ -1,10 +1,15 @@
 <template>
-  <div class="link-input-overlay" :style="overlayStyle">
+  <div 
+    class="link-input-overlay" 
+    :style="overlayStyle"
+    @mousedown.stop
+  >
     <input
       ref="inputRef"
       v-model="url"
       placeholder="输入链接，回车确认"
       @keyup.enter="setLink"
+      @keyup.esc="cancel"
     />
     <button @click="cancel" class="cancel-button">取消</button>
   </div>
@@ -16,6 +21,7 @@ import { ref, computed, onMounted } from 'vue';
 const props = defineProps({
   position: {
     type: Object,
+    required: true,
     default: () => ({ top: 0, left: 0 })
   }
 });
@@ -26,10 +32,8 @@ const url = ref('');
 const inputRef = ref(null);
 
 const overlayStyle = computed(() => ({
-  position: 'fixed',
   top: `${props.position.top}px`,
-  left: `${props.position.left}px`,
-  zIndex: 1000
+  left: `${props.position.left}px`
 }));
 
 const setLink = () => {
@@ -41,19 +45,22 @@ const setLink = () => {
 
 const cancel = () => {
   emit('cancel');
+  url.value = '';
 };
 
 onMounted(() => {
-  inputRef.value.focus();
+  inputRef.value?.focus();
 });
 </script>
 
 <style scoped>
 .link-input-overlay {
-  background-color: #f5f7fa; /* 匹配气泡菜单背景色 */
-  border-radius: 8px; /* 匹配气泡菜单圆角 */
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3); /* 匹配气泡菜单阴影 */
-  padding: 4px; /* 减小内边距 */
+  position: absolute; /* 改为 absolute */
+  background-color: #f5f7fa;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  padding: 4px;
+  z-index: 1000;
   display: flex;
   align-items: center;
 }
