@@ -150,9 +150,23 @@ const cancelImageInput = () => {
 // Add these watchers after other watch statements
 watch(() => props.noteId, (newNoteId, oldNoteId) => {
   if (oldNoteId && editor.value) {
-    // Save cursor position before switching notes
+    // 保存旧笔记的光标位置
     const { from } = editor.value.state.selection;
     globalStore.saveCursorPosition(oldNoteId, from);
+  }
+  
+  // 当笔记 ID 变化时更新内容
+  if (editor.value && props.modelValue) {
+    editor.value.commands.setContent(props.modelValue);
+    
+    // 在内容设置后，恢复新笔记的光标位置
+    nextTick(() => {
+      const savedPosition = globalStore.getCursorPosition(newNoteId);
+      if (savedPosition !== null) {
+        editor.value.commands.setTextSelection(savedPosition);
+        globalStore.removeCursorPosition(newNoteId);
+      }
+    });
   }
 }, { flush: 'sync' });
 
@@ -273,12 +287,6 @@ const editor = useEditor({
 });
 
 
-
-watch(() => props.modelValue, (newContent, oldContent) => {
-  if (editor.value) {
-    editor.value.commands.setContent(newContent)
-  }
-}, { deep: true })
 
 watch(() => props.editable, (newEditable) => {
   if (editor.value) {
@@ -1095,6 +1103,7 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
 
 
 
