@@ -30,7 +30,7 @@
           :name="note.id ? note.id.toString() : ''" 
         >
           <template #label>
-            <el-tooltip :content="getFullPath(note)" placement="bottom">
+            <el-tooltip :content="notePathMap[note.id]" placement="bottom">
               <span>{{ note.title }}</span>
             </el-tooltip>
           </template>
@@ -309,20 +309,23 @@ const summarizeAndVectorizeChat = async () => {
 // switchToAIChat
 // switchToDocChat
 
-// Add this new function
-const getFullPath = (note) => {
-  console.log('getFullPath', note)
-  if (!note) return 'Untitled'
-  const path = []
-  let currentNote = note
-  
-  while (currentNote) {
-    path.unshift(currentNote.title)
-    currentNote = noteStore.noteTreeMap[currentNote.parent_id]
-  }
-  
-  return path.join(' > ')
-}
+// Add this new computed property
+const notePathMap = computed(() => {
+  const pathMap = {}
+  openNotes.value.forEach(note => {
+    const path = []
+    let currentNote = note
+    
+    while (currentNote) {
+      path.unshift(currentNote.title)
+      currentNote = noteStore.noteTreeMap[currentNote.parent_id]
+    }
+    
+    pathMap[note.id] = path.join(' > ')
+  })
+  console.log('notePathMap', pathMap)
+  return pathMap
+})
 </script>
 
 <style scoped>

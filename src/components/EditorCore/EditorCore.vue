@@ -246,7 +246,7 @@ const editor = useEditor({
     emit('update:modelValue', editor.getJSON());
   },
   onCreate: ({ editor }) => {
-    // Restore cursor position when editor is created
+    console.log('onCreate->创建编辑器');
     nextTick(() => {
       const savedPosition = globalStore.getCursorPosition(props.noteId);
       if (savedPosition !== null) {
@@ -256,7 +256,7 @@ const editor = useEditor({
     });
   },
   onDestroy: () => {
-    // Save position when editor is destroyed
+    console.log('onDestroy->销毁编辑器');
     if (editor.value) {
       const { from } = editor.value.state.selection;
       globalStore.saveCursorPosition(props.noteId, from);
