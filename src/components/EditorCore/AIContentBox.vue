@@ -1,9 +1,9 @@
 <template>
   <teleport to="body">
-    <transition name="fade">
+    <Transition name="fade">
       <div v-if="show" class="ai-content-box">
-        <transition name="slide-fade">
-          <div v-if="show" class="ai-content-box__inner">
+        <Transition name="slide-fade">
+          <div class="ai-content-box__inner">
             <div class="ai-content-box__header">
               <h3>{{ title }}</h3>
               <el-button class="close-button" circle @click="closeAIContentBox" :disabled="isGenerating">
@@ -45,9 +45,9 @@
               <Text :text="content" />
             </div>
           </div>
-        </transition>
+        </Transition>
       </div>
-    </transition>
+    </Transition>
   </teleport>
 </template>
 

@@ -3,7 +3,7 @@
     <transition name="fade">
       <div v-if="show" class="custom-prompt-overlay">
         <transition name="slide-fade">
-          <div v-if="show" class="custom-prompt-modal">
+          <div class="custom-prompt-modal">
             <div class="custom-prompt-modal__header">
               <h3>{{ isNewCommand ? '添加新AI指令' : '编辑AI指令' }}</h3>
               <el-button class="close-button" text @click="handleClose">
@@ -12,7 +12,11 @@
             </div>
             <el-form :model="form" label-position="top" class="notion-form">
               <el-form-item label="标签">
-                <el-input v-model="form.label" placeholder="输入标签名称"></el-input>
+                <el-input 
+                  v-model="form.label" 
+                  placeholder="输入标签名称"
+                  @keydown.enter.prevent
+                ></el-input>
               </el-form-item>
               <el-form-item label="提示词">
                 <el-input 
@@ -21,6 +25,11 @@
                   :rows="3"
                   placeholder="输入提示词内容"
                   resize="none"
+                  @keydown.enter="(e) => {
+                    if (!e.shiftKey) {
+                      e.preventDefault()
+                    }
+                  }"
                 ></el-input>
               </el-form-item>
             </el-form>

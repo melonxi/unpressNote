@@ -172,7 +172,7 @@
       @reset="resetAIContentBox"
     />
 
-    <!-- Add this new component -->
+    <!-- URL 链接输入框 -->
     <LinkInputBox
       v-if="showLinkInput"
       :position="linkInputPosition"
@@ -180,6 +180,7 @@
       @cancel="cancelLink"
     />
 
+    <!-- 笔记链接输入框 -->
     <note-link-modal
       v-if="isNoteLinkModalOpen"
       :position="noteLinkPosition"
@@ -187,6 +188,7 @@
       @confirm="addNoteLink"
     />
 
+    <!-- 自定义指令输入框 -->
     <CustomPromptModal
       v-if="showCustomPromptModal"
       :show="showCustomPromptModal"
