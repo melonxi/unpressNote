@@ -10,6 +10,7 @@
       placeholder="输入链接，回车确认"
       @keyup.enter="setLink"
       @keyup.esc="cancel"
+      @blur="handleBlur"
     />
     <button @click="cancel" class="cancel-button">取消</button>
   </div>
@@ -46,6 +47,16 @@ const setLink = () => {
 const cancel = () => {
   emit('cancel');
   url.value = '';
+};
+
+// 添加处理失焦的方法
+const handleBlur = () => {
+  // 如果有URL，则设置链接；如果没有，则取消
+  if (url.value.trim()) {
+    setLink();
+  } else {
+    cancel();
+  }
 };
 
 onMounted(() => {

@@ -1,10 +1,16 @@
 <template>
-  <div v-if="isOpen" class="link-input-overlay" :style="overlayStyle">
+  <div 
+    class="link-input-overlay" 
+    :style="overlayStyle"
+    @mousedown.stop
+  >
     <input
       ref="inputRef"
       v-model="noteId"
       placeholder="输入笔记ID，回车确认"
       @keyup.enter="confirm"
+      @keyup.esc="cancel"
+      @blur="handleBlur"
     />
     <button @click="cancel" class="cancel-button">取消</button>
   </div>
@@ -14,7 +20,6 @@
 import { ref, computed, onMounted } from 'vue';
 
 const props = defineProps({
-  isOpen: Boolean,
   position: {
     type: Object,
     default: () => ({ top: 0, left: 0 })
@@ -27,10 +32,8 @@ const noteId = ref('');
 const inputRef = ref(null);
 
 const overlayStyle = computed(() => ({
-  position: 'fixed',
   top: `${props.position.top}px`,
-  left: `${props.position.left}px`,
-  zIndex: 1000
+  left: `${props.position.left}px`
 }));
 
 const confirm = () => {
@@ -45,6 +48,15 @@ const cancel = () => {
   noteId.value = '';
 };
 
+const handleBlur = () => {
+  // 如果有笔记ID，则确认；如果没有，则取消
+  if (noteId.value.trim()) {
+    confirm();
+  } else {
+    cancel();
+  }
+};
+
 onMounted(() => {
   if (inputRef.value) {
     inputRef.value.focus();
@@ -54,10 +66,12 @@ onMounted(() => {
 
 <style scoped>
 .link-input-overlay {
+  position: absolute;
   background-color: #f5f7fa;
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   padding: 4px;
+  z-index: 1000;
   display: flex;
   align-items: center;
 }

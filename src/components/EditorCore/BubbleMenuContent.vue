@@ -181,7 +181,7 @@
     />
 
     <note-link-modal
-      :is-open="isNoteLinkModalOpen"
+      v-if="isNoteLinkModalOpen"
       :position="noteLinkPosition"
       @close="closeNoteLinkModal"
       @confirm="addNoteLink"
@@ -438,16 +438,27 @@ const isNoteLinkModalOpen = ref(false);
 const noteLinkPosition = ref({ top: 0, left: 0 })
 
 const openNoteLinkModal = () => {
+  // 获取选中文本的位置，与 toggleLink 方法类似
+  const { from, to } = props.editor.state.selection;
+  const start = props.editor.view.coordsAtPos(from);
+  const end = props.editor.view.coordsAtPos(to);
+  
+  // 计算选中文本的中心位置
+  const centerX = (start.left + end.left) / 2;
+  const bottomY = Math.max(start.bottom, end.bottom);
+
+  // 考虑编辑器的滚动位置
+  const editorElement = props.editor.view.dom.closest('.editor-content-wrapper');
+  const editorRect = editorElement.getBoundingClientRect();
+  const scrollTop = editorElement.scrollTop;
+  
+  // 设置笔记链接框位置
+  noteLinkPosition.value = {
+    top: bottomY - editorRect.top + scrollTop + 5,
+    left: Math.max(10, Math.min(centerX - editorRect.left, editorRect.width - 320))
+  };
+  
   isNoteLinkModalOpen.value = true;
-  // 获取气泡菜单位置
-  const bubbleMenu = bubbleMenuRef.value.$el
-  if (bubbleMenu) {
-    const rect = bubbleMenu.getBoundingClientRect()
-    noteLinkPosition.value = {
-      top: rect.bottom + window.scrollY,
-      left: rect.left + window.scrollX
-    }
-  }
 };
 
 const closeNoteLinkModal = () => {
@@ -720,6 +731,8 @@ const aiDropdownVisible = ref(false)
   }
 }
 </style>
+
+
 
 
 
