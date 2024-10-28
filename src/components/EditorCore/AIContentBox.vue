@@ -21,7 +21,6 @@
             />
             <div class="button-group">
               <el-button 
-                type="primary" 
                 @click="generateText" 
                 :loading="isGenerating"
                 :disabled="!prompt.trim() || isGenerating"
@@ -30,14 +29,12 @@
               </el-button>
               <el-button 
                 v-if="isGenerating || isInterrupted"
-                type="warning" 
                 @click="handleStopGeneration"
                 :disabled="!isGenerating"
               >
                 {{ isGenerating ? '停止' : '已停止' }}
               </el-button>
               <el-button 
-                type="success" 
                 @click="$emit('insert')" 
                 :disabled="isGenerating || !content"
               >
@@ -192,76 +189,100 @@ watch(() => props.initialPrompt, (newPrompt) => {
 }
 
 .ai-content-box__inner {
-  background-color: white;
-  padding: 20px;
-  border-radius: 8px;
-  width: 80%;
-  max-width: 600px;
-  max-height: 80vh;
-  overflow-y: auto;
+  background-color: #ffffff;
+  padding: 24px;
+  border-radius: 12px;
+  width: 680px;  /* 调整宽度 */
+  max-width: 90vw;
+  max-height: 85vh;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   display: flex;
   flex-direction: column;
+  gap: 16px;  /* 统一间距 */
 }
 
 .ai-content-box__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #f0f0f0;
 }
 
 .ai-content-box__header h3 {
   margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #1a1a1a;
 }
 
 .close-button {
-  padding: 6px;
+  height: 28px;
+  width: 28px;
+  padding: 0;
+  border: none;
 }
 
-.ai-content-box__loading {
+/* 输入框样式优化 */
+:deep(.el-textarea__wrapper) {
+  box-shadow: none !important;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+  padding: 8px 12px;
+  
+  &:hover, &:focus {
+    border-color: #b3b3b3;
+  }
+}
+
+:deep(.el-textarea__inner) {
+  font-size: 14px;
+  
+  &::placeholder {
+    color: #999;
+  }
+}
+
+.button-group {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  font-size: 16px;
-  color: #409EFF;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
 }
 
-.robot-icon {
-  font-size: 24px;
-  margin-right: 10px;
-}
-
-.robot-icon.bounce {
-  animation: bounce 0.5s infinite alternate;
-}
-
-@keyframes bounce {
-  from { transform: translateY(0); }
-  to { transform: translateY(-5px); }
+/* 按钮样式统一 */
+:deep(.el-button) {
+  font-size: 14px;
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 4px;
 }
 
 .ai-content-box__content {
   flex-grow: 1;
+  min-height: 200px;
+  max-height: calc(85vh - 200px);
   overflow-y: auto;
   border: 1px solid #e0e0e0;
   border-radius: 4px;
-  padding: 12px;
-  background-color: #f5f7fa;
+  padding: 16px;
+  background-color: #fafafa;
   font-size: 14px;
-  margin-bottom: 12px;
-}
-
-.ai-content-box__actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-@media (max-width: 768px) {
-  .ai-content-box__inner {
-    width: 95%;
-    padding: 15px;
+  line-height: 1.6;
+  color: #333;
+  
+  /* 添加滚动条样式 */
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  
+  &::-webkit-scrollbar-thumb {
+    background-color: #d9d9d9;
+    border-radius: 3px;
+  }
+  
+  &::-webkit-scrollbar-track {
+    background-color: transparent;
   }
 }
 

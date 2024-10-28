@@ -156,6 +156,7 @@ const showSidebar = inject('showSidebar')
 const showPluginBar = inject('showPluginBar')
 const toggleSidebar = inject('toggleSidebar')
 const togglePluginBar = inject('togglePluginBar')
+const switchPlugin = inject('switchPlugin') // Add this line to inject switchPlugin
 
 // New function to toggle doc chat
 const toggleDocChat = () => {
@@ -505,4 +506,5 @@ const notePathMap = computed(() => {
   margin-left: 8px;
 }
 </style>
+
 

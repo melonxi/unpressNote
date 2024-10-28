@@ -50,40 +50,41 @@ onMounted(() => {
 
 <style scoped>
 .link-input-overlay {
-  background-color: #ffffff;
-  border-radius: 4px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
-  padding: 8px;
+  background-color: #f5f7fa; /* 匹配气泡菜单背景色 */
+  border-radius: 8px; /* 匹配气泡菜单圆角 */
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3); /* 匹配气泡菜单阴影 */
+  padding: 4px; /* 减小内边距 */
   display: flex;
   align-items: center;
 }
 
 input {
   width: 250px;
-  padding: 8px 12px;
-  border: 1px solid #e0e0e0;
+  padding: 6px 12px;
+  border: 1px solid #dcdfe6;
   border-radius: 4px;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s;
-  margin-right: 8px;
+  transition: all 0.3s;
+  margin-right: 4px;
 }
 
 input:focus {
-  border-color: #0066ff;
+  border-color: #409EFF;
 }
 
 .cancel-button {
-  padding: 8px 12px;
-  background-color: #f5f5f5;
+  padding: 6px 12px;
+  background-color: transparent;
   border: none;
   border-radius: 4px;
   cursor: pointer;
   font-size: 14px;
-  transition: background-color 0.2s;
+  color: #606266;
+  transition: all 0.3s;
 }
 
 .cancel-button:hover {
-  background-color: #e0e0e0;
+  background-color: #e6e8eb;
 }
 </style>

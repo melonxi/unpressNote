@@ -107,16 +107,22 @@
 
       <!-- AI operation button -->
       <el-tooltip content="AI 操作" effect="dark" placement="top">
-        <el-dropdown @command="handleAICommand" trigger="click">
+        <el-dropdown @command="handleAICommand" trigger="click" @visible-change="handleDropdownVisibleChange" v-model="aiDropdownVisible">
           <el-button class="bubble-menu__button">
             <Robot theme="outline" />
           </el-button>
           <template #dropdown>
-            <el-dropdown-menu class="ai-dropdown-menu">
-              <el-dropdown-item v-for="(item, index) in aiCommands" :key="promptStore.getCommandIdentifier(item.label)" :command="promptStore.getCommandIdentifier(item.label)">
+            <el-dropdown-menu class="ai-dropdown-menu" :class="{ 'edit-mode': isEditMode }">
+              <!-- AI commands list -->
+              <el-dropdown-item 
+                v-for="(item, index) in aiCommands" 
+                :key="promptStore.getCommandIdentifier(item.label)" 
+                :command="promptStore.getCommandIdentifier(item.label)"
+                class="command-item"
+              >
                 <div class="ai-command-item">
-                  <span>{{ item.label }}</span>
-                  <div class="ai-command-actions">
+                  <span class="command-label">{{ item.label }}</span>
+                  <div v-if="isEditMode" class="ai-command-actions">
                     <el-button class="action-button" @click.stop="openCustomPromptModal(index)">
                       <Edit theme="outline" size="12" />
                     </el-button>
@@ -132,10 +138,20 @@
                   </div>
                 </div>
               </el-dropdown-item>
-              <el-dropdown-item>
-                <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
-                  <Plus theme="outline" size="12" /> 添加新指令
-                </el-button>
+
+              <!-- Footer -->
+              <el-dropdown-item class="menu-footer">
+                <template v-if="isEditMode">
+                  <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
+                    <Plus theme="outline" size="12" /> 添加新指令
+                  </el-button>
+                </template>
+                <el-switch
+                  v-model="isEditMode"
+                  size="small"
+                  class="edit-mode-switch"
+                  @click.stop
+                />
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
@@ -166,6 +182,7 @@
 
     <note-link-modal
       :is-open="isNoteLinkModalOpen"
+      :position="noteLinkPosition"
       @close="closeNoteLinkModal"
       @confirm="addNoteLink"
     />
@@ -264,6 +281,7 @@ const editingCommandIndex = ref(-1)
 const openCustomPromptModal = (index) => {
   editingCommandIndex.value = index
   showCustomPromptModal.value = true
+  aiDropdownVisible.value = false  // 关闭 AI 下拉菜单
 }
 
 const closeCustomPromptModal = () => {
@@ -407,8 +425,19 @@ const unsetColor = () => {
 
 const isNoteLinkModalOpen = ref(false);
 
+const noteLinkPosition = ref({ top: 0, left: 0 })
+
 const openNoteLinkModal = () => {
   isNoteLinkModalOpen.value = true;
+  // 获取气泡菜单位置
+  const bubbleMenu = bubbleMenuRef.value.$el
+  if (bubbleMenu) {
+    const rect = bubbleMenu.getBoundingClientRect()
+    noteLinkPosition.value = {
+      top: rect.bottom + window.scrollY,
+      left: rect.left + window.scrollX
+    }
+  }
 };
 
 const closeNoteLinkModal = () => {
@@ -463,6 +492,19 @@ const copyUnformattedText = () => {
     })
   }
 }
+
+// Add this with other refs
+const isEditMode = ref(false)
+
+const handleDropdownVisibleChange = (visible) => {
+  // 当下拉菜单关闭时，重置编辑模式
+  if (!visible) {
+    isEditMode.value = false;
+  }
+};
+
+// 添加新的 ref
+const aiDropdownVisible = ref(false)
 </script>
 
 <style lang="scss" scoped>
@@ -520,19 +562,11 @@ const copyUnformattedText = () => {
   border: none;
   border-radius: 8px;
   padding: 4px;
-
-  .el-dropdown-menu__item {
-    padding: 8px 12px;
-    margin: 2px 4px;
-    color: #606266;
-    transition: all 0.3s;
-    border-radius: 6px;
-    box-shadow: none; 
-    border: none;
-
-    &:hover {
-      background-color: #e6e8eb;
-    }
+  min-width: 60px; // 默认宽度
+  transition: min-width 0.3s ease;
+  
+  &.edit-mode {
+    min-width: 200px; // 编辑模式下的宽度
   }
 }
 
@@ -578,11 +612,20 @@ const copyUnformattedText = () => {
   justify-content: space-between;
   align-items: center;
   width: 100%;
+  
+  .command-label {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .ai-command-actions {
   display: flex;
+  align-items: center;
   gap: 4px;
+  margin-left: 8px;
 }
 
 .action-button {
@@ -590,6 +633,26 @@ const copyUnformattedText = () => {
   background: transparent;
   border: none;
   cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+
+  &:hover {
+    opacity: 1;
+    background-color: rgba(0, 0, 0, 0.05);
+    border-radius: 4px;
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+// Optional: Add transition for smooth show/hide of action buttons
+.ai-command-actions {
+  .action-button {
+    transition: all 0.3s ease;
+  }
 }
 
 .add-command-button {
@@ -606,7 +669,53 @@ const copyUnformattedText = () => {
   background-color: #dcdfe6;
   margin: 0 4px;
 }
+
+.menu-footer {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  padding: 8px 12px !important;
+  border-top: 1px solid #ebeef5;
+  margin-top: 4px;
+  
+  .add-command-button {
+    flex: 1;
+    margin-right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    background: transparent;
+    border: none;
+    color: #409EFF;
+    padding: 4px 8px;
+    border-radius: 4px;
+    
+    &:hover {
+      background-color: #ecf5ff;
+    }
+  }
+  
+  .edit-mode-switch {
+    flex-shrink: 0;
+  }
+}
+
+// 添加过渡动画
+.el-dropdown-menu__item {
+  transition: all 0.3s ease;
+  
+  &:hover {
+    background-color: #f0f2f5;
+  }
+}
 </style>
+
+
+
+
+
+
 
 
 

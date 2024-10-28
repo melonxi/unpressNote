@@ -1,26 +1,44 @@
 <template>
-  <div class="custom-prompt-overlay" v-if="show">
-    <div class="custom-prompt-modal">
-      <h3>{{ isNewCommand ? '添加新AI指令' : '编辑AI指令' }}</h3>
-      <el-form :model="form" label-width="80px">
-        <el-form-item label="标签">
-          <el-input v-model="form.label"></el-input>
-        </el-form-item>
-        <el-form-item label="提示词">
-          <el-input type="textarea" v-model="form.prompt" :rows="3"></el-input>
-        </el-form-item>
-      </el-form>
-      <div class="button-group">
-        <el-button @click="handleClose">取消</el-button>
-        <el-button type="primary" @click="handleConfirm">确认</el-button>
+  <teleport to="body">
+    <transition name="fade">
+      <div v-if="show" class="custom-prompt-overlay">
+        <transition name="slide-fade">
+          <div v-if="show" class="custom-prompt-modal">
+            <div class="custom-prompt-modal__header">
+              <h3>{{ isNewCommand ? '添加新AI指令' : '编辑AI指令' }}</h3>
+              <el-button class="close-button" text @click="handleClose">
+                <close theme="outline" size="18" />
+              </el-button>
+            </div>
+            <el-form :model="form" label-position="top" class="notion-form">
+              <el-form-item label="标签">
+                <el-input v-model="form.label" placeholder="输入标签名称"></el-input>
+              </el-form-item>
+              <el-form-item label="提示词">
+                <el-input 
+                  type="textarea" 
+                  v-model="form.prompt" 
+                  :rows="3"
+                  placeholder="输入提示词内容"
+                  resize="none"
+                ></el-input>
+              </el-form-item>
+            </el-form>
+            <div class="button-group">
+              <el-button @click="handleClose">取消</el-button>
+              <el-button @click="handleConfirm">确认</el-button>
+            </div>
+          </div>
+        </transition>
       </div>
-    </div>
-  </div>
+    </transition>
+  </teleport>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElForm, ElFormItem, ElInput, ElButton } from 'element-plus'
+import { Close } from '@icon-park/vue-next'
 
 const props = defineProps({
   command: {
@@ -67,29 +85,108 @@ const handleConfirm = () => {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: 3000;
 }
 
 .custom-prompt-modal {
   background-color: #ffffff;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
   padding: 20px;
-  width: 400px;
+  width: 460px;
+  max-width: 90vw;
 }
 
-h3 {
-  margin-top: 0;
-  margin-bottom: 20px;
+.custom-prompt-modal__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.custom-prompt-modal__header h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #1a1a1a;
+}
+
+.close-button {
+  height: 28px;
+  width: 28px;
+  padding: 0;
+  border: none;
+}
+
+:deep(.notion-form) {
+  .el-form-item {
+    margin-bottom: 16px;
+  }
+  
+  .el-form-item__label {
+    padding: 0;
+    line-height: 1.5;
+    font-size: 14px;
+    color: #666;
+    margin-bottom: 4px;
+  }
+
+  .el-input__wrapper,
+  .el-textarea__wrapper {
+    box-shadow: none !important;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    
+    &:hover, &:focus {
+      border-color: #b3b3b3;
+    }
+  }
+
+  .el-input__inner,
+  .el-textarea__inner {
+    font-size: 14px;
+    
+    &::placeholder {
+      color: #999;
+    }
+  }
 }
 
 .button-group {
   display: flex;
   justify-content: flex-end;
-  margin-top: 20px;
+  margin-top: 24px;
+  gap: 8px;
 }
 
-.button-group .el-button + .el-button {
-  margin-left: 10px;
+/* 优化按钮样式 */
+:deep(.el-button) {
+  font-size: 14px;
+  height: 32px;
+  padding: 0 16px;
+}
+
+/* 添加与 AIContentBox 相同的过渡效果 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.slide-fade-enter-active,
+.slide-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  transform: translateY(-20px);
+  opacity: 0;
 }
 </style>
