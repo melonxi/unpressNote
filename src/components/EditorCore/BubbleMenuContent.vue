@@ -70,16 +70,16 @@
         >
           <LinkOne theme="outline" />
         </el-button>
-      </el-tooltip>
+      </el-tooltip>  
 
       <el-tooltip content="添加笔记链接" effect="dark" placement="top">
-        <button
+        <el-button
           class="bubble-menu__button"
-          @click="openNoteLinkModal"
+          @click="toggleNoteLink"
           :class="{ 'is-active': editor.isActive('noteLink') }"
         >
-          <link-four theme="outline" size="18" fill="#333" :strokeWidth="3" />
-        </button>
+          <link-four theme="outline"/>
+        </el-button>
       </el-tooltip>
 
       <div class="separator"></div>
@@ -467,8 +467,23 @@ const closeNoteLinkModal = () => {
   isNoteLinkModalOpen.value = false;
 };
 
+const toggleNoteLink = () => {
+  if (props.editor.isActive('noteLink')) {
+    // 如果已经有笔记链接，则移除它
+    props.editor.chain().focus().unsetMark('noteLink').run();
+  } else {
+    // 否则打开笔记链接模态框
+    openNoteLinkModal();
+  }
+};
+
 const addNoteLink = (noteId) => {
   if (noteId) {
+    // 如果已经有笔记链接，先移除它
+    if (props.editor.isActive('noteLink')) {
+      props.editor.chain().focus().unsetMark('noteLink').run();
+    }
+    
     props.editor
       .chain()
       .focus()
@@ -733,6 +748,8 @@ const aiDropdownVisible = ref(false)
   }
 }
 </style>
+
+
 
 
 
