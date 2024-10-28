@@ -1,6 +1,7 @@
 import { useNoteStore } from '@/store'
+import { pinyin } from 'pinyin-pro'
 
-export const GROUPS = [
+const rawGroups = [
   {
     name: 'format',
     title: '格式',
@@ -170,3 +171,38 @@ export const GROUPS = [
   },
   // 可以添加更多组...
 ]
+
+// 命令别名映射
+const COMMAND_ALIASES = {
+  'heading1': ['h1', '一级标题', '大标题'],
+  'heading2': ['h2', '二级标题'],
+  'heading3': ['h3', '三级标题'],
+  'bulletList': ['ul', '无序列表', '项目符号'],
+  'orderedList': ['ol', '有序列表', '数字列表'],
+  'taskList': ['todo', '待办', '任务'],
+  'codeBlock': ['code', '代码'],
+  'blockquote': ['quote', '引用块'],
+  'horizontalRule': ['hr', '分割线'],
+  'createSubdocument': ['sub', '子文档', '新建文档'],
+  'aiWriter': ['ai', '智能助手', '写作助手'],
+  'insertTable': ['table', '插入表格', '表格'],
+}
+
+// 处理命令，添加拼音和别名
+const processedGroups = rawGroups.map(group => ({
+  ...group,
+  commands: group.commands.map(command => ({
+    ...command,
+    aliases: COMMAND_ALIASES[command.name] || [],
+    pinyinStr: pinyin(command.title, { toneType: 'none', type: 'string' }).toLowerCase(),
+    pinyinFirstLetters: pinyin(command.title, { pattern: 'first', toneType: 'none', type: 'string' }).toLowerCase(),
+    // 为别名也生成拼音
+    aliasesPinyin: (COMMAND_ALIASES[command.name] || []).map(alias => ({
+      text: alias,
+      pinyin: pinyin(alias, { toneType: 'none', type: 'string' }).toLowerCase(),
+      firstLetters: pinyin(alias, { pattern: 'first', toneType: 'none', type: 'string' }).toLowerCase(),
+    }))
+  }))
+}))
+
+export const GROUPS = processedGroups

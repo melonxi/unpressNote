@@ -81,6 +81,7 @@ import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
 import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
+import { useGlobalStore } from '@/store/globalStore';
 
 // 设置 worker
 if (typeof window !== 'undefined') {
@@ -137,6 +138,18 @@ const cancelImageInput = () => {
   showImagePrompt.value = false;
   imageUrl.value = '';
 };
+
+// Add after props definition
+const globalStore = useGlobalStore();
+
+// Add these watchers after other watch statements
+watch(() => props.noteId, (newNoteId, oldNoteId) => {
+  if (oldNoteId && editor.value) {
+    // Save cursor position before switching notes
+    const { from } = editor.value.state.selection;
+    globalStore.saveCursorPosition(oldNoteId, from);
+  }
+}, { flush: 'sync' });
 
 const editor = useEditor({
   content: props.modelValue,
@@ -231,6 +244,23 @@ const editor = useEditor({
   },
   onUpdate: ({ editor }) => {
     emit('update:modelValue', editor.getJSON());
+  },
+  onCreate: ({ editor }) => {
+    // Restore cursor position when editor is created
+    nextTick(() => {
+      const savedPosition = globalStore.getCursorPosition(props.noteId);
+      if (savedPosition !== null) {
+        editor.commands.setTextSelection(savedPosition);
+        globalStore.removeCursorPosition(props.noteId);
+      }
+    });
+  },
+  onDestroy: () => {
+    // Save position when editor is destroyed
+    if (editor.value) {
+      const { from } = editor.value.state.selection;
+      globalStore.saveCursorPosition(props.noteId, from);
+    }
   },
 });
 
@@ -327,6 +357,18 @@ const handleClickOutside = (event) => {
   }
 };
 
+const handleEditorClick = (event) => {
+  if (!editor.value) return;
+  
+  // 检查点击是否发生在实际内容区域外
+  const target = event.target;
+  if (target.classList.contains('editor-content-wrapper') || 
+      target.classList.contains('editor-core-content')) {
+    // 将光标移动到文档末尾
+    editor.value.commands.focus('end');
+  }
+};
+
 onMounted(() => {
   console.log('onMounted->挂载编辑器');
   editorRef.value = document.querySelector('.editor-core');
@@ -336,6 +378,8 @@ onMounted(() => {
   }
   if (editorRef.value) {
     editorRef.value.addEventListener('click', selectImage);
+    // 添加新的事件监听
+    document.querySelector('.editor-content-wrapper')?.addEventListener('click', handleEditorClick);
   }
 });
 
@@ -343,6 +387,8 @@ onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
   if (editorRef.value) {
     editorRef.value.removeEventListener('click', selectImage);
+    // 移除事件监听
+    document.querySelector('.editor-content-wrapper')?.removeEventListener('click', handleEditorClick);
   }
 });
 
@@ -588,12 +634,12 @@ defineExpose({
 
 .editor-core-content {
   height: 100%;
-  padding-left: 32px;
-  padding-right: 32px;
 }
 
 .ProseMirror {
   outline: none;
+  padding-left: 32px;
+  padding-right: 32px;
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
@@ -1041,6 +1087,8 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
+
 
 
 
