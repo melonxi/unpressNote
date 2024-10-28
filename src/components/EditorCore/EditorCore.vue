@@ -44,6 +44,7 @@
 </template>
 
 <script setup>
+import { useRouter } from 'vue-router';
 import { ref, watch, nextTick, onMounted, onUnmounted, computed } from 'vue';
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
@@ -81,8 +82,12 @@ import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
 import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
-import { useGlobalStore } from '@/store/globalStore';
+import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
 
+const router = useRouter();
+const globalStore = useGlobalStore();
+const noteStore = useNoteStore();
+const noteOverviewStore = useNoteOverviewStore();
 // 设置 worker
 if (typeof window !== 'undefined') {
   pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('/pdf-worker/pdf.worker.min.mjs', import.meta.url).href;
@@ -140,7 +145,7 @@ const cancelImageInput = () => {
 };
 
 // Add after props definition
-const globalStore = useGlobalStore();
+
 
 // Add these watchers after other watch statements
 watch(() => props.noteId, (newNoteId, oldNoteId) => {
@@ -225,15 +230,18 @@ const editor = useEditor({
     Subscript,
     NoteLink.configure({
       openNote: (noteId) => {
-        // 实现打开笔记的逻辑
+        noteStore.openNoteById(noteId);
+        router.push(`/note/${noteId}`);
       },
       getSummary: async (noteId) => {
-        // 实现获取笔记摘要的逻辑
-        return '';
+        // 只从 noteOverviewStore 获取已保存的摘要
+        const summary = await noteOverviewStore.getSummary(noteId);
+        return summary || '还未生成摘要';
       },
       getTitle: (noteId) => {
-        // 实现获取笔记标题的逻辑
-        return '';
+        // 从 noteTreeMap 中获取笔记标题
+        const note = noteStore.noteTreeMap[noteId];
+        return note ? note.title : '未知笔记';
       },
     }),
   ],
@@ -415,7 +423,7 @@ const updateNoteLinkTooltips = async () => {
     let summary = await editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getSummary(noteId);
     const title = editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getTitle(noteId);
     
-    const tooltipContent = `${title}\n\n${summary}`.trim();
+    const tooltipContent = `笔记标题：${title}\n笔记摘要：${summary}`.trim();
 
     editor.value.view.dispatch(
       editor.value.state.tr.addMark(
@@ -1087,6 +1095,7 @@ ul[data-type="taskList"] {
   }
 }
 </style>
+
 
 
 
