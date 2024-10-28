@@ -1,15 +1,11 @@
 <template>
   <div class="section-card related-chats-section" :class="{ 'editing': isEditing }">
-    <template v-if="isEditing">
-      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
-        <left theme="outline" size="18" />
-      </el-button>
-    </template>
-    
     <template v-if="!isEditing">
-      <div class="section-header" @click="$emit('startEditing')">
-        <communication theme="outline" size="18" />
-        <h3 class="section-title">相关对话</h3>
+      <div class="section-header">
+        <div class="section-title-wrapper" @click="$emit('startEditing')">
+          <communication theme="outline" size="18" />
+          <h3 class="section-title">相关对话</h3>
+        </div>
       </div>
       <ul v-if="relatedChats.length > 0" class="related-chats-list">
         <li v-for="chat in relatedChats" :key="chat.id">
@@ -30,7 +26,17 @@
       <div class="editing-container">
         <div class="chats-columns">
           <div class="current-chats column">
-            <h4>当前相关对话</h4>
+            <div class="summary-header">
+              <div class="header-left">
+                <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+                  <left theme="outline" size="18" />
+                </el-button>
+                <h4>当前关联对话</h4>
+              </div>
+              <div class="summary-actions">
+                <!-- 如果需要添加操作按钮，可以放在这里 -->
+              </div>
+            </div>
             <ul class="related-chats-list">
               <li v-for="chat in relatedChats" :key="chat.id">
                 <span @click="showChatInfo(chat)" class="chat-title">
@@ -49,21 +55,23 @@
           </div>
           
           <div class="found-chats column">
-            <h4>查找相似对话</h4>
-            <div class="section-actions">
-              <el-input-number
-                v-model="chatsToFind"
-                :min="1"
-                :max="10"
-                size="small"
-                style="width: 120px; margin-right: 10px;"
-              ></el-input-number>
-              <el-button @click="findSimilarChats" :loading="isFindingChats" size="small">
-                {{ isFindingChats ? '查找中...' : '查找相似对话' }}
-              </el-button>
-              <el-button @click="showLinkChatDialog" size="small">链接新对话</el-button>
+            <div class="summary-header">
+              <h4>查找相似对话</h4>
+              <div class="summary-actions">
+                <el-input-number
+                  v-model="chatsToFind"
+                  :min="1"
+                  :max="10"
+                  size="small"
+                  style="width: 120px;"
+                ></el-input-number>
+                <el-button @click="findSimilarChats" :loading="isFindingChats" size="small">
+                  {{ isFindingChats ? '查找中...' : '查找' }}
+                </el-button>
+                <el-button @click="showLinkChatDialog" size="small">链接新对话</el-button>
+              </div>
             </div>
-            <ul v-if="foundChats.length > 0" class="found-chats-list">
+            <ul class="found-chats-list">
               <li v-for="chat in foundChats" :key="chat.id">
                 <span @click="showChatInfo(chat)" class="chat-title">
                   {{ chat.title }}
@@ -309,18 +317,25 @@ const discardFoundChats = () => {
   display: flex;
   flex-direction: column;
   position: relative;
+  min-height: 0;
+  overflow: hidden;
 }
 .section-card.editing {
   border: none;
-  padding-left: 8px;
-  padding-right: 8px;
+  padding: 8px;
 }
 
 .section-header {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-title-wrapper {
+  display: flex;
   align-items: center;
   cursor: pointer;
-  margin-bottom: 12px;
 }
 
 .section-title {
@@ -334,37 +349,42 @@ const discardFoundChats = () => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .chats-columns {
   display: flex;
-  flex-grow: 1;
   gap: 16px;
+  height: 100%;
+  min-width: 800px;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .column {
   flex: 1;
-  min-width: 0;
-}
-
-.current-chats, .found-chats {
+  min-width: 250px;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  padding: 10px;
+  overflow: hidden;
 }
 
 .related-chats-list, .found-chats-list {
+  height: 150px !important;
+  min-height: unset !important;
+  max-height: 150px !important;
   overflow-y: auto;
-  flex-grow: 1;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  padding: 8px;
 }
 
 .finish-editing-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 5px;
-  z-index: 1;
+  position: static;
+  top: auto;
+  left: auto;
+  z-index: auto;
 }
 
 .chat-actions {
@@ -396,4 +416,58 @@ const discardFoundChats = () => {
   align-items: center;
   margin-bottom: 10px;
 }
+
+.summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.summary-header h4 {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.finish-editing-btn {
+  border: none;
+  background-color: transparent;
+  color: var(--el-color-primary);
+}
+
+.finish-editing-btn:hover {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.summary-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.summary-actions .el-button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+/* 滚动条样式 */
+.related-chats-list::-webkit-scrollbar,
+.found-chats-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.related-chats-list::-webkit-scrollbar-thumb,
+.found-chats-list::-webkit-scrollbar-thumb {
+  background: var(--el-border-color);
+  border-radius: 3px;
+}
 </style>
+

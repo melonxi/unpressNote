@@ -363,7 +363,7 @@ const isGenerateDisabled = computed(() => {
 .generated-summary :deep(.el-textarea__inner) {
   height: 150px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
   min-height: unset !important; /* 移除最小高度限制 */
-  max-height: 200px !important; /* 确保最大高度也被限制 */
+  max-height: 150px !important; /* 确保最大高度也被限制 */
   overflow-y: auto;
   resize: none; /* 禁止手动调整大小 */
 }
