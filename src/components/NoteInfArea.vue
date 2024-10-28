@@ -52,33 +52,24 @@ function finishEditing() {
 }
 
 .sections-container {
+  padding-left: 10px;
+  padding-right: 10px;
   padding-top: 10px;
-  flex-grow: 1;
+  flex: 1;  /* 使用 flex: 1 替代 flex-grow: 1 */
   display: flex;
   flex-wrap: nowrap;
   gap: 15px;
   overflow: hidden;
+  min-height: 0; /* 添加这一行 */
 }
 
 .section-wrapper {
-  flex: 1 0 calc(25% - 15px);
-  min-width: 200px;
-  max-width: 300px;
+  flex: 1;
+  min-width: 0;
+  max-width: none;
   display: flex;
   flex-direction: column;
-}
-
-/* Adjust responsive breakpoints */
-@media (max-width: 1200px) {
-  .section-wrapper {
-    flex: 1 0 calc(50% - 15px);
-  }
-}
-
-@media (max-width: 900px) {
-  .section-wrapper {
-    flex: 1 0 100%;
-  }
+  min-height: 0; /* 添加这一行 */
 }
 
 .empty-state {

@@ -301,7 +301,7 @@ const discardFoundChats = () => {
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
-  margin-bottom: 16px;
+  
   background-color: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
   font-size: var(--font-size-xxsmall);

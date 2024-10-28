@@ -119,7 +119,7 @@
           type="textarea"
           :rows="3"
           placeholder="输入您的问题"
-          @keyup.enter.ctrl="handleSend"
+          @keyup.enter="handleEnterPress"
           :disabled="isGenerating"
         >
         </el-input>
@@ -434,6 +434,17 @@ const displayedSimilarNotes = computed(() => {
 
 const toggleShowAllSimilarNotes = () => {
   showAllSimilarNotes.value = !showAllSimilarNotes.value
+}
+
+// 在 script setup 中添加新的方法
+const handleEnterPress = (e) => {
+  // 如果按下了 shift + enter，插入换行
+  if (e.shiftKey) {
+    return
+  }
+  // 阻止默认的换行行为
+  e.preventDefault()
+  handleSend()
 }
 </script>
 
@@ -865,5 +876,6 @@ pre {
   font-size: 14px;
 }
 </style>
+
 
 

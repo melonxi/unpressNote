@@ -1,10 +1,6 @@
 <template>
   <div class="section-card summary-section" :class="{ 'editing': isEditing }">
-    <template v-if="isEditing">
-      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
-        <left theme="outline" size="18" />
-      </el-button>
-    </template>
+    
     
     <template v-if="!isEditing">
       <div class="section-header">
@@ -33,36 +29,47 @@
     
     <template v-else>
       <div class="editing-container">
-        <div class="current-summary">
-          <h4>当前总结</h4>
-          <el-input
-            v-model="editableSummary"
-            type="textarea"
-            :rows="6"
-            placeholder="Note overview"
-          />
-          <div class="summary-actions">
-            <el-button @click="saveSummary" type="primary" size="small">保存</el-button>
-            <el-button @click="deleteSummary" size="small" type="danger">删除</el-button>
+        <div class="summary-columns">
+          <div class="current-summary">
+            <div class="summary-header">
+              <div class="header-left">
+                <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+                  <left theme="outline" size="18" />
+                </el-button>
+                <h4>当前总结</h4>
+              </div>
+              <div class="summary-actions">
+                <el-button @click="saveSummary" type="primary" size="small">保存</el-button>
+                <el-button @click="deleteSummary" size="small" type="danger">删除</el-button>
+              </div>
+            </div>
+            <el-input
+              v-model="editableSummary"
+              type="textarea"
+              :rows="6"
+              placeholder="Note overview"
+            />
           </div>
-        </div>
-        
-        <div class="generated-summary">
-          <h4>生成总结</h4>
-          <el-input
-            v-model="generatedSummary"
-            type="textarea"
-            :rows="6"
-            placeholder="生成的总结将显示在这里"
-            :readonly="true"
-          />
-          <div class="summary-actions">
-            <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
-              {{ isGenerating ? '生成中...' : '生成' }}
-            </el-button>
-            <el-button @click="addGeneratedSummary" size="small" :disabled="!generatedSummary">添加</el-button>
-            <el-button @click="editGeneratedSummary" size="small" :disabled="!generatedSummary">编辑</el-button>
-            <el-button @click="discardGeneratedSummary" size="small" :disabled="!generatedSummary">丢弃</el-button>
+          
+          <div class="generated-summary">
+            <div class="summary-header">
+              <h4>生成总结</h4>
+              <div class="summary-actions">
+                <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
+                  {{ isGenerating ? '生成中...' : '生成' }}
+                </el-button>
+                <el-button @click="addGeneratedSummary" size="small" :disabled="!generatedSummary">添加</el-button>
+                <el-button @click="editGeneratedSummary" size="small" :disabled="!generatedSummary">编辑</el-button>
+                <el-button @click="discardGeneratedSummary" size="small" :disabled="!generatedSummary">丢弃</el-button>
+              </div>
+            </div>
+            <el-input
+              v-model="generatedSummary"
+              type="textarea"
+              :rows="6"
+              placeholder="生成的总结将显示在这里"
+              :readonly="true"
+            />
           </div>
         </div>
       </div>
@@ -101,12 +108,7 @@ const ragStore = useRagStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = computed(() => {
-  if (currentNoteId.value) {
-    return noteStore.getNoteContent(currentNoteId.value)
-  }
-  return null
-})
+const currentNoteContent = ref(null)
 
 const editableSummary = ref('')
 const isGenerating = ref(false)
@@ -119,10 +121,14 @@ const currentSummary = computed(() => {
   return overview ? overview.summary : ''
 })
 
-watch(currentNoteId, (newNoteId) => {
+watch(currentNoteId, async (newNoteId) => {
   if (newNoteId) {
+    currentNoteContent.value = await noteStore.getNoteContent(newNoteId)
+    // 添加这一行来同步获取笔记总结
     editableSummary.value = currentSummary.value
-    generatedSummary.value = noteOverviewStore.getGeneratedSummary(newNoteId)
+  } else {
+    currentNoteContent.value = null
+    editableSummary.value = ''  // 清空总结
   }
 }, { immediate: true })
 
@@ -234,6 +240,7 @@ async function deleteSummary() {
 }
 
 async function generateAndSyncSummary() {
+  console.log("currentNoteContent.value", currentNoteContent.value)
   if (isGenerateDisabled.value) return
 
   isGenerating.value = true
@@ -251,7 +258,7 @@ async function generateAndSyncSummary() {
     // 将笔记总结写入向量库
     await ragStore.addDocumentToVectorStore(currentNoteId.value, generatedSummary)
 
-    ElMessage.success('笔记总结已生成并同步到向量库')
+    ElMessage.success('笔记总结已生成并同到向量库')
     emit('fetchNoteDetails')
   } catch (error) {
     console.error('生成和同步笔记总结失败:', error)
@@ -263,7 +270,10 @@ async function generateAndSyncSummary() {
 
 const isGenerateDisabled = computed(() => {
   const noteContent = currentNoteContent.value
+  //打印noteContent的类型 
+  console.log('noteContent:', noteContent)
   const extractedText = extractAllTextContent(noteContent)
+  console.log('extractedText:', extractedText)
   return !extractedText.trim()
 })
 </script>
@@ -273,19 +283,20 @@ const isGenerateDisabled = computed(() => {
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
-  margin-bottom: 16px;
   background-color: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
   font-size: var(--font-size-xxsmall);
-  height: 100%;
+  height: 100%; /* 确保高度为100% */
   display: flex;
   flex-direction: column;
   position: relative;
+  min-height: 0; /* 添加这一行 */
+  overflow: hidden; /* 确保外层容器不滚动 */
 }
 
 .section-card.editing {
   border: none;
-  padding-left: 8px;
+  padding-left: 8px; /* 为返回按钮留出空间 */
   padding-right: 8px;
 }
 
@@ -310,30 +321,84 @@ const isGenerateDisabled = computed(() => {
 }
 
 .summary-display {
-  flex-grow: 1;
+  flex: 1;  /* 修改这里 */
   overflow-y: auto;
+  min-height: 0; /* 添加这一行 */
 }
 
 .editing-container {
   display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden; /* 改为 hidden，防止整体滚动 */
+}
+
+.summary-section.editing {
+  padding-left: 8px; /* 为返回按钮留出空间 */
+  padding-right: 8px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.summary-columns {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  min-width: 800px;
+  overflow-x: auto; /* 保持水平滚动 */
+  overflow-y: hidden; /* 禁止整体垂直滚动 */
 }
 
 .current-summary, .generated-summary {
   flex: 1;
-  padding: 10px;
+  min-width: 250px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  
+}
+
+.current-summary :deep(.el-textarea__inner),
+.generated-summary :deep(.el-textarea__inner) {
+  height: 150px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
+  min-height: unset !important; /* 移除最小高度限制 */
+  max-height: 200px !important; /* 确保最大高度也被限制 */
+  overflow-y: auto;
+  resize: none; /* 禁止手动调整大小 */
+}
+
+/* 优化文本区域的滚动条样式 */
+.current-summary :deep(.el-textarea__inner)::-webkit-scrollbar,
+.generated-summary :deep(.el-textarea__inner)::-webkit-scrollbar {
+  width: 6px;
+}
+
+.current-summary :deep(.el-textarea__inner)::-webkit-scrollbar-thumb,
+.generated-summary :deep(.el-textarea__inner)::-webkit-scrollbar-thumb {
+  background: var(--el-border-color);
+  border-radius: 3px;
 }
 
 .summary-actions {
   margin-top: 10px;
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .finish-editing-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 5px;
-  z-index: 1;
+
+  border: none;
+  background-color: transparent;
+  color: var(--el-color-primary);
+}
+
+.finish-editing-btn:hover {
+  background-color: var(--el-color-primary-light-9);
 }
 
 .generate-btn {
@@ -341,5 +406,46 @@ const isGenerateDisabled = computed(() => {
   padding: 6px 10px;
 }
 
+.summary-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px; /* 减小底部间距 */
+}
+
+.summary-header h4 {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  margin: 0; /* 移除标题的默认边距 */
+  line-height: 1.2; /* 减小行高 */
+}
+
+.summary-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0; /* 移除默认边距 */
+}
+
+/* 如果按钮太拥挤，可以调整按钮的大小 */
+.summary-actions .el-button {
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
 /* ... 其他样式保持不变 ... */
+
+/* 优化滚动条样式（可选） */
+.editing-container::-webkit-scrollbar {
+  height: 8px;
+}
+
+.editing-container::-webkit-scrollbar-track {
+  background: var(--el-fill-color-lighter);
+}
+
+.editing-container::-webkit-scrollbar-thumb {
+  background: var(--el-border-color);
+  border-radius: 4px;
+}
 </style>
+
