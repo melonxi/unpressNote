@@ -238,7 +238,7 @@ const editor = useEditor({
 
 watch(() => props.modelValue, (newContent, oldContent) => {
   if (editor.value) {
-    editor.value.commands.updateContent(newContent)
+    editor.value.commands.setContent(newContent)
   }
 }, { deep: true })
 
