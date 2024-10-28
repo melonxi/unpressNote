@@ -300,6 +300,7 @@ const isGenerateDisabled = computed(() => {
   padding-right: 8px;
 }
 
+
 .section-header {
   display: flex;
   justify-content: space-between;
@@ -337,7 +338,7 @@ const isGenerateDisabled = computed(() => {
 .summary-section.editing {
   padding-left: 8px; /* 为返回按钮留出空间 */
   padding-right: 8px;
-  padding-top: 8px;
+  padding-top: 16px;
   padding-bottom: 8px;
 }
 
@@ -361,7 +362,7 @@ const isGenerateDisabled = computed(() => {
 
 .current-summary :deep(.el-textarea__inner),
 .generated-summary :deep(.el-textarea__inner) {
-  height: 150px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
+  height: 140px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
   min-height: unset !important; /* 移除最小高度限制 */
   max-height: 150px !important; /* 确保最大高度也被限制 */
   overflow-y: auto;

@@ -322,14 +322,17 @@ const discardFoundChats = () => {
 }
 .section-card.editing {
   border: none;
-  padding: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+  padding-top: 16px;
+  padding-bottom: 8px;
 }
 
 .section-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 12px;
+  margin-bottom: 5px;
 }
 
 .section-title-wrapper {
@@ -371,13 +374,13 @@ const discardFoundChats = () => {
 }
 
 .related-chats-list, .found-chats-list {
-  height: 150px !important;
+  height: 180px !important;
   min-height: unset !important;
-  max-height: 150px !important;
+  max-height: 180px !important;
   overflow-y: auto;
-  border: 1px solid var(--el-border-color-light);
   border-radius: 4px;
-  padding: 8px;
+  padding-left: 0; /* Add this line to remove left padding */
+  list-style: none; /* Add this to remove bullet points */
 }
 
 .finish-editing-btn {
@@ -401,8 +404,15 @@ const discardFoundChats = () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 5px;
+  margin-bottom: 4px;
 }
+.related-chats-list li:first-child, .found-chats-list li:first-child {
+  margin-top: 0;
+}
+.related-chats-list li:last-child, .found-chats-list li:last-child {
+  margin-bottom: 0;
+}
+
 
 .chat-title {
   flex-grow: 1;

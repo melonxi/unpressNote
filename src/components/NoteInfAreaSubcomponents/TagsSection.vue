@@ -1,11 +1,5 @@
 <template>
   <div class="section-card tags-section" :class="{ 'editing': isEditing }">
-    <template v-if="isEditing">
-      <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
-        <left theme="outline" size="18" />
-      </el-button>
-    </template>
-    
     <template v-if="!isEditing">
       <div class="section-header" @click="$emit('startEditing')">
         <tag-one theme="outline" size="18" />
@@ -24,58 +18,73 @@
     
     <template v-else>
       <div class="editing-container">
-        <div class="current-tags">
-          <h4>当前标签</h4>
-          <div class="tags">
-            <el-tag
-              v-for="tag in noteTags"
-              :key="tag.id"
-              closable
-              @close="removeTag(tag.id)"
-            >
-              {{ tag.name }}
-            </el-tag>
-            <el-tag
-              class="new-tag"
-              @click="showInput"
-              effect="plain"
-            >
-              + 新标签
-            </el-tag>
+        <div class="tags-columns">
+          <div class="current-tags">
+            <div class="tags-header">
+              <div class="header-left">
+                <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
+                  <left theme="outline" size="18" />
+                </el-button>
+                <h4>当前标签</h4>
+              </div>
+            </div>
+            <div class="tags-content">
+              <el-tag
+                v-for="tag in noteTags"
+                :key="tag.id"
+                closable
+                @close="removeTag(tag.id)"
+              >
+                {{ tag.name }}
+              </el-tag>
+              <el-tag
+                class="new-tag"
+                @click="showInput"
+                effect="plain"
+              >
+                + 新标签
+              </el-tag>
+              <el-input
+                v-if="inputVisible"
+                v-model="inputValue"
+                class="tag-input"
+                size="small"
+                @keyup.enter="handleInputConfirm"
+                @blur="handleInputConfirm"
+                ref="saveTagInput"
+              />
+            </div>
           </div>
-          <el-input
-            v-if="inputVisible"
-            v-model="inputValue"
-            class="tag-input"
-            size="small"
-            @keyup.enter="handleInputConfirm"
-            @blur="handleInputConfirm"
-            ref="saveTagInput"
-          />
-        </div>
-        
-        <div class="suggested-tags">
-          <h4>建议标签</h4>
-          <div class="suggested-tag-list">
-            <el-tag
-              v-for="tag in suggestedTags"
-              :key="tag"
-              @click="addSuggestedTag(tag)"
-              type="info"
-              effect="plain"
-              class="suggested-tag"
-            >
-              {{ tag }}
-            </el-tag>
-            <el-tag
-              @click="generateSuggestedTags"
-              :loading="isGeneratingSuggestedTags"
-              type="success"
-              effect="plain"
-              class="generate-tag"
-            >
-              {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
-            </el-tag>
+          
+          <div class="suggested-tags">
+            <div class="tags-header">
+              <div class="header-left">
+                <h4>建议标签</h4>
+              </div>
+              <div class="tags-actions">
+                <el-tag
+                  @click="generateSuggestedTags"
+                  :loading="isGeneratingSuggestedTags"
+                  type="success"
+                  effect="plain"
+                  class="generate-tag"
+                >
+                  {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
+                </el-tag>
+              </div>
+            </div>
+            <div class="tags-content">
+              <el-tag
+                v-for="tag in suggestedTags"
+                :key="tag"
+                @click="addSuggestedTag(tag)"
+                type="info"
+                effect="plain"
+                class="suggested-tag"
+              >
+                {{ tag }}
+              </el-tag>
+            </div>
           </div>
         </div>
       </div>
@@ -277,17 +286,61 @@ function showInput() {
 
 .editing-container {
   display: flex;
+  flex-direction: column;
   height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
-.current-tags, .suggested-tags {
+.tags-columns {
+  display: flex;
+  gap: 16px;
+  height: 100%;
+  min-width: 800px;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.current-tags,
+.suggested-tags {
   flex: 1;
-  padding: 10px;
+  min-width: 250px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
-.editing-actions {
-  margin-top: 10px;
-  text-align: right;
+.tags-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tags-header h4 {
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+  margin: 0;
+  line-height: 1.2;
+}
+
+.tags-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  background-color: var(--el-fill-color-blank);
+  border-radius: 4px;
+}
+
+.tags-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .tag-input {
@@ -303,11 +356,15 @@ function showInput() {
 }
 
 .finish-editing-btn {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  padding: 5px;
-  z-index: 1;
+  padding: 6px;
+  border: none;
+  background-color: transparent;
+  color: var(--el-color-primary);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .new-tag {
