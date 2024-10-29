@@ -369,6 +369,20 @@ async function generateAndSyncTags() {
   min-width: 800px;
   overflow-x: auto;
   overflow-y: hidden;
+  position: relative;
+}
+
+.tags-columns::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1px;
+  height: 160px;
+  background-color: var(--gray-3);
+  opacity: 0.8;
+  border-radius: 4px;
 }
 
 .current-tags,

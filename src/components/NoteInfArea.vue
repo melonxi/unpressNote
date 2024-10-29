@@ -1,13 +1,15 @@
 <template>
   <div class="note-overview-content" v-if="currentNote">
-    <div v-if="editingSection" class="editing-section">
-      <component :is="editingSection.component" :isEditing="true" @finishEditing="finishEditing" />
-    </div>
-    <div v-else class="sections-container">
-      <div v-for="section in sections" :key="section.name" class="section-wrapper">
-        <component :is="section.component" :isEditing="false" @startEditing="startEditing(section)" />
+    <transition name="fade" mode="out-in">
+      <div v-if="editingSection" class="editing-section" :key="'editing'">
+        <component :is="editingSection.component" :isEditing="true" @finishEditing="finishEditing" />
       </div>
-    </div>
+      <div v-else class="sections-container" :key="'viewing'">
+        <div v-for="section in sections" :key="section.name" class="section-wrapper">
+          <component :is="section.component" :isEditing="false" @startEditing="startEditing(section)" />
+        </div>
+      </div>
+    </transition>
   </div>
   <div v-else class="empty-state">
     <p>No note selected</p>
@@ -84,5 +86,21 @@ function finishEditing() {
 .editing-section {
   height: 100%;
   width: 100%;
+}
+
+/* 添加过渡动画样式 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.fade-enter-to,
+.fade-leave-from {
+  opacity: 1;
 }
 </style>
