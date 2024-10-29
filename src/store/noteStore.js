@@ -153,17 +153,21 @@ export const useNoteStore = defineStore('notes', () => {
   // 3. 删除数据库中不存在于noteTreeMap中的笔记
   async function syncNotesToDatabase() {
     try {
-      const notesToSync = Object.values(noteTreeMap.value).map(note => ({
-        id: note.id,
-        title: note.title,
-        created_at: note.created_at,
-        updated_at: note.updated_at,
-        parent_id: note.parent_id,
-        is_trash: note.is_trash || false,
-        is_in_knowledge_base: note.is_in_knowledge_base || false,
-        is_favorite: note.is_favorite || false,
-        content: JSON.stringify(noteContents.value[note.id] || createEmptyContent())
-      }))
+      const notesToSync = Object.values(noteTreeMap.value).map(note => {
+        // 创建一个新的对象，只包含需要存储的字段
+        const noteForDB = {
+          id: note.id,
+          title: note.title,
+          created_at: note.created_at,
+          updated_at: note.updated_at,
+          parent_id: note.parent_id,
+          is_trash: Boolean(note.is_trash),
+          is_in_knowledge_base: Boolean(note.is_in_knowledge_base),
+          is_favorite: Boolean(note.is_favorite),
+          content: noteContents.value[note.id] || createEmptyContent()
+        }
+        return noteForDB
+      })
 
       await db.transaction('rw', db.notes, async () => {
         const existingIds = await db.notes.toCollection().primaryKeys()
@@ -178,7 +182,7 @@ export const useNoteStore = defineStore('notes', () => {
           existingIdSet.delete(note.id)
         }
 
-        // 删除数据库中不存在于 noteTreeMap 中的笔记
+        // 删除不存在的笔记
         for (const idToDelete of existingIdSet) {
           await db.notes.delete(idToDelete)
         }
@@ -226,26 +230,39 @@ export const useNoteStore = defineStore('notes', () => {
   // 4. 更新数据库
   async function updateNoteToDatabase(noteId, field, updatedData) {
     try {
+      console.log('开始更新数据库，参数：', { noteId, field, updatedData })
       const note = await db.notes.get(noteId)
+      
       if (note) {
+        let updatedNote = { ...note }
+        
         if (field === 'All') {
-          // 更新整个笔记对象
-          await db.notes.update(noteId, {
+          console.log('更新整个笔记：', updatedData)
+          updatedNote = {
             ...updatedData,
+            content: noteContents.value[noteId] || createEmptyContent(),
             updated_at: new Date().toISOString()
-          })
+          }
         } else if (field === 'content') {
-          note.content = JSON.stringify(updatedData)
-          note.updated_at = new Date().toISOString()
-          await db.notes.update(noteId, note)
+          console.log('更新笔记内容：', updatedData)
+          updatedNote.content = JSON.parse(JSON.stringify(updatedData)) // 确保深拷贝
+          updatedNote.updated_at = new Date().toISOString()
         } else {
-          note[field] = updatedData
-          note.updated_at = new Date().toISOString()
-          await db.notes.update(noteId, note)
+          console.log('更新单个字段：', field, updatedData)
+          updatedNote[field] = updatedData
+          updatedNote.updated_at = new Date().toISOString()
         }
+
+        console.log('即将保存到数据库的笔记对象：', JSON.stringify(updatedNote))
+        await db.notes.update(noteId, updatedNote)
       }
     } catch (error) {
-      console.error('Failed to update note in database:', error)
+      console.error('更新数据库失败，详细信息：', {
+        noteId,
+        field,
+        updatedData: JSON.stringify(updatedData, null, 2),
+        error
+      })
       ElMessage.error('Failed to save note to database')
     }
   }
@@ -254,92 +271,97 @@ export const useNoteStore = defineStore('notes', () => {
   // 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
   // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
   async function updateNoteInEditor(noteId, field, updatedData) {
-    // 1. 更内存数据
-    const note = noteTreeMap.value[noteId]
-    if (note) {
-      if (field === 'content') {
-        // 对于内容，我们只更新 noteContents
-        noteContents.value[noteId] = updatedData
-      } else {
-        // 对于其他字段，更新 noteTreeMap
-        const oldValue = note[field]
-        note[field] = updatedData.trim()
-        note.updated_at = new Date().toISOString()
-        
-        // 如果是标题变更，触发 noteTreeMap 的响应式更新
-        if (field === 'title' && oldValue !== updatedData.trim()) {
-          noteTreeMap.value = { ...noteTreeMap.value }
+    console.log('开始更新笔记，参数：', { noteId, field })
+    console.log('更新的数据：', updatedData)
+    
+    try {
+      const note = noteTreeMap.value[noteId]
+      if (note) {
+        if (field === 'content') {
+          console.log('更新内容到 noteContents')
+          // 确保存储的是纯数据对象
+          noteContents.value[noteId] = JSON.parse(JSON.stringify(updatedData))
+        } else {
+          console.log('更新其他字段到 noteTreeMap')
+          const oldValue = note[field]
+          note[field] = typeof updatedData === 'string' ? updatedData.trim() : updatedData
+          note.updated_at = new Date().toISOString()
+          
+          if (field === 'title' && oldValue !== updatedData.trim()) {
+            noteTreeMap.value = { ...noteTreeMap.value }
+          }
         }
+        
+        console.log('更新 localStorage')
+        updateNoteToLocalStorage(noteId, field, updatedData)
+        
+        console.log('更新数据库')
+        await updateNoteToDatabase(noteId, field, updatedData)
       }
-      
-      // 2. 更新 localStorage
-      updateNoteToLocalStorage(noteId, field, updatedData)
-      
-      // 3. 更新 Dexie 数据库
-      await updateNoteToDatabase(noteId, field, updatedData)
+    } catch (error) {
+      console.error('更新笔记失败：', error)
+      throw error
     }
   }
 
   function createEmptyContent() {
-    return {
+    const emptyContent = {
       type: 'doc',
       content: []
     }
+    console.log('创建空内容：', emptyContent)
+    return emptyContent
   }
 
   // 创建新笔记
   async function createNote(parentId = null, title = 'New Note') {
-    // 1. 创建新笔记对象
-    const newNote = {
-      id: uuidv4(),
-      title: title,
-      content: createEmptyContent(),
-      parent_id: parentId,
-      children: [],
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      is_trash: false,
-      is_in_knowledge_base: false,
-      is_favorite: false
-    }
-    // 2. 解构赋值，分离content
-    const { content, ...noteWithoutContent } = newNote
-    // 3. 更新内存中的数据结构
-    noteTreeMap.value[newNote.id] = noteWithoutContent
-    noteContents.value[newNote.id] = content
-    // 4.. 如果有父笔记，更新父笔记的children
-    if (parentId && parentId !== '0') {
-      const parentNote = noteTreeMap.value[parentId]
-      if (parentNote) {
-        parentNote.children.push(newNote)
-      }
-    }
-
-    // 5. 批量更新存储
     try {
-      // 更新 localStorage (只存储笔记结构，不包含内容)
+      const timestamp = new Date().toISOString()
+      // 创建基础笔记对象，确保所有字段都是可序列化的
+      const newNote = {
+        id: uuidv4(),
+        title: title,
+        parent_id: parentId || '0', // 确保 parent_id 是字符串
+        created_at: timestamp,
+        updated_at: timestamp,
+        is_trash: false,
+        is_in_knowledge_base: false,
+        is_favorite: false
+      }
+
+      // 创建笔记内容对象
+      const content = createEmptyContent()
+
+      // 更新内存中的数据结构
+      noteTreeMap.value[newNote.id] = {
+        ...newNote,
+        children: [] // children 数组只在内存中使用，不存储到数据库
+      }
+      noteContents.value[newNote.id] = content
+
+      // 存储到数据库的对象（不包含 children）
+      const noteForDB = {
+        ...newNote,
+        content // 直接存储 content 对象
+      }
+
+      // 保存到数据库
+      await db.notes.add(noteForDB)
+
+      // 更新 localStorage（不包含 content）
       const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
-      storedTreeMap[newNote.id] = noteWithoutContent
+      storedTreeMap[newNote.id] = {
+        ...newNote,
+        children: []
+      }
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
 
-      // 6.更新数据库,注意应该包含笔记内容但是不包含children数组
-      await db.notes.add({
-        id: newNote.id,
-        title: newNote.title,
-        content: JSON.stringify(newNote.content),
-        parent_id: newNote.parent_id,
-        created_at: newNote.created_at,
-        updated_at: newNote.updated_at,
-        is_trash: newNote.is_trash,
-        is_in_knowledge_base: newNote.is_in_knowledge_base,
-        is_favorite: newNote.is_favorite
-      })
+      return newNote.id
     } catch (error) {
-      console.error('Failed to save new note:', error)
+      console.error('Failed to create note:', error)
       ElMessage.error('Failed to create note')
+      throw error
     }
-
-    return newNote.id
   }
 
 
@@ -824,20 +846,35 @@ export const useNoteStore = defineStore('notes', () => {
 
   // 新增：按需获取笔记内容的函数
   async function getNoteContent(noteId) {
+    console.log('获取笔记内容，noteId:', noteId)
+    
     if (!noteContents.value[noteId]) {
       try {
         const note = await db.notes.get(noteId)
+        console.log('从数据库获取的笔记：', note)
+        
         if (note && note.content) {
-          noteContents.value[noteId] = typeof note.content === 'string' ? JSON.parse(note.content) : note.content
+          let content
+          if (typeof note.content === 'string') {
+            console.log('内容是字符串，解析为对象')
+            content = JSON.parse(note.content)
+          } else {
+            console.log('内容是对象，直接使用')
+            content = note.content
+          }
+          console.log('处理后的内容：', content)
+          noteContents.value[noteId] = content
         } else {
+          console.log('创建空内容')
           noteContents.value[noteId] = createEmptyContent()
         }
       } catch (error) {
-        console.error('Failed to fetch note content:', error)
+        console.error('获取笔记内容失败：', error)
         ElMessage.error('Failed to load note content')
         return createEmptyContent()
       }
     }
+    
     return noteContents.value[noteId]
   }
 
