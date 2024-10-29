@@ -858,6 +858,7 @@ export const useNoteStore = defineStore('notes', () => {
     toggleSelectionMode,
     trashNotes,
     moveNoteToTrash,
+    moveNoteToTrashAndChildren,
     restoreNoteFromTrash,
     emptyTrash,
     favoriteNotes,

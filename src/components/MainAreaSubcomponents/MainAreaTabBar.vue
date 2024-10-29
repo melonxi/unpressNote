@@ -102,7 +102,12 @@ const ragStore = useRagStore()
 const globalStore = useGlobalStore()
 const docChatStore = useDocChatStore()
 
-const openNotes = computed(() => noteStore.openNotes || [])
+const openNotes = computed(() => {
+  return (noteStore.openNotes || []).map(note => ({
+    ...note,
+    title: noteStore.noteTreeMap[note.id]?.title || note.title
+  }))
+})
 
 const activeTab = computed({
   get: () => noteStore.currentNoteId,
