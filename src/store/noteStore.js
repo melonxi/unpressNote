@@ -80,6 +80,8 @@ export const useNoteStore = defineStore('notes', () => {
   });
 
   async function initializeNoteTree() {
+
+
     try {
       const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
       if (treeStructure) {

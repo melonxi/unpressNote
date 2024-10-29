@@ -26,6 +26,7 @@
         @node-drag-end="handleDragEnd"
         @current-change="handleCurrentChange"
         :show-checkbox="noteStore.isSelectionMode"
+        :check-strictly="true"
         @check="handleCheck"
         :default-checked-keys="noteStore.selectedNotes"
         @node-expand="handleNodeExpand"

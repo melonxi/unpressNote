@@ -57,8 +57,8 @@
           </el-tooltip>
         </template>
         <template v-else>
-          <el-tooltip content="全选" placement="bottom">
-            <el-button @click="selectAll" circle>
+          <el-tooltip :content="isAllSelected ? '取消全选' : '全选'" placement="bottom">
+            <el-button @click="toggleSelectAll" circle :class="{ 'is-active': isAllSelected }">
               <FullSelection theme="outline" />
             </el-button>
           </el-tooltip>
@@ -141,7 +141,7 @@ const batchMoveToTrash = async () => {
       }
     )
     for (const noteId of noteStore.selectedNotes) {
-      await noteStore.moveNoteToTrashAndChildren(noteId)
+      await noteStore.moveNoteToTrashWithoutChildren(noteId)
     }
     noteStore.setSelectedNotes([])
     noteStore.toggleSelectionMode()
@@ -154,10 +154,33 @@ const batchMoveToTrash = async () => {
   }
 }
 
-const selectAll = () => {
-  noteStore.selectAllNotes()
-  ElMessage.success('已全选所有笔记')
-}
+const isAllSelected = computed(() => {
+  const allNoteIds = getAllNoteIds(noteStore.treeData);
+  const selectedNotes = new Set(noteStore.selectedNotes);
+  return allNoteIds.length > 0 && allNoteIds.every(id => selectedNotes.has(id));
+});
+
+const getAllNoteIds = (notes) => {
+  let ids = [];
+  notes.forEach(note => {
+    ids.push(note.id);
+    if (note.children && note.children.length > 0) {
+      ids = ids.concat(getAllNoteIds(note.children));
+    }
+  });
+  return ids;
+};
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    noteStore.setSelectedNotes([]);
+    ElMessage.success('已取消全选');
+  } else {
+    const allNoteIds = getAllNoteIds(noteStore.treeData);
+    noteStore.setSelectedNotes(allNoteIds);
+    ElMessage.success('已全选所有笔记');
+  }
+};
 
 const changeManagementView = (view) => {
   emit('change-management-view', view)
@@ -195,5 +218,6 @@ const showImportDialog = () => {
 
 .button-group :deep(.el-button.is-active) {
   color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
 }
 </style>
