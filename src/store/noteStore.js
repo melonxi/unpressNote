@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import Dexie from 'dexie'
-import { ref, computed, watch } from 'vue'
+import { ref, computed, toRaw } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useNoteOverviewStore } from './noteOverviewStore'
 import { useDocChatStore } from './docChatStore'
@@ -53,16 +53,14 @@ export const useNoteStore = defineStore('notes', () => {
     const noteMap = new Map();
     const rootNotes = [];
 
-    // First pass: create a map of all notes and identify root notes
+    // First pass: create a map of all notes
     for (const note of allNotes) {
-      if (!note.is_trash) {
-        const { id, title, parent_id, is_favorite, is_trash } = note;
-        const noteWithoutContent = { id, title, parent_id, is_favorite, is_trash, children: [] };
-        noteMap.set(id, noteWithoutContent);
-        
-        if (parent_id === '0') {
-          rootNotes.push(noteWithoutContent);
-        }
+      const { id, title, parent_id, is_favorite, is_trash } = note;
+      const noteWithChildren = { id, title, parent_id, is_favorite, is_trash, children: [] };
+      noteMap.set(id, noteWithChildren);
+      
+      if (parent_id === '0' && !is_trash) {
+        rootNotes.push(noteWithChildren);
       }
     }
 
@@ -70,8 +68,10 @@ export const useNoteStore = defineStore('notes', () => {
     for (const note of noteMap.values()) {
       if (note.parent_id !== '0') {
         const parent = noteMap.get(note.parent_id);
-        if (parent) {
+        if (parent && !parent.is_trash) {
           parent.children.push(note);
+        } else if (!note.is_trash) {
+          rootNotes.push(note);
         }
       }
     }
@@ -118,13 +118,14 @@ export const useNoteStore = defineStore('notes', () => {
 
   function buildTreeStructure() {
     Object.values(noteTreeMap.value).forEach(note => {
-      if (note.parent_id !== 0) {
-        const parent = noteTreeMap.value[note.parent_id]
+      if (note.parent_id !== '0') {
+        const parent = noteTreeMap.value[note.parent_id];
         if (parent) {
-          parent.children.push(note)
+          if (!parent.children) parent.children = [];
+          parent.children.push(note.id); // 只存储 ID
         }
       }
-    })
+    });
   }
 
   // 功能：将内存中的noteTreeMap保存到localStorage
@@ -152,6 +153,7 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const notesToSync = Object.values(noteTreeMap.value).map(note => {
         // 创建一个新的对象，只包含需要存储的字段
+        const content = toRaw(noteContents.value[note.id])  // 使用 toRaw 确保内容是普通对象
         const noteForDB = {
           id: note.id,
           title: note.title,
@@ -161,7 +163,8 @@ export const useNoteStore = defineStore('notes', () => {
           is_trash: Boolean(note.is_trash),
           is_in_knowledge_base: Boolean(note.is_in_knowledge_base),
           is_favorite: Boolean(note.is_favorite),
-          content: noteContents.value[note.id] || createEmptyContent()
+          // 确保内容格式正确
+          content: content || createEmptyContent()
         }
         return noteForDB
       })
@@ -172,7 +175,13 @@ export const useNoteStore = defineStore('notes', () => {
 
         for (const note of notesToSync) {
           if (existingIdSet.has(note.id)) {
-            await db.notes.update(note.id, note)
+            // 更新现有笔记时，保留现有内容（如果新内容不存在）
+            const existingNote = await db.notes.get(note.id)
+            const updatedNote = {
+              ...note,
+              content: note.content || existingNote.content || createEmptyContent()
+            }
+            await db.notes.update(note.id, updatedNote)
           } else {
             await db.notes.add(note)
           }
@@ -221,7 +230,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   // 功能：将内存中的单个笔记noteTreeMap的指定字段或完整笔记同步到本地的dexie数据库
   // 步骤：
-  // 1. 从数据库中获取指定笔记
+  // 1. 数据库中获取指定笔记
   // 2. 更新指定字或完整笔记
   // 3. 更新updated_at
   // 4. 更新数据库
@@ -260,7 +269,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   // 实时增量更新笔记系统
   // 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
-  // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本身
+  // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本
   async function updateNoteInEditor(noteId, field, updatedData) {
     try {
       const note = noteTreeMap.value[noteId]
@@ -320,7 +329,7 @@ export const useNoteStore = defineStore('notes', () => {
       }
       noteContents.value[newNote.id] = content
 
-      // 存储到数据库的对象（不包含 children）
+      // 存储到数据库���对象（不包含 children）
       const noteForDB = {
         ...newNote,
         content // 直接存储 content 对象
@@ -354,7 +363,7 @@ export const useNoteStore = defineStore('notes', () => {
         noteContents.value[note.id] = await getNoteContent(note.id)
       }
       
-      // 2. 内容加载完成后，再更新 UI 相关的状态
+      // 2. 内容加载完成后，再更新 UI 关的状态
       openNotes.value.push({ ...note })
       setCurrentNote(note.id)
     }
@@ -463,112 +472,85 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // Add a new function to move a note to trash
-  async function moveNoteToTrash(noteId) {
+  async function moveNoteToTrashWithoutChildren(noteId) {
     try {
       const noteToTrash = noteTreeMap.value[noteId];
-      if (!noteToTrash) {
-        return;
-      }
+      if (!noteToTrash) return;
 
-      // Move children to the parent
-      if (noteToTrash.parent_id !== '0') {
-        const parentNote = noteTreeMap.value[noteToTrash.parent_id];
+      const targetNoteParentNoteId = noteToTrash.parent_id;
+      const children = noteToTrash.children || [];
+
+      // 更新父笔记的 children 数组
+      if (targetNoteParentNoteId !== '0') {
+        const parentNote = noteTreeMap.value[targetNoteParentNoteId];
         if (parentNote) {
-          parentNote.children = [
-            ...parentNote.children.filter(child => child.id !== noteId),
-            ...noteToTrash.children
-          ];
+          // 从父笔记的 children 中移除被删除的笔记
+          parentNote.children = parentNote.children.filter(id => id !== noteId);
+          // 将被删除笔记的子笔记添加到父笔记的 children 中
+          parentNote.children.push(...children);
         }
       }
 
-      // Update children's parent_id
-      noteToTrash.children.forEach(child => {
-        noteTreeMap.value[child.id].parent_id = noteToTrash.parent_id;
+      // 更新子笔记的 parent_id
+      children.forEach(childId => {
+        const childNote = noteTreeMap.value[childId];
+        if (childNote) {
+          childNote.parent_id = targetNoteParentNoteId;
+        }
       });
 
-      // Update the note
+      // 更新被删除笔记的状态
       noteToTrash.is_trash = true;
       noteToTrash.parent_id = '0';
       noteToTrash.children = [];
-      // 可以考虑给用一个选择，或者保持收藏状态
-      // noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
+      // Save changes
       noteTreeMap.value = { ...noteTreeMap.value };
-      saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
+      saveNoteTreeToLocalStorage();
+      await syncNotesToDatabase();
       closeNote(noteId);
 
-      ElMessage.success('笔记已移动到垃圾箱');
+      ElMessage.success('笔记已移入垃圾箱');
     } catch (error) {
       console.error('移动笔记到垃圾箱失败:', error);
       ElMessage.error('移动笔记到垃圾箱失败');
     }
   }
 
-  async function moveNoteToTrashAndChildren(noteId) {
-    try {
-      const noteToTrash = noteTreeMap.value[noteId];
-      if (!noteToTrash) {
-        return;
-      }
 
-      // 递归函数来处理笔记及其子笔记
-      const moveToTrashRecursive = (note) => {
-        // 将笔记标记为垃圾
-        closeNote(note.id);  // 关闭当前笔记
-        note.is_trash = true; // 标记为垃圾
-        note.is_favorite = false; // 取消收藏状态
-        note.parent_id = '0'; // 将笔记移动到根级别
-
-        for (const child of note.children) {
-          const childNote = noteTreeMap.value[child.id];
-          if (childNote) {
-            moveToTrashRecursive(childNote);
-          }
-        }
-        // 清空当前笔记的子笔记列表
-        note.children = []
-      };
-
-      // 从父笔记中移除当前笔记
-      if (noteToTrash.parent_id !== '0') {
-        const parentNote = noteTreeMap.value[noteToTrash.parent_id];
-        if (parentNote) {
-          parentNote.children = parentNote.children.filter(childId => childId !== noteId);
-        }
-      }
-
-      // 移动笔记及其所有子笔记到圾
-      moveToTrashRecursive(noteToTrash);
-
-      // 新 noteTreeMap 以发响应式更新
-      noteTreeMap.value = { ...noteTreeMap.value };
-
-      // 保存更改到存储
-      saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
-
-      ElMessage.success('笔记及其子笔记已移动到垃圾箱');
-    } catch (error) {
-      console.error('移动笔记及其子笔记到垃圾箱失败:', error);
-      ElMessage.error('移动笔记及其子笔记到垃圾箱失败');
-    }
-  }
-
-  // Add a new function to restore a note from trash
+  // 更新 restoreNoteFromTrash 以正确地从垃圾箱恢复笔记
   async function restoreNoteFromTrash(noteId) {
     try {
       const noteToRestore = noteTreeMap.value[noteId];
-      if (!noteToRestore || !noteToRestore.is_trash) {
-        return;
+      if (!noteToRestore || !noteToRestore.is_trash) return;
+
+      const originalState = noteToRestore._originalState;
+      let targetParentId = '0';
+
+      if (originalState && originalState.parentId !== '0') {
+        const originalParent = noteTreeMap.value[originalState.parentId];
+        if (originalParent && !originalParent.is_trash) {
+          targetParentId = originalState.parentId;
+        }
       }
 
       noteToRestore.is_trash = false;
-      noteToRestore.parent_id = '0';  // Restore as a root note
+      noteToRestore.parent_id = targetParentId;
+      delete noteToRestore._originalState;
+
+      if (targetParentId !== '0') {
+        const parentNote = noteTreeMap.value[targetParentId];
+        if (parentNote) {
+          if (!parentNote.children) parentNote.children = [];
+          if (!parentNote.children.includes(noteId)) {
+            parentNote.children.push(noteId);
+          }
+        }
+      }
 
       noteTreeMap.value = { ...noteTreeMap.value };
-      saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
+      saveNoteTreeToLocalStorage();
+      await syncNotesToDatabase();
 
       ElMessage.success('笔记已从垃圾箱恢复');
     } catch (error) {
@@ -577,14 +559,45 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // Add a new function to empty the trash
+  // 3. 优化清空垃圾箱的方法
   async function emptyTrash() {
     try {
-      const trashNoteIds = trashNotes.value.map(note => note.id);
-      for (const noteId of trashNoteIds) {
-        await deleteNote(noteId, true);
+      // 1. 获取所有垃圾箱中的笔记
+      const trashNoteIds = Object.values(noteTreeMap.value)
+        .filter(note => note.is_trash)
+        .map(note => note.id);
+
+      if (trashNoteIds.length === 0) {
+        ElMessage.info('垃圾箱已经是空的');
+        return;
       }
-      ElMessage.success('垃圾箱已清空');
+
+      // 2. 批量删除操作
+      await Promise.all(trashNoteIds.map(async (noteId) => {
+        // 2.1 删除笔记内容
+        delete noteContents.value[noteId];
+        
+        // 2.2 删除笔记结构
+        delete noteTreeMap.value[noteId];
+        
+        // 2.3 删除相关联��数据
+        await noteOverviewStore.deleteNoteOverview(noteId);
+        await docChatStore.deleteAssociationsForNote(noteId);
+        
+        // 2.4 从向量存储中删除
+        await window.electronAPI.removeDocumentsFromVectorStore(noteId);
+        await window.electronAPI.removeNoteFromVectorStore(noteId);
+        
+        // 2.5 关闭打开的笔记
+        closeNote(noteId);
+      }));
+
+      // 3. 触发更新并保存
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToLocalStorage();
+      await syncNotesToDatabase();
+
+      ElMessage.success(`已清空垃圾箱（${trashNoteIds.length}个笔记）`);
     } catch (error) {
       console.error('清空垃圾箱失败:', error);
       ElMessage.error('清空垃圾箱失败');
@@ -680,22 +693,21 @@ export const useNoteStore = defineStore('notes', () => {
       // 创建新笔记结构
       const newNote = {
         id: uuidv4(),
-        title: `${originalNote.title} (复制)`,
+        title: `${originalNote.title} (制)`,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
         parent_id: originalNote.parent_id,
         is_trash: originalNote.is_trash,
         is_favorite: originalNote.is_favorite,
         is_in_knowledge_base: originalNote.is_in_knowledge_base,
-        children: []
+        children: [] // 确保初始化为空数组
       }
 
       // 保存笔记结构
       noteTreeMap.value[newNote.id] = newNote
       
-      // 创建内容的深拷贝
-      // 这个深拷贝是必要的，确保新笔记内容完全独立
-      noteContents.value[newNote.id] = structuredClone(originalContent)
+      // 使用 JSON 解析/序列化进行深拷贝
+      noteContents.value[newNote.id] = JSON.parse(JSON.stringify(originalContent))
       
       // 保存到存储
       saveNoteTreeToLocalStorage()
@@ -707,7 +719,8 @@ export const useNoteStore = defineStore('notes', () => {
         throw new Error('复制的笔记内容为空')
       }
 
-      ElMessage.success('笔记复制成功') 
+      ElMessage.success('笔记复制成功')
+      return newNote.id
     } catch (error) {
       console.error('复制笔记失败:', error)
       ElMessage.error(`复制笔记失败: ${error.message}`)
@@ -718,54 +731,47 @@ export const useNoteStore = defineStore('notes', () => {
   async function moveNote(noteId, targetParentId) {
     try {
       if (noteId === targetParentId) {
-        throw new Error('不能将笔记移动到自身下')
+        throw new Error('不能将笔记移动到自身下');
       }
 
-      const noteToMove = noteTreeMap.value[noteId]
-      const targetParent = noteTreeMap.value[targetParentId]
+      const noteToMove = noteTreeMap.value[noteId];
+      const targetParent = noteTreeMap.value[targetParentId];
 
-      if (!noteToMove) {
-        throw new Error('要移动的笔记不存在')
-      }
-
-      if (!targetParent) {
-        throw new Error('目标父笔记不存在')
+      if (!noteToMove || !targetParent) {
+        throw new Error('笔记不存在');
       }
 
       // 检查是否试图将笔记移动到其子笔记下
-      let currentParent = targetParent
+      let currentParent = targetParent;
       while (currentParent) {
         if (currentParent.id === noteId) {
-          throw new Error('不能将笔记移动到其子笔记下')
+          throw new Error('不能将笔记移动到其子笔记下');
         }
-        currentParent = noteTreeMap.value[currentParent.parent_id]
+        currentParent = noteTreeMap.value[currentParent.parent_id];
       }
 
-      // 从原父笔记的children中移除
+      // 从原父笔记children中移除
       if (noteToMove.parent_id !== '0') {
-        const originalParent = noteTreeMap.value[noteToMove.parent_id]
-        originalParent.children = originalParent.children.filter(child => child.id !== noteId)
+        const originalParent = noteTreeMap.value[noteToMove.parent_id];
+        originalParent.children = originalParent.children.filter(childId => childId !== noteId);
       }
 
       // 更新笔记的parent_id
-      noteToMove.parent_id = targetParentId
+      noteToMove.parent_id = targetParentId;
 
-      // 将笔记添加到新父笔记的children中
+      // 将笔记ID添加到新父笔记的children中
       if (!targetParent.children) {
-        targetParent.children = []
+        targetParent.children = [];
       }
-      targetParent.children.push(noteToMove)
+      targetParent.children.push(noteId);
 
-      // 更新noteTreeMap以触发响应式更新
-      noteTreeMap.value = { ...noteTreeMap.value }
-
-      // 保存更改到存储
-      saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToLocalStorage();
+      syncNotesToDatabase();
 
     } catch (error) {
-      console.error('移动笔记失败:', error)
-      throw error
+      console.error('移动笔记失败:', error);
+      throw error;
     }
   }
 
@@ -786,7 +792,7 @@ export const useNoteStore = defineStore('notes', () => {
         openNotes.value = [...openNotes.value];
       }
 
-      // 更新父笔记的 children 数组
+      // 更新父笔��的 children 数组
       if (note.parent_id !== '0') {
         const parentNote = noteTreeMap.value[note.parent_id];
         if (parentNote) {
@@ -857,8 +863,7 @@ export const useNoteStore = defineStore('notes', () => {
     isSelectionMode,
     toggleSelectionMode,
     trashNotes,
-    moveNoteToTrash,
-    moveNoteToTrashAndChildren,
+    moveNoteToTrashWithoutChildren,
     restoreNoteFromTrash,
     emptyTrash,
     favoriteNotes,

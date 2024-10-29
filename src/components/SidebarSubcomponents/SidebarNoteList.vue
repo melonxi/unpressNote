@@ -63,9 +63,6 @@
                     <el-dropdown-item command="moveToTrash">
                       <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
-                    <el-dropdown-item command="moveToTrashWithChildren">
-                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱（包括子笔记）
-                    </el-dropdown-item>
                     <el-dropdown-item :command="getLatestKnowledgeBaseStatus(data.id) ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase'">
                       <el-icon>
                         <component :is="iconComponents[getLatestKnowledgeBaseStatus(data.id) ? 'DatabaseSuccess' : 'DatabaseSync']" />
@@ -187,9 +184,6 @@ const handleCommand = async (command, data) => {
     case 'moveToTrash':
       await handleMoveToTrash(data)
       break
-    case 'moveToTrashWithChildren':
-      await handleMoveToTrashWithChildren(data)
-      break
     case 'copyNoteId':
       await copyNoteId(data.id)
       break
@@ -212,21 +206,11 @@ const handleCommand = async (command, data) => {
 
 const handleMoveToTrash = async (note) => {
   try {
-    await noteStore.moveNoteToTrash(note.id)
+    await noteStore.moveNoteToTrashWithoutChildren(note.id)
     ElMessage.success(`笔记已移动到垃圾箱: ${note.title}`)
   } catch (error) {
     console.error('Failed to move note to trash:', error)
     ElMessage.error('移动笔记到垃圾箱失败')
-  }
-}
-
-const handleMoveToTrashWithChildren = async (note) => {
-  try {
-    await noteStore.moveNoteToTrashAndChildren(note.id)
-    ElMessage.success(`笔记及其子笔记已移动到垃圾箱: ${note.title}`)
-  } catch (error) {
-    console.error('Failed to move note and children to trash:', error)
-    ElMessage.error('移动笔记及其子笔记到垃圾箱失败')
   }
 }
 
