@@ -4,27 +4,36 @@
     
     <template v-if="!isEditing">
       <div class="section-header">
-        <div class="section-title-wrapper" @click="$emit('startEditing')">
+        <div class="section-title-wrapper">
           <newspaper-folding theme="outline" size="18" />
           <h3 class="section-title">笔记总结</h3>
         </div>
-        <el-tooltip
-          :content="isGenerateDisabled ? '当前笔记内容为空' : '生成笔记总结'"
-          placement="top"
-          :disabled="!isGenerateDisabled"
-        >
+        <div class="header-actions">
           <el-button 
             class="generate-btn" 
             @click="generateAndSyncSummary" 
-            :loading="isGenerating" 
-            :disabled="isGenerateDisabled"
+            :loading="isGenerating"
             size="small"
           >
             {{ isGenerating ? '生成中...' : '生成' }}
           </el-button>
-        </el-tooltip>
+          <el-button
+            class="edit-btn"
+            @click="$emit('startEditing')"
+            size="small"
+          >
+            <more-one theme="outline" size="18" />
+          </el-button>
+        </div>
       </div>
-      <div class="summary-display">{{ editableSummary || '暂无总结' }}</div>
+      <div class="summary-display">
+        <template v-if="showEmptyContentMessage">
+          <div class="empty-content-message">当前笔记内容为空</div>
+        </template>
+        <template v-else>
+          {{ editableSummary || '暂无总结' }}
+        </template>
+      </div>
     </template>
     
     <template v-else>
@@ -92,8 +101,7 @@ import { ref, watch, onMounted, computed } from 'vue'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
-import { NewspaperFolding } from '@icon-park/vue-next'
-import { Left } from '@icon-park/vue-next'
+import { NewspaperFolding, Left, MoreOne } from '@icon-park/vue-next'
 import { useRagStore } from '@/store/ragStore'
 
 const props = defineProps({
@@ -108,7 +116,10 @@ const ragStore = useRagStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = ref(null)
+const currentNoteContent = computed(() => {
+  if (!currentNoteId.value) return null;
+  return noteStore.noteContents[currentNoteId.value] || null;
+});
 
 const editableSummary = ref('')
 const isGenerating = ref(false)
@@ -120,17 +131,6 @@ const currentSummary = computed(() => {
   const overview = noteOverviewStore.noteOverviews.find(o => o.noteId === currentNoteId.value)
   return overview ? overview.summary : ''
 })
-
-watch(currentNoteId, async (newNoteId) => {
-  if (newNoteId) {
-    currentNoteContent.value = await noteStore.getNoteContent(newNoteId)
-    // 添加这一行来同步获取笔记总结
-    editableSummary.value = currentSummary.value
-  } else {
-    currentNoteContent.value = null
-    editableSummary.value = ''  // 清空总结
-  }
-}, { immediate: true })
 
 onMounted(() => {
   if (currentNoteId.value) {
@@ -239,26 +239,26 @@ async function deleteSummary() {
   }
 }
 
-async function generateAndSyncSummary() {
-  console.log("currentNoteContent.value", currentNoteContent.value)
-  if (isGenerateDisabled.value) return
+const showEmptyContentMessage = ref(false)
 
+async function generateAndSyncSummary() {
+  const extractedText = extractAllTextContent(currentNoteContent.value)
+  
+  if (!extractedText.trim()) {
+    showEmptyContentMessage.value = true
+    return
+  }
+
+  showEmptyContentMessage.value = false
   isGenerating.value = true
 
   try {
-    const noteContent = currentNoteContent.value
-    const extractedText = extractAllTextContent(noteContent)
-
     const generatedSummary = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
-    
-    // 更新 editableSummary 和保存到 noteOverviews
     editableSummary.value = generatedSummary
     await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, generatedSummary)
-
-    // 将笔记总结写入向量库
     await ragStore.addDocumentToVectorStore(currentNoteId.value, generatedSummary)
 
-    ElMessage.success('笔记总结已生成并同到向量库')
+    ElMessage.success('笔记总结已生成并同步到向量库')
     emit('fetchNoteDetails')
   } catch (error) {
     console.error('生成和同步笔记总结失败:', error)
@@ -267,14 +267,6 @@ async function generateAndSyncSummary() {
     isGenerating.value = false
   }
 }
-
-const isGenerateDisabled = computed(() => {
-  const noteContent = currentNoteContent.value
-  console.log('noteContent:', noteContent)
-  const extractedText = extractAllTextContent(noteContent)
-  console.log('extractedText:', extractedText)
-  return !extractedText.trim()
-})
 </script>
 
 <style scoped>
@@ -446,6 +438,12 @@ const isGenerateDisabled = computed(() => {
 .editing-container::-webkit-scrollbar-thumb {
   background: var(--el-border-color);
   border-radius: 4px;
+}
+
+.empty-content-message {
+  color: var(--el-text-color-secondary);
+  text-align: center;
+  padding: 20px 0;
 }
 </style>
 

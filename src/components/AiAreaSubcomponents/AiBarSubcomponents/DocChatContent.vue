@@ -46,7 +46,15 @@
         </div>
       </template>
       <div v-else class="no-chat-selected">
-        <p>选择列表对话，或者直接在输入框开始新对话</p>
+        <template v-if="currentDocChat">
+          <div class="empty-chat-prompt">
+            <h3>{{ currentDocChat.title }}</h3>
+            <p>在输入框输入内容开始聊天</p>
+          </div>
+        </template>
+        <template v-else>
+          <p>在输入框输入内容回车开始一个新聊天</p>
+        </template>
       </div>
     </div>
 
@@ -438,7 +446,7 @@ const toggleShowAllSimilarNotes = () => {
 
 // 在 script setup 中添加新的方法
 const handleEnterPress = (e) => {
-  // 如果按下了 shift + enter，插入换行
+  // 如果按下�� shift + enter，插入换行
   if (e.shiftKey) {
     return
   }
@@ -455,7 +463,27 @@ const handleEnterPress = (e) => {
   align-items: center;
   height: 100%;
   color: var(--text-secondary);
+  text-align: center;
 }
+
+.empty-chat-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.empty-chat-prompt h3 {
+  color: var(--text-primary);
+  margin: 0;
+  font-size: 18px;
+}
+
+.empty-chat-prompt p {
+  margin: 0;
+  color: var(--text-secondary);
+}
+
 .chat-content {
   display: flex;
   height: 100%;

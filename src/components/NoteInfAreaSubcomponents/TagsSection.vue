@@ -1,18 +1,42 @@
 <template>
   <div class="section-card tags-section" :class="{ 'editing': isEditing }">
     <template v-if="!isEditing">
-      <div class="section-header" @click="$emit('startEditing')">
-        <tag-one theme="outline" size="18" />
-        <h3 class="section-title">标签</h3>
+      <div class="section-header">
+        <div class="section-title-wrapper">
+          <tag-one theme="outline" size="18" />
+          <h3 class="section-title">标签</h3>
+        </div>
+        <div class="header-actions">
+          <el-button 
+            class="generate-btn" 
+            @click="generateAndSyncTags" 
+            :loading="isGenerating"
+            size="small"
+          >
+            {{ isGenerating ? '生成中...' : '生成' }}
+          </el-button>
+          <el-button
+            class="edit-btn"
+            @click="$emit('startEditing')"
+            size="small"
+          >
+            <more-one theme="outline" size="18" />
+          </el-button>
+        </div>
       </div>
       <div class="tags">
-        <el-tag
-          v-for="tag in noteTags"
-          :key="tag.id"
-          size="small"
-        >
-          {{ tag.name }}
-        </el-tag>
+        <template v-if="showEmptyContentMessage">
+          <div class="empty-content-message">当前笔记内容为空</div>
+        </template>
+        <template v-else>
+          <el-tag
+            v-for="tag in noteTags"
+            :key="tag.id"
+            size="small"
+          >
+            {{ tag.name }}
+          </el-tag>
+        </template>
       </div>
     </template>
     
@@ -95,7 +119,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { TagOne, Left } from '@icon-park/vue-next'
+import { TagOne, Left, MoreOne } from '@icon-park/vue-next'
 
 import { useTagStore } from '@/store/tagStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -112,10 +136,8 @@ const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 const currentNoteContent = computed(() => {
-  if (currentNoteId.value) {
-    return noteStore.getNoteContent(currentNoteId.value)
-  }
-  return null
+  if (!currentNoteId.value) return null;
+  return noteStore.noteContents[currentNoteId.value] || null;
 })
 
 const inputValue = ref('')
@@ -241,6 +263,43 @@ function showInput() {
     saveTagInput.value.focus()
   })
 }
+
+const isGenerating = ref(false)
+const showEmptyContentMessage = ref(false)
+
+async function generateAndSyncTags() {
+  const extractedText = extractAllTextContent(currentNoteContent.value)
+  
+  if (!extractedText.trim()) {
+    showEmptyContentMessage.value = true
+    return
+  }
+
+  showEmptyContentMessage.value = false
+  isGenerating.value = true
+
+  try {
+    const existingTags = Array.isArray(noteTags.value) ? noteTags.value : []
+    const generatedTags = await tagStore.generateSuggestedTags(currentNoteId.value, extractedText, existingTags)
+    
+    // 为每个生成的标签创建数据库记录并关联到笔记
+    for (const tagName of generatedTags) {
+      let tag = tagStore.tags.find(t => t.name === tagName)
+      if (!tag) {
+        tag = await tagStore.addTag({ name: tagName })
+      }
+      await tagStore.addTagToNote(currentNoteId.value, tag.id)
+    }
+
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    ElMessage.success('标签已生成并关联到笔记')
+  } catch (error) {
+    console.error('生成和关联标签失败:', error)
+    ElMessage.error('生成和关联标签失败')
+  } finally {
+    isGenerating.value = false
+  }
+}
 </script>
 
 <style scoped>
@@ -266,9 +325,15 @@ function showInput() {
 
 .section-header {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.section-title-wrapper {
+  display: flex;
   align-items: center;
   cursor: pointer;
-  margin-bottom: 12px;
 }
 
 .section-title {
@@ -276,6 +341,11 @@ function showInput() {
   font-weight: bold;
   color: var(--el-text-color-primary);
   margin: 0 0 0 8px;
+}
+
+.generate-btn {
+  font-size: 12px;
+  padding: 6px 10px;
 }
 
 .tags {
@@ -410,5 +480,11 @@ function showInput() {
 
 .generate-tag:hover {
   background-color: var(--el-color-success-light-7);
+}
+
+.empty-content-message {
+  color: var(--el-text-color-secondary);
+  text-align: center;
+  padding: 20px 0;
 }
 </style>

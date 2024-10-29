@@ -2,14 +2,37 @@
   <div class="section-card related-chats-section" :class="{ 'editing': isEditing }">
     <template v-if="!isEditing">
       <div class="section-header">
-        <div class="section-title-wrapper" @click="$emit('startEditing')">
+        <div class="section-title-wrapper">
           <communication theme="outline" size="18" />
           <h3 class="section-title">相关对话</h3>
+        </div>
+        <div class="header-actions">
+          <el-button
+            class="create-chat-btn"
+            type="primary"
+            size="small"
+            @click="createAndLinkNewChat"
+            :loading="isCreatingChat"
+          >
+            <plus theme="outline" size="16" />
+            新建关联聊天
+          </el-button>
+          <el-button
+            class="edit-btn"
+            @click="$emit('startEditing')"
+            size="small"
+          >
+            <more-one theme="outline" size="18" />
+          </el-button>
         </div>
       </div>
       <ul v-if="relatedChats.length > 0" class="related-chats-list">
         <li v-for="chat in relatedChats" :key="chat.id">
-          <span @click="showChatInfo(chat)" class="chat-title">
+          <span 
+            @click="showChatInfo(chat)" 
+            class="chat-title"
+            :class="{ 'active': chat.id === docChatStore.currentDocChatId }"
+          >
             {{ chat.title }}
           </span>
           <div class="chat-actions">
@@ -39,7 +62,11 @@
             </div>
             <ul class="related-chats-list">
               <li v-for="chat in relatedChats" :key="chat.id">
-                <span @click="showChatInfo(chat)" class="chat-title">
+                <span 
+                  @click="showChatInfo(chat)" 
+                  class="chat-title"
+                  :class="{ 'active': chat.id === docChatStore.currentDocChatId }"
+                >
                   {{ chat.title }}
                 </span>
                 <div class="chat-actions">
@@ -90,61 +117,6 @@
         </div>
       </div>
     </template>
-
-    <el-dialog
-      v-model="dialogVisible"
-      :title="selectedChat ? selectedChat.title : 'Chat Info'"
-      width="50%"
-    >
-      <div v-if="selectedChat">
-        <p><strong>ID:</strong> {{ selectedChat.id }}</p>
-        <p><strong>Created:</strong> {{ new Date(selectedChat.timestamp).toLocaleString() }}</p>
-        <h4>Content:</h4>
-        <p>{{ selectedChat.content }}</p>
-      </div>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="dialogVisible = false">Close</el-button>
-        </span>
-      </template>
-    </el-dialog>
-
-    <el-dialog
-      v-model="settingsDialogVisible"
-      title="Chat Settings"
-      width="30%"
-    >
-      <p>Chat ID: {{ selectedChat?.id }}</p>
-      <p>Title: {{ selectedChat?.title }}</p>
-      <!-- Add more settings options here -->
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="settingsDialogVisible = false">Close</el-button>
-        </span>
-      </template>
-    </el-dialog>
-
-    <el-dialog
-      v-model="linkChatDialogVisible"
-      title="Link New Chat"
-      width="30%"
-    >
-      <el-select v-model="selectedChatToLink" placeholder="Select a chat to link">
-        <el-option
-          v-for="chat in availableChatsToLink"
-          :key="chat.id"
-          :label="chat.title"
-          :value="chat.id"
-        >
-        </el-option>
-      </el-select>
-      <template #footer>
-        <span class="dialog-footer">
-          <el-button @click="linkChatDialogVisible = false">Cancel</el-button>
-          <el-button type="primary" @click="linkNewChat">Link</el-button>
-        </span>
-      </template>
-    </el-dialog>
   </div>
 </template>
 
@@ -154,7 +126,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { ElDialog, ElButton, ElMessageBox, ElMessage } from 'element-plus'
-import { Communication, Left, LinkOne, Unlink } from '@icon-park/vue-next'
+import { Communication, Left, LinkOne, Unlink, Plus, MoreOne } from '@icon-park/vue-next'
 
 const props = defineProps({
   isEditing: Boolean
@@ -182,6 +154,8 @@ const chatsToFind = ref(5)
 const isFindingChats = ref(false)
 const foundChats = ref([])
 
+const isCreatingChat = ref(false)
+
 const fetchRelatedChats = async () => {
   if (currentNoteId.value) {
     const chats = await docChatStore.getAssociatedChats(currentNoteId.value)
@@ -199,8 +173,7 @@ onMounted(fetchRelatedChats)
 watch(currentNoteId, fetchRelatedChats)
 
 const showChatInfo = (chat) => {
-  selectedChat.value = chat
-  dialogVisible.value = true
+  docChatStore.setCurrentDocChat(chat.id) // 设置为当前聊天
 }
 
 const findSimilarChats = async () => {
@@ -301,6 +274,36 @@ const retryFindSimilarChats = () => {
 
 const discardFoundChats = () => {
   foundChats.value = []
+}
+
+const createAndLinkNewChat = async () => {
+  if (!currentNoteId.value) {
+    ElMessage.warning('请先选择一个笔记')
+    return
+  }
+
+  try {
+    isCreatingChat.value = true
+    
+    // 1. 创建新聊天
+    const newChat = await docChatStore.createNewDocChat()
+    
+    // 2. 关联到当前笔记
+    await docChatStore.associateChatWithNote(newChat.id, currentNoteId.value)
+    
+    // 3. 刷新关联聊天列表
+    await fetchRelatedChats()
+    
+    // 4. 设置为当前聊天（替代路由导航）
+    docChatStore.setCurrentDocChat(newChat.id)
+    
+    ElMessage.success('新聊天已创建并关联')
+  } catch (error) {
+    console.error('Failed to create and link new chat:', error)
+    ElMessage.error('创建聊天失败')
+  } finally {
+    isCreatingChat.value = false
+  }
 }
 </script>
 
@@ -419,6 +422,21 @@ const discardFoundChats = () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+.chat-title:hover {
+  background-color: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.chat-title.active {
+  background-color: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+  font-weight: 500;
 }
 
 .section-actions {
@@ -478,6 +496,97 @@ const discardFoundChats = () => {
 .found-chats-list::-webkit-scrollbar-thumb {
   background: var(--el-border-color);
   border-radius: 3px;
+}
+
+.create-chat-btn {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.create-chat-btn :deep(.i-icon) {
+  margin-right: 4px;
+}
+
+/* 统一的列表样式 */
+.related-chats-list li, .found-chats-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+  padding: 2px;
+  border-radius: 4px;
+}
+
+/* 统一的标题样式 */
+.chat-title {
+  flex-grow: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+}
+
+/* 悬停效果 */
+.chat-title:hover {
+  background-color: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+/* 激活状态 */
+.chat-title.active {
+  background-color: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+  font-weight: 500;
+}
+
+/* 确保编辑模式下的样式一致 */
+.editing-container .chat-title {
+  /* 与非编辑状态保持一致的样式 */
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+
+.editing-container .chat-title:hover {
+  background-color: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.editing-container .chat-title.active {
+  background-color: var(--el-color-primary-light-8);
+  color: var(--el-color-primary);
+  font-weight: 500;
+}
+
+/* 优化按钮间距 */
+.chat-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+}
+
+/* 优化按钮样式 */
+.chat-actions .el-button {
+  padding: 4px;
+}
+
+/* 列表间距优化 */
+.related-chats-list li:first-child {
+  margin-top: 0;
+}
+
+.related-chats-list li:last-child {
+  margin-bottom: 0;
+}
+
+.header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 </style>
 
