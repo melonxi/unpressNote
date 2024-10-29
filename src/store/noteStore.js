@@ -766,6 +766,41 @@ export const useNoteStore = defineStore('notes', () => {
     return noteContents.value[noteId]
   }
 
+  // 添加新的批量移动到垃圾箱方法
+  async function batchMoveToTrash(noteIds) {
+    try { 
+      // 批量处理所有笔记
+      for (const noteId of noteIds) {
+        const noteToTrash = noteTreeMap.value[noteId];
+        if (!noteToTrash) continue;
+
+        // 获取所有子笔记
+        const childNotes = Object.values(noteTreeMap.value)
+          .filter(note => note.parent_id === noteId);
+
+        // 更新子笔记的 parent_id 为原笔记的 parent_id
+        childNotes.forEach(childNote => {
+          childNote.parent_id = noteToTrash.parent_id;
+        });
+
+        // 更新被删除笔记的状态
+        noteToTrash.is_trash = true;
+        noteToTrash.parent_id = '0';
+        
+        // 关闭笔记
+        closeNote(noteId);
+      }
+
+      // 所有笔记处理完成后，只进行一次更新操作
+      noteTreeMap.value = { ...noteTreeMap.value };
+      saveNoteTreeToLocalStorage();
+      await syncNotesToDatabase();
+
+    } catch (error) {
+      console.error('批量移动笔记到垃圾箱失败:', error);
+      throw error;
+    }
+  }
 
   return {
     treeData,
@@ -808,6 +843,7 @@ export const useNoteStore = defineStore('notes', () => {
     copyNote,
     moveNote,
     getNoteContent,
+    batchMoveToTrash,
   }
 })
 

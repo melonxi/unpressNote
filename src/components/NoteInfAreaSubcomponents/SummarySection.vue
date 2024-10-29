@@ -270,7 +270,6 @@ async function generateAndSyncSummary() {
 
 const isGenerateDisabled = computed(() => {
   const noteContent = currentNoteContent.value
-  //打印noteContent的类型 
   console.log('noteContent:', noteContent)
   const extractedText = extractAllTextContent(noteContent)
   console.log('extractedText:', extractedText)

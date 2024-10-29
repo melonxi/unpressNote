@@ -140,9 +140,7 @@ const batchMoveToTrash = async () => {
         type: 'warning',
       }
     )
-    for (const noteId of noteStore.selectedNotes) {
-      await noteStore.moveNoteToTrashWithoutChildren(noteId)
-    }
+    await noteStore.batchMoveToTrash(noteStore.selectedNotes)
     noteStore.setSelectedNotes([])
     noteStore.toggleSelectionMode()
     ElMessage.success('选中的笔记已移动到垃圾箱')

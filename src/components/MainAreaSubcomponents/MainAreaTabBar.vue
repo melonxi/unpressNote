@@ -318,18 +318,50 @@ const summarizeAndVectorizeChat = async () => {
 // Add this new computed property
 const notePathMap = computed(() => {
   const pathMap = {}
-  openNotes.value.forEach(note => {
+  
+  const buildNotePath = (noteId) => {
     const path = []
-    let currentNote = note
+    let currentNote = noteStore.noteTreeMap[noteId]
     
-    while (currentNote) {
-      path.unshift(currentNote.title)
-      currentNote = noteStore.noteTreeMap[currentNote.parent_id]
+    // 如果笔记不存在或在垃圾箱中，返回空路径
+    if (!currentNote || currentNote.is_trash) {
+      return null
     }
     
-    pathMap[note.id] = path.join(' > ')
+    // 从当前笔记往上遍历构建路径
+    while (currentNote) {
+      // 如果遇到已在垃圾箱中的父笔记，中断路径构建
+      if (currentNote.is_trash) {
+        return null
+      }
+      path.unshift(currentNote.title)
+      
+      // 如果是根笔记（parent_id 为 0 或 '0'），结束遍历
+      if (currentNote.parent_id === '0' || currentNote.parent_id === 0) {
+        break
+      }
+      
+      currentNote = noteStore.noteTreeMap[currentNote.parent_id]
+      // 如果父笔记不存在，中断路径构建
+      if (!currentNote) {
+        return null
+      }
+    }
+    
+    return path.join(' > ')
+  }
+  
+  // 为每个打开的笔记构建路径
+  openNotes.value.forEach(note => {
+    const path = buildNotePath(note.id)
+    if (path) {
+      pathMap[note.id] = path
+    } else {
+      // 如果笔记在垃圾箱中或路径无效，显示特殊标记
+      pathMap[note.id] = '(已删除)'
+    }
   })
-  console.log('notePathMap', pathMap)
+  
   return pathMap
 })
 </script>

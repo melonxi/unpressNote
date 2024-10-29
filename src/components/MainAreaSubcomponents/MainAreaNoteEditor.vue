@@ -57,10 +57,8 @@ const updateNoteTitle = debounce(() => {
 
 // 更新笔记内容
 watch(noteContent, (newContent) => {
-  if (currentNote.value) {
+  if (currentNote.value && !isLoading.value) {
     noteStore.updateNoteInEditor(currentNote.value.id, 'content', toRaw(newContent))
-  } else {
-    console.warn('noteContent changed but currentNote is null')
   }
 }, { deep: true })
 
@@ -70,15 +68,23 @@ watch(noteContent, (newContent) => {
 // 通过设置watch监听currentNote变量，当其变化时，调用loadNote方法
 // 入参是当前笔记的结构信息,不包含笔记内容
 const loadNote = async (note) => {
-  isLoading.value = true
-  if (note) {
-    noteTitle.value = note.title
-    noteContent.value = await noteStore.getNoteContent(note.id)
-  } else {
-    noteTitle.value = ''
-    noteContent.value = { type: 'doc', content: [] }
+  try {
+    isLoading.value = true
+    if (note) {
+      noteTitle.value = note.title
+      const content = await noteStore.getNoteContent(note.id)
+      if (currentNote.value?.id === note.id) {
+        noteContent.value = content
+      }
+    } else {
+      noteTitle.value = ''
+      noteContent.value = { type: 'doc', content: [] }
+    }
+  } catch (error) {
+    console.error('Failed to load note:', error)
+  } finally {
+    isLoading.value = false
   }
-  isLoading.value = false
 }
 
 // Watch for changes in the current note

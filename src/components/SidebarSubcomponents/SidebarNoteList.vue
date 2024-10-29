@@ -52,17 +52,25 @@
                 </el-icon>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <!-- 笔记基本操作组 -->
+                    <el-dropdown-item command="renameNote">
+                      <el-icon><FileEditingOne theme="outline" /></el-icon>重命名笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item command="copyNote">
+                      <el-icon><CopyOne theme="outline" /></el-icon>复制笔记
+                    </el-dropdown-item>
+                    <el-dropdown-item command="moveNote">
+                      <el-icon><AfferentThree theme="outline" /></el-icon>移动笔记
+                    </el-dropdown-item>
+                    
+                    <el-dropdown-item divided></el-dropdown-item>
+                    
+                    <!-- 笔记标记组 -->
                     <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
                       <el-icon :class="{ 'is-favorite': data.is_favorite }">
                         <component :is="iconComponents[data.is_favorite ? 'StarOne' : 'Star']" />
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
-                    </el-dropdown-item>
-                    <el-dropdown-item command="copyNoteId">
-                      <el-icon><CopyLink theme="outline" /></el-icon>复制笔记ID
-                    </el-dropdown-item>
-                    <el-dropdown-item command="moveToTrash">
-                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
                     <el-dropdown-item :command="getLatestKnowledgeBaseStatus(data.id) ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase'">
                       <el-icon>
@@ -70,14 +78,19 @@
                       </el-icon>
                       {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
                     </el-dropdown-item>
-                    <el-dropdown-item command="copyNote">
-                      <el-icon><CopyOne theme="outline" /></el-icon>复制笔记
+                    
+                    <el-dropdown-item divided></el-dropdown-item>
+                    
+                    <!-- 工具操作组 -->
+                    <el-dropdown-item command="copyNoteId">
+                      <el-icon><CopyLink theme="outline" /></el-icon>复制笔记ID
                     </el-dropdown-item>
-                    <el-dropdown-item command="renameNote">
-                      <el-icon><FileEditingOne theme="outline" /></el-icon>重命名笔记
-                    </el-dropdown-item>
-                    <el-dropdown-item command="moveNote">
-                      <el-icon><AfferentThree theme="outline" /></el-icon>移动笔记
+                    
+                    <el-dropdown-item divided></el-dropdown-item>
+                    
+                    <!-- 危险操作组 -->
+                    <el-dropdown-item command="moveToTrash">
+                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -392,7 +405,7 @@ const moveNote = (note) => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
-  text-align: center; /* 新增：文本居中 */
+  text-align: center; /* 新增：��本居中 */
   display: flex; /* 新增：使用 flex 布局 */
   align-items: center; /* 新增：垂直居中 */
 }
