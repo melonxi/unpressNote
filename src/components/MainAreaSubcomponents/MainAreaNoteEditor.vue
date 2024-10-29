@@ -22,7 +22,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted, nextTick } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, toRaw } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
@@ -58,7 +58,7 @@ const updateNoteTitle = debounce(() => {
 // 更新笔记内容
 watch(noteContent, (newContent) => {
   if (currentNote.value) {
-    noteStore.updateNoteInEditor(currentNote.value.id, 'content', newContent)
+    noteStore.updateNoteInEditor(currentNote.value.id, 'content', toRaw(newContent))
   } else {
     console.warn('noteContent changed but currentNote is null')
   }

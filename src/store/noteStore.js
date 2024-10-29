@@ -222,7 +222,7 @@ export const useNoteStore = defineStore('notes', () => {
   // 功能：将内存中的单个笔记noteTreeMap的指定字段或完整笔记同步到本地的dexie数据库
   // 步骤：
   // 1. 从数据库中获取指定笔记
-  // 2. 更新指定字段或完整笔记
+  // 2. 更新指定字或完整笔记
   // 3. 更新updated_at
   // 4. 更新数据库
   async function updateNoteToDatabase(noteId, field, updatedData) {
@@ -239,7 +239,7 @@ export const useNoteStore = defineStore('notes', () => {
             updated_at: new Date().toISOString()
           }
         } else if (field === 'content') {
-          updatedNote.content = JSON.parse(JSON.stringify(updatedData)) // 确保深拷贝
+          updatedNote.content = updatedData
           updatedNote.updated_at = new Date().toISOString()
         } else {
           updatedNote[field] = updatedData
@@ -251,7 +251,7 @@ export const useNoteStore = defineStore('notes', () => {
       console.error('更新数据库失败，详细信息：', {
         noteId,
         field,
-        updatedData: JSON.stringify(updatedData, null, 2),
+        updatedData,
         error
       })
       ElMessage.error('Failed to save note to database')
@@ -266,8 +266,8 @@ export const useNoteStore = defineStore('notes', () => {
       const note = noteTreeMap.value[noteId]
       if (note) {
         if (field === 'content') {
-          // 确保存储的是纯数据对象
-          noteContents.value[noteId] = JSON.parse(JSON.stringify(updatedData))
+          // 直接赋值，因为传入的 updatedData 已经是普通对象
+          noteContents.value[noteId] = updatedData
         } else {
           const oldValue = note[field]
           note[field] = typeof updatedData === 'string' ? updatedData.trim() : updatedData
@@ -672,34 +672,33 @@ export const useNoteStore = defineStore('notes', () => {
         throw new Error('原始笔记不存在')
       }
 
-      // 确保原始笔记内容已加载，并等待加载完成
       const originalContent = await getNoteContent(noteId)
       if (!originalContent) {
         throw new Error('无法加载原始笔记内容')
       }
 
+      // 创建新笔记结构
       const newNote = {
-        is_trash: originalNote.is_trash,
-        is_favorite: originalNote.is_favorite,
-        is_in_knowledge_base: originalNote.is_in_knowledge_base,
         id: uuidv4(),
         title: `${originalNote.title} (复制)`,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
-        children: [],
-        parent_id: originalNote.parent_id
+        parent_id: originalNote.parent_id,
+        is_trash: originalNote.is_trash,
+        is_favorite: originalNote.is_favorite,
+        is_in_knowledge_base: originalNote.is_in_knowledge_base,
+        children: []
       }
 
-      // 添加newNote笔记结构到内存noteTreeMap，并处理父子结构
+      // 保存笔记结构
       noteTreeMap.value[newNote.id] = newNote
       
-      // 复制笔记内容到内存
-      noteContents.value[newNote.id] = JSON.parse(JSON.stringify(originalContent))
+      // 创建内容的深拷贝
+      // 这个深拷贝是必要的，确保新笔记内容完全独立
+      noteContents.value[newNote.id] = structuredClone(originalContent)
       
-      // 保存到本地存储
+      // 保存到存储
       saveNoteTreeToLocalStorage()
-
-      // 保存到数据库，确保包含内容
       await syncNotesToDatabase()
 
       // 验证复制是否成功
@@ -707,6 +706,7 @@ export const useNoteStore = defineStore('notes', () => {
       if (!copiedContent || Object.keys(copiedContent).length === 0) {
         throw new Error('复制的笔记内容为空')
       }
+
       ElMessage.success('笔记复制成功') 
     } catch (error) {
       console.error('复制笔记失败:', error)
