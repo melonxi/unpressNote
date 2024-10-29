@@ -396,6 +396,8 @@ onMounted(() => {
     editorRef.value.addEventListener('click', selectImage);
     // 添加新的事件监听
     document.querySelector('.editor-content-wrapper')?.addEventListener('click', handleEditorClick);
+    // 添加右键点击事件监听
+    document.querySelector('.editor-content-wrapper')?.addEventListener('contextmenu', onContextMenu);
   }
 });
 
@@ -405,6 +407,8 @@ onUnmounted(() => {
     editorRef.value.removeEventListener('click', selectImage);
     // 移除事件监听
     document.querySelector('.editor-content-wrapper')?.removeEventListener('click', handleEditorClick);
+    // 移除右键点击事件监听
+    document.querySelector('.editor-content-wrapper')?.removeEventListener('contextmenu', onContextMenu);
   }
 });
 
