@@ -80,16 +80,18 @@ export const useNoteStore = defineStore('notes', () => {
   });
 
   async function initializeNoteTree() {
+    console.log("初始化笔记树")
     try {
       const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
       if (treeStructure) {
+        console.log("从localStorage中加载笔记树")
         noteTreeMap.value = JSON.parse(treeStructure)
       } else {
+        console.log("从数据库中加载笔记树")
         await loadNotesFromDB()
       }
     } catch (error) {
       console.error('Error loading note tree, loading from database...', error)
-      await loadNotesFromDB()
     }
     isInitialized.value = true
   }
@@ -111,10 +113,9 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = treeMap
       buildTreeStructure()
       saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
     } catch (error) {
       console.error('Failed to fetch notes:', error)
-      ElMessage.error('Failed to load notes')
+      ElMessage.error('Failed to load notes from database')
     }
   }
 
@@ -279,33 +280,6 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function addNote(note) {
-    try {
-      const id = note.id || uuidv4();  // 使用 UUID 替代 Date.now().toString()
-      noteTreeMap.value[id] = { 
-        ...note, 
-        id, 
-        is_trash: false,
-        is_in_knowledge_base: false,
-        is_favorite:  false  // 确保设置默认值
-      };
-      if (note.parent_id !== '0') {
-        const parentNote = noteTreeMap.value[note.parent_id];
-        if (parentNote) {
-          parentNote.children = parentNote.children || [];
-          parentNote.children.push(noteTreeMap.value[id]);
-        } else {
-          console.warn(`父笔记 ${note.parent_id} 不存在`);
-        }
-      }
-      return noteTreeMap.value[id];
-    } catch (error) {
-      console.error('添加笔记失败:', error);
-      ElMessage.error('添加笔记失败');
-      throw error;
-    }
-  }
-
   function createEmptyContent() {
     return {
       type: 'doc',
@@ -313,23 +287,58 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // 更新 createNote 函数
+  // 创建新笔记
   async function createNote(parentId = null, title = 'New Note') {
+    // 1. 创建新笔记对象
     const newNote = {
       id: uuidv4(),
       title: title,
+      content: createEmptyContent(),
       parent_id: parentId,
       children: [],
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
+      is_trash: false,
+      is_in_knowledge_base: false,
+      is_favorite: false
     }
-    const addedNote = await addNote(newNote)
-    noteTreeMap.value[addedNote.id] = addedNote
-    noteContents.value[addedNote.id] = createEmptyContent()
-    
-    saveNoteTreeToLocalStorage()
-    await syncNotesToDatabase()
-    
+    // 2. 解构赋值，分离content
+    const { content, ...noteWithoutContent } = newNote
+    // 3. 更新内存中的数据结构
+    noteTreeMap.value[newNote.id] = noteWithoutContent
+    noteContents.value[newNote.id] = content
+    // 4.. 如果有父笔记，更新父笔记的children
+    if (parentId && parentId !== '0') {
+      const parentNote = noteTreeMap.value[parentId]
+      if (parentNote) {
+        parentNote.children.push(newNote)
+      }
+    }
+
+    // 5. 批量更新存储
+    try {
+      // 更新 localStorage (只存储笔记结构，不包含内容)
+      const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
+      storedTreeMap[newNote.id] = noteWithoutContent
+      localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
+
+      // 6.更新数据库,注意应该包含笔记内容但是不包含children数组
+      await db.notes.add({
+        id: newNote.id,
+        title: newNote.title,
+        content: JSON.stringify(newNote.content),
+        parent_id: newNote.parent_id,
+        created_at: newNote.created_at,
+        updated_at: newNote.updated_at,
+        is_trash: newNote.is_trash,
+        is_in_knowledge_base: newNote.is_in_knowledge_base,
+        is_favorite: newNote.is_favorite
+      })
+    } catch (error) {
+      console.error('Failed to save new note:', error)
+      ElMessage.error('Failed to create note')
+    }
+
     return newNote.id
   }
 
@@ -337,13 +346,14 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function openNote(note) {
     if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
-      openNotes.value.push({ ...note })
-      setCurrentNote(note.id)
-      
-      // 确保笔记内容被加载到 noteContents
+      // 1. 首先加载笔记内容
       if (!noteContents.value[note.id]) {
         noteContents.value[note.id] = await getNoteContent(note.id)
       }
+      
+      // 2. 内容加载完成后，再更新 UI 相关的状态
+      openNotes.value.push({ ...note })
+      setCurrentNote(note.id)
     }
   }
 
@@ -485,7 +495,7 @@ export const useNoteStore = defineStore('notes', () => {
       noteToTrash.is_trash = true;
       noteToTrash.parent_id = '0';
       noteToTrash.children = [];
-      // 可以考虑给用���一个选择，或者保持收藏状态
+      // 可以考虑给用一个选择，或者保持收藏状态
       // noteToTrash.is_favorite = false; // 移入垃圾箱时取消收藏
 
       noteTreeMap.value = { ...noteTreeMap.value };
@@ -841,7 +851,6 @@ export const useNoteStore = defineStore('notes', () => {
     isInitialized,
     initializeNoteTree,
     createNote,
-    addNote,
     updateNoteInEditor,
     deleteNote,
     openNotes,
