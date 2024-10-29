@@ -11,21 +11,35 @@
           <expand-right v-else theme="outline" size="18" :strokeWidth="3"/>
         </el-button>
       </el-tooltip>
-    </div>
-    <el-select
-        v-if="hasChatProfiles"
-        v-model="currentProfileId"
-        placeholder="选择配置文件"
-        class="profile-select"
+
+      <el-select
+        v-model="currentDocChatId"
+        placeholder="选择聊天"
+        class="chat-select"
       >
-        <el-option class="profile-option"
-          v-for="profile in chatProfiles"
-          :key="profile.id"
-          :label="getProfileLabel(profile)"
-          :value="profile.id"
+        <el-option
+          v-for="chat in docChats"
+          :key="chat.id"
+          :label="chat.title"
+          :value="chat.id"
         />
       </el-select>
-      <span v-else class="no-profiles">没有可用的聊天配置文件</span>
+    </div>
+
+    <el-select
+      v-if="hasChatProfiles"
+      v-model="currentProfileId"
+      placeholder="选择配置文件"
+      class="profile-select"
+    >
+      <el-option class="profile-option"
+        v-for="profile in chatProfiles"
+        :key="profile.id"
+        :label="getProfileLabel(profile)"
+        :value="profile.id"
+      />
+    </el-select>
+    <span v-else class="no-profiles">没有可用的聊天配置文件</span>
   </div>
 </template>
 
@@ -33,6 +47,7 @@
 import { inject, computed } from 'vue'
 import { ExpandLeft, ExpandRight } from '@icon-park/vue-next'
 import { useSettingsStore } from '@/store/settingsStore'
+import { useDocChatStore } from '@/store/docChatStore'
 import { storeToRefs } from 'pinia'
 
 const showAiHistory = inject('showAiHistory')
@@ -61,6 +76,14 @@ const currentProfileId = computed({
 
 const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
 
+const docChatStore = useDocChatStore()
+const { docChats } = storeToRefs(docChatStore)
+
+const currentDocChatId = computed({
+  get: () => docChatStore.currentDocChatId,
+  set: (id) => docChatStore.setCurrentDocChat(id)
+})
+
 function getProfileLabel(profile) {
   if (profile.interfaceType === 'ollama') {
     return profile.ollama.model
@@ -81,6 +104,13 @@ function getProfileLabel(profile) {
 .toolbar-content {
   display: flex;
   align-items: center;
+  gap: 12px;
+  flex: 1;
+}
+
+.chat-select {
+  min-width: 200px;
+  max-width: 400px;
 }
 
 .profile-select {
@@ -91,7 +121,6 @@ function getProfileLabel(profile) {
 .no-profiles {
   margin-left: auto;
 }
-
 
 /* ... 其他现有样式 ... */
 </style>
