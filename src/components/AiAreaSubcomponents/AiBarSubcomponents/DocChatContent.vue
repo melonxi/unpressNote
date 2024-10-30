@@ -159,50 +159,91 @@
       </div>
     </div>
 
+    <!-- 在 input-area 之前添加跟进问题区域 -->
+    <div v-if="followUpQuestions.length" class="follow-up-questions">
+      <div class="questions-container">
+        <el-tag
+          v-for="(question, index) in followUpQuestions"
+          :key="index"
+          class="question-tag"
+          @click="selectFollowUpQuestion(question.question)"
+        >
+          {{ question.question }}
+        </el-tag>
+      </div>
+    </div>
+
     <div class="input-area">
       <div class="input-container">
-        <el-input
-          v-model="userInput"
-          type="textarea"
-          :rows="3"
-          placeholder="输入您的问题"
-          @keyup.enter="handleEnterPress"
-          :disabled="isGenerating"
-        >
-        </el-input>
-        <div class="action-buttons">
-          <el-tooltip content="使用RAG" placement="top">
-            <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+        <!-- 左侧按钮组 -->
+        <div class="side-buttons">
+          <el-tooltip content="提示词" placement="right">
+            <el-dropdown trigger="click" @command="handlePromptSelect">
+              <el-button class="action-button" circle>
+                <toolkit theme="outline" />
+              </el-button>
+            </el-dropdown>
           </el-tooltip>
-          <el-tooltip content="发送消息" placement="top">
+          <el-tooltip content="生成跟进问题" placement="right">
             <el-button
               class="action-button"
-              :disabled="!userInput.trim() || isGenerating"
-              @click="handleSend"
+              @click="generateQuestions"
+              :disabled="isGenerating || !currentDocChat?.messages.length"
               circle
             >
-              <icon-send theme="outline" />
+              <thinking-problem theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
-            <el-button
-              class="action-button"
-              :icon="VideoPlay"
-              @click="stopGeneration"
-              circle
-            ></el-button>
-          </el-tooltip>
-          <el-tooltip content="新建文档聊天" placement="top">
-            <el-button
-              class="action-button"
-              @click="createNewDocChat"
-              :disabled="isGenerating"
-              circle
-            >
-              <icon-add theme="outline" />
-            </el-button>
-          </el-tooltip>
-          <el-tooltip content="总结聊天" placement="top">
+        </div>
+
+        <!-- 中间输入区域 -->
+        <div class="main-input-area">
+          <el-input
+            v-model="userInput"
+            type="textarea"
+            :rows="3"
+            placeholder="输入您的问题"
+            @keyup.enter="handleEnterPress"
+            :disabled="isGenerating"
+          />
+          <div class="input-actions">
+            <el-tooltip content="使用RAG" placement="top">
+              <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+            </el-tooltip>
+            <el-tooltip content="发送消息" placement="top">
+              <el-button
+                class="action-button"
+                :disabled="!userInput.trim() || isGenerating"
+                @click="handleSend"
+                circle
+              >
+                <icon-send theme="outline" />
+              </el-button>
+            </el-tooltip>
+            <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
+              <el-button
+                class="action-button"
+                :icon="VideoPlay"
+                @click="stopGeneration"
+                circle
+              />
+            </el-tooltip>
+            <el-tooltip content="新建文档聊天" placement="top">
+              <el-button
+                class="action-button"
+                @click="createNewDocChat"
+                :disabled="isGenerating"
+                circle
+              >
+                <icon-add theme="outline" />
+              </el-button>
+            </el-tooltip>
+          </div>
+        </div>
+
+        <!-- 右侧按钮组 -->
+        <div class="side-buttons">
+          <el-tooltip content="总结聊天" placement="left">
             <el-button
               class="action-button"
               @click="summarizeDocChat"
@@ -212,8 +253,7 @@
               <icon-compression theme="outline" />
             </el-button>
           </el-tooltip>
-          <!-- 新增：查找相似笔记按钮 -->
-          <el-tooltip content="查找相似笔记" placement="top">
+          <el-tooltip content="查找相似笔记" placement="left">
             <el-button
               class="action-button"
               @click="findSimilarNotes"
@@ -248,11 +288,13 @@ import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } fr
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useGlobalStore } from '@/store/globalStore'
+import { usePromptStore } from '@/store/promptStore'
 import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
 import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit } from '@element-plus/icons-vue'
-import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink } from '@icon-park/vue-next'
+import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink, Toolkit } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
+import { ThinkingProblem } from '@icon-park/vue-next'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -327,7 +369,7 @@ const handleSend = async () => {
     // 无论是新创建的还是已存在的文档聊天，都发送消息
     await sendMessage()
   } catch (error) {
-    console.error('创建文档聊天或发送消息时出:', error)
+    console.error('创建档聊天或发送消息出:', error)
     ElMessage.error('操作失败')
   }
 }
@@ -390,10 +432,13 @@ onMounted(() => {
   docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
   
-  // Add event listener
+  // 修改事件监听器，将新内容追加到现有内容
   emitter.on('copy-to-doc-chat', (text) => {
-    userInput.value = text
+    // 如果当前输入框已有内容，添加换行符
+    const prefix = userInput.value.trim() ? '\n' : ''
+    userInput.value += prefix + text
   })
+  promptStore.initializeStore()
 })
 
 onBeforeUnmount(() => {
@@ -406,9 +451,9 @@ const summarizeDocChat = async () => {
   if (!currentDocChat.value || isGenerating.value) return
 
   try {
-    ElMessage.info('正在总结文档聊天...')
+    ElMessage.info('正在总结文聊天...')
     await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id)
-    ElMessage.success('文档聊天已总结并更新标题')
+    ElMessage.success('文聊天已总结并更新标题')
   } catch (error) {
     console.error('总结文档聊天时出错:', error)
     ElMessage.error('总结文档聊天失败')
@@ -588,6 +633,37 @@ const handleEditEnter = (e) => {
     saveEdit(editingIndex.value)
   }
 }
+
+// 添加 promptStore
+const promptStore = usePromptStore()
+
+// 修改处理 prompt 选择的方法
+const handlePromptSelect = (prompt) => {
+  // 将提示词插入到输入框的最前面
+  userInput.value = prompt + (userInput.value.trim() ? '\n' + userInput.value : '')
+}
+
+// 添加跟进问题相关的状态
+const followUpQuestions = ref([])
+
+// 添加生成跟进问题的方法
+const generateQuestions = async () => {
+  if (!currentDocChat.value || isGenerating.value) return
+  
+  try {
+    ElMessage.info('正在生成跟进问题...')
+    const questions = await docChatStore.generateFollowUpQuestions()
+    followUpQuestions.value = questions
+  } catch (error) {
+    console.error('成跟进问题失败:', error)
+    ElMessage.error('生成跟进问题失败')
+  }
+}
+
+// 添加选择问题的方法
+const selectFollowUpQuestion = (question) => {
+  userInput.value = question
+}
 </script>
 
 <style scoped>
@@ -753,318 +829,78 @@ const handleEditEnter = (e) => {
 }
 
 .input-area {
-  padding: 16px;
-  background-color: var(--background-light); 
-  /* 移除了 border-top */
+  padding: 12px;
+  border-top: 1px solid var(--border-color);
 }
 
 .input-container {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-.el-input {
-  width: 100%;
-}
-
-:deep(.el-textarea__inner) {
-  background-color: var(--background-color);
-  border-color: var(--border-color);
-  color: var(--text-primary);
-  border-radius: 8px;
-}
-
-:deep(.el-textarea__inner:focus) {
-  border-color: var(--primary-color);
-}
-
-.action-buttons {
+/* 统一按钮样式 */
+.action-button {
+  margin: 0;
+  --el-button-hover-bg-color: var(--primary-color);
+  --el-button-hover-text-color: var(--text-inverted);
+  --el-button-hover-border-color: var(--primary-color);
+  width: 32px;
+  height: 32px;
+  padding: 0;
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  justify-content: center;
 }
 
+/* 侧边按钮组样式优化 */
+.side-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 主输入区域样式优化 */
+.main-input-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 输入框下方的操作按钮样式优化 */
+.input-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-left: 0;
+}
+
+/* RAG开关样式优化 */
 .rag-switch {
   --el-switch-on-color: var(--primary-color);
   --el-switch-off-color: var(--border-color);
 }
 
-.action-button {
-  --el-button-hover-bg-color: var(--primary-color);
-  --el-button-hover-text-color: var(--text-inverted);
-  --el-button-hover-border-color: var(--primary-color);
-  border-radius: 8px; /* 设置按钮圆角，与卡片和输入框保持一致 */
-}
-
-@media (max-width: 768px) {
-  .input-container {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .el-input {
-    flex-basis: 100%;
-    margin-bottom: 12px;
-  }
-
-  .action-buttons {
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .action-button {
-    flex-grow: 1;
-  }
-}
-
-/* 新增：RAG 详情对话框样式 */
-.el-dialog__body {
-  max-height: 60vh;
-  overflow-y: auto;
-}
-
-pre {
-  white-space: pre-wrap;
-  word-wrap: break-word;
-  background-color: var(--background-light);
-  padding: 10px;
-  border-radius: 8px; 
-}
-
-/* 新增：自定义 el-collapse 和 el-collapse-item 的样式 */
-:deep(.el-collapse) {
-  border: none;
-  border-radius: 8px;
-  overflow: hidden;
-  background-color: var(--background-light);
-}
-
-:deep(.el-collapse-item__header) {
-  background-color: var(--background-light);
-  border-radius: 8px 8px 0 0; 
-  border: none;
-  padding: 8px 16px;
-}
-
-:deep(.el-collapse-item__wrap) {
-  border: none;
-}
-
-:deep(.el-collapse-item__content) {
-  padding: 16px;
-  background-color: var(--background-light);
-  border-radius: 0 0 8px 8px; 
-}
-
-/* 新增：处理展开状态下的圆角 */
-/* :deep(.el-collapse-item.is-active .el-collapse-item__header) {
-  border-bottom-left-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-:deep(.el-collapse-item.is-active .el-collapse-item__content) {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-} */
-
-.similar-notes {
-  margin-top: 10px;
-}
-
-.similar-notes-list {
-  margin-top: 5px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.similar-note-tag {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.similar-note-tag:hover {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-}
-
-/* 新增：相似笔记区域样式 */
-.similar-notes-area {
-  padding: 10px 16px;
-  background-color: var(--background-light);
-  border-top: 1px solid var(--border-color);
-  max-height: 200px; /* 将最大高度从 100px 增加到 200px */
-  
-}
-
-.similar-notes-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.similar-note-tag {
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.similar-note-tag:hover {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
-}
-
-/* 修改：合并笔记区域样式 */
-.notes-area {
-  position: relative;
-  padding-left: 16px;
-  padding-right: 16px;
-  background-color: var(--background-light);
-  width: 100%;
-  transition: all 0.3s ease;  
-}
-.toggle-notes-button {
-
-  position: absolute;
-  right: 16px;
-  z-index: 1;
-}
-
-.notes-content {
-  display: flex;
-  gap: 16px;
-  margin-top: 24px;
-  transition: all 0.3s ease;  
-  overflow: hidden;
-}
-
-.notes-section {
-  flex: 1;
-  background-color: var(--background-color);
-  border-radius: 8px; /* 设置卡片圆角 */
-  padding-left: 16px;
-  padding-right: 16px;
-  padding-top: 10px;
-  padding-bottom: 10px;
-  min-width: 0;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 为保持一致，也可以给笔记区域添加阴影 */
-}
-.notes-section h5 {
-  margin-top: 0; /* 移除上边距 */
-  margin-bottom: 8px;
-}
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.tags-container {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  overflow-y: auto; /* 添加垂直滚动条 */
-  max-height: 200px; /* 设置最大高度，超出时显示滚动条 */
-}
-
-.note-tag {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  overflow: hidden;
-}
-
-.note-tag :deep(.el-tag__content) {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.link-button {
-  flex-shrink: 0;
-  margin-left: 4px;
-  padding: 2px;
-  border: none;
-  background: none;
-  cursor: pointer;
-}
-
-.link-button:hover {
-  color: var(--primary-color);
-}
-
 /* 响应式布局 */
 @media (max-width: 768px) {
-  .notes-content {
+  .input-container {
     flex-direction: column;
+    align-items: stretch;
   }
-}
 
-/* 新增：统一消息内容的字体大小 */
-.message-content {
-  font-size: 14px; /* 与 Text 组件中的 .markdown-body 字体大小一致 */
-}
+  .side-buttons {
+    flex-direction: row;
+    justify-content: center;
+    width: 100%;
+  }
 
-/* 覆盖 Text 组件的样式 */
-.message.assistant :deep(.markdown-body) {
-  font-size: 14px; /* 确保与其他文本一致 */
-}
-
-/* 可选：调整用户消息的字体大小，如果需要的话 */
-.message.user {
-  font-size: 14px;
-}
-
-/* 可选：调整其他文本元素的字体大小 */
-.message-role,
-.rag-info,
-.summary-card p {
-  font-size: 14px;
-}
-
-/* 可选：如果需要整标题大小 */
-.summary-card h4,
-.rag-note-title {
-  font-size: 16px; /* 或其他适当的大小 */
-}
-
-/* 保持输入区域的字体大小一致 */
-:deep(.el-textarea__inner) {
-  font-size: 14px;
-}
-
-/* 调整按钮和标签的字体大小 */
-.el-button,
-.el-tag {
-  font-size: 14px;
-}
-
-.message-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-
-.edit-message-container {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.edit-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: 4px;
-}
-
-/* 添加加载状态的样式 */
-.el-button.is-loading {
-  pointer-events: none;
+  .main-input-area {
+    order: -1; /* 确保输入框在移动端显示在最上方 */
+  }
 }
 </style>
 

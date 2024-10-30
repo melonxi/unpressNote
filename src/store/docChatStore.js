@@ -611,6 +611,41 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  async function generateFollowUpQuestions() {
+    if (!currentDocChat.value || currentDocChat.value.messages.length === 0) {
+      return []
+    }
+
+    const messages = [
+      {
+        role: 'system',
+        content: '基于之前的对话内容，生成3个可以继续深入讨论的问题。以JSON数组格式返回，每个问题对象包含question字段。格式示例：[{"question":"问题1"},{"question":"问题2"},{"question":"问题3"}]'
+      },
+      ...currentDocChat.value.messages,
+    ]
+
+    try {
+      const tempController = new AbortController()
+      const { fullContent } = await sendChatRequest(
+        messages,
+        () => {}, // 不需要处理中间结果
+        tempController.signal
+      )
+
+      // 解析返回的JSON字符串
+      try {
+        const questions = JSON.parse(fullContent.trim())
+        return Array.isArray(questions) ? questions : []
+      } catch (error) {
+        console.error('Failed to parse follow-up questions:', error)
+        return []
+      }
+    } catch (error) {
+      console.error('Error generating follow-up questions:', error)
+      return []
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -649,5 +684,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     getAssociatedNoteIds,
     deleteAssociationsForNote,
     updateChatMessages,
+    generateFollowUpQuestions,
   }
 })
