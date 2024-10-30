@@ -40,6 +40,12 @@
               >
                 插入内容
               </el-button>
+              <el-button 
+                @click="copyToDocChat" 
+                :disabled="isGenerating || !prompt.trim()"
+              >
+                详细了解
+              </el-button>
             </div>
             <div v-if="content" class="ai-content-box__content" ref="contentContainer">
               <Text :text="content" />
@@ -58,6 +64,7 @@ import { Close, Robot } from '@icon-park/vue-next';
 import Text from '@/components/Text.vue';
 import { useAIStore } from '@/store/aiChatStore';
 import { ElMessage } from 'element-plus';
+import emitter from '@/utils/eventBus'
 
 const props = defineProps({
   show: Boolean,
@@ -172,6 +179,12 @@ watch(() => props.initialPrompt, (newPrompt) => {
     generateText();
   }
 }, { immediate: true });
+
+const copyToDocChat = () => {
+  if (prompt.value.trim()) {
+    emitter.emit('copy-to-doc-chat', prompt.value)
+  }
+}
 </script>
 
 <style scoped>

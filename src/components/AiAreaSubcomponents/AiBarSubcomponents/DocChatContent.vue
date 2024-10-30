@@ -252,6 +252,7 @@ import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
 import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit } from '@element-plus/icons-vue'
 import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
+import emitter from '@/utils/eventBus'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -388,12 +389,17 @@ onMounted(() => {
   updateChatContentHeight()
   docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
-  // 可以考虑在这里初始化向量存储，如果需要的话
-  // globalStore.initializeVectorStores()
+  
+  // Add event listener
+  emitter.on('copy-to-doc-chat', (text) => {
+    userInput.value = text
+  })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
+  // Remove event listener
+  emitter.off('copy-to-doc-chat')
 })
 
 const summarizeDocChat = async () => {
@@ -1019,7 +1025,7 @@ pre {
   font-size: 14px;
 }
 
-/* 可选：如果需要调整标题大小 */
+/* 可选：如果需要整标题大小 */
 .summary-card h4,
 .rag-note-title {
   font-size: 16px; /* 或其他适当的大小 */

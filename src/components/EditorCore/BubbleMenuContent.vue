@@ -157,6 +157,15 @@
           </template>
         </el-dropdown>
       </el-tooltip>
+
+      <el-tooltip content="复制到文档聊天" placement="top">
+        <button 
+          class="bubble-menu__button"
+          @click="copyToDocChat"
+        >
+          <afferent-two theme="outline"/>
+        </button>
+      </el-tooltip>
     </div>
 
     <!-- AI Content Box -->
@@ -201,7 +210,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus, Clipboard } from '@icon-park/vue-next'
+import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus, Clipboard, AfferentTwo } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { LinkFour } from '@icon-park/vue-next';
 import { useAIStore } from '@/store/aiChatStore'
@@ -212,6 +221,7 @@ import CustomPromptModal from './CustomPromptModal.vue'
 import { usePromptStore } from '@/store/promptStore'
 import { ElMessage } from 'element-plus'
 import { ElTooltip } from 'element-plus'
+import emitter from '@/utils/eventBus'
 
 const props = defineProps({
   editor: {
@@ -543,6 +553,17 @@ const handleDropdownVisibleChange = (visible) => {
 
 // 添加新的 ref
 const aiDropdownVisible = ref(false)
+
+const copyToDocChat = () => {
+  const selectedText = props.editor.state.doc.textBetween(
+    props.editor.state.selection.from,
+    props.editor.state.selection.to,
+    ' '
+  )
+  if (selectedText) {
+    emitter.emit('copy-to-doc-chat', selectedText)
+  }
+}
 </script>
 
 <style lang="scss" scoped>
