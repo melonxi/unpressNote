@@ -1,9 +1,75 @@
 <template>
   <div class="chat-content">
-    <!-- 修改总结框样式 -->
-    <div class="summary-card">
+    <!-- 修改总结卡片，添加加载状态 -->
+    <div v-show="showSummaryCard" class="summary-card">
       <h4>对话总结</h4>
-      <p>{{ currentDocChat?.summary || '暂无总结' }}</p>
+      <div v-if="isSummarizing" class="summary-loading">
+        <el-icon class="is-loading"><loading /></el-icon>
+        <span>正在生成总结...</span>
+      </div>
+      <p v-else>{{ currentDocChat?.summary || '暂无总结' }}</p>
+    </div>
+
+    <!-- 移动到这里：笔记区域 -->
+    <div class="notes-area">
+      <div v-show="showNotesArea" class="notes-content">
+        <div v-if="hasAnyNotes" class="notes-container">
+          <div class="notes-section">
+            <div class="section-header">
+              <h5>笔记列表</h5>
+              <el-button 
+                v-if="similarNotes.length > initialDisplayCount"
+                @click="toggleShowAllSimilarNotes" 
+                size="small"
+                text
+              >
+                {{ showAllSimilarNotes ? '收起' : '展开全部' }}
+              </el-button>
+            </div>
+            <div class="tags-container">
+              <!-- 关联笔记 -->
+              <el-tag
+                v-for="note in associatedNotes"
+                :key="`associated-${note.id}`"
+                @click="openAssociatedNote(note.id)"
+                class="note-tag associated-note-tag"
+                type="success"
+              >
+                {{ note.title }}
+                <el-button
+                  class="link-button"
+                  @click.stop="disassociateNote(note.id)"
+                  :icon="Unlink"
+                  size="small"
+                />
+              </el-tag>
+              
+              <!-- 相似笔记 -->
+              <el-tag
+                v-for="note in displayedSimilarNotes"
+                :key="`similar-${note.id}`"
+                @click="openAssociatedNote(note.id)"
+                class="note-tag similar-note-tag"
+                type="info"
+              >
+                {{ note.title }} ({{ note.score.toFixed(3) }})
+                <el-button
+                  v-if="!isNoteAssociated(note.id)"
+                  class="link-button"
+                  @click.stop="associateNote(note.id)"
+                  :icon="LinkOne"
+                  size="small"
+                />
+              </el-tag>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 无内容提示 -->
+        <div v-else class="no-notes-message">
+          暂无关联或相似笔记
+        </div>
+      </div>
     </div>
 
     <div class="messages" ref="messagesContainer">
@@ -53,8 +119,7 @@
               </div>
             </template>
             <template v-else>
-              <Text v-if="message.role === 'assistant'" :text="message.content" />
-              <div v-else>{{ message.content }}</div>
+              <Text :text="message.content" />
             </template>
             
             <!-- 直接显示 RAG 信息 -->
@@ -97,68 +162,6 @@
       </div>
     </div>
 
-    <!-- 修改：优化关联笔记和相似笔记区域 -->
-    <div class="notes-area">
-      <el-button 
-        class="toggle-notes-button"
-        @click="toggleNotesArea" 
-        size="small" 
-        :icon="showNotesArea ? ArrowUp : ArrowDown"
-      />
-      <div v-show="showNotesArea" class="notes-content">
-        <div class="notes-section">
-          <h5>关联笔记</h5>
-          <div class="tags-container">
-            <el-tag
-              v-for="note in associatedNotes"
-              :key="note.id"
-              @click="openAssociatedNote(note.id)"
-              class="note-tag associated-note-tag"
-            >
-              {{ note.title }}
-              <el-button
-                class="link-button"
-                @click.stop="disassociateNote(note.id)"
-                :icon="Unlink"
-                size="small"
-              />
-            </el-tag>
-          </div>
-        </div>
-
-        <div class="notes-section">
-          <div class="section-header">
-            <h5>相似笔记</h5>
-            <el-button 
-              v-if="similarNotes.length > initialDisplayCount"
-              @click="toggleShowAllSimilarNotes" 
-              size="small"
-              text
-            >
-              {{ showAllSimilarNotes ? '收起' : '展开全部' }}
-            </el-button>
-          </div>
-          <div class="tags-container">
-            <el-tag
-              v-for="note in displayedSimilarNotes"
-              :key="note.id"
-              @click="openAssociatedNote(note.id)"
-              class="note-tag similar-note-tag"
-            >
-              {{ note.title }} ({{ note.score.toFixed(3) }})
-              <el-button
-                v-if="!isNoteAssociated(note.id)"
-                class="link-button"
-                @click.stop="associateNote(note.id)"
-                :icon="LinkOne"
-                size="small"
-              />
-            </el-tag>
-          </div>
-        </div>
-      </div>
-    </div>
-
     <!-- 在 input-area 之前添加跟进问题区域 -->
     <div v-if="followUpQuestions.length" class="follow-up-questions">
       <div class="questions-container">
@@ -174,6 +177,11 @@
     </div>
 
     <div class="input-area">
+      <!-- 添加进度条 -->
+      <div v-if="isGeneratingQuestions" class="progress-bar">
+        <div class="progress-bar-inner"></div>
+      </div>
+      
       <div class="input-container">
         <!-- 左侧按钮组 -->
         <div class="side-buttons">
@@ -182,6 +190,17 @@
               <el-button class="action-button" circle>
                 <toolkit theme="outline" />
               </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item 
+                    v-for="(command, index) in promptStore.aiCommands" 
+                    :key="index"
+                    :command="command.prompt"
+                  >
+                    {{ command.label }}
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
             </el-dropdown>
           </el-tooltip>
           <el-tooltip content="生成跟进问题" placement="right">
@@ -191,76 +210,89 @@
               :disabled="isGenerating || !currentDocChat?.messages.length"
               circle
             >
-              <thinking-problem theme="outline" />
+              <template v-if="isGeneratingQuestions">
+                <icon-loading theme="outline" class="rotating-icon" />
+              </template>
+              <template v-else>
+                <thinking-problem theme="outline" />
+              </template>
             </el-button>
           </el-tooltip>
         </div>
 
-        <!-- 中间输入区域 -->
+        <!-- 修改中间输入区域的包装结构 -->
         <div class="main-input-area">
-          <el-input
-            v-model="userInput"
-            type="textarea"
-            :rows="3"
-            placeholder="输入您的问题"
-            @keyup.enter="handleEnterPress"
-            :disabled="isGenerating"
-          />
-          <div class="input-actions">
-            <el-tooltip content="使用RAG" placement="top">
-              <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
-            </el-tooltip>
-            <el-tooltip content="发送消息" placement="top">
-              <el-button
-                class="action-button"
-                :disabled="!userInput.trim() || isGenerating"
-                @click="handleSend"
-                circle
-              >
-                <icon-send theme="outline" />
-              </el-button>
-            </el-tooltip>
-            <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
-              <el-button
-                class="action-button"
-                :icon="VideoPlay"
-                @click="stopGeneration"
-                circle
-              />
-            </el-tooltip>
-            <el-tooltip content="新建文档聊天" placement="top">
-              <el-button
-                class="action-button"
-                @click="createNewDocChat"
-                :disabled="isGenerating"
-                circle
-              >
-                <icon-add theme="outline" />
-              </el-button>
-            </el-tooltip>
+          <div class="input-wrapper">
+            <el-input
+              v-model="userInput"
+              type="textarea"
+              :rows="1"
+              :autosize="{ minRows: 1, maxRows: 10 }"
+              placeholder="输入您的问题"
+              @keyup.enter="handleEnterPress"
+              :disabled="isGenerating"
+            />
+            <div class="input-actions">
+              <el-tooltip content="使用RAG" placement="top">
+                <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+              </el-tooltip>
+              <el-tooltip content="发送消息" placement="top">
+                <el-button
+                  class="action-button"
+                  :disabled="!userInput.trim() || isGenerating"
+                  @click="handleSend"
+                  circle
+                >
+                  <template v-if="isLoading">
+                    <icon-loading theme="outline" class="rotating-icon" />
+                  </template>
+                  <template v-else>
+                    <icon-send theme="outline" />
+                  </template>
+                </el-button>
+              </el-tooltip>
+              <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
+                <el-button
+                  class="action-button"
+                  :icon="VideoPlay"
+                  @click="stopGeneration"
+                  circle
+                />
+              </el-tooltip>
+            </div>
           </div>
         </div>
 
         <!-- 右侧按钮组 -->
         <div class="side-buttons">
-          <el-tooltip content="总结聊天" placement="left">
+          <el-tooltip :content="showSummaryCard ? '关闭总结' : '查看/生成总结'" placement="left">
             <el-button
               class="action-button"
-              @click="summarizeDocChat"
+              @click="handleSummaryToggle"
               :disabled="!currentDocChat || isGenerating"
               circle
             >
-              <icon-compression theme="outline" />
+              <template v-if="isSummarizing">
+                <icon-loading theme="outline" class="rotating-icon" />
+              </template>
+              <template v-else>
+                <icon-compression theme="outline" />
+              </template>
             </el-button>
           </el-tooltip>
-          <el-tooltip content="查找相似笔记" placement="left">
+          <el-tooltip :content="showNotesArea ? '关闭笔记区域' : '查找相似笔记'" placement="left">
             <el-button
               class="action-button"
-              @click="findSimilarNotes"
+              @click="handleNotesAreaToggle"
               :disabled="!currentDocChat || isGenerating"
               circle
             >
-              <icon-doc-search theme="outline" />
+              <template v-if="isSearchingNotes">
+                <icon-loading theme="outline" class="rotating-icon" />
+              </template>
+              <template v-else>
+                <icon-doc-search theme="outline" />
+              </template>
             </el-button>
           </el-tooltip>
         </div>
@@ -289,12 +321,21 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { usePromptStore } from '@/store/promptStore'
-import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
-import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit } from '@element-plus/icons-vue'
-import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink, Toolkit } from '@icon-park/vue-next'
+import { ElMessage, ElInput, ElButton, ElTag, ElTooltip, ElDropdownMenu, ElDropdownItem } from 'element-plus'
+import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit, Loading } from '@element-plus/icons-vue'
+import { 
+  Send as IconSend, 
+  Add as IconAdd, 
+  Compression as IconCompression, 
+  DocSearch as IconDocSearch, 
+  LinkOne, 
+  Unlink, 
+  Toolkit,
+  ThinkingProblem,
+  Loading as IconLoading
+} from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
-import { ThinkingProblem } from '@icon-park/vue-next'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -315,7 +356,7 @@ const currentMessages = computed(() => {
 
 const useRag = ref(false)
 
-// 新增：关联笔记相关的状态和方法
+// 新增：关联笔记相关的态和方法
 const associatedNotes = ref([])
 
 const loadAssociatedNotes = async () => {
@@ -363,10 +404,10 @@ const handleSend = async () => {
     }
 
     if (!currentDocChat.value) {
-      // 如果没有当前文档聊天，创建一个新的
+      // 如果没有当前文档聊天，建一个新的
       await createNewDocChat()
     }
-    // 无论是新创建的还是已存在的文档聊天，都发送消息
+    // 无论是新创建的还是已存在的文档天，都发送消息
     await sendMessage()
   } catch (error) {
     console.error('创建档聊天或发送消息出:', error)
@@ -380,7 +421,7 @@ const createNewDocChat = async () => {
     ElMessage.success('新的聊天已创建')
     return newDocChat
   } catch (error) {
-    console.error('创建新聊天时出错:', error)
+    console.error('创建新聊天时出:', error)
     ElMessage.error('建新聊天失败')
     throw error
   }
@@ -396,7 +437,7 @@ const sendMessage = async () => {
     await docChatStore.sendMessage(userInput.value, useRag.value)
     userInput.value = ''
   } catch (error) {
-    console.error('发送消息时出错:', error)
+    console.error('发送消息时出:', error)
     throw error
   } finally {
     isLoading.value = false
@@ -447,18 +488,46 @@ onBeforeUnmount(() => {
   emitter.off('copy-to-doc-chat')
 })
 
+// 添加总结卡片显示状态
+const showSummaryCard = ref(true)
+
+// 添加总结加载状态
+const isSummarizing = ref(false)
+
+// 修改总结相关方法
+const handleSummaryToggle = async () => {
+  if (!currentDocChat.value || isGenerating.value) return
+
+  if (!showSummaryCard.value) {
+    // 如果当前是关闭状态，则打开并立即生成新的总结
+    showSummaryCard.value = true
+    await summarizeDocChat()
+  } else {
+    // 如果当前是打开状态，则直接关闭
+    showSummaryCard.value = false
+  }
+}
+
+// 修改总结方法
 const summarizeDocChat = async () => {
   if (!currentDocChat.value || isGenerating.value) return
 
   try {
-    ElMessage.info('正在总结文聊天...')
+    isSummarizing.value = true
     await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id)
-    ElMessage.success('文聊天已总结并更新标题')
+    ElMessage.success('对话总结已更新')
   } catch (error) {
-    console.error('总结文档聊天时出错:', error)
-    ElMessage.error('总结文档聊天失败')
+    console.error('总结对话时出错:', error)
+    ElMessage.error('总结对话失败')
+  } finally {
+    isSummarizing.value = false
   }
 }
+
+// 修改监听器，只控制显示状态，不自动生成总结
+watch(currentDocChat, (newChat) => {
+  showSummaryCard.value = false // 切换对话时关闭总结卡片
+})
 
 // 新增：将 RAG 信息按 noteId 分组
 const groupRagInfoByNoteId = (ragInfo) => {
@@ -490,12 +559,6 @@ const similarNotes = ref([])
 
 const findSimilarNotes = async () => {
   if (currentDocChat.value) {
-    // 先展开笔记区域
-    showNotesArea.value = true
-    
-    // 等待过渡动画完成（300ms）后再开始搜索
-    await new Promise(resolve => setTimeout(resolve, 300))
-    
     ElMessage.info('正在查找相似笔记...')
     similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
     
@@ -508,8 +571,18 @@ const findSimilarNotes = async () => {
 // 修改：合并显示状态
 const showNotesArea = ref(false)
 
-const toggleNotesArea = () => {
-  showNotesArea.value = !showNotesArea.value
+// 修改处理笔记区域开合的方法
+const handleNotesAreaToggle = async () => {
+  if (!showNotesArea.value) {
+    // 如果当前是关闭状态，则打开并查找相似笔记
+    showNotesArea.value = true
+    await findSimilarNotes()
+  } else {
+    // 如果当前是打开状态，则直接关闭
+    showNotesArea.value = false
+    // 可选：清空相似笔记列表
+    similarNotes.value = []
+  }
 }
 
 // 修改：将 loadAssociatedNotes 和 findSimilarNotes 合并
@@ -583,7 +656,7 @@ const startEditing = (index, message) => {
 // 修改保存编辑方法
 const saveEdit = async (index) => {
   if (!editingContent.value.trim()) {
-    ElMessage.warning('消息内容不能为空')
+    ElMessage.warning('息内容不能为空')
     return
   }
 
@@ -599,7 +672,7 @@ const saveEdit = async (index) => {
     // 更新编辑的消息内容
     editedMessage.content = editingContent.value.trim()
     
-    // 删除该消息之后的所有消息
+    // 删除该消息之的所有消息
     messages.splice(index + 1)
     
     // 先更新聊天记录
@@ -639,7 +712,7 @@ const promptStore = usePromptStore()
 
 // 修改处理 prompt 选择的方法
 const handlePromptSelect = (prompt) => {
-  // 将提示词插入到输入框的最前面
+  // 将提示词插入到输入框的前面
   userInput.value = prompt + (userInput.value.trim() ? '\n' + userInput.value : '')
 }
 
@@ -647,16 +720,22 @@ const handlePromptSelect = (prompt) => {
 const followUpQuestions = ref([])
 
 // 添加生成跟进问题的方法
+const isGeneratingQuestions = ref(false)
+
+// 修改生成问题的方法
 const generateQuestions = async () => {
   if (!currentDocChat.value || isGenerating.value) return
   
   try {
+    isGeneratingQuestions.value = true
     ElMessage.info('正在生成跟进问题...')
     const questions = await docChatStore.generateFollowUpQuestions()
     followUpQuestions.value = questions
   } catch (error) {
-    console.error('成跟进问题失败:', error)
+    console.error('生成跟进问题失败:', error)
     ElMessage.error('生成跟进问题失败')
+  } finally {
+    isGeneratingQuestions.value = false
   }
 }
 
@@ -664,6 +743,11 @@ const generateQuestions = async () => {
 const selectFollowUpQuestion = (question) => {
   userInput.value = question
 }
+
+// 添加计算属性判断是否有任何笔记
+const hasAnyNotes = computed(() => {
+  return associatedNotes.value.length > 0 || similarNotes.value.length > 0
+})
 </script>
 
 <style scoped>
@@ -704,24 +788,28 @@ const selectFollowUpQuestion = (question) => {
 
 .summary-card {
   background-color: var(--background-color);
-  border-radius: 8px; /* 与其他卡片保持一致的圆角 */
+  border-radius: 8px;
   padding: 16px;
-  margin-left: 16px;
-  margin-right: 16px;
-  margin-top: 16px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 添加轻微阴影以增强卡片效果 */
+  margin: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s ease;
 }
 
 .summary-card h4 {
   margin-top: 0;
   margin-bottom: 8px;
   color: var(--text-primary);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
 }
 
 .summary-card p {
   margin: 0;
   color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.5;
 }
 
 .messages {
@@ -831,6 +919,7 @@ const selectFollowUpQuestion = (question) => {
 .input-area {
   padding: 12px;
   border-top: 1px solid var(--border-color);
+  position: relative; /* 添加相对定位 */
 }
 
 .input-container {
@@ -870,7 +959,7 @@ const selectFollowUpQuestion = (question) => {
   gap: 8px;
 }
 
-/* 输入框下方的操作按钮样式优化 */
+/* 输入框下方的操作按钮式优化 */
 .input-actions {
   display: flex;
   justify-content: flex-end;
@@ -900,6 +989,144 @@ const selectFollowUpQuestion = (question) => {
 
   .main-input-area {
     order: -1; /* 确保输入框在移动端显示在最上方 */
+  }
+}
+
+/* 添加输入框相关样式 */
+.main-input-area :deep(.el-textarea__inner) {
+  resize: none; /* 禁用手动调整大 */
+  transition: all 0.3s; /* 添加平滑过渡效果 */
+  overflow-y: auto; /* 当内容超过大行数时显示滚动条 */
+}
+
+/* 修改输入区域相关样式 */
+.input-wrapper {
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 修改输入框样式 */
+.input-wrapper :deep(.el-textarea__inner) {
+  border: none;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+
+.input-wrapper :deep(.el-textarea__inner:focus) {
+  box-shadow: none;
+}
+
+/* 修改操作按钮区域样式 */
+.input-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 4px;
+  /* 移除边框线 */
+  /* border-top: 1px solid var(--border-color); */
+}
+
+.notes-content {
+  background-color: var(--background-color);
+  border-radius: 8px;
+  padding: 16px;
+  margin-left: 16px;
+  margin-right: 16px;
+  margin-bottom: 16px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  font-size: 14px;
+}
+
+.notes-container {
+  display: flex;
+  flex-direction: column;
+}
+
+.notes-section {
+  width: 100%;
+}
+
+.no-notes-message {
+  text-align: center;
+  color: var(--text-secondary);
+  padding: 16px;
+}
+
+.tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.note-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.3s;
+  margin: 4px;
+}
+
+.associated-note-tag {
+  --el-tag-bg-color: var(--el-color-success-light-9);
+  --el-tag-border-color: var(--el-color-success);
+  --el-tag-hover-color: var(--el-color-success);
+}
+
+.similar-note-tag {
+  --el-tag-bg-color: var(--el-color-info-light-9);
+  --el-tag-border-color: var(--el-color-info);
+  --el-tag-hover-color: var(--el-color-info);
+}
+
+.note-tag:hover {
+  filter: brightness(0.95);
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.section-header h5 {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+/* 添加总结加载状态样式 */
+.summary-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+}
+
+.summary-loading .el-icon {
+  font-size: 16px;
+}
+
+/* 添加旋转动画样式 */
+.rotating-icon {
+  animation: rotate 1s linear infinite;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 </style>

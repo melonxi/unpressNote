@@ -12,6 +12,17 @@
         </el-button>
       </el-tooltip>
 
+      <el-tooltip content="新建文档聊天" placement="bottom">
+        <el-button
+          class="action-button"
+          @click="createNewDocChat"
+          :disabled="isGenerating"
+          circle
+        >
+          <icon-add theme="outline" />
+        </el-button>
+      </el-tooltip>
+
       <el-select
         v-model="currentDocChatId"
         placeholder="选择聊天"
@@ -46,9 +57,11 @@
 <script setup>
 import { inject, computed } from 'vue'
 import { ExpandLeft, ExpandRight } from '@icon-park/vue-next'
+import { Add as IconAdd } from '@icon-park/vue-next'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { storeToRefs } from 'pinia'
+import { ElMessage } from 'element-plus'
 
 const showAiHistory = inject('showAiHistory')
 const toggleAiHistory = inject('toggleAiHistory')
@@ -83,6 +96,20 @@ const currentDocChatId = computed({
   get: () => docChatStore.currentDocChatId,
   set: (id) => docChatStore.setCurrentDocChat(id)
 })
+
+const isGenerating = computed(() => docChatStore.isGenerating)
+
+const createNewDocChat = async () => {
+  try {
+    const newDocChat = await docChatStore.createNewDocChat()
+    ElMessage.success('新的聊天已创建')
+    return newDocChat
+  } catch (error) {
+    console.error('创建新聊天时出错:', error)
+    ElMessage.error('创建新聊天失败')
+    throw error
+  }
+}
 
 function getProfileLabel(profile) {
   if (profile.interfaceType === 'ollama') {
