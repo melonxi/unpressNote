@@ -22,10 +22,40 @@
                     circle
                   />
                 </template>
+                <template v-if="message.role === 'user'">
+                  <el-button
+                    size="small"
+                    @click="startEditing(index, message)"
+                    :icon="Edit"
+                    circle
+                  />
+                </template>
               </div>
             </div>
-            <Text v-if="message.role === 'assistant'" :text="message.content" />
-            <div v-else>{{ message.content }}</div>
+            <template v-if="editingIndex === index">
+              <div class="edit-message-container">
+                <el-input
+                  v-model="editingContent"
+                  type="textarea"
+                  :rows="3"
+                  @keyup.enter="handleEditEnter"
+                  ref="editInput"
+                />
+                <div class="edit-actions">
+                  <el-button size="small" @click="cancelEditing">取消</el-button>
+                  <el-button 
+                    size="small" 
+                    type="primary" 
+                    @click="saveEdit(index)"
+                    :loading="isSaving"
+                  >保存并发送</el-button>
+                </div>
+              </div>
+            </template>
+            <template v-else>
+              <Text v-if="message.role === 'assistant'" :text="message.content" />
+              <div v-else>{{ message.content }}</div>
+            </template>
             
             <!-- 直接显示 RAG 信息 -->
             <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
@@ -219,7 +249,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
-import { VideoPlay, ArrowDown, ArrowUp, CopyDocument } from '@element-plus/icons-vue'
+import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit } from '@element-plus/icons-vue'
 import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 
@@ -471,6 +501,78 @@ const copyMessageContent = async (content) => {
   } catch (error) {
     console.error('复制失败:', error)
     ElMessage.error('复制失败')
+  }
+}
+
+// 添加编辑相关的状态
+const editingIndex = ref(-1)
+const editingContent = ref('')
+
+// 添加保存状态
+const isSaving = ref(false)
+const editInput = ref(null)
+
+// 修改开始编辑方法，添加自动聚焦
+const startEditing = (index, message) => {
+  editingIndex.value = index
+  editingContent.value = message.content
+  // 使用 nextTick 确��输入框已渲染
+  nextTick(() => {
+    editInput.value?.input?.focus()
+  })
+}
+
+// 修改保存编辑方法
+const saveEdit = async (index) => {
+  if (!editingContent.value.trim()) {
+    ElMessage.warning('消息内容不能为空')
+    return
+  }
+
+  try {
+    isSaving.value = true
+    // 立即重置编辑状态，提供更好的用户体验
+    editingIndex.value = -1
+    
+    // 获取当前聊天的所有消息
+    const messages = [...currentMessages.value]
+    const editedMessage = messages[index]
+    
+    // 更新编辑的消息内容
+    editedMessage.content = editingContent.value.trim()
+    
+    // 删除该消息之后的所有消息
+    messages.splice(index + 1)
+    
+    // 先更新聊天记录
+    await docChatStore.updateChatMessages(currentDocChat.value.id, messages)
+    
+    // 发送消息获取新的回复
+    await docChatStore.sendMessage(editingContent.value, editedMessage.isRag, true)
+    
+    ElMessage.success('消息已更新')
+  } catch (error) {
+    console.error('更新消息失败:', error)
+    ElMessage.error('更新消息失败')
+  } finally {
+    isSaving.value = false
+    editingContent.value = ''
+  }
+}
+
+// 修改取消编辑方法
+const cancelEditing = () => {
+  editingIndex.value = -1
+  editingContent.value = ''
+  isSaving.value = false
+}
+
+// 修改回车处理方法
+const handleEditEnter = (e) => {
+  if (e.shiftKey) return
+  e.preventDefault()
+  if (!isSaving.value) {
+    saveEdit(editingIndex.value)
   }
 }
 </script>
@@ -931,7 +1033,27 @@ pre {
   gap: 8px;
   align-items: center;
 }
+
+.edit-message-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* 添加加载状态的样式 */
+.el-button.is-loading {
+  pointer-events: none;
+}
 </style>
+
 
 
 

@@ -250,12 +250,16 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendMessage = async (message, useRag = false) => {
+  const sendMessage = async (message, useRag = false, isEdit = false) => {
     if (!currentDocChat.value) return
 
     console.log('Starting to send message:', message)
-    const userMessage = { role: 'user', content: message, isRag: useRag }
-    await addMessageToCurrentDocChat(userMessage)
+    
+    // 只有在非编辑模式下才添加用户消息
+    if (!isEdit) {
+      const userMessage = { role: 'user', content: message, isRag: useRag }
+      await addMessageToCurrentDocChat(userMessage)
+    }
 
     try {
       isGenerating.value = true
@@ -284,7 +288,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       const messagesForAI = [
         ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消
         ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
-        userMessage
+        assistantMessage
       ]
 
       const { fullContent, usageInfo } = await sendChatRequest(
@@ -580,6 +584,33 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  // 添加更新聊天消息的方法
+  async function updateChatMessages(chatId, messages) {
+    try {
+      const docChat = docChats.value.find(chat => chat.id === chatId)
+      if (!docChat) {
+        throw new Error('Chat not found')
+      }
+
+      // 更新消息数组
+      docChat.messages = messages
+      docChat.updated_at = new Date().toISOString()
+
+      // 更新当前聊天
+      if (currentDocChat.value && currentDocChat.value.id === chatId) {
+        currentDocChat.value = docChat
+      }
+
+      // 保存到数据库
+      await saveDocChat(docChat)
+
+      return docChat
+    } catch (error) {
+      console.error('Failed to update chat messages:', error)
+      throw error
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -617,5 +648,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     isChatLinkedToNote,
     getAssociatedNoteIds,
     deleteAssociationsForNote,
+    updateChatMessages,
   }
 })
