@@ -236,28 +236,20 @@
               <el-tooltip content="使用RAG" placement="top">
                 <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
               </el-tooltip>
-              <el-tooltip content="发送消息" placement="top">
+              <el-tooltip :content="isGenerating ? '停止生成' : '发送消息'" placement="top">
                 <el-button
                   class="action-button"
-                  :disabled="!userInput.trim() || isGenerating"
-                  @click="handleSend"
+                  :disabled="!userInput.trim() && !isGenerating"
+                  @click="handleSendOrStop"
                   circle
                 >
-                  <template v-if="isLoading">
+                  <template v-if="isLoading || isGenerating">
                     <icon-loading theme="outline" class="rotating-icon" />
                   </template>
                   <template v-else>
                     <icon-send theme="outline" />
                   </template>
                 </el-button>
-              </el-tooltip>
-              <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
-                <el-button
-                  class="action-button"
-                  :icon="VideoPlay"
-                  @click="stopGeneration"
-                  circle
-                />
               </el-tooltip>
             </div>
           </div>
@@ -571,12 +563,20 @@ const findSimilarNotes = async () => {
 // 修改：合并显示状态
 const showNotesArea = ref(false)
 
+// 添加缺失的状态变量
+const isSearchingNotes = ref(false)
+
 // 修改处理笔记区域开合的方法
 const handleNotesAreaToggle = async () => {
   if (!showNotesArea.value) {
     // 如果当前是关闭状态，则打开并查找相似笔记
     showNotesArea.value = true
-    await findSimilarNotes()
+    isSearchingNotes.value = true  // 设置搜索状态
+    try {
+      await findSimilarNotes()
+    } finally {
+      isSearchingNotes.value = false  // 重置搜索状态
+    }
   } else {
     // 如果当前是打开状态，则直接关闭
     showNotesArea.value = false
@@ -748,6 +748,15 @@ const selectFollowUpQuestion = (question) => {
 const hasAnyNotes = computed(() => {
   return associatedNotes.value.length > 0 || similarNotes.value.length > 0
 })
+
+// 添加新的合并处理方法
+const handleSendOrStop = () => {
+  if (isGenerating.value) {
+    stopGeneration()
+  } else {
+    handleSend()
+  }
+}
 </script>
 
 <style scoped>

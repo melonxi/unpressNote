@@ -263,6 +263,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       isGenerating.value = true
+      isInterrupted.value = false  // 重置中断状态
       console.log('Creating new AbortController')
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
@@ -311,9 +312,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.error('Error in sendMessage:', error)
       if (error.name === 'AbortError') {
         console.log('Handling interrupted error')
-        const interruptedMessage = ' [Generation interrupted]'
-        assistantMessage.content += interruptedMessage
-        await updateLastMessage(assistantMessage)
+        return null
       } else {
         console.error('Error calling AI API:', error)
         throw error
@@ -400,13 +399,28 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const stopGeneration = () => {
+  const stopGeneration = async () => {
     if (abortController.value) {
       console.log('Triggering generation interruption')
       abortController.value.abort()
       isGenerating.value = false
       isInterrupted.value = true
-      console.log('Generation state reset')
+      
+      // 删除最后一条未完成的消息
+      if (currentDocChat.value && currentDocChat.value.messages.length > 0) {
+        const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
+        updatedDocChat.messages.pop() // 移除最后一条消息
+        await saveDocChat(updatedDocChat)
+        currentDocChat.value = updatedDocChat
+        
+        // 更新 docChats 数组中的对应聊天
+        const index = docChats.value.findIndex(c => c.id === updatedDocChat.id)
+        if (index !== -1) {
+          docChats.value[index] = updatedDocChat
+        }
+      }
+      
+      console.log('Generation state reset and incomplete message removed')
     } else {
       console.log('No ongoing generation to interrupt')
     }
