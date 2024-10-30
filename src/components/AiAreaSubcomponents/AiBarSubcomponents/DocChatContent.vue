@@ -12,8 +12,17 @@
           <div class="message-content">
             <div class="message-header">
               <span class="message-role">{{ message.role === 'user' ? '用户' : 'AI' }}</span>
-              <!-- 只在 AI 消息上显示 RAG 标签 -->
-              <el-tag v-if="message.role === 'assistant' && message.isRag" size="small" type="success">RAG</el-tag>
+              <div class="message-actions">
+                <template v-if="message.role === 'assistant'">
+                  <el-tag v-if="message.isRag" size="small" type="success">RAG</el-tag>
+                  <el-button
+                    size="small"
+                    @click="copyMessageContent(message.content)"
+                    :icon="CopyDocument"
+                    circle
+                  />
+                </template>
+              </div>
             </div>
             <Text v-if="message.role === 'assistant'" :text="message.content" />
             <div v-else>{{ message.content }}</div>
@@ -210,7 +219,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { ElMessage, ElInput, ElButton, ElTag, ElTooltip } from 'element-plus'
-import { VideoPlay, ArrowDown, ArrowUp } from '@element-plus/icons-vue'
+import { VideoPlay, ArrowDown, ArrowUp, CopyDocument } from '@element-plus/icons-vue'
 import { Send as IconSend, Add as IconAdd, Compression as IconCompression, DocSearch as IconDocSearch, LinkOne, Unlink } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 
@@ -446,13 +455,23 @@ const toggleShowAllSimilarNotes = () => {
 
 // 在 script setup 中添加新的方法
 const handleEnterPress = (e) => {
-  // 如果按下�� shift + enter，插入换行
+  // 如果按下 shift + enter，插入换行
   if (e.shiftKey) {
     return
   }
   // 阻止默认的换行行为
   e.preventDefault()
   handleSend()
+}
+
+const copyMessageContent = async (content) => {
+  try {
+    await navigator.clipboard.writeText(content)
+    ElMessage.success('内容已复制')
+  } catch (error) {
+    console.error('复制失败:', error)
+    ElMessage.error('复制失败')
+  }
 }
 </script>
 
@@ -905,6 +924,12 @@ pre {
 .el-button,
 .el-tag {
   font-size: 14px;
+}
+
+.message-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
 }
 </style>
 
