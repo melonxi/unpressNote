@@ -814,7 +814,10 @@ pre {
   min-width: 0;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 为保持一致，也可以给笔记区域添加阴影 */
 }
-
+.notes-section h5 {
+  margin-top: 0; /* 移除上边距 */
+  margin-bottom: 8px;
+}
 .section-header {
   display: flex;
   justify-content: space-between;
