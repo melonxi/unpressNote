@@ -439,8 +439,15 @@ const similarNotes = ref([])
 
 const findSimilarNotes = async () => {
   if (currentDocChat.value) {
+    // 先展开笔记区域
+    showNotesArea.value = true
+    
+    // 等待过渡动画完成（300ms）后再开始搜索
+    await new Promise(resolve => setTimeout(resolve, 300))
+    
     ElMessage.info('正在查找相似笔记...')
     similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
+    
     if (similarNotes.value.length === 0) {
       ElMessage.info('未找到相似笔记')
     }
@@ -448,7 +455,7 @@ const findSimilarNotes = async () => {
 }
 
 // 修改：合并显示状态
-const showNotesArea = ref(true)
+const showNotesArea = ref(false)
 
 const toggleNotesArea = () => {
   showNotesArea.value = !showNotesArea.value
@@ -516,7 +523,7 @@ const editInput = ref(null)
 const startEditing = (index, message) => {
   editingIndex.value = index
   editingContent.value = message.content
-  // 使用 nextTick 确��输入框已渲染
+  // 使用 nextTick 确输入框已渲染
   nextTick(() => {
     editInput.value?.input?.focus()
   })
@@ -907,10 +914,9 @@ pre {
   padding-left: 16px;
   padding-right: 16px;
   background-color: var(--background-light);
-
-  width: 100%; /* 确保notes-area占据全宽 */
+  width: 100%;
+  transition: all 0.3s ease;  
 }
-
 .toggle-notes-button {
 
   position: absolute;
@@ -922,6 +928,8 @@ pre {
   display: flex;
   gap: 16px;
   margin-top: 24px;
+  transition: all 0.3s ease;  
+  overflow: hidden;
 }
 
 .notes-section {
