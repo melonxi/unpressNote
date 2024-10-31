@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed,toRaw } from 'vue'
 import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
 
@@ -441,32 +441,57 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function generateDocChatSummary(messages) {
-    // 创建一个新的消数，包含系统消息和原始消息
+    // 预处理消息
+    const processedContent = preprocessMessagesForSummary(messages)
+    console.log('预处理后的消息:', processedContent);
+    // 创建一个新的消息数组，包含系统消息和处理后的内容
     const summaryMessages = [
       {
         role: 'system',
-        content: '请简地总结以下对话内容，不要超过50个字符。'
+        content: '你需要高度概括总结以下对话内容，从对话中提取概括形成几个对话主题，你不需要回答具体的对话内容。每个主题不超过20个字。'
       },
-      ...messages // 展开原始消息数组
+      {
+        role: 'user',
+        content: processedContent
+      }
     ];
-
+  
     try {
       console.log('开始生成文档聊天摘要');
-      console.log('消息数组:', summaryMessages);
       const tempController = new AbortController();
-
+  
       const { fullContent } = await sendChatRequest(
         summaryMessages,
         () => {}, // 我们不需要处理每个 chunk
         tempController.signal
       );
-
-      console.log('文档天摘要生成完成:', fullContent.trim());
+  
+      console.log('文档聊天摘要生成完成:', fullContent.trim());
       return fullContent.trim();
     } catch (error) {
       console.error('Error generating doc chat summary:', error);
       throw error;
     }
+  }
+
+  function preprocessMessagesForSummary(messages) {
+    let result = ''
+    
+    // 遍历消息，每次处理两条消息（一问一答）
+    for (let i = 0; i < messages.length; i += 2) {
+      const userMessage = messages[i]
+      const assistantMessage = messages[i + 1]
+      
+      if (userMessage?.role === 'user') {
+        result += `问：${userMessage.content}\n`
+        
+        if (assistantMessage?.role === 'assistant') {
+          result += `答：${assistantMessage.content}\n\n`
+        }
+      }
+    }
+    
+    return result.trim()
   }
 
   const stopGeneration = async () => {

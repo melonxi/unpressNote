@@ -7,7 +7,9 @@
         <el-icon class="is-loading"><loading /></el-icon>
         <span>正在生成总结...</span>
       </div>
-      <p v-else>{{ currentDocChat?.summary || '暂无总结' }}</p>
+      <div v-else>
+        <Text :text="currentDocChat?.summary || '暂无总结'" />
+      </div>
     </div>
 
     <!-- 移动到这里：笔记区域 -->
@@ -413,7 +415,7 @@ const handleSend = async () => {
     }
 
     if (!currentDocChat.value) {
-      // 如果没有当前文档聊天，建一个新的
+      // 如果没有当前文档聊天，���一个新的
       await createNewDocChat()
     }
     // 无论是新创建的还是已存在的文档天，都发送消息
