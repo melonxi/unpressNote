@@ -45,6 +45,9 @@ export const useDocChatStore = defineStore('docChat', () => {
   //const isRagChatInitialized = ref(false)
   const ragChatMessages = ref([])
 
+  // 在 store 中添加暂停状态
+  const isPaused = ref(false)
+
   async function initializeDocChats() {
     if (!isInitialized.value) {
       try {
@@ -185,6 +188,12 @@ export const useDocChatStore = defineStore('docChat', () => {
           stream.abort();
           break;
         }
+        
+        // 添加暂停逻辑
+        while (isPaused.value && !signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 100));
+        }
+        
         const content = chunk.choices[0]?.delta?.content || '';
         fullContent += content;
         onChunk({ choices: [{ delta: { content } }] });
@@ -660,6 +669,15 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  // 添加暂停和继续方法
+  const pauseGeneration = () => {
+    isPaused.value = true
+  }
+
+  const resumeGeneration = () => {
+    isPaused.value = false
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -699,5 +717,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     deleteAssociationsForNote,
     updateChatMessages,
     generateFollowUpQuestions,
+    pauseGeneration,
+    resumeGeneration,
+    isPaused: computed(() => isPaused.value),
   }
 })

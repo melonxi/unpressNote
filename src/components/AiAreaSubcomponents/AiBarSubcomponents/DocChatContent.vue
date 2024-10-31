@@ -244,10 +244,25 @@
                   circle
                 >
                   <template v-if="isLoading || isGenerating">
-                    <icon-loading theme="outline" class="rotating-icon" />
+                    <icon-loading theme="outline" :class="{ 'rotating-icon': !isPaused }" />
                   </template>
                   <template v-else>
                     <icon-send theme="outline" />
+                  </template>
+                </el-button>
+              </el-tooltip>
+              <!-- 修改暂停/继续按钮的图标 -->
+              <el-tooltip :content="isPaused ? '继续生成' : '暂停生成'" placement="top" v-if="isGenerating">
+                <el-button
+                  class="action-button"
+                  @click="togglePause"
+                  circle
+                >
+                  <template v-if="isPaused">
+                    <play theme="outline" />
+                  </template>
+                  <template v-else>
+                    <pause-one theme="outline" />
                   </template>
                 </el-button>
               </el-tooltip>
@@ -324,7 +339,9 @@ import {
   Unlink, 
   Toolkit,
   ThinkingProblem,
-  Loading as IconLoading
+  Loading as IconLoading,
+  PauseOne,
+  Play
 } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
@@ -566,7 +583,7 @@ const showNotesArea = ref(false)
 // 添加缺失的状态变量
 const isSearchingNotes = ref(false)
 
-// 修改处理笔记区域开合的方法
+// 修改处理笔记区域开合的��法
 const handleNotesAreaToggle = async () => {
   if (!showNotesArea.value) {
     // 如果当前是关闭状态，则打开并查找相似笔记
@@ -599,7 +616,7 @@ watch(currentDocChat, async () => {
   // 不再调用 loadAllNotes
 })
 
-const initialDisplayCount = 3 // 或者您想要的初始显示数量
+const initialDisplayCount = 3 // 或者您想要的初始显数量
 const showAllSimilarNotes = ref(false)
 
 const displayedSimilarNotes = computed(() => {
@@ -757,6 +774,26 @@ const handleSendOrStop = () => {
     handleSend()
   }
 }
+
+// 添加暂停相关的状态
+const isPaused = ref(false)
+
+// 添加切换暂停状态的方法
+const togglePause = () => {
+  isPaused.value = !isPaused.value
+  if (isPaused.value) {
+    docChatStore.pauseGeneration()
+  } else {
+    docChatStore.resumeGeneration()
+  }
+}
+
+// 修改现有的监听器，在生成完成时重置暂停状态
+watch(isGenerating, (newValue) => {
+  if (!newValue) {
+    isPaused.value = false
+  }
+})
 </script>
 
 <style scoped>
@@ -869,9 +906,12 @@ const handleSendOrStop = () => {
 }
 .questions-container {
   padding-left: 16px;
-  padding-right:16px;
+  padding-right: 16px;
   padding-top: 10px;
   padding-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .rag-info {
   margin-top: 10px;
@@ -1043,7 +1083,7 @@ const handleSendOrStop = () => {
   align-items: center;
   gap: 8px;
   padding-top: 4px;
-  /* 移除边框线 */
+  /* 移除框线 */
   /* border-top: 1px solid var(--border-color); */
 }
 
@@ -1135,6 +1175,10 @@ const handleSendOrStop = () => {
   animation: rotate 1s linear infinite;
 }
 
+.rotating-icon.paused {
+  animation-play-state: paused;
+}
+
 @keyframes rotate {
   from {
     transform: rotate(0deg);
@@ -1142,6 +1186,29 @@ const handleSendOrStop = () => {
   to {
     transform: rotate(360deg);
   }
+}
+
+.question-tag {
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background-color: var(--background-color);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: 4px;
+}
+
+.question-tag:hover {
+  background-color: var(--primary-color-light);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.question-tag:active {
+  transform: translateY(0);
+  box-shadow: none;
 }
 </style>
 
