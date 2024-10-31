@@ -10,47 +10,49 @@
         </template>
       </el-input>
     </div>
-    <el-tree
-      ref="docTreeRef"
-      class="ai-history-tree"
-      :data="docTreeData"
-      :props="defaultProps"
-      :filter-node-method="filterNode"
-      :expand-on-click-node="false"
-      node-key="id"
-      :current-node-key="docChatStore.currentDocChatId?.toString()"
-      @node-click="handleDocNodeClick"
-      :show-checkbox="docChatStore.isSelectionMode"
-      @check="handleDocCheck"
-      :default-checked-keys="docChatStore.selectedDocChats"
-    >
-      <template #default="{ node, data }">
-        <el-tooltip :content="data.title" placement="right" :show-after="500">
-          <span class="chat-title">
-            <icon-communication theme="outline" class="chat-icon" />
-            {{ data.title }}
-          </span>
-        </el-tooltip>
-        <el-dropdown @command="(command) => handleDocCommand(command, data)">
-          <span class="more-button">
-            <el-icon><MoreFilled /></el-icon>
-          </span>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="delete">
-                <el-icon><Delete /></el-icon>删除
-              </el-dropdown-item>
-              <el-dropdown-item command="associate">
-                <el-icon><Plus /></el-icon>关联笔记
-              </el-dropdown-item>
-              <el-dropdown-item command="disassociate">
-                <el-icon><Minus /></el-icon>解除笔记关联
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
-      </template>
-    </el-tree>
+    <div class="tree-container">
+      <el-tree
+        ref="docTreeRef"
+        class="ai-history-tree"
+        :data="docTreeData"
+        :props="defaultProps"
+        :filter-node-method="filterNode"
+        :expand-on-click-node="false"
+        node-key="id"
+        :current-node-key="docChatStore.currentDocChatId?.toString()"
+        @node-click="handleDocNodeClick"
+        :show-checkbox="docChatStore.isSelectionMode"
+        @check="handleDocCheck"
+        :default-checked-keys="docChatStore.selectedDocChats"
+      >
+        <template #default="{ node, data }">
+          <el-tooltip :content="data.title" placement="right" :show-after="500">
+            <span class="chat-title">
+              <icon-communication theme="outline" class="chat-icon" />
+              {{ data.title }}
+            </span>
+          </el-tooltip>
+          <el-dropdown @command="(command) => handleDocCommand(command, data)">
+            <span class="more-button">
+              <el-icon><MoreFilled /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="delete">
+                  <el-icon><Delete /></el-icon>删除
+                </el-dropdown-item>
+                <el-dropdown-item command="associate">
+                  <el-icon><Plus /></el-icon>关联笔记
+                </el-dropdown-item>
+                <el-dropdown-item command="disassociate">
+                  <el-icon><Minus /></el-icon>解除笔记关联
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </template>
+      </el-tree>
+    </div>
   </div>
 </template>
 
@@ -167,8 +169,8 @@ onMounted(() => {
   docChatStore.initializeDocChats()
 })
 
-const handleDocCheck = (data, checked) => {
-  docChatStore.setSelectedDocChats(checked.checkedKeys)
+const handleDocCheck = (data, { checkedKeys, checkedNodes }) => {
+  docChatStore.setSelectedDocChats(checkedKeys)
 }
 
 watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
@@ -177,6 +179,13 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
       docTreeRef.value.setCheckedKeys(newSelectedDocChats)
     }
   })
+})
+
+watch(() => docChatStore.isSelectionMode, (newValue) => {
+  if (!newValue) {
+    // 当退出选择模式时，清除所有选中状态
+    docTreeRef.value?.setCheckedKeys([])
+  }
 })
 </script>
 
@@ -193,6 +202,11 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
   padding-left: 16px;
   padding-right: 16px;
   flex-shrink: 0;
+}
+
+.tree-container {
+  flex: 1;
+  overflow-y: auto;
 }
 
 .ai-history-tree {
@@ -241,7 +255,7 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
   display: flex;
   align-items: center;
   padding-right: 8px;
-  padding-left: 8px;
+  padding-left: 4px !important;
   background-color: transparent;
   color: var(--gray-5);
 }
@@ -259,6 +273,10 @@ watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
 :deep(.el-tree-node__content:active) {
   background-color: var(--gray-3);
   color: var(--gray-5);
+}
+
+:deep(.el-checkbox) {
+  margin-right: 4px;
 }
 
 .demo-tabs {

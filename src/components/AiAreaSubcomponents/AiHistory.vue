@@ -6,7 +6,7 @@
           <AiHistoryToolBar />
         </el-header>
         <el-main class="ai-history-main">
-          <AiHistoryList />
+          <AiHistoryList class="ai-history-list" />
         </el-main>
         <el-footer :height="noteFooterHeight" class="ai-history-footer">
           <AiHistoryStatusBar />
@@ -28,16 +28,48 @@ const noteFooterHeight = inject('noteFooterHeight')
 
 <style scoped>
 .ai-history {
+  z-index: 2;
   height: 100%;
   overflow: hidden;
-  z-index: 2;
   display: flex;
   flex-direction: column;
+  
   transition: width 0.2s ease-out, background-color 0.3s ease;
   padding: 2px 2px 2px 1px;  /* 左侧padding稍小 */
   background-color: var(--background-color-light);
   border-top-right-radius: 6px;
   border-bottom-right-radius: 6px;
+}
+
+
+
+.ai-history-container {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  max-height: 100vh; 
+  overflow: hidden; 
+}
+
+.ai-history-header .ai-history-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--padding);
+}
+
+.ai-history-main {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.ai-history-list {
+  flex-grow: 1;
+  overflow-y: auto;
 }
 
 .ai-history-inner {
@@ -69,31 +101,5 @@ const noteFooterHeight = inject('noteFooterHeight')
   box-shadow: 
     inset 1px 1px 3px rgba(0, 0, 0, 0.08),
     inset -1px -1px 3px rgba(255, 255, 255, 0.8);  /* 增强内部高光 */
-}
-
-.ai-history-container {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.ai-history-header {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--padding);
-}
-
-.ai-history-main {
-  flex: 1;
-  overflow: hidden;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.ai-history-footer {
-  display: flex;
-  align-items: center;
-  padding: 0 var(--padding);
 }
 </style>

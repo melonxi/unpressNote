@@ -6,8 +6,9 @@
 </template>
 
 <script setup>
+
+import { computed} from 'vue'
 import { useNoteStore, useTagStore } from '@/store'
-import { computed, inject } from 'vue'
 
 const noteStore = useNoteStore()
 const tagStore = useTagStore()

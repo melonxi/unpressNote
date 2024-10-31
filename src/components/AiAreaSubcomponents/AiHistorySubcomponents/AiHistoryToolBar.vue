@@ -10,9 +10,12 @@
           <component :is="docChatStore.isSelectionMode ? Close : Check" theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip content="新建文档聊天" placement="bottom">
-        <el-button @click="createNewDocChat" circle>
-          <Newlybuild theme="outline" />
+      <el-tooltip :content="docChatStore.isSelectionMode ? '全选聊天记录' : '新建文档聊天'" placement="bottom">
+        <el-button 
+          @click="docChatStore.isSelectionMode ? handleSelectAll() : createNewDocChat()" 
+          circle
+        >
+          <component :is="docChatStore.isSelectionMode ? FullSelection : Newlybuild" theme="outline" />
         </el-button>
       </el-tooltip>
       <el-tooltip content="批量删除" placement="bottom">
@@ -32,7 +35,7 @@
 import { computed } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { Check, Newlybuild, DeleteFour, Close } from '@icon-park/vue-next'
+import { Check, Newlybuild, DeleteFour, Close, FullSelection } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const docChatStore = useDocChatStore()
@@ -43,12 +46,10 @@ const hasSelectedDocChats = computed(() => docChatStore.selectedDocChats.length 
 const createNewDocChat = async () => {
   try {
     const newDocChat = await docChatStore.createNewDocChat()
-    ElMessage.success('新的聊天已创建')
     // 如果当前有选中的笔记，可以选择性地关联
     const currentNoteId = noteStore.currentNoteId
     if (currentNoteId) {
       await docChatStore.associateChatWithNote(newDocChat.id, currentNoteId)
-      ElMessage.success('新的聊天已与当前笔记关联')
     }
   } catch (error) {
     console.error('创建新聊天时出错:', error)
@@ -88,27 +89,29 @@ const selectAllDocChats = () => {
   const allDocChatIds = docChatStore.docChats.map(chat => chat.id)
   docChatStore.setSelectedDocChats(allDocChatIds)
 }
+
+const handleSelectAll = () => {
+  const allChatIds = docChatStore.docChats.map(chat => chat.id)
+  if (docChatStore.selectedDocChats.length === allChatIds.length) {
+    docChatStore.setSelectedDocChats([])
+  } else {
+    docChatStore.setSelectedDocChats(allChatIds)
+  }
+}
 </script>
 
 <style scoped>
 .ai-history-toolbar {
   padding: 0 16px;
   width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
 }
 
 .button-group {
   display: flex;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.button-group :deep(.el-button:first-child) {
-  margin-left: 0;
-}
-
-.button-group :deep(.el-button:last-child) {
-  margin-right: 0;
+  gap: 12px;
+  align-items: center;
 }
 </style>

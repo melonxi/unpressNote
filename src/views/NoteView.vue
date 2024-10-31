@@ -165,7 +165,7 @@ const aiBarWidth = computed(() => {
 
 .plugin-bar {
   z-index: 2;
-  height: 100%;
+  height: 100vh;
   overflow: hidden;
   transition: width 0.2s ease-out;
   background-color: var(--background-color-page);

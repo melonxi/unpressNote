@@ -78,12 +78,15 @@ function changeManagementView(view) {
 <style scoped>
 .sidebar {
   z-index: 2;
-  background-color: var(--background-color-page);
-  display: flex;
-  flex-direction: column;
-  transition: width 0.2s ease-out;
   height: 100%;
   overflow: hidden; /* 添加这一行 */
+  display: flex;
+  flex-direction: column;
+
+  background-color: var(--background-color-page);
+  transition: width 0.2s ease-out;
+  
+  
 }
 
 .sidebar-container {
@@ -101,9 +104,9 @@ function changeManagementView(view) {
 }
 
 .sidebar-main {
+  flex-grow: 1;
   display: flex;
   flex-direction: column;
-  flex-grow: 1;
   overflow: hidden;
   padding: 0;
 }

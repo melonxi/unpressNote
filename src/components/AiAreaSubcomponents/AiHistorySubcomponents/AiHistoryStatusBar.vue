@@ -8,7 +8,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { useDocChatStore } from '@/store/docChatStore'
+import { useDocChatStore } from '@/store'
 
 const docChatStore = useDocChatStore()
 
@@ -18,5 +18,4 @@ const totalChatCount = computed(() => {
 </script>
 
 <style scoped>
-/* 保持原有样式不变 */
 </style>

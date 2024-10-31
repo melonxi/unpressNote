@@ -14,7 +14,7 @@
       <el-tree
         :key="noteStore.treeKey"
         ref="treeRef"
-        class="note-tree"
+        class=""
         node-key="id"
         :data="noteStore.treeData"
         :props="defaultProps"

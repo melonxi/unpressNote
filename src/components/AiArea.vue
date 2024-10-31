@@ -62,25 +62,21 @@ const computedAiBarWidth = computed(() => {
 </script>
 
 <style scoped>
-.ai-area {
-  z-index: 2;
-  display: flex;
-  flex-direction: row;
-  height: 100%;
-  overflow: hidden;
-  transition: width 0.2s ease-out;
-  background-color: var(--background-color-page);
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
-  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);  /* 添加左侧细微阴影 */
-  will-change: width;
-}
-
 .ai-area-container {
   display: flex;
   flex-direction: row;
   width: 100%;
-  height: 100%;
+  height: 100vh;
+}
+
+.ai-bar {
+  transition: width 0.2s ease-out;
+  will-change: width;
+}
+
+.ai-history {
+  transition: width 0.2s ease-out;
+  will-change: width;
 }
 
 .ai-history-resizer {
@@ -93,15 +89,5 @@ const computedAiBarWidth = computed(() => {
 .ai-history-resizer:hover,
 .ai-history-resizer:active {
   background-color: var(--gray-3);
-}
-
-.ai-bar {
-  transition: width 0.2s ease-out;
-  will-change: width;
-}
-
-.ai-history {
-  transition: width 0.2s ease-out;
-  will-change: width;
 }
 </style>
