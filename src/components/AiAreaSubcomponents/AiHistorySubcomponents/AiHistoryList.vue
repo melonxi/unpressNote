@@ -29,7 +29,12 @@
           <span class="custom-tree-node">
             <span class="node-content">
               <icon-communication theme="outline" class="chat-icon" />
-              <span>{{ data.title }}</span>
+              <el-tooltip :content="data.title" placement="top" :show-after="1000">
+                <span class="node-label">{{ data.title }}</span>
+              </el-tooltip>
+              <el-icon v-if="isInVectorStore(data.id)" class="knowledge-base-icon">
+                <CircleCheckFilled />
+              </el-icon>
             </span>
             <span class="node-actions">
               <el-dropdown @command="(command) => handleDocCommand(command, data)" trigger="click">
@@ -38,24 +43,22 @@
                 </el-icon>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <!-- 基本操作组 -->
                     <el-dropdown-item command="rename">
                       <el-icon><FileEditingOne theme="outline" /></el-icon>重命名
                     </el-dropdown-item>
-                    <el-dropdown-item command="delete">
-                      <el-icon><RecycleBin theme="outline" /></el-icon>删除
-                    </el-dropdown-item>
-                    <el-dropdown-item command="associate">
-                      <el-icon><AfferentThree theme="outline" /></el-icon>关联笔记
-                    </el-dropdown-item>
-                    <el-dropdown-item command="disassociate">
-                      <el-icon><Minus /></el-icon>解除笔记关联
-                    </el-dropdown-item>
-                    <el-divider />
+                    
+                    <!-- 知识库操作组 -->
                     <el-dropdown-item :command="isInVectorStore(data.id) ? 'removeFromVector' : 'addToVector'">
                       <el-icon>
                         <component :is="iconComponents[isInVectorStore(data.id) ? 'DatabaseSuccess' : 'DatabaseSync']" />
                       </el-icon>
                       {{ isInVectorStore(data.id) ? '从向量库移除' : '添加到向量库' }}
+                    </el-dropdown-item>
+                    
+                    <!-- 危险操作组 -->
+                    <el-dropdown-item command="delete" divided>
+                      <el-icon><DeleteOne theme="outline" /></el-icon>删除
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -76,7 +79,8 @@ import { useRagStore } from '@/store/ragStore'
 import { Delete, MoreFilled, Search, Plus, Minus, Upload, Refresh, Edit, CircleCheckFilled } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Communication as IconCommunication } from '@icon-park/vue-next'
-import { FileEditingOne, RecycleBin, AfferentThree, MoreTwo, DatabaseSuccess, DatabaseSync } from '@icon-park/vue-next'
+import { FileEditingOne, DeleteOne, AfferentThree, MoreTwo, DatabaseSuccess, DatabaseSync } from '@icon-park/vue-next'
+import { storeToRefs } from 'pinia'
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
@@ -119,12 +123,8 @@ const handleDocCommand = async (command, data) => {
     await handleRenameDocChat(data)
   } else if (command === 'delete') {
     await handleDeleteDocChat(data.id)
-  } else if (command === 'associate') {
-    await handleAssociateNote(data.id)
-  } else if (command === 'disassociate') {
-    await handleDisassociateNote(data.id)
   } else if (command === 'addToVector' || command === 'removeFromVector') {
-    await handleToggleVector(data)
+    await docChatStore.toggleVectorStore(data.id)
   }
 }
 
@@ -149,100 +149,6 @@ const handleDeleteDocChat = async (chatId) => {
   }
 }
 
-const handleAssociateNote = async (chatId) => {
-  // 这里添加关联笔记的逻辑
-  // 例如，打开一个对话框让用户选择要关联的笔记
-  const noteId = await selectNoteToAssociate() // 这个函数需要实现
-  if (noteId) {
-    await docChatStore.associateChatWithNote(chatId, noteId)
-    ElMessage.success('笔记已关联到聊天')
-  }
-}
-
-const handleDisassociateNote = async (chatId) => {
-  // 这里添加解除笔记关联的逻辑
-  const noteId = await selectNoteToDisassociate(chatId) // 这个函数需要实现
-  if (noteId) {
-    await docChatStore.disassociateChatFromNote(chatId, noteId)
-    ElMessage.success('��记已从聊天中解除关联')
-  }
-}
-
-const handleAddToVector = async (chat) => {
-  try {
-    console.log('Adding chat to vector store:', {
-      chatId: chat.id,
-      summary: chat.summary,
-      chat: chat
-    })
-    
-    // 确保聊天有摘要
-    if (!chat.summary) {
-      console.log('No summary found, generating new summary...')
-      await docChatStore.summarizeAndUpdateDocChat(chat.id)
-      // 重新获取更新后的chat对象
-      chat = docChatStore.docChats.find(c => c.id === chat.id)
-      console.log('Generated summary:', chat.summary)
-    }
-
-    // 验证summary是否为字符串
-    if (typeof chat.summary !== 'string') {
-      console.error('Invalid summary type:', typeof chat.summary)
-      throw new Error('Summary must be a string')
-    }
-
-    console.log('Calling electronAPI.addChatToVectorStore with:', {
-      chatId: chat.id,
-      summary: chat.summary
-    })
-    
-    await window.electronAPI.addChatToVectorStore(chat.id, chat.summary)
-    ElMessage.success('聊天已添加到向量库')
-  } catch (error) {
-    console.error('Failed to add chat to vector store:', {
-      error,
-      errorMessage: error.message,
-      errorStack: error.stack,
-      chat: chat
-    })
-    ElMessage.error('添加到向量库失败')
-  }
-}
-
-const handleUpdateVector = async (chat) => {
-  try {
-    // 先生成新的摘要
-    await docChatStore.summarizeAndUpdateDocChat(chat.id)
-    // 更新向量库中的摘要
-    await window.electronAPI.updateChatToVectorStore(chat.id, chat.summary)
-    ElMessage.success('向量已更新')
-  } catch (error) {
-    console.error('Failed to update chat vector:', error)
-    ElMessage.error('更新向量失败')
-  }
-}
-
-const handleRemoveFromVector = async (chat) => {
-  try {
-    await ElMessageBox.confirm(
-      '确定要从向量库中移除这个聊天吗？',
-      '警告',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-    await window.electronAPI.removeChatFromVectorStore(chat.id)
-    ElMessage.success('聊天已从向量库中移除')
-  } catch (error) {
-    if (error !== 'cancel') {
-      console.error('Failed to remove chat from vector store:', error)
-      ElMessage.error('从向量库移除失败')
-    }
-  }
-}
-
 watch(() => docChatStore.docChats, (newDocChats) => {
   if (newDocChats.length > 0) {
     const currentNoteId = noteStore.currentNoteId
@@ -259,19 +165,6 @@ watch(() => docChatStore.docChats, (newDocChats) => {
 
 onMounted(async () => {
   docChatStore.initializeDocChats()
-  
-  // 获取所有聊天的向量库状态
-  try {
-    const chats = docChatStore.docChats
-    for (const chat of chats) {
-      const isInVector = await window.electronAPI.hasChatInVectorStore(chat.id)
-      if (isInVector) {
-        vectorStoreStatus.value.add(chat.id)
-      }
-    }
-  } catch (error) {
-    console.error('Failed to initialize vector store status:', error)
-  }
 })
 
 const handleDocCheck = (data, { checkedKeys, checkedNodes }) => {
@@ -316,53 +209,18 @@ const handleRenameDocChat = async (chat) => {
   }
 }
 
-// 添加向量库状态跟踪
-const vectorStoreStatus = ref(new Set())
-
-// 添加检查向量库状态的方法
-const isInVectorStore = (chatId) => {
-  return vectorStoreStatus.value.has(chatId)
-}
-
-// 新的统一处理向量操作的方法
-const handleToggleVector = async (chat) => {
-  try {
-    const isInVector = isInVectorStore(chat.id)
-    
-    if (!isInVector) {
-      // 添加到向量库
-      if (!chat.summary) {
-        console.log('No summary found, generating new summary...')
-        await docChatStore.summarizeAndUpdateDocChat(chat.id)
-        // 重新获取更新后的chat对象
-        chat = docChatStore.docChats.find(c => c.id === chat.id)
-        console.log('Generated summary:', chat.summary)
-      }
-
-      await window.electronAPI.addChatToVectorStore(chat.id, chat.summary)
-      vectorStoreStatus.value.add(chat.id)
-      ElMessage.success('聊天已添加到向量库')
-    } else {
-      // 从向量库移除
-      await window.electronAPI.removeChatFromVectorStore(chat.id)
-      vectorStoreStatus.value.delete(chat.id)
-      ElMessage.success('聊天已从向量库中移除')
-    }
-  } catch (error) {
-    console.error('Failed to toggle vector store status:', error)
-    ElMessage.error(isInVector ? '从向量库移除失败' : '添加到向量库失败')
-  }
-}
-
 // 添加图标组件映射
 const iconComponents = {
   FileEditingOne,
-  RecycleBin,
+  DeleteOne,
   AfferentThree,
   MoreTwo,
   DatabaseSuccess,
   DatabaseSync,
 }
+
+// 使用 storeToRefs 获取响应式引用
+const { isInVectorStore } = storeToRefs(docChatStore)
 </script>
 
 <style scoped>
@@ -395,6 +253,7 @@ const iconComponents = {
   font-size: var(--font-size-xsmall);
   padding-right: 8px;
   padding-left: 8px;
+  min-width: 0;
 }
 
 .node-content {
@@ -402,23 +261,39 @@ const iconComponents = {
   align-items: center;
   cursor: pointer;
   flex: 1;
+  min-width: 0;
 }
 
-.node-content > .el-icon {
+.node-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-right: 8px;
+  min-width: 0;
 }
 
 .node-actions {
   display: flex;
   align-items: center;
   visibility: hidden;
+  flex-shrink: 0;
+}
+
+.chat-icon,
+.action-icon {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.chat-icon {
+  margin-right: 8px;
 }
 
 .action-icon {
-  font-size: 16px;
+  margin-left: 8px;
   color: var(--gray-5);
   cursor: pointer;
-  margin-left: 8px;
 }
 
 .action-icon:hover {
@@ -436,20 +311,7 @@ const iconComponents = {
 }
 
 .chat-title {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: var(--font-size-xsmall);
-  padding-left: 8px;
-  text-align: left;
-  display: flex;
-  align-items: center;
-}
-
-.chat-icon {
-  margin-right: 8px;
-  font-size: 16px;
+  display: none;
 }
 
 .more-button {
@@ -544,5 +406,25 @@ const iconComponents = {
 :deep(.el-tabs__content) {
   flex: 1;
   overflow-y: auto;
+}
+
+.knowledge-base-icon {
+  margin-left: 5px;
+  color: #4CAF50; /* 绿色 */
+  font-size: 16px;
+  flex-shrink: 0;
+  visibility: visible; /* 确保图标始终可见 */
+}
+
+/* 确保图标不会被压缩 */
+.chat-icon,
+.action-icon,
+.knowledge-base-icon {
+  flex-shrink: 0;
+}
+
+/* 确保图标在hover时保持可见 */
+.node-content .knowledge-base-icon {
+  visibility: visible;
 }
 </style>

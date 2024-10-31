@@ -38,7 +38,9 @@
               <el-icon @click.stop="toggleNode(node, data)">
                 <component :is="getNodeIcon(node, data)" theme="outline" />
               </el-icon>
-              <span @click="handleNodeClick(data, node)">{{ node.label }}</span>
+              <el-tooltip :content="node.label" placement="top">
+                <span class="node-label" @click="handleNodeClick(data, node)">{{ node.label }}</span>
+              </el-tooltip>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
               <el-icon v-if="getLatestKnowledgeBaseStatus(data.id)" class="knowledge-base-icon"><CircleCheckFilled /></el-icon>
             </span>
@@ -63,8 +65,6 @@
                       <el-icon><AfferentThree theme="outline" /></el-icon>移动笔记
                     </el-dropdown-item>
                     
-                    <el-dropdown-item divided></el-dropdown-item>
-                    
                     <!-- 笔记标记组 -->
                     <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
                       <el-icon :class="{ 'is-favorite': data.is_favorite }">
@@ -79,17 +79,13 @@
                       {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
                     </el-dropdown-item>
                     
-                    <el-dropdown-item divided></el-dropdown-item>
-                    
                     <!-- 工具操作组 -->
                     <el-dropdown-item command="copyNoteId">
                       <el-icon><CopyLink theme="outline" /></el-icon>复制笔记ID
                     </el-dropdown-item>
                     
-                    <el-dropdown-item divided></el-dropdown-item>
-                    
                     <!-- 危险操作组 -->
-                    <el-dropdown-item command="moveToTrash">
+                    <el-dropdown-item command="moveToTrash" divided>
                       <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
                   </el-dropdown-menu>
@@ -461,6 +457,7 @@ const moveNote = (note) => {
   font-size: var(--font-size-xsmall);
   padding-right: 8px;
   padding-left: 8px;
+  min-width: 0;
 }
 
 .node-content {
@@ -468,6 +465,7 @@ const moveNote = (note) => {
   align-items: center;
   cursor: pointer;
   flex: 1;
+  min-width: 0;
 }
 
 .node-content > .el-icon {
@@ -478,6 +476,7 @@ const moveNote = (note) => {
   display: flex;
   align-items: center;
   visibility: hidden; /* Hide by default */
+  flex-shrink: 0;
 }
 
 .action-icon {
@@ -563,6 +562,22 @@ const moveNote = (note) => {
 
 .custom-tree-node .el-icon {
   font-size: 16px; /* 调整大小以匹配其他图标 */
+}
+
+.node-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 8px;
+  min-width: 0;
+}
+
+/* 确保图标不会被压缩 */
+.favorite-icon,
+.knowledge-base-icon,
+.action-icon {
+  flex-shrink: 0;
 }
 </style>
 

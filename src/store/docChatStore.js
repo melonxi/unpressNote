@@ -19,8 +19,8 @@ import { RunnableSequence } from "@langchain/core/runnables"
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
 const db = new Dexie('DocChatDB')
-db.version(2).stores({
-  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary',
+db.version(3).stores({
+  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary, isInVectorStore',
   chatNoteAssociations: '++id, chatId, noteId'
 })
 
@@ -50,11 +50,51 @@ export const useDocChatStore = defineStore('docChat', () => {
   // 在 store 中添加暂停状态
   const isPaused = ref(false)
 
+  // 添加向量库状态的响应式引用
+  const vectorStoreStatus = ref(new Set())
+
+  // 检查聊天是否在向量库中的计算属性
+  const isInVectorStore = computed(() => (chatId) => {
+    return vectorStoreStatus.value.has(chatId)
+  })
+
+  // 更新向量库状态的方法
+  async function updateVectorStoreStatus(chatId, status) {
+    try {
+      const docChat = docChats.value.find(chat => chat.id === chatId)
+      if (docChat) {
+        docChat.isInVectorStore = status
+        if (status) {
+          vectorStoreStatus.value.add(chatId)
+        } else {
+          vectorStoreStatus.value.delete(chatId)
+        }
+        await saveDocChat(docChat)
+      }
+    } catch (error) {
+      console.error('Failed to update vector store status:', error)
+    }
+  }
+
+  // 初始化时加载向量库状态
+  async function initializeVectorStoreStatus() {
+    try {
+      const chats = await db.docChats.toArray()
+      for (const chat of chats) {
+        const isInVector = await window.electronAPI.hasChatInVectorStore(chat.id)
+        await updateVectorStoreStatus(chat.id, isInVector)
+      }
+    } catch (error) {
+      console.error('Failed to initialize vector store status:', error)
+    }
+  }
+
   async function initializeDocChats() {
     if (!isInitialized.value) {
       try {
         const storedDocChats = await db.docChats.toArray()
         docChats.value = storedDocChats
+        await initializeVectorStoreStatus()  // 添加这行
         isInitialized.value = true
         currentDocChat.value = null
         currentDocChatId.value = null
@@ -127,9 +167,8 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   async function deleteDocChat(docChatId) {
     try {
-      // 从向量库中删除聊天记录
       await window.electronAPI.removeChatFromVectorStore(docChatId)
-      
+      await updateVectorStoreStatus(docChatId, false)
       // 从本地数组和数据库中删除聊天记录
       docChats.value = docChats.value.filter(c => c.id !== docChatId)
       await db.docChats.delete(docChatId)
@@ -139,8 +178,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         setCurrentDocChat(null)
       }
     } catch (error) {
-      console.error('Failed to delete chat and its vector store entry:', error)
-      ElMessage.error('Failed to delete chat completely')
+      console.error('Failed to delete chat:', error)
       throw error
     }
   }
@@ -398,7 +436,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: '请简��地总结以下对话内容，不要超过50个字符。'
+        content: '请简地总结以下对话内容，不要超过50个字符。'
       },
       ...messages // 展开原始消息数组
     ];
@@ -701,6 +739,40 @@ export const useDocChatStore = defineStore('docChat', () => {
     isPaused.value = false
   }
 
+  async function toggleVectorStore(chatId) {
+    try {
+      const chat = docChats.value.find(c => c.id === chatId)
+      if (!chat) {
+        throw new Error('Chat not found')
+      }
+
+      const isInVector = vectorStoreStatus.value.has(chatId)
+      
+      if (!isInVector) {
+        // 添加到向量库
+        if (!chat.summary) {
+          console.log('No summary found, generating new summary...')
+          await summarizeAndUpdateDocChat(chatId)
+          // 重新获取更新后的chat对象
+          chat = docChats.value.find(c => c.id === chatId)
+        }
+
+        await window.electronAPI.addChatToVectorStore(chatId, chat.summary)
+        await updateVectorStoreStatus(chatId, true)
+        ElMessage.success('聊天已添加到向量库')
+      } else {
+        // 从向量库移除
+        await window.electronAPI.removeChatFromVectorStore(chatId)
+        await updateVectorStoreStatus(chatId, false)
+        ElMessage.success('聊天已从向量库中移除')
+      }
+    } catch (error) {
+      console.error('Failed to toggle vector store status:', error)
+      ElMessage.error(isInVector ? '从向量库移除失败' : '添加到向量库失败')
+      throw error
+    }
+  }
+
   return {
     docChats,
     currentDocChatId,
@@ -743,5 +815,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     pauseGeneration,
     resumeGeneration,
     isPaused: computed(() => isPaused.value),
+    isInVectorStore,
+    updateVectorStoreStatus,
+    toggleVectorStore,
   }
 })

@@ -12,22 +12,21 @@
         </el-button>
       </el-tooltip>
 
-      <el-tooltip content="新建文档聊天" placement="bottom">
-        <el-button
-          class="action-button"
-          @click="createNewDocChat"
-          :disabled="isGenerating"
-          circle
-        >
-          <icon-add theme="outline" />
-        </el-button>
-      </el-tooltip>
-
       <el-select
         v-model="currentDocChatId"
         placeholder="选择聊天"
         class="chat-select"
       >
+        <template #prefix>
+          <el-button
+            class="new-chat-button"
+            @click.stop="createNewDocChat"
+            :disabled="isGenerating"
+            link
+          >
+            <icon-add theme="outline" />
+          </el-button>
+        </template>
         <el-option
           v-for="chat in docChats"
           :key="chat.id"
@@ -36,21 +35,6 @@
         />
       </el-select>
     </div>
-
-    <el-select
-      v-if="hasChatProfiles"
-      v-model="currentProfileId"
-      placeholder="选择配置文件"
-      class="profile-select"
-    >
-      <el-option class="profile-option"
-        v-for="profile in chatProfiles"
-        :key="profile.id"
-        :label="getProfileLabel(profile)"
-        :value="profile.id"
-      />
-    </el-select>
-    <span v-else class="no-profiles">没有可用的聊天配置文件</span>
   </div>
 </template>
 
@@ -58,36 +42,12 @@
 import { inject, computed } from 'vue'
 import { ExpandLeft, ExpandRight } from '@icon-park/vue-next'
 import { Add as IconAdd } from '@icon-park/vue-next'
-import { useSettingsStore } from '@/store/settingsStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
 
 const showAiHistory = inject('showAiHistory')
 const toggleAiHistory = inject('toggleAiHistory')
-
-const settingsStore = useSettingsStore()
-const { aiProfiles } = storeToRefs(settingsStore)
-
-const chatProfiles = computed(() => {
-  return aiProfiles.value.filter(profile => 
-    profile.status === 'enabled' && profile.type === 'chat'
-  )
-})
-
-const currentProfileId = computed({
-  get: () => settingsStore.currentProfileId,
-  set: (id) => {
-    const profile = chatProfiles.value.find(p => p.id === id)
-    if (profile) {
-      settingsStore.setCurrentProfile(id)
-    } else {
-      console.warn('Attempted to set a disabled or invalid profile')
-    }
-  }
-})
-
-const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
 
 const docChatStore = useDocChatStore()
 const { docChats } = storeToRefs(docChatStore)
@@ -110,13 +70,6 @@ const createNewDocChat = async () => {
     throw error
   }
 }
-
-function getProfileLabel(profile) {
-  if (profile.interfaceType === 'ollama') {
-    return profile.ollama.model
-  }
-  return profile.model
-}
 </script>
 
 <style scoped>
@@ -136,17 +89,20 @@ function getProfileLabel(profile) {
 }
 
 .chat-select {
-  min-width: 200px;
+  min-width: 0px;
   max-width: 400px;
 }
 
-.profile-select {
-  min-width: 200px;
-  max-width: 400px;
+.new-chat-button {
+  padding: 0 8px;
 }
 
-.no-profiles {
-  margin-left: auto;
+:deep(.el-select .el-input__prefix) {
+  left: 5px;
+}
+
+:deep(.el-select .el-input__wrapper) {
+  padding-left: 30px;
 }
 
 /* ... 其他现有样式 ... */
