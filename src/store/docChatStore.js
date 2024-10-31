@@ -2,18 +2,20 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
-import OpenAI from "openai"
+
 import { useSettingsStore } from './settingsStore'
 import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
+
+import OpenAI from "openai"
+import ollama from 'ollama/browser'
 import { ChatOpenAI } from "@langchain/openai"
-import { Ollama } from "@langchain/ollama"
+import { ChatOllama } from "@langchain/ollama"
 import { StringOutputParser } from "@langchain/core/output_parsers"
 import { ChatPromptTemplate } from "@langchain/core/prompts"
 import { RunnableSequence } from "@langchain/core/runnables"
-import { ChatOllama } from "@langchain/ollama"
-import ollama from 'ollama/browser'
+
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
 const db = new Dexie('DocChatDB')

@@ -105,7 +105,6 @@ app.whenReady().then(() => {
   ipcMain.handle('addNoteToVectorStore', async (event, noteId, summary) => {
     try {
       await noteVectorStore.addNote(noteId, summary);
-      await noteVectorStore.save();
       return true;
     } catch (error) {
       console.error('Error adding note to vector store:', error);
@@ -145,11 +144,20 @@ app.whenReady().then(() => {
     }
   });
 
+  // 检查笔记是否存在于向量存储中
+  ipcMain.handle('hasNoteInVectorStore', async (event, noteId) => {
+    try {
+      return await noteVectorStore.hasNote(noteId);
+    } catch (error) {
+      console.error('Error checking note existence:', error);
+      throw error;
+    }
+  });
+
   // 添加聊天记录到聊天记录摘要记录向量存储
   ipcMain.handle('addChatToVectorStore', async (event, chatId, summary) => {
     try {
       await chatVectorStore.addChat(chatId, summary);
-      await chatVectorStore.save();
       return true;
     } catch (error) {
       console.error('Error adding chat to vector store:', error);
@@ -189,10 +197,21 @@ app.whenReady().then(() => {
     }
   });
 
+  // 检查聊天记录是否存在于向量存储中
+  ipcMain.handle('hasChatInVectorStore', async (event, chatId) => {
+    try {
+      return await chatVectorStore.hasChat(chatId);
+    } catch (error) {
+      console.error('Error checking chat existence:', error);
+      throw error;
+    }
+  });
+
   // 剪切网页内容
   ipcMain.handle('clip-web-content', async (event, url) => {
     return await clipWebContent(url);
   });
+
 });
 
 // 修改应用退出前的处理

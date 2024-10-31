@@ -71,12 +71,15 @@ class ChatVectorStore {
   }
 
   async addChat(chatId, summary) {
+    console.log(`开始将聊天 ${chatId} 添加到向量存储中`);
     const vector = await this.embeddings.embedQuery(summary);
+    console.log(`聊天摘要嵌入完成，向量长度为：${vector.length}`);
     const record = {
       vector: vector,
       content: summary,
       chatid: chatId.toString()
     };
+    console.log(`准备添加的聊天记录：`, record);
     await this.table.add([record]);
     console.log('聊天记录添加成功');
   }
@@ -95,8 +98,15 @@ class ChatVectorStore {
   async updateChat(chatId, newSummary) {
     try {
       // First, create the embedding for the new summary
+      console.log(`开始更新聊天 ${chatId} 的摘要`);
       const newVector = await this.embeddings.embedQuery(newSummary);
-      
+      console.log(`聊天摘要嵌入完成，向量长度为：${newVector.length}`);
+      const newRecord = {
+        vector: newVector,
+        content: newSummary,
+        chatid: chatId.toString()
+      };
+      console.log(`准备更新的聊天记录：`, newRecord);
       // Update both the vector and content fields where chatid matches
       await this.table.update({
         where: `chatid = '${chatId}'`,
@@ -105,8 +115,7 @@ class ChatVectorStore {
           content: newSummary
         }
       });
-      
-      console.log(`Successfully updated chat ${chatId} with new summary`);
+      console.log(`聊天记录更新成功`);
     } catch (error) {
       console.error('Error updating chat:', error);
       throw error;
@@ -134,14 +143,23 @@ class ChatVectorStore {
     return scoredResults;
   }
 
-  async save() {
-    console.log('LanceDB自动保存数据，无需手动保存');
-  }
-
   // 添加这个新方法来获取嵌入维度
   async getEmbeddingDimension() {
     const testEmbedding = await this.embeddings.embedQuery("测试文本");
     return testEmbedding.length;
+  }
+
+  async hasChat(chatId) {
+    try {
+      const results = await this.table.query()
+        .where(`chatid = '${chatId}'`)
+        .limit(1)
+        .toArray();
+      return results.length > 0;
+    } catch (error) {
+      console.error('查询聊天记录是否存在时出错：', error);
+      throw error;
+    }
   }
 }
 

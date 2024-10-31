@@ -56,7 +56,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  padding: 0 var(--padding);
+  padding: 0 16px;
 }
 
 .ai-history-main {
@@ -101,5 +101,9 @@ const noteFooterHeight = inject('noteFooterHeight')
   box-shadow: 
     inset 1px 1px 3px rgba(0, 0, 0, 0.08),
     inset -1px -1px 3px rgba(255, 255, 255, 0.8);  /* 增强内部高光 */
+}
+
+.el-header, .el-footer {
+  padding: 0;
 }
 </style>

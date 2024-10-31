@@ -70,15 +70,17 @@ class NoteVectorStore {
   }
 
   async addNote(noteId, summary) {
-    console.log(`添加笔记，noteId: ${noteId}`);
+    console.log(`开始将笔记 ${noteId} 添加到向量存储中`);
     const vector = await this.embeddings.embedQuery(summary);
+    console.log(`笔记摘要嵌入完成，向量长度为：${vector.length}`);
     const record = {
       vector: vector,
       content: summary,
       noteid: noteId.toString()
     };
+    console.log(`准备添加的笔记记录：`, record);
     await this.table.add([record]);
-    console.log('笔记添加成功');
+    console.log('笔记记录添加成功');
   }
 
   async removeNote(noteId) {
@@ -94,9 +96,15 @@ class NoteVectorStore {
   async updateNote(noteId, newSummary) {
     try {
       // 获取新的向量嵌入
+      console.log(`开始更新笔记 ${noteId} 的摘要`);
       const newVector = await this.embeddings.embedQuery(newSummary);
-      
-      // 使用 LanceDB 的原生 update 方法更新记录
+      console.log(`笔记摘要嵌入完成，向量长度为：${newVector.length}`);
+      const updateRecord = {
+        vector: newVector,
+        content: newSummary,
+        noteid: noteId.toString()
+      };
+      console.log(`准备更新的笔记记录：`, updateRecord);
       await this.table.update({
         where: `noteid = '${noteId}'`,
         values: {
@@ -136,14 +144,23 @@ class NoteVectorStore {
     return scoredResults;
   }
 
-  async save() {
-    console.log('LanceDB自动保存数据无需手动保存');
-  }
-
   // 添加这个新方法来获取嵌入维度
   async getEmbeddingDimension() {
     const testEmbedding = await this.embeddings.embedQuery("测试文本");
     return testEmbedding.length;
+  }
+
+  async hasNote(noteId) {
+    try {
+      const results = await this.table.query()
+        .where(`noteid = '${noteId}'`)
+        .limit(1)
+        .toArray();
+      return results.length > 0;
+    } catch (error) {
+      console.error('查询笔记是否存在时出错：', error);
+      throw error;
+    }
   }
 }
 

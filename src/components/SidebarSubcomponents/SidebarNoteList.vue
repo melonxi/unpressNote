@@ -14,7 +14,7 @@
       <el-tree
         :key="noteStore.treeKey"
         ref="treeRef"
-        class=""
+        class=".note-tree"
         node-key="id"
         :data="noteStore.treeData"
         :props="defaultProps"
@@ -392,11 +392,8 @@ const moveNote = (note) => {
 .tree-container {
   flex: 1;
   overflow-y: auto; /* 添加这行 */
-}
-
-.note-tree {
-  background-color: transparent;
   padding: 16px;
+  background-color: transparent;
 }
 
 .note-title {
@@ -405,9 +402,9 @@ const moveNote = (note) => {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--font-size-xsmall);
-  text-align: center; /* 新增：��本居中 */
-  display: flex; /* 新增：使用 flex 布局 */
-  align-items: center; /* 新增：垂直居中 */
+  text-align: center; 
+  display: flex; 
+  align-items: center; 
 }
 
 .more-button {
@@ -429,8 +426,8 @@ const moveNote = (note) => {
   transition: all 0.3s;
   display: flex;
   align-items: center;
-  padding-right: 8px;
-  padding-left: 8px;
+  padding-right: 4px;
+  padding-left: 4px;
   background-color: transparent;
   color: var(--gray-5);
 }
@@ -454,10 +451,6 @@ const moveNote = (note) => {
   margin-right: 8px;
   font-size: 16px;
   color: var(--gray-5);
-}
-
-:deep(.el-tree-node__content) {
-  padding-left: 8px;
 }
 
 .custom-tree-node {

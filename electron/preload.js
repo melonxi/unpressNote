@@ -11,13 +11,18 @@ const electronAPI = {
   removeNoteFromVectorStore: (noteId) => ipcRenderer.invoke('removeNoteFromVectorStore', noteId),
   updateNoteToVectorStore: (noteId, newSummary) => ipcRenderer.invoke('updateNoteToVectorStore', noteId, newSummary),
   searchSimilarNotes: (query, k) => ipcRenderer.invoke('searchSimilarNotes', query, k),
+  hasNoteInVectorStore: (noteId) => ipcRenderer.invoke('hasNoteInVectorStore', noteId),
 
   addChatToVectorStore: (chatId, summary) => ipcRenderer.invoke('addChatToVectorStore', chatId, summary),
   removeChatFromVectorStore: (chatId) => ipcRenderer.invoke('removeChatFromVectorStore', chatId),
   updateChatToVectorStore: (chatId, newSummary) => ipcRenderer.invoke('updateChatToVectorStore', chatId, newSummary),
   searchSimilarChats: (query, k) => ipcRenderer.invoke('searchSimilarChats', query, k),
+  hasChatInVectorStore: (chatId) => ipcRenderer.invoke('hasChatInVectorStore', chatId),
   
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
+
+
+
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);
