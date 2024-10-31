@@ -867,7 +867,12 @@ const handleSendOrStop = () => {
   display: flex;
   flex-direction: column;
 }
-
+.questions-container {
+  padding-left: 16px;
+  padding-right:16px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
 .rag-info {
   margin-top: 10px;
   font-size: 0.9em;
