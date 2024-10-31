@@ -509,22 +509,22 @@ const handleSummaryToggle = async () => {
   if (!currentDocChat.value || isGenerating.value) return
 
   if (!showSummaryCard.value) {
-    // 如果当前是关闭状态，则打开并立即生成新的总结
+    // 如果当前是关闭状态，则打开并立即生成新的总结，使用force=true
     showSummaryCard.value = true
-    await summarizeDocChat()
+    await summarizeDocChat(true)
   } else {
     // 如果当前是打开状态，则直接关闭
     showSummaryCard.value = false
   }
 }
 
-// 修改总结方法
-const summarizeDocChat = async () => {
+// 修改总结方法，添加force参数
+const summarizeDocChat = async (force = false) => {
   if (!currentDocChat.value || isGenerating.value) return
 
   try {
     isSummarizing.value = true
-    await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id)
+    await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id, force)
     ElMessage.success('对话总结已更新')
   } catch (error) {
     console.error('总结对话时出错:', error)

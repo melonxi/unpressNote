@@ -362,7 +362,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         abortController.value.signal
       )
 
-      // ���果使用了 RAG，将 RAG 信息添加到 assistant 消息中
+      // 果使用了 RAG，将 RAG 信息添加到 assistant 消息中
       if (useRag && ragInfo) {
         assistantMessage.ragInfo = ragInfo
       }
@@ -400,12 +400,12 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function summarizeAndUpdateDocChat(docChatId) {
+  async function summarizeAndUpdateDocChat(docChatId, force = false) {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
 
-    // 检查是否有新消息需要总结
-    if (docChat.messages.length <= docChat.lastSummarizedMessageCount) {
+    // 检查是否有新消息需要总结，除非force为true
+    if (!force && docChat.messages.length <= docChat.lastSummarizedMessageCount) {
       console.log('No new messages to summarize')
       return
     }
@@ -413,10 +413,18 @@ export const useDocChatStore = defineStore('docChat', () => {
     try {
       console.log('开始总结文档聊天')
       const summary = await generateDocChatSummary(docChat.messages)
+      
+      // 检查生成的摘要是否为空或只包含空白字符
+      if (!summary || summary.trim() === '') {
+        console.log('Generated summary is empty, skipping update')
+        return
+      }
+
       const newTitle = summary.slice(0, 50) + (summary.length > 50 ? '...' : '')
 
+      // 更新聊天对象
       docChat.title = newTitle
-      docChat.summary = summary // 保存完整的总结
+      docChat.summary = summary
       docChat.lastSummarizedMessageCount = docChat.messages.length
       await saveDocChat(docChat)
 
