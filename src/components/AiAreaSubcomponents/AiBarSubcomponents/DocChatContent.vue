@@ -492,9 +492,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', updateChatContentHeight)
-  // Remove event listener
   emitter.off('copy-to-doc-chat')
+  docChatStore.saveAllPendingUpdates().catch(error => {
+    console.error('Failed to save updates:', error)
+  })
 })
 
 // 添加总结卡片显示状态
@@ -583,7 +584,7 @@ const showNotesArea = ref(false)
 // 添加缺失的状态变量
 const isSearchingNotes = ref(false)
 
-// 修改处理笔记区域开合的��法
+// 修改处理笔记区域开合的法
 const handleNotesAreaToggle = async () => {
   if (!showNotesArea.value) {
     // 如果当前是关闭状态，则打开并查找相似笔记

@@ -362,7 +362,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         abortController.value.signal
       )
 
-      // 如果使用了 RAG，将 RAG 信息添加到 assistant 消息中
+      // ���果使用了 RAG，将 RAG 信息添加到 assistant 消息中
       if (useRag && ragInfo) {
         assistantMessage.ragInfo = ragInfo
       }
@@ -387,15 +387,16 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   const updateLastMessage = async (message) => {
     if (currentDocChat.value) {
-      const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
-      updatedDocChat.messages[updatedDocChat.messages.length - 1] = message
-      updatedDocChat.timestamp = new Date().toISOString()
-      await saveDocChat(updatedDocChat)
-      currentDocChat.value = updatedDocChat
-      const index = docChats.value.findIndex(c => c.id === updatedDocChat.id)
-      if (index !== -1) {
-        docChats.value[index] = updatedDocChat
-      }
+      const docChatId = currentDocChat.value.id
+      
+      // 更新内存
+      updateMessageInMemory(docChatId, message)
+      
+      // 标记需要更新
+      pendingUpdates.value.add(docChatId)
+      
+      // 触发防抖保存
+      saveDocChatDebounced(docChatId)
     }
   }
 
@@ -432,7 +433,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function generateDocChatSummary(messages) {
-    // 创建一个新的消数组，包含系统消息和原始消息
+    // 创建一个新的消数，包含系统消息和原始消息
     const summaryMessages = [
       {
         role: 'system',
@@ -773,6 +774,100 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  // 添加防抖相关状态
+  const pendingUpdates = ref(new Set())
+  const saveTimeouts = ref({})  // 用于存储每个聊天的超时标识符
+
+  // 内部防抖函数实现
+  const debounce = (func, wait) => {
+    let timeoutId = null
+    return (...args) => {
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+      }
+      timeoutId = setTimeout(() => {
+        func.apply(null, args)
+        timeoutId = null
+      }, wait)
+      return timeoutId
+    }
+  }
+
+  // 内存中更新消息
+  const updateMessageInMemory = (docChatId, message) => {
+    const docChat = docChats.value.find(c => c.id === docChatId)
+    if (docChat) {
+      // 创建新的消息数组以触发响应式
+      docChat.messages = [
+        ...docChat.messages.slice(0, -1),
+        { ...message }
+      ]
+      
+      if (currentDocChat.value?.id === docChatId) {
+        // 确保触发响应式更新
+        currentDocChat.value = { ...docChat }
+      }
+      
+      // 更新 docChats 数组以确保响应式
+      const index = docChats.value.findIndex(c => c.id === docChatId)
+      if (index !== -1) {
+        docChats.value[index] = { ...docChat }
+      }
+    }
+  }
+
+  // 创建防抖的保存函数
+  const saveDocChatDebounced = (docChatId) => {
+    // 清除之前的超时
+    if (saveTimeouts.value[docChatId]) {
+      clearTimeout(saveTimeouts.value[docChatId])
+    }
+
+    // 设置新的超时
+    saveTimeouts.value[docChatId] = setTimeout(async () => {
+      try {
+        const docChat = docChats.value.find(c => c.id === docChatId)
+        if (docChat) {
+          const clonedDocChat = JSON.parse(JSON.stringify(docChat))
+          await db.docChats.put(clonedDocChat)
+          pendingUpdates.value.delete(docChatId)
+        }
+        delete saveTimeouts.value[docChatId]
+      } catch (error) {
+        console.error('Failed to save doc chat:', error)
+        ElMessage.error('Failed to save chat updates')
+      }
+    }, 1000) // 1秒的防抖时间
+  }
+
+  // 确保退出前保存所有更改
+  const saveAllPendingUpdates = async () => {
+    // 清除所有待处理的超时
+    Object.values(saveTimeouts.value).forEach(timeoutId => {
+      clearTimeout(timeoutId)
+    })
+    saveTimeouts.value = {}
+
+    // 保存所有待更新的聊天
+    const promises = Array.from(pendingUpdates.value).map(async (docChatId) => {
+      const docChat = docChats.value.find(c => c.id === docChatId)
+      if (docChat) {
+        const clonedDocChat = JSON.parse(JSON.stringify(docChat))
+        await db.docChats.put(clonedDocChat)
+      }
+    })
+    await Promise.all(promises)
+    pendingUpdates.value.clear()
+  }
+
+  // 在组件卸载或窗口关闭前保存
+  window.addEventListener('beforeunload', async (event) => {
+    if (pendingUpdates.value.size > 0) {
+      event.preventDefault()
+      await saveAllPendingUpdates()
+    }
+  })
+
   return {
     docChats,
     currentDocChatId,
@@ -818,5 +913,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     isInVectorStore,
     updateVectorStoreStatus,
     toggleVectorStore,
+    saveAllPendingUpdates,
   }
 })
