@@ -45,7 +45,7 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 
-  // 设置 IPC 处理程序
+  // 初始化向量存储，包括RAG、笔记摘要记录、聊天记录摘要记录
   ipcMain.handle('initializeVectorStores', async (event, embeddingConfig) => {
     try {
       await initializeVectorStores(embeddingConfig);
@@ -56,35 +56,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('addDocumentToVectorStore', async (event, docs) => {
-    try {
-      await ragVector.addDocuments(docs);
-      return true;
-    } catch (error) {
-      console.error('Error adding documents to vector store:', error);
-      throw error;
-    }
-  });
-
-  ipcMain.handle('performRAG', async (event, query, k) => {
-    try {
-      return await ragVector.performRAG(query, k);
-    } catch (error) {
-      console.error('Error performing RAG search:', error);
-      throw error;
-    }
-  });
-
-  ipcMain.handle('saveVectorStore', async () => {
-    try {
-      await ragVector.save();
-      return ragVector.vectorStoreDirectory;
-    } catch (error) {
-      console.error('Error saving vector store:', error);
-      throw error;
-    }
-  });
-
+  // 加载RAG向量存储
   ipcMain.handle('loadVectorStore', async (event, embeddingConfig) => {
     try {
       await ragVector.load(embeddingConfig);
@@ -95,16 +67,18 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('deleteSavedIndex', async () => {
+  // 添加文档到RAG向量存储
+  ipcMain.handle('addDocumentToVectorStore', async (event, docs) => {
     try {
-      await ragVector.deleteSavedIndex();
-      return ragVector.vectorStoreDirectory;
+      await ragVector.addDocuments(docs);
+      return true;
     } catch (error) {
-      console.error('Error deleting saved index:', error);
+      console.error('Error adding documents to vector store:', error);
       throw error;
     }
   });
 
+    // 从RAG向量存储中移除文档
   ipcMain.handle('removeDocumentsFromVectorStore', async (event, noteId) => {
     try {
       await ragVector.removeDocuments(noteId);
@@ -115,6 +89,41 @@ app.whenReady().then(() => {
     }
   });
 
+  // 执行RAG搜索
+  ipcMain.handle('performRAG', async (event, query, k) => {
+    try {
+      return await ragVector.performRAG(query, k);
+    } catch (error) {
+      console.error('Error performing RAG search:', error);
+      throw error;
+    }
+  });
+
+  // 保存RAG向量存储
+  ipcMain.handle('saveVectorStore', async () => {
+    try {
+      await ragVector.save();
+      return ragVector.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error saving vector store:', error);
+      throw error;
+    }
+  });
+
+  // 完整删除RAG向量存储库
+  ipcMain.handle('deleteSavedIndex', async () => {
+    try {
+      await ragVector.deleteSavedIndex();
+      return ragVector.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error deleting saved index:', error);
+      throw error;
+    }
+  });
+
+
+
+  // 添加笔记到笔记摘要记录向量存储
   ipcMain.handle('addNoteToVectorStore', async (event, noteId, summary) => {
     try {
       await noteVectorStore.addNote(noteId, summary);
@@ -126,6 +135,39 @@ app.whenReady().then(() => {
     }
   });
 
+  // 从笔记摘要记录向量存储中移除笔记
+  ipcMain.handle('removeNoteFromVectorStore', async (event, noteId) => {
+    try {
+      await noteVectorStore.removeNote(noteId);
+      return true;
+    } catch (error) {
+      console.error('Error removing note from vector store:', error);
+      throw error;
+    }
+  });
+
+  // 更新笔记摘要记录
+  ipcMain.handle('updateNoteToVectorStore', async (event, noteId, newSummary) => {
+    try {
+      await noteVectorStore.updateNote(noteId, newSummary);
+      return true;
+    } catch (error) {
+      console.error('Error updating note:', error);
+      throw error;
+    }
+  });
+
+  // 搜索相似笔记
+  ipcMain.handle('searchSimilarNotes', async (event, query, k) => {
+    try {
+      return await noteVectorStore.searchSimilarNotes(query, k);
+    } catch (error) {
+      console.error('Error searching similar notes:', error);
+      throw error;
+    }
+  });
+
+  // 添加聊天记录到聊天记录摘要记录向量存储
   ipcMain.handle('addChatToVectorStore', async (event, chatId, summary) => {
     try {
       await chatVectorStore.addChat(chatId, summary);
@@ -137,15 +179,29 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('searchSimilarNotes', async (event, query, k) => {
+  // 从聊天记录摘要记录向量存储中移除聊天记录
+  ipcMain.handle('removeChatFromVectorStore', async (event, chatId) => {
     try {
-      return await noteVectorStore.searchSimilarNotes(query, k);
+      await chatVectorStore.removeChat(chatId);
+      return true;
     } catch (error) {
-      console.error('Error searching similar notes:', error);
+      console.error('Error removing chat from vector store:', error);
       throw error;
     }
   });
 
+  // 更新聊天记录摘要记录
+  ipcMain.handle('updateChatToVectorStore', async (event, chatId, newSummary) => {
+    try {
+      await chatVectorStore.updateChat(chatId, newSummary);
+      return true;
+    } catch (error) {
+      console.error('Error updating chat:', error);
+      throw error;
+    }
+  });
+
+  // 搜索相似聊天记录
   ipcMain.handle('searchSimilarChats', async (event, query, k) => {
     try {
       return await chatVectorStore.searchSimilarChats(query, k);
@@ -155,16 +211,7 @@ app.whenReady().then(() => {
     }
   });
 
-  ipcMain.handle('removeNoteFromVectorStore', async (event, noteId) => {
-    try {
-      await noteVectorStore.removeNote(noteId);
-      return true;
-    } catch (error) {
-      console.error('Error removing note from vector store:', error);
-      throw error;
-    }
-  });
-
+  // 剪切网页内容
   ipcMain.handle('clip-web-content', async (event, url) => {
     return await clipWebContent(url);
   });
@@ -176,6 +223,7 @@ app.on('will-quit', (event) => {
   console.log('应用程序正在退出');
 });
 
+// 关闭所有窗口时退出应用
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
 });

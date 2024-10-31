@@ -81,11 +81,6 @@ class ChatVectorStore {
     console.log('聊天记录添加成功');
   }
 
-  async updateChat(chatId, newSummary) {
-    await this.removeChat(chatId);
-    await this.addChat(chatId, newSummary);
-  }
-
   async removeChat(chatId) {
     console.log(`开始从向量存储中移除chatId为 ${chatId} 的聊天记录`);
     try {
@@ -93,6 +88,27 @@ class ChatVectorStore {
       console.log(`已执行删除操作`);
     } catch (error) {
       console.error('删除聊天记录时出错：', error);
+      throw error;
+    }
+  }
+
+  async updateChat(chatId, newSummary) {
+    try {
+      // First, create the embedding for the new summary
+      const newVector = await this.embeddings.embedQuery(newSummary);
+      
+      // Update both the vector and content fields where chatid matches
+      await this.table.update({
+        where: `chatid = '${chatId}'`,
+        values: {
+          vector: newVector,
+          content: newSummary
+        }
+      });
+      
+      console.log(`Successfully updated chat ${chatId} with new summary`);
+    } catch (error) {
+      console.error('Error updating chat:', error);
       throw error;
     }
   }

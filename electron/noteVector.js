@@ -81,17 +81,33 @@ class NoteVectorStore {
     console.log('笔记添加成功');
   }
 
-  async updateNote(noteId, newSummary) {
-    await this.removeNote(noteId);
-    await this.addNote(noteId, newSummary);
-  }
-
   async removeNote(noteId) {
     try {
       await this.table.delete(`noteid = "${noteId}"`);
       console.log('笔记向量删除成功');
     } catch (error) {
       console.error('删除笔记向量时出错：', error);
+      throw error;
+    }
+  }
+  
+  async updateNote(noteId, newSummary) {
+    try {
+      // 获取新的向量嵌入
+      const newVector = await this.embeddings.embedQuery(newSummary);
+      
+      // 使用 LanceDB 的原生 update 方法更新记录
+      await this.table.update({
+        where: `noteid = '${noteId}'`,
+        values: {
+          vector: newVector,
+          content: newSummary
+        }
+      });
+      
+      console.log(`笔记 ${noteId} 更新成功`);
+    } catch (error) {
+      console.error('更新笔记时出错：', error);
       throw error;
     }
   }
