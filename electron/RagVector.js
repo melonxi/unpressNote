@@ -135,14 +135,6 @@ class RagVector {
     }
   }
 
-  async save() {
-    console.log('LanceDB自动保存数据，无需手动保存');
-  }
-
-  async load(embeddingConfig) {
-    await this.initialize(embeddingConfig);
-  }
-
   async deleteSavedIndex() {
     await this.db.dropTable("rag_vectors");
     console.log('已删除rag_vectors表');

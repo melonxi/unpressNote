@@ -124,10 +124,22 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function deleteDocChat(docChatId) {
-    docChats.value = docChats.value.filter(c => c.id !== docChatId)
-    await db.docChats.delete(docChatId)
-    if (currentDocChatId.value === docChatId) {
-      setCurrentDocChat(null)
+    try {
+      // 从向量库中删除聊天记录
+      await window.electronAPI.removeChatFromVectorStore(docChatId)
+      
+      // 从本地数组和数据库中删除聊天记录
+      docChats.value = docChats.value.filter(c => c.id !== docChatId)
+      await db.docChats.delete(docChatId)
+      
+      // 如果是当前聊天，清除当前聊天
+      if (currentDocChatId.value === docChatId) {
+        setCurrentDocChat(null)
+      }
+    } catch (error) {
+      console.error('Failed to delete chat and its vector store entry:', error)
+      ElMessage.error('Failed to delete chat completely')
+      throw error
     }
   }
 
@@ -384,7 +396,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: '请简洁地总结以下对话内容，不要超过50个字符。'
+        content: '请简��地总结以下对话内容，不要超过50个字符。'
       },
       ...messages // 展开原始消息数组
     ];
@@ -447,10 +459,19 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   async function batchDeleteDocChats(chatIds) {
-    for (const chatId of chatIds) {
-      await deleteDocChat(chatId)
+    try {
+      for (const chatId of chatIds) {
+        // 从向量库中删除聊天记录
+        await window.electronAPI.removeChatFromVectorStore(chatId)
+        // 从本地数组和数据库中删除聊天记录
+        await deleteDocChat(chatId)
+      }
+      selectedDocChats.value = []
+    } catch (error) {
+      console.error('Failed to batch delete chats:', error)
+      ElMessage.error('Failed to delete some chats')
+      throw error
     }
-    selectedDocChats.value = []
   }
 
   // 新增 RAG 聊天相关的方法

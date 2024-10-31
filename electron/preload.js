@@ -2,15 +2,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const electronAPI = {
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
-
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
   removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId),
-  
   performRAG: (query, k) => ipcRenderer.invoke('performRAG', query, k),
-  saveVectorStore: () => ipcRenderer.invoke('saveVectorStore'),
-  loadVectorStore: (config) => ipcRenderer.invoke('loadVectorStore', config),
   deleteSavedIndex: () => ipcRenderer.invoke('deleteSavedIndex'),
-
 
   addNoteToVectorStore: (noteId, summary) => ipcRenderer.invoke('addNoteToVectorStore', noteId, summary),
   removeNoteFromVectorStore: (noteId) => ipcRenderer.invoke('removeNoteFromVectorStore', noteId),

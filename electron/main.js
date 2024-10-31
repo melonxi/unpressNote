@@ -56,17 +56,6 @@ app.whenReady().then(() => {
     }
   });
 
-  // 加载RAG向量存储
-  ipcMain.handle('loadVectorStore', async (event, embeddingConfig) => {
-    try {
-      await ragVector.load(embeddingConfig);
-      return ragVector.vectorStoreDirectory;
-    } catch (error) {
-      console.error('Error loading vector store:', error);
-      throw error;
-    }
-  });
-
   // 添加文档到RAG向量存储
   ipcMain.handle('addDocumentToVectorStore', async (event, docs) => {
     try {
@@ -95,17 +84,6 @@ app.whenReady().then(() => {
       return await ragVector.performRAG(query, k);
     } catch (error) {
       console.error('Error performing RAG search:', error);
-      throw error;
-    }
-  });
-
-  // 保存RAG向量存储
-  ipcMain.handle('saveVectorStore', async () => {
-    try {
-      await ragVector.save();
-      return ragVector.vectorStoreDirectory;
-    } catch (error) {
-      console.error('Error saving vector store:', error);
       throw error;
     }
   });
