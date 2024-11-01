@@ -53,17 +53,18 @@
               {{ tag.name }}
             </template>
           </el-tag>
-          <el-tag
-            v-if="!inputVisible"
-            class="new-tag"
-            @click="showInput"
-            effect="plain"
-            size="small"
-          >
-            + 新标签
-          </el-tag>
-          <div v-if="inputVisible" class="tag-input-container">
+          <div class="tag-input-wrapper">
+            <el-tag
+              class="new-tag"
+              :class="{ 'hidden': inputVisible }"
+              @click="showInput"
+              effect="plain"
+              size="small"
+            >
+              + 新标签
+            </el-tag>
             <el-input
+              v-if="inputVisible"
               v-model="inputValue"
               class="tag-input"
               size="small"
@@ -72,7 +73,7 @@
               @blur="handleInputConfirm"
               ref="saveTagInput"
             />
-            <div v-if="inputValue && filteredTags.length" class="search-results">
+            <div v-if="inputVisible && inputValue && filteredTags.length" class="search-results">
               <div 
                 v-for="tag in filteredTags" 
                 :key="tag.id"
@@ -242,7 +243,7 @@ async function handleInputConfirm() {
       tag = await tagStore.addTag({ name: normalizedName })
     }
     
-    // 将标���关联到笔记
+    // 将标签关联到笔记
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
     inputValue.value = ''
@@ -885,5 +886,60 @@ function handleTagEditCancel() {
 
 .search-tag-item:hover {
   background-color: var(--el-color-primary-light-9);
+}
+
+/* 新增和修改的样式 */
+.tag-input-wrapper {
+  display: inline-block;
+  position: relative;
+  vertical-align: top;
+}
+
+.tag-input {
+  width: 120px;
+  display: inline-block;
+  vertical-align: top;
+  margin: 0 5px 5px 0;  /* 与其他标签保持一致的间距 */
+}
+
+.tag-input :deep(.el-input__wrapper) {
+  height: 24px;  /* 与标签高度保持一致 */
+  line-height: 24px;
+  padding: 0 8px;
+}
+
+.search-results {
+  position: absolute;
+  top: 28px;  /* 调整下拉框位置 */
+  left: 0;
+  min-width: 200px;  /* 确保下拉框有足够宽度 */
+  z-index: 1000;
+}
+
+/* 修改 tag-input-wrapper 的样式 */
+.tag-input-wrapper {
+  display: inline-block;
+  position: relative;
+  vertical-align: top;
+}
+
+/* 修改 new-tag 的样式 */
+.new-tag {
+  position: relative;
+  z-index: 1;
+}
+
+.new-tag.hidden {
+  visibility: hidden;  /* 使用 visibility 而不是 display:none，保持空间占位 */
+}
+
+/* 修改 tag-input 的样式 */
+.tag-input {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  margin: 0;  /* 移除之前的 margin */
+  width: 120px;
 }
 </style>

@@ -6,6 +6,8 @@
     width="70%"
     :close-on-click-modal="true"
     :close-on-press-escape="true"
+    :show-close="false"
+    :header-height="0"
     @closed="handleClose"
     @opened="handleOpened"
     @click.self="handleOutsideClick"
@@ -484,7 +486,7 @@ watch(() => props.modelValue, async (newValue) => {
 
 <style scoped>
 .search-container {
-  padding: 0 20px;
+  padding: 0;
 }
 
 .search-header {
@@ -628,4 +630,9 @@ watch(() => props.modelValue, async (newValue) => {
   border-radius: 0 4px 4px 0;
   height: 100%;
 }
+
+.el-dialog__header {
+    padding: 0;
+}
+
 </style>

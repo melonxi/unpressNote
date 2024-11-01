@@ -1,12 +1,20 @@
 <template>
   <div class="status-bar ai-zone-status-bar">
-    <span class="status-item">Last updated: {{ lastUpdatedTime }}</span>
-    <span class="status-item vector-status">
-      <el-icon v-if="isCurrentChatInVector" class="knowledge-base-icon">
-        <CircleCheckFilled />
-      </el-icon>
-      {{ vectorStatusText }}
+    <span class="status-item">
+      <save-icon theme="outline" />
+      {{ lastUpdatedTime }}
     </span>
+    <el-tooltip
+      :content="vectorStatusText"
+      placement="top"
+      effect="light"
+    >
+      <span class="status-item vector-status">
+        <el-icon :class="{ 'knowledge-base-icon': isCurrentChatInVector, 'knowledge-base-icon-disabled': !isCurrentChatInVector }">
+          <CircleCheckFilled />
+        </el-icon>
+      </span>
+    </el-tooltip>
     <el-select
       v-if="hasChatProfiles"
       v-model="currentProfileId"
@@ -31,6 +39,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useSettingsStore } from '@/store/settingsStore'
 import { storeToRefs } from 'pinia'
 import { CircleCheckFilled } from '@element-plus/icons-vue'
+import { Save as SaveIcon } from '@icon-park/vue-next'
 
 const docChatStore = useDocChatStore()
 const { currentDocChat, isInVectorStore } = storeToRefs(docChatStore)
@@ -47,8 +56,17 @@ const vectorStatusText = computed(() => {
 })
 
 const lastUpdatedTime = computed(() => {
-  if (!currentDocChat.value || !currentDocChat.value.updated_at) return 'Never'
-  return new Date(currentDocChat.value.updated_at).toLocaleString()
+  if (!currentDocChat.value || !currentDocChat.value.updated_at) return 'N/A'
+  const date = new Date(currentDocChat.value.updated_at)
+  return date.toLocaleString('default', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
+  }).replace(/\//g, '.')
 })
 
 const chatProfiles = computed(() => {
@@ -98,10 +116,13 @@ function getProfileLabel(profile) {
 .vector-status {
   display: flex;
   align-items: center;
-  gap: 4px;
 }
 
 .knowledge-base-icon {
   color: #67C23A;
+}
+
+.knowledge-base-icon-disabled {
+  color: var(--el-color-info-light-5);
 }
 </style>
