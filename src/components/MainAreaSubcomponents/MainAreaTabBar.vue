@@ -56,7 +56,12 @@
     </div>
 
     <div class="right-button">
-      <!-- Add new vector generation dropdown -->
+      <el-tooltip content="搜索笔记" placement="bottom">
+        <el-button @click="toggleSearch" circle>
+          <search theme="outline"/>
+        </el-button>
+      </el-tooltip>
+
       <el-dropdown @command="handleVectorCommand" class="vector-dropdown">
         <el-button circle>
           <data-all theme="outline"/>
@@ -73,7 +78,6 @@
         </template>
       </el-dropdown>
 
-      <!-- Modified plugin button -->
       <el-tooltip content="问文档" placement="bottom">
         <el-button 
           @click="toggleDocChat"
@@ -91,8 +95,9 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore, useRagStore, useGlobalStore, useDocChatStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, DataAll } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, DataAll, Search } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import SearchAll from '../SearchAll.vue'
 
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
@@ -364,6 +369,8 @@ const notePathMap = computed(() => {
   
   return pathMap
 })
+
+const toggleSearch = inject('toggleSearch')
 </script>
 
 <style scoped>
@@ -386,6 +393,9 @@ const notePathMap = computed(() => {
   position: static; /* Change from absolute to static */
   margin-left: 16px; /* Add margin to separate from tabs */
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tab-bar-container {
@@ -541,6 +551,19 @@ const notePathMap = computed(() => {
 
 .vector-dropdown {
   margin-left: 8px;
+}
+
+.right-button .el-button {
+  width: 32px;
+  height: 32px;
+  padding: 6px;
+}
+
+:deep(.i-icon) {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>
 

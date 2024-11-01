@@ -19,15 +19,22 @@
       />
       <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
     </div>
+
+    <!-- 添加 SearchAll 组件 -->
+    <search-all
+      v-model="showSearchDialog"
+      @update:modelValue="showSearchDialog = $event"
+    />
   </el-container>
 </template>
 
 <script setup>
-import { ref, provide, watch, computed } from 'vue'
+import { ref, provide, watch, computed, onMounted, onUnmounted } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
 import NoteInfArea from '../components/NoteInfArea.vue'
+import SearchAll from '../components/SearchAll.vue'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
@@ -42,6 +49,14 @@ const showAiHistory = ref(false)
 
 const currentPlugin = ref('aiArea') // 'aiArea' 或 'noteInfArea'
 
+// 添加搜索对话框状态
+const showSearchDialog = ref(false)
+
+// 添加切换搜索对话框的方法
+const toggleSearch = () => {
+  showSearchDialog.value = !showSearchDialog.value
+}
+
 // 提供变量给子组件
 provide('noteHeaderHeight', noteHeaderHeight)
 provide('noteFooterHeight', noteFooterHeight)
@@ -52,6 +67,7 @@ provide('showPluginBar', showPluginBar)
 provide('showAiHistory', showAiHistory)
 provide('aiHistoryWidthRatio', aiHistoryWidthRatio)
 provide('currentPlugin', currentPlugin)
+provide('toggleSearch', toggleSearch)
 
 // 切换函数
 const toggleSidebar = () => {
@@ -125,6 +141,28 @@ const aiBarWidth = computed(() => {
   return pluginBarWidth.value - aiHistoryWidth.value
 })
 
+// 添加键盘事件处理函数
+const handleKeyDown = (event) => {
+  // 检查是否按下 Ctrl+F (Windows) 或 Command+F (Mac)
+  if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
+    event.preventDefault() // 阻止浏览器默认的查找行为
+    showSearchDialog.value = true
+  }
+  // 添加 ESC 键关闭搜索框
+  if (event.key === 'Escape' && showSearchDialog.value) {
+    showSearchDialog.value = false
+  }
+}
+
+// 组件挂载时添加事件监听
+onMounted(() => {
+  window.addEventListener('keydown', handleKeyDown)
+})
+
+// 组件卸载时��除事件监听
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeyDown)
+})
 </script>
 
 <style scoped>
@@ -173,5 +211,10 @@ const aiBarWidth = computed(() => {
   border-bottom-left-radius: 8px;
   box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);
   will-change: width;
+}
+
+/* 添加对话框样式确保在最上层 */
+:deep(.el-dialog__wrapper) {
+  z-index: 2000 !important;
 }
 </style>

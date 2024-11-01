@@ -46,6 +46,9 @@ const toggleFlashcards = () => {
   }
 }
 
+// 注入搜索相关方法
+const toggleSearch = inject('toggleSearch')
+
 provide('isInfoAreaVisible', isInfoAreaVisible)
 provide('toggleInfoArea', toggleInfoArea)
 provide('isFlashcardsVisible', isFlashcardsVisible)
