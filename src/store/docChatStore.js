@@ -400,6 +400,33 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  async function generateTitleFromSummary(summary) {
+    const titlePrompt = [
+      {
+        role: 'system',
+        content: '你是一个标题生成专家。请为给定的聊天内容总结生成一个简短、具体且有信息量的标题。标题应该：\n1. 不超过20个字\n2. 突出对话的核心主题\n3. 避免使用"关于"、"讨论"等无意义的词'
+      },
+      {
+        role: 'user',
+        content: `请为以下聊天总结生成标题：\n${summary}`
+      }
+    ]
+
+    try {
+      const tempController = new AbortController()
+      const { fullContent } = await sendChatRequest(
+        titlePrompt,
+        () => {}, // 不需要处理中间结果
+        tempController.signal
+      )
+      return fullContent.trim()
+    } catch (error) {
+      console.error('Error generating title:', error)
+      // 如果生成失败，返回截断的摘要作为后备方案
+      return summary.slice(0, 20) + (summary.length > 20 ? '...' : '')
+    }
+  }
+
   async function summarizeAndUpdateDocChat(docChatId, force = false) {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
@@ -420,7 +447,8 @@ export const useDocChatStore = defineStore('docChat', () => {
         return
       }
 
-      const newTitle = summary.slice(0, 50) + (summary.length > 50 ? '...' : '')
+      // 使用新的标题生成函数
+      const newTitle = await generateTitleFromSummary(summary)
 
       // 更新聊天对象
       docChat.title = newTitle
@@ -434,7 +462,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         docChats.value[index] = docChat
       }
 
-      console.log('Doc chat summary generated and title updated')
+      console.log('Doc chat summary and title generated and updated')
     } catch (error) {
       console.error('Failed to summarize doc chat:', error)
     }
@@ -448,7 +476,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: '你需要高度概括总结以下对话内容，从对话中提取概括形成几个对话主题，你不需要回答具体的对话内容。每个主题不超过20个字。'
+        content: '你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。'
       },
       {
         role: 'user',

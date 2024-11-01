@@ -842,6 +842,7 @@ watch(isGenerating, (newValue) => {
   margin: 16px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
+
 }
 
 .summary-card h4 {
