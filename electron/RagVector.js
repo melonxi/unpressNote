@@ -135,7 +135,7 @@ class RagVector {
     }
   }
 
-  async deleteSavedIndex() {
+  async deleteSavedRagIndex() {
     await this.db.dropTable("rag_vectors");
     console.log('已删除rag_vectors表');
   }

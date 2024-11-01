@@ -161,6 +161,11 @@ class ChatVectorStore {
       throw error;
     }
   }
-}
 
+  async deleteSavedChatIndex() {
+    await this.db.dropTable("chat_vectors");
+    console.log('已删除chat_vectors表');
+  }
+}
+   
 module.exports = new ChatVectorStore();

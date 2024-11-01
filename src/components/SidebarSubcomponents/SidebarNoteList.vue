@@ -72,12 +72,28 @@
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
                     </el-dropdown-item>
-                    <el-dropdown-item :command="getLatestKnowledgeBaseStatus(data.id) ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase'">
-                      <el-icon>
-                        <component :is="iconComponents[getLatestKnowledgeBaseStatus(data.id) ? 'DatabaseSuccess' : 'DatabaseSync']" />
-                      </el-icon>
-                      {{ getLatestKnowledgeBaseStatus(data.id) ? '从知识库移除' : '加入知识库' }}
-                    </el-dropdown-item>
+                    <template v-if="getLatestKnowledgeBaseStatus(data.id)">
+                      <el-dropdown-item command="updateKnowledgeBase">
+                        <el-icon>
+                          <DatabaseSync />
+                        </el-icon>
+                        更新知识库
+                      </el-dropdown-item>
+                      <el-dropdown-item command="removeFromKnowledgeBase">
+                        <el-icon>
+                          <DatabaseSuccess />
+                        </el-icon>
+                        从知识库移除
+                      </el-dropdown-item>
+                    </template>
+                    <template v-else>
+                      <el-dropdown-item command="addToKnowledgeBase">
+                        <el-icon>
+                          <Data />
+                        </el-icon>
+                        加入知识库
+                      </el-dropdown-item>
+                    </template>
                     
                     <!-- 工具操作组 -->
                     <el-dropdown-item command="copyNoteId">
@@ -108,8 +124,8 @@
 <script setup>
 import { ref, watch, onMounted, nextTick, computed } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
-import { Plus, Delete, Search, MoreFilled, Document, Folder, FolderOpened, DocumentAdd, Star, StarFilled, DocumentCopy, CircleCheckFilled, Edit, Position } from '@element-plus/icons-vue'
-import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, AfferentThree, FileEditingOne, CopyOne, CopyLink } from '@icon-park/vue-next'
+import { Search, DocumentAdd, Star, StarFilled, CircleCheckFilled } from '@element-plus/icons-vue'
+import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, AfferentThree, FileEditingOne, CopyOne, CopyLink, Data } from '@icon-park/vue-next'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { AddOne, MoreTwo, Notes, FolderClose, FolderOpen } from '@icon-park/vue-next'
@@ -128,6 +144,7 @@ const getLatestKnowledgeBaseStatus = computed(() => (noteId) => {
 const iconComponents = {
   StarOne,
   Star,
+  Data,
   DatabaseSuccess,
   DatabaseSync,
   RecycleBin,
@@ -201,6 +218,15 @@ const handleCommand = async (command, data) => {
     case 'removeFromKnowledgeBase':
       await noteStore.toggleKnowledgeBaseStatus(data.id)
       expandSavedNodes()
+      break
+    case 'updateKnowledgeBase':
+      try {
+        await ragStore.updateDocumentInVectorStore(data.id)
+        ElMessage.success('知识库更新成功')
+      } catch (error) {
+        console.error('Failed to update knowledge base:', error)
+        ElMessage.error('知识库更新失败')
+      }
       break
     case 'copyNote':
       await copyNote(data)

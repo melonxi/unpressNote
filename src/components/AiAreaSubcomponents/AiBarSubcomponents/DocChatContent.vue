@@ -962,8 +962,7 @@ watch(isGenerating, (newValue) => {
 }
 
 .rag-score {
-  background-color: var(--primary-color);
-  color: var(--text-inverted);
+  color: var(--gray-5);
   padding: 2px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -971,7 +970,7 @@ watch(isGenerating, (newValue) => {
 }
 
 .rag-score:hover {
-  background-color: var(--primary-color-dark);
+  background-color: var(--gray-3);
 }
 
 .input-area {

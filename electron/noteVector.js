@@ -162,6 +162,10 @@ class NoteVectorStore {
       throw error;
     }
   }
+  async deleteSavedNoteIndex() {
+    await this.db.dropTable("notes");
+    console.log('已删除notes表');
+  }
 }
 
 module.exports = new NoteVectorStore();

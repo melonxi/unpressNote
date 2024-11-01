@@ -89,9 +89,9 @@ app.whenReady().then(() => {
   });
 
   // 完整删除RAG向量存储库
-  ipcMain.handle('deleteSavedIndex', async () => {
+  ipcMain.handle('deleteSavedRagIndex', async () => {
     try {
-      await ragVector.deleteSavedIndex();
+      await ragVector.deleteSavedRagIndex();
       return ragVector.vectorStoreDirectory;
     } catch (error) {
       console.error('Error deleting saved index:', error);
@@ -154,6 +154,17 @@ app.whenReady().then(() => {
     }
   });
 
+  // 完整删除笔记摘要记录向量存储库
+  ipcMain.handle('deleteSavedNoteIndex', async () => {
+    try {
+      await noteVectorStore.deleteSavedNoteIndex();
+      return noteVectorStore.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error deleting saved index:', error);
+      throw error;
+    }
+  });
+
   // 添加聊天记录到聊天记录摘要记录向量存储
   ipcMain.handle('addChatToVectorStore', async (event, chatId, summary) => {
     try {
@@ -203,6 +214,17 @@ app.whenReady().then(() => {
       return await chatVectorStore.hasChat(chatId);
     } catch (error) {
       console.error('Error checking chat existence:', error);
+      throw error;
+    }
+  });
+
+  // 完整删除聊天记录摘要记录向量存储库
+  ipcMain.handle('deleteSavedChatIndex', async () => {
+    try {
+      await chatVectorStore.deleteSavedChatIndex();
+      return chatVectorStore.vectorStoreDirectory;
+    } catch (error) {
+      console.error('Error deleting saved index:', error);
       throw error;
     }
   });
