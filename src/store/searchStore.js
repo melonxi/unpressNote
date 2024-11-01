@@ -23,12 +23,16 @@ export const useSearchStore = defineStore('search', () => {
   const indexingQueue = ref([])
   const isIndexing = ref(false)
 
+  // 添加一个新的 Map 来跟踪索引时间
+  const lastIndexedTime = ref(new Map())
+
   // 初始化索引
-  async function initializeIndex() {
+  const initializeIndex = async () => {
     // 1. 首先索引所有笔记的标题
     Object.values(noteStore.noteTreeMap).forEach(note => {
       if (!note.is_trash) {
-        titleIndex.add(note.id, note.title)
+        titleIndex.update(note.id, note.title)
+        lastIndexedTime.value.set(note.id, note.updated_at)
       }
     })
 
@@ -37,17 +41,26 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   // 增量索引内容
-  async function scheduleContentIndexing() {
+  const scheduleContentIndexing = async () => {
     const notesToIndex = Object.values(noteStore.noteTreeMap)
-      .filter(note => !note.is_trash && !indexedNotes.value.has(note.id))
+      .filter(note => {
+        if (note.is_trash) return false
+        
+        const lastIndexed = lastIndexedTime.value.get(note.id)
+        // 如果笔记从未被索引，或者上次索引后有更新，则需要重新索引
+        return !lastIndexed || lastIndexed < note.updated_at
+      })
       .map(note => note.id)
 
-    indexingQueue.value.push(...notesToIndex)
-    processIndexQueue()
+    if (notesToIndex.length > 0) {
+      indexingQueue.value.push(...notesToIndex)
+      console.log("indexingQueue", indexingQueue.value)
+      processIndexQueue()
+    }
   }
 
   // 处理索引队列
-  async function processIndexQueue() {
+  const processIndexQueue = async () => {
     if (isIndexing.value || indexingQueue.value.length === 0) return
 
     isIndexing.value = true
@@ -59,11 +72,12 @@ export const useSearchStore = defineStore('search', () => {
         await Promise.all(batch.map(async noteId => {
           const content = await noteStore.getNoteContent(noteId)
           const textContent = extractTextFromTiptap(content)
-          contentIndex.add(noteId, textContent)
+          contentIndex.update(noteId, textContent)
           indexedNotes.value.add(noteId)
+          // 记录索引时间
+          lastIndexedTime.value.set(noteId, noteStore.noteTreeMap[noteId].updated_at)
         }))
         
-        // 给其他任务执行的机会
         await new Promise(resolve => setTimeout(resolve, 0))
       }
     } finally {
@@ -87,11 +101,12 @@ export const useSearchStore = defineStore('search', () => {
     }
     
     traverse(json.content)
+    console.log("索引机制提取文本", text.trim())
     return text.trim()
   }
 
   // 搜索实现
-  async function search(query, options = { limit: 20 }) {
+  const search = async (query, options = { limit: 20 }) => {
     const results = new Map()
 
     // 1. 搜索标题（同步）
@@ -123,7 +138,7 @@ export const useSearchStore = defineStore('search', () => {
     // 4. 格式化结果
     return Array.from(results.values())
       .sort((a, b) => b.score - a.score)
-      .map(result => ({
+      .map(async result => ({
         ...result,
         note: noteStore.noteTreeMap[result.id],
         preview: await generatePreview(result.id, query)
@@ -131,7 +146,7 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   // 生成预览文本
-  async function generatePreview(noteId, query) {
+  const generatePreview = async (noteId, query) => {
     const content = await noteStore.getNoteContent(noteId)
     const text = extractTextFromTiptap(content)
     
@@ -149,18 +164,48 @@ export const useSearchStore = defineStore('search', () => {
   }
 
   // 监听笔记更新
-  async function handleNoteUpdate(noteId, field, content) {
+  const handleNoteUpdate = async (noteId, field, content) => {
+    console.log("handleNoteUpdate", noteId, field, content) 
     if (field === 'title') {
+      console.log("更新标题索引", noteId, content)
       titleIndex.update(noteId, content)
     } else if (field === 'content') {
+      console.log("更新内容索引", noteId, extractTextFromTiptap(content))
       contentIndex.update(noteId, extractTextFromTiptap(content))
+      // 更新索引时间
+      lastIndexedTime.value.set(noteId, noteStore.noteTreeMap[noteId].updated_at)
       indexedNotes.value.add(noteId)
+    }
+  }
+  // 添加新的方法来重新索引最近更新的笔记
+  const reindexUpdatedNotes = async () => {
+    console.log("reindexUpdatedNotes")
+    const notesToIndex = Object.values(noteStore.noteTreeMap)
+      .filter(note => !note.is_trash)
+    
+    // 更新所有标题索引
+    notesToIndex.forEach(note => {
+      console.log("更新标题索引", note.id, note.title)
+      titleIndex.update(note.id, note.title)
+    })
+  
+    // 更新内容索引
+    const notesNeedingUpdate = notesToIndex.filter(note => {
+      const lastIndexed = lastIndexedTime.value.get(note.id)
+      return !lastIndexed || lastIndexed < note.updated_at
+    }).map(note => note.id)
+
+    if (notesNeedingUpdate.length > 0) {
+      indexingQueue.value.push(...notesNeedingUpdate)
+      await processIndexQueue()
     }
   }
 
   return {
     search,
     initializeIndex,
-    handleNoteUpdate
+    handleNoteUpdate,
+    reindexUpdatedNotes,
+    isIndexing: computed(() => isIndexing.value)
   }
 })

@@ -81,17 +81,17 @@ export const useRagStore = defineStore('rag', () => {
       await globalStore.initializeVectorStores();
     }
     
-    const noteContent = noteStore.noteContents[noteId];
+    const noteContent = await noteStore.getNoteContent(noteId);
     if (!noteContent) {
       console.error(`Note content not found for noteId: ${noteId}`);
       return;
     }
-    console.log('noteContent:', noteContent);
+    console.log('从noteStore.getNoteContent获取的noteContent:', noteContent);
     const structuredContent = extractAllTextContent(noteContent);
-    console.log('Structured content:', structuredContent);
+    console.log('前处理机制提取的文本:', structuredContent);
     
     const chunks = splitDocumentIntoChunks(structuredContent);
-    console.log('Created document chunks:', chunks);
+    console.log('创建的文档块:', chunks);
 
     const docs = chunks.map((chunk, index) => ({
       pageContent: chunk,

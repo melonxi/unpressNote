@@ -22,8 +22,8 @@
 
     <!-- 添加 SearchAll 组件 -->
     <search-all
-      v-model="showSearchDialog"
-      @update:modelValue="showSearchDialog = $event"
+      :model-value="showSearchDialog"
+      @update:model-value="showSearchDialog = $event"
     />
   </el-container>
 </template>
@@ -159,7 +159,7 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
 })
 
-// 组件卸载时��除事件监听
+// 组件卸载时除事件监听
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
 })

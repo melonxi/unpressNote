@@ -16,28 +16,21 @@
 <script setup>
 import { computed, inject } from 'vue'
 import { useNoteStore } from '@/store'
-import { useRoute } from 'vue-router'
 
 const noteStore = useNoteStore()
-const route = useRoute()
 
 const isInfoAreaVisible = inject('isInfoAreaVisible')
 const toggleInfoArea = inject('toggleInfoArea')
 const isFlashcardsVisible = inject('isFlashcardsVisible')
 const toggleFlashcards = inject('toggleFlashcards')
 
-const currentNote = computed(() => {
-  const noteId = parseInt(route.params.id)
-  return noteStore.noteTreeMap[noteId]
-})
-
 const statusMessage = computed(() => {
-  return currentNote.value ? `editing: ${currentNote.value.title}` : 'no note selected'
+  return noteStore.currentNote ? `editing: ${noteStore.currentNote.title}` : 'no note selected'
 })
 
 const lastSaved = computed(() => {
-  if (currentNote.value) {
-    const date = new Date(currentNote.value.updated_at)
+  if (noteStore.currentNote) {
+    const date = new Date(noteStore.currentNote.updated_at)
     return date.toLocaleString()
   }
   return 'N/A'

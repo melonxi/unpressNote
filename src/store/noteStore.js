@@ -7,6 +7,7 @@ import { useDocChatStore } from './docChatStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'
 import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
+import { useSearchStore } from './searchStore'  // 添加这行
 
 const db = new Dexie('NotesDB')
 db.version(2).stores({
@@ -20,6 +21,7 @@ export const useNoteStore = defineStore('notes', () => {
   const noteOverviewStore = useNoteOverviewStore()
   const docChatStore = useDocChatStore()
   const globalStore = useGlobalStore()
+  const searchStore = useSearchStore()
 
   const noteTreeMap = ref({})
   const noteContents = ref({})  // 保留这个，但初始化时不会填充所有内容
@@ -193,23 +195,21 @@ export const useNoteStore = defineStore('notes', () => {
   // 2. 更新noteTreeMap中指定笔记的指定字段或完整笔记结构
   // 3. 将更新后的noteTreeMap保存到localStorage中
   // 注意：由于保存笔记树的localStorage的结构只有一个键值对，所以更新时需要遍历整个noteTreeMap
-  function updateNoteToLocalStorage(noteId, field, updatedData) {
+  function updateNoteToLocalStorage(noteId, field, updatedData, timestamp) {
     const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
     if (storedTreeMap[noteId]) {
       if (field === 'All') {
-        // 更新整个笔记对象，但不包括内容
         const { content, ...updatedDataWithoutContent } = updatedData
         storedTreeMap[noteId] = {
           ...storedTreeMap[noteId],
           ...updatedDataWithoutContent,
-          updated_at: new Date().toISOString()
+          updated_at: timestamp
         }
       } else if (field === 'content') {
-        // 不在 localStorage 中存储内容
-        return
+        storedTreeMap[noteId].updated_at = timestamp
       } else {
         storedTreeMap[noteId][field] = updatedData
-        storedTreeMap[noteId].updated_at = new Date().toISOString()
+        storedTreeMap[noteId].updated_at = timestamp
       }
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
     }
@@ -222,7 +222,7 @@ export const useNoteStore = defineStore('notes', () => {
   // 2. 更新指定字或完整笔记
   // 3. 更新updated_at
   // 4. 更新数据库
-  async function updateNoteToDatabase(noteId, field, updatedData) {
+  async function updateNoteToDatabase(noteId, field, updatedData, timestamp) {
     try {
       const note = await db.notes.get(noteId)
       
@@ -233,14 +233,14 @@ export const useNoteStore = defineStore('notes', () => {
           updatedNote = {
             ...updatedData,
             content: noteContents.value[noteId] || createEmptyContent(),
-            updated_at: new Date().toISOString()
+            updated_at: timestamp
           }
         } else if (field === 'content') {
           updatedNote.content = updatedData
-          updatedNote.updated_at = new Date().toISOString()
+          updatedNote.updated_at = timestamp
         } else {
           updatedNote[field] = updatedData
-          updatedNote.updated_at = new Date().toISOString()
+          updatedNote.updated_at = timestamp
         }
         await db.notes.update(noteId, updatedNote)
       }
@@ -262,20 +262,25 @@ export const useNoteStore = defineStore('notes', () => {
     try {
       const note = noteTreeMap.value[noteId]
       if (note) {
+        const newTimestamp = new Date().toISOString()
+        
         if (field === 'content') {
-          // 直接赋值，因为传入的 updatedData 已经是普通对象
+          // Update content and timestamp in memory
           noteContents.value[noteId] = updatedData
+          note.updated_at = newTimestamp
         } else {
           const oldValue = note[field]
           note[field] = typeof updatedData === 'string' ? updatedData.trim() : updatedData
-          note.updated_at = new Date().toISOString()
+          note.updated_at = newTimestamp
           
           if (field === 'title' && oldValue !== updatedData.trim()) {
             noteTreeMap.value = { ...noteTreeMap.value }
           }
         }
-        updateNoteToLocalStorage(noteId, field, updatedData)
-        await updateNoteToDatabase(noteId, field, updatedData)
+
+        // Always pass the new timestamp to storage updates
+        updateNoteToLocalStorage(noteId, field, updatedData, newTimestamp)
+        await updateNoteToDatabase(noteId, field, updatedData, newTimestamp)
       }
     } catch (error) {
       console.error('更新笔记失败：', error)
@@ -325,6 +330,7 @@ export const useNoteStore = defineStore('notes', () => {
       storedTreeMap[newNote.id] = newNote;
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap));
 
+
       return newNote.id;
     } catch (error) {
       console.error('Failed to create note:', error);
@@ -366,6 +372,10 @@ export const useNoteStore = defineStore('notes', () => {
       }
 
       if (noteToDelete.is_trash) {
+        // 从搜索索引中移除
+        await searchStore.handleNoteUpdate(noteId, 'title', '')
+        await searchStore.handleNoteUpdate(noteId, 'content', '')
+        
         // Permanently delete the note
         delete noteTreeMap.value[noteId];
         noteContents.value[noteId] = null
@@ -567,10 +577,8 @@ export const useNoteStore = defineStore('notes', () => {
           ElMessage.warning('不能收藏垃圾箱中的笔记');
           return;
         }
-        await updateNoteProperty(noteId, 'is_favorite', !note.is_favorite);
+        await updateNoteInEditor(noteId, 'is_favorite', !note.is_favorite);
         ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除');
-      } else {
-        ElMessage.error('笔记不存在');
       }
     } catch (error) {
       console.error('切换收藏状态失败:', error);
@@ -624,7 +632,7 @@ export const useNoteStore = defineStore('notes', () => {
         } else {
           await ragStore.removeDocumentFromVectorStore(noteId);
         }
-        await updateNoteProperty(noteId, 'is_in_knowledge_base', newStatus);
+        await updateNoteInEditor(noteId, 'is_in_knowledge_base', newStatus);
         ElMessage.success(newStatus ? '已添加到知识库' : '已从知识库移除');
       }
     } catch (error) {
@@ -714,33 +722,6 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function updateNoteProperty(noteId, property, value) {
-    try {
-      const note = noteTreeMap.value[noteId];
-      if (!note) {
-        throw new Error('笔记不存在');
-      }
-
-      note[property] = value;
-      noteTreeMap.value = { ...noteTreeMap.value };
-
-      // 更新 openNotes
-      const openNoteIndex = openNotes.value.findIndex(n => n.id === noteId);
-      if (openNoteIndex !== -1) {
-        openNotes.value[openNoteIndex] = { ...openNotes.value[openNoteIndex], [property]: value };
-        openNotes.value = [...openNotes.value];
-      }
-
-      // 保存到本地存储和数据库
-      updateNoteToLocalStorage(noteId, property, value);
-      await updateNoteToDatabase(noteId, property, value);
-
-    } catch (error) {
-      console.error(`更新笔记属性 ${property} 失败:`, error);
-      ElMessage.error(`更新笔记属性 ${property} 失败`);
-    }
-  }
-
   // 新增：按需获取笔记内容的函数
   async function getNoteContent(noteId) {
     if (!noteContents.value[noteId]) {
@@ -778,7 +759,7 @@ export const useNoteStore = defineStore('notes', () => {
         const childNotes = Object.values(noteTreeMap.value)
           .filter(note => note.parent_id === noteId);
 
-        // 更新子笔记的 parent_id 为原笔记的 parent_id
+        // 更新子笔记的 parent_id 为原笔记 parent_id
         childNotes.forEach(childNote => {
           childNote.parent_id = noteToTrash.parent_id;
         });

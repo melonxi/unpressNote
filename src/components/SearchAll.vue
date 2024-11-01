@@ -52,6 +52,16 @@
         </div>
       </div>
 
+      <!-- 索引状态提示 -->
+      <div class="search-status" v-if="isIndexing">
+        <el-alert
+          title="正在索引笔记内容..."
+          type="info"
+          :closable="false"
+          show-icon
+        />
+      </div>
+
       <!-- 搜索结果 -->
       <div class="search-results" v-if="searchResults.length > 0">
         <el-tabs v-model="activeTab">
@@ -66,8 +76,11 @@
               >
                 <div class="result-header">
                   <div class="result-title">{{ result.title }}</div>
-                  <div class="result-score" v-if="result.score">
-                    相关度: {{ (result.score * 100).toFixed(1) }}%
+                  <div class="result-meta">
+                    <span class="result-match-type">{{ result.matchType }}</span>
+                    <span class="result-score">
+                      相关度: {{ (result.score * 100).toFixed(1) }}%
+                    </span>
                   </div>
                 </div>
                 <div class="result-path">{{ getNotePath(result.id) }}</div>
@@ -115,40 +128,42 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue'
+import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { Search } from '@icon-park/vue-next'
-import { useNoteStore } from '@/store'
-import { useTagStore } from '@/store'
-import { useDocChatStore } from '@/store'
+import { useNoteStore, useTagStore, useDocChatStore, useSearchStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 
+// Props and emits
 const props = defineProps({
   modelValue: {
     type: Boolean,
-    required: true
+    required: true,
+    default: false
   }
 })
 
 const emit = defineEmits(['update:modelValue'])
+
+// Store instances
 const noteStore = useNoteStore()
 const tagStore = useTagStore()
 const docChatStore = useDocChatStore()
+const searchStore = useSearchStore()
 const router = useRouter()
 
-// 搜索状态
+// Refs
+const searchInput = ref(null)
 const searchQuery = ref('')
 const searchResults = ref([])
 const hasSearched = ref(false)
 const isSearching = ref(false)
 const activeTab = ref('notes')
-
-// 搜索选项
 const useSemanticSearch = ref(false)
 const includeChats = ref(true)
 const selectedTags = ref([])
 
-// 计算属性
+// Computed
 const tags = computed(() => tagStore.tags)
 const noteResults = computed(() => 
   searchResults.value.filter(result => result.type === 'note')
@@ -156,84 +171,9 @@ const noteResults = computed(() =>
 const chatResults = computed(() => 
   searchResults.value.filter(result => result.type === 'chat')
 )
+const isIndexing = computed(() => searchStore.isIndexing)
 
-// 生成预览文本
-const generatePreview = (noteContent, query) => {
-  if (!noteContent) return ''
-  
-  let content = ''
-  
-  // 处理不同类型的笔记内容
-  if (typeof noteContent === 'string') {
-    content = noteContent
-  } else if (noteContent.content) {
-    content = typeof noteContent.content === 'string' 
-      ? noteContent.content 
-      : JSON.stringify(noteContent.content)
-  } else {
-    content = JSON.stringify(noteContent)
-  }
-
-  // 转换为小写以进行不区分大小写的搜索
-  const lowerContent = content.toLowerCase()
-  const lowerQuery = query.toLowerCase()
-  
-  // 查找查询词在内容中的位置
-  const index = lowerContent.indexOf(lowerQuery)
-  
-  if (index === -1) {
-    // 如果没有找到匹配，返回内容的前100个字符
-    return content.slice(0, 100) + '...'
-  }
-  
-  // 计算预览窗口的起始和结束位置
-  const previewLength = 100 // 预览文本的总长度
-  const contextLength = Math.floor((previewLength - query.length) / 2) // 查询词前后的上下文长度
-  
-  let start = Math.max(0, index - contextLength)
-  let end = Math.min(content.length, index + query.length + contextLength)
-  
-  // 添加省略号
-  let preview = ''
-  if (start > 0) {
-    preview += '...'
-  }
-  
-  // 提取预览文本
-  preview += content.slice(start, end)
-  
-  if (end < content.length) {
-    preview += '...'
-  }
-  
-  // 高亮匹配的文本
-  const highlightedPreview = preview.replace(
-    new RegExp(query, 'gi'),
-    match => `<span class="highlight">${match}</span>`
-  )
-  
-  return highlightedPreview
-}
-
-// 获取笔记路径
-const getNotePath = (noteId) => {
-  const note = noteStore.noteTreeMap[noteId]
-  if (!note) return ''
-
-  const path = []
-  let currentNote = note
-  
-  while (currentNote && currentNote.parent_id !== '0') {
-    const parentNote = noteStore.noteTreeMap[currentNote.parent_id]
-    if (!parentNote) break
-    path.unshift(parentNote.title)
-    currentNote = parentNote
-  }
-  
-  return path.join(' / ')
-}
-
-// 处理搜索
+// Methods
 const handleSearch = async () => {
   if (!searchQuery.value.trim()) {
     ElMessage.warning('请输入搜索关键词')
@@ -253,15 +193,27 @@ const handleSearch = async () => {
   }
 }
 
-// 执行搜索
 const performSearch = async (query) => {
   const results = []
 
-  // 1. 关键词搜索笔记
-  const keywordResults = await searchNotesByKeyword(query)
-  results.push(...keywordResults)
+  // 1. 基础搜索
+  const searchResults = await searchStore.search(query, { limit: 20 })
+  // 等待所有 Promise 解析完成
+  const resolvedResults = await Promise.all(searchResults)
+  const noteResults = resolvedResults
+    .filter(result => result.note) // 确保笔记存在
+    .map(result => ({
+      id: result.id,
+      type: 'note',
+      title: result.note.title,
+      preview: result.preview,
+      score: result.score,
+      matchType: result.matchType,
+      tags: []
+    }))
+  results.push(...noteResults)
 
-  // 2. 语义搜索（如果启用）
+  // 2. 语义搜索
   if (useSemanticSearch.value) {
     const semanticResults = await searchNotesBySemantic(query)
     mergeResults(results, semanticResults)
@@ -272,38 +224,15 @@ const performSearch = async (query) => {
     await filterResultsByTags(results)
   }
 
-  // 4. 搜索相关聊天（如果启用）
+  // 4. 聊天搜索
   if (includeChats.value) {
     const chatResults = await searchRelatedChats(query)
     results.push(...chatResults)
   }
 
-  // 5. 排序结果
   return sortResults(results)
 }
 
-// 关键词搜索
-const searchNotesByKeyword = async (query) => {
-  const allNotes = Object.values(noteStore.noteTreeMap)
-  return allNotes
-    .filter(note => !note.is_trash)
-    .filter(note => {
-      const noteContent = noteStore.noteContents[note.id]
-      const content = noteContent ? JSON.stringify(noteContent) : ''
-      return note.title.toLowerCase().includes(query.toLowerCase()) ||
-             content.toLowerCase().includes(query.toLowerCase())
-    })
-    .map(note => ({
-      id: note.id,
-      type: 'note',
-      title: note.title,
-      preview: generatePreview(noteStore.noteContents[note.id], query),
-      score: calculateKeywordScore(note, query),
-      tags: [] // 将在后续步骤中填充
-    }))
-}
-
-// 语义搜索
 const searchNotesBySemantic = async (query) => {
   try {
     const semanticResults = await window.electronAPI.searchSimilarNotes(query, 10)
@@ -311,8 +240,9 @@ const searchNotesBySemantic = async (query) => {
       id: note.metadata.noteId,
       type: 'note',
       title: noteStore.noteTreeMap[note.metadata.noteId]?.title,
-      preview: generatePreview({ content: note.pageContent }, query),
-      score: 1 - score, // 将距离转换为相似度分数
+      preview: note.pageContent,
+      score: 1 - score,
+      matchType: 'semantic',
       tags: []
     }))
   } catch (error) {
@@ -321,41 +251,38 @@ const searchNotesBySemantic = async (query) => {
   }
 }
 
-// 合并搜索结果
 const mergeResults = (existingResults, newResults) => {
   for (const newResult of newResults) {
     const existingIndex = existingResults.findIndex(r => r.id === newResult.id)
     if (existingIndex === -1) {
       existingResults.push(newResult)
     } else {
-      // 使用较高的分数
-      existingResults[existingIndex].score = Math.max(
-        existingResults[existingIndex].score,
-        newResult.score
-      )
+      const existing = existingResults[existingIndex]
+      existing.score = Math.max(existing.score, newResult.score)
+      existing.matchType = existing.matchType === newResult.matchType 
+        ? existing.matchType 
+        : 'both'
     }
   }
 }
 
-// 标签过滤
 const filterResultsByTags = async (results) => {
   for (const result of results) {
     if (result.type === 'note') {
       const noteTags = await tagStore.getTagsForNote(result.id)
       result.tags = noteTags
       if (!noteTags.some(tag => selectedTags.value.includes(tag.id))) {
-        result.score = 0 // 将不匹配标签的结果评分设为0
+        result.score = 0
       }
     }
   }
 }
 
-// 搜索相关聊天
 const searchRelatedChats = async (query) => {
-  const allChats = docChatStore.docChats
   const results = []
-
-  // 关键词搜索聊天记录
+  
+  // 关键词搜索
+  const allChats = docChatStore.docChats
   for (const chat of allChats) {
     const matchScore = calculateChatMatchScore(chat, query)
     if (matchScore > 0) {
@@ -369,7 +296,7 @@ const searchRelatedChats = async (query) => {
     }
   }
 
-  // 语义搜索（如果启用）
+  // 语义搜索
   if (useSemanticSearch.value) {
     try {
       const semanticResults = await window.electronAPI.searchSimilarChats(query, 5)
@@ -390,27 +317,14 @@ const searchRelatedChats = async (query) => {
   return results
 }
 
-// 计算关键词匹配分数
-const calculateKeywordScore = (note, query) => {
-  const titleMatch = note.title.toLowerCase().includes(query.toLowerCase())
-  const content = noteStore.noteContents[note.id]
-  const contentStr = content ? JSON.stringify(content) : ''
-  const contentMatch = contentStr.toLowerCase().includes(query.toLowerCase())
-  
-  return titleMatch ? 0.8 : (contentMatch ? 0.5 : 0)
-}
-
-// 计算聊天匹配分数
 const calculateChatMatchScore = (chat, query) => {
   const titleMatch = chat.title.toLowerCase().includes(query.toLowerCase())
   const contentMatch = chat.messages.some(msg => 
     msg.content.toLowerCase().includes(query.toLowerCase())
   )
-  
   return titleMatch ? 0.7 : (contentMatch ? 0.4 : 0)
 }
 
-// 生成聊天预览
 const generateChatPreview = (chat, query) => {
   const relevantMessage = chat.messages.find(msg => 
     msg.content.toLowerCase().includes(query.toLowerCase())
@@ -428,27 +342,44 @@ const generateChatPreview = (chat, query) => {
   return preview
 }
 
-// 排序结果
 const sortResults = (results) => {
   return results
     .filter(result => result.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'note' ? -1 : 1
+      if (b.score !== a.score) return b.score - a.score
+      return a.title.localeCompare(b.title)
+    })
 }
 
-// 打开笔记
+const getNotePath = (noteId) => {
+  const note = noteStore.noteTreeMap[noteId]
+  if (!note) return ''
+
+  const path = []
+  let currentNote = note
+  
+  while (currentNote && currentNote.parent_id !== '0') {
+    const parentNote = noteStore.noteTreeMap[currentNote.parent_id]
+    if (!parentNote) break
+    path.unshift(parentNote.title)
+    currentNote = parentNote
+  }
+  
+  return path.join(' / ')
+}
+
 const openNote = async (result) => {
   await noteStore.openNoteById(result.id)
   router.push(`/note/${result.id}`)
   emit('update:modelValue', false)
 }
 
-// 打开聊天
 const openChat = (result) => {
   docChatStore.setCurrentDocChat(result.id)
   emit('update:modelValue', false)
 }
 
-// 关闭对话框
 const handleClose = () => {
   searchQuery.value = ''
   searchResults.value = []
@@ -458,19 +389,24 @@ const handleClose = () => {
   emit('update:modelValue', false)
 }
 
-const searchInput = ref(null)
-
-// 添加对话框打开后的处理函数
 const handleOpened = () => {
   nextTick(() => {
     searchInput.value?.focus()
   })
 }
 
-// 监听对话框显示状态
-watch(() => props.modelValue, (newValue) => {
+// Lifecycle hooks
+onMounted(() => {
+  console.log("挂载搜索组件")
+})
+
+// Watchers
+watch(() => props.modelValue, async (newValue) => {
+  console.log("搜索框打开状态变化", newValue)
   if (newValue) {
-    // ���用 nextTick 确保 DOM 已更新
+    // 每次打开搜索框时重新索引
+    await searchStore.reindexUpdatedNotes()
+    
     nextTick(() => {
       searchInput.value?.focus()
     })
@@ -481,6 +417,22 @@ watch(() => props.modelValue, (newValue) => {
 <style scoped>
 .search-container {
   padding: 0 20px;
+}
+
+.search-header {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.search-options {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.search-status {
+  margin: 12px 0;
 }
 
 .search-results {
@@ -498,10 +450,32 @@ watch(() => props.modelValue, (newValue) => {
   background-color: var(--el-fill-color-lighter);
 }
 
+.result-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .result-title {
   font-size: 16px;
   font-weight: bold;
   color: var(--el-text-color-primary);
+}
+
+.result-meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.result-match-type {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.result-score {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .result-path {
@@ -514,46 +488,12 @@ watch(() => props.modelValue, (newValue) => {
   font-size: 14px;
   color: var(--el-text-color-regular);
   margin-top: 8px;
-}
-
-.no-results {
-  text-align: center;
-  padding: 40px;
-  color: var(--el-text-color-secondary);
-}
-
-:deep(mark) {
-  background-color: var(--el-color-warning-light-9);
-  color: var(--el-color-warning);
-  padding: 0 2px;
-  border-radius: 2px;
-}
-
-.search-header {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.search-options {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.tag-select {
-  width: 240px;
-}
-
-.result-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.result-score {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
+  line-height: 1.5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .result-tags {
@@ -563,34 +503,20 @@ watch(() => props.modelValue, (newValue) => {
   flex-wrap: wrap;
 }
 
-.tag-item {
-  margin-right: 4px;
+.tag-select {
+  width: 240px;
 }
 
-/* 添加高亮样式 */
+.no-results {
+  text-align: center;
+  padding: 40px;
+  color: var(--el-text-color-secondary);
+}
+
 :deep(.highlight) {
   background-color: var(--el-color-warning-light-9);
   padding: 0 2px;
   border-radius: 2px;
   font-weight: bold;
-}
-
-/* 预览文本样式 */
-.result-preview {
-  margin: 8px 0;
-  color: var(--el-text-color-regular);
-  font-size: 14px;
-  line-height: 1.5;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.result-path {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 4px;
 }
 </style>
