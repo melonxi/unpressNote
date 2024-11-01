@@ -74,6 +74,8 @@ onMounted(() => {
   z-index: 1000;
   display: flex;
   align-items: center;
+  transform: translateX(-50%);
+  margin-top: 8px;
 }
 
 input {

@@ -182,20 +182,24 @@
     />
 
     <!-- URL 链接输入框 -->
-    <LinkInputBox
-      v-if="showLinkInput"
-      :position="linkInputPosition"
-      @set-link="setLink"
-      @cancel="cancelLink"
-    />
+    <Teleport to=".editor-core">
+      <LinkInputBox
+        v-if="showLinkInput"
+        :position="linkInputPosition"
+        @set-link="setLink"
+        @cancel="cancelLink"
+      />
+    </Teleport>
 
     <!-- 笔记链接输入框 -->
-    <note-link-modal
-      v-if="isNoteLinkModalOpen"
-      :position="noteLinkPosition"
-      @close="closeNoteLinkModal"
-      @confirm="addNoteLink"
-    />
+    <Teleport to=".editor-core">
+      <note-link-modal
+        v-if="isNoteLinkModalOpen"
+        :position="noteLinkPosition"
+        @close="closeNoteLinkModal"
+        @confirm="addNoteLink"
+      />
+    </Teleport>
 
     <!-- 自定义指令输入框 -->
     <CustomPromptModal
@@ -222,6 +226,7 @@ import { usePromptStore } from '@/store/promptStore'
 import { ElMessage } from 'element-plus'
 import { ElTooltip } from 'element-plus'
 import emitter from '@/utils/eventBus'
+import { Teleport } from 'vue'
 
 const props = defineProps({
   editor: {
@@ -248,16 +253,15 @@ const toggleLink = () => {
     // 计算选中文本的中心位置
     const centerX = (start.left + end.left) / 2;
     const bottomY = Math.max(start.bottom, end.bottom);
-
-    // 考虑编辑器的滚动位置
-    const editorElement = props.editor.view.dom.closest('.editor-content-wrapper');
-    const editorRect = editorElement.getBoundingClientRect();
-    const scrollTop = editorElement.scrollTop;
     
-    // 设置链接框位置
+    // 获取编辑器容器的位置
+    const editorContainer = document.querySelector('.editor-core');
+    const editorRect = editorContainer.getBoundingClientRect();
+    
+    // 设置链接框位置（相对于编辑器容器）
     linkInputPosition.value = {
-      top: bottomY - editorRect.top + scrollTop + 5, // 添加小偏移
-      left: Math.max(10, Math.min(centerX - editorRect.left, editorRect.width - 320)) // 确保不超出编辑器边界
+      top: bottomY - editorRect.top,
+      left: centerX - editorRect.left
     };
   }
 };
@@ -450,27 +454,24 @@ const isNoteLinkModalOpen = ref(false);
 const noteLinkPosition = ref({ top: 0, left: 0 })
 
 const openNoteLinkModal = () => {
-  // 获取选中文本的位置，与 toggleLink 方法类似
   const { from, to } = props.editor.state.selection;
   const start = props.editor.view.coordsAtPos(from);
   const end = props.editor.view.coordsAtPos(to);
   
-  // 计算选中文本的中心位置
   const centerX = (start.left + end.left) / 2;
   const bottomY = Math.max(start.bottom, end.bottom);
-
-  // 考虑编辑器的滚动位置
-  const editorElement = props.editor.view.dom.closest('.editor-content-wrapper');
-  const editorRect = editorElement.getBoundingClientRect();
-  const scrollTop = editorElement.scrollTop;
   
-  // 设置笔记链接框位置
+  // 获取编辑器容器的位置
+  const editorContainer = document.querySelector('.editor-core');
+  const editorRect = editorContainer.getBoundingClientRect();
+  
+  // 设置笔记链接框位置（相对于编辑器容器）
   noteLinkPosition.value = {
-    top: bottomY - editorRect.top + scrollTop + 5,
-    left: Math.max(10, Math.min(centerX - editorRect.left, editorRect.width - 320))
+    top: bottomY - editorRect.top,
+    left: centerX - editorRect.left
   };
   
-  isNoteLinkModalOpen.value = true;
+  isNoteLinkModalOpen.value = true
 };
 
 const closeNoteLinkModal = () => {

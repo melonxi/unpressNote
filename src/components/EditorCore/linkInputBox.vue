@@ -66,7 +66,7 @@ onMounted(() => {
 
 <style scoped>
 .link-input-overlay {
-  position: absolute; /* 改为 absolute */
+  position: absolute;
   background-color: #f5f7fa;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
@@ -74,6 +74,8 @@ onMounted(() => {
   z-index: 1000;
   display: flex;
   align-items: center;
+  transform: translateX(-50%);
+  margin-top: 8px;
 }
 
 input {
