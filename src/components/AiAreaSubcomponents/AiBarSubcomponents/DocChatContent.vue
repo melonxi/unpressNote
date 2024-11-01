@@ -128,22 +128,19 @@
             <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
               <div v-for="(groupedInfo, noteId) in groupRagInfoByNoteId(message.ragInfo)" :key="noteId" class="rag-group">
                 <div class="rag-group-header">
-                  <h4 class="rag-note-title">{{ groupedInfo[0].noteTitle }}</h4>
-                  <el-button
-                    size="small"
-                    @click="associateNote(noteId)"
-                    :disabled="isNoteAssociated(noteId)"
-                  >
-                    {{ isNoteAssociated(noteId) ? '已关联' : '关联' }}
-                  </el-button>
-                </div>
-                <div class="rag-items">
-                  <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
-                    <el-tooltip :content="info.preview" placement="top">
-                      <span class="rag-score" @click="showRagDetails(info)">
-                        Score: {{ info.score.toFixed(3) }}
-                      </span>
-                    </el-tooltip>
+                  <div class="title-section">
+                    <h4 class="rag-note-title clickable" @click="openAndNavigateToNote(noteId)">
+                      {{ groupedInfo[0].noteTitle }}
+                    </h4>
+                  </div>
+                  <div class="rag-items">
+                    <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
+                      <el-tooltip :content="info.preview" placement="top">
+                        <span class="rag-score" @click="showRagDetails(info)">
+                          Score: {{ info.score.toFixed(3) }}
+                        </span>
+                      </el-tooltip>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -347,6 +344,7 @@ import {
 } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
+import { useRouter } from 'vue-router'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -415,7 +413,7 @@ const handleSend = async () => {
     }
 
     if (!currentDocChat.value) {
-      // 如果没有当前文档聊天，���一个新的
+      // 如果没有当前文档聊天，一个新的
       await createNewDocChat()
     }
     // 无论是新创建的还是已存在的文档天，都发送消息
@@ -527,7 +525,7 @@ const summarizeDocChat = async (force = false) => {
   try {
     isSummarizing.value = true
     await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id, force)
-    ElMessage.success('对话总结已更新')
+    ElMessage.success('对��总结已更新')
   } catch (error) {
     console.error('总结对话时出错:', error)
     ElMessage.error('总结对话失败')
@@ -613,7 +611,7 @@ const loadAllNotes = async () => {
   }
 }
 
-// 监听当前聊天的变化，只更新关联笔记
+// 监听当前聊天的变化，只新关联笔记
 watch(currentDocChat, async () => {
   await loadAssociatedNotes()
   // 不再调用 loadAllNotes
@@ -797,6 +795,22 @@ watch(isGenerating, (newValue) => {
     isPaused.value = false
   }
 })
+
+const router = useRouter()
+
+// 添加新方法
+const openAndNavigateToNote = async (noteId) => {
+  try {
+    await noteStore.openNoteById(noteId)
+    router.push({
+      name: 'note',
+      params: { id: noteId }
+    })
+  } catch (error) {
+    console.error('打开笔记失败:', error)
+    ElMessage.error('打开笔��失败')
+  }
+}
 </script>
 
 <style scoped>
@@ -866,7 +880,7 @@ watch(isGenerating, (newValue) => {
   flex-grow: 1;
   overflow-y: auto;
   padding-left: 16px;
-  padding-right: 10px;
+  padding-right: 16px;
   display: flex;
   flex-direction: column;
 }
@@ -918,55 +932,73 @@ watch(isGenerating, (newValue) => {
   gap: 8px;
 }
 .rag-info {
-  margin-top: 10px;
-  font-size: 0.9em;
+  margin-top: 8px;
+  font-size: 0.85em;
   background-color: var(--background-light);
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 6px;
 }
 
 .rag-info h4 {
   margin-top: 0;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   color: var(--text-primary);
 }
 
 .rag-group {
-  margin-bottom: 12px;
-  padding: 8px;
+  margin-bottom: 8px;
+  padding: 6px;
   background-color: var(--background-color);
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .rag-group-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  padding: 4px 0;
+}
+
+.title-section {
+  display: flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .rag-note-title {
-  font-weight: bold;
-  color: var(--text-primary);
+  color: var(--gray-5);
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+  font-size: 0.9em;
+}
+
+.rag-note-title:hover {
+  background-color: var(--gray-3);
+}
+
+h4.rag-note-title {
   margin: 0;
 }
 
 .rag-items {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 4px;
+  margin-left: 12px;
 }
 
 .rag-item {
   display: inline-block;
 }
 
-.rag-score {
+.rag-score  {
   color: var(--gray-5);
-  padding: 2px 6px;
-  border-radius: 4px;
+  padding: 2px 4px;
+  border-radius: 3px;
   cursor: pointer;
-  transition: background-color 0.3s;
+  transition: background-color 0.2s;
+  font-size: 0.9em;
 }
 
 .rag-score:hover {
@@ -1212,6 +1244,20 @@ watch(isGenerating, (newValue) => {
 .question-tag:active {
   transform: translateY(0);
   box-shadow: none;
+}
+
+/* 优化按钮样式 */
+.title-section :deep(.el-button--small) {
+  display: none;
+}
+
+.rag-note-title.clickable {
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.rag-note-title.clickable:hover {
+  color: var(--primary-color);
 }
 </style>
 

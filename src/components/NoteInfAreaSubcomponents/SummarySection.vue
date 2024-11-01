@@ -7,6 +7,9 @@
         <div class="section-title-wrapper">
           <newspaper-folding theme="outline" size="18" />
           <h3 class="section-title">笔记总结</h3>
+          <el-icon v-if="isInVectorStore" class="knowledge-base-icon">
+            <circle-check-filled />
+          </el-icon>
         </div>
         <div class="header-actions">
           <el-button 
@@ -103,6 +106,7 @@ import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 import { NewspaperFolding, Left, MoreOne } from '@icon-park/vue-next'
 import { useRagStore } from '@/store/ragStore'
+import { CircleCheckFilled } from '@element-plus/icons-vue'
 
 const props = defineProps({
   isEditing: Boolean
@@ -132,11 +136,35 @@ const currentSummary = computed(() => {
   return overview ? overview.summary : ''
 })
 
-onMounted(() => {
+// 添加向量库状态检查
+const isInVectorStore = ref(false)
+
+// 检查笔记是否在向量库中的函数
+async function checkVectorStoreStatus() {
+  if (currentNoteId.value) {
+    try {
+      isInVectorStore.value = await window.electronAPI.hasNoteInVectorStore(currentNoteId.value)
+    } catch (error) {
+      console.error('检查向量库状态失败:', error)
+    }
+  }
+}
+
+// 监听当前笔记ID变化
+watch(currentNoteId, async () => {
+  await checkVectorStoreStatus()
+  // 更新可编辑摘要为当前笔记的摘要
+  editableSummary.value = currentSummary.value
+})
+
+// 在组件挂载时检查状态
+onMounted(async () => {
+  await checkVectorStoreStatus()
   if (currentNoteId.value) {
     editableSummary.value = currentSummary.value
   }
 })
+
 
 async function saveSummary() {
   try {
@@ -272,6 +300,7 @@ async function generateAndSyncSummary() {
       console.log('添加笔记到向量存储')
     }
 
+    await checkVectorStoreStatus() // 添加这行来更新状态
     ElMessage.success('笔记总结已生成并同步到向量库')
     emit('fetchNoteDetails')
   } catch (error) {
@@ -458,6 +487,19 @@ async function generateAndSyncSummary() {
   color: var(--el-text-color-secondary);
   text-align: center;
   padding: 20px 0;
+}
+
+/* 添加向量库图标样式 */
+.knowledge-base-icon {
+  margin-left: 8px;
+  color: #4CAF50;
+  font-size: 14px;
+}
+
+/* 确保图标垂直对齐 */
+.section-title-wrapper {
+  display: flex;
+  align-items: center;
 }
 </style>
 

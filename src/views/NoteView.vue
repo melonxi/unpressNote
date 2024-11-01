@@ -39,7 +39,7 @@ import SearchAll from '../components/SearchAll.vue'
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
-const sidebarWidth = ref(250)
+const sidebarWidth = ref(300)
 const pluginBarWidth = ref(350)
 const aiHistoryWidthRatio = ref(0.3)
 

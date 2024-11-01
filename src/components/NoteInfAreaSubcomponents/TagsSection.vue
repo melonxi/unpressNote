@@ -24,6 +24,7 @@
           </el-button>
         </div>
       </div>
+      
       <div class="tags">
         <template v-if="showEmptyContentMessage">
           <div class="empty-content-message">当前笔记内容为空</div>
@@ -33,9 +34,55 @@
             v-for="tag in noteTags"
             :key="tag.id"
             size="small"
+            closable
+            @close="removeTag(tag.id)"
+            @click="handleTagClick(tag)"
           >
-            {{ tag.name }}
+            <template v-if="editingTagId === tag.id">
+              <el-input
+                v-model="editingTagName"
+                size="small"
+                class="tag-edit-input"
+                ref="tagEditInput"
+                @keyup.enter="handleTagEditConfirm"
+                @blur="handleTagEditCancel"
+                @keyup.esc="handleTagEditCancel"
+              />
+            </template>
+            <template v-else>
+              {{ tag.name }}
+            </template>
           </el-tag>
+          <el-tag
+            v-if="!inputVisible"
+            class="new-tag"
+            @click="showInput"
+            effect="plain"
+            size="small"
+          >
+            + 新标签
+          </el-tag>
+          <div v-if="inputVisible" class="tag-input-container">
+            <el-input
+              v-model="inputValue"
+              class="tag-input"
+              size="small"
+              placeholder="搜索或添加标签"
+              @keyup.enter="handleInputConfirm"
+              @blur="handleInputConfirm"
+              ref="saveTagInput"
+            />
+            <div v-if="inputValue && filteredTags.length" class="search-results">
+              <div 
+                v-for="tag in filteredTags" 
+                :key="tag.id"
+                class="search-tag-item"
+                @click="addExistingTag(tag)"
+              >
+                {{ tag.name }}
+              </div>
+            </div>
+          </div>
         </template>
       </div>
     </template>
@@ -118,8 +165,8 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
-import { TagOne, Left, MoreOne } from '@icon-park/vue-next'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { TagOne, Left, MoreOne, Plus } from '@icon-park/vue-next'
 
 import { useTagStore } from '@/store/tagStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -173,16 +220,38 @@ async function removeTag(tagId) {
 }
 
 async function handleInputConfirm() {
-  if (inputValue.value) {
-    let tag = tagStore.tags.find(t => t.name === inputValue.value)
+  if (!inputValue.value) {
+    inputVisible.value = false
+    return
+  }
+
+  const normalizedName = inputValue.value.trim()
+  
+  // 检查是否已经添加到当前笔记
+  if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
+    ElMessage.warning('该标签已添加到笔记中')
+    inputVisible.value = false
+    inputValue.value = ''
+    return
+  }
+  
+  try {
+    // 尝试添加新标签或获取已存在的标签
+    let tag = tagStore.tags.find(t => t.name.toLowerCase() === normalizedName.toLowerCase())
     if (!tag) {
-      tag = await tagStore.addTag({ name: inputValue.value })
+      tag = await tagStore.addTag({ name: normalizedName })
     }
+    
+    // 将标���关联到笔记
     await tagStore.addTagToNote(currentNoteId.value, tag.id)
     noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    inputValue.value = ''
+    inputVisible.value = false
+    ElMessage.success('标签添加成功')
+  } catch (error) {
+    console.error('添加标签失败:', error)
+    ElMessage.error('添加标签失败')
   }
-  inputVisible.value = false
-  inputValue.value = ''
 }
 
 function extractAllTextContent(node) {
@@ -300,6 +369,127 @@ async function generateAndSyncTags() {
     isGenerating.value = false
   }
 }
+
+const filteredTags = computed(() => {
+  if (!inputValue.value) return []
+  const query = inputValue.value.toLowerCase().trim()
+  return tagStore.tags.filter(tag => 
+    tag.name.toLowerCase().includes(query) &&
+    !noteTags.value.some(nt => nt.id === tag.id)
+  )
+})
+
+async function handleTagAdd() {
+  if (!searchQuery.value.trim()) return
+  
+  const normalizedName = searchQuery.value.trim()
+  
+  // 检查是否已经添加到当前笔记
+  if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
+    ElMessage.warning('该标签已添加到笔记中')
+    return
+  }
+  
+  try {
+    // 尝试添加新标签或获取已存在的标签
+    let tag = tagStore.tags.find(t => t.name.toLowerCase() === normalizedName.toLowerCase())
+    if (!tag) {
+      tag = await tagStore.addTag({ name: normalizedName })
+    }
+    
+    // 将标签关联到笔记
+    await tagStore.addTagToNote(currentNoteId.value, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    searchQuery.value = ''
+    ElMessage.success('标签添加成功')
+  } catch (error) {
+    console.error('添加标签失败:', error)
+    ElMessage.error('添加标签失败')
+  }
+}
+
+async function addExistingTag(tag) {
+  try {
+    await tagStore.addTagToNote(currentNoteId.value, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    searchQuery.value = ''
+    ElMessage.success('标签添加成功')
+  } catch (error) {
+    console.error('添加标签失败:', error)
+    ElMessage.error('添加标签失败')
+  }
+}
+
+const editingTagId = ref(null)
+const editingTagName = ref('')
+const tagEditInput = ref(null)
+
+function handleTagClick(tag) {
+  // 防止触发关闭按钮的点击事件
+  event.stopPropagation()
+  
+  // 如果已经在编辑这个标签，不做任何操作
+  if (editingTagId.value === tag.id) return
+  
+  // 开始编辑新标签
+  editingTagId.value = tag.id
+  editingTagName.value = tag.name
+  
+  // 等待DOM更新后聚焦输入框
+  nextTick(() => {
+    tagEditInput.value?.focus()
+  })
+}
+
+async function handleTagEditConfirm() {
+  if (!editingTagName.value.trim()) {
+    ElMessage.warning('标签名称不能为空')
+    return
+  }
+
+  const normalizedName = editingTagName.value.trim()
+  const oldTagId = editingTagId.value
+  
+  try {
+    // 检查新名称的标签是否已存在
+    let newTag = tagStore.tags.find(t => 
+      t.name.toLowerCase() === normalizedName.toLowerCase()
+    )
+    
+    // 如果标签不存在，创建新标签
+    if (!newTag) {
+      newTag = await tagStore.addTag({ name: normalizedName })
+    }
+    
+    // 如果新标签已经关联到当前笔记，提示错误
+    if (noteTags.value.some(t => t.id === newTag.id)) {
+      ElMessage.warning('该标签已添加到笔记中')
+      return
+    }
+    
+    // 1. 断开与旧标签的关联
+    await tagStore.removeTagFromNote(currentNoteId.value, oldTagId)
+    
+    // 2. 建立与新标签的关联
+    await tagStore.addTagToNote(currentNoteId.value, newTag.id)
+    
+    // 3. 刷新笔记的标签列表
+    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    
+    ElMessage.success('标签更新成功')
+  } catch (error) {
+    console.error('更新标签失败:', error)
+    ElMessage.error('更新标签失败')
+  } finally {
+    editingTagId.value = null
+    editingTagName.value = ''
+  }
+}
+
+function handleTagEditCancel() {
+  editingTagId.value = null
+  editingTagName.value = ''
+}
 </script>
 
 <style scoped>
@@ -328,6 +518,7 @@ async function generateAndSyncTags() {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
+  gap: 12px;
 }
 
 .section-title-wrapper {
@@ -500,5 +691,199 @@ async function generateAndSyncTags() {
   color: var(--el-text-color-secondary);
   text-align: center;
   padding: 20px 0;
+}
+
+.tags-management {
+  margin-bottom: 12px;
+  position: relative;
+}
+
+.tag-search-input {
+  width: 100%;
+}
+
+.search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 1000;
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.search-tag-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.search-tag-item:hover {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tag-search-input {
+  min-width: 200px;
+  max-width: 300px;
+}
+
+.search-results-container {
+  position: absolute;
+  top: 48px;
+  right: 16px;
+  width: 300px;
+  z-index: 1000;
+}
+
+.search-results {
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  box-shadow: var(--el-box-shadow-light);
+}
+
+.search-tag-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.search-tag-item:hover {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.generate-btn,
+.edit-btn {
+  flex-shrink: 0;
+}
+
+.tag-edit-input {
+  width: 80px;
+  margin: -5px;  /* 调整输入框位置以适应标签大小 */
+}
+
+.tag-edit-input :deep(.el-input__inner) {
+  height: 24px;  /* 匹配标签高度 */
+  line-height: 24px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+}
+
+/* 确保编辑时标签的样式正确 */
+.el-tag {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  max-width: 200px;
+  margin-right: 5px;
+  margin-bottom: 5px;
+}
+
+/* 调整搜索框整体样式 */
+.tag-search-input :deep(.el-input__wrapper) {
+  height: 28px;
+  line-height: 28px;
+  padding-right: 0;
+}
+
+.tag-search-input :deep(.el-input-group__append) {
+  padding: 0;
+  height: 28px;
+  line-height: 28px;
+  border-left: none;
+  background-color: var(--el-bg-color);
+}
+
+.tag-search-input :deep(.el-input-group__append button) {
+  height: 28px;
+  width: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background-color: transparent;
+}
+
+/* 可选：调整图标颜色 */
+.tag-search-input :deep(.el-input-group__append button .i-icon) {
+  color: var(--el-text-color-regular);
+}
+
+.new-tag {
+  cursor: pointer;
+  height: 24px;
+  line-height: 22px;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-left: 5px;
+  background-color: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+}
+
+.new-tag:hover {
+  background-color: var(--el-color-primary-light-7);
+}
+
+.tag-input {
+  width: 100px;
+  margin-left: 5px;
+  vertical-align: top;
+}
+
+.tag-input :deep(.el-input__inner) {
+  height: 24px;
+  line-height: 24px;
+  padding: 0 8px;
+}
+
+.tag-input-container {
+  display: inline-block;
+  position: relative;
+  vertical-align: top;
+  margin-left: 5px;
+}
+
+.tag-input {
+  width: 200px;
+}
+
+.search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  z-index: 1000;
+  box-shadow: var(--el-box-shadow-light);
+  margin-top: 4px;
+}
+
+.search-tag-item {
+  padding: 8px 12px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.search-tag-item:hover {
+  background-color: var(--el-color-primary-light-9);
 }
 </style>

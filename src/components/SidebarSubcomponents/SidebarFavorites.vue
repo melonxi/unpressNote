@@ -1,14 +1,55 @@
 <template>
   <div class="sidebar-favorites">
-    <el-input
-      v-model="filterText"
-      placeholder="搜索收藏"
-      size="small"
-    >
-      <template #prefix>
-        <el-icon><Search /></el-icon>
-      </template>
-    </el-input>
+    <div class="favorites-header">
+      <el-input
+        v-if="!hasSelection"
+        v-model="filterText"
+        placeholder="搜索收藏"
+        size="small"
+      >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-checkbox
+              v-model="selectAll"
+              @change="handleSelectAllChange"
+              :indeterminate="isIndeterminate"
+            />
+          </div>
+        </template>
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+
+      <el-input
+        v-else
+        :model-value="selectedKeys.length + ' selected'"
+        size="small"
+        readonly
+      >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-checkbox
+              v-model="selectAll"
+              @change="handleSelectAllChange"
+              :indeterminate="isIndeterminate"
+            />
+          </div>
+        </template>
+        <template #append>
+          <div class="square-append">
+            <el-button 
+              type="warning"
+              size="small"
+              @click="confirmBatchUnfavorite"
+            >
+              <el-icon><Star /></el-icon>
+            </el-button>
+          </div>
+        </template>
+      </el-input>
+    </div>
+
     <div class="tree-container">
       <el-tree
         v-if="favoriteNotes.length > 0"
@@ -16,6 +57,12 @@
         :data="favoriteNotes"
         :props="defaultProps"
         :filter-node-method="filterNode"
+        node-key="id"
+        :expand-on-click-node="false"
+        :indent="0"
+        show-checkbox
+        @check="handleCheck"
+        @check-change="handleCheckChange"
         @node-click="handleNodeClick"
       >
         <template #default="{ node, data }">
@@ -25,7 +72,7 @@
               <span class="note-title">{{ node.label }}</span>
             </span>
             <span class="node-actions">
-              <el-icon class="action-icon" @click.stop="unfavoriteNote(data.id)"><Star /></el-icon>
+              <el-icon class="action-icon" @click.stop="unfavoriteNote(data.id)"><StarFilled /></el-icon>
             </span>
           </span>
         </template>
@@ -39,7 +86,7 @@
 import { ref, computed, watch } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { Star, Document, Search } from '@element-plus/icons-vue'
+import { StarFilled, Document, Search } from '@element-plus/icons-vue'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -70,6 +117,63 @@ const handleNodeClick = (data) => {
 
 const unfavoriteNote = (noteId) => {
   noteStore.toggleFavorite(noteId)
+}
+
+const selectedKeys = ref([])
+const selectAll = ref(false)
+
+const hasSelection = computed(() => selectedKeys.value.length > 0)
+const isIndeterminate = computed(() => {
+  return selectedKeys.value.length > 0 && 
+         selectedKeys.value.length < favoriteNotes.value.length
+})
+
+const handleSelectAllChange = (val) => {
+  if (treeRef.value) {
+    if (val) {
+      treeRef.value.setCheckedKeys(favoriteNotes.value.map(note => note.id))
+    } else {
+      treeRef.value.setCheckedKeys([])
+    }
+  }
+}
+
+const handleCheck = (data, { checkedKeys }) => {
+  selectedKeys.value = checkedKeys
+  selectAll.value = checkedKeys.length === favoriteNotes.value.length
+}
+
+const handleCheckChange = () => {
+  if (treeRef.value) {
+    selectedKeys.value = treeRef.value.getCheckedKeys()
+    selectAll.value = selectedKeys.value.length === favoriteNotes.value.length
+  }
+}
+
+const confirmBatchUnfavorite = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要取消收藏这 ${selectedKeys.value.length} 个笔记吗？`,
+      '确认',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    
+    for (const noteId of selectedKeys.value) {
+      await noteStore.toggleFavorite(noteId)
+    }
+    selectedKeys.value = []
+    selectAll.value = false
+    ElMessage.success('已取消收藏')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量取消收藏失败:', error)
+      ElMessage.error('取消收藏失败')
+    }
+  }
 }
 </script>
 
@@ -127,9 +231,10 @@ const unfavoriteNote = (noteId) => {
 }
 
 .action-icon {
-  font-size: 16px;
+  font-size: 18px;
   cursor: pointer;
   margin-left: 8px;
+  color: #ffd700; /* 金色 */
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {
@@ -147,5 +252,49 @@ const unfavoriteNote = (noteId) => {
   flex: 1; 
   color: var(--el-text-color-secondary);
   font-size: 14px;
+}
+
+.favorites-header :deep(.el-input-group__prepend) {
+  padding: 0;
+  background-color: var(--el-fill-color-blank);
+}
+
+.favorites-header :deep(.el-input__wrapper) {
+  padding: 0 11px;
+}
+
+.square-prepend {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+:deep(.el-tree-node__content) {
+  height: 32px;
+}
+
+:deep(.el-tree-node__content:hover) {
+  background-color: var(--el-fill-color-light);
+}
+
+:deep(.el-tree-node__content .el-checkbox) {
+  margin-left: 8px;
+  margin-right: 10px;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  display: none;
+}
+
+:deep(.el-tree-node.is-checked > .el-tree-node__content) {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.favorites-header :deep(.el-input-group__prepend),
+.favorites-header :deep(.el-input-group__append) {
+  padding: 0;
+  background-color: var(--el-fill-color-blank);
 }
 </style>

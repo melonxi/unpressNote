@@ -30,8 +30,8 @@ const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 
 const sections = ref([
   { name: 'summary', title: '总结', component: markRaw(SummarySection) },
-  { name: 'relatedChats', title: '相关对话', component: markRaw(RelatedChatsSection) },
   { name: 'tags', title: '标签', component: markRaw(TagsSection) },
+  { name: 'relatedChats', title: '相关对话', component: markRaw(RelatedChatsSection) },
 ])
 
 const editingSection = ref(null)

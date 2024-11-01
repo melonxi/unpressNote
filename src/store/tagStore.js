@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import Dexie from 'dexie'
 import { ref, computed } from 'vue'
 import { useAIStore } from './aiChatStore'
+import { ElMessage } from 'element-plus'
 
 // Define tags database
 const db = new Dexie('TagsDB')
@@ -24,7 +25,22 @@ export const useTagStore = defineStore('tags', () => {
 
   async function addTag(tag) {
     try {
-      const id = await db.tags.add(tag);
+      const normalizedName = tag.name.toLowerCase().trim();
+      
+      const existingTag = await db.tags
+        .where('name')
+        .equalsIgnoreCase(normalizedName)
+        .first();
+      
+      if (existingTag) {
+        ElMessage.warning('标签已存在');
+        return existingTag;
+      }
+      
+      const id = await db.tags.add({
+        ...tag,
+        name: tag.name.trim()
+      });
       const newTag = { ...tag, id };
       tags.value.push(newTag);
       return newTag;
@@ -49,7 +65,16 @@ export const useTagStore = defineStore('tags', () => {
 
   async function deleteTag(tagId) {
     try {
+      // 首先删除所有与该标签相关的笔记-标签关联
+      await db.noteTags
+        .where('tagId')
+        .equals(tagId)
+        .delete();
+
+      // 然后删除标签本身
       await db.tags.delete(tagId);
+      
+      // 最后更新本地状态
       tags.value = tags.value.filter(t => t.id !== tagId);
     } catch (error) {
       console.error('Failed to delete tag:', error);
@@ -59,10 +84,18 @@ export const useTagStore = defineStore('tags', () => {
 
   async function addTagToNote(noteId, tagId) {
     try {
-      const existingNoteTag = await db.noteTags.where({ noteId, tagId }).first();
-      if (!existingNoteTag) {
-        await db.noteTags.add({ noteId, tagId });
+      // 检查是否已经存在该标签关联
+      const existingNoteTag = await db.noteTags
+        .where({ noteId, tagId })
+        .first();
+      
+      if (existingNoteTag) {
+        ElMessage.warning('该标签已添加到笔记中');
+        return await getTagsForNote(noteId);
       }
+      
+      // 如果不存在才添加新关联
+      await db.noteTags.add({ noteId, tagId });
       return await getTagsForNote(noteId);
     } catch (error) {
       console.error('Failed to add tag to note:', error);
@@ -103,12 +136,12 @@ export const useTagStore = defineStore('tags', () => {
   async function generateSuggestedTags(noteId, extractedText, existingTags) {
     try {
       const existingTagsString = existingTags.map(tag => tag.name).join(', ');
-      const prompt = `根据以下笔记内容，生成5-10个相关的标签。标签应该高度总结概括信息，至少包含三级标签，比如对于一篇介绍大模型训练技术的笔记，可以生成“人工智能”,“大模型”,“预训练技术”等标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
+      const prompt = `根据以下笔记内容，生成5-10个相关的标签。标签应该高度总结概括信息，至少包含三级标签，比如对于一篇介绍��模型训练技术的笔记，可以生成“人工智能”,“大模型”,“预训练技术”等标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
 
 笔记内容：
 ${extractedText}
 
-已存在的标签（请勿重复生成这些标签）：
+已存在的标签（请勿重复生成这标签）：
 ${existingTagsString}
 
 请生成新的、不重复的标签：`
@@ -150,6 +183,28 @@ ${existingTagsString}
     delete suggestedTagsMap.value[noteId]
   }
 
+  async function batchDeleteTags(tagIds) {
+    try {
+      // 删除所有选中标签的笔记关联
+      await db.noteTags
+        .where('tagId')
+        .anyOf(tagIds)
+        .delete();
+
+      // 删除选中的标签
+      await db.tags
+        .where('id')
+        .anyOf(tagIds)
+        .delete();
+      
+      // 更新本地状态
+      tags.value = tags.value.filter(t => !tagIds.includes(t.id));
+    } catch (error) {
+      console.error('Failed to batch delete tags:', error);
+      throw error;
+    }
+  }
+
   return {
     tags,
     fetchTags,
@@ -164,5 +219,6 @@ ${existingTagsString}
     getAllNoteTags,
     currentSuggestedTags,
     clearSuggestedTags,
+    batchDeleteTags,
   };
 });

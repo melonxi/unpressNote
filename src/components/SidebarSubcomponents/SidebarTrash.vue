@@ -1,14 +1,55 @@
 <template>
   <div class="sidebar-trash">
-    <el-input
-      v-model="filterText"
-      placeholder="搜索垃圾箱"
-      size="small"
-    >
-      <template #prefix>
-        <el-icon><Search /></el-icon>
-      </template>
-    </el-input>
+    <div class="trash-header">
+      <el-input
+        v-if="!hasSelection"
+        v-model="filterText"
+        placeholder="搜索垃圾箱"
+        size="small"
+      >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-checkbox
+              v-model="selectAll"
+              @change="handleSelectAllChange"
+              :indeterminate="isIndeterminate"
+            />
+          </div>
+        </template>
+        <template #prefix>
+          <el-icon><Search /></el-icon>
+        </template>
+      </el-input>
+
+      <el-input
+        v-else
+        :model-value="selectedKeys.length + ' selected'"
+        size="small"
+        readonly
+      >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-checkbox
+              v-model="selectAll"
+              @change="handleSelectAllChange"
+              :indeterminate="isIndeterminate"
+            />
+          </div>
+        </template>
+        <template #append>
+          <div class="square-append">
+            <el-button 
+              type="danger"
+              size="small"
+              @click="confirmBatchDelete"
+            >
+              <el-icon><Delete /></el-icon>
+            </el-button>
+          </div>
+        </template>
+      </el-input>
+    </div>
+
     <div class="tree-container">
       <el-tree
         v-if="trashNotes.length > 0"
@@ -20,6 +61,9 @@
         :filter-node-method="filterNode"
         :expand-on-click-node="false"
         :indent="0"
+        show-checkbox
+        @check="handleCheck"
+        @check-change="handleCheckChange"
       >
         <template #default="{ node, data }">
           <span class="custom-tree-node">
@@ -38,9 +82,6 @@
       </el-tree>
       <div v-else class="empty-state">No Trash</div>
     </div>
-    <el-button @click="emptyTrash" :disabled="trashNotes.length === 0" type="danger" size="small">
-      清空垃圾箱
-    </el-button>
   </div>
 </template>
 
@@ -119,6 +160,64 @@ const emptyTrash = async () => {
     }
   }
 }
+
+const selectedKeys = ref([])
+const selectAll = ref(false)
+
+const hasSelection = computed(() => selectedKeys.value.length > 0)
+
+const isIndeterminate = computed(() => {
+  return selectedKeys.value.length > 0 && 
+         selectedKeys.value.length < trashNotes.value.length
+})
+
+const handleSelectAllChange = (val) => {
+  if (treeRef.value) {
+    if (val) {
+      treeRef.value.setCheckedKeys(trashNotes.value.map(note => note.id))
+    } else {
+      treeRef.value.setCheckedKeys([])
+    }
+  }
+}
+
+const handleCheck = (data, { checkedKeys }) => {
+  selectedKeys.value = checkedKeys
+  selectAll.value = checkedKeys.length === trashNotes.value.length
+}
+
+const handleCheckChange = () => {
+  if (treeRef.value) {
+    selectedKeys.value = treeRef.value.getCheckedKeys()
+    selectAll.value = selectedKeys.value.length === trashNotes.value.length
+  }
+}
+
+const confirmBatchDelete = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要永久删���这 ${selectedKeys.value.length} 个笔记吗？此操作不可逆。`,
+      '警告',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    
+    for (const noteId of selectedKeys.value) {
+      await noteStore.deleteNote(noteId)
+    }
+    selectedKeys.value = []
+    selectAll.value = false
+    ElMessage.success('笔记已永久删除')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('批量删除笔记失败:', error)
+      ElMessage.error('删除笔记失败')
+    }
+  }
+}
 </script>
 
 <style scoped>
@@ -143,8 +242,23 @@ const emptyTrash = async () => {
 
 :deep(.el-tree-node__content) {
   height: 32px;
-  border-radius: 4px;
-  padding: 0 8px;
+}
+
+:deep(.el-tree-node__content:hover) {
+  background-color: var(--el-fill-color-light);
+}
+
+:deep(.el-tree-node__content .el-checkbox) {
+  margin-left: 8px;
+  margin-right: 10px;
+}
+
+:deep(.el-tree-node__expand-icon) {
+  display: none;
+}
+
+:deep(.el-tree-node.is-checked > .el-tree-node__content) {
+  background-color: var(--el-color-primary-light-9);
 }
 
 .custom-tree-node {
@@ -192,4 +306,25 @@ const emptyTrash = async () => {
   color: var(--el-text-color-secondary);
   font-size: 14px;
 }
+
+.square-prepend,
+.square-append {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trash-header :deep(.el-input-group__prepend),
+.trash-header :deep(.el-input-group__append) {
+  padding: 0;
+  background-color: var(--el-fill-color-blank);
+}
+
+.trash-header :deep(.el-input__wrapper) {
+  padding: 0 11px;
+}
+
+.trash-header :
 </style>
