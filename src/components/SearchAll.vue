@@ -7,6 +7,7 @@
     :close-on-click-modal="false"
     :close-on-press-escape="true"
     @closed="handleClose"
+    @opened="handleOpened"
   >
     <div class="search-container">
       <!-- 搜索输入和选项 -->
@@ -26,7 +27,6 @@
           <template #append>
             <el-button @click="handleSearch" :loading="isSearching">
               <search theme="outline"/>
-              搜索
             </el-button>
           </template>
         </el-input>
@@ -460,10 +460,17 @@ const handleClose = () => {
 
 const searchInput = ref(null)
 
+// 添加对话框打开后的处理函数
+const handleOpened = () => {
+  nextTick(() => {
+    searchInput.value?.focus()
+  })
+}
+
 // 监听对话框显示状态
 watch(() => props.modelValue, (newValue) => {
   if (newValue) {
-    // 使用 nextTick 确保 DOM 已更新
+    // ���用 nextTick 确保 DOM 已更新
     nextTick(() => {
       searchInput.value?.focus()
     })
