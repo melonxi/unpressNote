@@ -2,53 +2,76 @@
   <el-dialog
     :model-value="modelValue"
     @update:model-value="$emit('update:modelValue')"
-    title="高级搜索"
+    title=""
     width="70%"
-    :close-on-click-modal="false"
+    :close-on-click-modal="true"
     :close-on-press-escape="true"
     @closed="handleClose"
     @opened="handleOpened"
+    @click.self="handleOutsideClick"
   >
     <div class="search-container">
       <!-- 搜索输入和选项 -->
       <div class="search-header">
-        <el-input
-          ref="searchInput"
-          v-model="searchQuery"
-          placeholder="输入搜索关键词"
-          clearable
-          @keyup.enter="handleSearch"
-        >
-          <template #prefix>
-            <el-tooltip content="使用 Ctrl+F 快速打开搜索" placement="bottom">
-              <search theme="outline" style="margin-right: 8px"/>
-            </el-tooltip>
-          </template>
-          <template #append>
-            <el-button @click="handleSearch" :loading="isSearching">
-              <search theme="outline"/>
-            </el-button>
-          </template>
-        </el-input>
-
-        <!-- 搜索选项 -->
-        <div class="search-options">
-          <el-checkbox v-model="useSemanticSearch">使用语义搜索</el-checkbox>
-          <el-checkbox v-model="includeChats">包含相关聊天</el-checkbox>
+        <div class="search-row">
           <el-select 
             v-model="selectedTags" 
             multiple 
             collapse-tags 
-            placeholder="选择标签过滤"
+            filterable
+            placeholder="选择或输入标签过滤"
             class="tag-select"
           >
             <el-option
-              v-for="tag in tags"
+              v-for="tag in filteredTags"
               :key="tag.id"
               :label="tag.name"
               :value="tag.id"
             />
           </el-select>
+
+          <el-input
+            ref="searchInput"
+            v-model="searchQuery"
+            placeholder="输入搜索关键词"
+            clearable
+            @keyup.enter="handleSearch"
+          >
+            <template #prefix>
+              <el-dropdown trigger="click" @command="handleSearchTypeChange">
+                <span class="search-type-selector">
+                  {{ searchTypeLabel }}
+                  <el-icon class="el-icon--right"><arrow-down /></el-icon>
+                </span>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="all">搜索全部</el-dropdown-item>
+                    <el-dropdown-item command="notes">仅搜索笔记</el-dropdown-item>
+                    <el-dropdown-item command="chats">仅搜索聊天</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </template>
+            <template #append>
+              <el-tooltip
+                :content="useSemanticSearch ? '已开启语义搜索' : '已开启关键词搜索'"
+                placement="left"
+              >
+                <el-switch
+                  v-model="useSemanticSearch"
+                  class="semantic-switch"
+                  inline-prompt
+                  :active-icon="DatabaseSearch"
+                  :inactive-icon="Search"
+                  size="small"
+                />
+              </el-tooltip>
+              <div class="divider-line"></div>
+              <el-button @click="handleSearch" :loading="isSearching">
+                <find theme="outline"/>
+              </el-button>
+            </template>
+          </el-input>
         </div>
       </div>
 
@@ -66,7 +89,11 @@
       <div class="search-results" v-if="searchResults.length > 0">
         <el-tabs v-model="activeTab">
           <!-- 笔记结果 -->
-          <el-tab-pane label="笔记" name="notes">
+          <el-tab-pane 
+            label="笔记" 
+            name="notes"
+            v-if="searchType !== 'chats'"
+          >
             <el-scrollbar height="400px">
               <div
                 v-for="result in noteResults"
@@ -100,7 +127,11 @@
           </el-tab-pane>
 
           <!-- 聊天结果 -->
-          <el-tab-pane label="相关聊天" name="chats" v-if="includeChats">
+          <el-tab-pane 
+            label="聊天" 
+            name="chats" 
+            v-if="searchType !== 'notes'"
+          >
             <el-scrollbar height="400px">
               <div
                 v-for="result in chatResults"
@@ -129,7 +160,8 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
-import { Search } from '@icon-park/vue-next'
+import { Search, DatabaseSearch, Find } from '@icon-park/vue-next'
+import { ArrowDown } from '@element-plus/icons-vue'
 import { useNoteStore, useTagStore, useDocChatStore, useSearchStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -172,6 +204,37 @@ const chatResults = computed(() =>
   searchResults.value.filter(result => result.type === 'chat')
 )
 const isIndexing = computed(() => searchStore.isIndexing)
+
+// 新增的搜索类型相关代码
+const searchType = ref('all')
+const searchTypeLabel = computed(() => {
+  const types = {
+    all: '搜索全部',
+    notes: '仅搜索笔记',
+    chats: '仅搜索聊天'
+  }
+  return types[searchType.value]
+})
+
+const handleSearchTypeChange = (type) => {
+  searchType.value = type
+  includeChats.value = type === 'all' || type === 'chats'
+  // 根据搜索类型自动切换标签页
+  if (type === 'notes') {
+    activeTab.value = 'notes'
+  } else if (type === 'chats') {
+    activeTab.value = 'chats'
+  }
+}
+
+// 新增的标签过滤相关代码
+const tagFilterKeyword = ref('')
+const filteredTags = computed(() => {
+  if (!tagFilterKeyword.value) return tags.value
+  return tags.value.filter(tag => 
+    tag.name.toLowerCase().includes(tagFilterKeyword.value.toLowerCase())
+  )
+})
 
 // Methods
 const handleSearch = async () => {
@@ -395,6 +458,11 @@ const handleOpened = () => {
   })
 }
 
+// 添加点击外部关闭的处理函数
+const handleOutsideClick = () => {
+  emit('update:modelValue', false)
+}
+
 // Lifecycle hooks
 onMounted(() => {
   console.log("挂载搜索组件")
@@ -423,6 +491,12 @@ watch(() => props.modelValue, async (newValue) => {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.search-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 
 .search-options {
@@ -504,7 +578,8 @@ watch(() => props.modelValue, async (newValue) => {
 }
 
 .tag-select {
-  width: 240px;
+  width: 200px;
+  flex-shrink: 0;
 }
 
 .no-results {
@@ -518,5 +593,39 @@ watch(() => props.modelValue, async (newValue) => {
   padding: 0 2px;
   border-radius: 2px;
   font-weight: bold;
+}
+
+/* 新增和修改的样式 */
+.search-type-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 0 8px;
+  color: var(--el-text-color-regular);
+  user-select: none;
+}
+
+.semantic-switch {
+  margin: 0 8px;
+}
+
+.divider-line {
+  width: 1px;
+  height: 16px;
+  background-color: var(--el-border-color);
+  margin: 0 4px;
+}
+
+:deep(.el-input-group__append) {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 8px;
+}
+
+:deep(.el-input-group__append .el-button) {
+  margin: 0;
+  border-radius: 0 4px 4px 0;
+  height: 100%;
 }
 </style>
