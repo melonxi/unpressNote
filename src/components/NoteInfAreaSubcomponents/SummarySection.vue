@@ -253,10 +253,24 @@ async function generateAndSyncSummary() {
   isGenerating.value = true
 
   try {
+    // 生成总结
     const generatedSummary = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
     editableSummary.value = generatedSummary
+    
+    // 保存到笔记概述存储
     await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, generatedSummary)
-    await ragStore.addDocumentToVectorStore(currentNoteId.value, generatedSummary)
+    
+    // 检查笔记是否已存在于向量库
+    const exists = await window.electronAPI.hasNoteInVectorStore(currentNoteId.value)
+    
+    // 根据存在状态选择适当的操作
+    if (exists) {
+      await window.electronAPI.updateNoteToVectorStore(currentNoteId.value, generatedSummary)
+      console.log('更新笔记向量存储')
+    } else {
+      await window.electronAPI.addNoteToVectorStore(currentNoteId.value, generatedSummary)
+      console.log('添加笔记到向量存储')
+    }
 
     ElMessage.success('笔记总结已生成并同步到向量库')
     emit('fetchNoteDetails')

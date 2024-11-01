@@ -217,7 +217,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     });
 
     try {
-      console.log('开始流式请求')
       const stream = await openai.beta.chat.completions.stream({
         messages,
         model,
@@ -256,8 +255,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         usageInfo = chatCompletion.usage;
       }
 
-      console.log('流式请求完成，完整生成内容：', fullContent)
-      console.log('Usage information:', usageInfo)
+      console.log('流式请求完成的Usage information:', usageInfo)
 
       return { fullContent, usageInfo };
     } catch (error) {
@@ -328,7 +326,6 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.log('Creating new AbortController')
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
-      await addMessageToCurrentDocChat(assistantMessage)
 
       let context = ''
       let ragInfo = null
@@ -344,15 +341,20 @@ export const useDocChatStore = defineStore('docChat', () => {
         }))
         context = ragResults.map(([doc]) => doc.pageContent).join('\n')
         console.log('被生成模型使用的content:', context)
+        if (ragInfo) {
+          assistantMessage.ragInfo = ragInfo
+        }
       }
-
+      await addMessageToCurrentDocChat(assistantMessage)
       // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
       const messagesForAI = [
-        ...currentDocChat.value.messages.slice(0, -1), // 排除空的 assistant 消
-        ...(useRag ? [{ role: 'system', content: `使用以下上下文来帮助回答用户的问题: ${context}` }] : []),
+        ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除空的 assistant 消息
+        ...(useRag ? [{ role: 'system', content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${message}。RAG的上下文是：${context}。` }] : []),
         assistantMessage
       ]
 
+
+      console.log('准备发送给AI的消息:', messagesForAI)
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
         (chunk) => {
@@ -361,11 +363,9 @@ export const useDocChatStore = defineStore('docChat', () => {
         },
         abortController.value.signal
       )
+      console.log('AI返回的消息:', fullContent)
+      console.log('AI返回的Usage information:', usageInfo)
 
-      // 果使用了 RAG，将 RAG 信息添加到 assistant 消息中
-      if (useRag && ragInfo) {
-        assistantMessage.ragInfo = ragInfo
-      }
 
       console.log('Message sending completed')
       return assistantMessage

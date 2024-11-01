@@ -132,16 +132,12 @@ export const useRagStore = defineStore('rag', () => {
         return `[Error: Invalid result format] Unable to process this result`;
       }
       const [document, score] = result;
-      console.log(`Result ${index + 1}:`);
-      console.log(`  Content: ${document.pageContent.substring(0, 100)}...`);
-      console.log(`  Metadata:`, document.metadata);
-      console.log(`  Score: ${score}`);
       return `[Score: ${score.toFixed(4)}] ${document.pageContent}`;
     });
 
     const combinedResults = processedResults.join('\n\n');
     
-    console.log('Combined results:', combinedResults);
+    //console.log('Combined results:', combinedResults);
     return results;
     //return combinedResults;
   }
