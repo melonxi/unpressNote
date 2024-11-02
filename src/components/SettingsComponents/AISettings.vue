@@ -255,6 +255,88 @@
           </el-table-column>
         </el-table>
       </el-tab-pane>
+
+      <el-tab-pane label="Autocomplete模型" name="autocomplete">
+        <el-button type="primary" @click="showAddDialog('autocomplete')" class="add-button">
+          添加新的Autocomplete AI配置
+        </el-button>
+        <el-empty
+          v-if="filteredAutocompleteProfiles.length === 0"
+          description="暂无Autocomplete AI配置"
+        >
+          <el-button type="primary" @click="showAddDialog('autocomplete')">添加新的AI配置</el-button>
+        </el-empty>
+
+        <el-table 
+          v-else
+          :data="paginatedAutocompleteProfiles" 
+          style="width: 100%"
+          :max-height="tableMaxHeight"
+          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+        >
+          <!-- Similar columns as other tables -->
+          <el-table-column prop="interfaceType" label="接口类型" />
+          <el-table-column prop="provider" label="提供商" />
+          <el-table-column label="模型">
+            <template #default="{ row }">
+              {{ getModelName(row) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+                {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" />
+          <el-table-column prop="updatedAt" label="更新时间" />
+          <el-table-column label="当前使用">
+            <template #default="{ row }">
+              <el-radio
+                v-model="currentAutocompleteProfileId"
+                :label="row.id"
+                :disabled="row.status !== 'enabled'"
+                @change="setCurrentAutocompleteProfile(row.id)"
+              >
+                {{ currentAutocompleteProfileId === row.id ? '使用中' : '选择' }}
+              </el-radio>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="editProfile(row)"
+                  class="action-button edit-button"
+                >
+                  编辑
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="toggleProfileStatus(row)"
+                  :disabled="currentAutocompleteProfileId === row.id"
+                  class="action-button toggle-button"
+                >
+                  {{ row.status === 'enabled' ? '禁用' : '启用' }}
+                </el-button>
+                <el-button 
+                  plain
+                  size="small" 
+                  @click="deleteProfile(row.id)"
+                  :disabled="currentAutocompleteProfileId === row.id"
+                  class="action-button delete-button"
+                >
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
     </el-tabs>
 
     <div class="pagination-container">
@@ -379,16 +461,17 @@ const settingsStore = useSettingsStore()
 const { 
   currentProfileId, 
   currentEmbeddingProfileId, 
-  currentRankerProfileId, 
+  currentRankerProfileId,
+  currentAutocompleteProfileId,
   enabledProfiles,
   aiProfiles
 } = storeToRefs(settingsStore)
 
-// 直接从 settingsStore 中获取方法，不使用 storeToRefs
 const { 
   setCurrentProfile, 
   setCurrentEmbeddingProfile, 
   setCurrentRankerProfile,
+  setCurrentAutocompleteProfile,
   updateProfile,
   deleteProfile,
   addProfile
@@ -428,9 +511,18 @@ const filteredRankerProfiles = computed(() => {
   )
 })
 
+const filteredAutocompleteProfiles = computed(() => {
+  return settingsStore.aiProfiles.filter(profile =>
+    profile.type === 'autocomplete' &&
+    Object.values(profile).some(value =>
+      String(value).toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
+  )
+})
+
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
-  provider: [{ required: true, message: '请输入提供商', trigger: 'blur' }],
+  provider: [{ required: true, message: '请输��提供商', trigger: 'blur' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
   // Add more validation rules as needed
@@ -458,6 +550,12 @@ const paginatedRankerProfiles = computed(() => {
   return filteredRankerProfiles.value.slice(start, end)
 })
 
+const paginatedAutocompleteProfiles = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredAutocompleteProfiles.value.slice(start, end)
+})
+
 const totalProfiles = computed(() => {
   switch (activeTab.value) {
     case 'chat':
@@ -466,6 +564,8 @@ const totalProfiles = computed(() => {
       return filteredEmbeddingProfiles.value.length
     case 'ranker':
       return filteredRankerProfiles.value.length
+    case 'autocomplete':
+      return filteredAutocompleteProfiles.value.length
   }
 })
 
@@ -596,6 +696,16 @@ function getModelName(profile) {
     return profile.ollama?.model || '未设置'
   } else {
     return profile.model || '未设置'
+  }
+}
+
+function setCurrentAutocompleteProfileWrapper(id) {
+  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
+  if (profile && profile.status === 'enabled') {
+    setCurrentAutocompleteProfile(id)
+    ElMessage.success('当前使用的Autocomplete AI配置已更新')
+  } else {
+    ElMessage.warning('无法选择禁用的Autocomplete配置文件')
   }
 }
 </script>

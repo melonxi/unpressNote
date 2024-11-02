@@ -9,6 +9,7 @@ export const useSettingsStore = defineStore('settings', () => {
   const currentProfileId = ref(null)
   const currentEmbeddingProfileId = ref(null)
   const currentRankerProfileId = ref(null)
+  const currentAutocompleteProfileId = ref(null)
 
   // 定义配置文件模板
   const profileTemplate = {
@@ -58,6 +59,7 @@ export const useSettingsStore = defineStore('settings', () => {
     currentProfileId.value = localStorage.getItem('currentProfileId')
     currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
     currentRankerProfileId.value = localStorage.getItem('currentRankerProfileId')
+    currentAutocompleteProfileId.value = localStorage.getItem('currentAutocompleteProfileId')
   }
 
   function saveProfiles() {
@@ -69,6 +71,7 @@ export const useSettingsStore = defineStore('settings', () => {
     localStorage.setItem('currentProfileId', currentProfileId.value)
     localStorage.setItem('currentEmbeddingProfileId', currentEmbeddingProfileId.value)
     localStorage.setItem('currentRankerProfileId', currentRankerProfileId.value)
+    localStorage.setItem('currentAutocompleteProfileId', currentAutocompleteProfileId.value)
   }
 
   function addProfile(profile) {
@@ -168,6 +171,22 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
+  // Add new computed property
+  const currentAutocompleteProfile = computed(() => {
+    return aiProfiles.value.find(p => p.id === currentAutocompleteProfileId.value) || null
+  })
+
+  // Add new function
+  function setCurrentAutocompleteProfile(id) {
+    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
+    if (profile && profile.status === 'enabled') {
+      currentAutocompleteProfileId.value = id
+      saveProfiles()
+    } else {
+      console.warn('Attempted to set a disabled or non-existent autocomplete profile as current')
+    }
+  }
+
   // 初始加载配置
   loadProfiles()
 
@@ -191,5 +210,8 @@ export const useSettingsStore = defineStore('settings', () => {
     currentRankerProfile,
     setCurrentEmbeddingProfile,
     setCurrentRankerProfile,
+    currentAutocompleteProfileId,
+    currentAutocompleteProfile,
+    setCurrentAutocompleteProfile,
   }
 })
