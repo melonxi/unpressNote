@@ -8,7 +8,6 @@ export const Autocomplete = Extension.create({
 
   addProseMirrorPlugins() {
     const aiStore = useAIStore()
-    let timeout = null
     
     return [
       new Plugin({
@@ -18,15 +17,16 @@ export const Autocomplete = Extension.create({
           init() {
             return {
               decorations: DecorationSet.empty,
-              completion: null
+              completion: null,
+              isLoading: false
             }
           },
           apply(tr, state) {
             const meta = tr.getMeta('autocomplete')
             if (meta) {
               return {
-                decorations: meta.decorations,
-                completion: meta.completion
+                ...state,
+                ...meta
               }
             }
             return state
@@ -35,15 +35,28 @@ export const Autocomplete = Extension.create({
 
         props: {
           handleKeyDown(view, event) {
-            // Tab 键处理
+            const pluginState = this.getState(view.state)
+
+            // 添加：如果有装饰器且用户按下了字符键，清除装饰器
+            if (pluginState.decorations.find().length && 
+                // 排除 Tab 键，ctrl键,shift键
+                event.key !== 'Tab' && event.ctrlKey === false && event.shiftKey === false) {
+              view.dispatch(
+                view.state.tr.setMeta('autocomplete', { 
+                  decorations: DecorationSet.empty,
+                  completion: null,
+                  isLoading: false
+                })
+              )
+            }
+
             if (event.key === 'Tab') {
               event.preventDefault()
-              const { decorations } = this.getState(view.state)
-              const found = decorations.find()
+              const pluginState = this.getState(view.state)
               
-              if (found.length) {
-                // 如果有补全建议，插入补全内容
-                const decoration = found[0]
+              // 如果已经有补全建议，插入它
+              if (pluginState.decorations.find().length) {
+                const decoration = pluginState.decorations.find()[0]
                 const completionText = decoration.spec.completion
                 
                 const { tr } = view.state
@@ -53,51 +66,20 @@ export const Autocomplete = Extension.create({
                 // 清除装饰器
                 view.dispatch(
                   view.state.tr.setMeta('autocomplete', { 
-                    decorations: DecorationSet.empty 
-                  })
-                )
-              } else {
-                // 如果没有补全建议，触发 FIM 补全
-                const { state } = view
-                const { selection } = state
-                const { $from } = selection
-                
-                const prefix = state.doc.textBetween(
-                  Math.max(0, $from.pos - 20),
-                  $from.pos
-                ).trim()
-                
-                const suffix = state.doc.textBetween(
-                  $from.pos,
-                  Math.min(state.doc.content.size, $from.pos + 20)
-                ).trim()
-
-                if (prefix.length < 1) return true
-
-                // 调用 FIM 补全
-                //this.triggerFIMCompletion(view, prefix, suffix)
-              }
-              return true
-            }
-
-            // Escape 键清除补全
-            if (event.key === 'Escape') {
-              const state = this.getState(view.state)
-              if (state.decorations.find().length) {
-                event.preventDefault()
-                view.dispatch(
-                  view.state.tr.setMeta('autocomplete', { 
-                    decorations: DecorationSet.empty 
+                    decorations: DecorationSet.empty,
+                    completion: null,
+                    isLoading: false
                   })
                 )
                 return true
               }
-            }
+              
+              // 如果正在加载，不做任何操作
+              if (pluginState.isLoading) {
+                return true
+              }
 
-            // 处理自动补全触发
-            if (timeout) clearTimeout(timeout)
-            
-            timeout = setTimeout(async () => {
+              // 获取上下文
               const { state } = view
               const { selection } = state
               const { $from } = selection
@@ -112,36 +94,44 @@ export const Autocomplete = Extension.create({
                 Math.min(state.doc.content.size, $from.pos + 20)
               ).trim()
 
-              if (prefix.length < 1) return
+              if (prefix.length < 1) {
+                // 修改：触发自定义事件而不是使用 console.log
+                window.dispatchEvent(new CustomEvent('autocomplete-status', {
+                  detail: { message: '请继续输入以获取补全建议' }
+                }))
+                return true
+              }
 
-              try {
-                console.log('开始获取 FIM 补全')
-                console.log('前缀:', prefix)
-                console.log('后缀:', suffix)
-                const completion = await aiStore.getFIMCompletion(
-                  prefix,
-                  suffix,
-                  {
-                    max_tokens: 20,
-                    temperature: 0.7,
-                    stop: ['\n\n', '。', '.']
-                  }
-                )
+              // 设置加载状态
+              view.dispatch(
+                view.state.tr.setMeta('autocomplete', {
+                  ...pluginState,
+                  isLoading: true
+                })
+              )
 
+              // 调用 AI 补全
+              aiStore.getFIMCompletion(
+                prefix,
+                suffix,
+                {
+                  max_tokens: 20,
+                  temperature: 0.7,
+                  stop: ['\n\n', '。', '.']
+                }
+              ).then(completion => {
                 if (completion?.choices?.[0]?.text) {
                   const completionText = completion.choices[0].text
-                  const pos = $from.pos
-                  console.log('创建装饰器, 开始位置:', pos, '结束位置:', pos, '补全文本:', completionText)
+                  const pos = view.state.selection.from
                   
-                  // 修改装饰器创建方式
                   const decoration = Decoration.widget(pos, (view) => {
                     const span = document.createElement('span')
                     span.className = 'tiptap-completion-placeholder'
                     span.setAttribute('data-placeholder', completionText)
                     span.textContent = completionText
+                    span.style.display = 'inline-block'
                     span.style.opacity = '0.5'
                     span.style.userSelect = 'none'
-                    span.style.position = 'absolute'
                     span.style.pointerEvents = 'none'
                     return span
                   }, {
@@ -151,27 +141,47 @@ export const Autocomplete = Extension.create({
                     ignoreSelection: true
                   })
                   
-                  const decorationSet = DecorationSet.create(state.doc, [decoration])
+                  const decorationSet = DecorationSet.create(view.state.doc, [decoration])
                   
-                  // 确保更新状态
-                  const tr = view.state.tr.setMeta('autocomplete', {
-                    decorations: decorationSet,
-                    completion: completionText
-                  })
-                  
-                  view.dispatch(tr)
+                  view.dispatch(
+                    view.state.tr.setMeta('autocomplete', {
+                      decorations: decorationSet,
+                      completion: completionText,
+                      isLoading: false
+                    })
+                  )
+                } else {
+                  // 如果没有得到补全建议
+                  window.dispatchEvent(new CustomEvent('autocomplete-status', {
+                    detail: { message: '没有获取到补全建议' }
+                  }))
+                  view.dispatch(
+                    view.state.tr.setMeta('autocomplete', {
+                      ...pluginState,
+                      isLoading: false
+                    })
+                  )
                 }
-              } catch (error) {
+              }).catch(error => {
+                window.dispatchEvent(new CustomEvent('autocomplete-status', {
+                  detail: { message: '获取补全建议失败' }
+                }))
                 console.error('Autocomplete error:', error)
-              }
-            }, 100)
-
+                view.dispatch(
+                  view.state.tr.setMeta('autocomplete', {
+                    ...pluginState,
+                    isLoading: false
+                  })
+                )
+              })
+              
+              return true
+            }
             return false
           },
 
           decorations(state) {
-            const decorations = this.getState(state).decorations
-            return decorations
+            return this.getState(state).decorations
           }
         }
       })

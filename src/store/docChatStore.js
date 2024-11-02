@@ -215,7 +215,6 @@ export const useDocChatStore = defineStore('docChat', () => {
       apiKey: apiKey,
       dangerouslyAllowBrowser: true
     });
-
     try {
       const stream = await openai.beta.chat.completions.stream({
         messages,
@@ -353,7 +352,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         assistantMessage
       ]
 
-      
+
 
       console.log('准备发送给AI的消息:', messagesForAI)
       const { fullContent, usageInfo } = await sendChatRequest(

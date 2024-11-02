@@ -16,7 +16,7 @@ export const SlashCommands = Extension.create({
         command: ({ editor, range, props }) => {
           props.command({ editor, range })
         },
-        allowSpaces: true,
+        allowSpaces: false,
         startOfLine: false,
       },
     }

@@ -1,26 +1,38 @@
 <template>
   <div class="status-bar main-status-bar">
-    <span class="status-item">
-      <writing-fluently-icon theme="outline" v-if="noteStore.currentNote" />
-      {{ statusMessage }}
-    </span>
-    <span class="status-item">
-      <save-icon theme="outline" />
-      {{ lastSaved }}
-    </span>
-    <div class="button-group">
-      <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
-        <info-icon theme="outline" />
+    <!-- 左侧区域：笔记标题和补全状态 -->
+    <div class="left-section">
+      <span class="status-item title-item">
+        <writing-fluently-icon theme="outline" v-if="noteStore.currentNote" />
+        {{ statusMessage }}
       </span>
-      <span class="status-item button" @click="toggleFlashcards" :class="{ 'active': isFlashcardsVisible }">
-        <flashlamp-icon theme="outline" />
+      <transition name="fade">
+        <span class="status-item" v-if="autocompleteStatus">
+          • {{ autocompleteStatus }}
+        </span>
+      </transition>
+    </div>
+    
+    <!-- 右侧区域：保存状态和按钮组 -->
+    <div class="right-section">
+      <span class="status-item">
+        <save-icon theme="outline" />
+        {{ lastSaved }}
       </span>
+      <div class="button-group">
+        <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
+          <info-icon theme="outline" />
+        </span>
+        <span class="status-item button" @click="toggleFlashcards" :class="{ 'active': isFlashcardsVisible }">
+          <flashlamp-icon theme="outline" />
+        </span>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, inject } from 'vue'
+import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
 import { useNoteStore } from '@/store'
 import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon } from '@icon-park/vue-next'
 
@@ -50,6 +62,27 @@ const lastSaved = computed(() => {
   }
   return 'N/A'
 })
+
+const autocompleteStatus = ref('')
+let statusTimeout = null
+
+const handleAutocompleteStatus = (event) => {
+  autocompleteStatus.value = event.detail.message
+  
+  if (statusTimeout) clearTimeout(statusTimeout)
+  statusTimeout = setTimeout(() => {
+    autocompleteStatus.value = ''
+  }, 3000)
+}
+
+onMounted(() => {
+  window.addEventListener('autocomplete-status', handleAutocompleteStatus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('autocomplete-status', handleAutocompleteStatus)
+  if (statusTimeout) clearTimeout(statusTimeout)
+})
 </script>
 
 <style scoped>
@@ -59,11 +92,24 @@ const lastSaved = computed(() => {
   align-items: center;
 }
 
-.status-item {
-  margin-left: 15px;
-  margin-right: 15px;
+.left-section, .right-section {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 15px;
+  margin-right: 15px;
+  color: #666;
+}
+
+.title-item {
+  color: #333; /* 标题使用更深的颜色 */
+}
 
 .button-group {
   display: flex;
@@ -84,4 +130,19 @@ const lastSaved = computed(() => {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
 }
 
+/* 添加渐隐动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.5s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+.fade-enter-to,
+.fade-leave-from {
+  opacity: 1;
+}
 </style>

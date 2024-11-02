@@ -1110,31 +1110,28 @@ ul[data-type="taskList"] {
 }
 
 .ProseMirror {
-  // 添加自动补全提示的样式
   .tiptap-completion-placeholder {
-    position: relative;
-    display: inline;
+    display: inline-block;
     color: #666;
     background-color: rgba(0, 0, 0, 0.05);
     padding: 0 4px;
     border-radius: 2px;
     user-select: none;
     cursor: pointer;
+    margin: 0 2px;
     
     &:hover {
       background-color: rgba(0, 0, 0, 0.08);
       opacity: 0.8;
     }
 
-    // 添加一个小提示图标
     &::before {
-      content: 'Tab →';  // 或者使用其他图标
+      content: 'Tab →';
       font-size: 12px;
       margin-right: 4px;
       opacity: 0.5;
     }
 
-    // 添加提示文本
     &::after {
       content: 'Press Tab to accept';
       position: absolute;
@@ -1149,6 +1146,7 @@ ul[data-type="taskList"] {
       opacity: 0;
       transition: opacity 0.2s;
       pointer-events: none;
+      z-index: 1000;
     }
 
     &:hover::after {

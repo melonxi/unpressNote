@@ -72,37 +72,47 @@ export default {
       const gridContainer = document.querySelector('.slash-commands-grid');
       const totalItems = props.items.length;
 
-      if (!gridContainer) {
-        console.warn('Grid container not found');
+      if (!gridContainer || !gridContainer.children.length) {
+        // 如果网格容器或子元素不存在，返回 false
         return false;
       }
 
-      const gridItems = gridContainer.children;
-      const firstItemStyle = window.getComputedStyle(gridItems[0]);
+      const firstItem = gridContainer.children[0];
+      if (!firstItem) {
+        return false;
+      }
+
+      const firstItemStyle = window.getComputedStyle(firstItem);
+      if (!firstItemStyle) {
+        return false;
+      }
+
       const itemWidth = firstItemStyle.width;
       const containerWidth = gridContainer.offsetWidth;
       const columns = Math.floor(containerWidth / parseFloat(itemWidth));
 
-      const rows = Math.ceil(totalItems / columns);
-      const currentRow = Math.floor(selectedIndex.value / columns);
-      const currentCol = selectedIndex.value % columns;
+      // 确保列数至少为1
+      const safeColumns = Math.max(1, columns);
+      const rows = Math.ceil(totalItems / safeColumns);
+      const currentRow = Math.floor(selectedIndex.value / safeColumns);
+      const currentCol = selectedIndex.value % safeColumns;
 
       let newIndex = selectedIndex.value;
 
       if (event.key === 'ArrowUp') {
         if (currentRow > 0) {
-          newIndex -= columns;
+          newIndex -= safeColumns;
         } else {
-          const newCol = (currentCol - 1 + columns) % columns;
+          const newCol = (currentCol - 1 + safeColumns) % safeColumns;
           const newRow = rows - 1;
-          newIndex = Math.min(newRow * columns + newCol, totalItems - 1);
+          newIndex = Math.min(newRow * safeColumns + newCol, totalItems - 1);
         }
       } else if (event.key === 'ArrowDown') {
-        if (currentRow < rows - 1 && selectedIndex.value + columns < totalItems) {
-          newIndex += columns;
+        if (currentRow < rows - 1 && selectedIndex.value + safeColumns < totalItems) {
+          newIndex += safeColumns;
         } else {
           // Move to the first row of the next column
-          const newCol = (currentCol + 1) % columns;
+          const newCol = (currentCol + 1) % safeColumns;
           newIndex = newCol;
         }
       } else if (event.key === 'ArrowLeft') {
@@ -111,20 +121,20 @@ export default {
         } else {
           // Move to the end of the previous row (or last item if in first row)
           if (currentRow > 0) {
-            const prevRowLastCol = Math.min(columns - 1, (totalItems - 1) % columns);
-            newIndex = (currentRow - 1) * columns + prevRowLastCol;
+            const prevRowLastCol = Math.min(safeColumns - 1, (totalItems - 1) % safeColumns);
+            newIndex = (currentRow - 1) * safeColumns + prevRowLastCol;
           } else {
             newIndex = totalItems - 1;
           }
         }
       } else if (event.key === 'ArrowRight') {
-        if (currentCol < columns - 1 && selectedIndex.value < totalItems - 1) {
+        if (currentCol < safeColumns - 1 && selectedIndex.value < totalItems - 1) {
           newIndex++;
         } else {
           // Wrap to the beginning of the next row (or first item if in last row)
           newIndex = selectedIndex.value - currentCol;
-          if (newIndex + columns < totalItems) {
-            newIndex += columns;
+          if (newIndex + safeColumns < totalItems) {
+            newIndex += safeColumns;
           } else {
             newIndex = 0;
           }
