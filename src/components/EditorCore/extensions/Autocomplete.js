@@ -35,18 +35,17 @@ export const Autocomplete = Extension.create({
 
         props: {
           handleKeyDown(view, event) {
-            // Tab 键处理补全
+            // Tab 键处理
             if (event.key === 'Tab') {
-              console.log('Tab 键按下')
+              event.preventDefault()
               const { decorations } = this.getState(view.state)
               const found = decorations.find()
               
               if (found.length) {
-                event.preventDefault()
+                // 如果有补全建议，插入补全内容
                 const decoration = found[0]
                 const completionText = decoration.spec.completion
                 
-                // 修正: 使用 view.dispatch 和 tr.insertText 来插入内容
                 const { tr } = view.state
                 tr.insertText(completionText, view.state.selection.from)
                 view.dispatch(tr)
@@ -57,8 +56,28 @@ export const Autocomplete = Extension.create({
                     decorations: DecorationSet.empty 
                   })
                 )
-                return true
+              } else {
+                // 如果没有补全建议，触发 FIM 补全
+                const { state } = view
+                const { selection } = state
+                const { $from } = selection
+                
+                const prefix = state.doc.textBetween(
+                  Math.max(0, $from.pos - 20),
+                  $from.pos
+                ).trim()
+                
+                const suffix = state.doc.textBetween(
+                  $from.pos,
+                  Math.min(state.doc.content.size, $from.pos + 20)
+                ).trim()
+
+                if (prefix.length < 1) return true
+
+                // 调用 FIM 补全
+                //this.triggerFIMCompletion(view, prefix, suffix)
               }
+              return true
             }
 
             // Escape 键清除补全
@@ -84,23 +103,26 @@ export const Autocomplete = Extension.create({
               const { $from } = selection
               
               const prefix = state.doc.textBetween(
-                Math.max(0, $from.pos - 100),
+                Math.max(0, $from.pos - 20),
                 $from.pos
               ).trim()
               
               const suffix = state.doc.textBetween(
                 $from.pos,
-                Math.min(state.doc.content.size, $from.pos + 100)
+                Math.min(state.doc.content.size, $from.pos + 20)
               ).trim()
 
-              if (prefix.length < 10) return
+              if (prefix.length < 1) return
 
               try {
+                console.log('开始获取 FIM 补全')
+                console.log('前缀:', prefix)
+                console.log('后缀:', suffix)
                 const completion = await aiStore.getFIMCompletion(
                   prefix,
                   suffix,
                   {
-                    max_tokens: 50,
+                    max_tokens: 20,
                     temperature: 0.7,
                     stop: ['\n\n', '。', '.']
                   }
@@ -119,13 +141,14 @@ export const Autocomplete = Extension.create({
                     span.textContent = completionText
                     span.style.opacity = '0.5'
                     span.style.userSelect = 'none'
+                    span.style.position = 'absolute'
+                    span.style.pointerEvents = 'none'
                     return span
                   }, {
                     completion: completionText,
-                    // 确保装饰器显示在正确的位置
                     side: 1,
-                    // 添加唯一标识
-                    key: `completion-${Date.now()}`
+                    key: `completion-${Date.now()}`,
+                    ignoreSelection: true
                   })
                   
                   const decorationSet = DecorationSet.create(state.doc, [decoration])
@@ -141,7 +164,7 @@ export const Autocomplete = Extension.create({
               } catch (error) {
                 console.error('Autocomplete error:', error)
               }
-            }, 500)
+            }, 100)
 
             return false
           },

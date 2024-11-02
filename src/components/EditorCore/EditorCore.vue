@@ -1114,25 +1114,45 @@ ul[data-type="taskList"] {
   .tiptap-completion-placeholder {
     position: relative;
     display: inline;
+    color: #666;
+    background-color: rgba(0, 0, 0, 0.05);
+    padding: 0 4px;
+    border-radius: 2px;
+    user-select: none;
+    cursor: pointer;
     
-    &.is-empty::before {
-      content: attr(data-placeholder);
-      position: absolute;
-      left: 0;
-      top: 0;
-      pointer-events: none;
-      opacity: 0.5;
-      background-color: rgba(0, 0, 0, 0.05);
-      padding: 0 4px;
-      border-radius: 2px;
-      color: #666;
-      font-style: italic;
-      white-space: pre;
+    &:hover {
+      background-color: rgba(0, 0, 0, 0.08);
+      opacity: 0.8;
     }
 
-    &:hover::before {
-      opacity: 0.7;
-      background-color: rgba(0, 0, 0, 0.08);
+    // 添加一个小提示图标
+    &::before {
+      content: 'Tab →';  // 或者使用其他图标
+      font-size: 12px;
+      margin-right: 4px;
+      opacity: 0.5;
+    }
+
+    // 添加提示文本
+    &::after {
+      content: 'Press Tab to accept';
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      background-color: #333;
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      pointer-events: none;
+    }
+
+    &:hover::after {
+      opacity: 1;
     }
   }
 }
