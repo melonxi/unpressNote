@@ -522,7 +522,7 @@ const filteredAutocompleteProfiles = computed(() => {
 
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
-  provider: [{ required: true, message: '请输��提供商', trigger: 'blur' }],
+  provider: [{ required: true, message: '请输提供商', trigger: 'blur' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
   // Add more validation rules as needed
@@ -571,7 +571,28 @@ const totalProfiles = computed(() => {
 
 function showAddDialog(type) {
   isEditing.value = false
-  currentProfile.value = { ...settingsStore.profileTemplate, type }
+  currentProfile.value = {
+    type,
+    interfaceType: '',
+    provider: '',
+    status: 'enabled',
+    model: '',
+    baseURL: '',
+    apiKey: '',
+    max_tokens: 2000,
+    temperature: 0.7,
+    top_p: 1,
+    n: 1,
+    frequency_penalty: 0,
+    presence_penalty: 0,
+    response_format: { type: 'text' },
+    stop: [],
+    stream: true,
+    ollama: {
+      model: '',
+      baseUrl: 'http://localhost:11434'
+    }
+  }
   dialogVisible.value = true
 }
 

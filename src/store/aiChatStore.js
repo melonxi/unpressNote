@@ -590,15 +590,11 @@ export const useAIStore = defineStore('ai', () => {
       })
 
       try {
-        const prompt = `请在以下文本的指定位置补全内容。开头文本：\n${prefix}\n\n结尾文本：\n${suffix}\n\n请仅输出补全的内容，不要包含任何解释或额外文本。`
-        
+        const prompt = `生成一段内容，使得这段内容在语义上和前后文本自然衔接。不要添加任何解释或其他提示内容。\n前序文本：\n${prefix}\n后续文本：\n${suffix}`
+        console.log('OpenAI自动补全提示：', prompt)
         const response = await openai.chat.completions.create({
           model: model,
           messages: [{ role: 'user', content: prompt }],
-          temperature: temperature,
-          top_p: top_p,
-          frequency_penalty: frequency_penalty,
-          presence_penalty: presence_penalty,
           ...options,
         })
 
