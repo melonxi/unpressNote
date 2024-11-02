@@ -109,6 +109,12 @@ export const Autocomplete = Extension.create({
                   isLoading: true
                 })
               )
+              window.dispatchEvent(new CustomEvent('autocomplete-status', {
+                detail: { 
+                  message: '正在生成补全建议...',
+                  loading: true
+                }
+              }))
 
               // 调用 AI 补全
               aiStore.getFIMCompletion(
@@ -153,10 +159,19 @@ export const Autocomplete = Extension.create({
                       isLoading: false
                     })
                   )
+                  window.dispatchEvent(new CustomEvent('autocomplete-status', {
+                    detail: { 
+                      message: '按Tab键接受补全建议',
+                      loading: false
+                    }
+                  }))
                 } else {
                   // 如果没有得到补全建议
                   window.dispatchEvent(new CustomEvent('autocomplete-status', {
-                    detail: { message: '没有获取到补全建议' }
+                    detail: { 
+                      message: '没有获取到补全建议',
+                      loading: false
+                    }
                   }))
                   view.dispatch(
                     view.state.tr.setMeta('autocomplete', {
@@ -167,7 +182,10 @@ export const Autocomplete = Extension.create({
                 }
               }).catch(error => {
                 window.dispatchEvent(new CustomEvent('autocomplete-status', {
-                  detail: { message: '获取补全建议失败' }
+                  detail: { 
+                    message: '获取补全建议失败',
+                    loading: false
+                  }
                 }))
                 console.error('Autocomplete error:', error)
                 view.dispatch(

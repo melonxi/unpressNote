@@ -8,7 +8,8 @@
       </span>
       <transition name="fade">
         <span class="status-item" v-if="autocompleteStatus">
-          • {{ autocompleteStatus }}
+          <loading-one-icon v-if="isLoading" theme="outline" class="loading-icon" />
+          {{ autocompleteStatus }}
         </span>
       </transition>
     </div>
@@ -34,7 +35,7 @@
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon } from '@icon-park/vue-next'
+import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, LoadingOne as LoadingOneIcon } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 
@@ -64,15 +65,21 @@ const lastSaved = computed(() => {
 })
 
 const autocompleteStatus = ref('')
+const isLoading = ref(false)
 let statusTimeout = null
 
 const handleAutocompleteStatus = (event) => {
-  autocompleteStatus.value = event.detail.message
+  const { message, loading } = event.detail
+  autocompleteStatus.value = message
+  isLoading.value = loading ?? false
   
   if (statusTimeout) clearTimeout(statusTimeout)
-  statusTimeout = setTimeout(() => {
-    autocompleteStatus.value = ''
-  }, 3000)
+  if (!loading) {
+    statusTimeout = setTimeout(() => {
+      autocompleteStatus.value = ''
+      isLoading.value = false
+    }, 3000)
+  }
 }
 
 onMounted(() => {
@@ -144,5 +151,14 @@ onUnmounted(() => {
 .fade-enter-to,
 .fade-leave-from {
   opacity: 1;
+}
+
+.loading-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 </style>
