@@ -85,13 +85,13 @@ export const Autocomplete = Extension.create({
               const { $from } = selection
               
               const prefix = state.doc.textBetween(
-                Math.max(0, $from.pos - 30),
+                Math.max(0, $from.pos - 50),
                 $from.pos
               ).trim()
               
               const suffix = state.doc.textBetween(
                 $from.pos,
-                Math.min(state.doc.content.size, $from.pos + 30)
+                Math.min(state.doc.content.size, $from.pos + 20)
               ).trim()
 
               if (prefix.length < 1) {
@@ -115,7 +115,7 @@ export const Autocomplete = Extension.create({
                 prefix,
                 suffix,
                 {
-                  max_tokens: 50,
+                  max_tokens: 20,
                   temperature: 0.2,
                   top_p: 0.9,
                   frequency_penalty: 0,
