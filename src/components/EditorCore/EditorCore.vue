@@ -83,6 +83,7 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
 import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
+import { Autocomplete } from './extensions/Autocomplete'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -258,6 +259,7 @@ const editor = useEditor({
         return note ? note.title : '未知笔记';
       },
     }),
+    Autocomplete,
   ],
   editorProps: {
     attributes: {
@@ -1103,6 +1105,34 @@ ul[data-type="taskList"] {
         white-space: nowrap;
         z-index: 1000;
       }
+    }
+  }
+}
+
+.ProseMirror {
+  // 添加自动补全提示的样式
+  .tiptap-completion-placeholder {
+    position: relative;
+    display: inline;
+    
+    &.is-empty::before {
+      content: attr(data-placeholder);
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      opacity: 0.5;
+      background-color: rgba(0, 0, 0, 0.05);
+      padding: 0 4px;
+      border-radius: 2px;
+      color: #666;
+      font-style: italic;
+      white-space: pre;
+    }
+
+    &:hover::before {
+      opacity: 0.7;
+      background-color: rgba(0, 0, 0, 0.08);
     }
   }
 }

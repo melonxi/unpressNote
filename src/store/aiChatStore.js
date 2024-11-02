@@ -406,7 +406,7 @@ export const useAIStore = defineStore('ai', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: '请简洁地总结以下对话，以便用作这段对话的标题，不要超过50个字符。'
+        content: '请简洁地总结以下对话，以用作这段对话的标，不要超过50个字符。'
       },
       {
           "role": "user",
@@ -533,6 +533,52 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  // 添加新的 FIM 补全方法
+  const getFIMCompletion = async (prefix, suffix = '', options = {}) => {
+    if (!currentProfile.value) {
+      throw new Error('未选择 AI 配置文件。请在 AI Chat设置的当前使用的配置文件中设置它。')
+    }
+
+    const {
+      apiKey,
+      baseURL,
+      model,
+      max_tokens = 128,
+      temperature,
+      top_p,
+      frequency_penalty,
+      presence_penalty,
+    } = currentProfile.value
+
+    if (!apiKey) {
+      throw new Error('API 密钥缺失。请在 AI Chat设置的当前使用的配置文件中设置它。')
+    }
+
+    const openai = new OpenAI({
+      baseURL: baseURL || undefined,
+      apiKey: apiKey,
+      dangerouslyAllowBrowser: true
+    });
+
+    try {
+      const completion = await openai.completions.create({
+        model: model,
+        prompt: prefix,
+        suffix: suffix,
+        max_tokens: max_tokens,
+        temperature: temperature,
+        top_p: top_p,
+        frequency_penalty: frequency_penalty,
+        presence_penalty: presence_penalty,
+        ...options,
+      });
+      return completion;
+    } catch (error) {
+      console.error('FIM completion error:', error);
+      throw error;
+    }
+  }
+
   return {
     chats,
     currentChatId,
@@ -566,5 +612,6 @@ export const useAIStore = defineStore('ai', () => {
     refreshCurrentChat,
     editAndResendMessage,
     singleTurnConversation,
+    getFIMCompletion,
   }
 })
