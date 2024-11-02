@@ -4,16 +4,23 @@
     @keydown="onKeyDown"
     tabindex="0"
   >
-    <div
-      v-for="(item, index) in items"
-      :key="index"
-      :class="{ 'selected': index === selectedIndex }"
-      @click="selectItem(String(index))"
-      class="grid-item"
-    >
-      <component :is="getIcon(item.name)" theme="outline" class="item-icon" />
-      <span class="item-title">{{ item.title }}</span>
-    </div>
+    <template v-if="items.length === 0">
+      <div class="empty-state">
+        没有找到匹配的命令<br>请退格输入其他关键词<br>键入Esc或者Space退出
+      </div>
+    </template>
+    <template v-else>
+      <div
+        v-for="(item, index) in items"
+        :key="index"
+        :class="{ 'selected': index === selectedIndex }"
+        @click="selectItem(String(index))"
+        class="grid-item"
+      >
+        <component :is="getIcon(item.name)" theme="outline" class="item-icon" />
+        <span class="item-title">{{ item.title }}</span>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -260,5 +267,14 @@ export default {
   .item-title {
     font-size: 10px;
   }
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  padding: 16px;
+  text-align: center;
+  color: #666;
+  font-size: 14px;
+  width: 100%;
 }
 </style>
