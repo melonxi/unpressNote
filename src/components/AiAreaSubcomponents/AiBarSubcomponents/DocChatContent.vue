@@ -499,7 +499,7 @@ onBeforeUnmount(() => {
 })
 
 // 添加总结卡片显示状态
-const showSummaryCard = ref(true)
+const showSummaryCard = ref(false)
 
 // 添加总结加载状态
 const isSummarizing = ref(false)

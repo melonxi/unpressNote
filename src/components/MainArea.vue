@@ -29,7 +29,7 @@ import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
 
-const isInfoAreaVisible = ref(true)
+const isInfoAreaVisible = ref(false)
 const isFlashcardsVisible = ref(false)
 
 const toggleInfoArea = () => {
