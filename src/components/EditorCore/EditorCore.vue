@@ -270,7 +270,7 @@ const editor = useEditor({
     emit('update:modelValue', editor.getJSON());
   },
   onCreate: ({ editor }) => {
-    console.log('onCreate->创建编辑器');
+    //console.log('onCreate->创建编辑器');
     nextTick(() => {
       const savedPosition = globalStore.getCursorPosition(props.noteId);
       if (savedPosition !== null) {
@@ -280,7 +280,7 @@ const editor = useEditor({
     });
   },
   onDestroy: () => {
-    console.log('onDestroy->销毁编辑器');
+    //console.log('onDestroy->销毁编辑器');
     if (editor.value) {
       const { from } = editor.value.state.selection;
       globalStore.saveCursorPosition(props.noteId, from);
@@ -388,7 +388,7 @@ const handleEditorClick = (event) => {
 };
 
 onMounted(() => {
-  console.log('onMounted->挂载编辑器');
+  //console.log('onMounted->挂载编辑器');
   editorRef.value = document.querySelector('.editor-core');
   document.addEventListener('click', handleClickOutside);
   if (editor.value) {

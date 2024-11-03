@@ -467,7 +467,7 @@ const handleOutsideClick = () => {
 
 // Lifecycle hooks
 onMounted(() => {
-  console.log("挂载搜索组件")
+  //console.log("挂载搜索组件")
 })
 
 // Watchers

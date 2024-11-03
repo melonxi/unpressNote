@@ -103,7 +103,6 @@ export const useNoteStore = defineStore('notes', () => {
       console.error('Error loading note tree, loading from database...', error)
     }
     isInitialized.value = true
-    console.log("openNotes", openNotes.value)
   }
 
   async function loadNotesFromDB() {

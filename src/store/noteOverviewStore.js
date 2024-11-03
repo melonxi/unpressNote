@@ -8,9 +8,10 @@ db.version(2).stores({
   noteOverviews: '++id, noteId, summary, keywords, flashcards'
 })
 
-db.on('ready', () => console.log('NoteOverviewDB is ready'))
-db.on('versionchange', () => console.log('NoteOverviewDB version changed'))
-db.on('populate', () => console.log('NoteOverviewDB is being populated'))
+// Remove or comment out the event listeners if they're not needed
+// db.on('ready', () => console.log('NoteOverviewDB is ready'))
+// db.on('versionchange', () => console.log('NoteOverviewDB version changed'))
+// db.on('populate', () => console.log('NoteOverviewDB is being populated'))
 
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
   const noteOverviews = ref([])
@@ -199,7 +200,7 @@ ${existingFlashcardsString}
       }
 
       if (!Array.isArray(flashcards) || flashcards.length === 0) {
-        throw new Error('未能生��有效的闪卡')
+        throw new Error('未能生成有效的闪卡')
       }
 
       return flashcards
@@ -250,7 +251,7 @@ ${existingFlashcardsString}
   async function initializeNoteOverviews() {
     try {
       await db.open()
-      console.log('NoteOverviewDB opened successfully')
+      //console.log('NoteOverviewDB opened successfully')
       await fetchNoteOverviews()
     } catch (error) {
       console.error('Failed to initialize NoteOverviewDB:', error)

@@ -11,9 +11,9 @@ export const useGlobalStore = defineStore('global', () => {
 
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
-      console.log('Vector stores not initialized, starting initialization');
+      //console.log('Vector stores not initialized, starting initialization');
       try {
-        console.log('Current embedding configuration:', currentEmbeddingProfile.value);
+        //console.log('Current embedding configuration:', currentEmbeddingProfile.value);
         const serializableConfig = {
           interfaceType: currentEmbeddingProfile.value.interfaceType,
           apiKey: currentEmbeddingProfile.value.apiKey,
@@ -31,10 +31,10 @@ export const useGlobalStore = defineStore('global', () => {
           serializableConfig.baseUrl = currentEmbeddingProfile.value.baseUrl;
         }
 
-        console.log('Parameters being passed to the main process:', serializableConfig);
+        //console.log('Parameters being passed to the main process:', serializableConfig);
         await window.electronAPI.initializeVectorStores(serializableConfig);
         isVectorStoreInitialized.value = true;
-        console.log('Initialization signal:', isVectorStoreInitialized.value, "Initialization complete");
+        //console.log('Initialization signal:', isVectorStoreInitialized.value, "Initialization complete");
       } catch (error) {
         console.error('Vector store initialization failed:', error);
         throw new Error(`Failed to initialize vector stores: ${error.message}`);
