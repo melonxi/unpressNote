@@ -84,8 +84,6 @@ useResizeObserver(mainAreaRef, (entries) => {
   height: 100%;
   background-color: var(--surface-color);
   z-index: 1;
-  transition: all 0.2s ease-out;
-  will-change: width;
 }
 
 .main-header {

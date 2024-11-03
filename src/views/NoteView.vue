@@ -5,13 +5,9 @@
       <SideBar v-show="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
     </transition>
     <!-- 左侧边栏调整器 -->
-    <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
+    <div v-show="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
     <MainArea 
-      :style="{ 
-        width: `calc(100% - ${showSidebar ? sidebarWidth : 0}px - ${showPluginBar ? pluginBarWidth : 0}px)`,
-        transition: 'width 0.2s ease-out'
-      }" 
       class="main-area"
     />
     <!-- 插件栏调整器 -->
@@ -19,13 +15,13 @@
     <!-- 插件栏 -->
     <transition name="slide-plugin">
       <div v-show="showPluginBar" class="plugin-bar" :style="{ width: `${pluginBarWidth}px` }">
-        <AiArea v-if="currentPlugin === 'aiArea'" 
+        <AiArea v-show="currentPlugin === 'aiArea'" 
           :aiAreaWidth="pluginBarWidth"
           :aiHistoryWidth="aiHistoryWidth"
           :showAiHistory="showAiHistory"
           @updateAiHistoryWidth="aiHistoryWidth = $event"
         />
-        <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
+        <NoteInfArea v-show="currentPlugin === 'noteInfArea'" />
       </div>
     </transition>
 
@@ -120,7 +116,7 @@ const startResizing = (type, event) => {
       newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
     } else if (type === 'pluginBar') {
-      newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth - deltaX))
+      newWidth = Math.max(50, Math.min(window.innerWidth *2/ 3, startWidth - deltaX))
       pluginBarWidth.value = newWidth
     }
   }
@@ -144,9 +140,9 @@ useResizeObserver(containerRef, (entries) => {
   const entry = entries[0]
   const { width } = entry.contentRect
   
-  // 计算最大宽度限制
+  // 计算最大宽度限
   const maxSidebarWidth = width /3
-  const maxPluginBarWidth = width / 3
+  const maxPluginBarWidth = width *2/ 3
   
   // 调整宽度
   sidebarWidth.value = Math.min(sidebarWidth.value, maxSidebarWidth)
@@ -157,7 +153,7 @@ useResizeObserver(containerRef, (entries) => {
 const handleKeyDown = (event) => {
   // 检查是否按下 Ctrl+F (Windows) 或 Command+F (Mac)
   if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
-    event.preventDefault() // 阻止浏览器默认的查找行为
+    event.preventDefault() // 阻止浏览默认的查找行为
     showSearchDialog.value = true
   }
   // 添加 ESC 键关闭搜索框
@@ -190,7 +186,7 @@ onUnmounted(() => {
 
 /* 调整器样式 */
 .resizer {
-  width: 5px;
+  width: 3px;
   position: absolute;
   top: 0;
   bottom: 0;
@@ -217,11 +213,7 @@ onUnmounted(() => {
   z-index: 2;
   height: 100vh;
   overflow: hidden;
-  transition: width 0.2s ease-out;
   background-color: var(--background-color-page);
-  border-top-left-radius: 8px;
-  border-bottom-left-radius: 8px;
-  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);
   will-change: transform, width;
   transform-origin: right;
 }
@@ -231,10 +223,10 @@ onUnmounted(() => {
   z-index: 2000 !important;
 }
 
-/* 添加侧边栏过渡动画样式 */
+/* 修改侧边栏过渡动画样式 */
 .slide-sidebar-enter-active,
 .slide-sidebar-leave-active {
-  transition: all 0.2s ease-out;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .slide-sidebar-enter-from,
@@ -243,10 +235,10 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-/* 添加插件栏过渡动画样式 */
+/* 修改插件栏过渡动画样式 */
 .slide-plugin-enter-active,
 .slide-plugin-leave-active {
-  transition: all 0.2s ease-out;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .slide-plugin-enter-from,
@@ -255,14 +247,12 @@ onUnmounted(() => {
   opacity: 0;
 }
 
-/* 调整器样式修改 */
-.plugin-bar-resizer {
-  right: auto;  /* 移除之前可能存在的 right 属性 */
-  left: 0;
-  transform: translateX(-100%);
-}
 
 .main-area {
+  flex: 1;
   will-change: width;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
+
+
 </style>

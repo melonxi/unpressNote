@@ -83,7 +83,6 @@ function changeManagementView(view) {
   display: flex;
   flex-direction: column;
   background-color: var(--background-color-page);
-  transition: width 0.2s ease-out;
   transform-origin: left;
   will-change: transform;
 }

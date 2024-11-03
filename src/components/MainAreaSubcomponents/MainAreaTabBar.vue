@@ -24,31 +24,55 @@
         class="tab-bar"  
       >
         <el-tab-pane
-          v-for="note in openNotes" 
+          v-for="note in visibleNotes" 
           :key="note.id"  
           :label="note.title"  
           :name="note.id ? note.id.toString() : ''" 
         >
           <template #label>
             <el-tooltip :content="notePathMap[note.id]" placement="bottom">
-              <span>{{ note.title }}</span>
+              <span class="truncated-title">{{ note.title }}</span>
             </el-tooltip>
           </template>
         </el-tab-pane>
       </el-tabs>
       <div class="tab-actions">
-        <el-tooltip content="新建笔记" placement="bottom">
-          <el-button @click="createRootNote" circle>
-            <newlybuild theme="outline"/>
-          </el-button>
-        </el-tooltip>
-        <el-dropdown @command="handleCommand">
+        <el-dropdown @command="handleCommand" trigger="click">
           <el-button circle>
             <more-one theme="outline"/>
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
+              <el-dropdown-item command="createNote">
+                <div class="menu-item">
+                  <newlybuild theme="outline" />
+                  <span>新建笔记</span>
+                </div>
+              </el-dropdown-item>
+              
+              <!-- Only show notes section if there are open notes -->
+              <template v-if="openNotes.length > 0">
+                <el-dropdown-item 
+                  v-for="note in openNotes" 
+                  :key="note.id" 
+                  :command="['switchTo', note.id]"
+                  :class="{ 'is-active': note.id === currentNoteId }"
+                >
+                  <div class="tab-item">
+                    <el-tooltip :content="notePathMap[note.id]" placement="left">
+                      <span class="note-title">{{ note.title }}</span>
+                    </el-tooltip>
+                    <el-icon 
+                      class="close-icon" 
+                      @click.stop="removeTab(note.id)"
+                    >
+                      <Close />
+                    </el-icon>
+                  </div>
+                </el-dropdown-item>
+                <el-dropdown-item command="closeOthers">关闭其他笔记</el-dropdown-item>
+                <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
+              </template>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -92,8 +116,9 @@
 import { computed, inject, ref } from 'vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore, useRagStore, useGlobalStore, useDocChatStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, DocDetail, Brain, DataAll, Search } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, DataAll, Search } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
+import { Close } from '@element-plus/icons-vue'
 import SearchAll from '../SearchAll.vue'
 
 const noteStore = useNoteStore()
@@ -183,17 +208,43 @@ const noteOverviewTooltipContent = computed(() => {
 })
 
 const handleCommand = async (command) => {
-  if (command === 'closeAll') {
-    try {
-      await ElMessageBox.confirm('确定要关闭所有打开的笔记吗？', '确认', {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning'
-      })
-      await noteStore.closeAllNotes()
-      router.push('/')
-    } catch (error) {
-      // User canceled the operation
+  if (Array.isArray(command)) {
+    const [action, noteId] = command
+    if (action === 'switchTo') {
+      noteStore.setCurrentNote(noteId)
+      router.push(`/note/${noteId}`)
+    }
+  } else {
+    switch (command) {
+      case 'closeAll':
+        try {
+          await ElMessageBox.confirm('确定要关闭所有打开的笔记吗？', '确认', {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            type: 'warning'
+          })
+          await noteStore.closeAllNotes()
+          router.push('/')
+        } catch (error) {
+          // User canceled the operation
+        }
+        break
+      case 'createNote':
+        try {
+          const createdNoteId = await noteStore.createNote('0', "根笔记")
+          noteStore.openNoteById(createdNoteId)
+          router.push(`/note/${createdNoteId}`)
+        } catch (error) {
+          console.error('Failed to add root note:', error)
+        }
+        break
+      case 'closeOthers':
+        const currentId = noteStore.currentNoteId
+        if (currentId) {
+          const otherNotes = openNotes.value.filter(note => note.id !== currentId)
+          otherNotes.forEach(note => noteStore.closeNote(note.id))
+        }
+        break
     }
   }
 }
@@ -283,6 +334,12 @@ const notePathMap = computed(() => {
 })
 
 const toggleSearch = inject('toggleSearch')
+
+const MAX_VISIBLE_TABS = 5
+
+const visibleNotes = computed(() => {
+  return openNotes.value.slice(0, MAX_VISIBLE_TABS)
+})
 </script>
 
 <style scoped>
@@ -291,23 +348,25 @@ const toggleSearch = inject('toggleSearch')
   align-items: center;
   height: 100%;
   width: 100%;
-  
   position: relative;
-}
 
+}
 .left-button {
   position: static; /* Change from absolute to static */
-  margin-right: 16px; /* Add margin to separate from tabs */
+  padding-left: 16px;
+  padding-right: 8px;
   flex-shrink: 0;
 }
 
 .right-button {
   position: static; /* Change from absolute to static */
-  margin-left: 16px; /* Add margin to separate from tabs */
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-left: 8px;
+  padding-right: 16px;
+  border-left: 1px solid var(--gray-3);
 }
 
 .tab-bar-container {
@@ -404,19 +463,14 @@ const toggleSearch = inject('toggleSearch')
   font-size: 12px;
 }
 
-.left-button,
-.right-button {
-  position: static;
-  margin: 0 16px;
-  flex-shrink: 0;
-}
 
 /* 添加新的样式 */
 
 .tab-actions {
   display: flex;
   align-items: center;
-  margin-left: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .tab-actions .el-button {
@@ -461,9 +515,6 @@ const toggleSearch = inject('toggleSearch')
   background-color: var(--el-color-primary-light-8);
 }
 
-.vector-dropdown {
-  margin-left: 8px;
-}
 
 .right-button .el-button {
   width: 32px;
@@ -476,6 +527,77 @@ const toggleSearch = inject('toggleSearch')
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tab-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.note-title {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 16em; /* Limit width to 16 characters */
+}
+
+.close-icon {
+  font-size: 14px;
+  opacity: 0.6;
+  cursor: pointer;
+  margin-left: 8px;
+}
+
+.close-icon:hover {
+  opacity: 1;
+  color: var(--el-color-danger);
+}
+
+:deep(.el-dropdown-menu__item) {
+  padding: 8px 16px;
+  min-width: 240px;
+}
+
+:deep(.el-dropdown-menu__item.is-active) {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
+:deep(.el-dropdown-menu__item.is-divided) {
+  margin: 4px 0;
+  padding: 0;
+  height: 1px;
+  background-color: var(--el-border-color-lighter);
+}
+
+:deep(.el-dropdown-menu__item.is-disabled) {
+  cursor: default;
+  padding: 0;
+}
+
+.tab-actions {
+  margin-left: 8px;
+}
+
+:deep(.i-icon) {
+  font-size: 16px;
+}
+
+.truncated-title {
+  display: inline-block;
+  max-width: 8em; /* 设置为8个字符的宽度 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 </style>
 

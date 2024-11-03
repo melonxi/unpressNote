@@ -83,8 +83,16 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function initializeNoteTree() {
 
-
     try {
+      //noteTreeMap.value = {}
+      //noteContents.value = {} 
+      //openNotes.value = []
+      //selectedNotes.value = []
+    
+      //currentNoteId.value = null
+      //isInitialized.value = false
+      //isSelectionMode.value = false
+      
       const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
       if (treeStructure) {
         noteTreeMap.value = JSON.parse(treeStructure)
@@ -95,6 +103,7 @@ export const useNoteStore = defineStore('notes', () => {
       console.error('Error loading note tree, loading from database...', error)
     }
     isInitialized.value = true
+    console.log("openNotes", openNotes.value)
   }
 
   async function loadNotesFromDB() {

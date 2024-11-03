@@ -7,7 +7,8 @@
     <el-tooltip
       :content="vectorStatusText"
       placement="top"
-      effect="light"
+      effect="dark"
+      :show-arrow="false"
     >
       <span class="status-item vector-status">
         <el-icon :class="{ 'knowledge-base-icon': isCurrentChatInVector, 'knowledge-base-icon-disabled': !isCurrentChatInVector }">
