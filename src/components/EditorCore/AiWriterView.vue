@@ -9,17 +9,44 @@
         </el-button>
       </div>
 
-      <!-- 输入区域 -->
-      <el-input
-        v-model="prompt"
-        type="textarea"
-        :rows="2"
-        placeholder="输入你的写作提示..."
-        :disabled="isGenerating"
-        @keydown.enter.exact.prevent="handleEnter"
-        @keydown.enter.shift.exact="handleShiftEnter"
-        ref="promptInput"
-      />
+      <!-- 输入区域改为提示词容器 -->
+      <div class="prompt-container">
+        <el-select
+          v-model="selectedReference"
+          placeholder="引用内容"
+          class="reference-selector"
+        >
+          <el-option
+            v-for="item in referenceTypes"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-select
+          v-model="selectedPromptType"
+          placeholder="选择提示类型"
+          class="prompt-selector"
+        >
+          <el-option
+            v-for="item in promptTypes"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
+          />
+        </el-select>
+        <el-input
+          v-model="prompt"
+          type="textarea"
+          :rows="2"
+          placeholder="输入你的写作提示..."
+          :disabled="isGenerating"
+          @keydown.enter.exact.prevent="handleEnter"
+          @keydown.enter.shift.exact="handleShiftEnter"
+          ref="promptInput"
+          class="prompt-input"
+        />
+      </div>
 
       <!-- 修改按钮组 -->
       <div class="button-group">
@@ -45,7 +72,7 @@
             <el-dropdown-menu>
               <el-dropdown-item command="title">根据标题思考</el-dropdown-item>
               <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
-              <el-dropdown-item command="subdocument">创建相关���文档</el-dropdown-item>
+              <el-dropdown-item command="subdocument">创建相关子文档</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -77,7 +104,7 @@
 <script setup>
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip } from 'element-plus'
+import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'
 import { Robot, Close, ArrowDown } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
@@ -123,7 +150,7 @@ const buttonText = computed(() => {
   } else if (isInterrupted.value && generatedText.value) {
     return '继续生成'
   } else {
-    return '生成文本'
+    return '根据提示生成文本'
   }
 })
 
@@ -339,18 +366,26 @@ watch(prompt, (newPrompt) => {
 
 const createSubdocumentAndInsert = async () => {
   try {
-    const contentPrompt = `你是tiptap编辑器的AI助手，请根据以下用户的提示生成内容，用户的提示是：${prompt.value}。遵循如下的tiptap的json格式，灵活使用titptap各种内置node和mark：{
-      type: 'doc',
-      content: [
-        {
-          type: 'paragraph',
-         content: [{ type: 'text', text: "" }]
-       }
-     ]
-    }。使用纯的json字符串，不要带json标志。`
+    // 1. 生成文档内容
+    const contentPrompt = `你是tiptap编辑器的AI助手，请根据以下提示生成内容：${prompt.value}
+要求：
+1. 生成符合tiptap格式的JSON字符串
+2. 必须包含type: 'doc'和至少一个paragraph节点
+3. 内容要简明扼要，重点突出
+4. 不要包含任何的code代码块标志
+
+格式示例：
+{
+  "type": "doc",
+  "content": [
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "内容" }]
+    }
+  ]
+}`
 
     prompt.value = contentPrompt;
-    console.log("prompt.value", prompt.value)
     await generateText();
 
     if (!generatedText.value) {
@@ -358,16 +393,64 @@ const createSubdocumentAndInsert = async () => {
       return
     }
 
-    const aiStore = useAIStore()
+    // 2. 验证生成的JSON格式
+    let parsedContent;
+    console.log("generatedText.value", generatedText.value)
+    try {
+      // 处理可能包含的代码块标记
+      let contentToProcess = generatedText.value;
+      if (contentToProcess.startsWith('```json')) {
+        contentToProcess = contentToProcess
+          .replace(/^```json\n/, '')  // 移除开头的 ```json
+          .replace(/\n```$/, '');     // 移除结尾的 ```
+      }
+      
+      parsedContent = JSON.parse(contentToProcess)
+      // 验证是否符合tiptap格式
+      if (!parsedContent.type || parsedContent.type !== 'doc') {
+        // 如果不符合格式，将内容转换为标准的tiptap格式
+        parsedContent = {
+          type: 'doc',
+          content: [{
+            type: 'paragraph',
+            content: [{ 
+              type: 'text', 
+              text: typeof parsedContent === 'string' ? parsedContent : JSON.stringify(parsedContent) 
+            }]
+          }]
+        }
+      }
+    } catch (e) {
+      // 如果JSON解析失败，将原始内容作为文本插入
+      console.warn('JSON parsing failed, falling back to text content:', e)
+      parsedContent = {
+        type: 'doc',
+        content: [{
+          type: 'paragraph',
+          content: [{ 
+            type: 'text', 
+            text: contentToProcess 
+          }]
+        }]
+      }
+    }
+
+    // 3. 生成标题
+    const titlePrompt = `请为以下内容生成一个简短的标题：
+- 不超过10个字符
+- 突出核心主题
+- 避免特殊字符
+内容：${generatedText.value}`
     
-    const titlePrompt = `请为以下内容生成一个简短的标题（不超过10个字符）：\n${generatedText.value}...`
     const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
-    
+    const title = generatedTitle?.slice(0, 10) || '新子文档'
+
+    // 4. 创建和插入文档
     const parentNoteId = noteStore.currentNoteId
-    const newNoteId = await noteStore.createNote(parentNoteId, generatedTitle || '新子文档')
+    const newNoteId = await noteStore.createNote(parentNoteId, title)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', parsedContent)
 
-    await noteStore.updateNoteInEditor(newNoteId, 'content', JSON.parse(generatedText.value))
-
+    // 5. 插入链接
     const start = props.editor.state.selection.from
     props.editor
       .chain()
@@ -381,10 +464,47 @@ const createSubdocumentAndInsert = async () => {
 
     ElMessage.success('子文档已创建并插入链接')
   } catch (error) {
-    console.error('创建子文档并插入链接失败:', error)
-    ElMessage.error('创建子文档并插入链接失败')
+    console.error('创建子文档失败:', error)
+    ElMessage.error('创建子文档失败，请重试')
   }
 }
+
+// Add new refs and data
+const selectedPromptType = ref('custom')
+const promptTypes = [
+  { label: '自定义提示', value: 'custom' },
+  { label: '续写内容', value: 'continue' },
+  { label: '总结内容', value: 'summarize' },
+  { label: '优化表达', value: 'optimize' },
+]
+
+// 添加引用选择相关的响应式变量
+const selectedReference = ref('')
+const referenceTypes = [
+  { label: '不引用', value: '' },
+  { label: '引用标题', value: 'title' },
+  { label: '引用内容', value: 'content' },
+  { label: '标题和内容', value: 'both' }
+]
+
+// 监听引用选择的变化
+watch(selectedReference, (newValue) => {
+  let referenceText = ''
+  
+  switch(newValue) {
+    case 'title':
+      referenceText = `参考标题："${currentNoteTitle.value}"\n`
+      break
+    case 'content':
+      referenceText = `参考内容：${props.editor.getHTML()}\n`
+      break
+    case 'both':
+      referenceText = `参考标题："${currentNoteTitle.value}"\n参考内容：${props.editor.getHTML()}\n`
+      break
+  }
+  
+  prompt.value = referenceText + (prompt.value.replace(/参考标题：.*\n|参考内容：.*\n/g, '') || '')
+})
 
 </script>
 
@@ -472,6 +592,26 @@ const createSubdocumentAndInsert = async () => {
 
 .el-dropdown {
   display: inline-block;
+}
+
+.prompt-container {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.prompt-selector {
+  width: 120px;
+  flex-shrink: 0;
+}
+
+.prompt-input {
+  flex-grow: 1;
+}
+
+.reference-selector {
+  width: 100px;
+  flex-shrink: 0;
 }
 </style>
 
