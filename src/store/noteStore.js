@@ -299,7 +299,10 @@ export const useNoteStore = defineStore('notes', () => {
   function createEmptyContent() {
     const emptyContent = {
       type: 'doc',
-      content: []
+      content: [{
+        type: 'paragraph',
+        content: []
+      }]
     }
     return emptyContent
   }
