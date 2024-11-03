@@ -29,7 +29,13 @@
           <span class="custom-tree-node">
             <span class="node-content">
               <icon-communication theme="outline" class="chat-icon" />
-              <el-tooltip :content="data.title" placement="left">
+              <el-tooltip 
+                :content="data.title" 
+                placement="left"
+                :hide-after="0"
+                :show-after="100"
+                :show-arrow="false"
+              >
                 <span class="node-label">{{ data.title }}</span>
               </el-tooltip>
               <el-icon v-if="isInVectorStore(data.id)" class="knowledge-base-icon">

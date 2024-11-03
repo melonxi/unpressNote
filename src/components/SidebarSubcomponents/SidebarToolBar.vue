@@ -3,71 +3,71 @@
     <div class="sidebar-toolbar">
       <div class="button-group">
         <template v-if="!noteStore.isSelectionMode && !isManagementMode">
-          <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+          <el-tooltip :content="noteStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="noteStore.toggleSelectionMode" circle>
               <Check theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="新建笔记" placement="bottom">
+          <el-tooltip content="新建笔记" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="createRootNote" circle>
               <Newlybuild theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="同步笔记" placement="bottom">
+          <el-tooltip content="同步笔记" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="syncNotes" circle>
               <Sync theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="管理" placement="bottom">
+          <el-tooltip content="管理" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="toggleManagement" circle>
               <AllApplication theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="设置" placement="bottom">
+          <el-tooltip content="设置" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="goToSettings" circle>
               <Setting theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="导入" placement="bottom">
+          <el-tooltip content="导入" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="showImportDialog" circle>
               <BringForward theme="outline" />
             </el-button>
           </el-tooltip>
         </template>
         <template v-else-if="isManagementMode">
-          <el-tooltip content="垃圾箱" placement="bottom">
+          <el-tooltip content="垃圾箱" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="changeManagementView('trash')" circle :class="{ 'is-active': currentManagementView === 'trash' }">
               <RecycleBin theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="收藏夹" placement="bottom">
+          <el-tooltip content="收藏夹" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="changeManagementView('favorites')" circle :class="{ 'is-active': currentManagementView === 'favorites' }">
               <FolderFocus theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="标签" placement="bottom">
+          <el-tooltip content="标签" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="changeManagementView('tags')" circle :class="{ 'is-active': currentManagementView === 'tags' }">
               <TagOne theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="关闭管理" placement="bottom">
+          <el-tooltip content="关闭管理" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="toggleManagement" circle>
               <Close theme="outline" />
             </el-button>
           </el-tooltip>
         </template>
         <template v-else>
-          <el-tooltip :content="isAllSelected ? '取消全选' : '全选'" placement="bottom">
+          <el-tooltip :content="isAllSelected ? '取消全选' : '全选'" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="toggleSelectAll" circle :class="{ 'is-active': isAllSelected }">
               <FullSelection theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="移动到垃圾箱" placement="bottom">
+          <el-tooltip content="移动到垃圾箱" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="batchMoveToTrash" circle>
               <DeleteFour theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="取消选择" placement="bottom">
+          <el-tooltip content="取消选择" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
             <el-button @click="noteStore.toggleSelectionMode" circle>
               <Close theme="outline" />
             </el-button>
@@ -202,16 +202,8 @@ const showImportDialog = () => {
 
 .button-group {
   display: flex;
-  justify-content: space-between;
+  justify-content: space-evenly;
   width: 100%;
-}
-
-.button-group :deep(.el-button:first-child) {
-  margin-left: 0;
-}
-
-.button-group :deep(.el-button:last-child) {
-  margin-right: 0;
 }
 
 .button-group :deep(.el-button.is-active) {

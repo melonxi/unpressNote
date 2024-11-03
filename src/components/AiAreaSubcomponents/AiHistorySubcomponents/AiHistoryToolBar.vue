@@ -1,7 +1,13 @@
 <template>
   <div class="ai-history-toolbar">
     <div class="button-group">
-      <el-tooltip :content="docChatStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" placement="bottom">
+      <el-tooltip 
+        :content="docChatStore.isSelectionMode ? '退出选择模式' : '进入选择模式'" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button 
           @click="docChatStore.toggleSelectionMode" 
           @contextmenu.prevent="selectAllDocChats"
@@ -10,7 +16,13 @@
           <component :is="docChatStore.isSelectionMode ? Close : Check" theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip :content="docChatStore.isSelectionMode ? '全选聊天记录' : '新建文档聊天'" placement="bottom">
+      <el-tooltip 
+        :content="docChatStore.isSelectionMode ? '全选聊天记录' : '新建文档聊天'" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button 
           @click="docChatStore.isSelectionMode ? handleSelectAll() : createNewDocChat()" 
           circle
@@ -18,7 +30,13 @@
           <component :is="docChatStore.isSelectionMode ? FullSelection : Newlybuild" theme="outline" />
         </el-button>
       </el-tooltip>
-      <el-tooltip content="批量删除" placement="bottom">
+      <el-tooltip 
+        content="批量删除" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button 
           @click="batchDeleteDocChats" 
           circle 
@@ -111,7 +129,20 @@ const handleSelectAll = () => {
 
 .button-group {
   display: flex;
-  gap: 12px;
-  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.button-group :deep(.el-button:first-child) {
+  margin-left: 0;
+}
+
+.button-group :deep(.el-button:last-child) {
+  margin-right: 0;
+}
+
+.button-group :deep(.el-button.is-active) {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
 }
 </style>

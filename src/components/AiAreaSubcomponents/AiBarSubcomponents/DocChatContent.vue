@@ -135,7 +135,13 @@
                   </div>
                   <div class="rag-items">
                     <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
-                      <el-tooltip :content="info.preview" placement="top">
+                      <el-tooltip 
+                        :content="info.preview" 
+                        placement="top"
+                        :hide-after="0"
+                        :show-after="100"
+                        :show-arrow="false"
+                      >
                         <span class="rag-score" @click="showRagDetails(info)">
                           Score: {{ info.score.toFixed(3) }}
                         </span>
@@ -184,7 +190,13 @@
       <div class="input-container">
         <!-- 左侧按钮组 -->
         <div class="side-buttons">
-          <el-tooltip content="提示词" placement="right">
+          <el-tooltip 
+            content="提示词" 
+            placement="right"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
             <el-dropdown trigger="click" @command="handlePromptSelect">
               <el-button class="action-button" circle>
                 <toolkit theme="outline" />
@@ -202,7 +214,13 @@
               </template>
             </el-dropdown>
           </el-tooltip>
-          <el-tooltip content="生成跟进问题" placement="right">
+          <el-tooltip 
+            content="生成跟进问题" 
+            placement="right"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
             <el-button
               class="action-button"
               @click="generateQuestions"
@@ -232,10 +250,22 @@
               :disabled="isGenerating"
             />
             <div class="input-actions">
-              <el-tooltip content="使用RAG" placement="top">
+              <el-tooltip 
+                content="使用RAG" 
+                placement="top"
+                :hide-after="0"
+                :show-after="100"
+                :show-arrow="false"
+              >
                 <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
               </el-tooltip>
-              <el-tooltip :content="isGenerating ? '停止生成' : '发送消息'" placement="top">
+              <el-tooltip 
+                :content="isGenerating ? '停止生成' : '发送消息'" 
+                placement="top"
+                :hide-after="0"
+                :show-after="100"
+                :show-arrow="false"
+              >
                 <el-button
                   class="action-button"
                   :disabled="!userInput.trim() && !isGenerating"
@@ -251,7 +281,14 @@
                 </el-button>
               </el-tooltip>
               <!-- 修改暂停/继续按钮的图标 -->
-              <el-tooltip :content="isPaused ? '继续生成' : '暂停生成'" placement="top" v-if="isGenerating">
+              <el-tooltip 
+                :content="isPaused ? '继续生成' : '暂停生成'" 
+                placement="top" 
+                :hide-after="0"
+                :show-after="100"
+                :show-arrow="false"
+                v-if="isGenerating"
+              >
                 <el-button
                   class="action-button"
                   @click="togglePause"
@@ -271,7 +308,13 @@
 
         <!-- 右侧按钮组 -->
         <div class="side-buttons">
-          <el-tooltip :content="showSummaryCard ? '关闭总结' : '查看/生成总结'" placement="left">
+          <el-tooltip 
+            :content="showSummaryCard ? '关闭总结' : '查看/生成总结'" 
+            placement="left"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
             <el-button
               class="action-button"
               @click="handleSummaryToggle"
@@ -286,7 +329,13 @@
               </template>
             </el-button>
           </el-tooltip>
-          <el-tooltip :content="showNotesArea ? '关闭笔记区域' : '查找相似笔记'" placement="left">
+          <el-tooltip 
+            :content="showNotesArea ? '关闭笔记区域' : '查找相似笔记'" 
+            placement="left"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
             <el-button
               class="action-button"
               @click="handleNotesAreaToggle"
@@ -525,7 +574,7 @@ const summarizeDocChat = async (force = false) => {
   try {
     isSummarizing.value = true
     await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id, force)
-    ElMessage.success('对��总结已更新')
+    ElMessage.success('对总结已更新')
   } catch (error) {
     console.error('总结对话时出错:', error)
     ElMessage.error('总结对话失败')
@@ -808,7 +857,7 @@ const openAndNavigateToNote = async (noteId) => {
     })
   } catch (error) {
     console.error('打开笔记失败:', error)
-    ElMessage.error('打开笔��失败')
+    ElMessage.error('打开笔记失败')
   }
 }
 </script>

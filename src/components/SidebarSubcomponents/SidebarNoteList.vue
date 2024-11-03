@@ -38,7 +38,7 @@
               <el-icon @click.stop="toggleNode(node, data)">
                 <component :is="getNodeIcon(node, data)" theme="outline" />
               </el-icon>
-              <el-tooltip :content="node.label" placement="right">
+              <el-tooltip :content="node.label" placement="right" :hide-after="0" :show-after="100" :show-arrow="false">
                 <span class="node-label">{{ node.label }}</span>
               </el-tooltip>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>

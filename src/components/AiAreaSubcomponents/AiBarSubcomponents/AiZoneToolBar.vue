@@ -1,7 +1,13 @@
 <template>
   <div class="toolbar ai-zone-toolbar">
     <div class="toolbar-content">
-      <el-tooltip :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" placement="bottom">
+      <el-tooltip 
+        :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button 
           @click="toggleAiHistory" 
           :class="{ 'is-active': showAiHistory }"

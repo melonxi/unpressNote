@@ -33,11 +33,9 @@ const noteFooterHeight = inject('noteFooterHeight')
   flex-direction: column;
   background-color: var(--background-color-page-light);
   transition: width 0.2s ease-out, background-color 0.3s ease;
-  padding: 2px 2px 2px 1px;
+  padding: 0;
   position: relative;
   border-left: 2px solid var(--gray-3);
-  border-top: 2px solid var(--gray-3);
-  border-bottom: 2px solid var(--gray-3);
 }
 
 .ai-history-container {
@@ -49,7 +47,7 @@ const noteFooterHeight = inject('noteFooterHeight')
   overflow: hidden; 
 }
 
-.ai-history-header .ai-history-footer {
+.ai-history-header, .ai-history-footer {
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -69,7 +67,4 @@ const noteFooterHeight = inject('noteFooterHeight')
   overflow-y: auto;
 }
 
-.el-header, .el-footer {
-  padding: 0;
-}
 </style>

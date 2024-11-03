@@ -4,6 +4,9 @@
       <el-tooltip 
         :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" 
         placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
       >
         <el-button 
           @click="toggleSidebar" 
@@ -30,7 +33,13 @@
           :name="note.id ? note.id.toString() : ''" 
         >
           <template #label>
-            <el-tooltip :content="notePathMap[note.id]" placement="bottom">
+            <el-tooltip 
+              :content="notePathMap[note.id]" 
+              placement="bottom"
+              :hide-after="0"
+              :show-after="100"
+              :show-arrow="false"
+            >
               <span class="truncated-title">{{ note.title }}</span>
             </el-tooltip>
           </template>
@@ -59,7 +68,13 @@
                   :class="{ 'is-active': note.id === currentNoteId }"
                 >
                   <div class="tab-item">
-                    <el-tooltip :content="notePathMap[note.id]" placement="left">
+                    <el-tooltip 
+                      :content="notePathMap[note.id]" 
+                      placement="left"
+                      :hide-after="0"
+                      :show-after="100"
+                      :show-arrow="false"
+                    >
                       <span class="note-title">{{ note.title }}</span>
                     </el-tooltip>
                     <el-icon 
@@ -80,7 +95,13 @@
     </div>
 
     <div class="right-button">
-      <el-tooltip content="搜索笔记" placement="bottom">
+      <el-tooltip 
+        content="搜索笔记" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button @click="toggleSearch" circle>
           <search theme="outline"/>
         </el-button>
@@ -99,7 +120,13 @@
         </template>
       </el-dropdown>
 
-      <el-tooltip content="问文档" placement="bottom">
+      <el-tooltip 
+        content="问文档" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
         <el-button 
           @click="toggleDocChat"
           :class="{ 'is-active': showPluginBar }"
@@ -218,7 +245,7 @@ const handleCommand = async (command) => {
     switch (command) {
       case 'closeAll':
         try {
-          await ElMessageBox.confirm('确定要关闭所有打开的笔记吗？', '确认', {
+          await ElMessageBox.confirm('确定要闭所有打开的笔记吗？', '确认', {
             confirmButtonText: '确定',
             cancelButtonText: '取消',
             type: 'warning'
@@ -598,6 +625,10 @@ const visibleNotes = computed(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+:deep(.el-popper.el-tooltip__popper .el-popper__arrow) {
+  display: none !important;
 }
 </style>
 

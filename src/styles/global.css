@@ -216,7 +216,7 @@ html, body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15) !important;
 }
 
-:deep(.el-popper.el-tooltip__popper .el-popper__arrow) {
+.el-popper.el-tooltip__popper .el-popper__arrow {
   display: none;
 }
 
@@ -226,13 +226,4 @@ html, body {
   border: 1px solid var(--border-color) !important;
 }
 
-.el-popper-fade-enter-active,
-.el-popper-fade-leave-active {
-  transition: opacity 0.2s ease-in-out !important;
-}
-
-.el-popper-fade-enter-from,
-.el-popper-fade-leave-to {
-  opacity: 0 !important;
-}
 

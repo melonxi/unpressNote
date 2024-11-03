@@ -134,7 +134,6 @@ function changeManagementView(view) {
   flex-grow: 1;
   overflow-y: auto;
   transition: flex 0.3s ease;
-  padding-top: 8px;
 }
 
 .note-list.shifted {
