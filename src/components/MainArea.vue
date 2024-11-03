@@ -1,10 +1,10 @@
 <template>
-  <el-container class="main-area" style="height: 100%">
+  <el-container class="main-area" ref="mainAreaRef">
     <el-header :height="noteHeaderHeight" class="main-header">
       <MainAreaTabBar />
     </el-header>
     <el-main class="main-content">
-      <MainAreaNoteEditor class="editor" />
+      <MainAreaNoteEditor class="editor" ref="editorRef" />
       <transition name="slide-fade">
         <div v-if="isInfoAreaVisible || isFlashcardsVisible" class="info-area">
           <NoteInfArea v-if="isInfoAreaVisible && !isFlashcardsVisible" />
@@ -25,6 +25,7 @@ import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
+import { useResizeObserver } from '@vueuse/core'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
@@ -53,6 +54,25 @@ provide('isInfoAreaVisible', isInfoAreaVisible)
 provide('toggleInfoArea', toggleInfoArea)
 provide('isFlashcardsVisible', isFlashcardsVisible)
 provide('toggleFlashcards', toggleFlashcards)
+
+const mainAreaRef = ref(null)
+const editorRef = ref(null)
+
+// 监听主区域大小变化
+useResizeObserver(mainAreaRef, (entries) => {
+  const entry = entries[0]
+  const { height } = entry.contentRect
+  
+  // 动态调整编辑器高度
+  if (editorRef.value?.$el) {
+    const headerHeight = parseFloat(noteHeaderHeight.value)
+    const footerHeight = parseFloat(noteFooterHeight.value)
+    const infoAreaHeight = isInfoAreaVisible.value || isFlashcardsVisible.value ? 200 : 0
+    
+    const availableHeight = height - headerHeight - footerHeight - infoAreaHeight
+    editorRef.value.$el.style.height = `${availableHeight}px`
+  }
+})
 </script>
 
 <style scoped>
@@ -64,7 +84,8 @@ provide('toggleFlashcards', toggleFlashcards)
   height: 100%;
   background-color: var(--surface-color);
   z-index: 1;
-  transition: width 0.2s ease-out;
+  transition: all 0.2s ease-out;
+  will-change: width;
 }
 
 .main-header {

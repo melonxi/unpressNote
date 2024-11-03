@@ -1,5 +1,5 @@
 <template>
-  <el-container class="ai-area-container">
+  <el-container class="ai-area-container" ref="aiAreaRef">
     <transition name="slide">
       <AiHistory v-show="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
     </transition>
@@ -9,9 +9,10 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import AiHistory from './AiAreaSubcomponents/AiHistory.vue'
 import AiBar from './AiAreaSubcomponents/AiBar.vue'
+import { useResizeObserver } from '@vueuse/core'
 
 const props = defineProps({
   aiAreaWidth: {
@@ -22,17 +23,16 @@ const props = defineProps({
     type: Number,
     required: true
   },
-  aiBarWidth: {
-    type: Number,
-    required: true
-  },
   showAiHistory: {
     type: Boolean,
     required: true
   }
 })
 
-const emit = defineEmits(['updateAiHistoryRatio'])
+const emit = defineEmits(['updateAiHistoryWidth'])
+
+// 添加初始比例存储
+const initialRatio = ref(null)
 
 const startResizing = (event) => {
   event.preventDefault()
@@ -41,15 +41,16 @@ const startResizing = (event) => {
 
   const resize = (mouseMoveEvent) => {
     const deltaX = mouseMoveEvent.clientX - startX
-    const newHistoryWidth = Math.max(50, Math.min(props.aiAreaWidth - 50, startHistoryWidth + deltaX))
-    const newRatio = newHistoryWidth / props.aiAreaWidth
-    emit('updateAiHistoryRatio', newRatio)
+    const newHistoryWidth = Math.max(100, Math.min(props.aiAreaWidth - 200, startHistoryWidth + deltaX))
+    emit('updateAiHistoryWidth', newHistoryWidth)
   }
 
   const stopResizing = () => {
     window.removeEventListener('mousemove', resize)
     window.removeEventListener('mouseup', stopResizing)
     document.body.style.cursor = 'default'
+    // 更新初始比例
+    initialRatio.value = props.aiHistoryWidth / props.aiAreaWidth
   }
 
   window.addEventListener('mousemove', resize)
@@ -57,9 +58,33 @@ const startResizing = (event) => {
   document.body.style.cursor = 'col-resize'
 }
 
-// 修改 aiBarWidth 的计算方式
 const computedAiBarWidth = computed(() => {
   return props.showAiHistory ? props.aiAreaWidth - props.aiHistoryWidth : props.aiAreaWidth
+})
+
+const aiAreaRef = ref(null)
+
+// 修改 ResizeObserver 的处理逻辑
+useResizeObserver(aiAreaRef, (entries) => {
+  const entry = entries[0]
+  const { width } = entry.contentRect
+  
+  if (props.showAiHistory) {
+    // 首次计算比例
+    if (initialRatio.value === null) {
+      initialRatio.value = props.aiHistoryWidth / props.aiAreaWidth
+    }
+
+    // 按比例计算新的宽度
+    const newHistoryWidth = Math.round(width * initialRatio.value)
+    
+    // 确保最小和最大宽度限制
+    const constrainedWidth = Math.max(100, Math.min(width - 200, newHistoryWidth))
+    
+    if (constrainedWidth !== props.aiHistoryWidth) {
+      emit('updateAiHistoryWidth', constrainedWidth)
+    }
+  }
 })
 </script>
 
@@ -79,7 +104,7 @@ const computedAiBarWidth = computed(() => {
   display: flex;
   flex-direction: row;
   width: 100%;
-  height: 100vh;
+  height: 100%;
   position: relative;
 }
 

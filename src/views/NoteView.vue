@@ -1,5 +1,5 @@
 <template>
-  <el-container class="note-view">
+  <el-container class="note-view" ref="containerRef">
     <!-- 修改侧边栏部分，添加 transition -->
     <transition name="slide-sidebar">
       <SideBar v-show="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
@@ -7,7 +7,13 @@
     <!-- 左侧边栏调整器 -->
     <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
-    <MainArea :style="{ width: `calc(100% - ${sidebarWidth}px - ${pluginBarWidth}px)` }" />
+    <MainArea 
+      :style="{ 
+        width: `calc(100% - ${showSidebar ? sidebarWidth : 0}px - ${showPluginBar ? pluginBarWidth : 0}px)`,
+        transition: 'width 0.2s ease-out'
+      }" 
+      class="main-area"
+    />
     <!-- 插件栏调整器 -->
     <div v-show="showPluginBar" class="resizer plugin-bar-resizer" @mousedown="startResizing('pluginBar', $event)"></div>
     <!-- 插件栏 -->
@@ -16,9 +22,8 @@
         <AiArea v-if="currentPlugin === 'aiArea'" 
           :aiAreaWidth="pluginBarWidth"
           :aiHistoryWidth="aiHistoryWidth"
-          :aiBarWidth="aiBarWidth"
           :showAiHistory="showAiHistory"
-          @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
+          @updateAiHistoryWidth="aiHistoryWidth = $event"
         />
         <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
       </div>
@@ -39,13 +44,14 @@ import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
 import NoteInfArea from '../components/NoteInfArea.vue'
 import SearchAll from '../components/SearchAll.vue'
+import { useResizeObserver } from '@vueuse/core'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const sidebarWidth = ref(300)
 const pluginBarWidth = ref(350)
-const aiHistoryWidthRatio = ref(0.3)
+const aiHistoryWidth = ref(105)
 
 const showSidebar = ref(true)
 const showPluginBar = ref(true)
@@ -64,12 +70,14 @@ const toggleSearch = () => {
 // 提供变量给子组件
 provide('noteHeaderHeight', noteHeaderHeight)
 provide('noteFooterHeight', noteFooterHeight)
+
 provide('sidebarWidth', sidebarWidth)
 provide('pluginBarWidth', pluginBarWidth)
+
 provide('showSidebar', showSidebar)
 provide('showPluginBar', showPluginBar)
 provide('showAiHistory', showAiHistory)
-provide('aiHistoryWidthRatio', aiHistoryWidthRatio)
+
 provide('currentPlugin', currentPlugin)
 provide('toggleSearch', toggleSearch)
 
@@ -112,7 +120,7 @@ const startResizing = (type, event) => {
       newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
     } else if (type === 'pluginBar') {
-      newWidth = Math.max(50, Math.min(window.innerWidth * 2/3, startWidth - deltaX))
+      newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth - deltaX))
       pluginBarWidth.value = newWidth
     }
   }
@@ -128,21 +136,21 @@ const startResizing = (type, event) => {
   document.body.style.cursor = 'col-resize'
 }
 
-// 监听窗口大小变化
-window.addEventListener('resize', () => {
-  const maxSidebarWidth = window.innerWidth * 2/3
-  const maxPluginBarWidth = window.innerWidth / 3
+// 替换现有的 window resize 监听代码
+const containerRef = ref(null)
+
+// 使用 ResizeObserver 监听容器大小变化
+useResizeObserver(containerRef, (entries) => {
+  const entry = entries[0]
+  const { width } = entry.contentRect
+  
+  // 计算最大宽度限制
+  const maxSidebarWidth = width /3
+  const maxPluginBarWidth = width / 3
+  
+  // 调整宽度
   sidebarWidth.value = Math.min(sidebarWidth.value, maxSidebarWidth)
   pluginBarWidth.value = Math.min(pluginBarWidth.value, maxPluginBarWidth)
-})
-
-// 新的计算属性
-const aiHistoryWidth = computed(() => {
-  return showAiHistory.value ? Math.round(pluginBarWidth.value * aiHistoryWidthRatio.value) : 0
-})
-
-const aiBarWidth = computed(() => {
-  return pluginBarWidth.value - aiHistoryWidth.value
 })
 
 // 添加键盘事件处理函数
@@ -252,5 +260,9 @@ onUnmounted(() => {
   right: auto;  /* 移除之前可能存在的 right 属性 */
   left: 0;
   transform: translateX(-100%);
+}
+
+.main-area {
+  will-change: width;
 }
 </style>
