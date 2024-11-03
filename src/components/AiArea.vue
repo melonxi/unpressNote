@@ -1,8 +1,10 @@
 <template>
   <el-container class="ai-area-container">
-    <AiHistory v-if="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
-    <div v-if="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
-    <AiBar :style="{ width: `${computedAiBarWidth}px`, flexGrow: 1 }" class="ai-bar" />
+    <transition name="slide">
+      <AiHistory v-show="showAiHistory" :style="{ width: `${aiHistoryWidth}px` }" class="ai-history" />
+    </transition>
+    <div v-show="showAiHistory" class="resizer ai-history-resizer" @mousedown="startResizing"></div>
+    <AiBar :style="{ width: `${computedAiBarWidth}px` }" class="ai-bar" />
   </el-container>
 </template>
 
@@ -62,11 +64,23 @@ const computedAiBarWidth = computed(() => {
 </script>
 
 <style scoped>
+.slide-enter-active,
+.slide-leave-active {
+  transition: all 0.2s ease-out;
+}
+
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+
 .ai-area-container {
   display: flex;
   flex-direction: row;
   width: 100%;
   height: 100vh;
+  position: relative;
 }
 
 .ai-bar {

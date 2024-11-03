@@ -1,5 +1,5 @@
 <template>
-  <el-aside v-show="showSidebar" :width="`${sidebarWidth}px`" class="sidebar">
+  <el-aside :width="`${sidebarWidth}px`" class="sidebar">
     <el-container class="sidebar-container">
       <el-header :height="noteHeaderHeight" class="sidebar-header">
         <SidebarToolBar 
@@ -79,21 +79,20 @@ function changeManagementView(view) {
 .sidebar {
   z-index: 2;
   height: 100%;
-  overflow: hidden; /* 添加这一行 */
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-
   background-color: var(--background-color-page);
   transition: width 0.2s ease-out;
-  
-  
+  transform-origin: left;
+  will-change: transform;
 }
 
 .sidebar-container {
   height: 100%;
   display: flex;
   flex-direction: column;
-  min-width: 100%; /* 添加这一行 */
+  min-width: 100%;
 }
 
 .sidebar-header, .sidebar-footer {
@@ -116,7 +115,7 @@ function changeManagementView(view) {
   overflow-y: auto;
   background-color: var(--background-color-page);
   transition: flex 0.3s ease;
-  padding-bottom: 8px; /* 添加底部内边距 */
+  padding-bottom: 8px;
 }
 
 .divider {
@@ -128,19 +127,19 @@ function changeManagementView(view) {
     var(--border-color, #e0e0e0) 90%,
     transparent
   );
-  margin: 0 16px; /* 左右留出空间 */
-  opacity: 0.6; /* 使分界线更柔和 */
+  margin: 0 16px;
+  opacity: 0.6;
 }
 
 .note-list {
   flex-grow: 1;
   overflow-y: auto;
   transition: flex 0.3s ease;
-  padding-top: 8px; /* 添加顶部内边距 */
+  padding-top: 8px;
 }
 
 .note-list.shifted {
-  flex: 0 0 calc(66.67% - 1px); /* 减去分界线的高度 */
+  flex: 0 0 calc(66.67% - 1px);
 }
 
 .fade-enter-active, .fade-leave-active {

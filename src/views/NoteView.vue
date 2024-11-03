@@ -1,24 +1,28 @@
 <template>
   <el-container class="note-view">
-    <!-- 左侧边栏 -->
-    <SideBar v-if="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
+    <!-- 修改侧边栏部分，添加 transition -->
+    <transition name="slide-sidebar">
+      <SideBar v-show="showSidebar" :style="{ width: `${sidebarWidth}px` }" />
+    </transition>
     <!-- 左侧边栏调整器 -->
     <div v-if="showSidebar" class="resizer left-resizer" @mousedown="startResizing('sidebar', $event)"></div>
     <!-- 主要内容区域 -->
     <MainArea :style="{ width: `calc(100% - ${sidebarWidth}px - ${pluginBarWidth}px)` }" />
     <!-- 插件栏调整器 -->
-    <div v-if="showPluginBar" class="resizer plugin-bar-resizer" @mousedown="startResizing('pluginBar', $event)"></div>
+    <div v-show="showPluginBar" class="resizer plugin-bar-resizer" @mousedown="startResizing('pluginBar', $event)"></div>
     <!-- 插件栏 -->
-    <div v-if="showPluginBar" class="plugin-bar" :style="{ width: `${pluginBarWidth}px` }">
-      <AiArea v-if="currentPlugin === 'aiArea'" 
-        :aiAreaWidth="pluginBarWidth"
-        :aiHistoryWidth="aiHistoryWidth"
-        :aiBarWidth="aiBarWidth"
-        :showAiHistory="showAiHistory"
-        @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
-      />
-      <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
-    </div>
+    <transition name="slide-plugin">
+      <div v-show="showPluginBar" class="plugin-bar" :style="{ width: `${pluginBarWidth}px` }">
+        <AiArea v-if="currentPlugin === 'aiArea'" 
+          :aiAreaWidth="pluginBarWidth"
+          :aiHistoryWidth="aiHistoryWidth"
+          :aiBarWidth="aiBarWidth"
+          :showAiHistory="showAiHistory"
+          @updateAiHistoryRatio="aiHistoryWidthRatio = $event"
+        />
+        <NoteInfArea v-else-if="currentPlugin === 'noteInfArea'" />
+      </div>
+    </transition>
 
     <!-- 添加 SearchAll 组件 -->
     <search-all
@@ -210,11 +214,43 @@ onUnmounted(() => {
   border-top-left-radius: 8px;
   border-bottom-left-radius: 8px;
   box-shadow: -1px 0 0 rgba(0, 0, 0, 0.05);
-  will-change: width;
+  will-change: transform, width;
+  transform-origin: right;
 }
 
 /* 添加对话框样式确保在最上层 */
 :deep(.el-dialog__wrapper) {
   z-index: 2000 !important;
+}
+
+/* 添加侧边栏过渡动画样式 */
+.slide-sidebar-enter-active,
+.slide-sidebar-leave-active {
+  transition: all 0.2s ease-out;
+}
+
+.slide-sidebar-enter-from,
+.slide-sidebar-leave-to {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+
+/* 添加插件栏过渡动画样式 */
+.slide-plugin-enter-active,
+.slide-plugin-leave-active {
+  transition: all 0.2s ease-out;
+}
+
+.slide-plugin-enter-from,
+.slide-plugin-leave-to {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+/* 调整器样式修改 */
+.plugin-bar-resizer {
+  right: auto;  /* 移除之前可能存在的 right 属性 */
+  left: 0;
+  transform: translateX(-100%);
 }
 </style>
