@@ -15,22 +15,26 @@
             :value="item.value"
           />
         </el-select>
-        <!-- 添加引用选项 -->
-        <div class="reference-options">
-          <el-checkbox v-model="includeTitle">引用标题</el-checkbox>
-          <el-checkbox v-model="includeContent">引用内容</el-checkbox>
+        
+        <div class="input-group">
+          <!-- 将引用选项移到左侧并垂直排列 -->
+          <div class="reference-options">
+            <el-checkbox v-model="includeTitle" class="compact-checkbox">引用标题</el-checkbox>
+            <el-checkbox v-model="includeContent" class="compact-checkbox">引用内容</el-checkbox>
+          </div>
+          
+          <el-input
+            v-model="prompt"
+            type="textarea"
+            :rows="2"
+            :placeholder="selectedPromptType === 'custom' ? '输入你的写作提示...' : '补充提示（选填）...'"
+            :disabled="isGenerating"
+            @keydown.enter.exact.prevent="handleEnter"
+            @keydown.enter.shift.exact="handleShiftEnter"
+            ref="promptInput"
+            class="prompt-input"
+          />
         </div>
-        <el-input
-          v-model="prompt"
-          type="textarea"
-          :rows="2"
-          :placeholder="selectedPromptType === 'custom' ? '输入你的写作提示...' : '补充提示（选填）...'"
-          :disabled="isGenerating"
-          @keydown.enter.exact.prevent="handleEnter"
-          @keydown.enter.shift.exact="handleShiftEnter"
-          ref="promptInput"
-          class="prompt-input"
-        />
       </div>
 
       <!-- 修改按钮组，添加关闭按钮 -->
@@ -430,7 +434,7 @@ const remove = () => {
     if (result) {
       console.info('AI 写作助手节点删除成功')
     } else {
-      console.warn('AI 写作助手节点删除失败')
+      console.warn('AI 写作助手节删除失败')
     }
     
     console.debug('删除后的编辑器状态:', props.editor.getJSON())
@@ -599,25 +603,60 @@ watch(prompt, (newPrompt) => {
 
 .prompt-container {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 12px;
   margin-bottom: 12px;
 }
 
+.input-group {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  min-height: 60px;
+}
+
+.reference-options {
+  width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-left: 6px;
+  padding-right: 6px;
+  background-color: #ffffff;
+  border-radius: 4px;
+  border: 1px solid #dcdfe6;
+}
+
+.compact-checkbox {
+  :deep(.el-checkbox__label) {
+    font-size: 13px;
+    line-height: 1;
+  }
+  margin-bottom: 0;
+  padding: 2px 0;
+}
+
 .prompt-selector {
   width: 120px;
-  flex-shrink: 0;
 }
 
 .prompt-input {
   flex-grow: 1;
-  min-width: 200px;
-}
-
-.reference-options {
   display: flex;
-  gap: 12px;
-  align-items: center;
+  
+  :deep(.el-textarea) {
+    flex-grow: 1;
+    display: flex;
+  }
+  
+  :deep(.el-textarea__inner) {
+    height: 100% !important;
+    min-height: 100% !important;
+    flex-grow: 1;
+    resize: none;
+  }
 }
 
 /* 添加旋转动画样式 */
