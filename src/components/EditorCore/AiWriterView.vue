@@ -27,7 +27,7 @@
           v-model="selectedPromptType"
           placeholder="选择提示类型"
           class="prompt-selector"
-        >
+        > 
           <el-option
             v-for="item in promptTypes"
             :key="item.value"
@@ -70,9 +70,8 @@
           </el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="title">根据标题思考</el-dropdown-item>
+              <el-dropdown-item command="title">根据标思考</el-dropdown-item>
               <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
-              <el-dropdown-item command="subdocument">创建相关子文档</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -90,6 +89,13 @@
           :disabled="isGenerating || !generatedText"
         >
           插入到原文
+        </el-button>
+        <el-button 
+          type="primary"
+          @click="createSubdocumentAndInsert"
+          :disabled="isGenerating || !generatedText"
+        >
+          创建子文档
         </el-button>
       </div>
 
@@ -110,6 +116,8 @@ import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
 import Paragraph from '@tiptap/extension-paragraph'
 import { generateJSON } from '@tiptap/html'
+import MarkdownIt from 'markdown-it'
+import TurndownService from 'turndown'
 
 import { useAIStore } from '@/store/aiChatStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -269,9 +277,6 @@ const handleCommand = (command) => {
     case 'content':
       generateFromContent();
       break;
-    case 'subdocument':
-      createSubdocumentAndInsert();
-      break;
   }
 }
 
@@ -279,7 +284,12 @@ const handleCommand = (command) => {
 const generateFromTitle = async () => {
   try {
     const title = currentNoteTitle.value;
-    const titlePrompt = `你是tiptap编辑器的续写助手，请根据标题"${title}"，为我生成一篇合适的文档，遵循tiptap的html格式，但不要带任何的html标志。`;
+    const titlePrompt = `你是一个精通写作的专家。请根据标题"${title}"，为我生成一篇合适的文档。
+
+要求：
+1. 直接输出markdown格式的内容
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）`;
+
     prompt.value = titlePrompt;
     await generateText();
   } catch (error) {
@@ -291,8 +301,20 @@ const generateFromTitle = async () => {
 // 根据内容续写
 const generateFromContent = async () => {
   try {
+    const title = currentNoteTitle.value;
     const content = props.editor.getHTML();
-    const contentPrompt = `你是tiptap编辑器的续写助手，请在以下内容基础上, 继续写下去，遵循tiptap的html格式，但不要带任何的html标志。: ${content}`;
+    console.log("content", content)
+    const prefix = htmlToMarkdown(content);
+    console.log("prefix", prefix)
+    const contentPrompt = `你是一个精通写作的专家。请基于当前文档的标题和已有的内容进行续写：
+
+文档标题：${title}
+文档内容：${prefix}
+
+要求：
+1. 直接输出markdown格式的内容
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）`;
+
     prompt.value = contentPrompt;
     await generateText();
   } catch (error) {
@@ -301,23 +323,62 @@ const generateFromContent = async () => {
   }
 }
 
-// 修改 insertText 函数
+//使用markdown-it库将markdown转换为html
+const markdownToHtml = (markdown) => {
+  const md = new MarkdownIt();
+  return md.render(markdown);
+}
+
+//使用turndown库将html转换为markdown
+const htmlToMarkdown = (html) => {
+  const turndownService = new TurndownService();
+  return turndownService.turndown(html);
+}
+
+// Add this helper function to detect if text is markdown
+const isMarkdown = (text) => {
+  // Basic markdown indicators
+  const markdownPatterns = [
+    /^#\s/m,           // Headers
+    /\*\*(.*?)\*\*/,   // Bold
+    /\*(.*?)\*/,       // Italic
+    /\[(.*?)\]\((.*?)\)/, // Links
+    /^\s*[-*+]\s/m,    // Lists
+    /^\s*\d+\.\s/m,    // Numbered lists
+    /^>\s/m,           // Blockquotes
+    /`(.*?)`/,         // Inline code
+  ];
+
+  return markdownPatterns.some(pattern => pattern.test(text));
+}
+
+// Modify insertText function
 const insertText = () => {
-  if (props.editor && generatedText.value) {
-    const { from, to } = props.editor.state.selection
-    console.log("from", from, "to", to)
-    props.editor
-      .chain()
-      .focus()
-      .insertContent(generatedText.value)
-      .run()
-    
-    console.info('AI 写作助手内容已插入')
-    ElMessage.success('文本已插入')
-  } else {
+  if (!props.editor || !generatedText.value) {
     console.warn('编辑器实例不可用或没有生成的文本')
     ElMessage.warning('没有可插入的文本')
+    return
   }
+
+  let contentToInsert = generatedText.value
+  
+  // Convert to HTML if content appears to be markdown
+  if (isMarkdown(contentToInsert)) {
+    console.info('检测到Markdown格式，转换为HTML')
+    contentToInsert = markdownToHtml(contentToInsert)
+  }
+
+  const { from, to } = props.editor.state.selection
+  console.log("from", from, "to", to)
+  
+  props.editor
+    .chain()
+    .focus()
+    .insertContent(contentToInsert)
+    .run()
+  
+  console.info('AI 写作助手内容已插入')
+  ElMessage.success('文本已插入')
 }
 
 // 移除AI写作助手节点

@@ -415,9 +415,9 @@ export const useAIStore = defineStore('ai', () => {
       },
       {
           "role": "assistant",
-          "content": "Notion作为一个多功能笔记和知识管理工具，能够被很多人所喜爱和广泛使用，主要得益于以下几个方面的原因：\n\n1. **灵活性与可定制性**：Notion允许用户根据自己的需求自定义页面布局、样式和插件。种高度的个性化定制使得Notion可以适应各种不同的工作或学习场景。\n\n2. **协作功能强大**：Notion提供了强大的协作工具，包括实时同步编辑、评论、版本控制等特性，非常合团队项目管理或者与他人共享文档时使用。\n\n3. **跨平台支持**：Notion可以在多种设备和操作系统上运行，包括iOS、Android、Windows、Mac以及网页端。这意味着用户可以随时随地访问自己的数据。\n\n4. **丰富的插件生态系统**：Notion拥有庞大的插件市场（即插件商店），通过安装合适的插件，用户可以获得更广泛的功能来满足特定需求，比如时间管理、日程安排、任务列表等。\n\n5. **易于学习和使用**：尽管功能强大，Notion的界面友好且易于上手。它提供了详细的文档教程和视频指南，帮助新用户快速掌握基本操作，并深入了解其全部潜力。\n\n6. **强大的搜索功能**：Notion内置了强大的搜索工具，在庞大的笔记结构中能够迅速找到所需的条目。\n\n7. **社区活跃**：Notion有一个积极的开发者社区以及广泛的用户群。这不仅有助于技术问题的解决，也促进了新功能和改进的提出与实现。\n\n综上所述，这些特性使得Notion成为一个适合个人使用、团队协作以及专业项目管理等多种需求的强大工具。"
+          "content": "Notion作为一个多功能笔记和知识管理工具，能够被很多人所喜爱和广泛使用，主要得益于以下几个方面的原因：\n\n1. **灵活性与可定制性**：Notion允许用户根据自己的需求自定义页面布局、样式和插件。种高度的个性化定制使得Notion可以适应各种不同的工作或学习场景。\n\n2. **协作功能强大**：Notion提供了大的协作工具，包括实时同步编辑、评论、版本控制等特性，非常合团队项目管理或者与他人共享文档时使用。\n\n3. **跨平台支持**：Notion可以在多种设备和操作系统上运行，包括iOS、Android、Windows、Mac以及网页端。这意味着用户可以随时随地访问自己的数据。\n\n4. **丰富的插件生态系统**：Notion拥有庞大的插件市场（即插件商店），通过安装合适的插件，用户可以获得更广泛的功能来满足特定需求，比如时间管理、日程安排、任务列表等。\n\n5. **易于学习和使用**：尽管功能强大，Notion的界面友好且易于上手。它提供了详细的文档教程和视频指南，帮助新用户快速掌握基本操作，并深入了解其全部潜力。\n\n6. **强大的搜索功能**：Notion内置了强大的搜索工具，在庞大的笔记结构中能够迅速找到所需的条目。\n\n7. **社区活跃**：Notion有一个积极的开发者社区以及广泛的用户群。这不仅有助于技术问题的解决，也促进了新功能和改进的提出与实现。\n\n综上所述，这些特性使得Notion成为一个适合个人使用、团队协作以及专业项目管理等多种需求的强大工具。"
       },
-      ...messages // 展开原始消息数组
+      ...messages // 开原始消息数组
     ];
 
     try {
@@ -540,24 +540,40 @@ export const useAIStore = defineStore('ai', () => {
       throw new Error('未选择自动补全配置文件。请在设置中选择一个Autocomplete配置文件。')
     }
 
+    const systemPrompt = {
+      role: 'system',
+      content: `你是一个专业的文本补全助手。你的任务是：
+                1. 基于上下文生成自然流畅的文本内容
+                2. 保持与上下文一致的写作风格和语气，确保生成内容在语义上自然衔接
+                3. 直接输出补全内容，不要添加任何解释或标记，不要重复前文或后文的内容`
+    }
+
+    const userPrompt = {
+      role: 'user',
+      content: `
+                前文：
+                ${prefix}
+                后文：
+                ${suffix}`
+    }
+
     if (currentAutocompleteProfile.value.interfaceType === 'ollama') {
-      // Ollama implementation
       const ollamaProfile = currentAutocompleteProfile.value.ollama
       if (!ollamaProfile || !ollamaProfile.model) {
         throw new Error('Ollama自动补全配置不完整。请在AI设置中设置Ollama模型。')
       }
 
       try {
-        const response = await ollama.generate({
+        const response = await ollama.chat({
           model: ollamaProfile.model,
-          prompt: prefix,
-          suffix: suffix,
+          messages: [systemPrompt, userPrompt],
           baseUrl: ollamaProfile.baseUrl,
           ...options,
         })
+
         return {
           choices: [{
-            text: response.response,
+            text: response.message.content,
             index: 0,
             finish_reason: 'stop'
           }],
@@ -568,7 +584,6 @@ export const useAIStore = defineStore('ai', () => {
         throw error
       }
     } else if (currentAutocompleteProfile.value.interfaceType === 'openai') {
-      // OpenAI implementation
       const {
         apiKey,
         baseURL,
@@ -590,11 +605,10 @@ export const useAIStore = defineStore('ai', () => {
       })
 
       try {
-        const prompt = `生成一段内容，使得这段内容在语义上和前后文本自然衔接。不要添加任何解释或其他提示内容。\n前序文本：\n${prefix}\n后续文本：\n${suffix}`
-        console.log('OpenAI自动补全提示：', prompt)
+        console.log('OpenAI自动补全提示：', userPrompt.content)
         const response = await openai.chat.completions.create({
           model: model,
-          messages: [{ role: 'user', content: prompt }],
+          messages: [systemPrompt, userPrompt],
           ...options,
         })
 
