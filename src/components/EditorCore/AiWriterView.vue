@@ -51,10 +51,20 @@
           <el-button 
             type="primary" 
             @click="generateText(true)"
-            :loading="isGenerating"
+            :loading="false"
             :disabled="isGenerating"
           >
-            {{ buttonText }}
+            <send v-if="!isGenerating && !isInterrupted" theme="outline" />
+            <loading
+              v-else-if="isGenerating"
+              theme="outline"
+              :class="{ 'icon-spin': true }"
+            />
+            <loading
+              v-else-if="isInterrupted"
+              theme="outline"
+              :class="{ 'icon-spin': false }"
+            />
           </el-button>
         </el-tooltip>
         <el-button 
@@ -63,22 +73,27 @@
           @click="handleStopGeneration"
           :disabled="false"
         >
-          {{ isGenerating ? '停止' : '继续生成' }}
+          <pause-one v-if="isGenerating" theme="outline" />
+          <play v-else theme="outline" />
         </el-button>
-        <el-button 
-          type="success" 
-          @click="insertText" 
-          :disabled="isGenerating || !generatedText"
-        >
-          插入到原文
-        </el-button>
-        <el-button 
-          type="primary"
-          @click="createSubdocumentAndInsert"
-          :disabled="isGenerating || !generatedText"
-        >
-          创建为生成内容子文档,并引用
-        </el-button>
+        <el-tooltip content="插入到原文" placement="top">
+          <el-button 
+            type="success" 
+            @click="insertText" 
+            :disabled="isGenerating || !generatedText"
+          >
+            <edit-one theme="outline"/>
+          </el-button>
+        </el-tooltip>
+        <el-tooltip content="创建为生成内容子文档,并引用" placement="top">
+          <el-button 
+            type="primary"
+            @click="createSubdocumentAndInsert"
+            :disabled="isGenerating || !generatedText"
+          >
+            <file-addition-one theme="outline"/>
+          </el-button>
+        </el-tooltip>
       </div>
 
       <!-- 生成的文本显示区域 -->
@@ -93,7 +108,7 @@
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'
-import { Robot, Close } from '@icon-park/vue-next'
+import { Robot, Close, EditOne, FileAdditionOne, Send, Loading, PauseOne, Play } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
 import TurndownService from 'turndown'
@@ -614,6 +629,20 @@ watch(prompt, (newPrompt) => {
   display: flex;
   gap: 12px;
   align-items: center;
+}
+
+/* 添加旋转动画样式 */
+.icon-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
 

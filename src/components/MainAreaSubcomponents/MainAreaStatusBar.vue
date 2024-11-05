@@ -35,7 +35,7 @@
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, LoadingOne as LoadingOneIcon } from '@icon-park/vue-next'
+import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 
