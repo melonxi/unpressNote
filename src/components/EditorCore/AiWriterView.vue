@@ -12,18 +12,6 @@
       <!-- 输入区域改为提示词容器 -->
       <div class="prompt-container">
         <el-select
-          v-model="selectedReference"
-          placeholder="引用内容"
-          class="reference-selector"
-        >
-          <el-option
-            v-for="item in referenceTypes"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
-        <el-select
           v-model="selectedPromptType"
           placeholder="选择提示类型"
           class="prompt-selector"
@@ -35,11 +23,16 @@
             :value="item.value"
           />
         </el-select>
+        <!-- 添加引用选项 -->
+        <div class="reference-options">
+          <el-checkbox v-model="includeTitle">引用标题</el-checkbox>
+          <el-checkbox v-model="includeContent">引用内容</el-checkbox>
+        </div>
         <el-input
           v-model="prompt"
           type="textarea"
           :rows="2"
-          placeholder="输入你的写作提示..."
+          :placeholder="selectedPromptType === 'custom' ? '输入你的写作提示...' : '补充提示（选填）...'"
           :disabled="isGenerating"
           @keydown.enter.exact.prevent="handleEnter"
           @keydown.enter.shift.exact="handleShiftEnter"
@@ -64,17 +57,6 @@
             {{ buttonText }}
           </el-button>
         </el-tooltip>
-        <el-dropdown @command="handleCommand" trigger="hover">
-          <el-button type="info">
-            更多点子 <el-icon class="el-icon--right"><arrow-down /></el-icon>
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="title">根据标思考</el-dropdown-item>
-              <el-dropdown-item command="content">根据内容续写</el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
         <el-button 
           v-if="isGenerating || isInterrupted"
           type="warning" 
@@ -88,14 +70,14 @@
           @click="insertText" 
           :disabled="isGenerating || !generatedText"
         >
-          插入到原文
+          将生成内容插入到原文
         </el-button>
         <el-button 
           type="primary"
           @click="createSubdocumentAndInsert"
           :disabled="isGenerating || !generatedText"
         >
-          创建子文档
+          将生成内容创建为子文档,并引用子文档
         </el-button>
       </div>
 
@@ -111,7 +93,7 @@
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'
-import { Robot, Close, ArrowDown } from '@icon-park/vue-next'
+import { Robot, Close } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
 import TurndownService from 'turndown'
@@ -153,19 +135,60 @@ const promptInput = ref(null);
 const selectedPromptType = ref('custom')
 const promptTypes = [
   { label: '自定义提示', value: 'custom' },
-  { label: '续写内容', value: 'continue' },
-  { label: '总结内容', value: 'summarize' },
-  { label: '优化表达', value: 'optimize' },
+  { label: '续写当前文档', value: 'continue' },
+  { label: '生成文档大纲', value: 'outline' },
+  { label: '生成待办清单', value: 'todo' },
+  { label: '总结当前内容', value: 'summarize' },
+  { label: '优化当前表达', value: 'optimize' },
 ]
 
-// 添加引用选择相关的响应式变量
-const selectedReference = ref('')
-const referenceTypes = [
-  { label: '不引用', value: '' },
-  { label: '引用标题', value: 'title' },
-  { label: '引用内容', value: 'content' },
-  { label: '标题和内容', value: 'both' }
-]
+const includeTitle = ref(true)
+const includeContent = ref(true)
+
+// 添加提示词模板函数
+const getPromptTemplate = (type, title = '', content = '') => {
+  // Convert HTML content to Markdown if content exists
+  const markdownContent = content ? htmlToMarkdown(content) : ''
+  
+  const referenceText = title && markdownContent 
+    ? `基于标题"${title}"和以下内容：\n${markdownContent}\n`
+    : title 
+      ? `基于标题"${title}"\n`
+      : markdownContent 
+        ? `基于以下内容：\n${markdownContent}\n`
+        : ''
+
+  const templates = {
+    continue: `${referenceText}请继续写下去，保持风格一致。要求：
+1. 直接输出markdown格式的内容
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 内容要连贯流畅`,
+    
+    outline: `${referenceText}请生成一个详细的文档大纲。要求：
+1. 使用markdown格式的多级列表
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 结构要清晰完整`,
+    
+    todo: `${referenceText}请生成一个待办事项清单。要求：
+1. 使用\[ \]格式表示任务项目
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 条目要具体可执行`,
+    
+    summarize: `${referenceText}请总结核心要点。要求：
+1. 使用markdown格式
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 突出重点，简明扼要`,
+    
+    optimize: `${referenceText}请优化当前的表达。要求：
+1. 保持原意的基础上使表达更专业
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 输出优化后的完整内容`,
+    
+    custom: referenceText
+  }
+
+  return templates[type] || ''
+}
 
 // 计算属性：根据当前状态决定按钮文本
 const buttonText = computed(() => {
@@ -214,22 +237,29 @@ const handleStopGeneration = () => {
 
 // 修改 generateText 函数
 const generateText = async () => {
-  if (!prompt.value.trim()) {
+  if (!prompt.value.trim() && selectedPromptType.value === 'custom') {
     ElMessage.warning('请先输入一些想法，让AI帮你生成')
     return
   }
   
   if (isGenerating.value) return
 
-  logState('Before generation');
+  logState('Before generation')
   isGenerating.value = true
   isGenerationComplete.value = false
   
+  // 组合最终的提示词
+  const title = includeTitle.value ? currentNoteTitle.value : ''
+  const content = includeContent.value ? props.editor.getHTML() : ''
+  const templatePrompt = getPromptTemplate(selectedPromptType.value, title, content)
+  const finalPrompt = templatePrompt 
+    ? `${templatePrompt}\n${prompt.value}` 
+    : prompt.value
+  console.log("finalPrompt", finalPrompt)
   // Only clear the text if not in interrupted state
   if (!isInterrupted.value) {
     generatedText.value = ''
   } else {
-    // Reset interrupted state if continuing generation
     isInterrupted.value = false
   }
   
@@ -237,7 +267,7 @@ const generateText = async () => {
   
   try {
     const result = await aiStore.singleTurnConversation(
-      prompt.value,
+      finalPrompt,
       async (chunk) => {
         generatedText.value += chunk
         // Update the node attributes
@@ -407,7 +437,7 @@ const remove = () => {
 const createSubdocumentAndInsert = async () => {
   try {
     if (!generatedText.value) {
-      ElMessage.warning('没有生成的内容可插入')
+      ElMessage.warning('没有生成内容可插入')
       return
     }
     // 1. 根据生成内容生成标题
@@ -481,28 +511,9 @@ watch([isGenerating, isInterrupted, isGenerationComplete],
   );
 });
 
-// Add a watch for prompt changes
+// 监听prompt的变化
 watch(prompt, (newPrompt) => {
   props.updateAttributes({ prompt: newPrompt })
-})
-
-// 监听引用选择的变化
-watch(selectedReference, (newValue) => {
-  let referenceText = ''
-  
-  switch(newValue) {
-    case 'title':
-      referenceText = `参考标题："${currentNoteTitle.value}"\n`
-      break
-    case 'content':
-      referenceText = `参考内容：${props.editor.getHTML()}\n`
-      break
-    case 'both':
-      referenceText = `参考标题："${currentNoteTitle.value}"\n参考内容：${props.editor.getHTML()}\n`
-      break
-  }
-  
-  prompt.value = referenceText + (prompt.value.replace(/参考标题：.*\n|参考内容：.*\n/g, '') || '')
 })
 
 </script>
@@ -595,6 +606,7 @@ watch(selectedReference, (newValue) => {
 
 .prompt-container {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 12px;
 }
@@ -606,11 +618,13 @@ watch(selectedReference, (newValue) => {
 
 .prompt-input {
   flex-grow: 1;
+  min-width: 200px;
 }
 
-.reference-selector {
-  width: 100px;
-  flex-shrink: 0;
+.reference-options {
+  display: flex;
+  gap: 12px;
+  align-items: center;
 }
 </style>
 
