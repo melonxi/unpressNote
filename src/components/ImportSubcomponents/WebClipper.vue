@@ -11,26 +11,7 @@ import { Warehousing } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { generateJSON } from '@tiptap/html'
-import Document from '@tiptap/extension-document'
-import Paragraph from '@tiptap/extension-paragraph'
-import Text from '@tiptap/extension-text'
-import Heading from '@tiptap/extension-heading'
-import BulletList from '@tiptap/extension-bullet-list'
-import OrderedList from '@tiptap/extension-ordered-list'
-import ListItem from '@tiptap/extension-list-item'
-import Bold from '@tiptap/extension-bold'
-import Italic from '@tiptap/extension-italic'
-import Strike from '@tiptap/extension-strike'
-import Link from '@tiptap/extension-link'
-import Image from '@tiptap/extension-image'
-import CodeBlock from '@tiptap/extension-code-block'
-import Blockquote from '@tiptap/extension-blockquote'
-import HorizontalRule from '@tiptap/extension-horizontal-rule'
-import Table from '@tiptap/extension-table'
-import TableRow from '@tiptap/extension-table-row'
-import TableCell from '@tiptap/extension-table-cell'
-import TableHeader from '@tiptap/extension-table-header'
+import { htmlToJson } from '@/utils/editor'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -43,13 +24,8 @@ const showClipDialog = async () => {
     })
     if (url) {
       const { title, content } = await window.electronAPI.clipWebContent(url)
+      const tiptapJson = htmlToJson(content)
       
-      const tiptapJson = generateJSON(content, [
-        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
-        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
-        HorizontalRule, Table, TableRow, TableCell, TableHeader,
-      ])
-
       const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)

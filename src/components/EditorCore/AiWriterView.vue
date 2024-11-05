@@ -114,14 +114,12 @@ import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElToolti
 import { Robot, Close, ArrowDown } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
-import Paragraph from '@tiptap/extension-paragraph'
-import { generateJSON } from '@tiptap/html'
-import MarkdownIt from 'markdown-it'
 import TurndownService from 'turndown'
 
 import { useAIStore } from '@/store/aiChatStore'
 import { useNoteStore } from '@/store/noteStore'
 
+import { htmlToJson, markdownToHtml } from '@/utils/editor'
 
 // 定义组件的props
 const props = defineProps({
@@ -151,6 +149,24 @@ const generatedText = ref(props.node.attrs.generatedText || '') // 生成的文�
 const textContainer = ref(null) // 生成文本的容器引用
 const promptInput = ref(null);
 
+// Add new refs and data
+const selectedPromptType = ref('custom')
+const promptTypes = [
+  { label: '自定义提示', value: 'custom' },
+  { label: '续写内容', value: 'continue' },
+  { label: '总结内容', value: 'summarize' },
+  { label: '优化表达', value: 'optimize' },
+]
+
+// 添加引用选择相关的响应式变量
+const selectedReference = ref('')
+const referenceTypes = [
+  { label: '不引用', value: '' },
+  { label: '引用标题', value: 'title' },
+  { label: '引用内容', value: 'content' },
+  { label: '标题和内容', value: 'both' }
+]
+
 // 计算属性：根据当前状态决定按钮文本
 const buttonText = computed(() => {
   if (isGenerating.value) {
@@ -160,21 +176,6 @@ const buttonText = computed(() => {
   } else {
     return '根据提示生成文本'
   }
-})
-
-// 组件挂载时的操作
-onMounted(() => {
-  if (props.node.attrs.prompt) {
-    prompt.value = props.node.attrs.prompt
-    if (!props.node.attrs.generatedText) {
-      generateText()
-    }
-  }
-  
-  // Focus on the input field after component is mounted
-  nextTick(() => {
-    promptInput.value.focus();
-  });
 })
 
 // 处理回车键按下事件
@@ -323,12 +324,6 @@ const generateFromContent = async () => {
   }
 }
 
-//使用markdown-it库将markdown转换为html
-const markdownToHtml = (markdown) => {
-  const md = new MarkdownIt();
-  return md.render(markdown);
-}
-
 //使用turndown库将html转换为markdown
 const htmlToMarkdown = (html) => {
   const turndownService = new TurndownService();
@@ -409,107 +404,37 @@ const remove = () => {
   }
 }
 
-// 添加监听器来跟踪状态变化
-watch([isGenerating, isInterrupted, isGenerationComplete], 
-  ([newGenerating, newInterrupted, newComplete], 
-   [oldGenerating, oldInterrupted, oldComplete]) => {
-  console.log('State changed:',
-    `isGenerating: ${oldGenerating} -> ${newGenerating},`,
-    `isInterrupted: ${oldInterrupted} -> ${newInterrupted},`,
-    `isGenerationComplete: ${oldComplete} -> ${newComplete}`
-  );
-});
-
-// Add a watch for prompt changes
-watch(prompt, (newPrompt) => {
-  props.updateAttributes({ prompt: newPrompt })
-})
-
 const createSubdocumentAndInsert = async () => {
   try {
-    // 1. 生成文档内容
-    const contentPrompt = `你是tiptap编辑器的AI助手，请根据以下提示生成内容：${prompt.value}
-要求：
-1. 生成符合tiptap格式的JSON字符串
-2. 必须包含type: 'doc'和至少一个paragraph节点
-3. 内容要简明扼要，重点突出
-4. 不要包含任何的code代码块标志
-
-格式示例：
-{
-  "type": "doc",
-  "content": [
-    {
-      "type": "paragraph",
-      "content": [{ "type": "text", "text": "内容" }]
-    }
-  ]
-}`
-
-    prompt.value = contentPrompt;
-    await generateText();
-
     if (!generatedText.value) {
       ElMessage.warning('没有生成的内容可插入')
       return
     }
-
-    // 2. 验证生成的JSON格式
-    let parsedContent;
-    console.log("generatedText.value", generatedText.value)
-    try {
-      // 处理可能包含的代码块标记
-      let contentToProcess = generatedText.value;
-      if (contentToProcess.startsWith('```json')) {
-        contentToProcess = contentToProcess
-          .replace(/^```json\n/, '')  // 移除开头的 ```json
-          .replace(/\n```$/, '');     // 移除结尾的 ```
-      }
-      
-      parsedContent = JSON.parse(contentToProcess)
-      // 验证是否符合tiptap格式
-      if (!parsedContent.type || parsedContent.type !== 'doc') {
-        // 如果不符合格式，将内容转换为标准的tiptap格式
-        parsedContent = {
-          type: 'doc',
-          content: [{
-            type: 'paragraph',
-            content: [{ 
-              type: 'text', 
-              text: typeof parsedContent === 'string' ? parsedContent : JSON.stringify(parsedContent) 
-            }]
-          }]
-        }
-      }
-    } catch (e) {
-      // 如果JSON解析失败，将原始内容作为文本插入
-      console.warn('JSON parsing failed, falling back to text content:', e)
-      parsedContent = {
-        type: 'doc',
-        content: [{
-          type: 'paragraph',
-          content: [{ 
-            type: 'text', 
-            text: contentToProcess 
-          }]
-        }]
-      }
-    }
-
-    // 3. 生成标题
+    // 1. 根据生成内容生成标题
     const titlePrompt = `请为以下内容生成一个简短的标题：
-- 不超过10个字符
-- 突出核心主题
-- 避免特殊字符
-内容：${generatedText.value}`
+                        - 不超过10个字符
+                        - 突出核心主题
+                        - 避免特殊字符
+                        内容：${generatedText.value}`
     
     const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
     const title = generatedTitle?.slice(0, 10) || '新子文档'
-
+    let contentToInsert = generatedText.value
+  
+    // 2.子文档从markdown转换为html
+    console.log("markdown格式的插入文本", contentToInsert)
+    if (isMarkdown(contentToInsert)) {
+      console.info('检测到Markdown格式，转换为HTML')
+      contentToInsert = markdownToHtml(contentToInsert)
+    }
+    console.log("html格式的插入文本", contentToInsert)
+    // 3.子文档从html转换为tiptap的JSON格式
+    contentToInsert = htmlToJson(contentToInsert)
+    console.log("tiptap的JSON格式的插入文本", contentToInsert)
     // 4. 创建和插入文档
     const parentNoteId = noteStore.currentNoteId
     const newNoteId = await noteStore.createNote(parentNoteId, title)
-    await noteStore.updateNoteInEditor(newNoteId, 'content', parsedContent)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', contentToInsert)
 
     // 5. 插入链接
     const start = props.editor.state.selection.from
@@ -530,23 +455,36 @@ const createSubdocumentAndInsert = async () => {
   }
 }
 
-// Add new refs and data
-const selectedPromptType = ref('custom')
-const promptTypes = [
-  { label: '自定义提示', value: 'custom' },
-  { label: '续写内容', value: 'continue' },
-  { label: '总结内容', value: 'summarize' },
-  { label: '优化表达', value: 'optimize' },
-]
+// 组件挂载时的操作
+onMounted(() => {
+  if (props.node.attrs.prompt) {
+    prompt.value = props.node.attrs.prompt
+    if (!props.node.attrs.generatedText) {
+      generateText()
+    }
+  }
+  
+  // Focus on the input field after component is mounted
+  nextTick(() => {
+    promptInput.value.focus();
+  });
+})
 
-// 添加引用选择相关的响应式变量
-const selectedReference = ref('')
-const referenceTypes = [
-  { label: '不引用', value: '' },
-  { label: '引用标题', value: 'title' },
-  { label: '引用内容', value: 'content' },
-  { label: '标题和内容', value: 'both' }
-]
+// 添加监听器来跟踪状态变化
+watch([isGenerating, isInterrupted, isGenerationComplete], 
+  ([newGenerating, newInterrupted, newComplete], 
+   [oldGenerating, oldInterrupted, oldComplete]) => {
+  console.log('State changed:',
+    `isGenerating: ${oldGenerating} -> ${newGenerating},`,
+    `isInterrupted: ${oldInterrupted} -> ${newInterrupted},`,
+    `isGenerationComplete: ${oldComplete} -> ${newComplete}`
+  );
+});
+
+// Add a watch for prompt changes
+watch(prompt, (newPrompt) => {
+  props.updateAttributes({ prompt: newPrompt })
+})
 
 // 监听引用选择的变化
 watch(selectedReference, (newValue) => {
