@@ -215,6 +215,7 @@ const editor = useEditor({
       },
     }),
     Markdown.configure({
+      bulletListMarker: '-',
       transformPastedText: true,
       transformCopiedText: true,
     }),

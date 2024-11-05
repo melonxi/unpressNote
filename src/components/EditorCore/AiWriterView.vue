@@ -70,14 +70,14 @@
           @click="insertText" 
           :disabled="isGenerating || !generatedText"
         >
-          将生成内容插入到原文
+          插入到原文
         </el-button>
         <el-button 
           type="primary"
           @click="createSubdocumentAndInsert"
           :disabled="isGenerating || !generatedText"
         >
-          将生成内容创建为子文档,并引用子文档
+          创建为生成内容子文档,并引用
         </el-button>
       </div>
 
@@ -148,6 +148,7 @@ const includeContent = ref(true)
 // 添加提示词模板函数
 const getPromptTemplate = (type, title = '', content = '') => {
   // Convert HTML content to Markdown if content exists
+  console.log("获取的tiptap的Html内容", content)
   const markdownContent = content ? htmlToMarkdown(content) : ''
   
   const referenceText = title && markdownContent 
@@ -170,9 +171,9 @@ const getPromptTemplate = (type, title = '', content = '') => {
 3. 结构要清晰完整`,
     
     todo: `${referenceText}请生成一个待办事项清单。要求：
-1. 使用\[ \]格式表示任务项目
+1. 使用markdown格式的TaskList
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
-3. 条目要具体可执行`,
+3. 条目要具体可执行，不要多于10条`,
     
     summarize: `${referenceText}请总结核心要点。要求：
 1. 使用markdown格式
@@ -180,7 +181,7 @@ const getPromptTemplate = (type, title = '', content = '') => {
 3. 突出重点，简明扼要`,
     
     optimize: `${referenceText}请优化当前的表达要求：
-1. 保持原意��基础上使表达更专业
+1. 保持原意基础上使表达更专业
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
 3. 输出优化后的完整内容`,
     
@@ -507,7 +508,8 @@ watch(prompt, (newPrompt) => {
 
 <style scoped>
 .ai-writer-wrapper {
-  margin: 0.5em 0;
+  margin: 0.5em auto;
+  width: 60%;
 }
 
 .ai-writer-container {
