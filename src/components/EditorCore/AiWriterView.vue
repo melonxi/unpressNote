@@ -1,14 +1,6 @@
 <template>
   <node-view-wrapper class="ai-writer-wrapper">
     <div class="ai-writer-container">
-      <!-- 图标和关闭按钮 -->
-      <div class="ai-writer-header">
-        <robot theme="outline" class="robot-icon" :class="{ 'bounce': isGenerating }" />
-        <el-button class="close-button" circle @click="remove" :disabled="isGenerating">
-          <close theme="outline" />
-        </el-button>
-      </div>
-
       <!-- 输入区域改为提示词容器 -->
       <div class="prompt-container">
         <el-select
@@ -41,7 +33,7 @@
         />
       </div>
 
-      <!-- 修改按钮组 -->
+      <!-- 修改按钮组，添加关闭按钮 -->
       <div class="button-group">
         <el-tooltip
           :content="prompt.trim() ? '' : '输入框是空的哦，写点想法，让AI帮你生成'"
@@ -94,6 +86,16 @@
             <file-addition-one theme="outline"/>
           </el-button>
         </el-tooltip>
+        <el-tooltip content="关闭" placement="top">
+          <el-button 
+            type="danger"
+            circle 
+            @click="remove" 
+            :disabled="isGenerating"
+          >
+            <delete-three theme="outline" />
+          </el-button>
+        </el-tooltip>
       </div>
 
       <!-- 生成的文本显示区域 -->
@@ -108,7 +110,7 @@
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'
-import { Robot, Close, EditOne, FileAdditionOne, Send, Loading, PauseOne, Play } from '@icon-park/vue-next'
+import { DeleteThree, EditOne, FileAdditionOne, Send, Loading, PauseOne, Play } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
 import TurndownService from 'turndown'
@@ -534,23 +536,6 @@ watch(prompt, (newPrompt) => {
   padding: 12px;
 }
 
-.ai-writer-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.robot-icon {
-  font-size: 24px;
-  color: #409EFF;
-  transition: transform 0.3s ease;
-}
-
-.close-button {
-  padding: 6px;
-}
-
 .el-input {
   margin-bottom: 12px;
 }
@@ -564,6 +549,10 @@ watch(prompt, (newPrompt) => {
 
 .button-group .el-button {
   flex: 1;
+}
+
+.button-group .el-button.el-button--circle {
+  flex: 0 0 auto;
 }
 
 .generated-text {
