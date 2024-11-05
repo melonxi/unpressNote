@@ -50,7 +50,7 @@
         >
           <el-button 
             type="primary" 
-            @click="generateText"
+            @click="generateText(true)"
             :loading="isGenerating"
             :disabled="isGenerating"
           >
@@ -61,9 +61,9 @@
           v-if="isGenerating || isInterrupted"
           type="warning" 
           @click="handleStopGeneration"
-          :disabled="!isGenerating"
+          :disabled="false"
         >
-          {{ isGenerating ? '停止' : '已停止' }}
+          {{ isGenerating ? '停止' : '继续生成' }}
         </el-button>
         <el-button 
           type="success" 
@@ -179,8 +179,8 @@ const getPromptTemplate = (type, title = '', content = '') => {
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
 3. 突出重点，简明扼要`,
     
-    optimize: `${referenceText}请优化当前的表达。要求：
-1. 保持原意的基础上使表达更专业
+    optimize: `${referenceText}请优化当前的表达要求：
+1. 保持原意��基础上使表达更专业
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
 3. 输出优化后的完整内容`,
     
@@ -195,7 +195,7 @@ const buttonText = computed(() => {
   if (isGenerating.value) {
     return '生成中...'
   } else if (isInterrupted.value && generatedText.value) {
-    return '继续生成'
+    return '重新生成'
   } else {
     return '根据提示生成文本'
   }
@@ -227,16 +227,22 @@ const logState = (action) => {
 // 修改 stopGeneration 函数
 const handleStopGeneration = () => {
   logState('Before stopping');
-  aiStore.stopGeneration()
-  isGenerating.value = false
-  isInterrupted.value = true
-  isGenerationComplete.value = false
-  ElMessage.info('生成已停止')
+  if (isGenerating.value) {
+    // 如果正在生成，则停止生成
+    aiStore.stopGeneration();
+    isGenerating.value = false;
+    isInterrupted.value = true;
+    isGenerationComplete.value = false;
+    ElMessage.info('生成已停止');
+  } else if (isInterrupted.value) {
+    // 如果已经中断，则调用 generateText 而不是直接调用 continueGeneration
+    generateText();
+  }
   logState('After stopping');
 }
 
 // 修改 generateText 函数
-const generateText = async () => {
+const generateText = async (forceRegenerate = false) => {
   if (!prompt.value.trim() && selectedPromptType.value === 'custom') {
     ElMessage.warning('请先输入一些想法，让AI帮你生成')
     return
@@ -255,13 +261,16 @@ const generateText = async () => {
   const finalPrompt = templatePrompt 
     ? `${templatePrompt}\n${prompt.value}` 
     : prompt.value
-  console.log("finalPrompt", finalPrompt)
-  // Only clear the text if not in interrupted state
-  if (!isInterrupted.value) {
-    generatedText.value = ''
-  } else {
-    isInterrupted.value = false
+
+  // 如果是中断状态且不是强制重新生成，则继续生成
+  if (isInterrupted.value && !forceRegenerate) {
+    continueGeneration(finalPrompt);
+    return;
   }
+  
+  // 清空之前生成的内容
+  generatedText.value = '';
+  isInterrupted.value = false;
   
   logState('Generation started');
   
@@ -270,7 +279,6 @@ const generateText = async () => {
       finalPrompt,
       async (chunk) => {
         generatedText.value += chunk
-        // Update the node attributes
         props.updateAttributes({ 
           prompt: prompt.value,
           generatedText: generatedText.value 
@@ -279,8 +287,7 @@ const generateText = async () => {
         if (textContainer.value) {
           textContainer.value.scrollTop = textContainer.value.scrollHeight
         }
-      },
-      isInterrupted.value ? generatedText.value : ''
+      }
     )
     
     isGenerationComplete.value = result.isComplete
@@ -299,58 +306,38 @@ const generateText = async () => {
   }
 }
 
-// 处下拉菜单的选择
-const handleCommand = (command) => {
-  switch (command) {
-    case 'title':
-      generateFromTitle();
-      break;
-    case 'content':
-      generateFromContent();
-      break;
-  }
-}
-
-// 根据标题生成内容
-const generateFromTitle = async () => {
+// 修改 continueGeneration 函数，添加 finalPrompt 参数
+const continueGeneration = async (finalPrompt) => {
+  isInterrupted.value = false;
+  isGenerating.value = true;
+  
   try {
-    const title = currentNoteTitle.value;
-    const titlePrompt = `你是一个精通写作的专家。请根据标题"${title}"，为我生成一篇合适的文档。
-
-要求：
-1. 直接输出markdown格式的内容
-2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）`;
-
-    prompt.value = titlePrompt;
-    await generateText();
+    const result = await aiStore.singleTurnConversation(
+      finalPrompt, // 使用传入的完整提示词
+      async (chunk) => {
+        generatedText.value += chunk;
+        props.updateAttributes({ 
+          prompt: prompt.value,
+          generatedText: generatedText.value 
+        });
+        await nextTick();
+        if (textContainer.value) {
+          textContainer.value.scrollTop = textContainer.value.scrollHeight;
+        }
+      },
+      generatedText.value // 传入已生成的文本作为上下文
+    );
+    
+    isGenerationComplete.value = result.isComplete;
+    if (result.error) {
+      console.error('继续生成文本时发生错误:', result.error);
+      ElMessage.error(`继续生成文本失败: ${result.error}`);
+    }
   } catch (error) {
-    console.error('根据标题生成内容失败:', error);
-    ElMessage.error('根据标题生成内容失败');
-  }
-}
-
-// 根据内容续写
-const generateFromContent = async () => {
-  try {
-    const title = currentNoteTitle.value;
-    const content = props.editor.getHTML();
-    console.log("content", content)
-    const prefix = htmlToMarkdown(content);
-    console.log("prefix", prefix)
-    const contentPrompt = `你是一个精通写作的专家。请基于当前文档的标题和已有的内容进行续写：
-
-文档标题：${title}
-文档内容：${prefix}
-
-要求：
-1. 直接输出markdown格式的内容
-2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）`;
-
-    prompt.value = contentPrompt;
-    await generateText();
-  } catch (error) {
-    console.error('根据内容续写失败:', error);
-    ElMessage.error('根据内容续写失败');
+    console.error('继续生成文本失败:', error);
+    ElMessage.error('继续生成文本失败');
+  } finally {
+    isGenerating.value = false;
   }
 }
 
