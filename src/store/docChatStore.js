@@ -59,24 +59,42 @@ export const useDocChatStore = defineStore('docChat', () => {
   })
 
   // 更新向量库状态的方法
+  //1. 更新内存中的状态
+  //1.1 更新Set 
+  //1.2 更新docChats数组
+  //2. 保存到数据库
   async function updateVectorStoreStatus(chatId, status) {
     try {
+      const newSet = new Set(vectorStoreStatus.value)
+      if (status) {
+        newSet.add(chatId)
+      } else {
+        newSet.delete(chatId)
+      }
+      vectorStoreStatus.value = newSet
+
       const docChat = docChats.value.find(chat => chat.id === chatId)
       if (docChat) {
         docChat.isInVectorStore = status
-        if (status) {
-          vectorStoreStatus.value.add(chatId)
-        } else {
-          vectorStoreStatus.value.delete(chatId)
-        }
         await saveDocChat(docChat)
+        
+        const index = docChats.value.findIndex(c => c.id === chatId)
+        if (index !== -1) {
+          docChats.value[index] = docChat
+        }
+        
+        console.log(`Vector store status updated for chat ${chatId}: ${status}`)
       }
     } catch (error) {
       console.error('Failed to update vector store status:', error)
+      throw error
     }
   }
 
   // 初始化时加载向量库状态
+  // 1. 从数据库中获取所有聊天记录
+  // 2. 检查每个聊天记录是否在向量库中
+  // 3. 使用updateVectorStoreStatus将向量库状态更新到内存和数据库
   async function initializeVectorStoreStatus() {
     try {
       const chats = await db.docChats.toArray()
@@ -88,7 +106,9 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.error('Failed to initialize vector store status:', error)
     }
   }
-
+  // 初始化聊天记录
+  // 1. 从数据库中获取所有聊天记录
+  // 2. 使用initializeVectorStoreStatus初始化向量库状态
   async function initializeDocChats() {
     if (!isInitialized.value) {
       try {
@@ -295,7 +315,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         onChunk({ choices: [{ delta: { content } }] })
       }
 
-      console.log('Ollama流式请求完成，完整生成内容：', fullContent)
+      console.log('Ollama流请求完成，完整生成内容：', fullContent)
 
       return { fullContent, usageInfo: null }
     } catch (error) {
@@ -427,6 +447,15 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+
+  // 总结并更新文档聊天
+  // 1. 从内存中获取docChat
+  // 2. 检查当前docChat是否需要总结，如果入参force为true，则强制总结，如果当前聊天消息总数大于lastSummarizedMessageCount，则需要总结
+  // 3. 生成摘要
+  // 4. 更新docChat的title和summary
+  // 5. 更新docChat的lastSummarizedMessageCount
+  // 6. 保存docChat到数据库
+  // 7. 使用updateVectorStoreStatus更新向量库状态
   async function summarizeAndUpdateDocChat(docChatId, force = false) {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
@@ -456,15 +485,27 @@ export const useDocChatStore = defineStore('docChat', () => {
       docChat.lastSummarizedMessageCount = docChat.messages.length
       await saveDocChat(docChat)
 
-      // Update the docChat in the docChats array
-      const index = docChats.value.findIndex(c => c.id === docChatId)
-      if (index !== -1) {
-        docChats.value[index] = docChat
+      // 检查聊天是否在向量库中
+      const isInVector = await window.electronAPI.hasChatInVectorStore(docChatId)
+      
+      try {
+        if (isInVector) {
+          await window.electronAPI.updateChatToVectorStore(docChatId, summary)
+          await updateVectorStoreStatus(docChatId, true)
+        } else {
+          await window.electronAPI.addChatToVectorStore(docChatId, summary)
+          await updateVectorStoreStatus(docChatId, true)
+        }
+      } catch (error) {
+        await updateVectorStoreStatus(docChatId, false)
+        console.error('Failed to sync with vector store:', error)
+        ElMessage.error('同步向量库失败')
       }
 
       console.log('Doc chat summary and title generated and updated')
     } catch (error) {
       console.error('Failed to summarize doc chat:', error)
+      throw error
     }
   }
 
@@ -811,17 +852,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       const isInVector = vectorStoreStatus.value.has(chatId)
       
       if (!isInVector) {
-        // 添加到向量库
-        if (!chat.summary) {
-          console.log('No summary found, generating new summary...')
-          await summarizeAndUpdateDocChat(chatId)
-          // 重新获取更新后的chat对象
-          chat = docChats.value.find(c => c.id === chatId)
-        }
+        await summarizeAndUpdateDocChat(chatId, true)
 
-        await window.electronAPI.addChatToVectorStore(chatId, chat.summary)
-        await updateVectorStoreStatus(chatId, true)
-        ElMessage.success('聊天已添加到向量库')
       } else {
         // 从向量库移除
         await window.electronAPI.removeChatFromVectorStore(chatId)
