@@ -161,6 +161,7 @@ const promptTypes = [
   { label: '生成待办清单', value: 'todo' },
   { label: '总结当前内容', value: 'summarize' },
   { label: '优化当前表达', value: 'optimize' },
+  { label: '优化排版格式', value: 'format' },
 ]
 
 const includeTitle = ref(true)
@@ -205,6 +206,16 @@ const getPromptTemplate = (type, title = '', content = '') => {
 1. 保持原意基础上使表达更专业
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
 3. 输出优化后的完整内容`,
+    
+    format: `${referenceText}请优化当前内容的排版格式。要求：
+1. 使用markdown格式规范化排版
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 保持原有内容，优化以下方面：
+   - 标题层级使用合理
+   - 段落间距统一
+   - 列表格式规范
+   - 引用格式规范
+   - 强调标记合理使用`,
     
     custom: referenceText
   }

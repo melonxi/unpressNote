@@ -190,7 +190,7 @@ const editor = useEditor({
       },
     }),
     Placeholder.configure({
-      placeholder: '开始写作...',
+      placeholder: '开始你的创作，按Tab键让AI帮你思考，或者按/键呼出菜单...',
     }),
     Highlight,
     Link.configure({
