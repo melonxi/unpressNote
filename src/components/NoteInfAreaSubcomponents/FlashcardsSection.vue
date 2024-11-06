@@ -1,8 +1,83 @@
 <template>
   <div class="section-card flashcards-section">
-    <div class="flashcards-container" :class="{ 'with-generated': generatedFlashcards.length > 0 }">
+    <div class="flashcards-container">
+      <div class="generated-content">
+        <div class="generated-flashcards-grid">
+          <!-- 操作卡片始终在第一个位置 -->
+          <div class="flashcard-item generated actions-flashcard">
+            <div class="flashcard-content">
+              <div class="action-row">
+                <!-- 只在有候选闪卡时显示重新生成 -->
+                <div v-if="generatedFlashcards.length > 0" 
+                     class="action-item" 
+                     @click="retryGeneration">
+                  <magic theme="outline" size="24" fill="#333"/>
+                  <div>重新生成</div>
+                </div>
+                <!-- 没有候选闪卡时，添加卡片占据整行 -->
+                <template v-if="generatedFlashcards.length === 0">
+                  <div class="action-item" @click="addNewFlashcard">
+                    <Add theme="outline" size="24" fill="#333"/>
+                    <div>添加卡片</div>
+                  </div>
+                </template>
+                <!-- 有候选闪卡时，显示分隔线和添加卡片 -->
+                <template v-else>
+                  <div class="action-separator-vertical"></div>
+                  <div class="action-item" @click="addNewFlashcard">
+                    <Add theme="outline" size="24" fill="#333"/>
+                    <div>添加卡片</div>
+                  </div>
+                </template>
+              </div>
+              <div class="action-separator"></div>
+              <div class="action-row">
+                <!-- 生成卡片始终显示 -->
+                <div class="action-item" @click="generateFlashcards">
+                  <loading v-if="isGeneratingFlashcards" 
+                          theme="outline" 
+                          size="24"
+                          fill="#333"
+                          class="loading-icon" />
+                  <magic v-else 
+                         theme="outline" 
+                         size="24" 
+                         fill="#333"/>
+                  <div>{{ isGeneratingFlashcards ? '生成中...' : '生成卡片' }}</div>
+                </div>
+                <!-- 只在有候选闪卡时显示分隔线和放弃候选 -->
+                <template v-if="generatedFlashcards.length > 0">
+                  <div class="action-separator-vertical"></div>
+                  <div class="action-item" @click="discardGeneratedFlashcards">
+                    <el-icon :size="24"><Close /></el-icon>
+                    <div>放弃候选</div>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 候选闪卡列表 -->
+          <div v-for="(flashcard, index) in generatedFlashcards" 
+               :key="index" 
+               class="flashcard-item generated">
+            <div class="flashcard-content">
+              <div class="flashcard-question">
+                <strong>Q:</strong> {{ flashcard.question }}
+              </div>
+              <div class="flashcard-answer">
+                <strong>A:</strong> {{ flashcard.answer }}
+              </div>
+            </div>
+            <div class="flashcard-actions">
+              <el-button @click="addGeneratedFlashcard(flashcard)" size="small" type="primary">添加</el-button>
+              <el-button @click="discardSingleFlashcard(index)" size="small" type="danger">放弃</el-button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
       <div class="main-flashcards">
-        <!-- 当有闪卡时显示闪卡网格 -->
         <div v-if="flashcards && flashcards.length > 0" class="flashcards-grid">
           <div v-for="flashcard in flashcards" :key="flashcard.id" class="flashcard-wrapper">
             <div class="flashcard" :class="{ 'is-flipped': flashcard.isFlipped }" @click="toggleFlashcard(flashcard)">
@@ -22,113 +97,40 @@
               <el-button @click.stop="removeFlashcard(flashcard.id)" size="small" type="danger">删除</el-button>
             </div>
           </div>
-          
-          <!-- Add new flashcard and generate flashcards card -->
-          <div class="flashcard-wrapper actions-flashcard">
-            <div class="flashcard">
-              <div class="flashcard-front">
-                <div class="flashcard-content">
-                  <div class="action-item" @click="addNewFlashcard">
-                    <el-icon :size="24"><Plus /></el-icon>
-                    <div>添加闪卡</div>
-                  </div>
-                  <div class="action-separator"></div>
-                  <div class="action-item generate-flashcards">
-                    <el-input-number
-                      v-model="flashcardsToGenerate"
-                      :min="1"
-                      :max="10"
-                      size="small"
-                      controls-position="right"
-                    ></el-input-number>
-                    <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
-                      {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
-                    </el-button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
         
-        <!-- 当没有闪卡时只显示功能卡 -->
-        <div v-else class="flashcard-actions-container">
-          <div class="flashcard-wrapper actions-flashcard">
-            <div class="flashcard">
-              <div class="flashcard-front">
-                <div class="flashcard-content">
-                  <div class="action-item" @click="addNewFlashcard">
-                    <el-icon :size="24"><Plus /></el-icon>
-                    <div>添加闪卡</div>
-                  </div>
-                  <div class="action-separator"></div>
-                  <div class="action-item generate-flashcards">
-                    <el-input-number
-                      v-model="flashcardsToGenerate"
-                      :min="1"
-                      :max="10"
-                      size="small"
-                      controls-position="right"
-                    ></el-input-number>
-                    <el-button @click="generateFlashcards" :loading="isGeneratingFlashcards" size="small">
-                      {{ isGeneratingFlashcards ? '生成中...' : '生成闪卡' }}
-                    </el-button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      
-      <div v-if="generatedFlashcards.length > 0" class="generated-content">
-        <div class="generated-flashcards-grid">
-          <div v-for="(flashcard, index) in generatedFlashcards" :key="index" class="flashcard-item generated">
-            <div class="flashcard-content">
-              <div class="flashcard-question">
-                <strong>Q:</strong> {{ flashcard.question }}
-              </div>
-              <div class="flashcard-answer">
-                <strong>A:</strong> {{ flashcard.answer }}
-              </div>
-            </div>
-            <div class="flashcard-actions">
-              <el-button @click="addGeneratedFlashcard(flashcard)" size="small" type="primary">添加</el-button>
-              <el-button @click="editGeneratedFlashcard(index)" size="small">编辑</el-button>
-            </div>
-          </div>
-          
-          <!-- Add actions card for generated flashcards -->
-          <div class="flashcard-item generated actions-flashcard">
-            <div class="flashcard-content">
-              <div class="action-item" @click="retryGeneration">
-                <magic theme="outline" size="24" fill="#333"/>
-                <div>重新生成</div>
-              </div>
-              <div class="action-separator"></div>
-              <div class="action-item" @click="discardGeneratedFlashcards">
-                <el-icon :size="24"><Close /></el-icon>
-                <div>放弃候选</div>
-              </div>
-            </div>
-          </div>
+        <div v-else class="empty-state">
+          暂无闪卡
         </div>
       </div>
     </div>
 
-    <el-dialog v-model="flashcardDialogVisible" title="编辑闪卡" width="50%">
-      <el-form :model="editingFlashcard" label-width="80px">
+    <el-dialog v-model="flashcardDialogVisible" 
+               title="编辑闪卡" 
+               width="400px"
+               class="flashcard-edit-dialog">
+      <el-form :model="editingFlashcard" 
+               label-position="top" 
+               size="small">
         <el-form-item label="问题">
-          <el-input v-model="editingFlashcard.question" type="textarea" :rows="3"></el-input>
+          <el-input v-model="editingFlashcard.question" 
+                    type="textarea" 
+                    :rows="4"
+                    resize="none"
+                    class="flashcard-edit-input"></el-input>
         </el-form-item>
         <el-form-item label="答案">
-          <el-input v-model="editingFlashcard.answer" type="textarea" :rows="3"></el-input>
+          <el-input v-model="editingFlashcard.answer" 
+                    type="textarea" 
+                    :rows="4"
+                    resize="none"
+                    class="flashcard-edit-input"></el-input>
         </el-form-item>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
-          <el-button @click="flashcardDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="saveFlashcard">保存</el-button>
+          <el-button size="small" @click="flashcardDialogVisible = false">取消</el-button>
+          <el-button size="small" type="primary" @click="saveFlashcard">保存</el-button>
         </span>
       </template>
     </el-dialog>
@@ -141,7 +143,7 @@ import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 import { Plus, Close } from '@element-plus/icons-vue'
-import { Magic,Add } from '@icon-park/vue-next'
+import { Magic, Add, Loading } from '@icon-park/vue-next'
 
 // 初始化 store
 const noteOverviewStore = useNoteOverviewStore()
@@ -180,7 +182,7 @@ watch(currentNoteId, async (newNoteId) => {
 }, { immediate: true })
 
 /**
- * 更新闪卡数据
+ * 更新闪卡数
  * @param {string} noteId - 笔记 ID
  */
 async function updateFlashcards(noteId) {
@@ -268,16 +270,7 @@ async function addGeneratedFlashcard(flashcard) {
 }
 
 /**
- * 编辑生成的闪卡
- * @param {number} index - 要编的闪卡索
- */
-function editGeneratedFlashcard(index) {
-  editingFlashcard.value = { ...generatedFlashcards.value[index] }
-  flashcardDialogVisible.value = true
-}
-
-/**
- * 重新生成闪卡
+ * 重新生成卡
  */
 async function retryGeneration() {
   await noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
@@ -322,7 +315,7 @@ async function saveFlashcard() {
       await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
     }
     flashcardDialogVisible.value = false
-    // 添加或更新闪卡后，重新获取闪卡列表
+    // 添加或更新闪卡后，重新获取闪卡表
     await updateFlashcards(currentNoteId.value)
     ElMessage.success('闪卡已保存')
   } catch (error) {
@@ -352,7 +345,16 @@ function toggleFlashcard(flashcard) {
   flashcard.isFlipped = !flashcard.isFlipped
 }
 
-// 组件挂载时，如果有当前记 ID，则更新闪卡数据
+/**
+ * 放弃单张候选闪卡
+ * @param {number} index - 要放弃的闪卡索引
+ */
+async function discardSingleFlashcard(index) {
+  await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, generatedFlashcards.value[index].id)
+  ElMessage.info('已放弃该候选闪卡')
+}
+
+// 组件挂载时，如果当前记 ID，则更新闪卡数据
 onMounted(async () => {
   if (currentNoteId.value) {
     await updateFlashcards(currentNoteId.value)
@@ -362,46 +364,69 @@ onMounted(async () => {
 
 <style scoped>
 .section-card {
-
-
-
   background-color: transparent;
   font-size: 12px;
-  height: 100%;
+  height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .flashcards-container {
   height: 100%;
-  padding-top: 10px;
-  padding-left: 10px;
-  padding-right: 10px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  box-shadow: var(--el-box-shadow-light);
+  padding: 16px;
   display: flex;
+  flex-direction: column;
   gap: 20px;
-  margin-left: 10px;
-  margin-right: 10px;
-  margin-top: 10px;
+  overflow-y: auto;
 }
-
-
 
 .main-flashcards,
 .generated-content {
-  margin-top: 0;
-  margin-bottom: 0;
-  flex: 1;
-  width: 50%;
+  width: 100%;
 }
 
+/* 修改网格布局为单列 */
+.flashcards-grid,
+.generated-flashcards-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.flashcard-wrapper {
+  width: 100%;
+}
+
+.flashcard {
+  height: 120px; /* 增加高度以适应更多内容 */
+}
+
+/* 调整生成的闪卡部分样式 */
 .generated-content {
-  border-left: 1px solid var(--el-border-color-light);
-  padding-left: 20px;
+  border-bottom: 1px solid var(--el-border-color-light);
+  padding-bottom: 20px;
+  padding-left: 0;
+  order: -1;
 }
 
+.main-flashcards {
+  padding-top: 20px;
+}
+
+/* 移除响应式媒体查询，因为现在始终是单列布局 */
+@media (max-width: 1200px) {
+  .flashcards-container {
+    flex-direction: column;
+  }
+
+  .main-flashcards,
+  .generated-content {
+    width: 100%;
+  }
+}
+
+/* 其他样式保持不变 */
 .generated-content .el-card {
   margin-bottom: 16px;
 }
@@ -456,14 +481,16 @@ onMounted(async () => {
 }
 
 .flashcards-grid {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 16px;
 }
 
 .flashcard-wrapper {
-  width: calc(25% - 12px); 
+  width: 100%;
   perspective: 1000px;
+  border-radius: 8px;
+
 }
 
 .flashcard {
@@ -488,8 +515,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
+  border-radius: 8px; /* 添加这一行，让前后面都有圆角 */
   padding: 8px; 
   background-color: var(--el-bg-color);
 }
@@ -502,16 +528,22 @@ onMounted(async () => {
   text-align: center;
   font-size: 12px; 
   line-height: 1.3; 
+  overflow-y: auto;  /* 添加垂直滚动 */
+  max-height: 100%;  /* 限制最大高度 */
+  padding: 8px;
+  word-break: break-word;  /* 确保长单词会换行 */
 }
 
 .flashcard-actions {
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   margin-top: 8px;
+  padding: 8px;
+  background-color: var(--el-bg-color-secondary);
 }
 
 .flashcard-actions .el-button {
-  margin: 0 4px;
+  margin-left: 8px;
 }
 
 .section-actions {
@@ -528,233 +560,192 @@ onMounted(async () => {
 }
 
 /* 添加滚动条样式 */
-.flashcards-grid::-webkit-scrollbar {
+.flashcards-container {
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color-darker) transparent;
+}
+
+.flashcards-container::-webkit-scrollbar {
   width: 6px;
 }
 
-.flashcards-grid::-webkit-scrollbar-track {
-  background: #f1f1f1;
+.flashcards-container::-webkit-scrollbar-track {
+  background: transparent;
 }
 
-.flashcards-grid::-webkit-scrollbar-thumb {
-  background: #888;
+.flashcards-container::-webkit-scrollbar-thumb {
+  background-color: var(--el-border-color-darker);
   border-radius: 3px;
 }
 
-.flashcards-grid::-webkit-scrollbar-thumb:hover {
-  background: #555;
+.flashcards-container::-webkit-scrollbar-thumb:hover {
+  background-color: var(--el-border-color-dark);
 }
 
-/* 响应式布局 */
-@media (max-width: 1200px) {
-  .flashcards-container {
-    flex-direction: column;
-  }
-
-  .main-flashcards,
-  .generated-content {
-    width: 100%;
-  }
-
-  .generated-content {
-    border-left: none;
-    border-top: 1px solid var(--el-border-color-light);
-    padding-left: 0;
-    padding-top: 20px;
-  }
-
-  .flashcards-container.with-generated .flashcards-grid,
-  .generated-flashcards-grid {
-    grid-template-columns: 1fr;
-  }
+/* 候选闪卡的样式 */
+.flashcard-item.generated {
+  border: 1px dashed var(--el-color-primary-light-5);
+  background-color: var(--el-color-primary-light-9);
+  position: relative;
 }
 
-@media (max-width: 992px) { 
-  .flashcard-wrapper {
-    width: calc(50% - 8px);
-  }
-}
-
-@media (max-width: 768px) {
-  .flashcard-wrapper {
-    width: 100%;
-  }
-}
-
-.el-button {
+/* 添加"候选"标记 */
+.flashcard-item.generated::before {
+  content: '候选';
+  position: absolute;
+  top: 8px;
+  right: 8px;
   font-size: 12px;
+  padding: 2px 6px;
+  background-color: var(--el-color-primary-light-5);
+  color: var(--el-color-primary);
+  border-radius: 4px;
+  opacity: 0.8;
 }
 
-.flashcard-item {
-  margin-bottom: 16px;
-  border: 1px solid var(--el-border-color-light);
-  border-radius: 8px;
-  overflow: hidden;
+/* 调整候选闪卡的内容区域，为标记留出空间 */
+.flashcard-item.generated .flashcard-content {
+  padding-top: 32px;
 }
 
-.flashcard-item .flashcard-content {
-  padding: 8px;
+/* 候选闪卡的操作按区域 */
+.flashcard-item.generated .flashcard-actions {
+  background-color: var(--el-color-primary-light-8);
+  border-top: 1px dashed var(--el-color-primary-light-5);
+}
+
+/* 操作卡片的样式（重新生成和放弃候选的卡片） */
+.flashcard-item.generated.actions-flashcard {
+  border-style: solid;
   background-color: var(--el-bg-color);
 }
 
-.flashcard-item .flashcard-question,
-.flashcard-item .flashcard-answer {
-  font-size: 12px;
-  line-height: 1.3;
-  margin-bottom: 8px;
+.flashcard-item.generated.actions-flashcard::before {
+  display: none;
 }
 
-.flashcard-item .flashcard-actions {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px;
-  background-color: var(--el-bg-color-secondary);
-}
-
-.flashcard-item .flashcard-actions .el-button {
-  margin-left: 8px;
-}
-
-.flashcard-item.generated {
-  border: 2px dashed var(--el-color-primary-light-5);
-  background-color: var(--el-color-primary-light-9);
-  transition: all 0.3s ease;
-}
-
-.flashcard-item.generated:hover {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 10px rgba(var(--el-color-primary-rgb), 0.2);
-}
-
-.flashcard-item.generated .flashcard-content {
-  background-color: transparent;
-}
-
-.flashcard-item.generated .flashcard-actions {
-  background-color: var(--el-color-primary-light-8);
-}
-
-.flashcard-item.generated::before {
-  content: '待选择';
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  background-color: var(--el-color-primary-light-3);
-  color: var(--el-color-primary-dark-2);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: bold;
-}
-
-.actions-flashcard .flashcard {
-  border: 2px dashed var(--el-border-color);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  border-radius: 8px;
-}
-
-.actions-flashcard .flashcard-front,
-.actions-flashcard .flashcard-back {
-  border: none; 
+/* 通用的操作卡片样式 */
+.actions-flashcard {
+  border: 1px solid var(--el-border-color-light) !important;
+  background-color: var(--el-bg-color) !important;
 }
 
 .actions-flashcard .flashcard-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  width: 100%;
-}
-
-.actions-flashcard .action-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: var(--el-text-color-secondary);
-  padding: 10px;
-  transition: all 0.3s ease;
-}
-
-.actions-flashcard .action-item:hover {
-  color: var(--el-color-primary);
-}
-
-.actions-flashcard .action-separator {
-  width: 1px;
-  height: 40px;
-  background-color: var(--el-border-color-lighter);
-}
-
-.actions-flashcard .flashcard-content .el-icon,
-.actions-flashcard .flashcard-content .i-icon {
-  margin-bottom: 8px;
-}
-
-.generated-flashcards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
-}
-
-.flashcard-item.generated {
-  border: 2px dashed var(--el-color-primary-light-5);
-  background-color: var(--el-color-primary-light-9);
-  transition: all 0.3s ease;
-}
-
-.flashcard-item.generated:hover {
-  border-color: var(--el-color-primary);
-  box-shadow: 0 0 10px rgba(var(--el-color-primary-rgb), 0.2);
-}
-
-.flashcard-item.generated .flashcard-content {
-  background-color: transparent;
-}
-
-.flashcard-item.generated.actions-flashcard .flashcard-content {
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
   height: 100%;
-}
-
-.flashcard-item.generated.actions-flashcard .action-item {
   display: flex;
   flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  padding: 16px !important;
+}
+
+.action-item {
+  display: flex;
   align-items: center;
+  justify-content: center;
+  gap: 8px;
   cursor: pointer;
-  transition: all 0.3s ease;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background-color 0.3s;
 }
 
-.flashcard-item.generated.actions-flashcard .action-item:hover {
-  color: var(--el-color-primary);
+.action-item:hover {
+  background-color: var(--el-color-primary-light-9);
 }
 
-.flashcard-item.generated.actions-flashcard .action-separator {
-  width: 1px;
-  height: 40px;
-  background-color: var(--el-border-color-lighter);
+.action-separator {
+  height: 1px;
+  background-color: var(--el-border-color-light);
+  margin: 4px 0;
 }
 
-.flashcard-item.generated.actions-flashcard .el-icon,
-.flashcard-item.generated.actions-flashcard .i-icon {
-  margin-bottom: 8px;
-}
-
+/* 生成闪卡的输入框和按钮组合 */
 .action-item.generate-flashcards {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 8px;
 }
 
 .action-item.generate-flashcards .el-input-number {
-  width: 80px;
+  width: 120px;
 }
 
-.flashcard-actions-container {
-  margin-top: 16px;
+/* 移除候选闪卡操作卡片的特殊标记 */
+.flashcard-item.generated.actions-flashcard::before,
+.actions-flashcard::before {
+  display: none;
 }
+
+/* 操作行样式 */
+.action-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* 垂直分隔线 */
+.action-separator-vertical {
+  width: 1px;
+  height: 24px;
+  background-color: var(--el-border-color-light);
+  margin: 0 8px;
+}
+
+/* 调整操作项样 */
+.action-item {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 4px;
+  transition: background-color 0.3s;
+}
+
+/* 确保操作卡片始终显示 */
+.flashcard-item.generated.actions-flashcard {
+  display: flex !important;
+}
+
+/* 调整操作卡片内容布局 */
+.actions-flashcard .flashcard-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+/* 添加加载图标的动画 */
+.loading-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* 编辑对话框样式优化 */
+
+/* 为闪卡内容添加滚动条样式 */
+.flashcard-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.flashcard-content::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.flashcard-content::-webkit-scrollbar-thumb {
+  background-color: var(--el-border-color-darker);
+  border-radius: 2px;
+}
+
+.flashcard-content::-webkit-scrollbar-thumb:hover {
+  background-color: var(--el-border-color-dark);
+}
+
 </style>

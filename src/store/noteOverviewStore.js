@@ -188,22 +188,25 @@ ${existingFlashcardsString}
 
       const { response } = await aiStore.singleTurnConversation(prompt)
       
-      let flashcards
+      let newFlashcards
       try {
         const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
-        flashcards = JSON.parse(cleanedResponse).map(fc => ({ ...fc, id: Date.now() + Math.random() }))
-        // 生成后立即保存到 generatedFlashcardsMap
-        setGeneratedFlashcards(noteId, flashcards)
+        newFlashcards = JSON.parse(cleanedResponse).map(fc => ({ ...fc, id: Date.now() + Math.random() }))
+        
+        // 获取现有的候选闪卡
+        const currentGeneratedFlashcards = generatedFlashcardsMap.value[noteId] || []
+        // 将新生成的闪卡追加到现有候选闪卡后面
+        setGeneratedFlashcards(noteId, [...currentGeneratedFlashcards, ...newFlashcards])
       } catch (error) {
         console.error('解析AI响应失败:', error)
         throw new Error('生成的闪卡格式不正确')
       }
 
-      if (!Array.isArray(flashcards) || flashcards.length === 0) {
+      if (!Array.isArray(newFlashcards) || newFlashcards.length === 0) {
         throw new Error('未能生成有效的闪卡')
       }
 
-      return flashcards
+      return newFlashcards
     } catch (error) {
       console.error('生成闪卡失败:', error)
       throw error
