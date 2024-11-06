@@ -112,9 +112,15 @@ useResizeObserver(mainAreaRef, (entries) => {
 }
 
 .info-area {
-  height: 200px;
+  height: 220px;
   overflow: auto;
-  border-top: 1px solid var(--border-color);
+  transition: all 0.3s ease-out;
+  margin-bottom: 16px;
+}
+
+.flashcards-area {
+  height: 220px;
+  overflow: auto;
   transition: all 0.3s ease-out;
   margin-bottom: 16px;
 }

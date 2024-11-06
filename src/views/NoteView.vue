@@ -46,11 +46,11 @@ import { useResizeObserver } from '@vueuse/core'
 const noteHeaderHeight = ref('50px')
 const noteFooterHeight = ref('30px')
 const sidebarWidth = ref(300)
-const pluginBarWidth = ref(350)
-const aiHistoryWidth = ref(105)
+const pluginBarWidth = ref(600)
+const aiHistoryWidth = ref(200)
 
 const showSidebar = ref(true)
-const showPluginBar = ref(true)
+const showPluginBar = ref(false)
 const showAiHistory = ref(false)
 
 const currentPlugin = ref('aiArea') // 'aiArea' 或 'noteInfArea'
@@ -103,6 +103,10 @@ provide('togglePluginBar', togglePluginBar)
 provide('toggleAiHistory', toggleAiHistory)
 provide('switchPlugin', switchPlugin)
 
+// 添加常量
+const MIN_SIDEBAR_WIDTH = 200
+const MIN_PLUGIN_BAR_WIDTH = 300
+
 // 调整大小函数
 const startResizing = (type, event) => {
   event.preventDefault()
@@ -113,10 +117,10 @@ const startResizing = (type, event) => {
     const deltaX = mouseMoveEvent.clientX - startX
     let newWidth
     if (type === 'sidebar') {
-      newWidth = Math.max(50, Math.min(window.innerWidth /3, startWidth + deltaX))
+      newWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
     } else if (type === 'pluginBar') {
-      newWidth = Math.max(50, Math.min(window.innerWidth *2/ 3, startWidth - deltaX))
+      newWidth = Math.max(MIN_PLUGIN_BAR_WIDTH, Math.min(window.innerWidth *2/ 3, startWidth - deltaX))
       pluginBarWidth.value = newWidth
     }
   }

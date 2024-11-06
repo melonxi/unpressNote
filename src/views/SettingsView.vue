@@ -5,31 +5,69 @@
         <el-icon><ArrowLeft /></el-icon>
         返回笔记
       </el-button>
-      <h1>AI 设置</h1>
+      <h1>设置</h1>
     </div>
-    <div class="settings-container">
-      <AISettings />
+    
+    <div class="settings-layout">
+      <!-- 添加侧边栏导航 -->
+      <div class="settings-sidebar">
+        <el-menu
+          :default-active="activeMenu"
+          class="settings-menu"
+          @select="handleMenuSelect"
+        >
+          <el-menu-item index="ai">
+            <el-icon><Monitor /></el-icon>
+            <span>AI 设置</span>
+          </el-menu-item>
+          <el-menu-item index="note">
+            <el-icon><DocumentFolder /></el-icon>
+            <span>笔记设置</span>
+          </el-menu-item>
+          <el-menu-item index="storage">
+            <el-icon><DataAll /></el-icon>
+            <span>存储设置</span>
+          </el-menu-item>
+        </el-menu>
+      </div>
+
+      <!-- 设置内容区域 -->
+      <div class="settings-content">
+        <AISettings v-if="activeMenu === 'ai'" />
+        <NoteSettings v-if="activeMenu === 'note'" />
+        <StorageSettings v-if="activeMenu === 'storage'" />
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft } from '@element-plus/icons-vue'
+import { Monitor, DocumentFolder, DataAll } from '@icon-park/vue-next'
 import AISettings from '@/components/SettingsComponents/AISettings.vue'
+import NoteSettings from '@/components/SettingsComponents/NoteSettings.vue'
+import StorageSettings from '@/components/SettingsComponents/StorageSettings.vue'
 
 const router = useRouter()
+const activeMenu = ref('ai')
 
 const goBack = () => {
   router.push('/')
+}
+
+const handleMenuSelect = (index) => {
+  activeMenu.value = index
 }
 </script>
 
 <style scoped>
 .settings-view {
   padding: 20px;
-  max-width: 1000px;
-  margin: 0 auto;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   color: #37352f;
 }
@@ -50,6 +88,28 @@ h1 {
   margin: 0;
 }
 
+.settings-layout {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  min-height: 0; /* 确保flex布局正常工作 */
+}
+
+.settings-sidebar {
+  width: 200px;
+  border-right: 1px solid #e0e0e0;
+}
+
+.settings-menu {
+  border-right: none;
+}
+
+.settings-content {
+  flex: 1;
+  overflow: auto;
+  padding-right: 20px;
+}
+
 .notion-button {
   background-color: #f5f5f5;
   border: 1px solid #e0e0e0;
@@ -62,5 +122,20 @@ h1 {
 
 .notion-button:hover {
   background-color: #e0e0e0;
+}
+
+:deep(.el-menu-item) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:deep(.el-menu-item.is-active) {
+  background-color: #f5f5f5;
+  color: #37352f;
+}
+
+:deep(.el-menu-item:hover) {
+  background-color: #f5f5f5;
 }
 </style>

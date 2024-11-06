@@ -313,7 +313,7 @@ async function generateAndSyncSummary() {
 </script>
 
 <style scoped>
-.section-card {
+.section-card, .section-card.editing {
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
@@ -328,11 +328,7 @@ async function generateAndSyncSummary() {
   overflow: hidden; /* 确保外层容器不滚动 */
 }
 
-.section-card.editing {
-  border: none;
-  padding-left: 8px; /* 为返回按钮留出空间 */
-  padding-right: 8px;
-}
+
 
 
 .section-header {
@@ -396,9 +392,9 @@ async function generateAndSyncSummary() {
 
 .current-summary :deep(.el-textarea__inner),
 .generated-summary :deep(.el-textarea__inner) {
-  height: 140px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
+  height: 130px !important; /* 固定高度，使用 !important 覆盖可能的其他样式 */
   min-height: unset !important; /* 移除最小高度限制 */
-  max-height: 150px !important; /* 确保最大高度也被限制 */
+  max-height: 130px !important; /* 确保最大高度也被限制 */
   overflow-y: auto;
   resize: none; /* 禁止手动调整大小 */
 }
@@ -440,6 +436,8 @@ async function generateAndSyncSummary() {
   font-size: 12px;
   padding: 6px 10px;
 }
+
+
 
 .summary-header {
   display: flex;

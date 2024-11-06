@@ -257,7 +257,14 @@
                 :show-after="100"
                 :show-arrow="false"
               >
-                <el-switch v-model="useRag" active-text="RAG" inactive-text="" class="rag-switch" />
+                <el-switch 
+                  v-model="useRag" 
+                  class="rag-switch"
+                  inline-prompt
+                  :active-icon="Data"
+                  :inactive-icon="Data"
+                  size="small"
+                />
               </el-tooltip>
               <el-tooltip 
                 :content="isGenerating ? '停止生成' : '发送消息'" 
@@ -389,7 +396,8 @@ import {
   ThinkingProblem,
   Loading as IconLoading,
   PauseOne,
-  Play
+  Play,
+  Data
 } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
@@ -1101,6 +1109,17 @@ h4.rag-note-title {
   --el-switch-off-color: var(--border-color);
 }
 
+.rag-switch :deep(.el-switch__label) {
+  display: none; /* 隐藏文字标签 */
+}
+
+/* 调整图标大小和位置 */
+.rag-switch :deep(.el-switch__icon) {
+  font-size: 14px;
+  height: 14px;
+  width: 14px;
+}
+
 /* 响应式布局 */
 @media (max-width: 768px) {
   .input-container {
@@ -1128,6 +1147,7 @@ h4.rag-note-title {
 
 /* 修改输入区域相关样式 */
 .input-wrapper {
+  min-width: 100px;
   background-color: var(--background-color);
   border: 1px solid var(--border-color);
   border-radius: 8px;

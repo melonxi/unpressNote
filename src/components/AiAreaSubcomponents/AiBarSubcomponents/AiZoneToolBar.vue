@@ -1,22 +1,14 @@
 <template>
   <div class="toolbar ai-zone-toolbar">
     <div class="toolbar-content">
-      <el-tooltip 
-        :content="showAiHistory ? '隐藏聊天历史' : '显示聊天历史'" 
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
+      <el-button 
+        @click="toggleAiHistory" 
+        :class="{ 'is-active': showAiHistory }"
+        circle
       >
-        <el-button 
-          @click="toggleAiHistory" 
-          :class="{ 'is-active': showAiHistory }"
-          circle
-        >
-          <expand-left v-if="showAiHistory" theme="outline" size="18" :strokeWidth="3"/>
-          <expand-right v-else theme="outline" size="18" :strokeWidth="3"/>
-        </el-button>
-      </el-tooltip>
+        <expand-left v-if="showAiHistory" theme="outline" size="18" :strokeWidth="3"/>
+        <expand-right v-else theme="outline" size="18" :strokeWidth="3"/>
+      </el-button>
 
       <el-select
         v-model="currentDocChatId"

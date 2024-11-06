@@ -107,19 +107,6 @@
         </el-button>
       </el-tooltip>
 
-      <el-dropdown @command="handleVectorCommand" class="vector-dropdown">
-        <el-button circle>
-          <data-all theme="outline"/>
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="deleteRagIndex">删除RAG向量索引</el-dropdown-item>
-            <el-dropdown-item command="deleteNoteIndex">删除笔记向量索引</el-dropdown-item>
-            <el-dropdown-item command="deleteChatIndex">删除对话向量索引</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
-
       <el-tooltip 
         content="问文档" 
         placement="bottom"
@@ -140,21 +127,26 @@
 </template>
 
 <script setup>
-import { computed, inject, ref } from 'vue'
-import { useNoteStore, useAIStore, useNoteOverviewStore, useRagStore, useGlobalStore, useDocChatStore } from '@/store'
+import { computed, inject} from 'vue'
+import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, DataAll, Search } from '@icon-park/vue-next'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, Search } from '@icon-park/vue-next'
+import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
-import SearchAll from '../SearchAll.vue'
+
+const showSidebar = inject('showSidebar')
+const showPluginBar = inject('showPluginBar')
+const toggleSidebar = inject('toggleSidebar')
+const togglePluginBar = inject('togglePluginBar')
+const switchPlugin = inject('switchPlugin') 
+const toggleSearch = inject('toggleSearch')
+
+const MAX_VISIBLE_TABS = 5
 
 const noteStore = useNoteStore()
-const aiStore = useAIStore()
-const noteOverviewStore = useNoteOverviewStore()
 const router = useRouter()
-const ragStore = useRagStore()
-const globalStore = useGlobalStore()
-const docChatStore = useDocChatStore()
+
+const currentNoteId = computed(() => noteStore.currentNoteId)
 
 const openNotes = computed(() => {
   return (noteStore.openNotes || []).map(note => ({
@@ -163,157 +155,6 @@ const openNotes = computed(() => {
   }))
 })
 
-const activeTab = computed({
-  get: () => noteStore.currentNoteId,
-  set: (value) => noteStore.setCurrentNote(value)
-})
-
-const removeTab = async (targetName) => {
-  const targetIndex = openNotes.value.findIndex(note => note.id === targetName);
-  if (targetIndex !== -1) {
-    await noteStore.closeNote(targetName);
-
-    const newOpenNotes = openNotes.value;
-
-    if (activeTab.value === targetName) {
-      let nextTab;
-      if (targetIndex < newOpenNotes.length) {
-        nextTab = newOpenNotes[targetIndex];
-      } else if (targetIndex > 0) {
-        nextTab = newOpenNotes[targetIndex - 1];
-      }
-      if (nextTab) {
-        noteStore.setCurrentNote(nextTab.id);
-        router.push(`/note/${nextTab.id}`);
-      } else {
-        noteStore.setCurrentNote(null);
-        router.push('/');
-      }
-    }
-  }
-}
-
-const switchTab = async (tab) => {
-  const tabId = tab.props.name
-  if (noteStore.currentNoteId !== tabId) {
-    noteStore.setCurrentNote(tabId)
-    router.push(`/note/${tabId}`)
-  }
-}
-
-const createRootNote = async () => {
-  try {
-    const createdNoteId = await noteStore.createNote('0',"根笔记") 
-    noteStore.openNoteById(createdNoteId)
-    router.push(`/note/${createdNoteId}`)
-  } catch (error) {
-    console.error('Failed to add root note:', error)
-  }
-}
-
-const showSidebar = inject('showSidebar')
-const showPluginBar = inject('showPluginBar')
-const toggleSidebar = inject('toggleSidebar')
-const togglePluginBar = inject('togglePluginBar')
-const switchPlugin = inject('switchPlugin') // Add this line to inject switchPlugin
-
-// New function to toggle doc chat
-const toggleDocChat = () => {
-  if (!showPluginBar.value) {
-    // 如果插件栏是关闭的，则打开它并切换到 AI 区域
-    togglePluginBar()
-    switchPlugin('aiArea')
-  } else {
-    // 如果插件栏已经打开，则关闭它
-    togglePluginBar()
-  }
-}
-
-const pluginTooltipContent = computed(() => {
-  return currentPlugin.value === 'aiArea' ? '切换到笔记信息' : '切换到AI助手'
-})
-
-const noteOverviewTooltipContent = computed(() => {
-  return noteStore.currentNoteId ? '笔记概览' : '请先打开一个笔记'
-})
-
-const handleCommand = async (command) => {
-  if (Array.isArray(command)) {
-    const [action, noteId] = command
-    if (action === 'switchTo') {
-      noteStore.setCurrentNote(noteId)
-      router.push(`/note/${noteId}`)
-    }
-  } else {
-    switch (command) {
-      case 'closeAll':
-        try {
-          await ElMessageBox.confirm('确定要闭所有打开的笔记吗？', '确认', {
-            confirmButtonText: '确定',
-            cancelButtonText: '取消',
-            type: 'warning'
-          })
-          await noteStore.closeAllNotes()
-          router.push('/')
-        } catch (error) {
-          // User canceled the operation
-        }
-        break
-      case 'createNote':
-        try {
-          const createdNoteId = await noteStore.createNote('0', "根笔记")
-          noteStore.openNoteById(createdNoteId)
-          router.push(`/note/${createdNoteId}`)
-        } catch (error) {
-          console.error('Failed to add root note:', error)
-        }
-        break
-      case 'closeOthers':
-        const currentId = noteStore.currentNoteId
-        if (currentId) {
-          const otherNotes = openNotes.value.filter(note => note.id !== currentId)
-          otherNotes.forEach(note => noteStore.closeNote(note.id))
-        }
-        break
-    }
-  }
-}
-
-const currentDocChatId = computed(() => docChatStore.currentDocChatId)
-
-// 将 currentNoteId 定义为计算属性
-const currentNoteId = computed(() => noteStore.currentNoteId)
-
-const handleVectorCommand = async (command) => {
-  try {
-    switch (command) {
-      case 'deleteRagIndex':
-        await window.electronAPI.deleteSavedRagIndex();
-        ElMessage.success('RAG向量索引已删除');
-        break;
-      case 'deleteNoteIndex':
-        await window.electronAPI.deleteSavedNoteIndex();
-        ElMessage.success('笔记向量索引已删除');
-        break;
-      case 'deleteChatIndex':
-        await window.electronAPI.deleteSavedChatIndex();
-        ElMessage.success('对话向量索引已删除');
-        break;
-    }
-  } catch (error) {
-    ElMessage.error(`操作失败: ${error.message}`);
-  }
-}
-
-// Remove these unused functions:
-// - generateVectorForCurrentNote
-// - generateVectorForAllNotes
-// - updateVectorForCurrentNote
-// - removeVectorForCurrentNote
-// - summarizeAndVectorizeNote
-// - summarizeAndVectorizeChat
-
-// Add this new computed property
 const notePathMap = computed(() => {
   const pathMap = {}
   
@@ -363,13 +204,102 @@ const notePathMap = computed(() => {
   return pathMap
 })
 
-const toggleSearch = inject('toggleSearch')
-
-const MAX_VISIBLE_TABS = 5
-
 const visibleNotes = computed(() => {
   return openNotes.value.slice(0, MAX_VISIBLE_TABS)
 })
+
+const activeTab = computed({
+  get: () => noteStore.currentNoteId,
+  set: (value) => noteStore.setCurrentNote(value)
+})
+
+const removeTab = async (targetName) => {
+  const targetIndex = openNotes.value.findIndex(note => note.id === targetName);
+  if (targetIndex !== -1) {
+    await noteStore.closeNote(targetName);
+
+    const newOpenNotes = openNotes.value;
+
+    if (activeTab.value === targetName) {
+      let nextTab;
+      if (targetIndex < newOpenNotes.length) {
+        nextTab = newOpenNotes[targetIndex];
+      } else if (targetIndex > 0) {
+        nextTab = newOpenNotes[targetIndex - 1];
+      }
+      if (nextTab) {
+        noteStore.setCurrentNote(nextTab.id);
+        router.push(`/note/${nextTab.id}`);
+      } else {
+        noteStore.setCurrentNote(null);
+        router.push('/');
+      }
+    }
+  }
+}
+
+const switchTab = async (tab) => {
+  const tabId = tab.props.name
+  if (noteStore.currentNoteId !== tabId) {
+    noteStore.setCurrentNote(tabId)
+    router.push(`/note/${tabId}`)
+  }
+}
+
+const toggleDocChat = () => {
+  if (!showPluginBar.value) {
+    // 如果插件栏是关闭的，则打开它并切换到 AI 区域
+    togglePluginBar()
+    switchPlugin('aiArea')
+  } else {
+    // 如果插件栏已经打开，则关闭它
+    togglePluginBar()
+  }
+}
+
+const handleCommand = async (command) => {
+  if (Array.isArray(command)) {
+    const [action, noteId] = command
+    if (action === 'switchTo') {
+      noteStore.setCurrentNote(noteId)
+      router.push(`/note/${noteId}`)
+    }
+  } else {
+    switch (command) {
+      case 'closeAll':
+        try {
+          await ElMessageBox.confirm('确定要闭所有打开的笔记吗？', '确认', {
+            confirmButtonText: '确定',
+            cancelButtonText: '取消',
+            type: 'warning'
+          })
+          await noteStore.closeAllNotes()
+          router.push('/')
+        } catch (error) {
+          // User canceled the operation
+        }
+        break
+      case 'createNote':
+        try {
+          const createdNoteId = await noteStore.createNote('0', "根笔记")
+          noteStore.openNoteById(createdNoteId)
+          router.push(`/note/${createdNoteId}`)
+        } catch (error) {
+          console.error('Failed to add root note:', error)
+        }
+        break
+      case 'closeOthers':
+        const currentId = noteStore.currentNoteId
+        if (currentId) {
+          const otherNotes = openNotes.value.filter(note => note.id !== currentId)
+          otherNotes.forEach(note => noteStore.closeNote(note.id))
+        }
+        break
+    }
+  }
+}
+
+
 </script>
 
 <style scoped>
@@ -393,7 +323,7 @@ const visibleNotes = computed(() => {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0px;
   padding-left: 8px;
   padding-right: 16px;
   border-left: 1px solid var(--gray-3);
@@ -632,6 +562,10 @@ const visibleNotes = computed(() => {
 
 :deep(.el-popper.el-tooltip__popper .el-popper__arrow) {
   display: none !important;
+}
+
+.right-button :deep(.el-button + .el-button) {
+  margin-left: 0;  /* 覆盖 Element Plus 的默认样式 */
 }
 </style>
 

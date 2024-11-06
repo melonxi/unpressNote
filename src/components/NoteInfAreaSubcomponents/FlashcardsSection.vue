@@ -362,26 +362,32 @@ onMounted(async () => {
 
 <style scoped>
 .section-card {
-  border-radius: 8px;
-  padding-left: 16px;
-  padding-right: 16px;
+
+
+
   background-color: transparent;
-  box-shadow: none;
   font-size: 12px;
   height: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.section-card.flashcards-section {
-  margin-top: 16px;
-  margin-bottom: 0;
-}
-
 .flashcards-container {
+  height: 100%;
+  padding-top: 10px;
+  padding-left: 10px;
+  padding-right: 10px;
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  box-shadow: var(--el-box-shadow-light);
   display: flex;
   gap: 20px;
+  margin-left: 10px;
+  margin-right: 10px;
+  margin-top: 10px;
 }
+
+
 
 .main-flashcards,
 .generated-content {

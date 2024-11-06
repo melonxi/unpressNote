@@ -279,7 +279,7 @@ const createAndLinkNewChat = async () => {
 </script>
 
 <style scoped>
-.section-card {
+.section-card, .section-card.editing {
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
@@ -294,13 +294,7 @@ const createAndLinkNewChat = async () => {
   min-height: 0;
   overflow: hidden;
 }
-.section-card.editing {
-  border: none;
-  padding-left: 8px;
-  padding-right: 8px;
-  padding-top: 16px;
-  padding-bottom: 8px;
-}
+
 
 .section-header {
   display: flex;

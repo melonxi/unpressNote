@@ -34,6 +34,10 @@ const emit = defineEmits(['updateAiHistoryWidth'])
 // 添加初始比例存储
 const initialRatio = ref(null)
 
+// 添加常量
+const MIN_AI_BAR_WIDTH = 200
+const MIN_AI_HISTORY_WIDTH = 100
+
 const startResizing = (event) => {
   event.preventDefault()
   const startX = event.clientX
@@ -41,7 +45,10 @@ const startResizing = (event) => {
 
   const resize = (mouseMoveEvent) => {
     const deltaX = mouseMoveEvent.clientX - startX
-    const newHistoryWidth = Math.max(100, Math.min(props.aiAreaWidth - 200, startHistoryWidth + deltaX))
+    const newHistoryWidth = Math.max(
+      MIN_AI_HISTORY_WIDTH, 
+      Math.min(props.aiAreaWidth - MIN_AI_BAR_WIDTH, startHistoryWidth + deltaX)
+    )
     emit('updateAiHistoryWidth', newHistoryWidth)
   }
 
@@ -79,7 +86,10 @@ useResizeObserver(aiAreaRef, (entries) => {
     const newHistoryWidth = Math.round(width * initialRatio.value)
     
     // 确保最小和最大宽度限制
-    const constrainedWidth = Math.max(100, Math.min(width - 200, newHistoryWidth))
+    const constrainedWidth = Math.max(
+      MIN_AI_HISTORY_WIDTH, 
+      Math.min(width - MIN_AI_BAR_WIDTH, newHistoryWidth)
+    )
     
     if (constrainedWidth !== props.aiHistoryWidth) {
       emit('updateAiHistoryWidth', constrainedWidth)
