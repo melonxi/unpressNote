@@ -219,10 +219,13 @@ const switchPlugin = inject('switchPlugin') // Add this line to inject switchPlu
 
 // New function to toggle doc chat
 const toggleDocChat = () => {
-  togglePluginBar()
   if (!showPluginBar.value) {
-    // If the plugin bar is being opened, switch to AI Area
+    // 如果插件栏是关闭的，则打开它并切换到 AI 区域
+    togglePluginBar()
     switchPlugin('aiArea')
+  } else {
+    // 如果插件栏已经打开，则关闭它
+    togglePluginBar()
   }
 }
 

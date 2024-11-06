@@ -171,6 +171,15 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
 })
+
+// 添加新的方法
+const openPluginBar = () => {
+  showPluginBar.value = true
+  currentPlugin.value = 'aiArea'
+}
+
+// 提供给子组件
+provide('openPluginBar', openPluginBar)
 </script>
 
 <style scoped>

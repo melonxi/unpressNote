@@ -152,11 +152,9 @@ const currentNoteId = computed(() => noteStore.currentNoteId)
 // 计算属性：获取当前笔记对象
 const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
 const currentNoteContent = computed(() => {
-  if (currentNoteId.value) {
-    return noteStore.getNoteContent(currentNoteId.value)
-  }
-  return null
-})
+  if (!currentNoteId.value) return null;
+  return noteStore.noteContents[currentNoteId.value] || null;
+});
 
 // 使用 ref 存储闪卡数据
 const flashcardsData = ref([])
@@ -240,8 +238,7 @@ async function generateFlashcards() {
 
   isGeneratingFlashcards.value = true
   try {
-    const docContent = currentNoteContent.value
-    const textContent = extractAllTextContent(docContent)
+    const textContent = extractAllTextContent(currentNoteContent.value)
     console.log('提取的文本内容:', textContent)
     const existingFlashcards = flashcards.value || []
     const generatedCards = await noteOverviewStore.generateFlashcards(

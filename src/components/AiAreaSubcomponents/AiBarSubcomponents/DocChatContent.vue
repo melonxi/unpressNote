@@ -309,7 +309,7 @@
         <!-- 右侧按钮组 -->
         <div class="side-buttons">
           <el-tooltip 
-            :content="showSummaryCard ? '关闭总结' : '查看/生成总结'" 
+            content="生成总结" 
             placement="left"
             :hide-after="0"
             :show-after="100"
@@ -431,7 +431,7 @@ const associateNote = async (noteId) => {
   if (currentDocChat.value) {
     await docChatStore.associateChatWithNote(currentDocChat.value.id, noteId)
     await loadAllNotes()
-    ElMessage.success('笔记已关联')
+    ElMessage.success('笔记已联')
   }
 }
 
@@ -531,7 +531,7 @@ onMounted(() => {
   docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
   
-  // 修改事件监听器，将新内容追加到现有内容
+  // 修改事件监听器将新内容追加到现有内容
   emitter.on('copy-to-doc-chat', (text) => {
     // 如果当前输入框已有内容，添加换行符
     const prefix = userInput.value.trim() ? '\n' : ''
@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
 })
 
 // 添加总结卡片显示状态
-const showSummaryCard = ref(false)
+const showSummaryCard = ref(true)
 
 // 添加总结加载状态
 const isSummarizing = ref(false)
@@ -556,15 +556,9 @@ const isSummarizing = ref(false)
 // 修改总结相关方法
 const handleSummaryToggle = async () => {
   if (!currentDocChat.value || isGenerating.value) return
-
-  if (!showSummaryCard.value) {
-    // 如果当前是关闭状态，则打开并立即生成新的总结，使用force=true
-    showSummaryCard.value = true
-    await summarizeDocChat(true)
-  } else {
-    // 如果当前是打开状态，则直接关闭
-    showSummaryCard.value = false
-  }
+  
+  // 只处理生成总结的逻辑，不再控制显示状态
+  await summarizeDocChat(true)
 }
 
 // 修改总结方法，添加force参数
@@ -582,11 +576,6 @@ const summarizeDocChat = async (force = false) => {
     isSummarizing.value = false
   }
 }
-
-// 修改监听器，只控制显示状态，不自动生成总结
-watch(currentDocChat, (newChat) => {
-  showSummaryCard.value = false // 切换对话时关闭总结卡片
-})
 
 // 新增：将 RAG 信息按 noteId 分组
 const groupRagInfoByNoteId = (ragInfo) => {

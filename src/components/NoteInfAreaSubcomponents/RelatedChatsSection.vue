@@ -35,11 +35,6 @@
           >
             {{ chat.title }}
           </span>
-          <div class="chat-actions">
-            <el-button size="small" @click="disassociateChat(chat)" title="Unlink">
-              <unlink theme="outline" size="16" />
-            </el-button>
-          </div>
         </li>
       </ul>
       <p v-else class="no-chats-message">暂无相关对话</p>
@@ -70,11 +65,8 @@
                   {{ chat.title }}
                 </span>
                 <div class="chat-actions">
-                  <el-button size="small" @click="showSettings(chat)" title="Settings">
-                    <i class="el-icon-setting"></i>
-                  </el-button>
-                  <el-button size="small" @click="disassociateChat(chat)" title="Disassociate">
-                    <i class="el-icon-close"></i>
+                  <el-button size="small" @click="disassociateChat(chat)" title="Unlink">
+                    <unlink theme="outline" size="16" />
                   </el-button>
                 </div>
               </li>
@@ -95,16 +87,15 @@
                 <el-button @click="findSimilarChats" :loading="isFindingChats" size="small">
                   {{ isFindingChats ? '查找中...' : '查找' }}
                 </el-button>
-                <el-button @click="showLinkChatDialog" size="small">链接新对话</el-button>
               </div>
             </div>
             <ul class="found-chats-list">
               <li v-for="chat in foundChats" :key="chat.id">
                 <span @click="showChatInfo(chat)" class="chat-title">
-                  {{ chat.title }}
                   <template v-if="chat.score !== undefined">
-                    (Score: {{ chat.score.toFixed(3) }})
+                    ({{ chat.score.toFixed(3) }}) 
                   </template>
+                  {{ chat.title }}
                 </span>
                 <div class="chat-actions">
                   <el-button size="small" @click="linkChat(chat)" v-if="!isLinked(chat)" title="Link Chat">
@@ -121,7 +112,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, inject } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
@@ -141,20 +132,14 @@ const relatedChats = ref([])
 const dialogVisible = ref(false)
 const selectedChat = ref(null)
 const settingsDialogVisible = ref(false)
-const linkChatDialogVisible = ref(false)
-const selectedChatToLink = ref(null)
-
-const availableChatsToLink = computed(() => {
-  return docChatStore.docChats.filter(chat => 
-    !relatedChats.value.some(relatedChat => relatedChat.id === chat.id)
-  )
-})
 
 const chatsToFind = ref(5)
 const isFindingChats = ref(false)
 const foundChats = ref([])
 
 const isCreatingChat = ref(false)
+
+const openPluginBar = inject('openPluginBar')
 
 const fetchRelatedChats = async () => {
   if (currentNoteId.value) {
@@ -173,7 +158,8 @@ onMounted(fetchRelatedChats)
 watch(currentNoteId, fetchRelatedChats)
 
 const showChatInfo = (chat) => {
-  docChatStore.setCurrentDocChat(chat.id) // 设置为当前聊天
+  docChatStore.setCurrentDocChat(chat.id)
+  openPluginBar()
 }
 
 const findSimilarChats = async () => {
@@ -185,10 +171,12 @@ const findSimilarChats = async () => {
         const similarChats = await window.electronAPI.searchSimilarChats(summary, chatsToFind.value)
         
         const processedChats = await Promise.all(similarChats.map(async ([chat, score]) => {
-          const isLinked = await docChatStore.isChatLinkedToNote(chat.metadata.chatId, currentNoteId.value)
+          const chatId = String(chat.metadata.chatId)
+          const isLinked = await docChatStore.isChatLinkedToNote(chatId, currentNoteId.value)
+          const realChat = docChatStore.docChats.find(c => c.id === chatId)
           return {
-            id: chat.metadata.chatId,
-            title: chat.pageContent.substring(0, 50) + (chat.pageContent.length > 50 ? '...' : ''),
+            id: chatId,
+            title: realChat ? realChat.title : chat.pageContent.substring(0, 50) + (chat.pageContent.length > 50 ? '...' : ''),
             content: chat.pageContent,
             score: score !== undefined ? 1 - score : undefined,
             timestamp: new Date().toISOString(),
@@ -204,7 +192,7 @@ const findSimilarChats = async () => {
     }
   } catch (error) {
     console.error('Failed to find similar chats:', error)
-    ElMessage.error('Failed to find similar chats')
+    ElMessage.error('查找相似聊天失败')
   } finally {
     isFindingChats.value = false
   }
@@ -214,13 +202,9 @@ const linkChat = async (chat) => {
   try {
     console.log('Linking chat:', chat.id, 'to note:', currentNoteId.value)
     await docChatStore.associateChatWithNote(chat.id, currentNoteId.value)
-    await fetchRelatedChats() // 等待这个操作完成
-    console.log('Related chats after linking:', relatedChats.value)
+    await fetchRelatedChats() // 这会获取最新的关联对话列表
     
-    // 强制更新 relatedChats
-    relatedChats.value = [...relatedChats.value, chat]
-    
-    foundChats.value = foundChats.value.filter(c => c.id !== chat.id) // Remove the linked chat from foundChats
+    foundChats.value = foundChats.value.filter(c => c.id !== chat.id)
     ElMessage.success('Chat linked successfully')
   } catch (error) {
     console.error('Failed to link chat:', error)
@@ -252,19 +236,6 @@ const disassociateChat = async (chat) => {
       console.error('Failed to unlink chat:', error)
       ElMessage.error('Failed to unlink chat')
     }
-  }
-}
-
-const showLinkChatDialog = () => {
-  linkChatDialogVisible.value = true
-}
-
-const linkNewChat = async () => {
-  if (selectedChatToLink.value) {
-    await docChatStore.associateChatWithNote(selectedChatToLink.value, currentNoteId.value)
-    await fetchRelatedChats()
-    linkChatDialogVisible.value = false
-    selectedChatToLink.value = null
   }
 }
 
@@ -611,6 +582,31 @@ const createAndLinkNewChat = async () => {
   overflow: hidden;
   padding-left: 16px;
   
+}
+
+/* 可以添加以下样式来美化分数显示 */
+.chat-title {
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.chat-title :deep(.score) {
+  color: var(--el-text-color-secondary);
+  font-size: 0.9em;
+  margin-right: 4px;
+}
+
+/* 添加以下样式 */
+:deep(.el-tooltip__popper) {
+  max-width: 300px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 确保标题容器有足够的空间显示完整内容 */
+.chat-title {
+  min-width: 0;  /* 允许内容收缩 */
 }
 </style>
 
