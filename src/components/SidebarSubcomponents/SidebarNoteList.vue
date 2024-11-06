@@ -448,8 +448,7 @@ const moveNote = (note) => {
   transition: all 0.3s;
   display: flex;
   align-items: center;
-  padding-right: 4px;
-  padding-left: 4px;
+  padding-right: 0px !important;
   background-color: transparent;
   color: var(--gray-5);
 }
@@ -481,8 +480,6 @@ const moveNote = (note) => {
   align-items: center;
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
-  padding-right: 8px;
-  padding-left: 8px;
   min-width: 0;
 }
 

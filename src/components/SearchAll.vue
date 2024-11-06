@@ -240,8 +240,8 @@ const filteredTags = computed(() => {
 
 // Methods
 const handleSearch = async () => {
-  if (!searchQuery.value.trim()) {
-    ElMessage.warning('请输入搜索关键词')
+  if (!searchQuery.value.trim() && selectedTags.value.length === 0) {
+    ElMessage.warning('请输入搜索关键词或选择标签')
     return
   }
 
@@ -259,29 +259,44 @@ const handleSearch = async () => {
 }
 
 const performSearch = async (query) => {
-  const results = []
+  let results = []
 
-  // 1. 基础搜索
-  const searchResults = await searchStore.search(query, { limit: 20 })
-  // 等待所有 Promise 解析完成
-  const resolvedResults = await Promise.all(searchResults)
-  const noteResults = resolvedResults
-    .filter(result => result.note) // 确保笔记存在
-    .map(result => ({
-      id: result.id,
-      type: 'note',
-      title: result.note.title,
-      preview: result.preview,
-      score: result.score,
-      matchType: result.matchType,
-      tags: []
-    }))
-  results.push(...noteResults)
+  if (query.trim()) {
+    // 1. 基础搜索
+    const searchResults = await searchStore.search(query, { limit: 20 })
+    const resolvedResults = await Promise.all(searchResults)
+    const noteResults = resolvedResults
+      .filter(result => result.note)
+      .map(result => ({
+        id: result.id,
+        type: 'note',
+        title: result.note.title,
+        preview: result.preview,
+        score: result.score,
+        matchType: result.matchType,
+        tags: []
+      }))
+    results.push(...noteResults)
 
-  // 2. 语义搜索
-  if (useSemanticSearch.value) {
-    const semanticResults = await searchNotesBySemantic(query)
-    mergeResults(results, semanticResults)
+    // 2. 语义搜索
+    if (useSemanticSearch.value) {
+      const semanticResults = await searchNotesBySemantic(query)
+      mergeResults(results, semanticResults)
+    }
+  } else if (selectedTags.value.length > 0) {
+    // 仅标签搜索：获取所有笔记并按标签过滤
+    const allNotes = Object.values(noteStore.noteTreeMap)
+    for (const note of allNotes) {
+      results.push({
+        id: note.id,
+        type: 'note',
+        title: note.title,
+        preview: note.summary || '',
+        score: 1, // 给予相同的分数
+        matchType: 'tag',
+        tags: []
+      })
+    }
   }
 
   // 3. 标签过滤
@@ -289,8 +304,8 @@ const performSearch = async (query) => {
     await filterResultsByTags(results)
   }
 
-  // 4. 聊天搜索
-  if (includeChats.value) {
+  // 4. 聊天搜索（仅在有查询词时执行）
+  if (includeChats.value && query.trim()) {
     const chatResults = await searchRelatedChats(query)
     results.push(...chatResults)
   }
@@ -336,7 +351,14 @@ const filterResultsByTags = async (results) => {
     if (result.type === 'note') {
       const noteTags = await tagStore.getTagsForNote(result.id)
       result.tags = noteTags
-      if (!noteTags.some(tag => selectedTags.value.includes(tag.id))) {
+      
+      // 检查笔记是否包含所有选中的标签
+      const hasAllSelectedTags = selectedTags.value.every(selectedTagId =>
+        noteTags.some(tag => tag.id === selectedTagId)
+      )
+      
+      // 如果不包含所有选中的标签，将分数设为0（这样会在sortResults中被过滤掉）
+      if (!hasAllSelectedTags) {
         result.score = 0
       }
     }

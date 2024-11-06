@@ -5,14 +5,6 @@ const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
 const { clipWebContent } = require('./clipper');
 
-let vectorStore;
-let globalEmbeddingConfig;
-let globalEmbeddings;
-let vectorStoreDirectory; // 新增全局变量
-
-// 在app.whenReady()之前初始化vectorStoreDirectory
-vectorStoreDirectory = path.join(app.getPath('userData'), 'vectorstore');
-
 function createWindow () {
   const mainWindow = new BrowserWindow({
     width: 800,
