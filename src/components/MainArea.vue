@@ -6,9 +6,8 @@
     <el-main class="main-content">
       <MainAreaNoteEditor class="editor" ref="editorRef" />
       <transition name="slide-fade">
-        <div v-if="isInfoAreaVisible || isFlashcardsVisible" class="info-area">
-          <NoteInfArea v-if="isInfoAreaVisible && !isFlashcardsVisible" />
-          <FlashcardsSection v-if="isFlashcardsVisible" />
+        <div v-if="isInfoAreaVisible" class="info-area">
+          <NoteInfArea />
         </div>
       </transition>
     </el-main>
@@ -24,27 +23,15 @@ import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import NoteInfArea from './NoteInfArea.vue'
-import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 import { useResizeObserver } from '@vueuse/core'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
 
 const isInfoAreaVisible = ref(false)
-const isFlashcardsVisible = ref(false)
 
 const toggleInfoArea = () => {
   isInfoAreaVisible.value = !isInfoAreaVisible.value
-  if (isInfoAreaVisible.value) {
-    isFlashcardsVisible.value = false
-  }
-}
-
-const toggleFlashcards = () => {
-  isFlashcardsVisible.value = !isFlashcardsVisible.value
-  if (isFlashcardsVisible.value) {
-    isInfoAreaVisible.value = false
-  }
 }
 
 // 注入搜索相关方法
@@ -52,8 +39,6 @@ const toggleSearch = inject('toggleSearch')
 
 provide('isInfoAreaVisible', isInfoAreaVisible)
 provide('toggleInfoArea', toggleInfoArea)
-provide('isFlashcardsVisible', isFlashcardsVisible)
-provide('toggleFlashcards', toggleFlashcards)
 
 const mainAreaRef = ref(null)
 const editorRef = ref(null)
@@ -67,7 +52,7 @@ useResizeObserver(mainAreaRef, (entries) => {
   if (editorRef.value?.$el) {
     const headerHeight = parseFloat(noteHeaderHeight.value)
     const footerHeight = parseFloat(noteFooterHeight.value)
-    const infoAreaHeight = isInfoAreaVisible.value || isFlashcardsVisible.value ? 200 : 0
+    const infoAreaHeight = isInfoAreaVisible.value ? 200 : 0
     
     const availableHeight = height - headerHeight - footerHeight - infoAreaHeight
     editorRef.value.$el.style.height = `${availableHeight}px`
@@ -112,13 +97,6 @@ useResizeObserver(mainAreaRef, (entries) => {
 }
 
 .info-area {
-  height: 220px;
-  overflow: auto;
-  transition: all 0.3s ease-out;
-  margin-bottom: 16px;
-}
-
-.flashcards-area {
   height: 220px;
   overflow: auto;
   transition: all 0.3s ease-out;

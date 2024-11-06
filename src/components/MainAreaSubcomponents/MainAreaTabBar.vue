@@ -115,11 +115,27 @@
         :show-arrow="false"
       >
         <el-button 
-          @click="toggleDocChat"
-          :class="{ 'is-active': showPluginBar }"
+          @click="openAiChat"
+          :class="{ 'is-active': showPluginBar && currentPlugin === 'aiArea' }"
           circle
         >
           <brain theme="outline" />
+        </el-button>
+      </el-tooltip>
+
+      <el-tooltip 
+        content="闪卡" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
+        <el-button 
+          @click="openFlashcards"
+          :class="{ 'is-active': showPluginBar && currentPlugin === 'flashcardsSection' }"
+          circle
+        >
+          <flashlamp theme="outline" />
         </el-button>
       </el-tooltip>
     </div>
@@ -130,7 +146,7 @@
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, Search } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, Search, Flashlamp } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 
@@ -140,6 +156,7 @@ const toggleSidebar = inject('toggleSidebar')
 const togglePluginBar = inject('togglePluginBar')
 const switchPlugin = inject('switchPlugin') 
 const toggleSearch = inject('toggleSearch')
+const currentPlugin = inject('currentPlugin')
 
 const MAX_VISIBLE_TABS = 5
 
@@ -299,6 +316,33 @@ const handleCommand = async (command) => {
   }
 }
 
+const openAiChat = () => {
+  if (!showPluginBar.value) {
+    // 插件栏关闭时，打开并切换到 AI 聊天
+    togglePluginBar()
+    switchPlugin('aiArea')
+  } else if (currentPlugin.value === 'aiArea') {
+    // 当前已是 AI 聊天时，关闭插件栏
+    togglePluginBar()
+  } else {
+    // 插件栏打开但不是 AI 聊天时，切换到 AI 聊天
+    switchPlugin('aiArea')
+  }
+}
+
+const openFlashcards = () => {
+  if (!showPluginBar.value) {
+    // 插件栏关闭时，打开并切换到闪卡
+    togglePluginBar()
+    switchPlugin('flashcardsSection')
+  } else if (currentPlugin.value === 'flashcardsSection') {
+    // 当前已是闪卡时，关闭插件栏
+    togglePluginBar()
+  } else {
+    // 插件栏打开但不是闪卡时，切换到闪卡
+    switchPlugin('flashcardsSection')
+  }
+}
 
 </script>
 

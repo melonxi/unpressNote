@@ -22,6 +22,8 @@
           @updateAiHistoryWidth="aiHistoryWidth = $event"
         />
         <NoteInfArea v-show="currentPlugin === 'noteInfArea'" />
+        <!-- 添加闪卡组件 -->
+        <FlashcardsSection v-show="currentPlugin === 'flashcardsSection'" />
       </div>
     </transition>
 
@@ -41,6 +43,7 @@ import AiArea from '../components/AiArea.vue'
 import NoteInfArea from '../components/NoteInfArea.vue'
 import SearchAll from '../components/SearchAll.vue'
 import { useResizeObserver } from '@vueuse/core'
+import FlashcardsSection from '../components/NoteInfAreaSubcomponents/FlashcardsSection.vue'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
@@ -53,7 +56,7 @@ const showSidebar = ref(true)
 const showPluginBar = ref(false)
 const showAiHistory = ref(false)
 
-const currentPlugin = ref('aiArea') // 'aiArea' 或 'noteInfArea'
+const currentPlugin = ref('aiArea') // 'aiArea', 'noteInfArea', 或 'flashcardsSection'
 
 // 添加搜索对话框状态
 const showSearchDialog = ref(false)

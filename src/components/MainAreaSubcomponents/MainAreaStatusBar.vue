@@ -24,9 +24,6 @@
         <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
           <info-icon theme="outline" />
         </span>
-        <span class="status-item button" @click="toggleFlashcards" :class="{ 'active': isFlashcardsVisible }">
-          <flashlamp-icon theme="outline" />
-        </span>
       </div>
     </div>
   </div>
@@ -35,14 +32,12 @@
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { Info as InfoIcon, Flashlamp as FlashlampIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
+import { Info as InfoIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 
 const isInfoAreaVisible = inject('isInfoAreaVisible')
 const toggleInfoArea = inject('toggleInfoArea')
-const isFlashcardsVisible = inject('isFlashcardsVisible')
-const toggleFlashcards = inject('toggleFlashcards')
 
 const statusMessage = computed(() => {
   return noteStore.currentNote ? `${noteStore.currentNote.title}` : 'no note selected'
