@@ -169,9 +169,6 @@ watch(() => docChatStore.docChats, (newDocChats) => {
   }
 }, { deep: true })
 
-onMounted(async () => {
-  docChatStore.initializeDocChats()
-})
 
 const handleDocCheck = (data, { checkedKeys, checkedNodes }) => {
   docChatStore.setSelectedDocChats(checkedKeys)

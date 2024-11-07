@@ -313,10 +313,27 @@ ${existingFlashcardsString}
 
   async function generateSummary(noteId, docContent) {
     try {
-      const prompt = `请总结以下笔记内容，生成一个100字左右的简洁的概述：\n\n${docContent}`
+      // 设置最大输出字符数（约等于tokens的1/4）
+      const MAX_SUMMARY_LENGTH = 100;
+
+      const prompt = `请总结以下笔记内容。要求：
+1. 输出不超过${MAX_SUMMARY_LENGTH}个字符
+2. 突出核心要点
+3. 使用简洁明了的语言
+4. 如果输出超过限制将被截断
+
+笔记内容：
+${docContent}`
+
       const { response } = await aiStore.singleTurnConversation(prompt)
-      setGeneratedSummary(noteId, response)
-      return response
+      
+      // 如果超过最大长度，进行截断
+      const trimmedResponse = response.length > MAX_SUMMARY_LENGTH * 4
+        ? response.substring(0, MAX_SUMMARY_LENGTH * 4) + '...'
+        : response;
+
+      setGeneratedSummary(noteId, trimmedResponse)
+      return trimmedResponse
     } catch (error) {
       console.error('Failed to generate summary:', error)
       throw error

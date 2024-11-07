@@ -536,7 +536,6 @@ watch([noteHeaderHeight, noteFooterHeight, showAiHistory], updateChatContentHeig
 
 onMounted(() => {
   updateChatContentHeight()
-  docChatStore.initializeDocChats()
   window.addEventListener('resize', updateChatContentHeight)
   
   // 修改事件监听器将新内容追加到现有内容

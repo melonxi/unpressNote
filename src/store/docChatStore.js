@@ -513,30 +513,38 @@ export const useDocChatStore = defineStore('docChat', () => {
     // 预处理消息
     const processedContent = preprocessMessagesForSummary(messages)
     console.log('预处理后的消息:', processedContent);
-    // 创建一个新的消息数组，包含系统消息和处理后的内容
+
+    // 设置最大输出字符数（约等于tokens的1/4）
+    const MAX_SUMMARY_LENGTH = 50;
+
     const summaryMessages = [
       {
         role: 'system',
-        content: '你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。'
+        content: `你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。你的回答必须控制在${MAX_SUMMARY_LENGTH}个字符以内，如果超过会被截断。`
       },
       {
         role: 'user',
         content: processedContent
       }
     ];
-  
+
     try {
       console.log('开始生成文档聊天摘要');
       const tempController = new AbortController();
-  
+
       const { fullContent } = await sendChatRequest(
         summaryMessages,
         () => {}, // 我们不需要处理每个 chunk
         tempController.signal
       );
-  
-      console.log('文档聊天摘要生成完成:', fullContent.trim());
-      return fullContent.trim();
+      console.log('生成的摘要:', fullContent);
+      // 如果超过最大长度，进行截断
+      const trimmedContent = fullContent.length > MAX_SUMMARY_LENGTH * 4
+        ? fullContent.substring(0, MAX_SUMMARY_LENGTH * 4) + '...'
+        : fullContent;
+
+      console.log('文档聊天摘要生成完成:', trimmedContent);
+      return trimmedContent.trim();
     } catch (error) {
       console.error('Error generating doc chat summary:', error);
       throw error;
