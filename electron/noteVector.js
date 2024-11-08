@@ -65,9 +65,12 @@ class NoteVectorStore {
   createEmbeddings(embeddingConfig) {
     // 如果没有配置，使用默认的 HuggingFace 模型
     if (!embeddingConfig || !embeddingConfig.interfaceType) {
-      console.log('使用默认 HuggingFace 模型: shibing624/text2vec-base-chinese');
+      console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
       return new HuggingFaceTransformersEmbeddings({
-        model: "BAAI/bge-small-zh-v1.5"
+        model: "BAAI/bge-small-zh-v1.5",
+        pretrainedOptions: {
+          quantized: false
+        }
       });
     }
   
@@ -92,13 +95,19 @@ class NoteVectorStore {
         
       case 'huggingface':
         return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "shibing624/text2vec-base-chinese"
+          model: embeddingConfig.model || "shibing624/text2vec-base-chinese",
+          pretrainedOptions: {
+            quantized: false
+          }
         });
         
       default:
-        console.log('使用默认 HuggingFace 模型: shibing624/text2vec-base-chinese');
+        console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
         return new HuggingFaceTransformersEmbeddings({
-          model: "BAAI/bge-small-zh-v1.5"
+          model: "BAAI/bge-small-zh-v1.5",
+          pretrainedOptions: {
+            quantized: false
+          }
         });
     }
   }

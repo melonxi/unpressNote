@@ -24,10 +24,10 @@ class ChatVectorStore {
     // 在初始化时动态导入并设置环境
     const { env } = await import('@xenova/transformers');
     const transformersPath = path.join(app.getPath('userData'), 'transformers');
+    console.log("transformersPath",transformersPath)
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
-    env.useFSCache = true;
-    env.allowLocalModels = true;
+    env.allowRemoteModels = false;
 
     this.embeddings = this.createEmbeddings(embeddingConfig);
     //如果嵌入模型是huggingface模型，通过this.getEmbeddingDimension来下载模型
@@ -71,7 +71,10 @@ class ChatVectorStore {
     if (!embeddingConfig || !embeddingConfig.interfaceType) {
       console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
       return new HuggingFaceTransformersEmbeddings({
-        model: "BAAI/bge-small-zh-v1.5"
+        model: "BAAI/bge-small-zh-v1.5",
+        pretrainedOptions: {
+          quantized: false // Add this to use unquantized model
+        }
       });
     }
 
@@ -96,13 +99,19 @@ class ChatVectorStore {
         
       case 'huggingface':
         return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5"
+          model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5",
+          pretrainedOptions: {
+            quantized: false // Add this to use unquantized model
+          }
         });
         
       default:
         console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
         return new HuggingFaceTransformersEmbeddings({
-          model: "BAAI/bge-small-zh-v1.5"
+          model: "BAAI/bge-small-zh-v1.5",
+          pretrainedOptions: {
+            quantized: false // Add this to use unquantized model
+          }
         });
     }
   }

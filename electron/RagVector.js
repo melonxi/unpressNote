@@ -70,7 +70,10 @@ class RagVector {
     if (!embeddingConfig || !embeddingConfig.interfaceType) {
       console.log('使用默认 HuggingFace 模型: shibing624/text2vec-base-chinese');
       return new HuggingFaceTransformersEmbeddings({
-        model: "shibing624/text2vec-base-chinese"
+        model: "shibing624/text2vec-base-chinese",
+        pretrainedOptions: {
+          quantized: false
+        }
       });
     }
   
@@ -95,13 +98,19 @@ class RagVector {
         
       case 'huggingface':
         return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "shibing624/text2vec-base-chinese"
+          model: embeddingConfig.model || "shibing624/text2vec-base-chinese",
+          pretrainedOptions: {
+            quantized: false
+          }
         });
         
       default:
-        console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
+        console.log('使用默认 HuggingFace 模型: shibing624/text2vec-base-chinese');
         return new HuggingFaceTransformersEmbeddings({
-          model: "shibing624/text2vec-base-chinese"
+          model: "shibing624/text2vec-base-chinese",
+          pretrainedOptions: {
+            quantized: false
+          }
         });
     }
   }
@@ -183,7 +192,7 @@ class RagVector {
     }
   }
 
-  // 添加这个新方法来获取���入维度
+  // 添加这个新方法来获取入维度
   async getEmbeddingDimension() {
     // 使用一个简单的文本来获取嵌入维度
     const testEmbedding = await this.embeddings.embedQuery("测试文本");
