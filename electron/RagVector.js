@@ -1,5 +1,6 @@
 const { OpenAIEmbeddings } = require("@langchain/openai");
 const { OllamaEmbeddings } = require("@langchain/ollama");
+const { HuggingFaceTransformersEmbeddings } = require("@langchain/community/embeddings/hf_transformers");
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -20,6 +21,14 @@ class RagVector {
   }
 
   async initialize(embeddingConfig) {
+    // 在初始化时动态导入并设置环境
+    const { env } = await import('@xenova/transformers');
+    const transformersPath = path.join(app.getPath('userData'), 'transformers');
+    env.localModelPath = transformersPath;
+    env.cacheDir = transformersPath;
+    env.useFSCache = true;
+    env.allowLocalModels = true;
+
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
@@ -29,10 +38,10 @@ class RagVector {
         this.table = await this.db.openTable("rag_vectors");
       } catch (error) 
         {
-        console.log('创建新的RAG向量存储表');
+        console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
         
         const embeddingDimension = await this.getEmbeddingDimension();
-        
+        console.log(`嵌入维度为：${embeddingDimension}`);
         const schema = new arrow.Schema([
             new arrow.Field(
                 "vector",
@@ -57,23 +66,43 @@ class RagVector {
   }
 
   createEmbeddings(embeddingConfig) {
-    if (embeddingConfig.interfaceType === 'openai') {
-      return new OpenAIEmbeddings({
-        openAIApiKey: embeddingConfig.apiKey,
-        modelName: embeddingConfig.model,
+    // 如果没有配置，使用默认的 HuggingFace 模型
+    if (!embeddingConfig || !embeddingConfig.interfaceType) {
+      console.log('使用默认 HuggingFace 模型: shibing624/text2vec-base-chinese');
+      return new HuggingFaceTransformersEmbeddings({
+        model: "shibing624/text2vec-base-chinese"
       });
-    } else if (embeddingConfig.interfaceType === 'ollama') {
-      return new OllamaEmbeddings({
-        baseUrl: embeddingConfig.baseUrl,
-        model: embeddingConfig.model,
-        requestOptions: {
-          useMmap: embeddingConfig.useMmap,
-          numThread: embeddingConfig.numThread,
-          numGpu: embeddingConfig.numGpu,
-        },
-      });
-    } else {
-      throw new Error('Unsupported embedding interface type');
+    }
+  
+    // 根据配置创建相应的 embeddings
+    switch (embeddingConfig.interfaceType) {
+      case 'openai':
+        return new OpenAIEmbeddings({
+          openAIApiKey: embeddingConfig.apiKey,
+          modelName: embeddingConfig.model,
+        });
+        
+      case 'ollama':
+        return new OllamaEmbeddings({
+          baseUrl: embeddingConfig.baseUrl,
+          model: embeddingConfig.model,
+          requestOptions: {
+            useMmap: embeddingConfig.useMmap,
+            numThread: embeddingConfig.numThread,
+            numGpu: embeddingConfig.numGpu,
+          },
+        });
+        
+      case 'huggingface':
+        return new HuggingFaceTransformersEmbeddings({
+          model: embeddingConfig.model || "shibing624/text2vec-base-chinese"
+        });
+        
+      default:
+        console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
+        return new HuggingFaceTransformersEmbeddings({
+          model: "shibing624/text2vec-base-chinese"
+        });
     }
   }
 
@@ -154,7 +183,7 @@ class RagVector {
     }
   }
 
-  // 添加这个新方法来获取嵌入维度
+  // 添加这个新方法来获取���入维度
   async getEmbeddingDimension() {
     // 使用一个简单的文本来获取嵌入维度
     const testEmbedding = await this.embeddings.embedQuery("测试文本");

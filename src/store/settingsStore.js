@@ -35,6 +35,11 @@ export const useSettingsStore = defineStore('settings', () => {
       model: '',
       baseUrl: 'http://localhost:11434', // Ollama默认地址
     },
+    huggingface: {
+      model: '',
+      localModelPath: '', // 新增本地模型路径
+      cacheDir: '',      // 新增缓存目录
+    },
     type: 'chat', // New field to distinguish between chat, embedding, and ranker
   }
 
@@ -190,6 +195,14 @@ export const useSettingsStore = defineStore('settings', () => {
   // 初始加载配置
   loadProfiles()
 
+  // Add new state for model download status
+  const modelDownloadStatus = ref(new Map())
+
+  // Add function to update download status
+  function updateModelDownloadStatus(modelId, status) {
+    modelDownloadStatus.value.set(modelId, status)
+  }
+
   return {
     aiProfiles,
     currentProfileId,
@@ -213,5 +226,9 @@ export const useSettingsStore = defineStore('settings', () => {
     currentAutocompleteProfileId,
     currentAutocompleteProfile,
     setCurrentAutocompleteProfile,
+    modelDownloadStatus,
+    updateModelDownloadStatus,
   }
 })
+
+

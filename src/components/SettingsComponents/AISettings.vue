@@ -47,14 +47,16 @@
           <el-table-column prop="updatedAt" label="更新时间" />
           <el-table-column label="当前使用">
             <template #default="{ row }">
-              <el-radio
-                v-model="currentProfileId"
-                :label="row.id"
-                :disabled="row.status !== 'enabled'"
-                @change="setCurrentProfile(row.id)"
-              >
-                {{ currentProfileId === row.id ? '使用中' : '选择' }}
-              </el-radio>
+              <div class="radio-wrapper">
+                <el-radio
+                  v-model="currentProfileId"
+                  :label="row.id"
+                  :disabled="row.status !== 'enabled'"
+                  @change="() => setCurrentProfileWrapper(row.id)"
+                >
+                  {{ currentProfileId === row.id ? '使用中' : '选择' }}
+                </el-radio>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="240">
@@ -129,14 +131,16 @@
           <el-table-column prop="updatedAt" label="更新时间" />
           <el-table-column label="当前使用">
             <template #default="{ row }">
-              <el-radio
-                v-model="currentEmbeddingProfileId"
-                :label="row.id"
-                :disabled="row.status !== 'enabled'"
-                @change="setCurrentEmbeddingProfile(row.id)"
-              >
-                {{ currentEmbeddingProfileId === row.id ? '使用中' : '选择' }}
-              </el-radio>
+              <div class="radio-wrapper">
+                <el-radio
+                  v-model="currentEmbeddingProfileId"
+                  :label="row.id"
+                  :disabled="row.status !== 'enabled'"
+                  @change="() => setCurrentEmbeddingProfileWrapper(row.id)"
+                >
+                  {{ currentEmbeddingProfileId === row.id ? '使用中' : '选择' }}
+                </el-radio>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="240">
@@ -211,14 +215,16 @@
           <el-table-column prop="updatedAt" label="更新时间" />
           <el-table-column label="当前使用">
             <template #default="{ row }">
-              <el-radio
-                v-model="currentRankerProfileId"
-                :label="row.id"
-                :disabled="row.status !== 'enabled'"
-                @change="setCurrentRankerProfile(row.id)"
-              >
-                {{ currentRankerProfileId === row.id ? '使用中' : '选择' }}
-              </el-radio>
+              <div class="radio-wrapper">
+                <el-radio
+                  v-model="currentRankerProfileId"
+                  :label="row.id"
+                  :disabled="row.status !== 'enabled'"
+                  @change="() => setCurrentRankerProfileWrapper(row.id)"
+                >
+                  {{ currentRankerProfileId === row.id ? '使用中' : '选择' }}
+                </el-radio>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="240">
@@ -293,14 +299,16 @@
           <el-table-column prop="updatedAt" label="更新时间" />
           <el-table-column label="当前使用">
             <template #default="{ row }">
-              <el-radio
-                v-model="currentAutocompleteProfileId"
-                :label="row.id"
-                :disabled="row.status !== 'enabled'"
-                @change="setCurrentAutocompleteProfile(row.id)"
-              >
-                {{ currentAutocompleteProfileId === row.id ? '使用中' : '选择' }}
-              </el-radio>
+              <div class="radio-wrapper">
+                <el-radio
+                  v-model="currentAutocompleteProfileId"
+                  :label="row.id"
+                  :disabled="row.status !== 'enabled'"
+                  @change="() => setCurrentAutocompleteProfileWrapper(row.id)"
+                >
+                  {{ currentAutocompleteProfileId === row.id ? '使用中' : '选择' }}
+                </el-radio>
+              </div>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="240">
@@ -362,6 +370,7 @@
           <el-select v-model="currentProfile.interfaceType">
             <el-option label="OpenAI兼容" value="openai" />
             <el-option label="Ollama" value="ollama" />
+            <el-option label="HuggingFace" value="huggingface" />
           </el-select>
         </el-form-item>
         <el-form-item label="提供商">
@@ -379,6 +388,24 @@
         </template>
         
         <!-- OpenAI and other providers specific settings -->
+        <template v-else-if="currentProfile.interfaceType === 'huggingface'">
+          <el-form-item label="模型">
+            <el-input v-model="currentProfile.huggingface.model" />
+          </el-form-item>
+          <el-form-item label="本地模型路径">
+            <el-input 
+              v-model="currentProfile.huggingface.localModelPath"
+              placeholder="可选，留空则使用在线模型"
+            />
+          </el-form-item>
+          <el-form-item label="缓存目录">
+            <el-input 
+              v-model="currentProfile.huggingface.cacheDir"
+              placeholder="可选，留空则使用默认缓存目录"
+            />
+          </el-form-item>
+        </template>
+        
         <template v-else>
           <el-form-item label="模型" prop="model">
             <el-input v-model="currentProfile.model" />
@@ -452,10 +479,11 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted,toRaw } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
+
 
 const settingsStore = useSettingsStore()
 const { 
@@ -591,6 +619,11 @@ function showAddDialog(type) {
     ollama: {
       model: '',
       baseUrl: 'http://localhost:11434'
+    },
+    huggingface: {
+      model: '',
+      localModelPath: '',
+      cacheDir: ''
     }
   }
   dialogVisible.value = true
@@ -631,7 +664,7 @@ function deleteProfileWrapper(id) {
 
 function toggleProfileStatus(profile) {
   if (profile.id === currentProfileId.value) {
-    ElMessage.warning('无法禁用当前使用的配置文件')
+    ElMessage.warning('无法禁用当前用的配置文件')
     return
   }
   const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
@@ -639,14 +672,15 @@ function toggleProfileStatus(profile) {
   ElMessage.success(`AI配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
 }
 
-function setCurrentProfileWrapper(id) {
+const setCurrentProfileWrapper = async (id) => {
   const profile = aiProfiles.value.find(p => p.id === id)
-  if (profile && profile.status === 'enabled') {
-    setCurrentProfile(id)
-    ElMessage.success('当前使用的AI配置已更新')
-  } else {
+  if (!profile || profile.status !== 'enabled') {
     ElMessage.warning('无法选择禁用的配置文件')
+    return
   }
+  
+  setCurrentProfile(id)
+  ElMessage.success('当前使用的AI配置已更新')
 }
 
 function getLabel(key) {
@@ -691,42 +725,49 @@ onUnmounted(() => {
   window.removeEventListener('resize', updateTableHeight)
 })
 
-// 替换原来的 setCurrentProfile 函数
-function setCurrentEmbeddingProfileWrapper(id) {
+const setCurrentEmbeddingProfileWrapper = async (id) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
-  if (profile && profile.status === 'enabled') {
-    setCurrentEmbeddingProfile(id)
-    ElMessage.success('当前使用的Embedding AI配置已更新')
-  } else {
+  if (!profile || profile.status !== 'enabled') {
     ElMessage.warning('无法选择禁用的Embedding配置文件')
+    return
   }
+
+  setCurrentEmbeddingProfile(id)
+  ElMessage.success('当前使用的Embedding AI配置已更新')
 }
 
-function setCurrentRankerProfileWrapper(id) {
+const setCurrentRankerProfileWrapper = async (id) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'ranker')
-  if (profile && profile.status === 'enabled') {
-    setCurrentRankerProfile(id)
-    ElMessage.success('当前使用的Ranker AI配置已更新')
-  } else {
+  if (!profile || profile.status !== 'enabled') {
     ElMessage.warning('无法选择禁用的Ranker配置文件')
+    return
   }
+
+  setCurrentRankerProfile(id)
+  ElMessage.success('当前使用的Ranker AI配置已更新')
+}
+
+const setCurrentAutocompleteProfileWrapper = async (id) => {
+  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
+  if (!profile || profile.status !== 'enabled') {
+    ElMessage.warning('无法选择禁用的Autocomplete配置文件')
+    return
+  }
+
+  setCurrentAutocompleteProfile(id)
+  ElMessage.success('当前使用的Autocomplete AI配置已更新')
 }
 
 function getModelName(profile) {
-  if (profile.interfaceType === 'ollama') {
-    return profile.ollama?.model || '未设置'
-  } else {
-    return profile.model || '未设置'
-  }
-}
-
-function setCurrentAutocompleteProfileWrapper(id) {
-  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
-  if (profile && profile.status === 'enabled') {
-    setCurrentAutocompleteProfile(id)
-    ElMessage.success('当前使用的Autocomplete AI配置已更新')
-  } else {
-    ElMessage.warning('无法选择禁用的Autocomplete配置文件')
+  if (!profile) return '未设置'
+  
+  switch (profile.interfaceType) {
+    case 'ollama':
+      return profile.ollama?.model || '未设置'
+    case 'huggingface':
+      return profile.huggingface?.model || '未设置'
+    default:
+      return profile.model || '未设置'
   }
 }
 </script>
@@ -843,5 +884,16 @@ function setCurrentAutocompleteProfileWrapper(id) {
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
   background-color: #f9f9f9;
+}
+
+/* Add new styles */
+.radio-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.download-progress {
+  margin-right: 8px;
 }
 </style>
