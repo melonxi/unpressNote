@@ -95,7 +95,7 @@ class NoteVectorStore {
         
       case 'huggingface':
         return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "shibing624/text2vec-base-chinese",
+          model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5",
           pretrainedOptions: {
             quantized: false
           }
