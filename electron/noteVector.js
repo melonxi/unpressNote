@@ -26,6 +26,7 @@ class NoteVectorStore {
     const transformersPath = path.join(app.getPath('userData'), 'transformers');
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
+    env.allowRemoteModels = false;
     env.useFSCache = true;
     env.allowLocalModels = true;
 

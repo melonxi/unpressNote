@@ -27,7 +27,9 @@ class ChatVectorStore {
     console.log("transformersPath",transformersPath)
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
-    env.allowRemoteModels = false;
+    env.allowRemoteModels = false; // 禁用远程模型下载
+    env.useFSCache = true;
+  env.allowLocalModels = true;
 
     this.embeddings = this.createEmbeddings(embeddingConfig);
     //如果嵌入模型是huggingface模型，通过this.getEmbeddingDimension来下载模型

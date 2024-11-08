@@ -26,6 +26,8 @@ class RagVector {
     const transformersPath = path.join(app.getPath('userData'), 'transformers');
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
+    //禁用远程模型
+    env.allowRemoteModels = false;
     env.useFSCache = true;
     env.allowLocalModels = true;
 
