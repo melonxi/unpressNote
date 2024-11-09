@@ -16,11 +16,12 @@ const globalStore = useGlobalStore()
 onMounted(async () => {
   await Promise.all([
     noteStore.initializeNoteTree(),
+    noteOverviewStore.initializeNoteOverviews(),
     aiStore.initializeAIChatHistory(),
     tagStore.fetchTags(),
-    noteOverviewStore.initializeNoteOverviews(),
+    globalStore.initializeVectorStores(),
     docChatStore.initializeDocChats(),
-    globalStore.initializeVectorStores()
+    
   ])
 })
 </script>

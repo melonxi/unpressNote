@@ -58,13 +58,15 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, nextTick } from 'vue';
+import { ref, computed, watch, nextTick, inject } from 'vue';
 import { ElButton, ElInput } from 'element-plus';
 import { Close, Robot } from '@icon-park/vue-next';
 import Text from '@/components/Text.vue';
 import { useAIStore } from '@/store/aiChatStore';
 import { ElMessage } from 'element-plus';
 import emitter from '@/utils/eventBus'
+import { useNoteStore } from '@/store/noteStore'
+import { useDocChatStore } from '@/store/docChatStore'
 
 const props = defineProps({
   show: Boolean,
@@ -180,9 +182,41 @@ watch(() => props.initialPrompt, (newPrompt) => {
   }
 }, { immediate: true });
 
-const copyToDocChat = () => {
-  if (prompt.value.trim()) {
+const noteStore = useNoteStore()
+const docChatStore = useDocChatStore()
+const openPluginBar = inject('openPluginBar')
+const switchToAiArea = inject('switchPlugin', () => {})
+
+const copyToDocChat = async () => {
+  if (!prompt.value.trim()) {
+    ElMessage.warning('请先输入内容')
+    return
+  }
+
+  try {
+    // 1. 检查是否有当前笔记
+    const currentNoteId = noteStore.currentNoteId
+    if (!currentNoteId) {
+      ElMessage.warning('请先选择一个笔记')
+      return
+    }
+
+    // 2. 创建新聊天
+    const newChat = await docChatStore.createNewDocChat()
+
+    // 3. 建立关联
+    await docChatStore.associateChatWithNote(newChat.id, currentNoteId)
+
+    // 4. 打开插件栏并切换到 AI 区域
+    openPluginBar()
+    
+    // 5. 将内容复制到新聊天
     emitter.emit('copy-to-doc-chat', prompt.value)
+
+    ElMessage.success('已创建新聊天并复制内容')
+  } catch (error) {
+    console.error('Failed to create and link new chat:', error)
+    ElMessage.error('创建聊天失败')
   }
 }
 </script>
