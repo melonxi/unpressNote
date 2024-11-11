@@ -1,20 +1,25 @@
 <template>
   <div class="ai-settings notion-style">
-    <div class="search-and-add">
-      <el-input
-        v-model="searchQuery"
-        placeholder="搜索AI配置"
-        prefix-icon="el-icon-search"
-        clearable
-        class="search-input"
-      />
-    </div>
-    
     <el-tabs v-model="activeTab">
       <el-tab-pane label="聊天模型" name="chat">
-        <el-button type="primary" @click="showAddDialog('chat')" class="add-button">
-          添加新的聊天AI配置
-        </el-button>
+        <div class="search-and-add">
+          <el-button
+            type="primary"
+            circle
+            @click="showAddDialog(activeTab)"
+            class="add-icon-button"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索AI配置"
+            prefix-icon="el-icon-search"
+            clearable
+            class="search-input"
+          />
+        </div>
+        
         <el-empty
           v-if="filteredChatProfiles.length === 0"
           description="暂无聊天AI配置"
@@ -95,9 +100,24 @@
       </el-tab-pane>
 
       <el-tab-pane label="Embedding模型" name="embedding">
-        <el-button type="primary" @click="showAddDialog('embedding')" class="add-button">
-          添加新的Embedding AI配置
-        </el-button>
+        <div class="search-and-add">
+          <el-button
+            type="primary"
+            circle
+            @click="showAddDialog(activeTab)"
+            class="add-icon-button"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索AI配置"
+            prefix-icon="el-icon-search"
+            clearable
+            class="search-input"
+          />
+        </div>
+        
         <el-empty
           v-if="filteredEmbeddingProfiles.length === 0"
           description="暂无Embedding AI配置"
@@ -112,7 +132,6 @@
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
-          <!-- Similar columns as chat model table, but for embedding models -->
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
@@ -179,9 +198,24 @@
       </el-tab-pane>
 
       <el-tab-pane label="Ranker模型" name="ranker">
-        <el-button type="primary" @click="showAddDialog('ranker')" class="add-button">
-          添加新的Ranker AI配置
-        </el-button>
+        <div class="search-and-add">
+          <el-button
+            type="primary"
+            circle
+            @click="showAddDialog(activeTab)"
+            class="add-icon-button"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索AI配置"
+            prefix-icon="el-icon-search"
+            clearable
+            class="search-input"
+          />
+        </div>
+        
         <el-empty
           v-if="filteredRankerProfiles.length === 0"
           description="暂无Ranker AI配置"
@@ -196,7 +230,6 @@
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
-          <!-- Similar columns as chat model table, but for ranker models -->
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
@@ -263,9 +296,24 @@
       </el-tab-pane>
 
       <el-tab-pane label="Autocomplete模型" name="autocomplete">
-        <el-button type="primary" @click="showAddDialog('autocomplete')" class="add-button">
-          添加新的Autocomplete AI配置
-        </el-button>
+        <div class="search-and-add">
+          <el-button
+            type="primary"
+            circle
+            @click="showAddDialog(activeTab)"
+            class="add-icon-button"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索AI配置"
+            prefix-icon="el-icon-search"
+            clearable
+            class="search-input"
+          />
+        </div>
+        
         <el-empty
           v-if="filteredAutocompleteProfiles.length === 0"
           description="暂无Autocomplete AI配置"
@@ -280,7 +328,6 @@
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
         >
-          <!-- Similar columns as other tables -->
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
           <el-table-column label="模型">
@@ -483,6 +530,7 @@ import { ref, computed, reactive, onMounted, onUnmounted,toRaw } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
+import { Plus } from '@element-plus/icons-vue'
 
 
 const settingsStore = useSettingsStore()
@@ -781,18 +829,18 @@ function getModelName(profile) {
 
 .search-and-add {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: center;
-  margin-bottom: 20px;
+  margin: 16px 0;
+  gap: 12px;
 }
 
 .search-input {
   flex-grow: 1;
-  margin-right: 16px;
 }
 
-.add-button {
-  margin-bottom: 20px;
+.add-icon-button {
+  flex-shrink: 0;
 }
 
 .el-table {

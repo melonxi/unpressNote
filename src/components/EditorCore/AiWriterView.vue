@@ -27,7 +27,7 @@
             v-model="prompt"
             type="textarea"
             :rows="2"
-            :placeholder="selectedPromptType === 'custom' ? '输入你的写作提示...' : '补充提示（选填）...'"
+            :placeholder="getInputPlaceholder"
             :disabled="isGenerating"
             @keydown.enter.exact.prevent="handleEnter"
             @keydown.enter.shift.exact="handleShiftEnter"
@@ -166,6 +166,39 @@ const promptTypes = [
 
 const includeTitle = ref(true)
 const includeContent = ref(true)
+
+// Add new computed property for dynamic placeholder
+const getInputPlaceholder = computed(() => {
+  if (selectedPromptType.value === 'custom') {
+    const referenceText = includeTitle.value && includeContent.value
+      ? '（将引用标题和内容）'
+      : includeTitle.value
+        ? '（将引用标题）'
+        : includeContent.value
+          ? '（将引用内容）'
+          : '';
+    return `输入你的写作提示...${referenceText}`;
+  }
+
+  const promptTypeMap = {
+    continue: '补充续写要求或风格建议...',
+    outline: '补充大纲的具体要求或关注点...',
+    todo: '补充待办清单的具体领域或重点...',
+    summarize: '补充总结的侧重点或格式要求...',
+    optimize: '补充优化的具体方向或目标读者...',
+    format: '补充排版的特殊要求...'
+  };
+
+  const referenceText = includeTitle.value && includeContent.value
+    ? '（基于标题和内容）'
+    : includeTitle.value
+      ? '（基于标题）'
+      : includeContent.value
+        ? '（基于内容）'
+        : '（未选择引用内容）';
+
+  return `${promptTypeMap[selectedPromptType.value] || '补充提示（选填）...'}${referenceText}`;
+});
 
 // 添加提示词模板函数
 const getPromptTemplate = (type, title = '', content = '') => {
