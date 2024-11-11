@@ -281,7 +281,7 @@ const editor = useEditor({
     });
   },
   onDestroy: () => {
-    //console.log('onDestroy->��毁编辑器');
+    //console.log('onDestroy->毁编辑器');
     if (editor.value) {
       const { from } = editor.value.state.selection;
       globalStore.saveCursorPosition(props.noteId, from);
@@ -638,14 +638,15 @@ const bubbleMenuTippyOptions = {
   theme: 'light-border',
   offset: [0, 8],
   maxWidth: '100%',
-  boundary: 'window',
-  // 确保气泡菜单不会超出视口
+  // 移除 boundary
   popperOptions: {
     modifiers: [
       {
         name: 'preventOverflow',
         options: {
-          boundary: document.querySelector('.editor-core'),
+          // 使用 rootBoundary 替代 boundary
+          rootBoundary: 'viewport',
+          boundary: '.editor-core',  // 在 popper 配置中使用
           padding: 8,
         },
       },
