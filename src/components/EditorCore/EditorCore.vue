@@ -402,6 +402,9 @@ onMounted(() => {
     // 添加右键点击事件监听
     document.querySelector('.editor-content-wrapper')?.addEventListener('contextmenu', onContextMenu);
   }
+
+  // 添加鼠标移动事件监听
+  document.addEventListener('mousemove', updateTooltipPosition);
 });
 
 onUnmounted(() => {
@@ -413,6 +416,9 @@ onUnmounted(() => {
     // 移除右键点击事件监听
     document.querySelector('.editor-content-wrapper')?.removeEventListener('contextmenu', onContextMenu);
   }
+
+  // 移除鼠标移动事件监听
+  document.removeEventListener('mousemove', updateTooltipPosition);
 });
 
 const setNoteLink = (noteId) => {
@@ -671,6 +677,12 @@ defineExpose({
   setNoteLink,
   handleExport,
 });
+
+// 添加新的函数
+const updateTooltipPosition = (event) => {
+  document.documentElement.style.setProperty('--mouse-x', `${event.clientX}px`);
+  document.documentElement.style.setProperty('--mouse-y', `${event.clientY}px`);
+};
 </script>
 <style lang="scss">
 // 样式保持不变
@@ -1090,20 +1102,20 @@ ul[data-type="taskList"] {
 
     &:hover::after {
       content: attr(data-tooltip);
-      position: absolute;
-      left: 50%;
-      transform: translateX(-50%);
-      bottom: 100%;
+      position: fixed;
+      left: var(--tooltip-x, 50%);
+      top: var(--tooltip-y, 0);
+      transform: translate(-50%, -100%);
+      margin-top: -8px;
       background-color: var(--gray-5);
       color: #fff;
       padding: 8px 12px;
       border-radius: 4px;
       font-size: 12px;
-      z-index: 1000;
+      z-index: 10000;
       
       white-space: pre-wrap;
       word-wrap: break-word;
-      min-width: 200px;
       max-width: 300px;
       width: max-content;
       max-height: 150px;
@@ -1111,6 +1123,11 @@ ul[data-type="taskList"] {
       
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
       transition: opacity 0.3s;
+    }
+
+    &:hover {
+      --tooltip-x: calc(var(--mouse-x, 50%));
+      --tooltip-y: calc(var(--mouse-y, 0));
     }
   }
 }
@@ -1127,17 +1144,24 @@ ul[data-type="taskList"] {
 
       &::after {
         content: attr(href);
-        position: absolute;
-        left: 0;
-        bottom: 100%;
+        position: fixed;
+        left: var(--tooltip-x, 50%);
+        top: var(--tooltip-y, 0);
+        transform: translate(-50%, -100%);
+        margin-top: -8px;
         background-color: #333;
         color: #fff;
         padding: 5px 10px;
         border-radius: 4px;
         font-size: 12px;
         white-space: nowrap;
-        z-index: 1000;
+        z-index: 10000;
       }
+    }
+
+    &:hover {
+      --tooltip-x: calc(var(--mouse-x, 50%));
+      --tooltip-y: calc(var(--mouse-y, 0));
     }
   }
 }
