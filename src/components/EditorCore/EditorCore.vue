@@ -18,7 +18,7 @@
     <bubble-menu 
       :editor="editor" 
       v-if="editor" 
-      :tippyOptions="{duration: 100, placement: 'top-start'}"
+      :tippyOptions="bubbleMenuTippyOptions"
       :shouldShow="shouldShowBubbleMenu"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
@@ -281,7 +281,7 @@ const editor = useEditor({
     });
   },
   onDestroy: () => {
-    //console.log('onDestroy->销毁编辑器');
+    //console.log('onDestroy->��毁编辑器');
     if (editor.value) {
       const { from } = editor.value.state.selection;
       globalStore.saveCursorPosition(props.noteId, from);
@@ -628,6 +628,37 @@ const selectImage = (event) => {
     selectedImage.value = null;
   }
 };
+
+// Add this near other computed/ref declarations
+const bubbleMenuTippyOptions = {
+  duration: 100,
+  placement: 'top',
+  arrow: true,
+  animation: 'scale',
+  theme: 'light-border',
+  offset: [0, 8],
+  maxWidth: '100%',
+  boundary: 'window',
+  // 确保气泡菜单不会超出视口
+  popperOptions: {
+    modifiers: [
+      {
+        name: 'preventOverflow',
+        options: {
+          boundary: document.querySelector('.editor-core'),
+          padding: 8,
+        },
+      },
+      {
+        name: 'flip',
+        options: {
+          padding: 8,
+          fallbackPlacements: ['bottom', 'right', 'left'],
+        },
+      },
+    ],
+  },
+}
 
 defineExpose({
   getHTML,
