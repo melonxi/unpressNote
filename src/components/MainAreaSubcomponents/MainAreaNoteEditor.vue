@@ -16,8 +16,19 @@
     <div v-else class="loading">Loading...</div>
   </div>
   <div v-else class="welcome-page">
-    <h1>Welcome to Your Note App</h1>
-    <p>Click the "+" button to create a new note or select an existing note from the sidebar.</p>
+    <h1>欢迎使用笔记应用</h1>
+    <p>
+      点击
+      <el-button 
+        class="inline-button" 
+        @click="createRootNote" 
+        type="primary" 
+        size="small"
+      >
+        <file-addition theme="outline" />
+      </el-button>
+      按钮创建新笔记或从侧边栏选择已有笔记
+    </p>
   </div>
 </template>
 
@@ -27,6 +38,7 @@ import { useNoteStore } from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
+import { FileAddition } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 const route = useRoute()
@@ -112,6 +124,17 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
     router.push(`/note/${newOpenNotes[0].id}`)
   }
 }, { deep: true })
+
+// 添加创建笔记的方法
+const createRootNote = async () => {
+  try {
+    const newNoteId = await noteStore.createNote('0', "根笔记")
+    noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+  } catch (error) {
+    console.error('Failed to create new note:', error)
+  }
+}
 </script>
 
 <style scoped>
@@ -155,7 +178,7 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
   align-items: center;
   height: 100%;
   text-align: center;
-  color: var(--secondary-text-color);
+  color: var(--el-text-color-secondary);
 }
 
 .welcome-page h1 {
@@ -165,6 +188,20 @@ watch(() => noteStore.openNotes, (newOpenNotes) => {
 
 .welcome-page p {
   font-size: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.inline-button {
+  padding: 6px;
+  height: 24px;
+  width: 24px;
+}
+
+.inline-button :deep(.i-icon) {
+  font-size: 14px;
 }
 
 :deep(.ProseMirror) {

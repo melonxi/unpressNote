@@ -80,7 +80,10 @@
           </span>
         </template>
       </el-tree>
-      <div v-else class="empty-state">No Trash</div>
+      <div v-else class="empty-state">
+        <el-icon><Delete theme="outline" /></el-icon>
+        <span>垃圾箱为空</span>
+      </div>
     </div>
   </div>
 </template>
@@ -313,11 +316,18 @@ const confirmBatchDelete = async () => {
 
 .empty-state {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
   font-size: 14px;
+  height: 100%;
+}
+
+.empty-state .el-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
 }
 
 .square-prepend,

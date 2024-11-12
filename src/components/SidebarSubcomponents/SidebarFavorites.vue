@@ -79,7 +79,10 @@
           </span>
         </template>
       </el-tree>
-      <div v-else class="empty-state">No Favorite</div>
+      <div v-else class="empty-state">
+        <el-icon><Star theme="outline" /></el-icon>
+        <span>没有收藏</span>
+      </div>
     </div>
   </div>
 </template>
@@ -254,17 +257,20 @@ const confirmBatchUnfavorite = async () => {
   visibility: visible;
 }
 
-:deep(.el-empty) {
-  margin-top: 20px;
-}
-
 .empty-state {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
-  flex: 1; 
+  flex: 1;
   color: var(--el-text-color-secondary);
   font-size: 14px;
+  height: 100%;
+}
+
+.empty-state .el-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
 }
 
 .favorites-header :deep(.el-input-group__prepend) {

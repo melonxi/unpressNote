@@ -70,7 +70,10 @@
           <el-icon class="delete-icon" @click.stop="deleteTag(tag.id)"><Delete /></el-icon>
         </el-tag>
       </div>
-      <div v-else class="empty-state">No Tag</div>
+      <div v-else class="empty-state">
+        <el-icon><TagOne theme="outline" /></el-icon>
+        <span>没有标签</span>
+      </div>
     </div>
   </div>
 </template>
@@ -81,6 +84,7 @@ import { useTagStore } from '@/store/tagStore';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { storeToRefs } from 'pinia';
 import { Delete, Plus } from '@element-plus/icons-vue';
+import { TagOne } from '@icon-park/vue-next';
 
 const tagStore = useTagStore();
 const { tags } = storeToRefs(tagStore);
@@ -199,11 +203,18 @@ const confirmBatchDelete = () => {
 
 .empty-state {
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
   font-size: 14px;
+  height: 100%;
+}
+
+.empty-state .el-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
 }
 
 .delete-icon {

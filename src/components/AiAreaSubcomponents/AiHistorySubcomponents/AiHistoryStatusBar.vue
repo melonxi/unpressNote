@@ -1,7 +1,7 @@
 <template>
   <div class="status-bar ai-history-status-bar">
     <span class="status-item">
-      Chats: {{ totalChatCount }}
+      聊天: {{ totalChatCount }}
     </span>
   </div>
 </template>

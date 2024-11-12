@@ -4,6 +4,7 @@
       <el-input
         v-model="filterText"
         placeholder="搜索聊天记录"
+        size="small"
       >
         <template #prefix>
           <el-icon><Search /></el-icon>
@@ -12,6 +13,7 @@
     </div>
     <div class="tree-container">
       <el-tree
+        v-if="docTreeData.length > 0"
         ref="docTreeRef"
         class="ai-history-tree"
         :data="docTreeData"
@@ -73,6 +75,10 @@
           </span>
         </template>
       </el-tree>
+      <div v-else class="empty-state">
+        <el-icon><IconCommunication theme="outline" /></el-icon>
+        <span>没有聊天记录</span>
+      </div>
     </div>
   </div>
 </template>
@@ -235,7 +241,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 }
 
 .search-container {
-  padding: var(--padding);
+  padding-top: 8px;
   padding-left: 16px;
   padding-right: 16px;
   flex-shrink: 0;
@@ -245,7 +251,12 @@ const { isInVectorStore } = storeToRefs(docChatStore)
   flex: 1;
   overflow-y: auto;
   background-color: transparent;
-  padding: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 16px;
+  padding-right: 16px;
+  display: flex;
+  flex-direction: column;
 }
 
 .custom-tree-node {
@@ -255,6 +266,8 @@ const { isInVectorStore } = storeToRefs(docChatStore)
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
   min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .node-content {
@@ -421,10 +434,44 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 .action-icon,
 .knowledge-base-icon {
   flex-shrink: 0;
+  font-size: 16px;
 }
 
 /* 确保图标在hover时保持可见 */
 .node-content .knowledge-base-icon {
   visibility: visible;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  flex: 1;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+  height: 100%;
+}
+
+.empty-state .el-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+/* 添加以下样式 */
+.search-container :deep(.el-input__wrapper) {
+  padding: 0 11px;
+  height: 32px;  /* 确保高度一致 */
+}
+
+.search-container :deep(.el-input-group__prepend),
+.search-container :deep(.el-input-group__append) {
+  padding: 0;
+  background-color: var(--el-fill-color-blank);
+}
+
+/* 确保图标大小一致 */
+.search-container :deep(.el-input__prefix) {
+  font-size: 12px;
 }
 </style>

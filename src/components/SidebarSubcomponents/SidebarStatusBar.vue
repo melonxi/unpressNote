@@ -1,7 +1,7 @@
 <template>
   <div class="status-bar sidebar-status-bar">
-    <span class="status-item">notes: {{ noteCount }}</span>
-    <span class="status-item">tags: {{ tagCount }}</span>
+    <span class="status-item">笔记: {{ noteCount }}</span>
+    <span class="status-item">标签: {{ tagCount }}</span>
   </div>
 </template>
 

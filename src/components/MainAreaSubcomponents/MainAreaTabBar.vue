@@ -1,20 +1,12 @@
 <template>
   <div class="toolbar main-area-toolbar">
     <div class="left-button">
-      <el-tooltip 
-        :content="showSidebar ? '隐藏侧边栏' : '显示侧边栏'" 
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button 
-          @click="toggleSidebar" 
-          :icon="showSidebar ? ExpandRight : ExpandLeft" 
-          :class="{ 'is-active': showSidebar }"
-          circle
-        ></el-button>
-      </el-tooltip>
+      <el-button 
+        @click="toggleSidebar" 
+        :icon="showSidebar ? ExpandRight : ExpandLeft" 
+        :class="{ 'is-active': showSidebar }"
+        circle
+      ></el-button>
     </div>
 
     <div class="tab-bar-container">
@@ -46,51 +38,59 @@
         </el-tab-pane>
       </el-tabs>
       <div class="tab-actions">
-        <el-dropdown @command="handleCommand" trigger="click">
-          <el-button circle>
-            <more-one theme="outline"/>
-          </el-button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="createNote">
-                <div class="menu-item">
-                  <newlybuild theme="outline" />
-                  <span>新建笔记</span>
-                </div>
-              </el-dropdown-item>
-              
-              <!-- Only show notes section if there are open notes -->
-              <template v-if="openNotes.length > 0">
-                <el-dropdown-item 
-                  v-for="note in openNotes" 
-                  :key="note.id" 
-                  :command="['switchTo', note.id]"
-                  :class="{ 'is-active': note.id === currentNoteId }"
-                >
-                  <div class="tab-item">
-                    <el-tooltip 
-                      :content="notePathMap[note.id]" 
-                      placement="left"
-                      :hide-after="0"
-                      :show-after="100"
-                      :show-arrow="false"
-                    >
-                      <span class="note-title">{{ note.title }}</span>
-                    </el-tooltip>
-                    <el-icon 
-                      class="close-icon" 
-                      @click.stop="removeTab(note.id)"
-                    >
-                      <Close />
-                    </el-icon>
+        <el-tooltip 
+          content="更多操作" 
+          placement="bottom"
+          :hide-after="0"
+          :show-after="100"
+          :show-arrow="false"
+        >
+          <el-dropdown @command="handleCommand" trigger="click">
+            <el-button circle>
+              <more-one theme="outline"/>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="createNote">
+                  <div class="menu-item">
+                    <file-addition theme="outline" />
+                    <span>新建笔记</span>
                   </div>
                 </el-dropdown-item>
-                <el-dropdown-item command="closeOthers">关闭其他笔记</el-dropdown-item>
-                <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
-              </template>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+                
+                <!-- Only show notes section if there are open notes -->
+                <template v-if="openNotes.length > 0">
+                  <el-dropdown-item 
+                    v-for="note in openNotes" 
+                    :key="note.id" 
+                    :command="['switchTo', note.id]"
+                    :class="{ 'is-active': note.id === currentNoteId }"
+                  >
+                    <div class="tab-item">
+                      <el-tooltip 
+                        :content="notePathMap[note.id]" 
+                        placement="left"
+                        :hide-after="0"
+                        :show-after="100"
+                        :show-arrow="false"
+                      >
+                        <span class="note-title">{{ note.title }}</span>
+                      </el-tooltip>
+                      <el-icon 
+                        class="close-icon" 
+                        @click.stop="removeTab(note.id)"
+                      >
+                        <Close />
+                      </el-icon>
+                    </div>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="closeOthers">关闭其他笔记</el-dropdown-item>
+                  <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
+                </template>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </el-tooltip>
       </div>
     </div>
 
@@ -104,22 +104,6 @@
       >
         <el-button @click="toggleSearch" circle>
           <search theme="outline"/>
-        </el-button>
-      </el-tooltip>
-
-      <el-tooltip 
-        content="问文档" 
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button 
-          @click="openAiChat"
-          :class="{ 'is-active': showPluginBar && currentPlugin === 'aiArea' }"
-          circle
-        >
-          <brain theme="outline" />
         </el-button>
       </el-tooltip>
 
@@ -138,6 +122,22 @@
           <flashlamp theme="outline" />
         </el-button>
       </el-tooltip>
+
+      <el-tooltip 
+        content="AI聊天" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
+        <el-button 
+          @click="openAiChat"
+          :class="{ 'is-active': showPluginBar && currentPlugin === 'aiArea' }"
+          circle
+        >
+          <brain theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -146,7 +146,7 @@
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, Newlybuild, Brain, Search, Flashlamp } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 

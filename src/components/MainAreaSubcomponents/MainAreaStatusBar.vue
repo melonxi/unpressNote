@@ -21,9 +21,16 @@
         {{ lastSaved }}
       </span>
       <div class="button-group">
-        <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
-          <info-icon theme="outline" />
-        </span>
+        <el-tooltip
+          :content="isInfoAreaVisible ? '关闭信息面板' : '打开信息面板'"
+          placement="top"
+          effect="dark"
+          :show-arrow="false"
+        >
+          <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
+            <info-icon theme="outline" />
+          </span>
+        </el-tooltip>
       </div>
     </div>
   </div>
@@ -32,7 +39,8 @@
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
 import { useNoteStore } from '@/store'
-import { Info as InfoIcon, Save as SaveIcon, WritingFluently as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
+import { Info as InfoIcon, Save as SaveIcon, Edit as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
+import { ElTooltip } from 'element-plus'
 
 const noteStore = useNoteStore()
 
@@ -40,7 +48,7 @@ const isInfoAreaVisible = inject('isInfoAreaVisible')
 const toggleInfoArea = inject('toggleInfoArea')
 
 const statusMessage = computed(() => {
-  return noteStore.currentNote ? `${noteStore.currentNote.title}` : 'no note selected'
+  return noteStore.currentNote ? `${noteStore.currentNote.title}` : ''
 })
 
 const lastSaved = computed(() => {
@@ -106,11 +114,9 @@ onUnmounted(() => {
   gap: 4px;
   margin-left: 15px;
   margin-right: 15px;
-  color: #666;
 }
 
 .title-item {
-  color: #333; /* 标题使用更深的颜色 */
 }
 
 .button-group {

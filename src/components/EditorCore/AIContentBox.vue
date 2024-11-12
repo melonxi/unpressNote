@@ -35,7 +35,7 @@
                 {{ isGenerating ? '停止' : '已停止' }}
               </el-button>
               <el-button 
-                @click="$emit('insert')" 
+                @click="handleInsert"
                 :disabled="isGenerating || !content"
               >
                 插入内容
@@ -219,6 +219,11 @@ const copyToDocChat = async () => {
     ElMessage.error('创建聊天失败')
   }
 }
+
+const handleInsert = () => {
+  emit('insert');
+  resetState();
+};
 </script>
 
 <style scoped>

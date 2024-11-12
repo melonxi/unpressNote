@@ -185,8 +185,7 @@ html, body {
   transition: all 0.3s;
   display: flex;
   align-items: center;
-  padding-right: 8px;
-  padding-left: 8px;
+
   background-color: transparent;
   color: var(--text-secondary);
 }

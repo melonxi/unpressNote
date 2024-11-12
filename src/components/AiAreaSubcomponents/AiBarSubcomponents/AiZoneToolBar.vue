@@ -60,7 +60,6 @@ const isGenerating = computed(() => docChatStore.isGenerating)
 const createNewDocChat = async () => {
   try {
     const newDocChat = await docChatStore.createNewDocChat()
-    ElMessage.success('新的聊天已创建')
     return newDocChat
   } catch (error) {
     console.error('创建新聊天时出错:', error)

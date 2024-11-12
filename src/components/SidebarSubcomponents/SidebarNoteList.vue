@@ -1,17 +1,71 @@
 <template>
   <div class="sidebar-note-list">
-    <div class="search-container">
+    <div class="note-list-header">
       <el-input
+        v-if="!noteStore.isSelectionMode"
         v-model="filterText"
         placeholder="搜索笔记"
+        size="small"
       >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-button 
+              class="selection-button" 
+              @click="noteStore.toggleSelectionMode"
+            >
+              <Check theme="outline" />
+            </el-button>
+          </div>
+        </template>
         <template #prefix>
           <el-icon><Search /></el-icon>
+        </template>
+        <template #append>
+          <div class="square-append">
+            <el-button
+              size="small"
+              @click="createRootNote"
+            >
+              <FileAddition theme="outline" />
+            </el-button>
+          </div>
+        </template>
+      </el-input>
+
+      <el-input
+        v-else
+        :model-value="noteStore.selectedNotes.length + ' selected'"
+        size="small"
+        readonly
+      >
+        <template #prepend>
+          <div class="square-prepend">
+            <el-checkbox 
+              :model-value="isAllSelected"
+              @change="toggleSelectAll"
+              class="selection-checkbox"
+            />
+          </div>
+        </template>
+        <template #append>
+          <div class="square-append">
+            <el-button
+              :type="noteStore.selectedNotes.length > 0 ? 'danger' : 'default'"
+              size="small"
+              @click="noteStore.selectedNotes.length > 0 ? batchMoveToTrash() : noteStore.toggleSelectionMode()"
+            >
+              <component 
+                :is="noteStore.selectedNotes.length > 0 ? DeleteFive : Close" 
+                theme="outline" 
+              />
+            </el-button>
+          </div>
         </template>
       </el-input>
     </div>
     <div class="tree-container">
       <el-tree
+        v-if="noteStore.treeData.length > 0"
         :key="noteStore.treeKey"
         ref="treeRef"
         class=".note-tree"
@@ -62,13 +116,16 @@
                       <el-icon><CopyOne theme="outline" /></el-icon>复制笔记
                     </el-dropdown-item>
                     <el-dropdown-item command="moveNote">
-                      <el-icon><AfferentThree theme="outline" /></el-icon>移动笔记
+                      <el-icon><MoveInOne theme="outline" /></el-icon>移动笔记
                     </el-dropdown-item>
                     
                     <!-- 笔记标记组 -->
                     <el-dropdown-item :command="data.is_favorite ? 'unfavorite' : 'favorite'">
                       <el-icon :class="{ 'is-favorite': data.is_favorite }">
-                        <component :is="iconComponents[data.is_favorite ? 'StarOne' : 'Star']" />
+                        <component 
+                          :is="data.is_favorite ? StarOne : CollectionFiles" 
+                          theme="outline"
+                        />
                       </el-icon>
                       {{ data.is_favorite ? '取消收藏' : '添加收藏' }}
                     </el-dropdown-item>
@@ -102,7 +159,7 @@
                     
                     <!-- 危险操作组 -->
                     <el-dropdown-item command="moveToTrash" divided>
-                      <el-icon><RecycleBin theme="outline" /></el-icon>移动到垃圾箱
+                      <el-icon><delete-themes theme="outline" /></el-icon>移动到垃圾箱
                     </el-dropdown-item>
                   </el-dropdown-menu>
                 </template>
@@ -110,13 +167,11 @@
             </span>
           </span>
         </template>
-        <template #empty>
-          <div class="empty-tree">
-            <el-icon><DocumentAdd /></el-icon>
-            <span>没有笔记,点击添加按钮创建新笔记</span>
-          </div>
-        </template>
       </el-tree>
+      <div v-else class="empty-state">
+        <el-icon><DocumentAdd theme="outline" /></el-icon>
+        <span>没有笔记</span>
+      </div>
     </div>
   </div>
 </template>
@@ -125,10 +180,14 @@
 import { ref, watch, onMounted, nextTick, computed } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
 import { Search, DocumentAdd, Star, StarFilled, CircleCheckFilled } from '@element-plus/icons-vue'
-import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, AfferentThree, FileEditingOne, CopyOne, CopyLink, Data } from '@icon-park/vue-next'
+import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, MoveInOne, FileEditingOne, CopyOne, CopyLink, Data } from '@icon-park/vue-next'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { AddOne, MoreTwo, Notes, FolderClose, FolderOpen } from '@icon-park/vue-next'
+import { FullSelection, DeleteFive, Close, Check } from '@icon-park/vue-next'
+import { FileAddition } from '@icon-park/vue-next'
+import { DeleteThemes } from '@icon-park/vue-next'
+import { CollectionFiles } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -148,7 +207,7 @@ const iconComponents = {
   DatabaseSuccess,
   DatabaseSync,
   RecycleBin,
-  AfferentThree,
+  MoveInOne,
   FileEditingOne,
   CopyOne,
   CopyLink,
@@ -157,6 +216,7 @@ const iconComponents = {
   Notes,
   FolderClose,
   FolderOpen,
+  CollectionFiles,
 }
 
 const defaultProps = {
@@ -394,6 +454,67 @@ const moveNote = (note) => {
   })
 }
 
+const isAllSelected = computed(() => {
+  const allNoteIds = getAllNoteIds(noteStore.treeData);
+  const selectedNotes = new Set(noteStore.selectedNotes);
+  return allNoteIds.length > 0 && allNoteIds.every(id => selectedNotes.has(id));
+});
+
+const getAllNoteIds = (notes) => {
+  let ids = [];
+  notes.forEach(note => {
+    ids.push(note.id);
+    if (note.children && note.children.length > 0) {
+      ids = ids.concat(getAllNoteIds(note.children));
+    }
+  });
+  return ids;
+};
+
+const toggleSelectAll = () => {
+  if (isAllSelected.value) {
+    noteStore.setSelectedNotes([]);
+    ElMessage.success('已取消全选');
+  } else {
+    const allNoteIds = getAllNoteIds(noteStore.treeData);
+    noteStore.setSelectedNotes(allNoteIds);
+    ElMessage.success('已全选所有笔记');
+  }
+};
+
+const batchMoveToTrash = async () => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要将选中的 ${noteStore.selectedNotes.length} 个笔记移动到垃圾箱吗？`,
+      '警告',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    )
+    await noteStore.batchMoveToTrash(noteStore.selectedNotes)
+    noteStore.setSelectedNotes([])
+    noteStore.toggleSelectionMode()
+    ElMessage.success('选中的笔记已移动到垃圾箱')
+  } catch (error) {
+    if (error !== 'cancel') {
+      console.error('Failed to move notes to trash:', error)
+      ElMessage.error('移动笔记到垃圾箱失败')
+    }
+  }
+}
+
+const createRootNote = async () => {
+  try {
+    const newNoteId = await noteStore.createNote('0',"根笔记") 
+    noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+  } catch (error) {
+    console.error('Failed to create new note:', error)
+  }
+}
+
 </script>
 
 <style scoped>
@@ -404,21 +525,64 @@ const moveNote = (note) => {
   flex-direction: column;
 }
 
-.search-container {
-  padding-top: 16px;
+.note-list-header {
+  padding-top: 8px;
   padding-left: 16px;
   padding-right: 16px;
-  flex-shrink: 0;
+}
+
+.square-prepend,
+.square-append {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.square-prepend {
+  width: 32px;
+  height: 32px;
+}
+
+.square-append {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.note-list-header :deep(.el-input-group__prepend),
+.note-list-header :deep(.el-input-group__append) {
+  padding: 0;
+  background-color: var(--el-fill-color-blank);
+}
+
+.note-list-header :deep(.el-input__wrapper) {
+  padding: 0 11px;
+}
+
+.selection-button {
+  border: none;
+  padding: 8px;
+  height: 32px;
+  width: 32px;
+}
+
+.selection-button.is-active {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
 }
 
 .tree-container {
   flex: 1;
-  overflow-y: auto; /* 添加这行 */
+  overflow-y: auto;
   padding-top: 8px;
   padding-bottom: 8px;
   padding-left: 16px;
   padding-right: 16px;
   background-color: transparent;
+  display: flex;
+  flex-direction: column;
 }
 
 .note-title {
@@ -484,6 +648,8 @@ const moveNote = (note) => {
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
   min-width: 0;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .node-content {
@@ -524,18 +690,20 @@ const moveNote = (note) => {
   display: none;
 }
 
-.empty-tree {
+.empty-state {
   display: flex;
   flex-direction: column;
-  align-items: center;
   justify-content: center;
+  align-items: center;
+  flex: 1;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
   height: 100%;
-  color: var(--gray-5);
 }
 
-.empty-tree .el-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
+.empty-state .el-icon {
+  font-size: 32px;
+  margin-bottom: 8px;
 }
 
 .node-content {
@@ -604,6 +772,33 @@ const moveNote = (note) => {
 .knowledge-base-icon,
 .action-icon {
   flex-shrink: 0;
+}
+
+/* 确保按钮样式一致 */
+.note-list-header :deep(.el-button) {
+  border: none;
+  padding: 8px;
+  height: 32px;
+  width: 32px;
+}
+
+/* 添加新的样式 */
+.selection-checkbox {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+:deep(.el-tree-node__content .el-checkbox) {
+  margin-left: 8px;
+  margin-right: 10px;
+}
+
+/* 移除不再需要的样式 */
+.selection-button.is-active {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
 }
 </style>
 
