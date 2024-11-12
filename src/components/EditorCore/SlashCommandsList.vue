@@ -200,14 +200,14 @@ export default {
 <style scoped>
 .slash-commands-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
-  gap: 8px;
-  padding: 12px;
-  background-color: #ffffff;
+  grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+  gap: 4px;
+  padding: 8px;
+  background-color: #f5f7fa;
   border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
   width: auto;
-  max-width: 420px;
+  max-width: 400px;
 }
 
 .grid-item {
@@ -215,66 +215,67 @@ export default {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 8px;
+  padding: 6px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.3s;
   border-radius: 6px;
   text-align: center;
-  background-color: #f8f9fa;
+  background-color: transparent;
 }
 
 .grid-item:hover,
 .grid-item.selected {
-  background-color: #e9ecef;
+  background-color: #e6e8eb;
   transform: translateY(-1px);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
 }
 
 .item-icon {
-  font-size: 20px;
-  color: #4a90e2;
-  margin-bottom: 4px;
-  transition: all 0.2s ease;
+  font-size: 16px;
+  color: #606266;
+  margin-bottom: 2px;
+  transition: all 0.3s;
 }
 
-.grid-item:hover .item-icon,
-.grid-item.selected .item-icon {
-  color: #2c6ecb;
+.grid-item:hover .item-icon {
+  color: #409EFF;
   transform: scale(1.05);
 }
 
 .item-title {
-  font-size: 11px;
-  color: #495057;
+  font-size: 12px;
+  color: #37352f;
   font-weight: 500;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 
 @media (max-width: 480px) {
   .slash-commands-grid {
-    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
-    gap: 6px;
-    padding: 8px;
-  }
-
-  .grid-item {
+    grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+    gap: 4px;
     padding: 6px;
   }
 
+  .grid-item {
+    padding: 4px;
+  }
+
   .item-icon {
-    font-size: 18px;
+    font-size: 14px;
   }
 
   .item-title {
-    font-size: 10px;
+    font-size: 11px;
   }
 }
 
 .empty-state {
   grid-column: 1 / -1;
-  padding: 16px;
+  padding: 12px;
   text-align: center;
-  color: #666;
-  font-size: 14px;
+  color: #37352f;
+  font-size: 12px;
   width: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
 </style>
