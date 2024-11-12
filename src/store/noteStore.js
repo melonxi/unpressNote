@@ -238,13 +238,16 @@ export const useNoteStore = defineStore('notes', () => {
         let updatedNote = { ...note }
         
         if (field === 'All') {
+          // 处理表格的 colwidth 数组
+          const processedContent = processTableAttributes(updatedData.content)
           updatedNote = {
             ...updatedData,
-            content: noteContents.value[noteId] || createEmptyContent(),
+            content: processedContent,
             updated_at: timestamp
           }
         } else if (field === 'content') {
-          updatedNote.content = updatedData
+          // 处理表格的 colwidth 数组
+          updatedNote.content = processTableAttributes(updatedData)
           updatedNote.updated_at = timestamp
         } else {
           updatedNote[field] = updatedData
@@ -253,14 +256,32 @@ export const useNoteStore = defineStore('notes', () => {
         await db.notes.update(noteId, updatedNote)
       }
     } catch (error) {
-      console.error('更新数据库失败，详细信息：', {
-        noteId,
-        field,
-        updatedData,
-        error
-      })
+      console.error('更新数据库失败，详细信息：', error)
       ElMessage.error('Failed to save note to database')
     }
+  }
+
+  // 新增：处理表格属性的辅助函数
+  function processTableAttributes(content) {
+    if (!content) return content
+    
+    const processNode = (node) => {
+      if (node.type === 'table') {
+        // 如果存在 colwidth 属性且是数组，转换为字符串
+        if (node.attrs && Array.isArray(node.attrs.colwidth)) {
+          node.attrs.colwidth = JSON.stringify(node.attrs.colwidth)
+        }
+      }
+      
+      // 递归处理子节点
+      if (node.content) {
+        node.content = node.content.map(processNode)
+      }
+      
+      return node
+    }
+
+    return processNode(JSON.parse(JSON.stringify(content)))
   }
 
   // 实时增量更新笔记系统
@@ -535,7 +556,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // 3. 优化清空垃圾箱的方法
+  // 3. ���化清空垃圾箱的方法
   async function emptyTrash() {
     try {
       // 1. 获取所有垃圾箱中的笔记
@@ -739,23 +760,49 @@ export const useNoteStore = defineStore('notes', () => {
       try {
         const note = await db.notes.get(noteId)
         if (note && note.content) {
-          let content
-          if (typeof note.content === 'string') {
-            content = JSON.parse(note.content)
-          } else {
-            content = note.content
-          }
+          let content = typeof note.content === 'string' 
+            ? JSON.parse(note.content) 
+            : note.content
+            
+          // 转换回数组
+          content = restoreTableAttributes(content)
           noteContents.value[noteId] = content
         } else {
           noteContents.value[noteId] = createEmptyContent()
         }
       } catch (error) {
         console.error('获取笔记内容失败：', error)
-        ElMessage.error('Failed to load note content')
         return createEmptyContent()
       }
     }
     return noteContents.value[noteId]
+  }
+
+  // 新增：恢复表格属性的辅助函数
+  function restoreTableAttributes(content) {
+    if (!content) return content
+    
+    const processNode = (node) => {
+      if (node.type === 'table') {
+        // 如果 colwidth 是字符串，转换回数组
+        if (node.attrs && typeof node.attrs.colwidth === 'string') {
+          try {
+            node.attrs.colwidth = JSON.parse(node.attrs.colwidth)
+          } catch (e) {
+            console.error('Failed to parse colwidth:', e)
+          }
+        }
+      }
+      
+      // 递归处理子节点
+      if (node.content) {
+        node.content = node.content.map(processNode)
+      }
+      
+      return node
+    }
+
+    return processNode(JSON.parse(JSON.stringify(content)))
   }
 
   // 添加新的批量移动到垃圾箱方法

@@ -1054,9 +1054,29 @@ ul[data-type="taskList"] {
       bottom: -2px;
       position: absolute;
       right: -2px;
-      pointer-events: none;
+      pointer-events: auto;
       top: 0;
       width: 4px;
+      cursor: col-resize;
+      
+      &:hover {
+        background-color: #68b5fb;
+      }
+      
+      &:active {
+        background-color: #2196f3;
+      }
+    }
+
+    &.resize-cursor {
+      cursor: col-resize;
+    }
+
+    // 添加新的样式用于调整行为
+    &.dragging {
+      * {
+        cursor: col-resize !important;
+      }
     }
 
     p {
@@ -1183,7 +1203,7 @@ ul[data-type="taskList"] {
     }
 
     &::before {
-      content: 'Tab →';
+      content: 'Tab ��';
       font-size: 12px;
       margin-right: 4px;
       opacity: 0.5;
