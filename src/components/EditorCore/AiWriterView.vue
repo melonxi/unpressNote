@@ -162,6 +162,7 @@ const promptTypes = [
   { label: '总结当前内容', value: 'summarize' },
   { label: '优化当前表达', value: 'optimize' },
   { label: '优化排版格式', value: 'format' },
+  { label: '生成表格', value: 'table' },
 ]
 
 const includeTitle = ref(true)
@@ -186,7 +187,8 @@ const getInputPlaceholder = computed(() => {
     todo: '补充待办清单的具体领域或重点...',
     summarize: '补充总结的侧重点或格式要求...',
     optimize: '补充优化的具体方向或目标读者...',
-    format: '补充排版的特殊要求...'
+    format: '补充排版的特殊要求...',
+    table: '补充表格的主题、列数或数据类型要求...'
   };
 
   const referenceText = includeTitle.value && includeContent.value
@@ -213,7 +215,7 @@ const getPromptTemplate = (type, title = '', content = '') => {
       : markdownContent 
         ? `基于以下内容：\n${markdownContent}\n`
         : ''
-
+  console.log("referenceText", referenceText)
   const templates = {
     continue: `${referenceText}请继续写下去，保持风格一致。要求：
 1. 直接输出markdown格式的内容
@@ -249,6 +251,15 @@ const getPromptTemplate = (type, title = '', content = '') => {
    - 列表格式规范
    - 引用格式规范
    - 强调标记合理使用`,
+    
+    table: `${referenceText}请生成一个markdown格式的表格。要求：
+1. 使用标准的markdown表格语法
+2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
+3. 表格要求：
+   - 表头要清晰
+   - 对齐方式合理
+   - 内容简明扼要
+   - 如果是数据，尽量保持格式统一`,
     
     custom: referenceText
   }
@@ -443,7 +454,7 @@ const insertText = () => {
   // Convert to HTML if content appears to be markdown
   if (isMarkdown(contentToInsert)) {
     console.info('检测到Markdown格式，转换为HTML')
-    contentToInsert = markdownToHtml(contentToInsert)
+    //contentToInsert = markdownToHtml(contentToInsert)
   }
 
   const { from, to } = props.editor.state.selection
