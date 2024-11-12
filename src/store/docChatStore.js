@@ -464,50 +464,62 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     // 检查是否有新消息需要总结，除非force为true
     if (!force && docChat.messages.length <= docChat.lastSummarizedMessageCount) {
-      console.log('No new messages to summarize')
-      return
+        console.log('No new messages to summarize')
+        return
     }
 
     try {
-      console.log('开始总结文档聊天')
-      const summary = await generateDocChatSummary(docChat.messages)
-      
-      // 检查生成的摘要是否为空或只包含空白字符
-      if (!summary || summary.trim() === '') {
-        console.log('Generated summary is empty, skipping update')
-        return
-      }
-
-      // 使用新的标题生成函数
-      const newTitle = await generateTitleFromSummary(summary)
-
-      // 更新聊天对象
-      docChat.title = newTitle
-      docChat.summary = summary
-      docChat.lastSummarizedMessageCount = docChat.messages.length
-      await saveDocChat(docChat)
-
-      // 检查聊天是否在向量库中
-      const isInVector = await window.electronAPI.hasChatInVectorStore(docChatId)
-      
-      try {
-        if (isInVector) {
-          await window.electronAPI.updateChatToVectorStore(docChatId, summary)
-          await updateVectorStoreStatus(docChatId, true)
-        } else {
-          await window.electronAPI.addChatToVectorStore(docChatId, summary)
-          await updateVectorStoreStatus(docChatId, true)
+        console.log('开始总结文档聊天')
+        const summary = await generateDocChatSummary(docChat.messages)
+        
+        if (!summary || summary.trim() === '') {
+            console.log('Generated summary is empty, skipping update')
+            return
         }
-      } catch (error) {
-        await updateVectorStoreStatus(docChatId, false)
-        console.error('Failed to sync with vector store:', error)
-        ElMessage.error('同步向量库失败')
-      }
 
-      console.log('Doc chat summary and title generated and updated')
+        const newTitle = await generateTitleFromSummary(summary)
+
+        // 创建更新后的聊天对象
+        const updatedDocChat = {
+            ...docChat,
+            title: newTitle,
+            summary: summary,
+            lastSummarizedMessageCount: docChat.messages.length
+        }
+
+        // 更新内存中的状态
+        const index = docChats.value.findIndex(c => c.id === docChatId)
+        if (index !== -1) {
+            docChats.value[index] = updatedDocChat
+        }
+
+        // 如果是当前聊天，更新currentDocChat
+        if (currentDocChat.value?.id === docChatId) {
+            currentDocChat.value = updatedDocChat
+        }
+
+        // 保存到数据库
+        await saveDocChat(updatedDocChat)
+
+        // 处理向量库更新
+        const isInVector = await window.electronAPI.hasChatInVectorStore(docChatId)
+        try {
+            if (isInVector) {
+                await window.electronAPI.updateChatToVectorStore(docChatId, summary)
+            } else {
+                await window.electronAPI.addChatToVectorStore(docChatId, summary)
+            }
+            await updateVectorStoreStatus(docChatId, true)
+        } catch (error) {
+            await updateVectorStoreStatus(docChatId, false)
+            console.error('Failed to sync with vector store:', error)
+            ElMessage.error('同步向量库失败')
+        }
+
+        console.log('Doc chat summary and title generated and updated')
     } catch (error) {
-      console.error('Failed to summarize doc chat:', error)
-      throw error
+        console.error('Failed to summarize doc chat:', error)
+        throw error
     }
   }
 

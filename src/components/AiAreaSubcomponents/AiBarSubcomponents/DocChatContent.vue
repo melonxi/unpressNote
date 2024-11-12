@@ -182,11 +182,53 @@
     </div>
 
     <div class="input-area">
-      <!-- 添加进度条 -->
-      <div v-if="isGeneratingQuestions" class="progress-bar">
-        <div class="progress-bar-inner"></div>
+      <!-- 添加 RAG 区域 -->
+      <div class="rag-area">
+        <div class="rag-controls">
+          <el-tooltip 
+            content="使用RAG" 
+            placement="top"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
+            <el-switch 
+              v-model="useRag" 
+              class="rag-switch"
+              inline-prompt
+              :active-icon="Data"
+              :inactive-icon="Data"
+              size="small"
+            />
+          </el-tooltip>
+          
+          <el-tooltip 
+            content="选择检索范围" 
+            placement="top"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
+            <el-select
+              v-model="selectedNoteForRag"
+              filterable
+              clearable
+              placeholder="全部笔记"
+              size="small"
+              class="note-selector"
+              :disabled="!useRag || isGenerating"
+            >
+              <el-option
+                v-for="note in knowledgeBaseNotes"
+                :key="note.id"
+                :label="note.title"
+                :value="note.id"
+              />
+            </el-select>
+          </el-tooltip>
+        </div>
       </div>
-      
+
       <div class="input-container">
         <!-- 左侧按钮组 -->
         <div class="side-buttons">
@@ -235,32 +277,6 @@
               </template>
             </el-button>
           </el-tooltip>
-          
-          <!-- 添加笔记选择器 -->
-          <el-tooltip 
-            content="选择检索范围" 
-            placement="top"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-select
-              v-model="selectedNoteForRag"
-              filterable
-              clearable
-              placeholder="全部笔记"
-              size="small"
-              class="note-selector"
-              :disabled="!useRag || isGenerating"
-            >
-              <el-option
-                v-for="note in knowledgeBaseNotes"
-                :key="note.id"
-                :label="note.title"
-                :value="note.id"
-              />
-            </el-select>
-          </el-tooltip>
         </div>
 
         <!-- 修改中间输入区域的包装结构 -->
@@ -276,22 +292,6 @@
               :disabled="isGenerating"
             />
             <div class="input-actions">
-              <el-tooltip 
-                content="使用RAG" 
-                placement="top"
-                :hide-after="0"
-                :show-after="100"
-                :show-arrow="false"
-              >
-                <el-switch 
-                  v-model="useRag" 
-                  class="rag-switch"
-                  inline-prompt
-                  :active-icon="Data"
-                  :inactive-icon="Data"
-                  size="small"
-                />
-              </el-tooltip>
               <el-tooltip 
                 :content="isGenerating ? '停止生成' : '发送消息'" 
                 placement="top"
@@ -313,7 +313,6 @@
                   </template>
                 </el-button>
               </el-tooltip>
-              <!-- 修改暂停/继续按钮的图标 -->
               <el-tooltip 
                 :content="isPaused ? '继续生成' : '暂停生成'" 
                 placement="top" 
@@ -1087,7 +1086,7 @@ h4.rag-note-title {
 }
 
 .input-area {
-  padding: 12px;
+  padding: 8px;
   border-top: 1px solid var(--border-color);
   position: relative; /* 添加相对定位 */
 }
@@ -1366,6 +1365,48 @@ h4.rag-note-title {
 
 :deep(.el-select__tags) {
   max-width: calc(100% - 30px);
+}
+
+/* 添加 RAG 区域样式 */
+.rag-area {
+  padding-left: 8px;
+  padding-right: 8px;
+  
+}
+
+.rag-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* 修改 RAG 开关样式 */
+.rag-switch {
+  --el-switch-on-color: var(--primary-color);
+  --el-switch-off-color: var(--border-color);
+}
+
+/* 修改笔记选择器样式 */
+.note-selector {
+  width: 240px;
+}
+
+/* 调整输入区域上边距 */
+.input-container {
+  margin-top: 8px;
+}
+
+/* 响应式布局调整 */
+@media (max-width: 768px) {
+  .rag-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .note-selector {
+    width: 100%;
+  }
 }
 </style>
 
