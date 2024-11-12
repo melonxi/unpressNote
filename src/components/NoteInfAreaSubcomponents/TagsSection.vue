@@ -43,7 +43,7 @@
                 v-model="editingTagName"
                 size="small"
                 class="tag-edit-input"
-                ref="tagEditInput"
+                :ref="el => tagEditInput = el"
                 @keyup.enter="handleTagEditConfirm"
                 @blur="handleTagEditCancel"
                 @keyup.esc="handleTagEditCancel"
@@ -438,7 +438,9 @@ function handleTagClick(tag) {
   
   // 等待DOM更新后聚焦输入框
   nextTick(() => {
-    tagEditInput.value?.focus()
+    if (tagEditInput.value) {
+      tagEditInput.value.input?.focus()
+    }
   })
 }
 

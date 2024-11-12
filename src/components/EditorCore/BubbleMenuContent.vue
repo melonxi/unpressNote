@@ -234,7 +234,7 @@ const props = defineProps({
     required: true,
   },
 })
-
+const aiStore = useAIStore()
 const showLinkInput = ref(false)
 const linkInputPosition = ref({ top: 0, left: 0 })
 
@@ -376,12 +376,28 @@ const handleAICommand = async (command) => {
 };
 
 const insertAIContent = () => {
-  console.log("selectedTo", selectedTo.value)
-  console.log("aiContentBoxContent", aiContentBoxContent.value)
-  props.editor.chain().focus()
-    .insertContentAt(selectedTo.value, "\n" + aiContentBoxContent.value)
-    .run()
-  closeAIContentBox()
+  try {
+    // 确保内容是字符串类型
+    const contentToInsert = String(aiContentBoxContent.value || '');
+    
+    if (!contentToInsert) {
+      ElMessage.warning('没有可插入的内容');
+      return;
+    }
+
+    // 在插入位置添加换行符
+    props.editor
+      .chain()
+      .focus()
+      .insertContentAt(selectedTo.value, '\n' + contentToInsert)
+      .run();
+
+    // 成功插入后关闭对话框
+    closeAIContentBox();
+  } catch (error) {
+    console.error('插入内容失败:', error);
+    ElMessage.error('插入内容失败');
+  }
 };
 
 const stopGeneration = () => {
@@ -546,7 +562,7 @@ const copyUnformattedText = () => {
 const isEditMode = ref(false)
 
 const handleDropdownVisibleChange = (visible) => {
-  // 当下拉菜单关闭时，重置编辑模式
+  // 当下拉菜单关闭时���重置编辑模式
   if (!visible) {
     isEditMode.value = false;
   }
@@ -565,6 +581,9 @@ const copyToDocChat = () => {
     emitter.emit('copy-to-doc-chat', selectedText)
   }
 }
+
+// Add this near other store initializations
+
 </script>
 
 <style lang="scss" scoped>
