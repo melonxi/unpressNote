@@ -160,11 +160,14 @@ const confirmBatchDelete = () => {
 
 <style scoped>
 .sidebar-tags {
-  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   height: 100%;
+}
+
+.tags-header {
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .tag-container {
@@ -172,6 +175,10 @@ const confirmBatchDelete = () => {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .tag-list {

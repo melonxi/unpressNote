@@ -112,7 +112,6 @@ function changeManagementView(view) {
 .management-area {
   flex: 0 0 33.33%;
   overflow-y: auto;
-  background-color: var(--background-color-page);
   transition: flex 0.3s ease;
   padding-bottom: 8px;
 }

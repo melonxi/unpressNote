@@ -69,8 +69,8 @@
           <span class="custom-tree-node">
             <span class="node-content">
               <el-icon class="custom-tree-icon"><Document /></el-icon>
-              <el-tooltip :content="data.title" placement="right" :show-after="500">
-                <span class="note-title">{{ data.title }}</span>
+              <el-tooltip :content="node.label" placement="right" :hide-after="0" :show-after="100" :show-arrow="false">
+                <span class="node-label">{{ node.label }}</span>
               </el-tooltip>
             </span>
             <span class="node-actions">
@@ -196,7 +196,7 @@ const handleCheckChange = () => {
 const confirmBatchDelete = async () => {
   try {
     await ElMessageBox.confirm(
-      `确定要永久删���这 ${selectedKeys.value.length} 个笔记吗？此操作不可逆。`,
+      `确定要永久删除这 ${selectedKeys.value.length} 个笔记吗？此操作不可逆。`,
       '警告',
       {
         confirmButtonText: '确定',
@@ -222,11 +222,14 @@ const confirmBatchDelete = async () => {
 
 <style scoped>
 .sidebar-trash {
-  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   height: 100%;
+}
+
+.trash-header {
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .tree-container {
@@ -234,6 +237,10 @@ const confirmBatchDelete = async () => {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .trash-tree {
@@ -267,31 +274,37 @@ const confirmBatchDelete = async () => {
   align-items: center;
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
+  min-width: 0;
 }
 
 .node-content {
   display: flex;
   align-items: center;
   flex: 1;
+  min-width: 0;
 }
 
-.note-title {
-  margin-left: 8px;
+.node-label {
+  flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-right: 8px;
+  min-width: 0;
 }
 
 .node-actions {
   display: flex;
   align-items: center;
   visibility: hidden;
+  flex-shrink: 0;
 }
 
 .action-icon {
   font-size: 16px;
   cursor: pointer;
   margin-left: 8px;
+  flex-shrink: 0;
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {

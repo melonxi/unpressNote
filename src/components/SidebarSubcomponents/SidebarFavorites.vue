@@ -69,7 +69,9 @@
           <span class="custom-tree-node">
             <span class="node-content">
               <el-icon class="custom-tree-icon"><Document /></el-icon>
-              <span class="note-title">{{ node.label }}</span>
+              <el-tooltip :content="node.label" placement="right" :hide-after="0" :show-after="100" :show-arrow="false">
+                <span class="node-label">{{ node.label }}</span>
+              </el-tooltip>
             </span>
             <span class="node-actions">
               <el-icon class="action-icon" @click.stop="unfavoriteNote(data.id)"><StarFilled /></el-icon>
@@ -86,7 +88,8 @@
 import { ref, computed, watch } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { StarFilled, Document, Search } from '@element-plus/icons-vue'
+import { StarFilled, Document, Search, Star } from '@element-plus/icons-vue'
+import { ElMessageBox, ElMessage } from 'element-plus'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -179,11 +182,15 @@ const confirmBatchUnfavorite = async () => {
 
 <style scoped>
 .sidebar-favorites {
-  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   height: 100%;
+  
+}
+
+.favorites-header {
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .tree-container {
@@ -191,6 +198,10 @@ const confirmBatchUnfavorite = async () => {
   overflow-y: auto;
   display: flex; 
   flex-direction: column; 
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 :deep(.el-tree) {
@@ -200,7 +211,6 @@ const confirmBatchUnfavorite = async () => {
 :deep(.el-tree-node__content) {
   height: 32px;
   border-radius: 4px;
-  padding: 0 8px;
 }
 
 .custom-tree-node {
@@ -209,12 +219,14 @@ const confirmBatchUnfavorite = async () => {
   align-items: center;
   justify-content: space-between;
   font-size: var(--font-size-xsmall);
+  min-width: 0;
 }
 
 .node-content {
   display: flex;
   align-items: center;
   flex: 1;
+  min-width: 0;
 }
 
 .note-title {
@@ -235,6 +247,7 @@ const confirmBatchUnfavorite = async () => {
   cursor: pointer;
   margin-left: 8px;
   color: #ffd700; /* 金色 */
+  flex-shrink: 0;
 }
 
 :deep(.el-tree-node__content:hover) .node-actions {
@@ -296,5 +309,14 @@ const confirmBatchUnfavorite = async () => {
 .favorites-header :deep(.el-input-group__append) {
   padding: 0;
   background-color: var(--el-fill-color-blank);
+}
+
+.node-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-right: 8px;
+  min-width: 0;
 }
 </style>

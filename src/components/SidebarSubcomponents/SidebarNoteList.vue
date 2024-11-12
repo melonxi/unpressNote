@@ -405,7 +405,7 @@ const moveNote = (note) => {
 }
 
 .search-container {
-  padding: var(--padding);
+  padding-top: 16px;
   padding-left: 16px;
   padding-right: 16px;
   flex-shrink: 0;
@@ -414,7 +414,10 @@ const moveNote = (note) => {
 .tree-container {
   flex: 1;
   overflow-y: auto; /* 添加这行 */
-  padding: 16px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-left: 16px;
+  padding-right: 16px;
   background-color: transparent;
 }
 
