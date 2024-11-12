@@ -5,7 +5,7 @@ const electronAPI = {
   
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
   removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId),
-  performRAG: (query, k) => ipcRenderer.invoke('performRAG', query, k),
+  performRAG: (query, k, noteId = null) => ipcRenderer.invoke('performRAG', query, k, noteId),
   deleteSavedRagIndex: () => ipcRenderer.invoke('deleteSavedRagIndex'),
 
   addNoteToVectorStore: (noteId, summary) => ipcRenderer.invoke('addNoteToVectorStore', noteId, summary),

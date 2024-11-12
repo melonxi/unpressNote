@@ -134,16 +134,22 @@ class RagVector {
     console.log(`完成添加，实际添加的行数：${afterCount - beforeCount}`);
   }
 
-  async performRAG(query, k) {
-    console.log(`执行RAG搜索，查询: "${query}", k: ${k}`);
+  async performRAG(query, k, noteId = null) {
+    console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}`);
     try {
       const queryVector = await this.embeddings.embedQuery(query);
-      //console.log("查询向量queryVector：", queryVector);
+      
+      // 创建搜索链
+      let searchChain = this.table.search(queryVector)
+        .distanceType("cosine")
+        .limit(k);
+      
+      // 如果指定了noteId，添加过滤条件
+      if (noteId) {
+        searchChain = searchChain.where(`noteid = "${noteId}"`);
+      }
 
-      const results = await this.table.search(queryVector)
-      .distanceType("cosine")
-      .limit(k)
-      .toArray();
+      const results = await searchChain.toArray();
 
       console.log(`RAG搜索完成，找到 ${results.length} 个结果`);
       

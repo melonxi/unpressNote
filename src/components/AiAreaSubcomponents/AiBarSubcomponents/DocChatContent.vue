@@ -235,6 +235,32 @@
               </template>
             </el-button>
           </el-tooltip>
+          
+          <!-- 添加笔记选择器 -->
+          <el-tooltip 
+            content="选择检索范围" 
+            placement="top"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+          >
+            <el-select
+              v-model="selectedNoteForRag"
+              filterable
+              clearable
+              placeholder="全部笔记"
+              size="small"
+              class="note-selector"
+              :disabled="!useRag || isGenerating"
+            >
+              <el-option
+                v-for="note in knowledgeBaseNotes"
+                :key="note.id"
+                :label="note.title"
+                :value="note.id"
+              />
+            </el-select>
+          </el-tooltip>
         </div>
 
         <!-- 修改中间输入区域的包装结构 -->
@@ -462,21 +488,16 @@ watch(currentDocChat, async () => {
 
 const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
-
   try {
-    // 确保向量存储已初始化
     if (!globalStore.isVectorStoreInitialized) {
       await globalStore.initializeVectorStores()
     }
-
     if (!currentDocChat.value) {
-      // 如果没有当前文档聊天，一个新的
       await createNewDocChat()
     }
-    // 无论是新创建的还是已存在的文档天，都发送消息
-    await sendMessage()
+    await sendMessage(userInput.value, useRag.value, false, selectedNoteForRag.value)
   } catch (error) {
-    console.error('创建档聊天或发送消息出:', error)
+    console.error('发送消息失败:', error)
     ElMessage.error('操作失败')
   }
 }
@@ -493,17 +514,22 @@ const createNewDocChat = async () => {
   }
 }
 
-const sendMessage = async () => {
+const sendMessage = async (content, useRag = false, isEdit = false, noteId = null) => {
   if (!currentDocChat.value) {
     throw new Error('没有选中的文档聊天')
   }
 
   isLoading.value = true
   try {
-    await docChatStore.sendMessage(userInput.value, useRag.value)
+    await docChatStore.sendMessage(
+      content, 
+      useRag,
+      isEdit,
+      noteId
+    )
     userInput.value = ''
   } catch (error) {
-    console.error('发送消息时出:', error)
+    console.error('发送消息时出错:', error)
     throw error
   } finally {
     isLoading.value = false
@@ -856,6 +882,16 @@ const openAndNavigateToNote = async (noteId) => {
     ElMessage.error('打开笔记失败')
   }
 }
+
+// 添加新的状态
+const selectedNoteForRag = ref(null)
+
+// 获取知识库中的笔记
+const knowledgeBaseNotes = computed(() => {
+  return Object.values(noteStore.noteTreeMap)
+    .filter(note => note.is_in_knowledge_base && !note.is_trash)
+    .sort((a, b) => a.title.localeCompare(b.title))
+})
 </script>
 
 <style scoped>
@@ -1315,6 +1351,21 @@ h4.rag-note-title {
 
 .rag-note-title.clickable:hover {
   color: var(--primary-color);
+}
+
+.note-selector {
+  width: 200px;
+  margin-left: 8px;
+}
+
+/* 调整下拉菜单样式 */
+:deep(.el-select-dropdown__item) {
+  font-size: 14px;
+  padding: 6px 12px;
+}
+
+:deep(.el-select__tags) {
+  max-width: calc(100% - 30px);
 }
 </style>
 

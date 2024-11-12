@@ -106,16 +106,16 @@ export const useRagStore = defineStore('rag', () => {
     await window.electronAPI.addDocumentToVectorStore(docs);
   }
 
-  async function performRAG(query, k = 5) {
+  async function performRAG(query, k = 5, noteId = null) {
     if (!globalStore.isVectorStoreInitialized) {
       console.log('Vector store not initialized. Initializing...');
       await globalStore.initializeVectorStores();
     }
     
-    console.log(`Performing RAG query: "${query}" with k=${k}`);
+    console.log(`Performing RAG query: "${query}" with k=${k}${noteId ? ` for noteId=${noteId}` : ''}`);
     
     console.time('similaritySearch');
-    const results = await window.electronAPI.performRAG(query, k);
+    const results = await window.electronAPI.performRAG(query, k, noteId);
     console.timeEnd('similaritySearch');
     
     console.log('Raw results:', results);

@@ -328,14 +328,14 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendMessage = async (message, useRag = false, isEdit = false) => {
+  const sendMessage = async (content, useRag = false, isEdit = false, noteId = null) => {
     if (!currentDocChat.value) return
 
-    console.log('Starting to send message:', message)
+    console.log('Starting to send message:', content)
     
     // 只有在非编辑模式下才添加用户消息
     if (!isEdit) {
-      const userMessage = { role: 'user', content: message, isRag: useRag }
+      const userMessage = { role: 'user', content: content, isRag: useRag }
       await addMessageToCurrentDocChat(userMessage)
     }
 
@@ -349,26 +349,28 @@ export const useDocChatStore = defineStore('docChat', () => {
       let context = ''
       let ragInfo = null
       if (useRag) {
-        // 执行 RAG 查询并获取详细信息
-        const ragResults = await ragStore.performRAG(message)
-        ragInfo = ragResults.map(([doc, score]) => ({
+        console.log('执行 RAG 搜索，noteId:', noteId)
+        // 使用 ragStore 的 performRAG 方法
+        const results = await ragStore.performRAG(content, 5, noteId)
+        ragInfo = results.map(([doc, score]) => ({
           score,
-          preview: doc.pageContent.substring(0, 100), // 保留预览，但增加长度
-          content: doc.pageContent, // 添加完整内容
+          preview: doc.pageContent.substring(0, 100),
+          content: doc.pageContent,
           noteId: doc.metadata.noteId,
           noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
         }))
-        context = ragResults.map(([doc]) => doc.pageContent).join('\n')
+        context = results.map(([doc]) => doc.pageContent).join('\n')
         console.log('被生成模型使用的content:', context)
         if (ragInfo) {
           assistantMessage.ragInfo = ragInfo
         }
       }
+
       await addMessageToCurrentDocChat(assistantMessage)
       // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
       const messagesForAI = [
         ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除空的 assistant 消息
-        ...(useRag ? [{ role: 'system', content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${message}。RAG的上下文是：${context}。` }] : []),
+        ...(useRag ? [{ role: 'system', content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` }] : []),
         assistantMessage
       ]
 
@@ -520,7 +522,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const summaryMessages = [
       {
         role: 'system',
-        content: `你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。你的回答必须控制在${MAX_SUMMARY_LENGTH}个字符以内，如果超过会被截断。`
+        content: `你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。你的回答必须控在${MAX_SUMMARY_LENGTH}个字符以内，如果超过会被截断。`
       },
       {
         role: 'user',
@@ -814,7 +816,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const messages = [
       {
         role: 'system',
-        content: '基于之前的对话内容，生成3个可以继续深入讨论的问题。以JSON数组格式返回，每个问题对象包含question字段。格式示例：[{"question":"问题1"},{"question":"问题2"},{"question":"问题3"}]'
+        content: '基于之前的对话内容生成3个可以继续深入讨论的问题。以JSON数组格式返回，每个问题对象包含question字段。格式示例：[{"question":"问题1"},{"question":"问题2"},{"question":"问题3"}]'
       },
       ...currentDocChat.value.messages,
     ]
