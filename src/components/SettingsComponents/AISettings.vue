@@ -409,20 +409,16 @@
 
     <el-dialog
       v-model="dialogVisible"
-      :title="isEditing ? '编辑AI配置' : '添加新的AI配置'"
+      :title="getDialogTitle()"
       width="60%"
     >
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
         <el-form-item label="接口类型" prop="interfaceType">
-          <el-select 
-            v-model="currentProfile.interfaceType"
-            placeholder="请选择接口类型"
-            clearable
-          >
-            <el-option label="OpenAI兼容" value="openai" />
-            <el-option label="Ollama" value="ollama" />
-            <el-option label="HuggingFace" value="huggingface" />
-          </el-select>
+          <el-radio-group v-model="currentProfile.interfaceType">
+            <el-radio :value="'openai'">OpenAI</el-radio>
+            <el-radio :value="'ollama'">Ollama</el-radio>
+            <el-radio :value="'huggingface'">HuggingFace</el-radio>
+          </el-radio-group>
         </el-form-item>
         <el-form-item label="提供商">
           <el-input v-model="currentProfile.provider" />
@@ -458,65 +454,74 @@
         </template>
         
         <template v-else>
-          <el-form-item label="模型" prop="model">
-            <el-input v-model="currentProfile.model" />
-          </el-form-item>
-          <el-form-item label="基础URL">
-            <el-input v-model="currentProfile.baseURL" />
-          </el-form-item>
-          <el-form-item label="API密钥">
-            <el-input v-model="currentProfile.apiKey" type="password" show-password />
-          </el-form-item>
-          <el-form-item label="最大令牌数">
-            <el-input-number v-model="currentProfile.max_tokens" :min="1" />
-          </el-form-item>
-          <el-form-item label="温度">
-            <el-slider v-model="currentProfile.temperature" :min="0" :max="1" :step="0.1" />
-          </el-form-item>
-          <el-form-item label="Top P">
-            <el-slider v-model="currentProfile.top_p" :min="0" :max="1" :step="0.1" />
-          </el-form-item>
-          <el-form-item label="N">
-            <el-input-number v-model="currentProfile.n" :min="1" />
-          </el-form-item>
-          <el-form-item label="存在惩罚">
-            <el-slider v-model="currentProfile.presence_penalty" :min="-2" :max="2" :step="0.1" />
-          </el-form-item>
-          <el-form-item label="频率惩罚">
-            <el-slider v-model="currentProfile.frequency_penalty" :min="-2" :max="2" :step="0.1" />
-          </el-form-item>
-          <el-form-item label="响应格式">
-            <el-select v-model="currentProfile.response_format.type">
-              <el-option label="文本" value="text" />
-              <el-option label="JSON" value="json_object" />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="停止词">
-            <el-select
-              v-model="currentProfile.stop"
-              multiple
-              filterable
-              allow-create
-              default-first-option
-              placeholder="输入停止词，按Enter添加"
-            >
-              <el-option
-                v-for="item in currentProfile.stop"
-                :key="item"
-                :label="item"
-                :value="item"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item label="流式输出">
-            <el-switch v-model="currentProfile.stream" />
-          </el-form-item>
-          <el-form-item label="状态">
-            <el-select v-model="currentProfile.status">
-              <el-option label="启用" value="enabled" />
-              <el-option label="禁用" value="disabled" />
-            </el-select>
-          </el-form-item>
+          <!-- 必填项区域 -->
+          <div class="required-section">
+            <div class="section-title">必填配置</div>
+            <el-form-item label="模型" prop="model" required>
+              <el-input v-model="currentProfile.model" />
+            </el-form-item>
+            <el-form-item label="基础URL" prop="baseURL" required>
+              <el-input v-model="currentProfile.baseURL" />
+            </el-form-item>
+            <el-form-item label="API密钥" prop="apiKey" required>
+              <el-input v-model="currentProfile.apiKey" type="password" show-password />
+            </el-form-item>
+          </div>
+
+          <!-- 可选配置区域 -->
+          <div class="optional-section">
+            <div class="section-title">可选配置</div>
+            <el-form-item label="最大令牌数">
+              <el-input-number v-model="currentProfile.max_tokens" :min="1" />
+            </el-form-item>
+            <el-form-item label="温度">
+              <el-slider v-model="currentProfile.temperature" :min="0" :max="1" :step="0.1" />
+            </el-form-item>
+            <el-form-item label="Top P">
+              <el-slider v-model="currentProfile.top_p" :min="0" :max="1" :step="0.1" />
+            </el-form-item>
+            <el-form-item label="N">
+              <el-input-number v-model="currentProfile.n" :min="1" />
+            </el-form-item>
+            <el-form-item label="存在惩罚">
+              <el-slider v-model="currentProfile.presence_penalty" :min="-2" :max="2" :step="0.1" />
+            </el-form-item>
+            <el-form-item label="频率惩罚">
+              <el-slider v-model="currentProfile.frequency_penalty" :min="-2" :max="2" :step="0.1" />
+            </el-form-item>
+            <el-form-item label="响应格式">
+              <el-radio-group v-model="currentProfile.response_format.type">
+                <el-radio :value="'text'">纯文本</el-radio>
+                <el-radio :value="'json_object'">JSON</el-radio>
+              </el-radio-group>
+            </el-form-item>
+            <el-form-item label="停止词">
+              <el-select
+                v-model="currentProfile.stop"
+                multiple
+                filterable
+                allow-create
+                default-first-option
+                placeholder="输入停止词，按Enter添加"
+              >
+                <el-option
+                  v-for="item in currentProfile.stop"
+                  :key="item"
+                  :label="item"
+                  :value="item"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="流式输出">
+              <el-switch v-model="currentProfile.stream" />
+            </el-form-item>
+            <el-form-item label="状态">
+              <el-radio-group v-model="currentProfile.status">
+                <el-radio :value="'enabled'">启用</el-radio>
+                <el-radio :value="'disabled'">禁用</el-radio>
+              </el-radio-group>
+            </el-form-item>
+          </div>
         </template>
       </el-form>
       <template #footer>
@@ -602,7 +607,6 @@ const filteredAutocompleteProfiles = computed(() => {
 
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
-  provider: [{ required: true, message: '请输入提供商', trigger: 'blur' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
 })
@@ -650,7 +654,7 @@ const totalProfiles = computed(() => {
 
 function showAddDialog(type) {
   isEditing.value = false
-  currentProfile.value = ref({
+  currentProfile.value = {
     ...toRaw(settingsStore.profileTemplate),
     type,
     interfaceType: '',
@@ -677,7 +681,7 @@ function showAddDialog(type) {
       localModelPath: '',
       cacheDir: ''
     }
-  })
+  }
   dialogVisible.value = true
 }
 
@@ -690,6 +694,10 @@ function editProfile(profile) {
 function saveProfile() {
   profileForm.value.validate((valid) => {
     if (valid) {
+      if (!currentProfile.value.provider) {
+        currentProfile.value.provider = currentProfile.value.model
+      }
+
       if (isEditing.value) {
         updateProfile(currentProfile.value.id, currentProfile.value)
         ElMessage.success('AI配置已更新')
@@ -828,6 +836,31 @@ watch(() => dialogVisible.value, (newVal) => {
     profileForm.value?.resetFields()
   }
 })
+
+function getDialogTitle() {
+  const action = isEditing.value ? '编辑' : '添加'
+  const type = currentProfile.value.type || ''
+  
+  let typeText = ''
+  switch (type) {
+    case 'chat':
+      typeText = '聊天'
+      break
+    case 'embedding':
+      typeText = 'Embedding'
+      break
+    case 'ranker':
+      typeText = 'Ranker'
+      break
+    case 'autocomplete':
+      typeText = 'Autocomplete'
+      break
+    default:
+      typeText = ''
+  }
+  
+  return `${action}${typeText}接口配置`
+}
 </script>
 
 <style scoped>
@@ -1153,5 +1186,62 @@ watch(() => dialogVisible.value, (newVal) => {
 
 :deep(.el-radio__label) {
   color: rgb(55, 53, 47);
+}
+
+/* 添加单选按钮组样式 */
+:deep(.el-radio-group) {
+  display: flex;
+  flex-wrap: wrap;  /* 允许按钮换行 */
+  gap: 16px;
+}
+
+:deep(.el-radio) {
+  margin-right: 0;
+  margin-bottom: 8px;  /* 添加垂直间距 */
+}
+
+:deep(.el-radio__label) {
+  color: rgb(55, 53, 47);
+}
+
+.required-section,
+.optional-section {
+  margin-bottom: 24px;
+  padding: 16px;
+  border-radius: 8px;
+  background-color: #ffffff;
+}
+
+.required-section {
+  border: 1px solid rgba(55, 53, 47, 0.16);
+}
+
+.optional-section {
+  border: 1px dashed rgba(55, 53, 47, 0.16);
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: rgb(55, 53, 47);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+}
+
+/* 更新表单项样式 */
+:deep(.el-form-item.is-required .el-form-item__label::before) {
+  color: #ff4d4f;
+}
+
+:deep(.el-form-item.is-required) {
+  margin-bottom: 20px;
+}
+
+/* 添加必填项的视觉提示 */
+.required-section :deep(.el-form-item.is-required) .el-form-item__label::after {
+  content: " (必填)";
+  color: #ff4d4f;
+  font-size: 12px;
 }
 </style>
