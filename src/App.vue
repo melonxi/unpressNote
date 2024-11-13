@@ -1,9 +1,11 @@
 <template>
   <router-view></router-view>
+  <SettingsDialog ref="globalSettingsDialog" />
 </template>
 
 <script setup>
-import { onMounted } from 'vue'
+import { ref, provide, onMounted } from 'vue'
+import SettingsDialog from '@/components/SettingsDialog.vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore } from '@/store'
 
 const noteStore = useNoteStore()
@@ -13,6 +15,13 @@ const noteOverviewStore = useNoteOverviewStore()
 const docChatStore = useDocChatStore()
 const globalStore = useGlobalStore()
 
+const globalSettingsDialog = ref(null)
+
+// 提供一个全局方法来打开设置
+provide('openGlobalSettings', () => {
+  globalSettingsDialog.value?.showDialog()
+})
+
 onMounted(async () => {
   await Promise.all([
     noteStore.initializeNoteTree(),
@@ -21,7 +30,6 @@ onMounted(async () => {
     tagStore.fetchTags(),
     globalStore.initializeVectorStores(),
     docChatStore.initializeDocChats(),
-    
   ])
 })
 </script>

@@ -9,8 +9,7 @@ import SettingsView from '../views/SettingsView.vue' // 导入SettingsView组件
 
 const routes = [
   { path: '/', name: 'home', component: NoteView }, // 定义根路径'/'，对应NoteView组件
-  { path: '/note/:id', name: 'note', component: NoteView, props: true }, // 定义带有动态参数的路径'/note/:id'，对应NoteView组件，并传递参数作为props
-  { path: '/settings', name: 'settings', component: SettingsView } // 定义'/settings'路径，对应SettingsView组件
+  { path: '/note/:id', name: 'note', component: NoteView, props: true } // 定义带有动态参数的路径'/note/:id'，对应NoteView组件，并传递参数作为props
 ]
 
 const router = createRouter({

@@ -606,7 +606,7 @@ const formRules = reactive({
 
 const currentPage = ref(1)
 const pageSize = ref(10)
-const tableMaxHeight = ref('calc(100vh - 200px)')
+const tableMaxHeight = ref('calc(100vh - 180px)')
 
 const paginatedChatProfiles = computed(() => {
   const start = (currentPage.value - 1) * pageSize.value
@@ -761,7 +761,7 @@ function handleCurrentChange(val) {
 }
 
 function updateTableHeight() {
-  tableMaxHeight.value = 'calc(100vh - 200px)'
+  tableMaxHeight.value = 'calc(100vh - 180px)'
 }
 
 onMounted(() => {
@@ -803,7 +803,7 @@ const setCurrentAutocompleteProfileWrapper = async (id) => {
   }
 
   setCurrentAutocompleteProfile(id)
-  ElMessage.success('当前使用的Autocomplete AI配置已更新')
+  ElMessage.success('当前使用的Autocomplete AI配置已更���')
 }
 
 function getModelName(profile) {
@@ -822,7 +822,8 @@ function getModelName(profile) {
 
 <style scoped>
 .ai-settings {
-  padding: 20px;
+  padding-left: 12px;
+  padding-right: 12px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   color: #37352f;
 }
@@ -831,8 +832,8 @@ function getModelName(profile) {
   display: flex;
   justify-content: flex-start;
   align-items: center;
-  margin: 16px 0;
-  gap: 12px;
+  margin: 8px 0;
+  gap: 8px;
 }
 
 .search-input {
@@ -841,6 +842,52 @@ function getModelName(profile) {
 
 .add-icon-button {
   flex-shrink: 0;
+}
+
+:deep(.el-table) {
+  font-size: 13px;
+}
+
+:deep(.el-table td) {
+  padding: 4px 0;
+}
+
+:deep(.el-table th) {
+  padding: 6px 0;
+}
+
+.action-button {
+  margin: 0 2px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+:deep(.el-pagination) {
+  font-size: 13px;
+}
+
+:deep(.el-tag) {
+  height: 22px;
+  line-height: 20px;
+  font-size: 12px;
+}
+
+:deep(.el-radio) {
+  margin-right: 0;
+  font-size: 13px;
+}
+
+:deep(.el-radio__label) {
+  padding-left: 6px;
+}
+
+:deep(.el-form-item) {
+  margin-bottom: 14px;
+}
+
+:deep(.el-form-item__label) {
+  font-size: 13px;
+  padding-right: 8px;
 }
 
 .el-table {
@@ -852,7 +899,6 @@ function getModelName(profile) {
 .pagination-container {
   display: flex;
   justify-content: center;
-  margin-top: 20px;
 }
 
 :deep(.el-table__header) {
@@ -943,5 +989,159 @@ function getModelName(profile) {
 
 .download-progress {
   margin-right: 8px;
+}
+
+/* 更新标签页样式 */
+:deep(.el-tabs__header) {
+  margin-bottom: 16px;
+  border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+}
+
+:deep(.el-tabs__nav-wrap::after) {
+  display: none;
+}
+
+:deep(.el-tabs__item) {
+  font-size: 14px;
+  color: rgba(55, 53, 47, 0.65);
+  padding: 0 16px;
+  height: 36px;
+  line-height: 36px;
+  transition: all 0.2s ease;
+}
+
+:deep(.el-tabs__item:hover) {
+  color: rgb(55, 53, 47);
+}
+
+:deep(.el-tabs__item.is-active) {
+  color: rgb(55, 53, 47);
+  font-weight: 500;
+}
+
+:deep(.el-tabs__active-bar) {
+  background-color: rgb(55, 53, 47);
+  height: 2px;
+}
+
+/* 更新表格样式 */
+:deep(.el-table) {
+  --el-table-border-color: rgba(55, 53, 47, 0.09);
+  --el-table-header-bg-color: rgba(55, 53, 47, 0.03);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+:deep(.el-table th.el-table__cell) {
+  background-color: var(--el-table-header-bg-color);
+  border-bottom: 1px solid var(--el-table-border-color);
+  font-weight: 500;
+  color: rgb(55, 53, 47);
+  padding: 8px 0;
+}
+
+:deep(.el-table td.el-table__cell) {
+  border-bottom: 1px solid var(--el-table-border-color);
+  padding: 8px 0;
+}
+
+/* 更新按钮样式 */
+.action-button {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 4px;
+  font-size: 13px;
+  border: 1px solid rgba(55, 53, 47, 0.16);
+  transition: all 0.2s ease;
+}
+
+.action-button:hover {
+  background-color: rgba(55, 53, 47, 0.04);
+  border-color: rgba(55, 53, 47, 0.24);
+}
+
+.edit-button {
+  color: #1a73e8;
+  border-color: #1a73e8;
+}
+
+.edit-button:hover {
+  background-color: rgba(26, 115, 232, 0.04);
+  border-color: #1a73e8;
+}
+
+.delete-button {
+  color: #d93025;
+  border-color: #d93025;
+}
+
+.delete-button:hover {
+  background-color: rgba(217, 48, 37, 0.04);
+  border-color: #d93025;
+}
+
+/* 更新搜索框和添加按钮样式 */
+.search-and-add {
+  margin-bottom: 16px;
+}
+
+:deep(.el-input__wrapper) {
+  margin-right: 3px;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px rgba(55, 53, 47, 0.16);
+}
+
+:deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px rgba(55, 53, 47, 0.24);
+}
+
+:deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px rgba(55, 53, 47, 0.16);
+}
+
+.add-icon-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+
+/* 更新分页器样式 */
+:deep(.el-pagination) {
+  justify-content: flex-end;
+  padding: 16px 0;
+}
+
+:deep(.el-pagination .el-pagination__total,
+      .el-pagination .el-pagination__sizes,
+      .el-pagination .el-pagination__jump) {
+  margin-right: 16px;
+}
+
+:deep(.el-pagination .el-select .el-input) {
+  width: 110px;
+}
+
+/* 空状态样式优化 */
+:deep(.el-empty) {
+  padding: 40px 0;
+}
+
+:deep(.el-empty__description) {
+  margin-top: 16px;
+  color: rgba(55, 53, 47, 0.65);
+}
+
+/* Radio按钮样式优化 */
+:deep(.el-radio__inner) {
+  border-color: rgba(55, 53, 47, 0.24);
+}
+
+:deep(.el-radio__input.is-checked .el-radio__inner) {
+  border-color: rgb(55, 53, 47);
+  background: rgb(55, 53, 47);
+}
+
+:deep(.el-radio__label) {
+  color: rgb(55, 53, 47);
 }
 </style>

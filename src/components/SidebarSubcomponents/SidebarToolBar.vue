@@ -14,7 +14,7 @@
             </el-button>
           </el-tooltip>
           <el-tooltip content="设置" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
-            <el-button @click="goToSettings" circle>
+            <el-button @click="openSettings" circle>
               <Setting theme="outline" />
             </el-button>
           </el-tooltip>
@@ -53,7 +53,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, inject } from 'vue'
 import { UploadOne, AfferentThree, AllApplication, Setting, Delete, FolderFocus, TagOne, Close } from '@icon-park/vue-next'
 import { useNoteStore, useSyncStore } from '@/store'
 import { computed } from 'vue'
@@ -82,8 +82,10 @@ const syncNotes = async () => {
   }
 }
 
-const goToSettings = () => {
-  router.push('/settings')
+const openGlobalSettings = inject('openGlobalSettings')
+
+const openSettings = () => {
+  openGlobalSettings()
 }
 
 const toggleManagement = () => {
