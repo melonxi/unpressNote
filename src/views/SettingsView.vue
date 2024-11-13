@@ -5,7 +5,6 @@
         <el-icon><ArrowLeft /></el-icon>
         返回笔记
       </el-button>
-      <h1>设置</h1>
     </div>
     
     <div class="settings-layout">
@@ -82,12 +81,6 @@ const handleMenuSelect = (index) => {
   margin-right: 20px;
 }
 
-h1 {
-  font-size: 2em;
-  font-weight: 700;
-  margin: 0;
-}
-
 .settings-layout {
   display: flex;
   flex: 1;
@@ -97,17 +90,25 @@ h1 {
 
 .settings-sidebar {
   width: 200px;
-  border-right: 1px solid #e0e0e0;
+  border-right: 1px solid #eaeaea;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
 
 .settings-menu {
   border-right: none;
+  background-color: transparent;
 }
 
 .settings-content {
   flex: 1;
   overflow: auto;
-  padding-right: 20px;
+  padding: 20px;
+  background-color: #fafafa;
+  border-radius: 8px;
+  border: 1px solid #eaeaea;
 }
 
 .notion-button {
@@ -127,15 +128,27 @@ h1 {
 :deep(.el-menu-item) {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  height: 40px;
+  line-height: 40px;
+  margin: 4px 0;
+  border-radius: 6px;
+  padding: 0 12px;
+  font-size: 14px;
 }
 
 :deep(.el-menu-item.is-active) {
   background-color: #f5f5f5;
   color: #37352f;
+  font-weight: 500;
 }
 
 :deep(.el-menu-item:hover) {
-  background-color: #f5f5f5;
+  background-color: #f5f5f5 !important;
+}
+
+:deep(.el-menu-item i) {
+  font-size: 16px;
+  margin-right: 4px;
 }
 </style>
