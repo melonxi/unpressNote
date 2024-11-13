@@ -938,7 +938,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       clearTimeout(saveTimeouts.value[docChatId])
     }
 
-    // 设置新的超时
+    // 设置新的超���
     saveTimeouts.value[docChatId] = setTimeout(async () => {
       try {
         const docChat = docChats.value.find(c => c.id === docChatId)
@@ -982,6 +982,97 @@ export const useDocChatStore = defineStore('docChat', () => {
       await saveAllPendingUpdates()
     }
   })
+
+  // 清空所有数据的方法
+  async function clearAllDocChatsStore() {
+    try {
+      // 1. 清空向量存储中的聊天数据
+      for (const chat of docChats.value) {
+        try {
+          await window.electronAPI.removeChatFromVectorStore(chat.id)
+        } catch (error) {
+          console.error(`Failed to remove chat ${chat.id} from vector store:`, error)
+        }
+      }
+
+      // 2. 清空数据库表
+      await db.docChats.clear()
+      await db.chatNoteAssociations.clear()
+
+      // 3. 重置内存中的状态
+      docChats.value = []
+      currentDocChat.value = null
+      currentDocChatId.value = null
+      selectedDocChats.value = []
+      ragChatMessages.value = []
+      vectorStoreStatus.value = new Set()
+      pendingUpdates.value.clear()
+      
+      // 4. 清除所有待处理的保存操作
+      Object.values(saveTimeouts.value).forEach(timeoutId => {
+        clearTimeout(timeoutId)
+      })
+      saveTimeouts.value = {}
+
+      // 5. 重置其他状态
+      isInitialized.value = false
+      isGenerating.value = false
+      isInterrupted.value = false
+      isPaused.value = false
+      isSelectionMode.value = false
+
+      console.log('All doc chat data cleared successfully')
+      ElMessage.success('所有聊天数据已清空')
+    } catch (error) {
+      console.error('Failed to clear doc chat data:', error)
+      ElMessage.error('清空数据失败')
+      throw error
+    }
+  }
+
+  // 清空指定时间范围内的数据
+  async function clearDataInRange(startDate, endDate) {
+    try {
+      const chatsToDelete = docChats.value.filter(chat => {
+        const chatDate = new Date(chat.created_at)
+        return chatDate >= startDate && chatDate <= endDate
+      })
+
+      for (const chat of chatsToDelete) {
+        // 从向量存储中移除
+        try {
+          await window.electronAPI.removeChatFromVectorStore(chat.id)
+        } catch (error) {
+          console.error(`Failed to remove chat ${chat.id} from vector store:`, error)
+        }
+
+        // 删除关联关系
+        await db.chatNoteAssociations.where('chatId').equals(chat.id).delete()
+
+        // 从数据库中删除聊天
+        await db.docChats.delete(chat.id)
+
+        // 更新内存中的状态
+        vectorStoreStatus.value.delete(chat.id)
+      }
+
+      // 更新内存中的聊天列表
+      docChats.value = docChats.value.filter(chat => !chatsToDelete.includes(chat))
+
+      // 如果当前聊天在删除范围内，重置当前聊天
+      if (currentDocChat.value && chatsToDelete.find(chat => chat.id === currentDocChat.value.id)) {
+        currentDocChat.value = null
+        currentDocChatId.value = null
+      }
+
+      console.log(`Cleared ${chatsToDelete.length} chats in date range`)
+      ElMessage.success(`已清空 ${chatsToDelete.length} 条聊天记录`)
+    } catch (error) {
+      console.error('Failed to clear data in range:', error)
+      ElMessage.error('清空指定范围的数据失败')
+      throw error
+    }
+  }
 
   return {
     docChats,
@@ -1029,5 +1120,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     updateVectorStoreStatus,
     toggleVectorStore,
     saveAllPendingUpdates,
+    clearAllDocChatsStore,
+    clearDataInRange,
   }
 })

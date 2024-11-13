@@ -413,8 +413,12 @@
       width="60%"
     >
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
-        <el-form-item label="接口类型">
-          <el-select v-model="currentProfile.interfaceType">
+        <el-form-item label="接口类型" prop="interfaceType">
+          <el-select 
+            v-model="currentProfile.interfaceType"
+            placeholder="请选择接口类型"
+            clearable
+          >
             <el-option label="OpenAI兼容" value="openai" />
             <el-option label="Ollama" value="ollama" />
             <el-option label="HuggingFace" value="huggingface" />
@@ -526,7 +530,7 @@
 </template>
 
 <script setup>
-import { ref, computed, reactive, onMounted, onUnmounted,toRaw } from 'vue'
+import { ref, computed, reactive, onMounted, onUnmounted,toRaw, watch } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'
 import { storeToRefs } from 'pinia'
@@ -598,10 +602,9 @@ const filteredAutocompleteProfiles = computed(() => {
 
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
-  provider: [{ required: true, message: '请输提供商', trigger: 'blur' }],
+  provider: [{ required: true, message: '请输入提供商', trigger: 'blur' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
-  // Add more validation rules as needed
 })
 
 const currentPage = ref(1)
@@ -647,7 +650,8 @@ const totalProfiles = computed(() => {
 
 function showAddDialog(type) {
   isEditing.value = false
-  currentProfile.value = {
+  currentProfile.value = ref({
+    ...toRaw(settingsStore.profileTemplate),
     type,
     interfaceType: '',
     provider: '',
@@ -673,7 +677,7 @@ function showAddDialog(type) {
       localModelPath: '',
       cacheDir: ''
     }
-  }
+  })
   dialogVisible.value = true
 }
 
@@ -803,7 +807,7 @@ const setCurrentAutocompleteProfileWrapper = async (id) => {
   }
 
   setCurrentAutocompleteProfile(id)
-  ElMessage.success('当前使用的Autocomplete AI配置已更���')
+  ElMessage.success('当前使用的Autocomplete AI配置已更新')
 }
 
 function getModelName(profile) {
@@ -818,6 +822,12 @@ function getModelName(profile) {
       return profile.model || '未设置'
   }
 }
+
+watch(() => dialogVisible.value, (newVal) => {
+  if (!newVal) {
+    profileForm.value?.resetFields()
+  }
+})
 </script>
 
 <style scoped>
@@ -1024,7 +1034,7 @@ function getModelName(profile) {
   height: 2px;
 }
 
-/* 更新表格样式 */
+/* 更新表格式 */
 :deep(.el-table) {
   --el-table-border-color: rgba(55, 53, 47, 0.09);
   --el-table-header-bg-color: rgba(55, 53, 47, 0.03);

@@ -7,13 +7,13 @@
 import { ref, provide, onMounted } from 'vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore } from '@/store'
-
+const globalStore = useGlobalStore()
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
 const tagStore = useTagStore()
 const noteOverviewStore = useNoteOverviewStore()
 const docChatStore = useDocChatStore()
-const globalStore = useGlobalStore()
+
 
 const globalSettingsDialog = ref(null)
 
@@ -24,12 +24,12 @@ provide('openGlobalSettings', () => {
 
 onMounted(async () => {
   await Promise.all([
+    globalStore.initializeVectorStores(),
     noteStore.initializeNoteTree(),
     noteOverviewStore.initializeNoteOverviews(),
-    aiStore.initializeAIChatHistory(),
     tagStore.fetchTags(),
-    globalStore.initializeVectorStores(),
     docChatStore.initializeDocChats(),
+    aiStore.initializeAIChatHistory(),
   ])
 })
 </script>

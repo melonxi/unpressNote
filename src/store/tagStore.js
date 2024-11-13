@@ -136,7 +136,7 @@ export const useTagStore = defineStore('tags', () => {
   async function generateSuggestedTags(noteId, extractedText, existingTags) {
     try {
       const existingTagsString = existingTags.map(tag => tag.name).join(', ');
-      const prompt = `根据以下笔记内容，生成5-10个相关的标签。标签应该高度总结概括信息，至少包含三级标签，比如对于一篇介绍��模型训练技术的笔记，可以生成“人工智能”,“大模型”,“预训练技术”等标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
+      const prompt = `根据以下笔记内容，生成5-10个相关的标签。标签应该高度总结概括信息，至少包含三级标签，比如对于一篇介绍模型训练技术的笔记，可以生成“人工智能”,“大模型”,“预训练技术”等标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
 
 笔记内容：
 ${extractedText}
@@ -205,6 +205,27 @@ ${existingTagsString}
     }
   }
 
+  async function clearAllTagStore() {
+    try {
+      // 清空所有笔记-标签关联
+      await db.noteTags.clear();
+      
+      // 清空所有标签
+      await db.tags.clear();
+      
+      // 清空本地状态
+      tags.value = [];
+      
+      // 清空建议标签缓存
+      suggestedTagsMap.value = {};
+      
+      ElMessage.success('标签数据已清空');
+    } catch (error) {
+      console.error('Failed to clear tags data:', error);
+      throw error;
+    }
+  }
+
   return {
     tags,
     fetchTags,
@@ -220,5 +241,6 @@ ${existingTagsString}
     currentSuggestedTags,
     clearSuggestedTags,
     batchDeleteTags,
+    clearAllTagStore,
   };
 });

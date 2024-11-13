@@ -1,10 +1,14 @@
 <template>
   <div class="storage-settings">
-    <div class="settings-section">
-      <h3>向量索引管理</h3>
-      <p class="section-description">
-        删除向量索引将清除相关搜索数据，但不会影响原始内容。
-      </p>
+    <el-card class="settings-card">
+      <template #header>
+        <div class="card-header">
+          <h3>向量索引管理</h3>
+          <p class="section-description">
+            删除向量索引将清除相关搜索数据，但不会影响原始内容。
+          </p>
+        </div>
+      </template>
       <div class="button-group">
         <el-button @click="handleDeleteIndex('rag')" type="danger" plain>
           删除RAG向量索引
@@ -16,29 +20,167 @@
           删除对话向量索引
         </el-button>
       </div>
-    </div>
+    </el-card>
+
+    <el-card class="settings-card">
+      <template #header>
+        <div class="card-header">
+          <h3>数据存储管理</h3>
+          <p class="section-description">
+            删除数据存储将清除所有相关数据，此操作不可恢复。
+          </p>
+        </div>
+      </template>
+      <div class="button-group">
+        <el-button @click="handleClearStore('notes')" type="danger" plain>
+          删除所有笔记
+        </el-button>
+        <el-button @click="handleClearStore('tags')" type="danger" plain>
+          删除所有标签
+        </el-button>
+        <el-button @click="handleClearStore('chats')" type="danger" plain>
+          删除所有聊天
+        </el-button>
+        <el-button @click="handleClearStore('noteOverviews')" type="danger" plain>
+          删除所有笔记概览
+        </el-button>
+      </div>
+    </el-card>
+
+    <el-dialog
+      v-model="deleteDialogVisible"
+      :title="deleteDialogTitle"
+      width="400px"
+      destroy-on-close
+    >
+      <p>{{ deleteDialogMessage }}</p>
+      <p>请输入 <strong>{{ confirmText }}</strong> 以确认删除：</p>
+      <el-input v-model="userInput" placeholder="请输入确认文本" />
+      <template #footer>
+        <span class="dialog-footer">
+          <el-button @click="deleteDialogVisible = false">取消</el-button>
+          <el-button
+            type="danger"
+            :disabled="userInput !== confirmText"
+            @click="confirmDelete"
+          >
+            删除
+          </el-button>
+        </span>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { useNoteStore } from '@/store/noteStore'
+import { useTagStore } from '@/store/tagStore'
+import { useDocChatStore } from '@/store/docChatStore'
+import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+import { useGlobalStore } from '@/store/globalStore'
+import { ref } from 'vue'
+
+const noteStore = useNoteStore()
+const tagStore = useTagStore()
+const docChatStore = useDocChatStore()
+const noteOverviewStore = useNoteOverviewStore()
+const globalStore = useGlobalStore()
+
+const deleteDialogVisible = ref(false)
+const deleteDialogTitle = ref('')
+const deleteDialogMessage = ref('')
+const userInput = ref('')
+const confirmText = ref('')
+const pendingDeleteType = ref('')
 
 const handleDeleteIndex = async (type) => {
+  const confirmMessages = {
+    rag: '此操作将删除RAG向量索引，不会影响原始内容',
+    note: '此操作将删除笔记向量索引，不会影响原始内容',
+    chat: '此操作将删除对话向量索引，不会影响原始内容'
+  }
+
+  const confirmTexts = {
+    rag: 'DELETE-RAG-INDEX',
+    note: 'DELETE-NOTE-INDEX',
+    chat: 'DELETE-CHAT-INDEX'
+  }
+
+  deleteDialogTitle.value = '确认删除'
+  deleteDialogMessage.value = confirmMessages[type]
+  confirmText.value = confirmTexts[type]
+  pendingDeleteType.value = `index-${type}`
+  userInput.value = ''
+  deleteDialogVisible.value = true
+}
+
+const handleClearStore = async (type) => {
+  const confirmMessages = {
+    notes: '此操作将永久删除所有笔记数据',
+    tags: '此操作将永久删除所有标签数据',
+    chats: '此操作将永久删除所有聊天记录',
+    noteOverviews: '此操作将永久删除所有笔记概览数据'
+  }
+
+  const confirmTexts = {
+    notes: 'DELETE-NOTES',
+    tags: 'DELETE-TAGS',
+    chats: 'DELETE-CHATS',
+    noteOverviews: 'DELETE-OVERVIEWS'
+  }
+
+  deleteDialogTitle.value = '确认删除'
+  deleteDialogMessage.value = confirmMessages[type]
+  confirmText.value = confirmTexts[type]
+  pendingDeleteType.value = type
+  userInput.value = ''
+  deleteDialogVisible.value = true
+}
+
+const confirmDelete = async () => {
   try {
-    switch (type) {
-      case 'rag':
-        await window.electronAPI.deleteSavedRagIndex()
-        ElMessage.success('RAG向量索引已删除')
-        break
-      case 'note':
-        await window.electronAPI.deleteSavedNoteIndex()
-        ElMessage.success('笔记向量索引已删除')
-        break
-      case 'chat':
-        await window.electronAPI.deleteSavedChatIndex()
-        ElMessage.success('对话向量索引已删除')
-        break
+    const type = pendingDeleteType.value
+    
+    if (type.startsWith('index-')) {
+      const indexType = type.replace('index-', '')
+      switch (indexType) {
+        case 'rag':
+          await window.electronAPI.deleteSavedRagIndex()
+          ElMessage.success('RAG向量索引已删除')
+          break
+        case 'note':
+          await window.electronAPI.deleteSavedNoteIndex()
+          ElMessage.success('笔记向量索引已删除')
+          break
+        case 'chat':
+          await window.electronAPI.deleteSavedChatIndex()
+          ElMessage.success('对话向量索引已删除')
+          break
+      }
+      globalStore.isVectorStoreInitialized = false
+      await globalStore.initializeVectorStores()
+    } else {
+      switch (type) {
+        case 'notes':
+          await noteStore.clearAllNotes()
+          ElMessage.success('笔记数据已清除')
+          break
+        case 'tags':
+          await tagStore.clearAllTagStore()
+          ElMessage.success('标签数据已清除')
+          break
+        case 'chats':
+          await docChatStore.clearAllDocChatsStore()
+          ElMessage.success('聊天数据已清除')
+          break
+        case 'noteOverviews':
+          await noteOverviewStore.clearNoteOverviewStore()
+          ElMessage.success('笔记概览数据已清除')
+          break
+      }
     }
+    deleteDialogVisible.value = false
   } catch (error) {
     ElMessage.error(`操作失败: ${error.message}`)
   }
@@ -47,39 +189,58 @@ const handleDeleteIndex = async (type) => {
 
 <style scoped>
 .storage-settings {
-  padding-left: 12px;
-  padding-right: 12px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  color: #37352f;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 800px;
+  margin: 0 auto;
 }
 
-.settings-section {
-  padding: 12px 0;
-  margin-bottom: 20px;
+.settings-card {
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.settings-card :deep(.el-card__header) {
+  padding: 12px 16px;
+  border-bottom: 1px solid #ebeef5;
+}
+
+.settings-card :deep(.el-card__body) {
+  padding: 16px;
+}
+
+.card-header {
+  margin: 0;
 }
 
 h3 {
-  margin-bottom: 16px;
-  font-size: 1.2em;
-  color: rgb(55, 53, 47);
+  margin: 0;
+  margin-bottom: 8px;
+  font-size: 16px;
   font-weight: 500;
+  color: var(--el-text-color-primary);
 }
 
 .section-description {
-  color: rgb(55, 53, 47, 0.65);
-  margin-bottom: 20px;
-  font-size: 14px;
-  line-height: 1.5;
+  margin: 0;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  line-height: 1.4;
 }
 
 .button-group {
   display: flex;
-  gap: 12px;
   flex-wrap: wrap;
+  gap: 8px;
 }
 
 :deep(.el-button) {
-  border-radius: 6px;
+  margin: 0;
+  border-radius: 4px;
+  height: 32px;
+  padding: 0 16px;
 }
 
 :deep(.el-button--danger.is-plain) {
@@ -88,5 +249,12 @@ h3 {
 
 :deep(.el-button--danger.is-plain:hover) {
   background-color: var(--el-button-danger-bg-color);
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
 }
 </style>

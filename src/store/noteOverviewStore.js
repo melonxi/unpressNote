@@ -356,6 +356,24 @@ ${docContent}`
     }
   })
 
+  async function clearNoteOverviewStore() {
+    try {
+      // 清空数据库
+      await db.noteOverviews.clear()
+      
+      // 重置所有响应式状态
+      noteOverviews.value = []
+      currentNoteId.value = null
+      generatedFlashcardsMap.value = {}
+      generatedSummariesMap.value = {}
+      
+      console.log('Successfully cleared all note overview data')
+    } catch (error) {
+      console.error('Failed to clear note overview data:', error)
+      throw error
+    }
+  }
+
   return {
     noteOverviews,
     fetchNoteOverviews,
@@ -382,5 +400,6 @@ ${docContent}`
     deleteSummary,
     generateSummary,
     ensureNoteOverviewExists,
+    clearNoteOverviewStore,
   }
 })
