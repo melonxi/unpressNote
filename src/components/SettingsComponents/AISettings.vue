@@ -229,13 +229,13 @@
         
         <!-- Ollama specific settings -->
         <template v-if="currentProfile.interfaceType === 'ollama'">
-          <el-form-item label="Ollama模型">
+          <el-form-item label="Ollama模型" prop="ollama.model" required>
             <el-input 
               v-model="currentProfile.ollama.model" 
               placeholder="例如: llama2, mistral"
             />
           </el-form-item>
-          <el-form-item label="Ollama基础URL">
+          <el-form-item label="Ollama基础URL" prop="ollama.baseUrl" required>
             <el-input 
               v-model="currentProfile.ollama.baseUrl" 
               placeholder="例如: http://localhost:11434"
@@ -456,6 +456,7 @@ const filteredAutocompleteProfiles = computed(() => {
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
   'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
+  'ollama.baseUrl': [{ required: true, message: '请输入Ollama基础URL', trigger: 'blur' }],
   model: [{ required: true, message: '请输入模型名称', trigger: 'blur' }],
 })
 

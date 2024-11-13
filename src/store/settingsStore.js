@@ -80,6 +80,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function addProfile(profile) {
+    console.log("新增AI配置", profile)
     const id = `${profile.provider}_${profile.model}_${Date.now()}`
     const newProfile = {
       ...profileTemplate,
