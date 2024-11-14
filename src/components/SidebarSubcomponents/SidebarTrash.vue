@@ -349,5 +349,4 @@ const confirmBatchDelete = async () => {
   padding: 0 11px;
 }
 
-.trash-header :
 </style>

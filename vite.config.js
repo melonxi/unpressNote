@@ -33,7 +33,7 @@ export default defineConfig(async ({ command, mode }) => {
         },
       },
       assetsInlineLimit: 0,
-      chunkSizeWarningLimit: 1000,
+      chunkSizeWarningLimit: 5000,
     },
     optimizeDeps: {
       include: ['pdfjs-dist/build/pdf', 'pdfjs-dist/build/pdf.worker'],
