@@ -23,14 +23,21 @@ provide('openGlobalSettings', () => {
 })
 
 onMounted(async () => {
-  await Promise.all([
-    globalStore.initializeVectorStores(),
-    noteStore.initializeNoteTree(),
-    noteOverviewStore.initializeNoteOverviews(),
-    tagStore.fetchTags(),
-    docChatStore.initializeDocChats(),
-    aiStore.initializeAIChatHistory(),
-  ])
+  try {
+    // 先初始化向量库
+    await globalStore.initializeVectorStores()
+    
+    // 再并行初始化其他store
+    await Promise.all([
+      noteStore.initializeNoteTree(),
+      noteOverviewStore.initializeNoteOverviews(),
+      tagStore.fetchTags(),
+      docChatStore.initializeDocChats(),
+      aiStore.initializeAIChatHistory(),
+    ])
+  } catch (error) {
+    console.error('Initialization failed:', error)
+  }
 })
 </script>
 

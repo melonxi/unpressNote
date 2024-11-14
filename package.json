@@ -1,6 +1,6 @@
 {
-  "name": "my-electron-vite-vue-app",
-  "version": "1.0.0",
+  "name": "upn",
+  "version": "0.1.0",
   "main": "electron/main.js",
   "build": {
     "appId": "com.your-app-name",
@@ -122,7 +122,7 @@
     "npm": "^10.9.0",
     "ollama": "^0.5.9",
     "openai": "^4.63.0",
-    "pdfjs-dist": "^4.7.76",
+    "pdfjs-dist": "^4.8.69",
     "pinia": "^2.2.2",
     "pinyin-pro": "^3.25.0",
     "quill": "^2.0.2",

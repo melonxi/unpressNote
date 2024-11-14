@@ -919,7 +919,7 @@ ul[data-type="taskList"] {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 1000;
+  z-index: 3000;
 }
 
 .image-input-container {
@@ -927,6 +927,8 @@ ul[data-type="taskList"] {
   padding: 24px;
   border-radius: 3px;
   box-shadow: rgba(15, 15, 15, 0.05) 0px 0px 0px 1px, rgba(15, 15, 15, 0.1) 0px 3px 6px, rgba(15, 15, 15, 0.2) 0px 9px 24px;
+  position: relative;
+  z-index: 3001;
 
   input {
     padding: 8px 12px;

@@ -427,8 +427,8 @@ const renameNote = (note) => {
     inputValidator: (value) => {
       return value.trim().length > 0 || '笔记名称不能为空'
     },
-  }).then(({ value }) => {
-    noteStore.updateNote({ ...note, title: value.trim() })
+  }).then(async ({ value }) => {
+    await noteStore.updateNoteInEditor(note.id, 'title', value.trim())
     ElMessage.success(`笔记已重命名为: ${value.trim()}`)
   }).catch(() => {
     // 用户取消操作，不需要做任何事
