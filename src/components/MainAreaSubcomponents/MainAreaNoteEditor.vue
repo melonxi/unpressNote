@@ -55,7 +55,9 @@ const currentNote = computed(() => {
   if (noteStore.openNotes.length === 0) {
     return null
   }
-  return noteStore.openNotes.find(note => note.id === noteStore.currentNoteId)
+  const noteId = noteStore.currentNoteId
+  // 从 noteTreeMap 获取最新的笔记数据
+  return noteStore.noteTreeMap[noteId]
 })
 
 // 更新笔记标题，使用防抖函数，防止频繁更新

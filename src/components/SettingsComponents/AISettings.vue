@@ -224,18 +224,21 @@
           </el-radio-group>
         </el-form-item>
         <el-form-item label="提供商">
-          <el-input v-model="currentProfile.provider" />
+          <el-input 
+            v-model="currentProfile.provider" 
+            placeholder="选填，默认使用模型名称"
+          />
         </el-form-item>
         
         <!-- Ollama specific settings -->
         <template v-if="currentProfile.interfaceType === 'ollama'">
-          <el-form-item label="Ollama模型" prop="ollama.model" required>
+          <el-form-item label="Ollama模型">
             <el-input 
               v-model="currentProfile.ollama.model" 
               placeholder="例如: llama2, mistral"
             />
           </el-form-item>
-          <el-form-item label="Ollama基础URL" prop="ollama.baseUrl" required>
+          <el-form-item label="Ollama基础URL" prop="ollama.baseUrl">
             <el-input 
               v-model="currentProfile.ollama.baseUrl" 
               placeholder="例如: http://localhost:11434"
@@ -522,7 +525,16 @@ function saveProfile() {
   profileForm.value.validate((valid) => {
     if (valid) {
       if (!currentProfile.value.provider) {
-        currentProfile.value.provider = currentProfile.value.model
+        switch (currentProfile.value.interfaceType) {
+          case 'ollama':
+            currentProfile.value.provider = currentProfile.value.ollama.model
+            break
+          case 'huggingface':
+            currentProfile.value.provider = currentProfile.value.huggingface.model
+            break
+          default:
+            currentProfile.value.provider = currentProfile.value.model
+        }
       }
 
       if (isEditing.value) {

@@ -23,7 +23,10 @@ class NoteVectorStore {
   async initialize(embeddingConfig) {
     // 在初始化时动态导入并设置环境
     const { env } = await import('@xenova/transformers');
-    const transformersPath = path.join(app.getPath('userData'), 'transformers');
+    const transformersPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'transformers')
+      : path.join(app.getPath('userData'), 'transformers');
+    
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
     env.allowRemoteModels = false;

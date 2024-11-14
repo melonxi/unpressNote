@@ -268,6 +268,9 @@ const createAndLinkNewChat = async () => {
     // 4. 设置为当前聊天（替代路由导航）
     docChatStore.setCurrentDocChat(newChat.id)
     
+    // 5. 自动打开聊天面板
+    openPluginBar()
+    
     ElMessage.success('新聊天已创建并关联')
   } catch (error) {
     console.error('Failed to create and link new chat:', error)
@@ -540,7 +543,7 @@ const createAndLinkNewChat = async () => {
   font-weight: 500;
 }
 
-/* 优化按钮间距 */
+/* 优��按钮间距 */
 .chat-actions {
   display: flex;
   align-items: center;

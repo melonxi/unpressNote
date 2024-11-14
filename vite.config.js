@@ -7,7 +7,9 @@ export default defineConfig(async ({ command, mode }) => {
   const base = isElectron ? './' : '/'
 
   return {
-    plugins: [vue()],
+    plugins: [
+      vue()
+    ],
     base,
     resolve: {
       alias: {

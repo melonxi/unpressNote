@@ -24,6 +24,10 @@
       {
         "from": "node_modules/@lancedb/lancedb/dist",
         "to": "lancedb"
+      },
+      {
+        "from": "resources/transformers",
+        "to": "transformers"
       }
     ]
   },

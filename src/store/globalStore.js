@@ -33,7 +33,8 @@ export const useGlobalStore = defineStore('global', () => {
             serializableConfig.model = currentEmbeddingProfile.value.huggingface.model;
           }
         }
-        await window.electronAPI.initializeVectorStores(serializableConfig);
+        //await window.electronAPI.initializeVectorStores(serializableConfig);
+        await window.electronAPI.initializeVectorStores(null);
         isVectorStoreInitialized.value = true;
       } catch (error) {
         console.error('Vector store initialization failed:', error);

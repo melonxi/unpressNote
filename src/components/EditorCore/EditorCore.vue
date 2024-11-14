@@ -174,7 +174,7 @@ watch(() => props.noteId, (newNoteId, oldNoteId) => {
 const editor = useEditor({
   content: props.modelValue,
   editable: props.editable,
-  autofocus: 'end', // 将 autofocus 改为 'end'
+  autofocus: true,
   extensions: [
     StarterKit.configure({
       codeBlock: false,
@@ -1203,7 +1203,7 @@ ul[data-type="taskList"] {
     }
 
     &::before {
-      content: 'Tab ��';
+      content: 'Tab ->';
       font-size: 12px;
       margin-right: 4px;
       opacity: 0.5;

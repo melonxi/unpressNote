@@ -23,13 +23,15 @@ class ChatVectorStore {
   async initialize(embeddingConfig) {
     // 在初始化时动态导入并设置环境
     const { env } = await import('@xenova/transformers');
-    const transformersPath = path.join(app.getPath('userData'), 'transformers');
-    console.log("transformersPath",transformersPath)
+    const transformersPath = app.isPackaged
+      ? path.join(process.resourcesPath, 'transformers')
+      : path.join(app.getPath('userData'), 'transformers');
+    
     env.localModelPath = transformersPath;
     env.cacheDir = transformersPath;
-    env.allowRemoteModels = false; // 禁用远程模型下载
+    env.allowRemoteModels = false;
     env.useFSCache = true;
-  env.allowLocalModels = true;
+    env.allowLocalModels = true;
 
     this.embeddings = this.createEmbeddings(embeddingConfig);
     //如果嵌入模型是huggingface模型，通过this.getEmbeddingDimension来下载模型
