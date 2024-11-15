@@ -141,7 +141,7 @@ watch(() => props.editor?.editor, (newEditor) => {
 .note-outline {
   position: absolute;
   right: 0;
-  top: 0;
+  top: 80px;
   width: 250px;
   max-height: 80vh;
   display: flex;
