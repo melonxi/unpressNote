@@ -15,7 +15,16 @@
           <span class="heading-level" :title="`Debug: level=${item.level}, type=${typeof item.level}`">
             H{{ item.level }}
           </span>
-          {{ item.text }}
+          <el-tooltip
+            :content="item.text"
+            placement="left"
+            :hide-after="0"
+            :show-after="100"
+            :show-arrow="false"
+            popper-class="outline-tooltip"
+          >
+            <span class="heading-text">{{ item.text }}</span>
+          </el-tooltip>
         </div>
       </template>
       <div v-else class="empty-outline">
@@ -115,13 +124,35 @@ watch(() => props.editor?.editor, (newEditor) => {
 }, { immediate: true });
 </script>
 
+<style>
+/* 注意：这里不使用 scoped，因为需要影响 tooltip 组件 */
+.outline-tooltip {
+  max-width: 300px !important;
+}
+
+.outline-tooltip .el-tooltip__content {
+  word-break: break-all;
+  white-space: normal;
+  line-height: 1.5;
+}
+</style>
+
 <style scoped>
 .note-outline {
-  height: 100%;
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 250px;
+  max-height: 80vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--el-bg-color);
+  background-color: var(--background-color-page);
   border-left: 1px solid var(--el-border-color-lighter);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  z-index: 1000;
+  border-radius: 8px;
+  backdrop-filter: blur(50px);
+  background-color: rgba(var(--background-color-page), 0.95);
 }
 
 .outline-header {
@@ -139,6 +170,7 @@ watch(() => props.editor?.editor, (newEditor) => {
   flex: 1;
   overflow-y: auto;
   padding: 8px 0;
+  max-height: calc(80vh - 45px);
 }
 
 .outline-item {
@@ -146,9 +178,6 @@ watch(() => props.editor?.editor, (newEditor) => {
   font-size: 13px;
   color: var(--el-text-color-regular);
   cursor: pointer;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   transition: all 0.3s;
   display: flex;
   align-items: center;
@@ -179,5 +208,13 @@ watch(() => props.editor?.editor, (newEditor) => {
   text-align: center;
   color: var(--el-text-color-secondary);
   font-size: 13px;
+}
+
+.heading-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+  min-width: 0;
 }
 </style> 

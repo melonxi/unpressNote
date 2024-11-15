@@ -189,6 +189,7 @@ watch(editorRef, (newRef) => {
 .note-content-wrapper {
   flex-grow: 1;
   overflow: hidden;
+  position: relative;
 }
 
 .note-content {
@@ -239,15 +240,12 @@ watch(editorRef, (newRef) => {
   display: flex;
   flex: 1;
   overflow: hidden;
-}
-
-.note-outline {
-  width: 250px;
-  flex-shrink: 0;
+  position: relative;
 }
 
 .slide-right-enter-active,
 .slide-right-leave-active {
+  transform-origin: top right;
   transition: transform 0.3s ease;
 }
 
