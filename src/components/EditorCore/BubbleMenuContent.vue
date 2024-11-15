@@ -186,6 +186,7 @@
       <LinkInputBox
         v-if="showLinkInput"
         :position="linkInputPosition"
+        :selected-text="selectedLinkText"
         @set-link="setLink"
         @cancel="cancelLink"
       />
@@ -196,6 +197,7 @@
       <note-link-modal
         v-if="isNoteLinkModalOpen"
         :position="noteLinkPosition"
+        :selected-text="selectedNoteLinkText"
         @close="closeNoteLinkModal"
         @confirm="addNoteLink"
       />
@@ -245,8 +247,9 @@ const toggleLink = () => {
     props.editor.chain().focus().unsetLink().run();
   } else {
     showLinkInput.value = true;
-    // 获取选中文本的位置
+    // 获取选中文本的位置和内容
     const { from, to } = props.editor.state.selection;
+    const selectedText = props.editor.state.doc.textBetween(from, to);
     const start = props.editor.view.coordsAtPos(from);
     const end = props.editor.view.coordsAtPos(to);
     
@@ -263,6 +266,9 @@ const toggleLink = () => {
       top: bottomY - editorRect.top,
       left: centerX - editorRect.left
     };
+    
+    // 保存选中的文本
+    selectedLinkText.value = selectedText;
   }
 };
 
@@ -496,10 +502,12 @@ const closeNoteLinkModal = () => {
 
 const toggleNoteLink = () => {
   if (props.editor.isActive('noteLink')) {
-    // 如果已经有笔记链接，则移除它
     props.editor.chain().focus().unsetMark('noteLink').run();
   } else {
-    // 否则打开笔记链接模态框
+    // 获取选中的文本
+    const { from, to } = props.editor.state.selection;
+    const selectedText = props.editor.state.doc.textBetween(from, to);
+    selectedNoteLinkText.value = selectedText;
     openNoteLinkModal();
   }
 };
@@ -562,7 +570,7 @@ const copyUnformattedText = () => {
 const isEditMode = ref(false)
 
 const handleDropdownVisibleChange = (visible) => {
-  // 当下拉菜单关闭时���重置编辑模式
+  // 当下拉菜单关闭时重置编辑模式
   if (!visible) {
     isEditMode.value = false;
   }
@@ -583,6 +591,10 @@ const copyToDocChat = () => {
 }
 
 // Add this near other store initializations
+
+// 添加新的 ref
+const selectedLinkText = ref('');
+const selectedNoteLinkText = ref('');
 
 </script>
 

@@ -7,7 +7,7 @@
     <input
       ref="inputRef"
       v-model="noteId"
-      placeholder="输入笔记ID，回车确认"
+      :placeholder="placeholder"
       @keyup.enter="confirm"
       @keyup.esc="cancel"
       @blur="handleBlur"
@@ -23,6 +23,10 @@ const props = defineProps({
   position: {
     type: Object,
     default: () => ({ top: 0, left: 0 })
+  },
+  selectedText: {  // 添加新的 prop
+    type: String,
+    default: ''
   }
 });
 
@@ -82,6 +86,13 @@ onMounted(() => {
   if (inputRef.value) {
     inputRef.value.focus();
   }
+});
+
+// 添加 placeholder 计算属性
+const placeholder = computed(() => {
+  return props.selectedText 
+    ? `为"${props.selectedText.slice(0, 8)}${props.selectedText.length > 8 ? '...' : ''}"添加笔记链接` 
+    : '输入笔记ID，回车确认';
 });
 </script>
 

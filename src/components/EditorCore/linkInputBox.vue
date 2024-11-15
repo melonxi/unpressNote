@@ -7,7 +7,7 @@
     <input
       ref="inputRef"
       v-model="url"
-      placeholder="输入链接，回车确认"
+      :placeholder="placeholder"
       @keyup.enter="setLink"
       @keyup.esc="cancel"
       @blur="handleBlur"
@@ -24,6 +24,10 @@ const props = defineProps({
     type: Object,
     required: true,
     default: () => ({ top: 0, left: 0 })
+  },
+  selectedText: {
+    type: String,
+    default: ''
   }
 });
 
@@ -82,6 +86,13 @@ const handleBlur = () => {
 
 onMounted(() => {
   inputRef.value?.focus();
+});
+
+// 添加 placeholder 计算属性
+const placeholder = computed(() => {
+  return props.selectedText 
+    ? `为"${props.selectedText.slice(0, 8)}${props.selectedText.length > 8 ? '...' : ''}"添加链接` 
+    : '输入链接，回车确认';
 });
 </script>
 
