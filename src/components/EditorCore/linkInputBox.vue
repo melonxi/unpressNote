@@ -32,10 +32,31 @@ const emit = defineEmits(['set-link', 'cancel']);
 const url = ref('');
 const inputRef = ref(null);
 
-const overlayStyle = computed(() => ({
-  top: `${props.position.top}px`,
-  left: `${props.position.left}px`
-}));
+const overlayStyle = computed(() => {
+  const editorCore = document.querySelector('.editor-core');
+  const editorRect = editorCore.getBoundingClientRect();
+  const boxWidth = 320; // 链接框的总宽度（input + button + padding）
+  
+  let left = props.position.left;
+  let transform = 'translateX(-50%)';
+  
+  // 检查左边界
+  if (left - (boxWidth / 2) < 32) { // 32px 是编辑器的左内边距
+    left = 32;
+    transform = 'translateX(0)';
+  }
+  // 检查右边界
+  else if (left + (boxWidth / 2) > editorRect.width - 32) { // 32px 是编辑器的右内边距
+    left = editorRect.width - 32;
+    transform = 'translateX(-100%)';
+  }
+
+  return {
+    top: `${props.position.top}px`,
+    left: `${left}px`,
+    transform
+  };
+});
 
 const setLink = () => {
   if (url.value.trim()) {
@@ -74,7 +95,6 @@ onMounted(() => {
   z-index: 1000;
   display: flex;
   align-items: center;
-  transform: translateX(-50%);
   margin-top: 8px;
 }
 
