@@ -1,6 +1,6 @@
 {
-  "name": "upn",
-  "version": "0.1.0",
+  "name": "my-electron-vite-vue-app",
+  "version": "1.0.0",
   "main": "electron/main.js",
   "build": {
     "appId": "com.your-app-name",
