@@ -158,12 +158,12 @@ useResizeObserver(containerRef, (entries) => {
 
 // 添加键盘事件处理函数
 const handleKeyDown = (event) => {
-  // 检查是否按下 Ctrl+F (Windows) 或 Command+F (Mac)
-  if ((event.ctrlKey || event.metaKey) && event.key === 'f') {
-    event.preventDefault() // 阻止浏览默认的查找行为
+  // 修改为不区分大小写的判断
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+    event.preventDefault() // 阻止浏览器默认的查找行为
     showSearchDialog.value = true
   }
-  // 添加 ESC 键关闭搜索框
+  // ESC 键关闭搜索框逻辑保持不变
   if (event.key === 'Escape' && showSearchDialog.value) {
     showSearchDialog.value = false
   }

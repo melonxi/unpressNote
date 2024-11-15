@@ -416,6 +416,8 @@ onMounted(() => {
   //console.log('onMounted->挂载编辑器');
   editorRef.value = document.querySelector('.editor-core');
   document.addEventListener('click', handleClickOutside);
+  // 添加键盘事件监听
+  document.addEventListener('keydown', handleKeyDown);
   if (editor.value) {
     updateNoteLinkTooltips();
   }
@@ -433,6 +435,8 @@ onMounted(() => {
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
+  // 移除键盘事件监听
+  document.removeEventListener('keydown', handleKeyDown);
   if (editorRef.value) {
     editorRef.value.removeEventListener('click', selectImage);
     // 移除事件监听
@@ -771,6 +775,19 @@ defineExpose({
 const updateTooltipPosition = (event) => {
   document.documentElement.style.setProperty('--mouse-x', `${event.clientX}px`);
   document.documentElement.style.setProperty('--mouse-y', `${event.clientY}px`);
+};
+
+// 修改键盘事件处理函数
+const handleKeyDown = (event) => {
+  // 检查是否按下 Ctrl+F (Windows) 或 Cmd+F (Mac)
+  // 添加 !event.shiftKey 确保 Shift 未被按下
+  if ((event.ctrlKey || event.metaKey) && 
+      event.key.toLowerCase() === 'f' && 
+      !event.shiftKey && 
+      !event.altKey) {  // 也排除 Alt 键的组合
+    event.preventDefault(); // 阻止浏览器默认的搜索行为
+    toggleSearch();
+  }
 };
 </script>
 <style lang="scss">
