@@ -68,8 +68,8 @@
             :class="{ 'is-active': showSearchResults }"
             class="nav-button"
           >
-            <preview-close-one v-if="showSearchResults" theme="outline" />
-            <preview-open v-else theme="outline" />
+            <preview-open v-if="showSearchResults" theme="outline" />
+            <preview-close-one v-else theme="outline" />
           </el-button>
         </div>
       </div>
