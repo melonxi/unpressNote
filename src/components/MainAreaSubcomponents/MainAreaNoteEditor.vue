@@ -6,14 +6,23 @@
       placeholder="Enter note title"
       @input="updateNoteTitle"
     />
-    <div class="note-content-wrapper" v-if="!isLoading">
-      <editor-core
-        v-model="noteContent"
-        :noteId="currentNote.id"
-        class="note-content"
-      />
+    <div class="editor-container">
+      <div class="note-content-wrapper" v-if="!isLoading">
+        <editor-core
+          v-model="noteContent"
+          :noteId="currentNote.id"
+          class="note-content"
+          ref="editorRef"
+        />
+      </div>
+      <transition name="slide-right">
+        <note-outline
+          v-if="canShowOutline"
+          :editor="editorRef"
+          class="note-outline"
+        />
+      </transition>
     </div>
-    <div v-else class="loading">Loading...</div>
   </div>
   <div v-else class="welcome-page">
     <h1>欢迎使用笔记应用</h1>
@@ -33,12 +42,13 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted, nextTick, toRaw } from 'vue'
+import { ref, watch, computed, onMounted, nextTick, toRaw, inject } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
 import { FileAddition } from '@icon-park/vue-next'
+import NoteOutline from './NoteOutline.vue'
 
 const noteStore = useNoteStore()
 const route = useRoute()
@@ -49,6 +59,8 @@ const noteContent = ref({ type: 'doc', content: [] })
 const editorCore = ref(null)
 
 const isLoading = ref(true)
+const showOutline = inject('showOutline', ref(false))
+const editorRef = ref(null)
 
 // 从打开的笔记中找到当前的笔记
 const currentNote = computed(() => {
@@ -137,6 +149,19 @@ const createRootNote = async () => {
     console.error('Failed to create new note:', error)
   }
 }
+
+// Add a computed property to check if outline should be shown
+const canShowOutline = computed(() => {
+  return showOutline.value && editorRef.value?.editor != null
+})
+
+// Watch for editor instance
+watch(editorRef, (newRef) => {
+  if (newRef?.editor) {
+    // Editor is ready
+    console.log('Editor instance is ready')
+  }
+})
 </script>
 
 <style scoped>
@@ -208,5 +233,26 @@ const createRootNote = async () => {
 
 :deep(.ProseMirror) {
   overflow-y: auto;
+}
+
+.editor-container {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.note-outline {
+  width: 250px;
+  flex-shrink: 0;
+}
+
+.slide-right-enter-active,
+.slide-right-leave-active {
+  transition: transform 0.3s ease;
+}
+
+.slide-right-enter-from,
+.slide-right-leave-to {
+  transform: translateX(100%);
 }
 </style>

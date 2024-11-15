@@ -687,7 +687,27 @@ const bubbleMenuTippyOptions = {
   },
 }
 
+// Add after other methods
+const getOutline = () => {
+  if (!editor.value) return [];
+  
+  const outline = [];
+  editor.value.state.doc.descendants((node, pos) => {
+    if (node.type.name.startsWith('heading')) {
+      outline.push({
+        level: parseInt(node.type.name.replace('heading', '')),
+        text: editor.value.getText(pos, pos + node.nodeSize),
+        pos
+      });
+    }
+  });
+  
+  return outline;
+};
+
+// Make sure to expose the editor instance
 defineExpose({
+  editor,
   getHTML,
   getText,
   undo,
@@ -696,6 +716,7 @@ defineExpose({
   addImageFromFile,
   setNoteLink,
   handleExport,
+  getOutline,
 });
 
 // 添加新的函数

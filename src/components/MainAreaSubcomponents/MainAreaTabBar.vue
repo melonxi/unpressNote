@@ -157,6 +157,22 @@
           <brain theme="outline" />
         </el-button>
       </el-tooltip>
+
+      <el-tooltip 
+        content="大纲" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
+        <el-button 
+          @click="toggleOutline"
+          :class="{ 'is-active': showOutline }"
+          circle
+        >
+          <list-two theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -165,7 +181,7 @@
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 
@@ -372,6 +388,9 @@ const openFlashcards = () => {
     switchPlugin('flashcardsSection')
   }
 }
+
+const showOutline = inject('showOutline')
+const toggleOutline = inject('toggleOutline')
 
 </script>
 

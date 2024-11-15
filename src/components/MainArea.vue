@@ -67,6 +67,13 @@ provide('isFullWidth', isFullWidth)
 provide('toggleEditorWidth', () => {
   isFullWidth.value = !isFullWidth.value
 })
+
+const showOutline = ref(false);
+
+provide('showOutline', showOutline);
+provide('toggleOutline', () => {
+  showOutline.value = !showOutline.value;
+});
 </script>
 
 <style scoped>
