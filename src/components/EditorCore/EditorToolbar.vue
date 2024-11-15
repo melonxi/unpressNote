@@ -124,8 +124,13 @@
         </el-button>
       </el-tooltip>
       <el-tooltip content="搜索" placement="bottom" :show-after="300">
-        <el-button @click="$emit('toggle-search')">
+        <el-button @click="$emit('toggle-search')" :class="{ 'is-active': isSearchActive }">
           <search theme="outline" />
+        </el-button>
+      </el-tooltip>
+      <el-tooltip content="大纲" placement="bottom" :show-after="300">
+        <el-button @click="$emit('toggle-outline')" :class="{ 'is-active': isOutlineActive }">
+          <list-two theme="outline" />
         </el-button>
       </el-tooltip>
       <el-dropdown @command="handleExport">
@@ -148,7 +153,7 @@
 </template>
 
 <script setup>
-import { defineProps, defineEmits, ref } from 'vue';
+import { defineProps, defineEmits, ref, inject } from 'vue';
 import { ElButton, ElTooltip, ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus';
 import { 
   AlignTextLeft, 
@@ -175,7 +180,8 @@ import {
   Undo,
   Redo,
   Export,
-  Search
+  Search,
+  ListTwo
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
@@ -184,9 +190,25 @@ const props = defineProps({
     type: Object,
     required: true,
   },
+  isSearchActive: {
+    type: Boolean,
+    default: false
+  },
+  isOutlineActive: {
+    type: Boolean,
+    default: false
+  }
 });
 
-const emit = defineEmits(['add-image', 'add-image-from-file', 'undo', 'redo', 'export', 'toggle-search']);
+const emit = defineEmits([
+  'add-image', 
+  'add-image-from-file', 
+  'undo', 
+  'redo', 
+  'export', 
+  'toggle-search', 
+  'toggle-outline'
+])
 
 const fileInput = ref(null);
 

@@ -59,21 +59,21 @@ useResizeObserver(mainAreaRef, (entries) => {
   }
 })
 
-// 创建响应式引用
-const isFullWidth = ref(false)
+// 将 isFullWidth 改为 editorWidth
+const editorWidth = ref('default') // 可选值: 'default', 'medium', 'full'
 
-// 提供响应式引用和切换方法
-provide('isFullWidth', isFullWidth)
+// 修改 provide 的内容
+provide('editorWidth', editorWidth)
 provide('toggleEditorWidth', () => {
-  isFullWidth.value = !isFullWidth.value
+  // 循环切换三种宽度
+  if (editorWidth.value === 'default') {
+    editorWidth.value = 'medium'
+  } else if (editorWidth.value === 'medium') {
+    editorWidth.value = 'full'
+  } else {
+    editorWidth.value = 'default'
+  }
 })
-
-const showOutline = ref(false);
-
-provide('showOutline', showOutline);
-provide('toggleOutline', () => {
-  showOutline.value = !showOutline.value;
-});
 </script>
 
 <style scoped>
@@ -109,7 +109,7 @@ provide('toggleOutline', () => {
   margin-left: auto;
   margin-right: auto;
   width: 100%;
-  max-width: v-bind(isFullWidth ? '100%' : '842px'); /* A4 width in pixels */
+  max-width: v-bind("editorWidth === 'full' ? '100%' : editorWidth === 'medium' ? '1200px' : '842px'");
 }
 
 .editor-expanded {

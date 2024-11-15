@@ -2,61 +2,80 @@
   <div class="search-panel" v-show="isVisible">
     <div class="search-controls">
       <div class="search-input-group">
-        <el-input
-          v-model="searchQuery"
-          placeholder="搜索内容..."
-          @input="handleSearch"
-          @keydown.enter="findNext"
-          @keydown.shift.enter="findPrevious"
-          ref="searchInput"
-        >
-          <template #prefix>
-            <el-icon><Search /></el-icon>
-          </template>
-        </el-input>
-        <el-input
-          v-if="showReplace"
-          v-model="replaceQuery"
-          placeholder="替换为..."
-          @keydown.enter="replaceNext"
-        >
-          <template #prefix>
-            <el-icon><Edit /></el-icon>
-          </template>
-        </el-input>
+        <div class="inputs-container">
+          <div class="search-input-wrapper">
+            <el-input
+              v-model="searchQuery"
+              placeholder="搜索内容..."
+              @keydown.enter="handleSearch"
+              @keydown.shift.enter="findPrevious"
+              ref="searchInput"
+            >
+              <template #prefix>
+                <search-icon theme="outline" />
+              </template>
+            </el-input>
+          </div>
+          <div class="replace-input-wrapper" v-if="showReplace">
+            <el-input
+              v-model="replaceQuery"
+              placeholder="替换为..."
+              @keydown.enter="replaceNext"
+            >
+              <template #prefix>
+                <edit-icon theme="outline" />
+              </template>
+            </el-input>
+          </div>
+        </div>
+        
+        <div class="controls-container">
+          <div class="buttons-container">
+            <el-button class="toggle-replace-button" @click="toggleReplace">
+              <switch-icon theme="outline" />
+            </el-button>
+            <el-button class="close-button" @click="close">
+              <close-icon theme="outline" />
+            </el-button>
+          </div>
+          <div class="replace-controls" v-if="showReplace">
+            <el-button @click="replaceNext" :disabled="!hasMatches">
+              当前
+            </el-button>
+            <el-button @click="replaceAll" :disabled="!hasMatches">
+              全部
+            </el-button>
+          </div>
+        </div>
       </div>
       
-      <div class="search-actions">
-        <span class="search-stats" v-if="totalMatches > 0">
-          {{ currentMatchIndex + 1 }}/{{ totalMatches }}
-        </span>
-        <el-button-group>
-          <el-button @click="findPrevious" :disabled="!hasMatches">
-            <el-icon><ArrowUp /></el-icon>
+      <div class="actions-container">
+        <div class="search-actions">
+          <span class="search-stats" v-if="totalMatches > 0">
+            {{ currentMatchIndex + 1 }}/{{ totalMatches }}
+          </span>
+          <el-button-group>
+            <el-button @click="findPrevious" :disabled="!hasMatches" class="nav-button">
+              <up-icon theme="outline" />
+            </el-button>
+            <el-button @click="findNext" :disabled="!hasMatches" class="nav-button">
+              <down-icon theme="outline" />
+            </el-button>
+          </el-button-group>
+          <div class="flex-spacer"></div>
+          <el-button 
+            @click="showSearchResults = !showSearchResults"
+            :class="{ 'is-active': showSearchResults }"
+            class="nav-button"
+          >
+            <preview-close-one v-if="showSearchResults" theme="outline" />
+            <preview-open v-else theme="outline" />
           </el-button>
-          <el-button @click="findNext" :disabled="!hasMatches">
-            <el-icon><ArrowDown /></el-icon>
-          </el-button>
-        </el-button-group>
-        <el-button @click="toggleReplace">
-          {{ showReplace ? '隐藏替换' : '显示替换' }}
-        </el-button>
-        <el-button @click="close">
-          <el-icon><Close /></el-icon>
-        </el-button>
+        </div>
       </div>
     </div>
 
-    <div class="replace-controls" v-if="showReplace">
-      <el-button @click="replaceNext" :disabled="!hasMatches">
-        替换
-      </el-button>
-      <el-button @click="replaceAll" :disabled="!hasMatches">
-        全部替换
-      </el-button>
-    </div>
-
-    <div class="search-results" v-if="hasMatches">
+    <div class="search-results" v-if="hasMatches && showSearchResults">
       <div 
         v-for="(match, index) in matches" 
         :key="index"
@@ -76,7 +95,16 @@
 
 <script setup>
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
-import { Search, Edit, ArrowUp, ArrowDown, Close } from '@element-plus/icons-vue'
+import { 
+  Search as SearchIcon, 
+  Edit as EditIcon, 
+  ArrowUp as UpIcon, 
+  ArrowDown as DownIcon, 
+  Close as CloseIcon, 
+  Switch as SwitchIcon,
+  PreviewCloseOne, 
+  PreviewOpen 
+} from '@icon-park/vue-next'
 import { ElMessage } from 'element-plus'
 
 const props = defineProps({
@@ -98,6 +126,7 @@ const showReplace = ref(false)
 const matches = ref([])
 const currentMatchIndex = ref(-1)
 const searchInput = ref(null)
+const showSearchResults = ref(true)
 
 // 计算属性
 const totalMatches = computed(() => matches.value.length)
@@ -135,6 +164,11 @@ const handleSearch = () => {
       highlightMatch(currentMatchIndex.value)
     }
   }
+
+  // 保持搜索框的焦点
+  nextTick(() => {
+    searchInput.value?.focus()
+  })
 }
 
 // 高亮当前匹配
@@ -228,6 +262,18 @@ const toggleReplace = () => {
 
 // 关闭搜索面板
 const close = () => {
+  // 清空搜索状态
+  searchQuery.value = ''
+  replaceQuery.value = ''
+  showReplace.value = false
+  matches.value = []
+  currentMatchIndex.value = -1
+  
+  // 清除编辑器中的搜索高亮
+  props.editor.commands.updateSearch('')
+  // 清除编辑器选中
+  props.editor.commands.focus()
+  // 触发关闭事件
   emit('close')
 }
 
@@ -241,19 +287,21 @@ onUnmounted(() => {
 
 <style scoped>
 .search-panel {
+  margin-right: 16px;
   position: absolute;
-  top: 80px;
   right: 0;
-  width: 300px;
+  top: 80px;
+  width: 250px;
   max-height: 80vh;
-  background-color: rgba(var(--background-color-page), 0.95);
-  border-left: 1px solid var(--el-border-color-lighter);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
-  border-radius: 8px;
-  backdrop-filter: blur(50px);
   display: flex;
   flex-direction: column;
+  background-color: var(--background-color-page);
+  border: 1px solid var(--el-border-color-lighter);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  z-index: 10000;
+  border-radius: 8px;
+  backdrop-filter: blur(50px);
+  background-color: rgba(var(--background-color-page), 0.95);
 }
 
 .search-controls {
@@ -262,29 +310,70 @@ onUnmounted(() => {
 }
 
 .search-input-group {
+  display: flex;
+  gap: 8px;
   margin-bottom: 8px;
 }
 
-.search-input-group .el-input + .el-input {
-  margin-top: 8px;
+.inputs-container {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.controls-container {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buttons-container {
+  display: flex;
+  flex-direction: row;
+  gap: 8px;
+}
+
+.close-button {
+  padding: 8px;
+  border: none;
+  background: transparent;
+  flex-shrink: 0;
+}
+
+.toggle-replace-button {
+  padding: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.search-input-wrapper,
+.replace-input-wrapper {
+  width: 100%;
+}
+
+.actions-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .search-actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;  /* 确保容器占满宽度 */
+}
+
+.replace-controls {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
 }
 
 .search-stats {
   color: var(--el-text-color-secondary);
   font-size: 12px;
-}
-
-.replace-controls {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  display: flex;
-  gap: 8px;
 }
 
 .search-results {
@@ -334,5 +423,23 @@ onUnmounted(() => {
 
 :deep(.search-highlight-active) {
   background-color: rgba(255, 213, 0, 0.8);
+}
+
+.flex-spacer {
+  flex: 1;  /* 添加弹性空间，将后面的按钮推到右边 */
+}
+
+.is-active {
+  background-color: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+
+.nav-button {
+  padding: 8px;
+}
+
+:deep(.i-icon) {
+  width: 1em;
+  height: 1em;
 }
 </style>

@@ -13,15 +13,16 @@
           :noteId="currentNote.id"
           class="note-content"
           ref="editorRef"
+          @toggle-outline="toggleOutline"
         />
+        <transition name="slide-right">
+          <note-outline
+            v-if="showOutline && editorRef"
+            :editor="editorRef"
+            class="note-outline"
+          />
+        </transition>
       </div>
-      <transition name="slide-right">
-        <note-outline
-          v-if="canShowOutline"
-          :editor="editorRef"
-          class="note-outline"
-        />
-      </transition>
     </div>
   </div>
   <div v-else class="welcome-page">
@@ -48,7 +49,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
 import { FileAddition } from '@icon-park/vue-next'
-import NoteOutline from './NoteOutline.vue'
+import NoteOutline from '@/components/EditorCore/NoteOutline.vue'
 
 const noteStore = useNoteStore()
 const route = useRoute()
@@ -59,7 +60,7 @@ const noteContent = ref({ type: 'doc', content: [] })
 const editorCore = ref(null)
 
 const isLoading = ref(true)
-const showOutline = inject('showOutline', ref(false))
+const showOutline = ref(false)
 const editorRef = ref(null)
 
 // 从打开的笔记中找到当前的笔记
@@ -162,6 +163,16 @@ watch(editorRef, (newRef) => {
     console.log('Editor instance is ready')
   }
 })
+
+// 添加监听器来调试显示状态
+watch(showOutline, (newVal) => {
+  console.log('Outline visibility changed:', newVal)
+})
+
+// 在 editorRef 的方法调用中添加大纲切换
+const toggleOutline = () => {
+  showOutline.value = !showOutline.value
+}
 </script>
 
 <style scoped>
@@ -245,12 +256,18 @@ watch(editorRef, (newRef) => {
 
 .slide-right-enter-active,
 .slide-right-leave-active {
-  transform-origin: top right;
-  transition: transform 0.3s ease;
+  transition: all 0.3s ease;
 }
 
 .slide-right-enter-from,
 .slide-right-leave-to {
   transform: translateX(100%);
+  opacity: 0;
+}
+
+.slide-right-enter-to,
+.slide-right-leave-from {
+  transform: translateX(0);
+  opacity: 1;
 }
 </style>

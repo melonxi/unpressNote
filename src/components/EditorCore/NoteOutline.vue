@@ -1,7 +1,10 @@
 <template>
-  <div class="note-outline" v-if="isEditorReady">
+  <div class="note-outline" v-show="isVisible">
     <div class="outline-header">
-      <h3>大纲</h3>
+      <h3><list-two theme="outline" /></h3>
+      <el-button class="close-button" @click="$emit('close')">
+        <close theme="outline" />
+      </el-button>
     </div>
     <div class="outline-content">
       <template v-if="outline.length > 0">
@@ -36,46 +39,39 @@
 
 <script setup>
 import { ref, watch, computed } from 'vue';
+import { Close, ListTwo } from '@icon-park/vue-next'
 
-// Props definition
 const props = defineProps({
   editor: {
     type: Object,
     required: true,
     validator: (value) => {
-      return value && value.editor != null;
+      return value !== null && typeof value === 'object';
     }
+  },
+  isVisible: {
+    type: Boolean,
+    default: false
   }
 });
 
-// Reactive references
+const emit = defineEmits(['close'])
+
 const outline = ref([]);
 
-// Computed properties
 const isEditorReady = computed(() => {
-  return props.editor?.editor != null;
+  return props.editor != null;
 });
 
-// Methods
 const updateOutline = () => {
   if (!isEditorReady.value) return;
   
-  const editor = props.editor.editor;
+  const editor = props.editor;
   const items = [];
-  
-  console.log('开始更新大纲');
   
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === 'heading') {
       const level = node.attrs.level;
-      
-      console.log('找到标题节点:', {
-        nodeName: node.type.name,
-        nodeAttrs: node.attrs,
-        level: level,
-        text: node.textContent,
-        pos: pos
-      });
       
       if (typeof level !== 'number' || isNaN(level)) {
         console.warn('标题级别无效:', {
@@ -93,15 +89,13 @@ const updateOutline = () => {
     }
   });
   
-  console.log('更新后的大纲项:', items);
-  
   outline.value = items;
 };
 
 const scrollToHeading = (pos) => {
   if (!isEditorReady.value) return;
   
-  const editor = props.editor.editor;
+  const editor = props.editor;
   editor.chain()
     .focus()
     .setTextSelection(pos)
@@ -109,15 +103,13 @@ const scrollToHeading = (pos) => {
     .run();
 };
 
-// Watchers - Define after all methods are declared
-watch(() => props.editor?.editor?.state?.doc, () => {
+watch(() => props.editor?.state?.doc, () => {
   if (isEditorReady.value) {
     updateOutline();
   }
 }, { immediate: true });
 
-// Optional: Add watcher for editor instance changes
-watch(() => props.editor?.editor, (newEditor) => {
+watch(() => props.editor, (newEditor) => {
   if (newEditor) {
     updateOutline();
   }
@@ -139,23 +131,27 @@ watch(() => props.editor?.editor, (newEditor) => {
 
 <style scoped>
 .note-outline {
+  margin-right: 16px;
   position: absolute;
   right: 0;
-  top: 80px;
+  top: 280px;
   width: 250px;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
   background-color: var(--background-color-page);
-  border-left: 1px solid var(--el-border-color-lighter);
+  border: 1px solid var(--el-border-color-lighter);
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
-  z-index: 1000;
+  z-index: 1002;
   border-radius: 8px;
   backdrop-filter: blur(50px);
   background-color: rgba(var(--background-color-page), 0.95);
 }
 
 .outline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
   padding: 12px 16px;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
@@ -164,6 +160,14 @@ watch(() => props.editor?.editor, (newEditor) => {
   margin: 0;
   font-size: 14px;
   color: var(--el-text-color-primary);
+  display: flex;
+  align-items: center;
+  padding: 8px;
+}
+
+.outline-header h3 svg {
+  width: 20px;
+  height: 20px;
 }
 
 .outline-content {
@@ -216,5 +220,17 @@ watch(() => props.editor?.editor, (newEditor) => {
   text-overflow: ellipsis;
   flex: 1;
   min-width: 0;
+}
+
+.close-button {
+  padding: 8px;
+  border: none;
+  background: transparent;
+  flex-shrink: 0;
+  
+  svg {
+    width: 20px;
+    height: 20px;
+  }
 }
 </style> 

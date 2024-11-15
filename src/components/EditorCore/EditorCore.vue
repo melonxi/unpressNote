@@ -3,12 +3,15 @@
     <editor-toolbar 
       :editor="editor" 
       v-if="editor" 
+      :is-search-active="showSearch"
+      :is-outline-active="showOutline"
       @add-image="showImageInput"
       @add-image-from-file="addImageFromFile"
       @undo="undo"
       @redo="redo"
       @export="handleExport"
       @toggle-search="toggleSearch"
+      @toggle-outline="toggleOutline"
     />
     <image-resizer 
       v-if="editor"  
@@ -47,12 +50,18 @@
       :is-visible="showSearch"
       @close="closeSearch"
     />
+    <note-outline
+      v-if="editor"
+      :editor="editor"
+      :is-visible="showOutline"
+      @close="closeOutline"
+    />
   </div>
 </template>
 
 <script setup>
 import { useRouter } from 'vue-router';
-import { ref, watch, nextTick, onMounted, onUnmounted, computed } from 'vue';
+import { ref, watch, nextTick, onMounted, onUnmounted, computed, provide } from 'vue';
 import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
@@ -93,6 +102,7 @@ import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
 import { Autocomplete } from './extensions/Autocomplete'
 import SearchPanel from './SearchPanel.vue'
 import { SearchHighlight } from './extensions/SearchHighlight'
+import NoteOutline from './NoteOutline.vue'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -550,7 +560,7 @@ const exportToPDF = async () => {
   try {
     await html2pdf().from(element).set(opt).save();
   } finally {
-    // ��复原始宽度设置
+    // 复原始宽度设置
     element.style.width = originalWidth;
     element.style.maxWidth = originalMaxWidth;
   }
@@ -731,7 +741,19 @@ const closeSearch = () => {
   showSearch.value = false
 }
 
-// 修改现有的 defineExpose，添加搜索相关方法
+// 修改状态管理，与搜索框保持一致
+const showOutline = ref(false)
+
+// 添加切换和关闭方法
+const toggleOutline = () => {
+  showOutline.value = !showOutline.value
+}
+
+const closeOutline = () => {
+  showOutline.value = false
+}
+
+// 修改 defineExpose
 defineExpose({
   getJSON,
   getHTML,
@@ -741,7 +763,8 @@ defineExpose({
   addImageFromFile,
   handleExport,
   setNoteLink,
-  toggleSearch, // 添加搜索相关方法
+  toggleSearch,
+  toggleOutline,
 })
 
 // 添加新的函数

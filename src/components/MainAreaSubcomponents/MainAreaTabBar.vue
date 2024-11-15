@@ -51,12 +51,31 @@
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="createNote">
-                  <div class="menu-item">
-                    <file-addition theme="outline" />
-                    <span>新建笔记</span>
-                  </div>
-                </el-dropdown-item>
+                <div class="action-buttons">
+                  <el-dropdown-item command="createNote">
+                    <div class="menu-item">
+                      <span>新建笔记</span>
+                    </div>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="closeOthers">
+                    <div class="menu-item">
+                      <span>关闭其他</span>
+                    </div>
+                  </el-dropdown-item>
+                  <el-dropdown-item command="closeAll">
+                    <div class="menu-item">
+                      <span>关闭所有</span>
+                    </div>
+                  </el-dropdown-item>
+                </div>
+                
+                <div class="width-options">
+                  <el-radio-group v-model="editorWidth" class="width-toggle">
+                    <el-radio-button label="default">标准</el-radio-button>
+                    <el-radio-button label="medium">中等</el-radio-button>
+                    <el-radio-button label="full">全宽</el-radio-button>
+                  </el-radio-group>
+                </div>
                 
                 <!-- Only show notes section if there are open notes -->
                 <template v-if="openNotes.length > 0">
@@ -84,8 +103,6 @@
                       </el-icon>
                     </div>
                   </el-dropdown-item>
-                  <el-dropdown-item command="closeOthers">关闭其他笔记</el-dropdown-item>
-                  <el-dropdown-item command="closeAll">关闭所有笔记</el-dropdown-item>
                 </template>
               </el-dropdown-menu>
             </template>
@@ -95,25 +112,6 @@
     </div>
 
     <div class="right-button">
-      <div class="width-switch">
-        <el-tooltip 
-          :content="isFullWidth ? '标准宽度' : '全宽'" 
-          placement="bottom"
-          :hide-after="0"
-          :show-after="100"
-          :show-arrow="false"
-        >
-          <el-switch
-            v-model="isFullWidth"
-            inline-prompt
-            active-text="宽"
-            inactive-text="窄"
-            size="small"
-            style="--el-switch-on-color: var(--el-color-primary)"
-          />
-        </el-tooltip>
-      </div>
-
       <el-tooltip 
         content="搜索笔记" 
         placement="bottom"
@@ -157,22 +155,6 @@
           <brain theme="outline" />
         </el-button>
       </el-tooltip>
-
-      <el-tooltip 
-        content="大纲" 
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button 
-          @click="toggleOutline"
-          :class="{ 'is-active': showOutline }"
-          circle
-        >
-          <list-two theme="outline" />
-        </el-button>
-      </el-tooltip>
     </div>
   </div>
 </template>
@@ -194,16 +176,8 @@ const toggleSearch = inject('toggleSearch')
 const currentPlugin = inject('currentPlugin')
 
 // 先获取注入的值和方法
-const isFullWidthRef = inject('isFullWidth')
+const editorWidth = inject('editorWidth')
 const toggleEditorWidth = inject('toggleEditorWidth')
-
-// 创建计算属性，确保返回实际的布尔值而不是ref
-const isFullWidth = computed({
-  get: () => isFullWidthRef.value, // 访问 .value 获取实际的布尔值
-  set: () => toggleEditorWidth()
-})
-
-const MAX_VISIBLE_TABS = 5
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -266,6 +240,9 @@ const notePathMap = computed(() => {
   return pathMap
 })
 
+// 添加常量定义
+const MAX_VISIBLE_TABS = 10  // 或者其他你想要的数值
+
 const visibleNotes = computed(() => {
   return openNotes.value.slice(0, MAX_VISIBLE_TABS)
 })
@@ -320,7 +297,10 @@ const toggleDocChat = () => {
 }
 
 const handleCommand = async (command) => {
-  if (Array.isArray(command)) {
+  if (command.startsWith('setWidth-')) {
+    const width = command.replace('setWidth-', '')
+    editorWidth.value = width
+  } else if (Array.isArray(command)) {
     const [action, noteId] = command
     if (action === 'switchTo') {
       noteStore.setCurrentNote(noteId)
@@ -388,9 +368,6 @@ const openFlashcards = () => {
     switchPlugin('flashcardsSection')
   }
 }
-
-const showOutline = inject('showOutline')
-const toggleOutline = inject('toggleOutline')
 
 </script>
 
@@ -660,34 +637,43 @@ const toggleOutline = inject('toggleOutline')
   margin-left: 0;  /* 覆盖 Element Plus 的默认样式 */
 }
 
-.width-switch {
+.width-options {
+  border-top: 1px solid var(--el-border-color-lighter);
+  padding: 8px 16px;
+}
+
+.width-toggle {
+  width: 100%;
   display: flex;
-  align-items: center;
-  margin-right: 8px;
-  padding: 0 4px;
 }
 
-/* 调整switch样式以匹配其他按钮 */
-:deep(.el-switch) {
-  --el-switch-on-color: var(--el-color-primary);
-  --el-switch-off-color: var(--el-border-color);
+:deep(.width-toggle .el-radio-button) {
+  flex: 1;
 }
 
-:deep(.el-switch__core) {
-  border: none;
+:deep(.width-toggle .el-radio-button__inner) {
+  width: 100%;
+  padding: 8px 0;
+  text-align: center;
 }
 
-:deep(.el-switch.is-checked .el-switch__core .el-switch__action) {
-  color: white;
+:deep(.el-dropdown-menu__item.is-active) {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
 }
 
-:deep(.el-switch__core .el-switch__action) {
-  background-color: white;
+.action-buttons {
+  display: flex;
+  flex-direction: row;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+  padding: 4px 0;
 }
 
-/* 调整文字大小 */
-:deep(.el-switch__inner-text) {
-  font-size: 12px;
+.action-buttons :deep(.el-dropdown-menu__item) {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 8px;
 }
 </style>
 
