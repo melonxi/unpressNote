@@ -123,6 +123,11 @@
           <redo theme="outline" />
         </el-button>
       </el-tooltip>
+      <el-tooltip content="搜索" placement="bottom" :show-after="300">
+        <el-button @click="$emit('toggle-search')">
+          <search theme="outline" />
+        </el-button>
+      </el-tooltip>
       <el-dropdown @command="handleExport">
         <el-button>
           <export theme="outline" />
@@ -169,7 +174,8 @@ import {
   OrderedList,
   Undo,
   Redo,
-  Export
+  Export,
+  Search
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
@@ -180,7 +186,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['add-image', 'add-image-from-file', 'undo', 'redo', 'export']);
+const emit = defineEmits(['add-image', 'add-image-from-file', 'undo', 'redo', 'export', 'toggle-search']);
 
 const fileInput = ref(null);
 

@@ -8,6 +8,7 @@
       @undo="undo"
       @redo="redo"
       @export="handleExport"
+      @toggle-search="toggleSearch"
     />
     <image-resizer 
       v-if="editor"  
@@ -39,6 +40,12 @@
       :x="contextMenuX"
       :y="contextMenuY"
       @close="closeContextMenu"
+    />
+    <search-panel
+      v-if="editor"
+      :editor="editor"
+      :is-visible="showSearch"
+      @close="closeSearch"
     />
   </div>
 </template>
@@ -84,6 +91,8 @@ import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
 import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
 import { Autocomplete } from './extensions/Autocomplete'
+import SearchPanel from './SearchPanel.vue'
+import { SearchHighlight } from './extensions/SearchHighlight'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -261,6 +270,11 @@ const editor = useEditor({
       },
     }),
     Autocomplete,
+    SearchHighlight.configure({
+      query: '',
+      className: 'search-highlight',
+      activeClassName: 'search-highlight-active'
+    }),
   ],
   editorProps: {
     attributes: {
@@ -536,7 +550,7 @@ const exportToPDF = async () => {
   try {
     await html2pdf().from(element).set(opt).save();
   } finally {
-    // 恢复原始宽度设置
+    // ��复原始宽度设置
     element.style.width = originalWidth;
     element.style.maxWidth = originalMaxWidth;
   }
@@ -705,19 +719,30 @@ const getOutline = () => {
   return outline;
 };
 
-// Make sure to expose the editor instance
+// 添加搜索相关的状态
+const showSearch = ref(false)
+
+// 添加搜索相关的方法
+const toggleSearch = () => {
+  showSearch.value = !showSearch.value
+}
+
+const closeSearch = () => {
+  showSearch.value = false
+}
+
+// 修改现有的 defineExpose，添加搜索相关方法
 defineExpose({
-  editor,
+  getJSON,
   getHTML,
   getText,
   undo,
   redo,
-  addImage: showImageInput,
   addImageFromFile,
-  setNoteLink,
   handleExport,
-  getOutline,
-});
+  setNoteLink,
+  toggleSearch, // 添加搜索相关方法
+})
 
 // 添加新的函数
 const updateTooltipPosition = (event) => {
@@ -1272,6 +1297,22 @@ ul[data-type="taskList"] {
     &:hover::after {
       opacity: 1;
     }
+  }
+}
+
+.ProseMirror {
+  .search-highlight {
+    background-color: rgba(255, 213, 0, 0.4);
+    border-radius: 2px;
+    transition: background-color 0.2s;
+    
+    &:hover {
+      background-color: rgba(255, 213, 0, 0.6);
+    }
+  }
+
+  .search-highlight-active {
+    background-color: rgba(255, 213, 0, 0.8);
   }
 }
 </style>
