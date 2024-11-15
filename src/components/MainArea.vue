@@ -58,6 +58,15 @@ useResizeObserver(mainAreaRef, (entries) => {
     editorRef.value.$el.style.height = `${availableHeight}px`
   }
 })
+
+// 创建响应式引用
+const isFullWidth = ref(false)
+
+// 提供响应式引用和切换方法
+provide('isFullWidth', isFullWidth)
+provide('toggleEditorWidth', () => {
+  isFullWidth.value = !isFullWidth.value
+})
 </script>
 
 <style scoped>
@@ -89,7 +98,11 @@ useResizeObserver(mainAreaRef, (entries) => {
   flex: 1;
   overflow: auto;
   margin-bottom: var(--padding);
-  transition: flex 0.3s ease-out;
+  transition: all 0.3s ease-out;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  max-width: v-bind(isFullWidth ? '100%' : '842px'); /* A4 width in pixels */
 }
 
 .editor-expanded {

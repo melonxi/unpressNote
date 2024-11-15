@@ -95,6 +95,25 @@
     </div>
 
     <div class="right-button">
+      <div class="width-switch">
+        <el-tooltip 
+          :content="isFullWidth ? '标准宽度' : '全宽'" 
+          placement="bottom"
+          :hide-after="0"
+          :show-after="100"
+          :show-arrow="false"
+        >
+          <el-switch
+            v-model="isFullWidth"
+            inline-prompt
+            active-text="宽"
+            inactive-text="窄"
+            size="small"
+            style="--el-switch-on-color: var(--el-color-primary)"
+          />
+        </el-tooltip>
+      </div>
+
       <el-tooltip 
         content="搜索笔记" 
         placement="bottom"
@@ -157,6 +176,16 @@ const togglePluginBar = inject('togglePluginBar')
 const switchPlugin = inject('switchPlugin') 
 const toggleSearch = inject('toggleSearch')
 const currentPlugin = inject('currentPlugin')
+
+// 先获取注入的值和方法
+const isFullWidthRef = inject('isFullWidth')
+const toggleEditorWidth = inject('toggleEditorWidth')
+
+// 创建计算属性，确保返回实际的布尔值而不是ref
+const isFullWidth = computed({
+  get: () => isFullWidthRef.value, // 访问 .value 获取实际的布尔值
+  set: () => toggleEditorWidth()
+})
 
 const MAX_VISIBLE_TABS = 5
 
@@ -610,6 +639,36 @@ const openFlashcards = () => {
 
 .right-button :deep(.el-button + .el-button) {
   margin-left: 0;  /* 覆盖 Element Plus 的默认样式 */
+}
+
+.width-switch {
+  display: flex;
+  align-items: center;
+  margin-right: 8px;
+  padding: 0 4px;
+}
+
+/* 调整switch样式以匹配其他按钮 */
+:deep(.el-switch) {
+  --el-switch-on-color: var(--el-color-primary);
+  --el-switch-off-color: var(--el-border-color);
+}
+
+:deep(.el-switch__core) {
+  border: none;
+}
+
+:deep(.el-switch.is-checked .el-switch__core .el-switch__action) {
+  color: white;
+}
+
+:deep(.el-switch__core .el-switch__action) {
+  background-color: white;
+}
+
+/* 调整文字大小 */
+:deep(.el-switch__inner-text) {
+  font-size: 12px;
 }
 </style>
 

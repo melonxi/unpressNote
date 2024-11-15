@@ -511,15 +511,35 @@ const handleExport = async (format) => {
 
 const exportToPDF = async () => {
   const element = document.querySelector('.editor-core-content');
+  
+  // 临时设置固定宽度以确保 PDF 输出一致性
+  const originalWidth = element.style.width;
+  const originalMaxWidth = element.style.maxWidth;
+  element.style.width = '842px';  // A4 宽度
+  element.style.maxWidth = '842px';
+
   const opt = {
-    margin: 10,
+    margin: [15, 15, 15, 15], // 上右下左边距（毫米）
     filename: 'export.pdf',
     image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    html2canvas: { 
+      scale: 2,
+      width: 842, // 固定宽度
+    },
+    jsPDF: { 
+      unit: 'mm', 
+      format: 'a4', 
+      orientation: 'portrait'
+    }
   };
   
-  await html2pdf().from(element).set(opt).save();
+  try {
+    await html2pdf().from(element).set(opt).save();
+  } finally {
+    // 恢复原始宽度设置
+    element.style.width = originalWidth;
+    element.style.maxWidth = originalMaxWidth;
+  }
 };
 
 const convertToMarkdown = (html) => {
