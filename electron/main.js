@@ -21,6 +21,16 @@ function createWindow () {
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
+
+  // 添加向量处理状态通知
+  const notifyVectorStatus = (status) => {
+    mainWindow.webContents.send('vectorProcessingStatus', status);
+  };
+
+  // 监听 worker 消息并转发
+  ragVector.on('vectorStatus', (status) => {
+    notifyVectorStatus(status);
+  });
 }
 
 
@@ -51,8 +61,8 @@ app.whenReady().then(() => {
   // 添加文档到RAG向量存储
   ipcMain.handle('addDocumentToVectorStore', async (event, docs) => {
     try {
-      await ragVector.addDocuments(docs);
-      return true;
+      const result = await ragVector.addDocuments(docs);
+      return result;
     } catch (error) {
       console.error('Error adding documents to vector store:', error);
       throw error;

@@ -5,19 +5,23 @@ const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
 const arrow = require("apache-arrow");
+const { Worker } = require('worker_threads');
+const EventEmitter = require('events');
 
 // 设置 LanceDB 的路径
 process.env.LANCEDB_LIBRARY_PATH = app.isPackaged
   ? path.join(process.resourcesPath, 'lancedb')
   : path.join(__dirname, '../node_modules/@lancedb/lancedb/dist');
 
-class RagVector {
+class RagVector extends EventEmitter {
   constructor() {
+    super();
     this.vectorStore = null;
     this.embeddings = null;
-    this.vectorStoreDirectory = path.join(app.getPath('userData'), 'LanceDB','ragVectorStore');
+    this.vectorStoreDirectory = path.join(app.getPath('userData'), 'LanceDB', 'ragVectorStore');
     this.db = null;
     this.table = null;
+    this.activeWorkers = new Map(); // 跟踪活动的 workers
   }
 
   async initialize(embeddingConfig) {
@@ -121,20 +125,98 @@ class RagVector {
   }
 
   async addDocuments(docs) {
-    const beforeCount = await this.table.countRows();
-    console.log(`向向量存储添加 ${docs.length} 个文档的chunk`);
-    const vectors = await this.embeddings.embedDocuments(docs.map(doc => doc.pageContent));
-    const records = docs.map((doc, index) => ({
-      vector: vectors[index],
-      text: doc.pageContent,
-      noteid: doc.metadata.noteId.toString(), 
-      source: doc.metadata.source,
-      timestamp: doc.metadata.timestamp,
-      chunkindex: doc.metadata.chunkIndex
-    }));
-    await this.table.add(records);
-    const afterCount = await this.table.countRows();
-    console.log(`完成添加，实际添加的行数：${afterCount - beforeCount}`);
+    return new Promise((resolve, reject) => {
+      const noteId = docs[0].metadata.noteId;
+      console.log(`Starting worker for noteId: ${noteId}`);
+      
+      const worker = new Worker(path.join(__dirname, 'workers', 'vectorWorker.js'));
+      
+      // 存储 worker 引用
+      this.activeWorkers.set(noteId, worker);
+
+      // 处理 worker 消息
+      worker.on('message', (message) => {
+        console.log(`Received message from worker for noteId ${noteId}:`, message.type);
+        this.emit('vectorStatus', message);
+        
+        if (message.type === 'success') {
+          this.cleanupWorker(noteId);
+          resolve(message);
+        } else if (message.type === 'error') {
+          console.error('Worker error details:', message.error, message.stack);
+          this.cleanupWorker(noteId);
+          reject(new Error(message.error));
+        }
+      });
+
+      // 处理 worker 错误
+      worker.on('error', (error) => {
+        console.error(`Worker error for noteId ${noteId}:`, error);
+        this.emit('vectorStatus', {
+          type: 'error',
+          noteId,
+          error: error.message,
+          stack: error.stack
+        });
+        this.cleanupWorker(noteId);
+        reject(error);
+      });
+
+      // 处理 worker 退出
+      worker.on('exit', (code) => {
+        console.log(`Worker for noteId ${noteId} exited with code ${code}`);
+        this.cleanupWorker(noteId);
+        // 只有在非成功消息的情况下才处理退出码
+        if (code !== 0 && !this.hasReceivedSuccess) {
+          const error = new Error(`Worker stopped with exit code ${code}`);
+          this.emit('vectorStatus', {
+            type: 'error',
+            noteId,
+            error: error.message
+          });
+          reject(error);
+        }
+      });
+
+      try {
+        // 发送数据到 worker
+        const workerData = {
+          docs,
+          embeddingConfig: this.embeddings.config,
+          vectorStoreDirectory: this.vectorStoreDirectory,
+          transformersPath: app.isPackaged
+            ? path.join(process.resourcesPath, 'transformers')
+            : path.join(app.getPath('userData'), 'transformers')
+        };
+        
+        console.log(`Sending data to worker for noteId ${noteId}`);
+        worker.postMessage(workerData);
+      } catch (error) {
+        console.error(`Error sending data to worker for noteId ${noteId}:`, error);
+        this.cleanupWorker(noteId);
+        reject(error);
+      }
+    });
+  }
+
+  // 清理 worker
+  cleanupWorker(noteId) {
+    const worker = this.activeWorkers.get(noteId);
+    if (worker) {
+      // 给 worker 一些时间完成清理
+      setTimeout(() => {
+        worker.terminate();
+        this.activeWorkers.delete(noteId);
+      }, 100);
+    }
+  }
+
+  // 清理所有活动的 workers
+  async cleanup() {
+    for (const [noteId, worker] of this.activeWorkers) {
+      await worker.terminate();
+      this.activeWorkers.delete(noteId);
+    }
   }
 
   async performRAG(query, k, noteId = null) {
@@ -142,7 +224,7 @@ class RagVector {
     try {
       const queryVector = await this.embeddings.embedQuery(query);
       
-      // 创���搜索链
+      // 创搜索链
       let searchChain = this.table.search(queryVector)
         .distanceType("cosine")
         .limit(k);

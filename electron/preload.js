@@ -24,8 +24,7 @@ const electronAPI = {
 
 
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
-
-
+  onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
 
 };
 

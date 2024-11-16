@@ -96,7 +96,12 @@
                 <span class="node-label">{{ node.label }}</span>
               </el-tooltip>
               <el-icon v-if="data.is_favorite" class="favorite-icon"><StarFilled /></el-icon>
-              <el-icon v-if="getLatestKnowledgeBaseStatus(data.id)" class="knowledge-base-icon"><CircleCheckFilled /></el-icon>
+              <el-icon v-if="noteStore.processingNotes.has(data.id)" class="knowledge-base-icon">
+                <Loading theme="outline" class="loading-icon" />
+              </el-icon>
+              <el-icon v-else-if="getLatestKnowledgeBaseStatus(data.id)" class="knowledge-base-icon">
+                <CircleCheckFilled />
+              </el-icon>
             </span>
             <span class="node-actions">
               <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)">
@@ -177,10 +182,10 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, nextTick, computed } from 'vue'
+import { ref, watch, onMounted, nextTick, computed, onUnmounted } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
 import { Search, DocumentAdd, Star, StarFilled, CircleCheckFilled } from '@element-plus/icons-vue'
-import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, MoveInOne, FileEditingOne, CopyOne, CopyLink, Data } from '@icon-park/vue-next'
+import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, MoveInOne, FileEditingOne, CopyOne, CopyLink, Data, Loading } from '@icon-park/vue-next'
 import { useRouter } from 'vue-router'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { AddOne, MoreTwo, Notes, FolderClose, FolderOpen } from '@icon-park/vue-next'
@@ -392,6 +397,20 @@ onMounted(() => {
   nextTick(() => {
     expandSavedNodes()
   })
+  window.electronAPI.onVectorProcessingStatus((_event, status) => {
+    if (status.type === 'success') {
+      noteStore.processingNotes.delete(status.noteId);
+      noteStore.updateNoteInEditor(status.noteId, 'is_in_knowledge_base', true);
+      ElMessage.success('已添加到知识库');
+    } else if (status.type === 'error') {
+      noteStore.processingNotes.delete(status.noteId);
+      ElMessage.error('添加到知识库失败');
+    }
+  });
+})
+
+onUnmounted(() => {
+  window.electronAPI.onVectorProcessingStatus(null);
 })
 
 watch(() => noteStore.treeData, () => {
@@ -799,6 +818,15 @@ const createRootNote = async () => {
 .selection-button.is-active {
   color: var(--el-color-primary);
   background-color: var(--el-color-primary-light-9);
+}
+
+.loading-icon {
+  animation: rotate 1s linear infinite;
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 </style>
 

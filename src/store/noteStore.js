@@ -556,7 +556,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // 3. ���化清空垃圾箱的方法
+  // 3. 化清空垃圾箱的方法
   async function emptyTrash() {
     try {
       // 1. 获取所有垃圾箱中的笔记
@@ -653,21 +653,25 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // 添加新方法来切换笔记的知识库态
+  // 添加新的状态
+  const processingNotes = ref(new Set());
+  
   async function toggleKnowledgeBaseStatus(noteId) {
     try {
       const note = noteTreeMap.value[noteId];
       if (note) {
         const newStatus = !note.is_in_knowledge_base;
         if (newStatus) {
+          processingNotes.value.add(noteId);
           await ragStore.addDocumentToVectorStore(noteId);
+          // 状态更新将由事件处理器处理
         } else {
           await ragStore.removeDocumentFromVectorStore(noteId);
+          await updateNoteInEditor(noteId, 'is_in_knowledge_base', false);
         }
-        await updateNoteInEditor(noteId, 'is_in_knowledge_base', newStatus);
-        ElMessage.success(newStatus ? '已添加到知识库' : '已从知识库移除');
       }
     } catch (error) {
+      processingNotes.value.delete(noteId);
       console.error('切换知识库状态失败:', error);
       ElMessage.error('切换知识库状态失败');
     }
@@ -883,6 +887,7 @@ export const useNoteStore = defineStore('notes', () => {
     moveNote,
     getNoteContent,
     batchMoveToTrash,
+    processingNotes,
   }
 })
 
