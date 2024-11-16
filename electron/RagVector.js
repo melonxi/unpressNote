@@ -135,13 +135,22 @@ class RagVector extends EventEmitter {
       this.activeWorkers.set(noteId, worker);
 
       // 处理 worker 消息
-      worker.on('message', (message) => {
+      worker.on('message', async (message) => {
         console.log(`Received message from worker for noteId ${noteId}:`, message.type);
         this.emit('vectorStatus', message);
         
         if (message.type === 'success') {
-          this.cleanupWorker(noteId);
-          resolve(message);
+          // 在工作线程成功后重新打开表
+          try {
+            this.table = await this.db.openTable("rag_vectors");
+            console.log('Successfully reopened table after worker completion');
+            this.cleanupWorker(noteId);
+            resolve(message);
+          } catch (error) {
+            console.error('Error reopening table:', error);
+            this.cleanupWorker(noteId);
+            reject(error);
+          }
         } else if (message.type === 'error') {
           console.error('Worker error details:', message.error, message.stack);
           this.cleanupWorker(noteId);
