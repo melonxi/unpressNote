@@ -244,7 +244,7 @@ const handleNodeClick = (data, node) => {
     treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
   } else {
     noteStore.openNoteById(data.id)
-    router.push(`/note/${data.id}`)
+    //router.push(`/note/${data.id}`)
   }
 }
 
@@ -259,7 +259,7 @@ const handleAddChildNote = async (parentNote, event) => {
     const createdNoteId = await noteStore.createNote(parentNote.id,"子笔记")
     ElMessage.success(`成功创子笔记`)
     noteStore.openNoteById(createdNoteId)
-    router.push(`/note/${createdNoteId}`)
+    //router.push(`/note/${createdNoteId}`)
   } catch (error) {
     console.error('Failed to add child note:', error)
     ElMessage.error('创建子笔记失败')
@@ -528,7 +528,7 @@ const createRootNote = async () => {
   try {
     const newNoteId = await noteStore.createNote('0',"根笔记") 
     noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    //router.push(`/note/${newNoteId}`)
   } catch (error) {
     console.error('Failed to create new note:', error)
   }

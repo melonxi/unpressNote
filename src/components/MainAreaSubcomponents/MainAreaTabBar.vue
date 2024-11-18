@@ -71,9 +71,9 @@
                 
                 <div class="width-options">
                   <el-radio-group v-model="editorWidth" class="width-toggle">
-                    <el-radio-button label="default">标准</el-radio-button>
-                    <el-radio-button label="medium">中等</el-radio-button>
-                    <el-radio-button label="full">全宽</el-radio-button>
+                    <el-radio-button value="default">标准</el-radio-button>
+                    <el-radio-button value="medium">中等</el-radio-button>
+                    <el-radio-button value="full">全宽</el-radio-button>
                   </el-radio-group>
                 </div>
                 
@@ -268,10 +268,10 @@ const removeTab = async (targetName) => {
       }
       if (nextTab) {
         noteStore.setCurrentNote(nextTab.id);
-        router.push(`/note/${nextTab.id}`);
+        //router.push(`/note/${nextTab.id}`);
       } else {
         noteStore.setCurrentNote(null);
-        router.push('/');
+        //router.push('/');
       }
     }
   }
@@ -281,7 +281,7 @@ const switchTab = async (tab) => {
   const tabId = tab.props.name
   if (noteStore.currentNoteId !== tabId) {
     noteStore.setCurrentNote(tabId)
-    router.push(`/note/${tabId}`)
+    //router.push(`/note/${tabId}`)
   }
 }
 
@@ -304,7 +304,7 @@ const handleCommand = async (command) => {
     const [action, noteId] = command
     if (action === 'switchTo') {
       noteStore.setCurrentNote(noteId)
-      router.push(`/note/${noteId}`)
+      //router.push(`/note/${noteId}`)
     }
   } else {
     switch (command) {
@@ -316,7 +316,7 @@ const handleCommand = async (command) => {
             type: 'warning'
           })
           await noteStore.closeAllNotes()
-          router.push('/')
+          //router.push('/')
         } catch (error) {
           // User canceled the operation
         }
@@ -325,7 +325,7 @@ const handleCommand = async (command) => {
         try {
           const createdNoteId = await noteStore.createNote('0', "根笔记")
           noteStore.openNoteById(createdNoteId)
-          router.push(`/note/${createdNoteId}`)
+          //router.push(`/note/${createdNoteId}`)
         } catch (error) {
           console.error('Failed to add root note:', error)
         }
