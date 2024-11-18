@@ -83,7 +83,7 @@ export const useDocChatStore = defineStore('docChat', () => {
           docChats.value[index] = docChat
         }
         
-        console.log(`Vector store status updated for chat ${chatId}: ${status}`)
+        //console.log(`Vector store status updated for chat ${chatId}: ${status}`)
       }
     } catch (error) {
       console.error('Failed to update vector store status:', error)
