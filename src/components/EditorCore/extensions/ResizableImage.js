@@ -1,25 +1,30 @@
-import { mergeAttributes, Node } from '@tiptap/core'
-import { VueNodeViewRenderer } from '@tiptap/vue-3'
 import Image from '@tiptap/extension-image'
-import ImageComponent from '../ImageComponent.vue'
 
-export default Image.extend({
-  name: 'resizableImage', // 这个名称很重要
+export const ResizableImage = Image.extend({
+  name: 'image',
 
   addAttributes() {
     return {
-      ...Image.config.addAttributes(),
+      ...this.parent?.(),
       width: {
-        default: '100%',
+        default: null,
+        parseHTML: element => element.getAttribute('width'),
         renderHTML: attributes => {
+          if (!attributes.width) {
+            return {}
+          }
           return {
             width: attributes.width,
           }
         },
       },
       height: {
-        default: 'auto',
+        default: null,
+        parseHTML: element => element.getAttribute('height'),
         renderHTML: attributes => {
+          if (!attributes.height) {
+            return {}
+          }
           return {
             height: attributes.height,
           }
@@ -28,27 +33,8 @@ export default Image.extend({
     }
   },
 
-  addCommands() {
-    return {
-      ...Image.config.addCommands(),
-      setImageSize: attributes => ({ tr, dispatch }) => {
-        const { selection } = tr
-        const node = tr.doc.nodeAt(selection.from)
-
-        if (node && node.type === this.type) {
-          tr.setNodeMarkup(selection.from, null, {
-            ...node.attrs,
-            ...attributes,
-          })
-          return dispatch ? dispatch(tr) : true
-        }
-
-        return false
-      },
-    }
-  },
-
-  addNodeView() {
-    return VueNodeViewRenderer(ImageComponent)
+  // 添加自定义渲染
+  renderHTML({ HTMLAttributes }) {
+    return ['img', HTMLAttributes]
   },
 })

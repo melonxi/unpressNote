@@ -108,6 +108,7 @@ import SearchPanel from './SearchPanel.vue'
 import { SearchHighlight } from './extensions/SearchHighlight'
 import NoteOutline from './NoteOutline.vue'
 import CharacterCount from '@tiptap/extension-character-count'
+import { ResizableImage } from './extensions/ResizableImage'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -207,7 +208,14 @@ const editor = useEditor({
     TextAlign.configure({
       types: ['heading', 'paragraph'],
     }),
-    Image.configure({
+    // Image.configure({
+    //   inline: true,
+    //   allowBase64: true,
+    //   HTMLAttributes: {
+    //     class: 'editor-image resizable-image',
+    //   },
+    // }),
+    ResizableImage.configure({
       inline: true,
       allowBase64: true,
       HTMLAttributes: {

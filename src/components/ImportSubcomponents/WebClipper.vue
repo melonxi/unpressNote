@@ -14,7 +14,6 @@ import { useRouter } from 'vue-router'
 import { htmlToJson } from '@/utils/editor'
 
 const noteStore = useNoteStore()
-const router = useRouter()
 
 const showClipDialog = async () => {
   try {
@@ -30,7 +29,6 @@ const showClipDialog = async () => {
       await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
       await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
       await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
       
       ElMessage.success('网页内容已成功剪藏')
     }
