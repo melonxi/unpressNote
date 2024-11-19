@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from 'prosemirror-state'
 
 export const NoteLink = Mark.create({
   name: 'noteLink',
-  inclusive: false,  //控制是否包含嵌套的noteLink
+  inclusive: false,  // 修改这里
 
   addOptions() {
     return {

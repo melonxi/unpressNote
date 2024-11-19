@@ -28,7 +28,11 @@
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
     <div class="editor-content-wrapper">
-      <editor-content :editor="editor" class="editor-core-content" />
+      <editor-content 
+        :editor="editor" 
+        class="editor-core-content" 
+        ref="editorContentRef"
+      />
     </div>
     <div v-if="showImagePrompt" class="image-input-overlay">
       <div class="image-input-container">
@@ -103,6 +107,7 @@ import { Autocomplete } from './extensions/Autocomplete'
 import SearchPanel from './SearchPanel.vue'
 import { SearchHighlight } from './extensions/SearchHighlight'
 import NoteOutline from './NoteOutline.vue'
+import CharacterCount from '@tiptap/extension-character-count'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -164,31 +169,7 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
-// Add after props definition
-
-
-// Add these watchers after other watch statements
-watch(() => props.noteId, (newNoteId, oldNoteId) => {
-  if (oldNoteId && editor.value) {
-    // 保存旧笔记的光标位置
-    const { from } = editor.value.state.selection;
-    globalStore.saveCursorPosition(oldNoteId, from);
-  }
-  
-  // 当笔记 ID 变化时更新内容
-  if (editor.value && props.modelValue) {
-    editor.value.commands.setContent(props.modelValue);
-    
-    // 在内容设置后，恢复新笔记的光标位置
-    nextTick(() => {
-      const savedPosition = globalStore.getCursorPosition(newNoteId);
-      if (savedPosition !== null) {
-        editor.value.commands.setTextSelection(savedPosition);
-        globalStore.removeCursorPosition(newNoteId);
-      }
-    });
-  }
-}, { flush: 'sync' });
+const editorContentRef = ref(null);
 
 const editor = useEditor({
   content: props.modelValue,
@@ -276,7 +257,7 @@ const editor = useEditor({
       getTitle: (noteId) => {
         // 从 noteTreeMap 中获取笔记标题
         const note = noteStore.noteTreeMap[noteId];
-        return note ? note.title : '未知笔记';
+        return note ? note.title : '未知';
       },
     }),
     Autocomplete,
@@ -285,44 +266,117 @@ const editor = useEditor({
       className: 'search-highlight',
       activeClassName: 'search-highlight-active'
     }),
+    CharacterCount.configure({
+      limit: null,
+      mode: 'textSize',
+    }),
   ],
   editorProps: {
     attributes: {
       spellcheck: 'false',
     },
+    handlePaste: (view, event) => {
+      const items = Array.from(event.clipboardData?.items || []);
+      const imageItems = items.filter(item => item.type.indexOf('image') === 0);
+
+      if (imageItems.length > 0) {
+        event.preventDefault();
+        
+        imageItems.forEach(imageItem => {
+          const file = imageItem.getAsFile();
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              if (editor.value) {
+                editor.value.chain().focus().setImage({ 
+                  src: e.target.result,
+                  alt: file.name,
+                  title: file.name,
+                }).run();
+              }
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+        
+        return true;
+      }
+      return false;
+    },
+    handleDrop: (view, event, slice, moved) => {
+      if (!moved && event.dataTransfer && event.dataTransfer.files) {
+        const files = Array.from(event.dataTransfer.files);
+        const images = files.filter(file => file.type.indexOf('image') === 0);
+
+        if (images.length > 0) {
+          event.preventDefault();
+          
+          images.forEach(file => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+              if (editor.value) {
+                editor.value.chain().focus().setImage({ 
+                  src: e.target.result,
+                  alt: file.name,
+                  title: file.name,
+                }).run();
+              }
+            };
+            reader.readAsDataURL(file);
+          });
+          
+          return true;
+        }
+      }
+      return false;
+    },
   },
   onUpdate: ({ editor }) => {
-    emit('update:modelValue', editor.getJSON());
+    globalStore.updateCharacterCount(editor.storage.characterCount.characters())
+    emit('update:modelValue', editor.getJSON())
   },
   onCreate: ({ editor }) => {
-    //console.log('onCreate->创建编辑器');
-    nextTick(() => {
-      const savedPosition = globalStore.getCursorPosition(props.noteId);
+    globalStore.updateCharacterCount(editor.storage.characterCount.characters())
+    
+    nextTick(async () => {
+      // 恢复光标位置并确保其可见
+      const savedPosition = globalStore.getCursorPosition(props.noteId)
       if (savedPosition !== null) {
-        editor.commands.setTextSelection(savedPosition);
-        globalStore.removeCursorPosition(props.noteId);
+        editor.commands.setTextSelection(savedPosition)
+        // 等待DOM更新
+        await nextTick()
+        // 确保光标可见
+        ensureCursorVisible()
+        globalStore.removeCursorPosition(props.noteId)
       }
-    });
+
+      // 恢复其他视图状态
+      const viewState = globalStore.getEditorViewState(props.noteId)
+      showSearch.value = viewState.showSearch
+      showOutline.value = viewState.showOutline
+
+      updateNoteLinkTooltips()
+    })
   },
   onDestroy: () => {
-    //console.log('onDestroy->毁编辑器');
     if (editor.value) {
-      const { from } = editor.value.state.selection;
-      globalStore.saveCursorPosition(props.noteId, from);
+      // 保存光标位置
+      const { from } = editor.value.state.selection
+      globalStore.saveCursorPosition(props.noteId, from)
+
+      // 保存视图状态
+      globalStore.saveEditorViewState(props.noteId, {
+        showSearch: showSearch.value,
+        showOutline: showOutline.value
+      })
     }
   },
-});
-
-
+})
 
 watch(() => props.editable, (newEditable) => {
   if (editor.value) {
     editor.value.setEditable(newEditable);
   }
-});
-
-watch(() => props.modelValue, () => {
-  updateNoteLinkTooltips();
 });
 
 const getJSON = () => editor.value?.getJSON();
@@ -431,6 +485,7 @@ onMounted(() => {
 
   // 添加鼠标移动事件监听
   document.addEventListener('mousemove', updateTooltipPosition);
+  document.addEventListener('copy', handleCopy);
 });
 
 onUnmounted(() => {
@@ -447,6 +502,7 @@ onUnmounted(() => {
 
   // 移除鼠标移动事件监听
   document.removeEventListener('mousemove', updateTooltipPosition);
+  document.removeEventListener('copy', handleCopy);
 });
 
 const setNoteLink = (noteId) => {
@@ -739,6 +795,13 @@ const showSearch = ref(false)
 // 添加搜索相关的方法
 const toggleSearch = () => {
   showSearch.value = !showSearch.value
+  // 实时保存状态
+  if (editor.value) {
+    globalStore.saveEditorViewState(props.noteId, {
+      showSearch: showSearch.value,
+      showOutline: showOutline.value
+    });
+  }
 }
 
 const closeSearch = () => {
@@ -751,6 +814,13 @@ const showOutline = ref(false)
 // 添加切换和关闭方法
 const toggleOutline = () => {
   showOutline.value = !showOutline.value
+  // 实时保存状态
+  if (editor.value) {
+    globalStore.saveEditorViewState(props.noteId, {
+      showSearch: showSearch.value,
+      showOutline: showOutline.value
+    });
+  }
 }
 
 const closeOutline = () => {
@@ -787,6 +857,110 @@ const handleKeyDown = (event) => {
       !event.altKey) {  // 也排除 Alt 键的组合
     event.preventDefault(); // 阻止浏览器默认的搜索行为
     toggleSearch();
+  }
+};
+
+// 简化版的确保光标可见方法
+const ensureCursorVisible = () => {
+  if (!editor.value || !editorContentRef.value) return
+
+  try {
+    const selection = window.getSelection()
+    if (!selection.rangeCount) return
+
+    // 使用 scrollIntoView 来确保选区可见
+    const range = selection.getRangeAt(0)
+    range.startContainer.parentElement.scrollIntoView({ 
+      behavior: 'smooth', 
+      block: 'nearest',
+      inline: 'nearest'
+    })
+  } catch (error) {
+    console.warn('Error ensuring cursor visibility:', error)
+  }
+}
+
+// 添加一个工具函数来转换 base64 为 Blob
+const base64ToBlob = (base64Data) => {
+  const parts = base64Data.split(';base64,');
+  const contentType = parts[0].split(':')[1];
+  const raw = window.atob(parts[1]);
+  const rawLength = raw.length;
+  const uInt8Array = new Uint8Array(rawLength);
+
+  for (let i = 0; i < rawLength; ++i) {
+    uInt8Array[i] = raw.charCodeAt(i);
+  }
+
+  return new Blob([uInt8Array], { type: contentType });
+};
+
+// 修改复制处理函数
+const handleCopy = async (event) => {
+  if (!editor.value) return;
+
+  // 检查是否支持现代剪贴板 API
+  if (!navigator.clipboard || !navigator.clipboard.write) {
+    console.warn('当前浏览器不支持现代剪贴板 API，将使用默认复制行为');
+    return;
+  }
+
+  const { state } = editor.value;
+  const { from, to } = state.selection;
+  
+  // 检查选中内容中是否包含图片
+  let imageNodes = [];
+  state.doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type.name === 'image') {
+      imageNodes.push({ node, pos });
+    }
+  });
+
+  if (imageNodes.length === 0) return;
+
+  event.preventDefault();
+  
+  try {
+    const clipboardItems = await Promise.all(
+      imageNodes.map(async ({ node }) => {
+        const src = node.attrs.src;
+        try {
+          let blob;
+          if (src.startsWith('data:')) {
+            blob = base64ToBlob(src);
+          } else {
+            const response = await fetch(src);
+            if (!response.ok) throw new Error('图片下载失败');
+            blob = await response.blob();
+          }
+          
+          // 检查文件大小
+          if (blob.size > 5 * 1024 * 1024) { // 5MB
+            throw new Error('图片太大');
+          }
+          
+          return new ClipboardItem({ [blob.type]: blob });
+        } catch (error) {
+          console.error('处理图片失败:', error);
+          return null;
+        }
+      })
+    );
+
+    // 过滤掉失败的项
+    const validItems = clipboardItems.filter(item => item !== null);
+    
+    if (validItems.length > 0) {
+      await navigator.clipboard.write(validItems);
+      console.log('图片已复制到剪贴板');
+    } else {
+      throw new Error('没有可用的图片');
+    }
+    
+  } catch (error) {
+    console.error('复制图片失败:', error);
+    // 回退到默认复制
+    document.execCommand('copy');
   }
 };
 </script>
@@ -1227,6 +1401,7 @@ ul[data-type="taskList"] {
     position: relative;
     border-radius: 4px;
     background-color:  var(--gray-3);
+    
 
     &:hover::after {
       content: attr(data-tooltip);

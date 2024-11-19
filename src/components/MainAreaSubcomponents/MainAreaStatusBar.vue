@@ -17,8 +17,7 @@
     <!-- 右侧区域：保存状态和按钮组 -->
     <div class="right-section">
       <span class="status-item">
-        <save-icon theme="outline" />
-        {{ lastSaved }}
+        {{ characterStats }}
       </span>
       <div class="button-group">
         <el-tooltip
@@ -38,11 +37,12 @@
 
 <script setup>
 import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
-import { useNoteStore } from '@/store'
+import { useNoteStore, useGlobalStore } from '@/store'
 import { Info as InfoIcon, Save as SaveIcon, Edit as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
 import { ElTooltip } from 'element-plus'
 
 const noteStore = useNoteStore()
+const globalStore = useGlobalStore()
 
 const isInfoAreaVisible = inject('isInfoAreaVisible')
 const toggleInfoArea = inject('toggleInfoArea')
@@ -85,6 +85,10 @@ const handleAutocompleteStatus = (event) => {
   }
 }
 
+const characterStats = computed(() => {
+  return `${globalStore.characterCount} 字符`
+})
+
 onMounted(() => {
   window.addEventListener('autocomplete-status', handleAutocompleteStatus)
 })
@@ -114,6 +118,8 @@ onUnmounted(() => {
   gap: 4px;
   margin-left: 15px;
   margin-right: 15px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
 }
 
 .title-item {

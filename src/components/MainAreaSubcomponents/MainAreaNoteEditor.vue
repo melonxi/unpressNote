@@ -1,5 +1,5 @@
 <template>
-  <div class="note-editor" v-if="currentNote && noteStore.openNotes.length > 0">
+  <div class="note-editor" v-if="noteStore.openNotes.length > 0">
     <input
       v-model="noteTitle"
       class="note-title"
@@ -7,13 +7,15 @@
       @input="updateNoteTitle"
     />
     <div class="editor-container">
-      <div class="note-content-wrapper" v-if="!isLoading">
+      <div class="note-content-wrapper">
         <editor-core
+          v-if="!isLoading"
           v-model="noteContent"
-          :noteId="currentNote.id"
+          :noteId="noteStore.currentNoteId"
           class="note-content"
           ref="editorRef"
         />
+        <div v-else>Loading...</div>
       </div>
     </div>
   </div>
@@ -35,7 +37,7 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, toRaw} from 'vue'
+import { ref, watch,toRaw} from 'vue'
 import { useNoteStore } from '@/store'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
@@ -49,47 +51,33 @@ const noteContent = ref({ type: 'doc', content: [] })
 const editorCore = ref(null)
 
 const isLoading = ref(true)
-const showOutline = ref(false)
 const editorRef = ref(null)
-
-// 从打开的笔记中找到当前的笔记
-const currentNote = computed(() => {
-  if (noteStore.openNotes.length === 0) {
-    return null
-  }
-  const noteId = noteStore.currentNoteId
-  // 从 noteTreeMap 获取最新的笔记数据
-  return noteStore.noteTreeMap[noteId]
-})
 
 // 更新笔记标题，使用防抖函数，防止频繁更新
 const updateNoteTitle = debounce(() => {
-  if (currentNote.value) {
-    noteStore.updateNoteInEditor(currentNote.value.id, 'title', noteTitle.value)
+  if (noteStore.currentNoteId) {
+    noteStore.updateNoteInEditor(noteStore.currentNoteId, 'title', noteTitle.value)
   } else {
-    console.warn('updateNoteTitle called but currentNote is null')
+    console.warn('updateNoteTitle called but currentNoteId is null')
   }
 }, 100)
 
 // 更新笔记内容
 watch(noteContent, (newContent) => {
-  if (currentNote.value && !isLoading.value) {
-    noteStore.updateNoteInEditor(currentNote.value.id, 'content', toRaw(newContent))
+  if (noteStore.currentNoteId && !isLoading.value) {
+    noteStore.updateNoteInEditor(noteStore.currentNoteId, 'content', toRaw(newContent))
   }
 }, { deep: true })
 
-// 加载笔记的方法，从笔记内容中加载笔记标题和笔记内容
-// 逻辑是：当前笔记变量是计算属性，依赖于noteStore.openNotes和noteStore.currentNoteId
-// 所以当noteStore.currentNoteId发生变化时，当前笔记变量会自动更新
-// 通过设置watch监听currentNote变量，当其变化时，调用loadNote方法
-// 入参是当前笔记的结构信息,不包含笔记内容
-const loadNote = async (note) => {
+// 加载笔记的方法
+const loadNote = async (noteId) => {
   try {
     isLoading.value = true
-    if (note) {
+    if (noteId) {
+      const note = noteStore.noteTreeMap[noteId]
       noteTitle.value = note.title
-      const content = await noteStore.getNoteContent(note.id)
-      if (currentNote.value?.id === note.id) {
+      const content = await noteStore.getNoteContent(noteId)
+      if (noteStore.currentNoteId === noteId) {
         noteContent.value = content
       }
     } else {
@@ -103,22 +91,11 @@ const loadNote = async (note) => {
   }
 }
 
-// Watch for changes in the current note
-watch(currentNote, async (newNote) => {
-  await loadNote(newNote)
+// Watch for changes in the currentNoteId
+watch(() => noteStore.currentNoteId, async (newNoteId) => {
+  await loadNote(newNoteId)
 }, { immediate: true })
 
-
-// Watch for changes in the open notes
-watch(() => noteStore.openNotes, (newOpenNotes) => {
-  if (newOpenNotes.length === 0) {
-    noteStore.setCurrentNote(null)
-
-  } else if (!currentNote.value && newOpenNotes.length > 0) {
-    noteStore.setCurrentNote(newOpenNotes[0].id)
-
-  }
-}, { deep: true })
 
 // 添加创建笔记的方法
 const createRootNote = async () => {
@@ -131,13 +108,7 @@ const createRootNote = async () => {
   }
 }
 
-// Watch for editor instance
-watch(editorRef, (newRef) => {
-  if (newRef?.editor) {
-    // Editor is ready
-    console.log('Editor instance is ready')
-  }
-})
+
 
 </script>
 

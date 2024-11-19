@@ -64,6 +64,7 @@
     "@langchain/openai": "^0.3.7",
     "@pinecone-database/pinecone": "^3.0.3",
     "@tiptap/extension-bubble-menu": "^2.7.4",
+    "@tiptap/extension-character-count": "^2.9.1",
     "@tiptap/extension-code": "^2.8.0",
     "@tiptap/extension-code-block-lowlight": "^2.8.0",
     "@tiptap/extension-color": "^2.7.4",
