@@ -47,7 +47,13 @@ const extensions = [
 ]
 
 export const htmlToJson = (html) => {
-  return generateJSON(html, extensions)
+  const cleanHtml = (html) => {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+    return doc.body.innerHTML;
+  };
+
+  return generateJSON(cleanHtml(html), extensions);
 }
 
 export const markdownToHtml = (markdown) => {

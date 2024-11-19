@@ -10,7 +10,6 @@
 import { Warehousing } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
-import { useRouter } from 'vue-router'
 import { htmlToJson } from '@/utils/editor'
 
 const noteStore = useNoteStore()
