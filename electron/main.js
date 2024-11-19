@@ -233,7 +233,10 @@ app.whenReady().then(() => {
 
   // 剪切网页内容
   ipcMain.handle('clip-web-content', async (event, url) => {
-    return await clipWebContent(url);
+    const progressCallback = (status) => {
+      event.sender.send('clip-progress', status);
+    };
+    return await clipWebContent(url, progressCallback);
   });
 
 });

@@ -10,7 +10,14 @@
               </div>
             </template>
             <el-input v-model="url" placeholder="请输入要剪藏的网页URL"></el-input>
-            <el-button @click="clipWebContent" type="primary" style="margin-top: 10px; width: 100%;">剪藏</el-button>
+            <el-button 
+              @click="clipWebContent" 
+              type="primary" 
+              style="margin-top: 10px; width: 100%;"
+              :loading="isClipping"
+            >
+              {{ isClipping ? clipStatus : '剪藏' }}
+            </el-button>
           </el-card>
         </el-col>
         <el-col :span="8">
@@ -122,7 +129,7 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
@@ -154,30 +161,53 @@ const router = useRouter()
 
 const dialogVisible = ref(false)
 const url = ref('')
+const isClipping = ref(false)
+const clipStatus = ref('')
+
+onMounted(() => {
+  window.electronAPI.onClipProgress((event, status) => {
+    isClipping.value = status.status === 'loading'
+    clipStatus.value = status.message
+    
+    if (status.status === 'error') {
+      ElMessage.error(status.message)
+      isClipping.value = false
+    }
+  })
+})
 
 const clipWebContent = async () => {
   try {
-    if (url.value) {
-      const { title, content } = await window.electronAPI.clipWebContent(url.value)
-      
-      const tiptapJson = generateJSON(content, [
-        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
-        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
-        HorizontalRule, Table, TableRow, TableCell, TableHeader,
-      ])
-
-      const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
-      await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
-      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-      await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
-      
-      ElMessage.success('网页内容已成功剪藏')
-      dialogVisible.value = false
+    if (!url.value) {
+      ElMessage.warning('请输入要剪藏的网页URL')
+      return
     }
+    
+    isClipping.value = true
+    clipStatus.value = '准备剪藏...'
+    
+    const { title, content } = await window.electronAPI.clipWebContent(url.value)
+    
+    const tiptapJson = generateJSON(content, [
+      Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+      Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+      HorizontalRule, Table, TableRow, TableCell, TableHeader,
+    ])
+
+    const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
+    await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
+    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    
+    ElMessage.success('网页内容已成功剪藏')
+    dialogVisible.value = false
   } catch (error) {
     console.error('剪藏失败:', error)
     ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+  } finally {
+    isClipping.value = false
+    clipStatus.value = ''
   }
 }
 

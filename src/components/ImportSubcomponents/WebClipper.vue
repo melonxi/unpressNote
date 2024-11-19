@@ -1,6 +1,6 @@
 <template>
   <el-tooltip content="剪藏网页" placement="bottom">
-    <el-button @click="showClipDialog" circle>
+    <el-button @click="showClipDialog" circle :loading="isClipping">
       <Warehousing theme="outline" />
     </el-button>
   </el-tooltip>
@@ -11,8 +11,10 @@ import { Warehousing } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
 import { htmlToJson } from '@/utils/editor'
+import { ref } from 'vue'
 
 const noteStore = useNoteStore()
+const isClipping = ref(false)
 
 const showClipDialog = async () => {
   try {
@@ -21,6 +23,22 @@ const showClipDialog = async () => {
       cancelButtonText: '取消',
     })
     if (url) {
+      isClipping.value = true
+      
+      const progressHandler = (event, status) => {
+        if (status.status === 'loading') {
+          ElMessage({
+            type: 'info',
+            message: status.message,
+            duration: 1000
+          })
+        } else if (status.status === 'error') {
+          ElMessage.error(status.message)
+        }
+      }
+      
+      window.electronAPI.onClipProgress(progressHandler)
+      
       const { title, content } = await window.electronAPI.clipWebContent(url)
       const tiptapJson = htmlToJson(content)
       
@@ -30,10 +48,14 @@ const showClipDialog = async () => {
       await noteStore.openNoteById(newNoteId)
       
       ElMessage.success('网页内容已成功剪藏')
+      
+      window.electronAPI.onClipProgress(null)
     }
   } catch (error) {
     console.error('剪藏失败:', error)
     ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+  } finally {
+    isClipping.value = false
   }
 }
 </script>

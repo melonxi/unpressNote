@@ -1,48 +1,72 @@
-const cheerio = require('cheerio');
-const axios = require('axios');
-const { URL } = require('url');
+const { JSDOM } = require('jsdom');
+const { Readability } = require('@mozilla/readability');
+const { BrowserWindow } = require('electron');
 
-async function clipWebContent(url) {
+async function clipWebContent(url, progressCallback) {
+  let window = null;
+  
   try {
-    // 验证URL
-    const parsedUrl = new URL(url);
-    
-    // 添加请求头，模拟浏览器行为
-    const response = await axios.get(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8'
+    progressCallback?.({ status: 'loading', message: '正在创建浏览器窗口...' });
+    window = new BrowserWindow({
+      width: 1920,
+      height: 1080,
+      show: false, // 隐藏窗口
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+        javascript: true
       }
     });
 
-    const $ = cheerio.load(response.data);
-    
-    // 移除不需要的元素
-    $('script').remove();
-    $('style').remove();
-    $('iframe').remove();
-    $('nav').remove();
-    $('header').remove();
-    $('footer').remove();
-    
-    // 获取主要内容区域（可根据具体网站调整选择器）
-    const mainContent = $('article, .content, .post, main').first();
-    const content = mainContent.length ? mainContent.html() : $('body').html();
-    
-    // 处理图片路径为绝对路径
-    $('img').each((i, elem) => {
-      const src = $(elem).attr('src');
-      if (src && !src.startsWith('http')) {
-        $(elem).attr('src', new URL(src, parsedUrl.origin).href);
-      }
-    });
+    progressCallback?.({ status: 'loading', message: '正在加载页面...' });
+    await window.loadURL(url);
 
-    const title = $('title').text().trim() || $('h1').first().text().trim();
-    
-    return { title, content };
+    progressCallback?.({ status: 'loading', message: '等待页面加载完成...' });
+    await window.webContents.executeJavaScript(`
+      new Promise((resolve) => {
+        if (document.readyState === 'complete') {
+          resolve();
+        } else {
+          window.addEventListener('load', resolve);
+        }
+      })
+    `);
+
+    progressCallback?.({ status: 'loading', message: '正在获取页面内容...' });
+    const content = await window.webContents.executeJavaScript(`
+      document.documentElement.outerHTML
+    `);
+
+    progressCallback?.({ status: 'loading', message: '正在解析页面...' });
+    const dom = new JSDOM(content, { url });
+    const reader = new Readability(dom.window.document);
+    const article = reader.parse();
+
+    if (!article) {
+      const title = await window.webContents.executeJavaScript(`
+        document.title
+      `);
+      
+      return {
+        title: title || '未命名页面',
+        content: content
+      };
+    }
+
+    progressCallback?.({ status: 'success', message: '页面解析完成' });
+    return {
+      title: article.title,
+      content: article.content
+    };
+
   } catch (error) {
+    progressCallback?.({ status: 'error', message: `剪藏失败: ${error.message || '未知错误'}` });
     console.error('Error clipping web content:', error);
-    throw error;
+    throw new Error(`剪藏失败: ${error.message || '未知错误'}`);
+  } finally {
+    if (window) {
+      window.destroy(); // 清理窗口
+    }
   }
 }
 
