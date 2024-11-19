@@ -570,7 +570,27 @@ const handleExport = async (format) => {
       await exportToPDF();
       return;
     case 'markdown':
-      content = convertToMarkdown(editor.value.getHTML());
+      // 创建一个新的 ClipboardEvent
+      const clipboardData = new DataTransfer();
+      const copyEvent = new ClipboardEvent('copy', {
+        clipboardData: clipboardData,
+        bubbles: true,
+        cancelable: true
+      });
+      
+      // 选中所有内容
+      editor.value.commands.selectAll();
+      
+      // 让编辑器处理复制事件
+      editor.value.view.dom.dispatchEvent(copyEvent);
+      
+      // 从剪贴板数据中获取markdown内容
+      content = clipboardData.getData('text/markdown') || 
+                clipboardData.getData('text/plain');
+      
+      // 清除选择
+      editor.value.commands.unsetAllMarks();
+      
       filename = 'export.md';
       mimeType = 'text/markdown';
       break;
@@ -624,11 +644,6 @@ const exportToPDF = async () => {
     element.style.width = originalWidth;
     element.style.maxWidth = originalMaxWidth;
   }
-};
-
-const convertToMarkdown = (html) => {
-  const turndownService = new TurndownService();
-  return turndownService.turndown(html);
 };
 
 const exportToImage = async () => {
