@@ -27,7 +27,38 @@
                 <span>从图片导入</span>
               </div>
             </template>
-            <p>图片导入功能即将推出</p>
+            <el-upload
+              class="upload-demo"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleImageChange"
+              accept="image/*"
+              :disabled="isOcrProcessing"
+            >
+              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <div class="el-upload__text">
+                拖拽图片到此处或 <em>点击上传</em>
+              </div>
+              <template #tip>
+                <div class="el-upload__tip">
+                  支持常见图片格式
+                </div>
+              </template>
+            </el-upload>
+            
+            <div v-if="isOcrProcessing || ocrStatus" class="ocr-status">
+              <el-progress 
+                v-if="isOcrProcessing" 
+                type="circle" 
+                :percentage="100"
+                status="success"
+                indeterminate
+              />
+              <div class="status-text" :class="{ 'error': ocrStatus.includes('失败') }">
+                {{ ocrStatus }}
+              </div>
+            </div>
           </el-card>
         </el-col>
         <el-col :span="8">
@@ -155,6 +186,7 @@ import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import { UploadFilled } from '@element-plus/icons-vue'
 import * as marked from 'marked'
+import { createWorker } from 'tesseract.js'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -163,6 +195,8 @@ const dialogVisible = ref(false)
 const url = ref('')
 const isClipping = ref(false)
 const clipStatus = ref('')
+const ocrStatus = ref('')
+const isOcrProcessing = ref(false)
 
 onMounted(() => {
   window.electronAPI.onClipProgress((event, status) => {
@@ -235,7 +269,7 @@ const handleMarkdownChange = (file) => {
       ElMessage.success('Markdown 文件已成功导入')
       dialogVisible.value = false
     } catch (error) {
-      console.error('Markdown 导入失败:', error)
+      console.error('Markdown 导入失���:', error)
       ElMessage.error('Markdown 导入失败: ' + (error.message || '未知错误'))
     }
   }
@@ -290,6 +324,41 @@ const handleHtmlChange = (file) => {
   reader.readAsText(file.raw)
 }
 
+const handleImageChange = async (file) => {
+  try {
+    isOcrProcessing.value = true
+    ocrStatus.value = '正在初始化OCR引擎...'
+    
+    const worker = await createWorker('chi_sim+eng')
+    ocrStatus.value = '正在识别图片文字...'
+    
+    const { data: { text } } = await worker.recognize(file.raw)
+    await worker.terminate()
+    
+    ocrStatus.value = '正在处理识别结果...'
+    
+    const html = `<p>${text.replace(/\n/g, '</p><p>')}</p>`
+    const tiptapJson = generateJSON(html, [
+      Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+      Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+      HorizontalRule, Table, TableRow, TableCell, TableHeader,
+    ])
+
+    const newNoteId = await noteStore.createNote('0', file.name.replace(/\.(png|jpg|jpeg|gif|bmp)$/i, ''))
+    await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace(/\.(png|jpg|jpeg|gif|bmp)$/i, ''))
+    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('图片识别失败:', error)
+    ocrStatus.value = `识别失败: ${error.message || '未知错误'}`
+  } finally {
+    isOcrProcessing.value = false
+  }
+}
+
 defineExpose({
   showDialog: () => {
     dialogVisible.value = true
@@ -314,5 +383,24 @@ defineExpose({
 
 .upload-demo {
   width: 100%;
+}
+
+.ocr-status {
+  margin-top: 15px;
+  text-align: center;
+}
+
+.status-text {
+  margin-top: 10px;
+  color: #409EFF;
+  font-size: 14px;
+}
+
+.status-text.error {
+  color: #F56C6C;
+}
+
+.el-progress {
+  margin: 0 auto;
 }
 </style>
