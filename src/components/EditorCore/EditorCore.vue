@@ -478,37 +478,29 @@ onMounted(() => {
   //console.log('onMounted->挂载编辑器');
   editorRef.value = document.querySelector('.editor-core');
   document.addEventListener('click', handleClickOutside);
-  // 添加键盘事件监听
   document.addEventListener('keydown', handleKeyDown);
   if (editor.value) {
     updateNoteLinkTooltips();
   }
   if (editorRef.value) {
     editorRef.value.addEventListener('click', selectImage);
-    // 添加新的事件监听
     document.querySelector('.editor-content-wrapper')?.addEventListener('click', handleEditorClick);
-    // 添加右键点击事件监听
     document.querySelector('.editor-content-wrapper')?.addEventListener('contextmenu', onContextMenu);
   }
 
-  // 添加鼠标移动事件监听
   document.addEventListener('mousemove', updateTooltipPosition);
   document.addEventListener('copy', handleCopy);
 });
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside);
-  // 移除键盘事件监听
   document.removeEventListener('keydown', handleKeyDown);
   if (editorRef.value) {
     editorRef.value.removeEventListener('click', selectImage);
-    // 移除事件监听
     document.querySelector('.editor-content-wrapper')?.removeEventListener('click', handleEditorClick);
-    // 移除右键点击事件监听
     document.querySelector('.editor-content-wrapper')?.removeEventListener('contextmenu', onContextMenu);
   }
 
-  // 移除鼠标移动事件监听
   document.removeEventListener('mousemove', updateTooltipPosition);
   document.removeEventListener('copy', handleCopy);
 });
@@ -888,88 +880,11 @@ const ensureCursorVisible = () => {
   }
 }
 
-// 添加一个工具函数来转换 base64 为 Blob
-const base64ToBlob = (base64Data) => {
-  const parts = base64Data.split(';base64,');
-  const contentType = parts[0].split(':')[1];
-  const raw = window.atob(parts[1]);
-  const rawLength = raw.length;
-  const uInt8Array = new Uint8Array(rawLength);
-
-  for (let i = 0; i < rawLength; ++i) {
-    uInt8Array[i] = raw.charCodeAt(i);
-  }
-
-  return new Blob([uInt8Array], { type: contentType });
-};
-
-// 修改复制处理函数
-const handleCopy = async (event) => {
-  if (!editor.value) return;
-
-  // 检查是否支持现代剪贴板 API
-  if (!navigator.clipboard || !navigator.clipboard.write) {
-    console.warn('当前浏览器不支持现代剪贴板 API，将使用默认复制行为');
-    return;
-  }
-
-  const { state } = editor.value;
-  const { from, to } = state.selection;
-  
-  // 检查选中内容中是否包含图片
-  let imageNodes = [];
-  state.doc.nodesBetween(from, to, (node, pos) => {
-    if (node.type.name === 'image') {
-      imageNodes.push({ node, pos });
-    }
-  });
-
-  if (imageNodes.length === 0) return;
-
-  event.preventDefault();
-  
-  try {
-    const clipboardItems = await Promise.all(
-      imageNodes.map(async ({ node }) => {
-        const src = node.attrs.src;
-        try {
-          let blob;
-          if (src.startsWith('data:')) {
-            blob = base64ToBlob(src);
-          } else {
-            const response = await fetch(src);
-            if (!response.ok) throw new Error('图片下载失败');
-            blob = await response.blob();
-          }
-          
-          // 检查文件大小
-          if (blob.size > 5 * 1024 * 1024) { // 5MB
-            throw new Error('图片太大');
-          }
-          
-          return new ClipboardItem({ [blob.type]: blob });
-        } catch (error) {
-          console.error('处理图片失败:', error);
-          return null;
-        }
-      })
-    );
-
-    // 过滤掉失败的项
-    const validItems = clipboardItems.filter(item => item !== null);
-    
-    if (validItems.length > 0) {
-      await navigator.clipboard.write(validItems);
-      console.log('图片已复制到剪贴板');
-    } else {
-      throw new Error('没有可用的图片');
-    }
-    
-  } catch (error) {
-    console.error('复制图片失败:', error);
-    // 回退到默认复制
-    document.execCommand('copy');
-  }
+// 简化后的handleCopy函数
+const handleCopy = (event) => {
+  // 不需要特殊处理,使用浏览器默认的复制行为
+  if (event.handled) return;
+  event.handled = true;
 };
 </script>
 <style lang="scss">

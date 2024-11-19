@@ -269,7 +269,7 @@ const handleMarkdownChange = (file) => {
       ElMessage.success('Markdown 文件已成功导入')
       dialogVisible.value = false
     } catch (error) {
-      console.error('Markdown 导入失���:', error)
+      console.error('Markdown 导入失:', error)
       ElMessage.error('Markdown 导入失败: ' + (error.message || '未知错误'))
     }
   }
@@ -350,6 +350,8 @@ const handleImageChange = async (file) => {
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
     
+    ElMessage.success('图片识别成功')
+    ocrStatus.value = ''
     dialogVisible.value = false
   } catch (error) {
     console.error('图片识别失败:', error)
