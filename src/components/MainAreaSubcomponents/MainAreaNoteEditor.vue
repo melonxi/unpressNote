@@ -13,15 +13,7 @@
           :noteId="currentNote.id"
           class="note-content"
           ref="editorRef"
-          @toggle-outline="toggleOutline"
         />
-        <transition name="slide-right">
-          <note-outline
-            v-if="showOutline && editorRef"
-            :editor="editorRef"
-            class="note-outline"
-          />
-        </transition>
       </div>
     </div>
   </div>
@@ -43,17 +35,14 @@
 </template>
 
 <script setup>
-import { ref, watch, computed, onMounted, nextTick, toRaw, inject } from 'vue'
+import { ref, watch, computed, toRaw} from 'vue'
 import { useNoteStore } from '@/store'
-import { useRoute, useRouter } from 'vue-router'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
 import { FileAddition } from '@icon-park/vue-next'
-import NoteOutline from '@/components/EditorCore/NoteOutline.vue'
 
 const noteStore = useNoteStore()
-const route = useRoute()
-const router = useRouter()
+
 
 const noteTitle = ref('')
 const noteContent = ref({ type: 'doc', content: [] })
@@ -119,24 +108,15 @@ watch(currentNote, async (newNote) => {
   await loadNote(newNote)
 }, { immediate: true })
 
-// Watch for changes in the route params
-watch(() => route.params.id, (newId) => {
-  //console.log('Route params id changed:', newId)
-  if (newId) {
-    noteStore.setCurrentNote(newId)
-  } else {
-    noteStore.setCurrentNote(null)
-  }
-})
 
 // Watch for changes in the open notes
 watch(() => noteStore.openNotes, (newOpenNotes) => {
   if (newOpenNotes.length === 0) {
     noteStore.setCurrentNote(null)
-    router.push('/')
+
   } else if (!currentNote.value && newOpenNotes.length > 0) {
     noteStore.setCurrentNote(newOpenNotes[0].id)
-    router.push(`/note/${newOpenNotes[0].id}`)
+
   }
 }, { deep: true })
 
@@ -145,16 +125,11 @@ const createRootNote = async () => {
   try {
     const newNoteId = await noteStore.createNote('0', "根笔记")
     noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+
   } catch (error) {
     console.error('Failed to create new note:', error)
   }
 }
-
-// Add a computed property to check if outline should be shown
-const canShowOutline = computed(() => {
-  return showOutline.value && editorRef.value?.editor != null
-})
 
 // Watch for editor instance
 watch(editorRef, (newRef) => {
@@ -164,15 +139,6 @@ watch(editorRef, (newRef) => {
   }
 })
 
-// 添加监听器来调试显示状态
-watch(showOutline, (newVal) => {
-  console.log('Outline visibility changed:', newVal)
-})
-
-// 在 editorRef 的方法调用中添加大纲切换
-const toggleOutline = () => {
-  showOutline.value = !showOutline.value
-}
 </script>
 
 <style scoped>
