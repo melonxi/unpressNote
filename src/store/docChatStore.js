@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed,toRaw } from 'vue'
+import { ref, computed,toRaw, nextTick } from 'vue'
 import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
 
@@ -129,17 +129,33 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function createNewDocChat() {
     const now = new Date();
     const newDocChat = {
-      id: uuidv4(),  // 使用 UUID 替代 Date.now()
+      id: uuidv4(),
       title: `新建聊天 ${now.toLocaleString()}`,
       messages: [],
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
       summary: '',
     }
-    docChats.value.unshift(newDocChat)
-    await saveDocChat(newDocChat)
-    setCurrentDocChat(newDocChat.id)
-    return newDocChat
+    
+    try {
+      // 先保存到数据库
+      await saveDocChat(newDocChat)
+      
+      // 更新内存中的状态
+      docChats.value.unshift(newDocChat)
+      
+      // 设置为当前聊天
+      currentDocChatId.value = newDocChat.id
+      currentDocChat.value = newDocChat
+      
+      // 等待状态更新完成
+      await nextTick()
+      
+      return newDocChat
+    } catch (error) {
+      console.error('Failed to create new chat:', error)
+      throw error
+    }
   }
 
   function setCurrentDocChat(docChatId) {
@@ -948,7 +964,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       docChat.messages = messages
       docChat.updated_at = new Date().toISOString()
 
-      // 更新当前聊天
+      // 更新当前聊���
       if (currentDocChat.value && currentDocChat.value.id === chatId) {
         currentDocChat.value = docChat
       }

@@ -490,33 +490,54 @@ watch(currentDocChat, async () => {
 
 const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
+  
   try {
     if (!globalStore.isVectorStoreInitialized) {
       await globalStore.initializeVectorStores()
     }
-    if (!currentDocChat.value) {
-      await createNewDocChat()
+
+    let currentChat = currentDocChat.value
+    if (!currentChat) {
+      // ���建新聊天并等待完成
+      currentChat = await createNewDocChat()
+      // 确保新创建的聊天被正确设置为当前聊天
+      await nextTick()
     }
-    
-    // 清空输入框
-    const content = userInput.value
+
+    // 保存用户输入并清空输入框
+    const content = userInput.value.trim()
     userInput.value = ''
-    
-    await sendMessage(content, useRag.value, false, selectedNoteForRag.value)
+
+    // 确保当前聊天存在后再发送消息
+    if (currentChat && currentChat.id) {
+      await sendMessage(content, useRag.value, false, selectedNoteForRag.value)
+    } else {
+      throw new Error('Failed to create or set current chat')
+    }
   } catch (error) {
     console.error('发送消息失败:', error)
-    ElMessage.error('操作失败')
+    ElMessage.error('发送消息失败')
+    // 恢复用户输入
+    if (error.message === 'Failed to create or set current chat') {
+      userInput.value = content
+    }
   }
 }
 
 const createNewDocChat = async () => {
   try {
     const newDocChat = await docChatStore.createNewDocChat()
+    // 等待状态更新完成
+    await nextTick()
+    // 验证新聊天是否被正确创建和设置
+    if (!newDocChat || !newDocChat.id) {
+      throw new Error('Failed to create new chat')
+    }
     ElMessage.success('新的聊天已创建')
     return newDocChat
   } catch (error) {
-    console.error('创建新聊天时出:', error)
-    ElMessage.error('建新聊天失败')
+    console.error('创建新聊天失败:', error)
+    ElMessage.error('创建新聊天失败')
     throw error
   }
 }
