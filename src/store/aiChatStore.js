@@ -191,19 +191,27 @@ export const useAIStore = defineStore('ai', () => {
       presence_penalty,
       response_format,
       stop,
-      stream} = currentChatProfile.value.modelOptions
+      stream
+    } = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI Chat设置的当前使用的配置文件中设置它。')
     }
 
-    const openai = new OpenAI({
-      baseURL: baseURL || undefined,
-      apiKey: apiKey,
-      dangerouslyAllowBrowser: true
-    });
-
     try {
+      // 获取代理服务器端口
+      const proxyPort = await window.electronAPI.getProxyPort()
+      
+      // 创建OpenAI实例，使用本地代理
+      const openai = new OpenAI({
+        apiKey: apiKey,
+        baseURL: baseURL ? `http://localhost:${proxyPort}` : undefined,
+        defaultHeaders: baseURL ? {
+          'x-target-url': baseURL // 添加原始目标URL作为请求头
+        } : undefined,
+        dangerouslyAllowBrowser: true
+      })
+
       console.log('开始流式请求')
       const stream = await openai.beta.chat.completions.stream({
         messages,

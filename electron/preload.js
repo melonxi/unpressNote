@@ -25,7 +25,8 @@ const electronAPI = {
 
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
   onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
-  onClipProgress: (callback) => ipcRenderer.on('clip-progress', callback)
+  onClipProgress: (callback) => ipcRenderer.on('clip-progress', callback),
+  getProxyPort: () => ipcRenderer.invoke('get-proxy-port'),
 
 };
 

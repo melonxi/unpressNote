@@ -4,6 +4,9 @@ const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
 const { clipWebContent } = require('./clipper');
+const express = require('express');
+const { createProxyMiddleware } = require('http-proxy-middleware');
+const cors = require('cors');
 
 function createWindow () {
   const mainWindow = new BrowserWindow({
@@ -38,6 +41,33 @@ async function initializeVectorStores(embeddingConfig) {
   await ragVector.initialize(embeddingConfig);
   await noteVectorStore.initialize(embeddingConfig);
   await chatVectorStore.initialize(embeddingConfig);
+}
+
+// 添加代理服务器相关代码
+function createProxyServer() {
+  const app = express();
+  
+  // 启用 CORS
+  app.use(cors());
+  
+  // 配置代理
+  app.use('/', createProxyMiddleware({
+    target: 'https://api.openai.com',
+    changeOrigin: true,
+    router: (req) => req.headers['x-target-url'],
+    pathRewrite: {'^/': ''},
+    onProxyReq: (proxyReq, req, res) => {
+      // 删除可能导致问题的头部
+      delete proxyReq.headers['x-target-url'];
+    },
+    onError: (err, req, res) => {
+      console.error('Proxy error:', err);
+      res.status(500).send('Proxy error: ' + err.message);
+    }
+  }));
+
+  // 使用随机端口启动服务器
+  return app.listen(0);
 }
 
 app.whenReady().then(() => {
@@ -239,6 +269,12 @@ app.whenReady().then(() => {
     return await clipWebContent(url, progressCallback);
   });
 
+  // 创建代理服务器并暴露端口信息给渲染进程
+  const proxyServer = createProxyServer();
+  const proxyPort = proxyServer.address().port;
+  
+  // 添加一个新的IPC处理器来获取代理端口
+  ipcMain.handle('get-proxy-port', () => proxyPort);
 });
 
 // 修改应用退出前的处理

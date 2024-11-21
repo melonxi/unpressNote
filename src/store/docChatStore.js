@@ -326,13 +326,20 @@ export const useDocChatStore = defineStore('docChat', () => {
       throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
     }
 
-    const openai = new OpenAI({
-      baseURL: baseURL || undefined,
-      apiKey: apiKey,
-      dangerouslyAllowBrowser: true
-    })
-
     try {
+      // 获取代理服务器端口
+      const proxyPort = await window.electronAPI.getProxyPort()
+      
+      // 创建OpenAI实例，使用本地代理
+      const openai = new OpenAI({
+        apiKey: apiKey,
+        baseURL: baseURL ? `http://localhost:${proxyPort}` : undefined,
+        defaultHeaders: baseURL ? {
+          'x-target-url': baseURL // 添加原始目标URL作为请求头
+        } : undefined,
+        dangerouslyAllowBrowser: true
+      })
+
       const stream = await openai.beta.chat.completions.stream({
         messages,
         model,
@@ -356,8 +363,8 @@ export const useDocChatStore = defineStore('docChat', () => {
           break
         }
         
-        while (isPaused.value && !signal.aborted) {
-          await new Promise(resolve => setTimeout(resolve, 100))
+        if (isPaused.value && !signal.aborted) {
+          continue
         }
         
         const content = chunk.choices[0]?.delta?.content || ''
@@ -427,7 +434,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     console.log('Starting to send message:', content)
     
-    // 只有在非编模式下才添加用户消息
+    // 只有在非编辑模式下才添加用户消息
     if (!isEdit) {
       const userMessage = { role: 'user', content: content, isRag: useRag }
       await addMessageToCurrentDocChat(userMessage)
@@ -435,7 +442,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       isGenerating.value = true
-      isInterrupted.value = false  // 重置中断状态
+      isInterrupted.value = false
       console.log('Creating new AbortController')
       abortController.value = new AbortController()
       let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
@@ -444,7 +451,6 @@ export const useDocChatStore = defineStore('docChat', () => {
       let ragInfo = null
       if (useRag) {
         console.log('执行 RAG 搜索，noteId:', noteId)
-        // 使用 ragStore 的 performRAG 方法
         const results = await ragStore.performRAG(content, 5, noteId)
         ragInfo = results.map(([doc, score]) => ({
           score,
@@ -460,15 +466,18 @@ export const useDocChatStore = defineStore('docChat', () => {
         }
       }
 
-      await addMessageToCurrentDocChat(assistantMessage)
-      // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
+      // 准备发送给 AI 的消息，移除空的 assistant 消息
       const messagesForAI = [
-        ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除空的 assistant 消息
-        ...(useRag ? [{ role: 'system', content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` }] : []),
-        assistantMessage
+        ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除最后一条消息
+        ...(useRag ? [{ 
+          role: 'system', 
+          content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` 
+        }] : []),
+        { role: 'user', content } // 直接添加用户的新消息
       ]
 
-
+      // 添加空的assistant消息到UI显示
+      await addMessageToCurrentDocChat(assistantMessage)
 
       console.log('准备发送给AI的消息:', messagesForAI)
       const { fullContent, usageInfo } = await sendChatRequest(
@@ -481,7 +490,6 @@ export const useDocChatStore = defineStore('docChat', () => {
       )
       console.log('AI返回的消息:', fullContent)
       console.log('AI返回的Usage information:', usageInfo)
-
 
       console.log('Message sending completed')
       return assistantMessage
