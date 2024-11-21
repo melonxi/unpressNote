@@ -121,7 +121,10 @@
               </div>
             </template>
             <template v-else>
-              <Text :text="message.content" />
+              <Text 
+                :text="message.content" 
+                :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
+              />
             </template>
             
             <!-- 直接显示 RAG 信息 -->
@@ -494,7 +497,12 @@ const handleSend = async () => {
     if (!currentDocChat.value) {
       await createNewDocChat()
     }
-    await sendMessage(userInput.value, useRag.value, false, selectedNoteForRag.value)
+    
+    // 清空输入框
+    const content = userInput.value
+    userInput.value = ''
+    
+    await sendMessage(content, useRag.value, false, selectedNoteForRag.value)
   } catch (error) {
     console.error('发送消息失败:', error)
     ElMessage.error('操作失败')
@@ -891,6 +899,9 @@ const knowledgeBaseNotes = computed(() => {
     .filter(note => note.is_in_knowledge_base && !note.is_trash)
     .sort((a, b) => a.title.localeCompare(b.title))
 })
+
+// 添加流式输出相关的状态
+const isStreaming = computed(() => docChatStore.isGenerating)
 </script>
 
 <style scoped>
@@ -1407,6 +1418,39 @@ h4.rag-note-title {
   .note-selector {
     width: 100%;
   }
+}
+
+/* 添加打字机效果的样式 */
+.streaming {
+  position: relative;
+}
+
+.streaming::after {
+  content: '▋';
+  position: relative;
+  display: inline-block;
+  animation: blink 1s step-start infinite;
+  margin-left: 2px;
+  vertical-align: baseline;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* 优化消息显示的过渡效果 */
+.message {
+  transition: all 0.3s ease;
+  opacity: 1;
+}
+
+.message.assistant {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>
 

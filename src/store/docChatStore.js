@@ -189,7 +189,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     try {
       await window.electronAPI.removeChatFromVectorStore(docChatId)
       await updateVectorStoreStatus(docChatId, false)
-      // 从本地数组和数据库中删除聊天记录
+      // 从本地数组和数据库中删除聊记录
       docChats.value = docChats.value.filter(c => c.id !== docChatId)
       await db.docChats.delete(docChatId)
       
@@ -229,7 +229,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     } = currentChatProfile.value.azureOpenai
 
     if (!apiKey || !endpoint || !deployment) {
-      throw new Error('Azure OpenAI 配置不完整。请检查设置。')
+      throw new Error('Azure OpenAI 配不完整。请检查设置。')
     }
 
     const { 
@@ -327,20 +327,19 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
 
     try {
-      // 获取代理服务器端口
       const proxyPort = await window.electronAPI.getProxyPort()
       
-      // 创建OpenAI实例，使用本地代理
       const openai = new OpenAI({
         apiKey: apiKey,
         baseURL: baseURL ? `http://localhost:${proxyPort}` : undefined,
         defaultHeaders: baseURL ? {
-          'x-target-url': baseURL // 添加原始目标URL作为请求头
+          'x-target-url': baseURL
         } : undefined,
         dangerouslyAllowBrowser: true
       })
 
-      const stream = await openai.beta.chat.completions.stream({
+      // 构建请求参数，只在需要时添加 response_format
+      const streamParams = {
         messages,
         model,
         max_tokens,
@@ -350,9 +349,15 @@ export const useDocChatStore = defineStore('docChat', () => {
         presence_penalty,
         n,
         stop,
-        response_format,
         ...options,
-      })
+      }
+
+      // 只有当 response_format 的类型是 json_object 时才添加该参数
+      if (response_format?.type === 'json_object') {
+        streamParams.response_format = response_format
+      }
+
+      const stream = await openai.beta.chat.completions.stream(streamParams)
 
       let fullContent = ''
       let usageInfo = null
@@ -363,8 +368,8 @@ export const useDocChatStore = defineStore('docChat', () => {
           break
         }
         
-        if (isPaused.value && !signal.aborted) {
-          continue
+        while (isPaused.value && !signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 100))
         }
         
         const content = chunk.choices[0]?.delta?.content || ''
@@ -443,14 +448,20 @@ export const useDocChatStore = defineStore('docChat', () => {
     try {
       isGenerating.value = true
       isInterrupted.value = false
-      console.log('Creating new AbortController')
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
+      
+      // 创建新的 assistant 消息
+      const assistantMessage = { 
+        role: 'assistant', 
+        content: '', 
+        isRag: useRag,
+        streaming: true // 添加streaming标记
+      }
 
+      // 准备RAG上下文
       let context = ''
       let ragInfo = null
       if (useRag) {
-        console.log('执行 RAG 搜索，noteId:', noteId)
         const results = await ragStore.performRAG(content, 5, noteId)
         ragInfo = results.map(([doc, score]) => ({
           score,
@@ -460,66 +471,96 @@ export const useDocChatStore = defineStore('docChat', () => {
           noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
         }))
         context = results.map(([doc]) => doc.pageContent).join('\n')
-        console.log('被生成模型使用的content:', context)
         if (ragInfo) {
           assistantMessage.ragInfo = ragInfo
         }
       }
 
-      // 准备发送给 AI 的消息，移除空的 assistant 消息
+      // 准备发送给 AI 的消息
       const messagesForAI = [
-        ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除最后一条消息
+        ...toRaw(currentDocChat.value.messages).slice(0, -1),
         ...(useRag ? [{ 
           role: 'system', 
           content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` 
         }] : []),
-        { role: 'user', content } // 直接添加用户的新消息
+        { role: 'user', content }
       ]
 
-      // 添加空的assistant消息到UI显示
+      // 添加初始的空消息
       await addMessageToCurrentDocChat(assistantMessage)
 
-      console.log('准备发送给AI的消息:', messagesForAI)
+      // 使用更高效的消息更新策略
+      let buffer = ''
+      const flushBuffer = async () => {
+        if (buffer) {
+          assistantMessage.content += buffer
+          await updateLastMessage(assistantMessage)
+          buffer = ''
+        }
+      }
+
+      // 设置定期刷新计时器
+      const flushInterval = setInterval(flushBuffer, 100) // 每100ms刷新一次
+
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
-        (chunk) => {
-          assistantMessage.content += chunk.choices[0]?.delta?.content || ''
-          updateLastMessage(assistantMessage)
+        async (chunk) => {
+          const newContent = chunk.choices[0]?.delta?.content || ''
+          buffer += newContent
         },
         abortController.value.signal
       )
-      console.log('AI返回的消息:', fullContent)
-      console.log('AI返回的Usage information:', usageInfo)
 
-      console.log('Message sending completed')
+      // 清理并执行最后一次更新
+      clearInterval(flushInterval)
+      assistantMessage.content = fullContent
+      assistantMessage.streaming = false // 移除streaming标记
+      await updateLastMessage(assistantMessage)
+
       return assistantMessage
     } catch (error) {
       console.error('Error in sendMessage:', error)
       if (error.name === 'AbortError') {
-        console.log('Handling interrupted error')
         return null
-      } else {
-        console.error('Error calling AI API:', error)
-        throw error
       }
+      throw error
     } finally {
-      console.log('Resetting generation state')
       isGenerating.value = false
       abortController.value = null
     }
   }
 
+  // 优化消息更新逻辑
   const updateLastMessage = async (message) => {
-    if (currentDocChat.value) {
-      const docChatId = currentDocChat.value.id
+    if (!currentDocChat.value) return
+
+    const docChatId = currentDocChat.value.id
+    
+    // 更新内存中的消息
+    const docChat = docChats.value.find(c => c.id === docChatId)
+    if (docChat) {
+      // 创建消息的深拷贝
+      const updatedMessage = JSON.parse(JSON.stringify(message))
       
-      // 更新内存
-      updateMessageInMemory(docChatId, message)
+      // 更新最后一条消息
+      docChat.messages = [
+        ...docChat.messages.slice(0, -1),
+        updatedMessage
+      ]
       
-      // 标记需要更新
-      pendingUpdates.value.add(docChatId)
+      // 更新当前聊天引用
+      if (currentDocChat.value?.id === docChatId) {
+        currentDocChat.value = { ...docChat }
+      }
+      
+      // 更新docChats数组
+      const index = docChats.value.findIndex(c => c.id === docChatId)
+      if (index !== -1) {
+        docChats.value[index] = { ...docChat }
+      }
       
       // 触发防抖保存
+      pendingUpdates.value.add(docChatId)
       saveDocChatDebounced(docChatId)
     }
   }

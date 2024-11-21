@@ -315,7 +315,7 @@
                 <el-form-item label="温度">
                   <div class="slider-with-value">
                     <div class="slider-container">
-                      <el-slider v-model="currentProfile.modelOptions.temperature" :min="0" :max="1" :step="0.1" />
+                      <el-slider v-model="currentProfile.modelOptions.temperature" :min="0" :max="2" :step="0.1" />
                     </div>
                     <div class="value-display">
                       {{ currentProfile.modelOptions.temperature }}
