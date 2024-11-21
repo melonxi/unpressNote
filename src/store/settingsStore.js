@@ -6,7 +6,7 @@ const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
 export const useSettingsStore = defineStore('settings', () => {
   const aiProfiles = ref([])
-  const currentProfileId = ref(null)
+  const currentChatProfileId = ref(null)
   const currentEmbeddingProfileId = ref(null)
   const currentRankerProfileId = ref(null)
   const currentAutocompleteProfileId = ref(null)
@@ -14,23 +14,31 @@ export const useSettingsStore = defineStore('settings', () => {
   // 定义配置文件模板
   const profileTemplate = {
     id: '',
-    interfaceType: '', // 新增接口类型字段
-    provider: '',
-    model: '',
-    baseURL: '',
-    apiKey: '',
-    max_tokens: 1024,
-    temperature: 0.3,  // 调整默认值
-    top_p: 1,
-    n: 1,
-    presence_penalty: 0,
-    frequency_penalty: 0,
-    response_format: { type: 'text' },
-    stop: [],  // 改为空数组，允许String或List[String]
-    stream: false,
-    status: 'enabled', // 'enabled' 或 'disabled'
     createdAt: '',
     updatedAt: '',
+    status: 'enabled', // 'enabled' 或 'disabled'
+    type: 'chat', // New field to distinguish between chat, embedding, and ranker
+    interfaceType: '', // 新增接口类型字段
+    provider: '',
+    
+    modelOptions: {
+      max_tokens: 2000,
+      temperature: 0.7,
+      top_p: 1,
+      n: 1,
+      frequency_penalty: 0,
+      presence_penalty: 0,
+      response_format: { type: 'text' },
+      stop: [],
+      stream: true,
+    },
+    
+    
+    openai: {
+      model: '',
+      baseURL: '',
+      apiKey: '',
+    },
     ollama: {
       model: '',
       baseUrl: 'http://localhost:11434', // Ollama默认地址
@@ -40,7 +48,7 @@ export const useSettingsStore = defineStore('settings', () => {
       localModelPath: '', // 新增本地模型路径
       cacheDir: '',      // 新增缓存目录
     },
-    type: 'chat', // New field to distinguish between chat, embedding, and ranker
+    
   }
 
   function encryptApiKey(apiKey) {
@@ -61,7 +69,7 @@ export const useSettingsStore = defineStore('settings', () => {
         apiKey: profile.apiKey ? decryptApiKey(profile.apiKey) : ''
       }))
     }
-    currentProfileId.value = localStorage.getItem('currentProfileId')
+    currentChatProfileId.value = localStorage.getItem('currentChatProfileId')
     currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
     currentRankerProfileId.value = localStorage.getItem('currentRankerProfileId')
     currentAutocompleteProfileId.value = localStorage.getItem('currentAutocompleteProfileId')
@@ -73,7 +81,7 @@ export const useSettingsStore = defineStore('settings', () => {
       apiKey: profile.apiKey ? encryptApiKey(profile.apiKey) : ''
     }))
     localStorage.setItem('aiProfiles', JSON.stringify(profilesToSave))
-    localStorage.setItem('currentProfileId', currentProfileId.value)
+    localStorage.setItem('currentChatProfileId', currentChatProfileId.value)
     localStorage.setItem('currentEmbeddingProfileId', currentEmbeddingProfileId.value)
     localStorage.setItem('currentRankerProfileId', currentRankerProfileId.value)
     localStorage.setItem('currentAutocompleteProfileId', currentAutocompleteProfileId.value)
@@ -108,16 +116,16 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function deleteProfile(id) {
     aiProfiles.value = aiProfiles.value.filter(p => p.id !== id)
-    if (currentProfileId.value === id) {
-      currentProfileId.value = aiProfiles.value.length > 0 ? aiProfiles.value[0].id : null
+    if (currentChatProfileId.value === id) {
+      currentChatProfileId.value = aiProfiles.value.length > 0 ? aiProfiles.value[0].id : null
     }
     saveProfiles()
   }
 
-  function setCurrentProfile(id) {
+  function setCurrentChatProfile(id) {
     const profile = aiProfiles.value.find(p => p.id === id)
     if (profile && profile.status === 'enabled') {
-      currentProfileId.value = id
+      currentChatProfileId.value = id
       saveProfiles()
     } else {
       console.warn('Attempted to set a disabled or non-existent profile as current')
@@ -125,8 +133,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   // 将 getCurrentProfile 修改为计算属性
-  const currentProfile = computed(() => {
-    return aiProfiles.value.find(p => p.id === currentProfileId.value) || null
+  const currentChatProfile = computed(() => {
+    return aiProfiles.value.find(p => p.id === currentChatProfileId.value) || null
   })
 
   // 将 getProfileByProviderAndModel 修改为计算属性
@@ -139,13 +147,6 @@ export const useSettingsStore = defineStore('settings', () => {
     return aiProfiles.value.filter(profile => profile.status === 'enabled')
   })
 
-  // 添加一个新的计算属性
-  const currentOllamaProfile = computed(() => {
-    if (currentProfile.value && currentProfile.value.provider === 'ollama') {
-      return currentProfile.value.ollama
-    }
-    return null
-  })
 
   // Add new computed properties
   const currentEmbeddingProfile = computed(() => {
@@ -205,28 +206,33 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   return {
-    aiProfiles,
-    currentProfileId,
     profileTemplate,
     loadProfiles,
-    saveProfiles,
+    aiProfiles,
     addProfile,
-    updateProfile,
+    saveProfiles,
     deleteProfile,
-    setCurrentProfile,
-    currentProfile,
-    getProfileByProviderAndModel,
-    enabledProfiles,
-    currentOllamaProfile,
+    updateProfile,
+
+
+    currentChatProfileId,
+    currentAutocompleteProfileId,
     currentEmbeddingProfileId,
     currentRankerProfileId,
-    currentEmbeddingProfile,
-    currentRankerProfile,
+
+    setCurrentChatProfile,
+    setCurrentAutocompleteProfile,
     setCurrentEmbeddingProfile,
     setCurrentRankerProfile,
-    currentAutocompleteProfileId,
+
+    currentChatProfile,
     currentAutocompleteProfile,
-    setCurrentAutocompleteProfile,
+    currentEmbeddingProfile,
+    currentRankerProfile,
+    
+    
+    getProfileByProviderAndModel,
+    enabledProfiles,
     modelDownloadStatus,
     updateModelDownloadStatus,
   }

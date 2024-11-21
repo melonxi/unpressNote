@@ -38,7 +38,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   const isInterrupted = ref(false)
   const abortController = ref(null)
 
-  const currentProfile = computed(() => settingsStore.currentProfile)
+  const currentChatProfile = computed(() => settingsStore.currentChatProfile)
 
   const selectedDocChats = ref([])
   const isSelectionMode = ref(false)
@@ -204,27 +204,30 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
 
-    if (currentProfile.value.interfaceType === 'ollama') {
+    if (currentChatProfile.value.interfaceType === 'ollama') {
       return sendOllamaChatRequest(messages, onChunk, signal, options)
     }
 
     const {
       apiKey,
       baseURL,
-      model,
+      model,  
+    } = currentChatProfile.value.openai
+
+    const { 
       max_tokens,
       temperature,
       top_p,
+      n,
       frequency_penalty,
       presence_penalty,
-      n,
+      response_format,
       stop,
-      response_format
-    } = currentProfile.value
+      stream} = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
@@ -288,7 +291,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = currentProfile.value.ollama
+    const ollamaProfile = currentChatProfile.value.ollama
 
     if (!ollamaProfile || !ollamaProfile.model) {
       throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
@@ -658,22 +661,22 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       let llm
-      const currentProfile = settingsStore.currentProfile
-      console.log("当前的模型是：", currentProfile)
-      if (currentProfile.interfaceType === 'ollama') {
+      const currentChatProfile = settingsStore.currentChatProfile
+      console.log("当前的模型是：", currentChatProfile)
+      if (currentChatProfile.interfaceType === 'ollama') {
         llm = new ChatOllama({
-          baseUrl: currentProfile.ollama.baseUrl,
-          model: currentProfile.ollama.model,
+          baseUrl: currentChatProfile.ollama.baseUrl,
+          model: currentChatProfile.ollama.model,
           // 可以添加其他ChatOllama支持的参数
         })
-      } else if (currentProfile.interfaceType === 'openai') {
+      } else if (currentChatProfile.interfaceType === 'openai') {
         console.log("使用openai兼容接口")
         llm = new ChatOpenAI({
-          modelName: currentProfile.model,
-          temperature: currentProfile.temperature,
-          openAIApiKey: currentProfile.apiKey,
+          modelName: currentChatProfile.model,
+          temperature: currentChatProfile.temperature,
+          openAIApiKey: currentChatProfile.apiKey,
           configuration: {
-            baseURL: currentProfile.baseURL,
+            baseURL: currentChatProfile.baseURL,
           },
         })
       } else {
