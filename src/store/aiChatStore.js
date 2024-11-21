@@ -24,7 +24,7 @@ export const useAIStore = defineStore('ai', () => {
   const isSelectionMode = ref(false)
   const currentChatTokens = ref(0)
   const settingsStore = useSettingsStore()
-  const currentProfile = computed(() => settingsStore.currentProfile)
+  const currentChatProfile = computed(() => settingsStore.currentChatProfile)
   const currentAutocompleteProfile = computed(() => settingsStore.currentAutocompleteProfile)
 
   async function initializeChats() {
@@ -116,14 +116,14 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个Chat配置文件')
     }
 
-    if (currentProfile.value.interfaceType === 'ollama') {
+    if (currentChatProfile.value.interfaceType === 'ollama') {
       return sendOllamaChatRequest(messages, onChunk, signal, options)
     }
-    else if (currentProfile.value.interfaceType === 'openai') {
+    else if (currentChatProfile.value.interfaceType === 'openai') {
       return sendOpenaiChatRequest(messages, onChunk, signal, options)
     }
     else {
@@ -134,7 +134,7 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = currentProfile.value.ollama
+    const ollamaProfile = currentChatProfile.value.ollama
 
     if (!ollamaProfile || !ollamaProfile.model) {
       throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
@@ -179,16 +179,19 @@ export const useAIStore = defineStore('ai', () => {
     const {
       apiKey,
       baseURL,
-      model,
+      model,  
+    } = currentChatProfile.value.openai
+
+    const { 
       max_tokens,
       temperature,
       top_p,
+      n,
       frequency_penalty,
       presence_penalty,
-      n,
+      response_format,
       stop,
-      response_format
-    } = currentProfile.value
+      stream} = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI Chat设置的当前使用的配置文件中设置它。')
@@ -249,7 +252,7 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在中选择一个配置文件。')
     }
 
@@ -587,12 +590,19 @@ export const useAIStore = defineStore('ai', () => {
       const {
         apiKey,
         baseURL,
-        model,
+        model,  
+      } = currentAutocompleteProfile.value.openai
+  
+      const { 
+        max_tokens,
         temperature,
         top_p,
+        n,
         frequency_penalty,
         presence_penalty,
-      } = currentAutocompleteProfile.value
+        response_format,
+        stop,
+        stream} = currentAutocompleteProfile.value.modelOptions
 
       if (!apiKey) {
         throw new Error('API密钥缺失。请在AI设置的自动补全配置文件中设置它。')
