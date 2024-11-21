@@ -714,14 +714,49 @@ function saveProfile() {
 
 
 
-function toggleProfileStatus(profile) {
-  if (profile.id === currentChatProfileId.value || currentAutocompleteProfileId.value) {
-    ElMessage.warning('无法禁用当前用的配置文件')
-    return
+async function toggleProfileStatus(profile) {
+  try {
+    // 检查是否为当前使用的配置
+    if (profile.id === currentChatProfileId.value || 
+        profile.id === currentAutocompleteProfileId.value) {
+      ElMessage.warning('无法禁用当前正在使用的配置')
+      return
+    }
+
+    const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
+    
+    // 更新配置状态
+    await updateProfile(profile.id, { 
+      ...profile,
+      status: newStatus 
+    })
+
+    // 提供用户反馈
+    ElMessage.success(`配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
+
+    // 如果禁用了配置，需要检查是否需要切换当前使用的配置
+    if (newStatus === 'disabled') {
+      // 根据配置类型查找第一个可用的配置
+      const availableProfile = aiProfiles.value.find(p => 
+        p.type === profile.type && 
+        p.status === 'enabled' &&
+        p.id !== profile.id
+      )
+
+      // 如果找到可用配置，则自动切换
+      if (availableProfile) {
+        if (profile.type === 'chat') {
+          setCurrentChatProfile(availableProfile.id)
+        } else if (profile.type === 'autocomplete') {
+          setCurrentAutocompleteProfile(availableProfile.id)
+        }
+        ElMessage.info('已自动切换到其他可用配置')
+      }
+    }
+  } catch (error) {
+    console.error('更新配置状态失败:', error)
+    ElMessage.error('操作失败，请重试')
   }
-  const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
-  updateProfile(profile.id, { status: newStatus })
-  ElMessage.success(`AI配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
 }
 
 const setCurrentChatProfileWrapper = async (id) => {
@@ -1328,7 +1363,7 @@ const handleStopWordInputConfirm = () => {
   margin-bottom: 2px;  /* 为提示文字留出空间 */
 }
 
-/* 可选配置区域的样���优化 */
+/* 可选配置区域的样优化 */
 .optional-section {
   background-color: #fafafa;  /* 轻微的背景色区分 */
   padding: 20px;

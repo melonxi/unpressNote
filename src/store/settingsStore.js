@@ -111,7 +111,9 @@ export const useSettingsStore = defineStore('settings', () => {
         updatedAt: new Date().toISOString()
       }
       saveProfiles()
+      return true
     }
+    return false
   }
 
   function deleteProfile(id) {
