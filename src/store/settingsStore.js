@@ -39,6 +39,12 @@ export const useSettingsStore = defineStore('settings', () => {
       baseURL: '',
       apiKey: '',
     },
+    azureOpenai: {  // 简化 Azure OpenAI 配置
+      endpoint: '',
+      apiKey: '',
+      apiVersion: '2024-05-01-preview',
+      deployment: '', // deployment 就是模型名称
+    },
     ollama: {
       model: '',
       baseUrl: 'http://localhost:11434', // Ollama默认地址

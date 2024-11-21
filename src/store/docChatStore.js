@@ -8,7 +8,7 @@ import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 
-import OpenAI from "openai"
+import { OpenAI, AzureOpenAI } from "openai"
 import ollama from 'ollama/browser'
 import { ChatOpenAI } from "@langchain/openai"
 import { ChatOllama } from "@langchain/ollama"
@@ -208,10 +208,102 @@ export const useDocChatStore = defineStore('docChat', () => {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
 
-    if (currentChatProfile.value.interfaceType === 'ollama') {
-      return sendOllamaChatRequest(messages, onChunk, signal, options)
+    // 根据接口类型选择不同的处理逻辑
+    switch (currentChatProfile.value.interfaceType) {
+      case 'ollama':
+        return sendOllamaChatRequest(messages, onChunk, signal, options)
+      case 'azureOpenai':
+        return sendAzureOpenAIChatRequest(messages, onChunk, signal, options)
+      default:
+        return sendOpenAIChatRequest(messages, onChunk, signal, options)
+    }
+  }
+
+  // 修改 Azure OpenAI 请求处理函数
+  const sendAzureOpenAIChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const {
+      endpoint,
+      apiKey,
+      apiVersion,
+      deployment,
+    } = currentChatProfile.value.azureOpenai
+
+    if (!apiKey || !endpoint || !deployment) {
+      throw new Error('Azure OpenAI 配置不完整。请检查设置。')
     }
 
+    const { 
+      max_tokens,
+      temperature,
+      top_p,
+      n,
+      frequency_penalty,
+      presence_penalty,
+      response_format,
+      stop,
+    } = currentChatProfile.value.modelOptions
+
+    const client = new AzureOpenAI({
+      apiKey,
+      endpoint,
+      apiVersion,
+      deployment,
+      dangerouslyAllowBrowser: true
+    })
+
+    try {
+      // 使用 create 方法替代 stream
+      const response = await client.chat.completions.create({
+        messages,
+        model: deployment,
+        max_tokens,
+        temperature,
+        top_p,
+        frequency_penalty,
+        presence_penalty,
+        n,
+        stop,
+        response_format,
+        stream: true,  // 启用流式响应
+        ...options,
+      })
+
+      let fullContent = ''
+      let usageInfo = null
+
+      // 处理流式响应
+      for await (const chunk of response) {
+        if (signal.aborted) {
+          break
+        }
+        
+        while (isPaused.value && !signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 100))
+        }
+        
+        const content = chunk.choices[0]?.delta?.content || ''
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      // 获取最终的使用信息
+      if (!signal.aborted && response.usage) {
+        usageInfo = response.usage
+      }
+
+      return { fullContent, usageInfo }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Azure OpenAI 流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('Azure OpenAI 请求错误:', error)
+      throw error
+    }
+  }
+
+  // 将原有的 OpenAI 请求逻辑独立出来
+  const sendOpenAIChatRequest = async (messages, onChunk, signal, options = {}) => {
     const {
       apiKey,
       baseURL,
@@ -227,7 +319,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       presence_penalty,
       response_format,
       stop,
-      stream} = currentChatProfile.value.modelOptions
+      stream
+    } = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
@@ -237,7 +330,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       baseURL: baseURL || undefined,
       apiKey: apiKey,
       dangerouslyAllowBrowser: true
-    });
+    })
+
     try {
       const stream = await openai.beta.chat.completions.stream({
         messages,
@@ -251,42 +345,39 @@ export const useDocChatStore = defineStore('docChat', () => {
         stop,
         response_format,
         ...options,
-      });
+      })
 
-      let fullContent = '';
-      let usageInfo = null;
+      let fullContent = ''
+      let usageInfo = null
 
       for await (const chunk of stream) {
         if (signal.aborted) {
-          stream.abort();
-          break;
+          stream.abort()
+          break
         }
         
-        // 添加暂停逻辑
         while (isPaused.value && !signal.aborted) {
-          await new Promise(resolve => setTimeout(resolve, 100));
+          await new Promise(resolve => setTimeout(resolve, 100))
         }
         
-        const content = chunk.choices[0]?.delta?.content || '';
-        fullContent += content;
-        onChunk({ choices: [{ delta: { content } }] });
+        const content = chunk.choices[0]?.delta?.content || ''
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
       }
 
       if (!signal.aborted) {
-        const chatCompletion = await stream.finalChatCompletion();
-        usageInfo = chatCompletion.usage;
+        const chatCompletion = await stream.finalChatCompletion()
+        usageInfo = chatCompletion.usage
       }
 
-      console.log('流式请求完成的Usage information:', usageInfo)
-
-      return { fullContent, usageInfo };
+      return { fullContent, usageInfo }
     } catch (error) {
       if (error.name === 'AbortError') {
-        console.log('流式请求被中断');
-        return { fullContent: '', usageInfo: null };
+        console.log('流式请求被中断')
+        return { fullContent: '', usageInfo: null }
       }
-      console.error('发送聊天请求时错:', error);
-      throw error;
+      console.error('发送聊天请求时错:', error)
+      throw error
     }
   }
 
@@ -336,7 +427,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     console.log('Starting to send message:', content)
     
-    // 只有在非编辑模式下才添加用户消息
+    // 只有在非编模式下才添加用户消息
     if (!isEdit) {
       const userMessage = { role: 'user', content: content, isRag: useRag }
       await addMessageToCurrentDocChat(userMessage)
@@ -934,14 +1025,14 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  // 创建防抖的保存函数
+  // 创防抖的保存函数
   const saveDocChatDebounced = (docChatId) => {
     // 清除之前的超时
     if (saveTimeouts.value[docChatId]) {
       clearTimeout(saveTimeouts.value[docChatId])
     }
 
-    // 设置新的超���
+    // 设置新的超时
     saveTimeouts.value[docChatId] = setTimeout(async () => {
       try {
         const docChat = docChats.value.find(c => c.id === docChatId)

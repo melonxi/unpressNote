@@ -220,6 +220,7 @@
         <el-form-item label="接口类型" prop="interfaceType">
           <el-radio-group v-model="currentProfile.interfaceType">
             <el-radio :value="'openai'">OpenAI</el-radio>
+            <el-radio :value="'azureOpenai'">Azure OpenAI</el-radio>
             <el-radio :value="'ollama'">Ollama</el-radio>
           </el-radio-group>
         </el-form-item>
@@ -229,156 +230,11 @@
             placeholder="选填，默认使用模型名称"
           />
         </el-form-item>
-        
-        <!-- Ollama API Settings -->
-        <template v-if="currentProfile.interfaceType === 'ollama'">
-          <!-- 必填项区域 -->
-          <div class="required-section">
-            <div class="section-title">必填配置</div>
-            <el-form-item label="Ollama模型" prop="ollama.model" required>
-              <el-input 
-                v-model="currentProfile.ollama.model" 
-                placeholder="例如: llama2, mistral"
-              />
-            </el-form-item>
-            <el-form-item label="OllamaURL" prop="ollama.baseUrl" required>
-              <el-input 
-                v-model="currentProfile.ollama.baseUrl" 
-                placeholder="例如: http://localhost:11434"
-              />
-            </el-form-item>
-          </div>
 
-          <!-- 可选配置区域 -->
-          <div class="optional-section">
-            <div class="section-title" @click="toggleOptionalSection">
-              可选配置
-              <el-icon class="toggle-icon" :class="{ 'is-expanded': showOptionalSection }">
-                <ArrowDown />
-              </el-icon>
-            </div>
-            <div class="optional-content" v-show="showOptionalSection">
-              <el-row :gutter="24">
-                <!-- 右列 - 其他选项 -->
-                <el-col :span="12">
-                  <el-form-item label="最大令牌数">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.max_tokens" :min="1" :max="8192" :step="1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.max_tokens }}
-                      </div>
-                    </div>
-                    <div class="form-item-tip">限制模型在单次对话中生成的最大字符数</div>
-                  </el-form-item>
-
-                  <el-form-item label="JSON输出">
-                    <el-switch
-                      v-model="currentProfile.modelOptions.response_format.type"
-                      :active-value="'json_object'"
-                      :inactive-value="'text'"
-                    />
-                    <div class="form-item-tip">启用后AI将返回JSON格式响应，便于程序处理</div>
-                  </el-form-item>
-
-                  <el-form-item label="流式输出">
-                    <el-switch v-model="currentProfile.modelOptions.stream" />
-                    <div class="form-item-tip">启用后将实时显示AI的输出，而不是等待完整响应</div>
-                  </el-form-item>
-
-                  <el-form-item label="停止词">
-                    <el-tag
-                      v-for="tag in currentProfile.modelOptions.stop"
-                      :key="tag"
-                      closable
-                      :disable-transitions="false"
-                      @close="handleStopWordRemove(tag)"
-                      class="stop-word-tag"
-                    >
-                      {{ tag }}
-                    </el-tag>
-                    <el-input
-                      v-if="stopWordInputVisible"
-                      ref="stopWordInputRef"
-                      v-model="stopWordInputValue"
-                      class="stop-word-input"
-                      size="small"
-                      @keyup.enter="handleStopWordInputConfirm"
-                      @blur="handleStopWordInputConfirm"
-                    />
-                    <el-button
-                      v-else
-                      class="button-new-tag"
-                      size="small"
-                      @click="showStopWordInput"
-                    >
-                      + 添加停止词
-                    </el-button>
-                    <div class="form-item-tip">设置特定的词语，当AI生成这些词语时会停止继续生成</div>
-                  </el-form-item>
-                </el-col>
-
-                <!-- 左列 - 所有滑块选项 -->
-                <el-col :span="12">
-                  <el-form-item label="温度">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.temperature" :min="0" :max="1" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.temperature }}
-                      </div>
-                    </div>
-                    <div class="form-item-tip">控制输出的随机性，值越小生成的文本越稳定</div>
-                  </el-form-item>
-
-                  <el-form-item label="Top P">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.top_p" :min="0" :max="1" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.top_p }}
-                      </div>
-                    </div>
-                    <div class="form-item-tip">控制输出的多样性，值越小生成的文本越保守</div>
-                  </el-form-item>
-
-                  <el-form-item label="存在惩罚">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.presence_penalty" :min="-2" :max="2" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.presence_penalty }}
-                      </div>
-                    </div>
-                    <div class="form-item-tip">正值会根据新主题出现的频率增加模型谈论新主题的可能性</div>
-                  </el-form-item>
-
-                  <el-form-item label="频率惩罚">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.frequency_penalty" :min="-2" :max="2" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.frequency_penalty }}
-                      </div>
-                    </div>
-                    <div class="form-item-tip">正值会根据文本中的频率来减少同样词语的重复</div>
-                  </el-form-item>
-                </el-col>
-              </el-row>
-            </div>
-          </div>
-        </template>
-        
-        <!-- OpenAI API Settings -->
-        <template v-if="currentProfile.interfaceType === 'openai'">
-          <!-- 必填项区域 -->
-          <div class="required-section">
-            <div class="section-title">必填配置</div>
+        <div class="required-section" v-if="currentProfile.interfaceType">
+          <div class="section-title">必填配置</div>
+          
+          <template v-if="currentProfile.interfaceType === 'openai'">
             <el-form-item label="模型" prop="openai.model" required>
               <el-input 
                 v-model="currentProfile.openai.model" 
@@ -399,136 +255,173 @@
                 placeholder="请输入您的API密钥"
               />
             </el-form-item>
+          </template>
+
+          <template v-if="currentProfile.interfaceType === 'azureOpenai'">
+            <el-form-item label="部署名称" prop="azureOpenai.deployment" required>
+              <el-input 
+                v-model="currentProfile.azureOpenai.deployment" 
+                placeholder="输入Azure OpenAI部署名称"
+              />
+            </el-form-item>
+            <el-form-item label="终端点" prop="azureOpenai.endpoint" required>
+              <el-input 
+                v-model="currentProfile.azureOpenai.endpoint" 
+                placeholder="例如: https://your-resource.openai.azure.com"
+              />
+            </el-form-item>
+            <el-form-item label="API密钥" prop="azureOpenai.apiKey" required>
+              <el-input 
+                v-model="currentProfile.azureOpenai.apiKey" 
+                type="password" 
+                show-password
+                placeholder="请输入Azure OpenAI API密钥"
+              />
+            </el-form-item>
+            <el-form-item label="API版本" prop="azureOpenai.apiVersion">
+              <el-input 
+                v-model="currentProfile.azureOpenai.apiVersion" 
+                placeholder="默认: 2024-05-01-preview"
+              />
+            </el-form-item>
+          </template>
+
+          <template v-if="currentProfile.interfaceType === 'ollama'">
+            <el-form-item label="Ollama模型" prop="ollama.model" required>
+              <el-input 
+                v-model="currentProfile.ollama.model" 
+                placeholder="例如: llama2, mistral"
+              />
+            </el-form-item>
+            <el-form-item label="OllamaURL" prop="ollama.baseUrl" required>
+              <el-input 
+                v-model="currentProfile.ollama.baseUrl" 
+                placeholder="例如: http://localhost:11434"
+              />
+            </el-form-item>
+          </template>
+        </div>
+
+        <div class="optional-section" v-if="currentProfile.interfaceType">
+          <div class="section-title" @click="toggleOptionalSection">
+            可选配置
+            <el-icon class="toggle-icon" :class="{ 'is-expanded': showOptionalSection }">
+              <ArrowDown />
+            </el-icon>
           </div>
-
-          <!-- 可选配置区域 -->
-          <div class="optional-section">
-            <div class="section-title" @click="toggleOptionalSection">
-              可选配置
-              <el-icon class="toggle-icon" :class="{ 'is-expanded': showOptionalSection }">
-                <ArrowDown />
-              </el-icon>
-            </div>
-            <div class="optional-content" v-show="showOptionalSection">
-              <el-row :gutter="24">
-                <!-- 右列 - 其他选项 -->
-                <el-col :span="12">
-                  <el-form-item label="最大令牌数">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.max_tokens" :min="1" :max="8192" :step="1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.max_tokens }}
-                      </div>
+          <div class="optional-content" v-show="showOptionalSection">
+            <el-row :gutter="24">
+              <el-col :span="12">
+                <el-form-item label="温度">
+                  <div class="slider-with-value">
+                    <div class="slider-container">
+                      <el-slider v-model="currentProfile.modelOptions.temperature" :min="0" :max="1" :step="0.1" />
                     </div>
-                    <div class="form-item-tip">限制模型在单次对话中生成的最大字符数</div>
-                  </el-form-item>
-
-                  <el-form-item label="JSON输出">
-                    <el-switch
-                      v-model="currentProfile.modelOptions.response_format.type"
-                      :active-value="'json_object'"
-                      :inactive-value="'text'"
-                    />
-                    <div class="form-item-tip">启用后AI将返回JSON格式响应，便于程序处理</div>
-                  </el-form-item>
-
-                  <el-form-item label="流式输出">
-                    <el-switch v-model="currentProfile.modelOptions.stream" />
-                    <div class="form-item-tip">启用后将实时显示AI的输出，而不是等待完整响应</div>
-                  </el-form-item>
-
-                  <el-form-item label="停止词">
-                    <el-tag
-                      v-for="tag in currentProfile.modelOptions.stop"
-                      :key="tag"
-                      closable
-                      :disable-transitions="false"
-                      @close="handleStopWordRemove(tag)"
-                      class="stop-word-tag"
-                    >
-                      {{ tag }}
-                    </el-tag>
-                    <el-input
-                      v-if="stopWordInputVisible"
-                      ref="stopWordInputRef"
-                      v-model="stopWordInputValue"
-                      class="stop-word-input"
-                      size="small"
-                      @keyup.enter="handleStopWordInputConfirm"
-                      @blur="handleStopWordInputConfirm"
-                    />
-                    <el-button
-                      v-else
-                      class="button-new-tag"
-                      size="small"
-                      @click="showStopWordInput"
-                    >
-                      + 添加停止词
-                    </el-button>
-                    <div class="form-item-tip">设置特定的词语，当AI生成这些词语时会停止继续生成</div>
-                  </el-form-item>
-                </el-col>
-
-                <!-- 左列 - 所有滑块选项 -->
-                <el-col :span="12">
-                  <el-form-item label="温度">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.temperature" :min="0" :max="1" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.temperature }}
-                      </div>
+                    <div class="value-display">
+                      {{ currentProfile.modelOptions.temperature }}
                     </div>
-                    <div class="form-item-tip">控制输出的随机性，值越小生成的文本越稳定</div>
-                  </el-form-item>
+                  </div>
+                  <div class="form-item-tip">控制输出的随机性，值越小生成的文本越稳定</div>
+                </el-form-item>
 
-                  <el-form-item label="Top P">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.top_p" :min="0" :max="1" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.top_p }}
-                      </div>
+                <el-form-item label="Top P">
+                  <div class="slider-with-value">
+                    <div class="slider-container">
+                      <el-slider v-model="currentProfile.modelOptions.top_p" :min="0" :max="1" :step="0.1" />
                     </div>
-                    <div class="form-item-tip">控制输出的多样性，值越小生成的文本越保守</div>
-                  </el-form-item>
+                    <div class="value-display">
+                      {{ currentProfile.modelOptions.top_p }}
+                    </div>
+                  </div>
+                  <div class="form-item-tip">控制输出的多样性，值越小生成的文本越保守</div>
+                </el-form-item>
 
-                  <el-form-item label="存在惩罚">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.presence_penalty" :min="-2" :max="2" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.presence_penalty }}
-                      </div>
+                <el-form-item label="存在惩罚">
+                  <div class="slider-with-value">
+                    <div class="slider-container">
+                      <el-slider v-model="currentProfile.modelOptions.presence_penalty" :min="-2" :max="2" :step="0.1" />
                     </div>
-                    <div class="form-item-tip">正值会根据新主题出现的频率增加模型谈论新主题的可能性</div>
-                  </el-form-item>
+                    <div class="value-display">
+                      {{ currentProfile.modelOptions.presence_penalty }}
+                    </div>
+                  </div>
+                  <div class="form-item-tip">正值会根据新主题出现的频率增加模型谈论新主题的可能性</div>
+                </el-form-item>
 
-                  <el-form-item label="频率惩罚">
-                    <div class="slider-with-value">
-                      <div class="slider-container">
-                        <el-slider v-model="currentProfile.modelOptions.frequency_penalty" :min="-2" :max="2" :step="0.1" />
-                      </div>
-                      <div class="value-display">
-                        {{ currentProfile.modelOptions.frequency_penalty }}
-                      </div>
+                <el-form-item label="频率惩罚">
+                  <div class="slider-with-value">
+                    <div class="slider-container">
+                      <el-slider v-model="currentProfile.modelOptions.frequency_penalty" :min="-2" :max="2" :step="0.1" />
                     </div>
-                    <div class="form-item-tip">正值会根据文本中的频率来减少同样词语的重复</div>
-                  </el-form-item>
-                </el-col>
-              </el-row>
-            </div>
+                    <div class="value-display">
+                      {{ currentProfile.modelOptions.frequency_penalty }}
+                    </div>
+                  </div>
+                  <div class="form-item-tip">正值会根据文本中的频率来减少同样词语的重复</div>
+                </el-form-item>
+              </el-col>
+
+              <el-col :span="12">
+                <el-form-item label="最大令牌数">
+                  <div class="slider-with-value">
+                    <div class="slider-container">
+                      <el-slider v-model="currentProfile.modelOptions.max_tokens" :min="1" :max="8192" :step="1" />
+                    </div>
+                    <div class="value-display">
+                      {{ currentProfile.modelOptions.max_tokens }}
+                    </div>
+                  </div>
+                  <div class="form-item-tip">限制模型在单次对话中生成的最大字符数</div>
+                </el-form-item>
+
+                <el-form-item label="JSON输出">
+                  <el-switch
+                    v-model="currentProfile.modelOptions.response_format.type"
+                    :active-value="'json_object'"
+                    :inactive-value="'text'"
+                  />
+                  <div class="form-item-tip">启用后AI将返回JSON格式响应，便于程序处理</div>
+                </el-form-item>
+
+                <el-form-item label="流式输出">
+                  <el-switch v-model="currentProfile.modelOptions.stream" />
+                  <div class="form-item-tip">启用后将实时显示AI的输出，而不是等待完整响应</div>
+                </el-form-item>
+
+                <el-form-item label="停止词">
+                  <el-tag
+                    v-for="tag in currentProfile.modelOptions.stop"
+                    :key="tag"
+                    closable
+                    :disable-transitions="false"
+                    @close="handleStopWordRemove(tag)"
+                    class="stop-word-tag"
+                  >
+                    {{ tag }}
+                  </el-tag>
+                  <el-input
+                    v-if="stopWordInputVisible"
+                    ref="stopWordInputRef"
+                    v-model="stopWordInputValue"
+                    class="stop-word-input"
+                    size="small"
+                    @keyup.enter="handleStopWordInputConfirm"
+                    @blur="handleStopWordInputConfirm"
+                  />
+                  <el-button
+                    v-else
+                    class="button-new-tag"
+                    size="small"
+                    @click="showStopWordInput"
+                  >
+                    + 添加停止词
+                  </el-button>
+                  <div class="form-item-tip">设置特定的词语，当AI生成这些词语时会停止继续生成</div>
+                </el-form-item>
+              </el-col>
+            </el-row>
           </div>
-        </template>
-        <!-- 空配置 - 修改这部分 -->
-        <template v-if="!currentProfile.interfaceType">
-          <div>请选择接口类型</div>
-        </template>
+        </div>
       </el-form>
       <template #footer>
         <span class="dialog-footer">
@@ -595,7 +488,10 @@ const formRules = reactive({
   'ollama.baseUrl': [{ required: true, message: '请输入Ollama基础URL', trigger: 'blur' }],
   'openai.model': [{ required: true, message: '请输入OpenAI模型', trigger: 'blur' }],
   'openai.baseURL': [{ required: true, message: '请输入OpenAI基础URL', trigger: 'blur' }],
-  'openai.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }]
+  'openai.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
+  'azureOpenai.deployment': [{ required: true, message: '请输入部署名称', trigger: 'blur' }],
+  'azureOpenai.endpoint': [{ required: true, message: '请输入终端点', trigger: 'blur' }],
+  'azureOpenai.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
 })
 
 const currentPage = ref(1)
@@ -650,14 +546,15 @@ function showAddDialog(type) {
       baseURL: '',
       apiKey: '',
     },
+    azureOpenai: {  // 添加 Azure OpenAI 配置
+      endpoint: '',
+      apiKey: '',
+      apiVersion: '2024-05-01-preview',
+      deployment: '',
+    },
     ollama: {
       model: '',
       baseUrl: 'http://localhost:11434'
-    },
-    huggingface: {
-      model: '',
-      localModelPath: '',
-      cacheDir: ''
     }
   })
 }
@@ -831,6 +728,8 @@ function getModelName(profile) {
       return profile.ollama?.model || '未设置'
     case 'openai':
       return profile.openai?.model || '未设置'
+    case 'azureOpenai':
+      return profile.azureOpenai?.deployment || '未设置'
     default:
       return '未设置'
   }
