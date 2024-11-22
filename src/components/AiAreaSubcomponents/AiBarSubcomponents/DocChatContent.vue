@@ -121,7 +121,10 @@
               </div>
             </template>
             <template v-else>
-              <Text :text="message.content" />
+              <Text 
+                :text="message.content" 
+                :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
+              />
             </template>
             
             <!-- 直接显示 RAG 信息 -->
@@ -487,28 +490,54 @@ watch(currentDocChat, async () => {
 
 const handleSend = async () => {
   if (!userInput.value.trim() || isGenerating.value) return
+  
   try {
     if (!globalStore.isVectorStoreInitialized) {
       await globalStore.initializeVectorStores()
     }
-    if (!currentDocChat.value) {
-      await createNewDocChat()
+
+    let currentChat = currentDocChat.value
+    if (!currentChat) {
+      // 建新聊天并等待完成
+      currentChat = await createNewDocChat()
+      // 确保新创建的聊天被正确设置为当前聊天
+      await nextTick()
     }
-    await sendMessage(userInput.value, useRag.value, false, selectedNoteForRag.value)
+
+    // 保存用户输入并清空输入框
+    const content = userInput.value.trim()
+    userInput.value = ''
+
+    // 确保当前聊天存在后再发送消息
+    if (currentChat && currentChat.id) {
+      await sendMessage(content, useRag.value, false, selectedNoteForRag.value)
+    } else {
+      throw new Error('Failed to create or set current chat')
+    }
   } catch (error) {
     console.error('发送消息失败:', error)
-    ElMessage.error('操作失败')
+    ElMessage.error('发送消息失败')
+    // 恢复用户输入
+    if (error.message === 'Failed to create or set current chat') {
+      userInput.value = content
+    }
   }
 }
 
 const createNewDocChat = async () => {
   try {
     const newDocChat = await docChatStore.createNewDocChat()
+    // 等待状态更新完成
+    await nextTick()
+    // 验证新聊天是否被正确创建和设置
+    if (!newDocChat || !newDocChat.id) {
+      throw new Error('Failed to create new chat')
+    }
     ElMessage.success('新的聊天已创建')
     return newDocChat
   } catch (error) {
-    console.error('创建新聊天时出:', error)
-    ElMessage.error('建新聊天失败')
+    console.error('创建新聊天失败:', error)
+    ElMessage.error('创建新聊天失败')
     throw error
   }
 }
@@ -532,8 +561,6 @@ const sendMessage = async (content, useRag = false, isEdit = false, noteId = nul
     throw error
   } finally {
     isLoading.value = false
-    await nextTick()
-    scrollToBottom()
   }
 }
 
@@ -542,9 +569,12 @@ const stopGeneration = () => {
   ElMessage.info('生成已停止')
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (smooth = true) => {
   if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    messagesContainer.value.scrollTo({
+      top: messagesContainer.value.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto'
+    })
   }
 }
 
@@ -891,6 +921,24 @@ const knowledgeBaseNotes = computed(() => {
     .filter(note => note.is_in_knowledge_base && !note.is_trash)
     .sort((a, b) => a.title.localeCompare(b.title))
 })
+
+// 添加流式输出相关的状态
+const isStreaming = computed(() => docChatStore.isGenerating)
+
+// 添加监听消息变化的 watch
+watch(() => currentMessages.value.length, () => {
+  nextTick(() => scrollToBottom())
+})
+
+// 添加监听最后一条消息内容变化的 watch
+watch(
+  () => currentMessages.value[currentMessages.value.length - 1]?.content,
+  () => {
+    if (isStreaming.value) {
+      nextTick(() => scrollToBottom(false)) // 流式响应时使用即时滚动
+    }
+  }
+)
 </script>
 
 <style scoped>
@@ -1407,6 +1455,39 @@ h4.rag-note-title {
   .note-selector {
     width: 100%;
   }
+}
+
+/* 添加打字机效果的样式 */
+.streaming {
+  position: relative;
+}
+
+.streaming::after {
+  content: '▋';
+  position: relative;
+  display: inline-block;
+  animation: blink 1s step-start infinite;
+  margin-left: 2px;
+  vertical-align: baseline;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* 优化消息显示的过渡效果 */
+.message {
+  transition: all 0.3s ease;
+  opacity: 1;
+}
+
+.message.assistant {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 </style>
 

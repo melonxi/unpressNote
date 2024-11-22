@@ -77,11 +77,11 @@ const chatProfiles = computed(() => {
 })
 
 const currentProfileId = computed({
-  get: () => settingsStore.currentProfileId,
+  get: () => settingsStore.currentChatProfileId,
   set: (id) => {
     const profile = chatProfiles.value.find(p => p.id === id)
     if (profile) {
-      settingsStore.setCurrentProfile(id)
+      settingsStore.setCurrentChatProfile(id)
     } else {
       console.warn('Attempted to set a disabled or invalid profile')
     }
@@ -91,10 +91,16 @@ const currentProfileId = computed({
 const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
 
 function getProfileLabel(profile) {
-  if (profile.interfaceType === 'ollama') {
-    return profile.ollama.model
+  switch (profile.interfaceType) {
+    case 'ollama':
+      return profile.ollama.model
+    case 'openai':
+      return profile.openai.model
+    case 'huggingface':
+      return profile.huggingface.model
+    default:
+      return profile.id
   }
-  return profile.model
 }
 </script>
 

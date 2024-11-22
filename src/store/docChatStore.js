@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref, computed,toRaw } from 'vue'
+import { ref, computed,toRaw, nextTick } from 'vue'
 import Dexie from 'dexie'
 import { ElMessage } from 'element-plus'
 
@@ -8,7 +8,7 @@ import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 
-import OpenAI from "openai"
+import { OpenAI, AzureOpenAI } from "openai"
 import ollama from 'ollama/browser'
 import { ChatOpenAI } from "@langchain/openai"
 import { ChatOllama } from "@langchain/ollama"
@@ -38,7 +38,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   const isInterrupted = ref(false)
   const abortController = ref(null)
 
-  const currentProfile = computed(() => settingsStore.currentProfile)
+  const currentChatProfile = computed(() => settingsStore.currentChatProfile)
 
   const selectedDocChats = ref([])
   const isSelectionMode = ref(false)
@@ -83,7 +83,7 @@ export const useDocChatStore = defineStore('docChat', () => {
           docChats.value[index] = docChat
         }
         
-        console.log(`Vector store status updated for chat ${chatId}: ${status}`)
+        //console.log(`Vector store status updated for chat ${chatId}: ${status}`)
       }
     } catch (error) {
       console.error('Failed to update vector store status:', error)
@@ -129,17 +129,33 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function createNewDocChat() {
     const now = new Date();
     const newDocChat = {
-      id: uuidv4(),  // 使用 UUID 替代 Date.now()
+      id: uuidv4(),
       title: `新建聊天 ${now.toLocaleString()}`,
       messages: [],
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
       summary: '',
     }
-    docChats.value.unshift(newDocChat)
-    await saveDocChat(newDocChat)
-    setCurrentDocChat(newDocChat.id)
-    return newDocChat
+    
+    try {
+      // 先保存到数据库
+      await saveDocChat(newDocChat)
+      
+      // 更新内存中的状态
+      docChats.value.unshift(newDocChat)
+      
+      // 设置为当前聊天
+      currentDocChatId.value = newDocChat.id
+      currentDocChat.value = newDocChat
+      
+      // 等待状态更新完成
+      await nextTick()
+      
+      return newDocChat
+    } catch (error) {
+      console.error('Failed to create new chat:', error)
+      throw error
+    }
   }
 
   function setCurrentDocChat(docChatId) {
@@ -189,7 +205,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     try {
       await window.electronAPI.removeChatFromVectorStore(docChatId)
       await updateVectorStoreStatus(docChatId, false)
-      // 从本地数组和数据库中删除聊天记录
+      // 从本地数组和数据库中删除聊记录
       docChats.value = docChats.value.filter(c => c.id !== docChatId)
       await db.docChats.delete(docChatId)
       
@@ -204,39 +220,142 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
 
-    if (currentProfile.value.interfaceType === 'ollama') {
-      return sendOllamaChatRequest(messages, onChunk, signal, options)
+    // 根据接口类型选择不同的处理逻辑
+    switch (currentChatProfile.value.interfaceType) {
+      case 'ollama':
+        return sendOllamaChatRequest(messages, onChunk, signal, options)
+      case 'azureOpenai':
+        return sendAzureOpenAIChatRequest(messages, onChunk, signal, options)
+      default:
+        return sendOpenAIChatRequest(messages, onChunk, signal, options)
+    }
+  }
+
+  // 修改 Azure OpenAI 请求处理函数
+  const sendAzureOpenAIChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const {
+      endpoint,
+      apiKey,
+      apiVersion,
+      deployment,
+    } = currentChatProfile.value.azureOpenai
+
+    if (!apiKey || !endpoint || !deployment) {
+      throw new Error('Azure OpenAI 配不完整。请检查设置。')
     }
 
-    const {
-      apiKey,
-      baseURL,
-      model,
+    const { 
       max_tokens,
       temperature,
       top_p,
+      n,
       frequency_penalty,
       presence_penalty,
-      n,
+      response_format,
       stop,
-      response_format
-    } = currentProfile.value
+    } = currentChatProfile.value.modelOptions
+
+    const client = new AzureOpenAI({
+      apiKey,
+      endpoint,
+      apiVersion,
+      deployment,
+      dangerouslyAllowBrowser: true
+    })
+
+    try {
+      // 使用 create 方法替代 stream
+      const response = await client.chat.completions.create({
+        messages,
+        model: deployment,
+        max_tokens,
+        temperature,
+        top_p,
+        frequency_penalty,
+        presence_penalty,
+        n,
+        stop,
+        response_format,
+        stream: true,  // 启用流式响应
+        ...options,
+      })
+
+      let fullContent = ''
+      let usageInfo = null
+
+      // 处理流式响应
+      for await (const chunk of response) {
+        if (signal.aborted) {
+          break
+        }
+        
+        while (isPaused.value && !signal.aborted) {
+          await new Promise(resolve => setTimeout(resolve, 100))
+        }
+        
+        const content = chunk.choices[0]?.delta?.content || ''
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      // 获取最终的使用信息
+      if (!signal.aborted && response.usage) {
+        usageInfo = response.usage
+      }
+
+      return { fullContent, usageInfo }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Azure OpenAI 流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('Azure OpenAI 请求错误:', error)
+      throw error
+    }
+  }
+
+  // 将原有的 OpenAI 请求逻辑独立出来
+  const sendOpenAIChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const {
+      apiKey,
+      baseURL,
+      model,  
+    } = currentChatProfile.value.openai
+
+    const { 
+      max_tokens,
+      temperature,
+      top_p,
+      n,
+      frequency_penalty,
+      presence_penalty,
+      response_format,
+      stop,
+      stream
+    } = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI 设置中设置它。')
     }
 
-    const openai = new OpenAI({
-      baseURL: baseURL || undefined,
-      apiKey: apiKey,
-      dangerouslyAllowBrowser: true
-    });
     try {
-      const stream = await openai.beta.chat.completions.stream({
+      const proxyPort = await window.electronAPI.getProxyPort()
+      
+      const openai = new OpenAI({
+        apiKey: apiKey,
+        baseURL: baseURL ? `http://localhost:${proxyPort}` : undefined,
+        defaultHeaders: baseURL ? {
+          'x-target-url': baseURL
+        } : undefined,
+        dangerouslyAllowBrowser: true
+      })
+
+      // 构建请求参数，只在需要时添加 response_format
+      const streamParams = {
         messages,
         model,
         max_tokens,
@@ -246,49 +365,52 @@ export const useDocChatStore = defineStore('docChat', () => {
         presence_penalty,
         n,
         stop,
-        response_format,
         ...options,
-      });
+      }
 
-      let fullContent = '';
-      let usageInfo = null;
+      // 只有当 response_format 的类型是 json_object 时才添加该参数
+      if (response_format?.type === 'json_object') {
+        streamParams.response_format = response_format
+      }
+
+      const stream = await openai.beta.chat.completions.stream(streamParams)
+
+      let fullContent = ''
+      let usageInfo = null
 
       for await (const chunk of stream) {
         if (signal.aborted) {
-          stream.abort();
-          break;
+          stream.abort()
+          break
         }
         
-        // 添加暂停逻辑
         while (isPaused.value && !signal.aborted) {
-          await new Promise(resolve => setTimeout(resolve, 100));
+          await new Promise(resolve => setTimeout(resolve, 100))
         }
         
-        const content = chunk.choices[0]?.delta?.content || '';
-        fullContent += content;
-        onChunk({ choices: [{ delta: { content } }] });
+        const content = chunk.choices[0]?.delta?.content || ''
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
       }
 
       if (!signal.aborted) {
-        const chatCompletion = await stream.finalChatCompletion();
-        usageInfo = chatCompletion.usage;
+        const chatCompletion = await stream.finalChatCompletion()
+        usageInfo = chatCompletion.usage
       }
 
-      console.log('流式请求完成的Usage information:', usageInfo)
-
-      return { fullContent, usageInfo };
+      return { fullContent, usageInfo }
     } catch (error) {
       if (error.name === 'AbortError') {
-        console.log('流式请求被中断');
-        return { fullContent: '', usageInfo: null };
+        console.log('流式请求被中断')
+        return { fullContent: '', usageInfo: null }
       }
-      console.error('发送聊天请求时错:', error);
-      throw error;
+      console.error('发送聊天请求时错:', error)
+      throw error
     }
   }
 
   const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = currentProfile.value.ollama
+    const ollamaProfile = currentChatProfile.value.ollama
 
     if (!ollamaProfile || !ollamaProfile.model) {
       throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
@@ -341,16 +463,21 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       isGenerating.value = true
-      isInterrupted.value = false  // 重置中断状态
-      console.log('Creating new AbortController')
+      isInterrupted.value = false
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: '', isRag: useRag }
+      
+      // 创建新的 assistant 消息
+      const assistantMessage = { 
+        role: 'assistant', 
+        content: '', 
+        isRag: useRag,
+        streaming: true // 添加streaming标记
+      }
 
+      // 准备RAG上下文
       let context = ''
       let ragInfo = null
       if (useRag) {
-        console.log('执行 RAG 搜索，noteId:', noteId)
-        // 使用 ragStore 的 performRAG 方法
         const results = await ragStore.performRAG(content, 5, noteId)
         ragInfo = results.map(([doc, score]) => ({
           score,
@@ -360,64 +487,96 @@ export const useDocChatStore = defineStore('docChat', () => {
           noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
         }))
         context = results.map(([doc]) => doc.pageContent).join('\n')
-        console.log('被生成模型使用的content:', context)
         if (ragInfo) {
           assistantMessage.ragInfo = ragInfo
         }
       }
 
-      await addMessageToCurrentDocChat(assistantMessage)
-      // 准备发送给 AI 的消息，包括 RAG 上下文（如果使）
+      // 准备发送给 AI 的消息
       const messagesForAI = [
-        ...toRaw(currentDocChat.value.messages).slice(0, -1), // 排除空的 assistant 消息
-        ...(useRag ? [{ role: 'system', content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` }] : []),
-        assistantMessage
+        ...toRaw(currentDocChat.value.messages).slice(0, -1),
+        ...(useRag ? [{ 
+          role: 'system', 
+          content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` 
+        }] : []),
+        { role: 'user', content }
       ]
 
+      // 添加初始的空消息
+      await addMessageToCurrentDocChat(assistantMessage)
 
+      // 使用更高效的消息更新策略
+      let buffer = ''
+      const flushBuffer = async () => {
+        if (buffer) {
+          assistantMessage.content += buffer
+          await updateLastMessage(assistantMessage)
+          buffer = ''
+        }
+      }
 
-      console.log('准备发送给AI的消息:', messagesForAI)
+      // 设置定期刷新计时器
+      const flushInterval = setInterval(flushBuffer, 100) // 每100ms刷新一次
+
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
-        (chunk) => {
-          assistantMessage.content += chunk.choices[0]?.delta?.content || ''
-          updateLastMessage(assistantMessage)
+        async (chunk) => {
+          const newContent = chunk.choices[0]?.delta?.content || ''
+          buffer += newContent
         },
         abortController.value.signal
       )
-      console.log('AI返回的消息:', fullContent)
-      console.log('AI返回的Usage information:', usageInfo)
 
+      // 清理并执行最后一次更新
+      clearInterval(flushInterval)
+      assistantMessage.content = fullContent
+      assistantMessage.streaming = false // 移除streaming标记
+      await updateLastMessage(assistantMessage)
 
-      console.log('Message sending completed')
       return assistantMessage
     } catch (error) {
       console.error('Error in sendMessage:', error)
       if (error.name === 'AbortError') {
-        console.log('Handling interrupted error')
         return null
-      } else {
-        console.error('Error calling AI API:', error)
-        throw error
       }
+      throw error
     } finally {
-      console.log('Resetting generation state')
       isGenerating.value = false
       abortController.value = null
     }
   }
 
+  // 优化消息更新逻辑
   const updateLastMessage = async (message) => {
-    if (currentDocChat.value) {
-      const docChatId = currentDocChat.value.id
+    if (!currentDocChat.value) return
+
+    const docChatId = currentDocChat.value.id
+    
+    // 更新内存中的消息
+    const docChat = docChats.value.find(c => c.id === docChatId)
+    if (docChat) {
+      // 创建消息的深拷贝
+      const updatedMessage = JSON.parse(JSON.stringify(message))
       
-      // 更新内存
-      updateMessageInMemory(docChatId, message)
+      // 更新最后一条消息
+      docChat.messages = [
+        ...docChat.messages.slice(0, -1),
+        updatedMessage
+      ]
       
-      // 标记需要更新
-      pendingUpdates.value.add(docChatId)
+      // 更新当前聊天引用
+      if (currentDocChat.value?.id === docChatId) {
+        currentDocChat.value = { ...docChat }
+      }
+      
+      // 更新docChats数组
+      const index = docChats.value.findIndex(c => c.id === docChatId)
+      if (index !== -1) {
+        docChats.value[index] = { ...docChat }
+      }
       
       // 触发防抖保存
+      pendingUpdates.value.add(docChatId)
       saveDocChatDebounced(docChatId)
     }
   }
@@ -658,22 +817,22 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     try {
       let llm
-      const currentProfile = settingsStore.currentProfile
-      console.log("当前的模型是：", currentProfile)
-      if (currentProfile.interfaceType === 'ollama') {
+      const currentChatProfile = settingsStore.currentChatProfile
+      console.log("当前的模型是：", currentChatProfile)
+      if (currentChatProfile.interfaceType === 'ollama') {
         llm = new ChatOllama({
-          baseUrl: currentProfile.ollama.baseUrl,
-          model: currentProfile.ollama.model,
+          baseUrl: currentChatProfile.ollama.baseUrl,
+          model: currentChatProfile.ollama.model,
           // 可以添加其他ChatOllama支持的参数
         })
-      } else if (currentProfile.interfaceType === 'openai') {
+      } else if (currentChatProfile.interfaceType === 'openai') {
         console.log("使用openai兼容接口")
         llm = new ChatOpenAI({
-          modelName: currentProfile.model,
-          temperature: currentProfile.temperature,
-          openAIApiKey: currentProfile.apiKey,
+          modelName: currentChatProfile.model,
+          temperature: currentChatProfile.temperature,
+          openAIApiKey: currentChatProfile.apiKey,
           configuration: {
-            baseURL: currentProfile.baseURL,
+            baseURL: currentChatProfile.baseURL,
           },
         })
       } else {
@@ -805,7 +964,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       docChat.messages = messages
       docChat.updated_at = new Date().toISOString()
 
-      // 更新当前聊天
+      // 更新当前聊���
       if (currentDocChat.value && currentDocChat.value.id === chatId) {
         currentDocChat.value = docChat
       }
@@ -931,14 +1090,14 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  // 创建防抖的保存函数
+  // 创防抖的保存函数
   const saveDocChatDebounced = (docChatId) => {
     // 清除之前的超时
     if (saveTimeouts.value[docChatId]) {
       clearTimeout(saveTimeouts.value[docChatId])
     }
 
-    // 设置新的超���
+    // 设置新的超时
     saveTimeouts.value[docChatId] = setTimeout(async () => {
       try {
         const docChat = docChats.value.find(c => c.id === docChatId)

@@ -195,7 +195,7 @@ async function updateFlashcards(noteId) {
   } else {
     flashcardsData.value = []
   }
-  console.log('Updated flashcards for note:', noteId, flashcardsData.value)
+  //console.log('Updated flashcards for note:', noteId, flashcardsData.value)
 }
 
 /**

@@ -6,6 +6,9 @@ export const useGlobalStore = defineStore('global', () => {
   const settingsStore = useSettingsStore()
   const isVectorStoreInitialized = ref(false)
   const cursorPositions = ref({})
+  const characterCount = ref(0)
+  const wordCount = ref(0)
+  const editorViewStates = ref({})
 
   const currentEmbeddingProfile = computed(() => settingsStore.currentEmbeddingProfile)
 
@@ -55,12 +58,43 @@ export const useGlobalStore = defineStore('global', () => {
     delete cursorPositions.value[noteId]
   }
 
+  function updateCharacterCount(count) {
+    characterCount.value = count
+  }
+
+  function updateWordCount(count) {
+    wordCount.value = count
+  }
+
+  function saveEditorViewState(noteId, state) {
+    editorViewStates.value[noteId] = state
+  }
+
+  function getEditorViewState(noteId) {
+    return editorViewStates.value[noteId] || {
+      showSearch: false,
+      showOutline: false
+    }
+  }
+
+  function removeEditorViewState(noteId) {
+    delete editorViewStates.value[noteId]
+  }
+
   return {
     isVectorStoreInitialized,
     initializeVectorStores,
     cursorPositions,
     saveCursorPosition,
     getCursorPosition,
-    removeCursorPosition
+    removeCursorPosition,
+    characterCount,
+    wordCount,
+    updateCharacterCount,
+    updateWordCount,
+    editorViewStates,
+    saveEditorViewState,
+    getEditorViewState,
+    removeEditorViewState
   }
 })

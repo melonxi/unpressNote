@@ -5,6 +5,7 @@ import { ElMessage } from 'element-plus'
 import OpenAI from "openai"
 import { useSettingsStore } from './settingsStore'
 import ollama from 'ollama/browser'
+import { AzureOpenAI } from "openai"
 
 const db = new Dexie('AIChatDB')
 db.version(1).stores({
@@ -24,7 +25,7 @@ export const useAIStore = defineStore('ai', () => {
   const isSelectionMode = ref(false)
   const currentChatTokens = ref(0)
   const settingsStore = useSettingsStore()
-  const currentProfile = computed(() => settingsStore.currentProfile)
+  const currentChatProfile = computed(() => settingsStore.currentChatProfile)
   const currentAutocompleteProfile = computed(() => settingsStore.currentAutocompleteProfile)
 
   async function initializeChats() {
@@ -116,25 +117,24 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个Chat配置文件')
     }
 
-    if (currentProfile.value.interfaceType === 'ollama') {
-      return sendOllamaChatRequest(messages, onChunk, signal, options)
+    switch (currentChatProfile.value.interfaceType) {
+      case 'ollama':
+        return sendOllamaChatRequest(messages, onChunk, signal, options)
+      case 'azureOpenai':
+        return sendAzureOpenAIChatRequest(messages, onChunk, signal, options)
+      case 'openai':
+        return sendOpenaiChatRequest(messages, onChunk, signal, options)
+      default:
+        throw new Error('没有读取到Chat配置文件中合适的接口类型')
     }
-    else if (currentProfile.value.interfaceType === 'openai') {
-      return sendOpenaiChatRequest(messages, onChunk, signal, options)
-    }
-    else {
-      throw new Error('没有读取到Chat配置文件中合适的接口类型')
-    }
-
-    return sendOpenaiChatRequest(messages, onChunk, signal, options)
   }
 
   const sendOllamaChatRequest = async (messages, onChunk, signal, options = {}) => {
-    const ollamaProfile = currentProfile.value.ollama
+    const ollamaProfile = currentChatProfile.value.ollama
 
     if (!ollamaProfile || !ollamaProfile.model) {
       throw new Error('Ollama配置不完整。请在AI设置中设置Ollama模型。')
@@ -179,28 +179,39 @@ export const useAIStore = defineStore('ai', () => {
     const {
       apiKey,
       baseURL,
-      model,
+      model,  
+    } = currentChatProfile.value.openai
+
+    const { 
       max_tokens,
       temperature,
       top_p,
+      n,
       frequency_penalty,
       presence_penalty,
-      n,
+      response_format,
       stop,
-      response_format
-    } = currentProfile.value
+      stream
+    } = currentChatProfile.value.modelOptions
 
     if (!apiKey) {
       throw new Error('API 密钥缺失。请在 AI Chat设置的当前使用的配置文件中设置它。')
     }
 
-    const openai = new OpenAI({
-      baseURL: baseURL || undefined,
-      apiKey: apiKey,
-      dangerouslyAllowBrowser: true
-    });
-
     try {
+      // 获取代理服务器端口
+      const proxyPort = await window.electronAPI.getProxyPort()
+      
+      // 创建OpenAI实例，使用本地代理
+      const openai = new OpenAI({
+        apiKey: apiKey,
+        baseURL: baseURL ? `http://localhost:${proxyPort}` : undefined,
+        defaultHeaders: baseURL ? {
+          'x-target-url': baseURL // 添加原始目标URL作为请求头
+        } : undefined,
+        dangerouslyAllowBrowser: true
+      })
+
       console.log('开始流式请求')
       const stream = await openai.beta.chat.completions.stream({
         messages,
@@ -248,8 +259,85 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
+  const sendAzureOpenAIChatRequest = async (messages, onChunk, signal, options = {}) => {
+    const {
+      endpoint,
+      apiKey,
+      apiVersion,
+      deployment,
+    } = currentChatProfile.value.azureOpenai
+
+    if (!apiKey || !endpoint || !deployment) {
+      throw new Error('Azure OpenAI 配置不完整。请检查设置。')
+    }
+
+    const { 
+      max_tokens,
+      temperature,
+      top_p,
+      n,
+      frequency_penalty,
+      presence_penalty,
+      response_format,
+      stop,
+    } = currentChatProfile.value.modelOptions
+
+    const client = new AzureOpenAI({
+      apiKey,
+      endpoint,
+      apiVersion,
+      deployment,
+      dangerouslyAllowBrowser: true
+    })
+
+    try {
+      const response = await client.chat.completions.create({
+        messages,
+        model: deployment,
+        max_tokens,
+        temperature,
+        top_p,
+        frequency_penalty,
+        presence_penalty,
+        n,
+        stop,
+        response_format,
+        stream: true,  // 启用流式响应
+        ...options,
+      })
+
+      let fullContent = ''
+      let usageInfo = null
+
+      // 处理流式响应
+      for await (const chunk of response) {
+        if (signal.aborted) {
+          break
+        }
+        
+        const content = chunk.choices[0]?.delta?.content || ''
+        fullContent += content
+        onChunk({ choices: [{ delta: { content } }] })
+      }
+
+      // 获取最终的使用信息
+      if (!signal.aborted && response.usage) {
+        usageInfo = response.usage
+      }
+
+      return { fullContent, usageInfo }
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        console.log('Azure OpenAI 流式请求被中断')
+        return { fullContent: '', usageInfo: null }
+      }
+      console.error('Azure OpenAI 请求错误:', error)
+      throw error
+    }
+  }
+
   const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
-    if (!currentProfile.value) {
+    if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在中选择一个配置文件。')
     }
 
@@ -557,75 +645,108 @@ export const useAIStore = defineStore('ai', () => {
                 ${suffix}`
     }
 
-    if (currentAutocompleteProfile.value.interfaceType === 'ollama') {
-      const ollamaProfile = currentAutocompleteProfile.value.ollama
-      if (!ollamaProfile || !ollamaProfile.model) {
-        throw new Error('Ollama自动补全配置不完整。请在AI设置中设置Ollama模型。')
-      }
+    switch (currentAutocompleteProfile.value.interfaceType) {
+      case 'ollama': {
+        const ollamaProfile = currentAutocompleteProfile.value.ollama
+        if (!ollamaProfile || !ollamaProfile.model) {
+          throw new Error('Ollama自动补全配置不完整。请在AI设置中设置Ollama模型。')
+        }
 
-      try {
-        const response = await ollama.chat({
-          model: ollamaProfile.model,
-          messages: [systemPrompt, userPrompt],
-          baseUrl: ollamaProfile.baseUrl,
-          ...options,
+        try {
+          const response = await ollama.chat({
+            model: ollamaProfile.model,
+            messages: [systemPrompt, userPrompt],
+            baseUrl: ollamaProfile.baseUrl,
+            ...options,
+          })
+
+          return {
+            choices: [{
+              text: response.message.content,
+              index: 0,
+              finish_reason: 'stop'
+            }],
+            usage: null
+          }
+        } catch (error) {
+          console.error('Ollama自动补全错误:', error)
+          throw error
+        }
+      }
+      case 'azureOpenai': {
+        const azureConfig = currentAutocompleteProfile.value.azureOpenai
+        const { endpoint, apiKey, apiVersion, deployment } = azureConfig
+
+        if (!apiKey || !endpoint || !deployment) {
+          throw new Error('Azure OpenAI 自动补全配置不完整。请检查设置。')
+        }
+
+        const client = new AzureOpenAI({
+          apiKey,
+          endpoint,
+          apiVersion,
+          deployment,
+          dangerouslyAllowBrowser: true
         })
 
-        return {
-          choices: [{
-            text: response.message.content,
-            index: 0,
-            finish_reason: 'stop'
-          }],
-          usage: null
+        try {
+          const response = await client.chat.completions.create({
+            messages: [systemPrompt, userPrompt],
+            model: deployment,
+            ...options,
+          })
+
+          return {
+            choices: [{
+              text: response.choices[0].message.content,
+              index: 0,
+              finish_reason: response.choices[0].finish_reason
+            }],
+            usage: response.usage
+          }
+        } catch (error) {
+          console.error('Azure OpenAI 自动补全错误:', error)
+          throw error
         }
-      } catch (error) {
-        console.error('Ollama自动补全错误:', error)
-        throw error
       }
-    } else if (currentAutocompleteProfile.value.interfaceType === 'openai') {
-      const {
-        apiKey,
-        baseURL,
-        model,
-        temperature,
-        top_p,
-        frequency_penalty,
-        presence_penalty,
-      } = currentAutocompleteProfile.value
+      case 'openai': {
+        const openaiConfig = currentAutocompleteProfile.value.openai
+        const { apiKey, baseURL, model } = openaiConfig
+        const modelOptions = currentAutocompleteProfile.value.modelOptions
 
-      if (!apiKey) {
-        throw new Error('API密钥缺失。请在AI设置的自动补全配置文件中设置它。')
-      }
+        if (!apiKey) {
+          throw new Error('API密钥缺失。请在AI设置的自动补全配置文件中设置它。')
+        }
 
-      const openai = new OpenAI({
-        baseURL: baseURL || undefined,
-        apiKey: apiKey,
-        dangerouslyAllowBrowser: true
-      })
-
-      try {
-        console.log('OpenAI自动补全提示：', userPrompt.content)
-        const response = await openai.chat.completions.create({
-          model: model,
-          messages: [systemPrompt, userPrompt],
-          ...options,
+        const openai = new OpenAI({
+          baseURL: baseURL || undefined,
+          apiKey,
+          dangerouslyAllowBrowser: true
         })
 
-        return {
-          choices: [{
-            text: response.choices[0].message.content,
-            index: 0,
-            finish_reason: response.choices[0].finish_reason
-          }],
-          usage: response.usage
+        try {
+          console.log('OpenAI自动补全提示：', userPrompt.content)
+          const response = await openai.chat.completions.create({
+            model: model,
+            messages: [systemPrompt, userPrompt],
+            ...options,
+          })
+
+          return {
+            choices: [{
+              text: response.choices[0].message.content,
+              index: 0,
+              finish_reason: response.choices[0].finish_reason
+            }],
+            usage: response.usage
+          }
+        } catch (error) {
+          console.error('OpenAI自动补全错误:', error)
+          throw error
         }
-      } catch (error) {
-        console.error('OpenAI自动补全错误:', error)
-        throw error
       }
-    } else {
-      throw new Error('没有读取到自动补全配置文件中合适的接口类型')
+      default:
+        throw new Error('没有读取到自动补全配置文件中合适的接口类型')
     }
   }
 

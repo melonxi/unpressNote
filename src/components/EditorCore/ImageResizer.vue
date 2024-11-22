@@ -54,15 +54,24 @@ const resizeImage = (event) => {
 
   if (props.editor) {
     const { state } = props.editor;
-    const { from } = state.selection;
-    const node = state.doc.nodeAt(from);
+    let pos = -1;
+    state.doc.descendants((node, nodePos) => {
+      if (node.type.name === 'image' && 
+          node.attrs.src === props.selectedImage.getAttribute('src')) {
+        pos = nodePos;
+        return false;
+      }
+    });
 
-    if (node && node.type.name === 'image') {
-      props.editor.chain().focus().setImage({
-        ...node.attrs,
-        width: newWidth,
-        height: newHeight,
-      }).run();
+    if (pos > -1) {
+      props.editor.chain()
+        .focus()
+        .setNodeSelection(pos)
+        .updateAttributes('image', {
+          width: newWidth,
+          height: newHeight
+        })
+        .run();
     }
   }
 };
