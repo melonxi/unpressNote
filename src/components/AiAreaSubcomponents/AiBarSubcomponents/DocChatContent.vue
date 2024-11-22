@@ -498,7 +498,7 @@ const handleSend = async () => {
 
     let currentChat = currentDocChat.value
     if (!currentChat) {
-      // ���建新聊天并等待完成
+      // 建新聊天并等待完成
       currentChat = await createNewDocChat()
       // 确保新创建的聊天被正确设置为当前聊天
       await nextTick()
@@ -561,8 +561,6 @@ const sendMessage = async (content, useRag = false, isEdit = false, noteId = nul
     throw error
   } finally {
     isLoading.value = false
-    await nextTick()
-    scrollToBottom()
   }
 }
 
@@ -571,9 +569,12 @@ const stopGeneration = () => {
   ElMessage.info('生成已停止')
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (smooth = true) => {
   if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+    messagesContainer.value.scrollTo({
+      top: messagesContainer.value.scrollHeight,
+      behavior: smooth ? 'smooth' : 'auto'
+    })
   }
 }
 
@@ -923,6 +924,21 @@ const knowledgeBaseNotes = computed(() => {
 
 // 添加流式输出相关的状态
 const isStreaming = computed(() => docChatStore.isGenerating)
+
+// 添加监听消息变化的 watch
+watch(() => currentMessages.value.length, () => {
+  nextTick(() => scrollToBottom())
+})
+
+// 添加监听最后一条消息内容变化的 watch
+watch(
+  () => currentMessages.value[currentMessages.value.length - 1]?.content,
+  () => {
+    if (isStreaming.value) {
+      nextTick(() => scrollToBottom(false)) // 流式响应时使用即时滚动
+    }
+  }
+)
 </script>
 
 <style scoped>
