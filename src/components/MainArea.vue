@@ -9,15 +9,7 @@
         <div v-if="showLinkPreview" class="link-preview-area">
           <Text :text="linkContent" />
         </div>
-        <div v-if="globalStore.showBrowser" class="browser-area">
-          <webview 
-            :src="globalStore.browserUrl" 
-            class="browser-view"
-            @new-window="handleNewWindow"
-            @did-start-loading="handleStartLoading"
-            @did-stop-loading="handleStopLoading"
-          ></webview>
-        </div>
+        <MainAreaBrowser />
       </div>
       <transition name="slide-fade">
         <div v-if="isInfoAreaVisible" class="info-area">
@@ -36,6 +28,7 @@ import { inject, ref, provide } from 'vue'
 import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
+import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
 import { useGlobalStore } from '@/store'
@@ -96,21 +89,6 @@ const globalStore = useGlobalStore()
 // 添加缺失的变量
 const showLinkPreview = ref(false)
 const linkContent = ref('')
-
-// 处理新窗口事件
-const handleNewWindow = (e) => {
-  globalStore.setBrowserUrl(e.url)
-}
-
-// 处理加载开始
-const handleStartLoading = () => {
-  globalStore.setBrowserLoading(true)
-}
-
-// 处理加载结束
-const handleStopLoading = () => {
-  globalStore.setBrowserLoading(false)
-}
 </script>
 
 <style scoped>
@@ -177,40 +155,16 @@ const handleStopLoading = () => {
   padding: 0 var(--padding);
 }
 
-.browser-area {
-  width: 50%;  
-  flex-shrink: 0;
-  overflow: hidden;
-  background: var(--background-color);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-}
-
-.browser-view {
-  width: 100%;
-  height: 100%;
-  border: none;
-}
-
 .content-wrapper {
   display: flex;
   height: 100%;
   width: 100%;
+  gap: var(--padding);
 }
 
 .editor {
   flex: 1;
   min-width: 0;
-}
-
-.browser-area {
-  width: 50%;
-  border-left: 1px solid var(--el-border-color-light);
-}
-
-.browser-view {
-  width: 100%;
-  height: 100%;
 }
 
 .link-preview-area {
