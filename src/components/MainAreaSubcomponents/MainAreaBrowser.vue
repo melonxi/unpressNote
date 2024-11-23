@@ -23,6 +23,13 @@
           <Loading v-if="globalStore.isBrowserLoading" theme="outline" class="loading-icon is-loading" spin/>
           <Refresh v-else theme="outline" />
         </el-button>
+        <el-button
+          @click="clipCurrentPage"
+          circle
+          :loading="isClipping"
+        >
+          <ScreenshotTwo theme="outline" />
+        </el-button>
       </div>
 
       <div class="url-bar">
@@ -57,7 +64,30 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useGlobalStore } from '@/store'
-import { Left, Right, Refresh, Lock, Info, Loading } from '@icon-park/vue-next'
+import { Left, Right, Refresh, Lock, Info, Loading, ScreenshotTwo } from '@icon-park/vue-next'
+import { ElMessage } from 'element-plus'
+import { useNoteStore } from '@/store'
+import { useRouter } from 'vue-router'
+import { generateJSON } from '@tiptap/html'
+import Document from '@tiptap/extension-document'
+import Paragraph from '@tiptap/extension-paragraph'
+import Text from '@tiptap/extension-text'
+import Heading from '@tiptap/extension-heading'
+import BulletList from '@tiptap/extension-bullet-list'
+import OrderedList from '@tiptap/extension-ordered-list'
+import ListItem from '@tiptap/extension-list-item'
+import Bold from '@tiptap/extension-bold'
+import Italic from '@tiptap/extension-italic'
+import Strike from '@tiptap/extension-strike'
+import Link from '@tiptap/extension-link'
+import Image from '@tiptap/extension-image'
+import CodeBlock from '@tiptap/extension-code-block'
+import Blockquote from '@tiptap/extension-blockquote'
+import HorizontalRule from '@tiptap/extension-horizontal-rule'
+import Table from '@tiptap/extension-table'
+import TableRow from '@tiptap/extension-table-row'
+import TableCell from '@tiptap/extension-table-cell'
+import TableHeader from '@tiptap/extension-table-header'
 
 const globalStore = useGlobalStore()
 const webviewRef = ref(null)
@@ -135,6 +165,43 @@ const navigateToUrl = () => {
   }
   
   globalStore.setBrowserUrl(url)
+}
+
+// 添加新的状态
+const noteStore = useNoteStore()
+const router = useRouter()
+const isClipping = ref(false)
+
+// 添加剪藏方法
+const clipCurrentPage = async () => {
+  try {
+    if (!currentUrl.value) {
+      ElMessage.warning('当前页面无法剪藏')
+      return
+    }
+    
+    isClipping.value = true
+    const { title, content } = await window.electronAPI.clipWebContent(currentUrl.value)
+    
+    const tiptapJson = generateJSON(content, [
+      Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+      Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+      HorizontalRule, Table, TableRow, TableCell, TableHeader,
+    ])
+
+    const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
+    await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
+    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    
+    ElMessage.success('网页内容已成功剪藏')
+  } catch (error) {
+    console.error('剪藏失败:', error)
+    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+  } finally {
+    isClipping.value = false
+  }
 }
 </script>
 
