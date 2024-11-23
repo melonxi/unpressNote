@@ -168,7 +168,8 @@
           :class="{ 'is-active': globalStore.showBrowser }"
           circle
         >
-          <browser theme="outline" />
+          <loading v-if="globalStore.isBrowserLoading" theme="outline" class="loading-icon" />
+          <browser v-else theme="outline" />
         </el-button>
       </el-tooltip>
     </div>
@@ -179,7 +180,7 @@
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser, Loading } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { useGlobalStore } from '@/store'
@@ -693,6 +694,20 @@ const globalStore = useGlobalStore()
   min-width: 0;
   text-align: center;
   padding: 8px;
+}
+
+/* 添加加载图标旋转动画 */
+.loading-icon {
+  animation: rotate 1s linear infinite;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style>
 

@@ -16,6 +16,9 @@ export const useGlobalStore = defineStore('global', () => {
   const showBrowser = ref(false)
   const browserUrl = ref('https://www.google.com')
 
+  // 添加浏览器加载状态
+  const isBrowserLoading = ref(false)
+
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
       try {
@@ -97,6 +100,10 @@ export const useGlobalStore = defineStore('global', () => {
     }
   }
 
+  function setBrowserLoading(status) {
+    isBrowserLoading.value = status
+  }
+
   return {
     isVectorStoreInitialized,
     initializeVectorStores,
@@ -115,6 +122,8 @@ export const useGlobalStore = defineStore('global', () => {
     showBrowser,
     browserUrl,
     toggleBrowser,
-    setBrowserUrl
+    setBrowserUrl,
+    isBrowserLoading,
+    setBrowserLoading,
   }
 })

@@ -14,6 +14,8 @@
             :src="globalStore.browserUrl" 
             class="browser-view"
             @new-window="handleNewWindow"
+            @did-start-loading="handleStartLoading"
+            @did-stop-loading="handleStopLoading"
           ></webview>
         </div>
       </div>
@@ -98,6 +100,16 @@ const linkContent = ref('')
 // 处理新窗口事件
 const handleNewWindow = (e) => {
   globalStore.setBrowserUrl(e.url)
+}
+
+// 处理加载开始
+const handleStartLoading = () => {
+  globalStore.setBrowserLoading(true)
+}
+
+// 处理加载结束
+const handleStopLoading = () => {
+  globalStore.setBrowserLoading(false)
 }
 </script>
 
