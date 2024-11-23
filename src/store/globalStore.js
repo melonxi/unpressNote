@@ -14,7 +14,7 @@ export const useGlobalStore = defineStore('global', () => {
 
   // 添加浏览器相关的状态
   const showBrowser = ref(false)
-  const browserUrl = ref('https://www.google.com')
+  const browserUrl = ref('https://www.bing.com')
 
   // 添加浏览器加载状态
   const isBrowserLoading = ref(false)

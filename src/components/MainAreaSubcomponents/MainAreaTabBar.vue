@@ -113,6 +113,22 @@
 
     <div class="right-button">
       <el-tooltip 
+        content="浏览器" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
+        <el-button 
+          @click="globalStore.toggleBrowser"
+          :class="{ 'is-active': globalStore.showBrowser }"
+          circle
+        >
+          <browser theme="outline" />
+        </el-button>
+      </el-tooltip>
+
+      <el-tooltip 
         content="搜索笔记" 
         placement="bottom"
         :hide-after="0"
@@ -153,22 +169,6 @@
           circle
         >
           <brain theme="outline" />
-        </el-button>
-      </el-tooltip>
-
-      <el-tooltip 
-        content="浏览器" 
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button 
-          @click="globalStore.toggleBrowser"
-          :class="{ 'is-active': globalStore.showBrowser }"
-          circle
-        >
-          <browser theme="outline" />
         </el-button>
       </el-tooltip>
     </div>

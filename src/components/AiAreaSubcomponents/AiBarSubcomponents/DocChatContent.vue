@@ -89,6 +89,12 @@
                     :icon="CopyDocument"
                     circle
                   />
+                  <el-button
+                    size="small"
+                    @click="createNoteFromMessage(message.content)"
+                    :icon="FileAdditionOne"
+                    circle
+                  />
                 </template>
                 <template v-if="message.role === 'user'">
                   <el-button
@@ -407,6 +413,7 @@
 
 <script setup>
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useGlobalStore } from '@/store/globalStore'
@@ -425,11 +432,13 @@ import {
   Loading as IconLoading,
   PauseOne,
   Play,
-  Data
+  Data,
+  FileAdditionOne
 } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
+import { htmlToJson, markdownToHtml } from '@/utils/editor'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -438,6 +447,7 @@ const showAiHistory = inject('showAiHistory', ref(true))
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
 const globalStore = useGlobalStore()
+const aiStore = useAIStore()
 const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
@@ -664,7 +674,7 @@ const handleCloseRagDetails = () => {
   selectedRagInfo.value = null
 }
 
-// 新增：相似笔记相关的状态和方法
+// 新增：似笔记相关的状态和方法
 const similarNotes = ref([])
 
 const findSimilarNotes = async () => {
@@ -711,7 +721,7 @@ const loadAllNotes = async () => {
   }
 }
 
-// 监听当前聊天的变化，只新关联笔记
+// 监听当前聊天的变化，只新���联笔记
 watch(currentDocChat, async () => {
   await loadAssociatedNotes()
   // 不再调用 loadAllNotes
@@ -939,6 +949,57 @@ watch(
     }
   }
 )
+
+// 添加创建笔记的方法
+const createNoteFromMessage = async (content) => {
+  try {
+    // 1. 使用AI生成标题
+    const titlePrompt = `请为以下内容生成一个简短的标题：
+                      - 不超过10个字符
+                      - 突出核心主题
+                      - 避免特殊字符
+                      内容：${content}`
+    
+    const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
+    const title = generatedTitle?.slice(0, 10) || '新笔记'
+    
+    // 2. 处理内容格式
+    let noteContent = content
+    if (isMarkdown(noteContent)) {
+      console.info('检测到Markdown格式，转换为HTML')
+      noteContent = markdownToHtml(noteContent)
+    }
+    noteContent = htmlToJson(noteContent)
+    
+    // 3. 创建新笔记
+    const parentNoteId = '0' // 创建在根目录下
+    const newNoteId = await noteStore.createNote(parentNoteId, title)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', noteContent)
+    
+    // 4. 打开新创建的笔记
+    await noteStore.openNoteById(newNoteId)
+    
+    ElMessage.success('笔记创建成功')
+  } catch (error) {
+    console.error('创建笔记失败:', error)
+    ElMessage.error('创建笔记失败，请重试')
+  }
+}
+
+// 添加检测Markdown格式的辅助函数
+const isMarkdown = (text) => {
+  const markdownPatterns = [
+    /^#\s/m,           // Headers
+    /\*\*(.*?)\*\*/,   // Bold
+    /\*(.*?)\*/,       // Italic
+    /\[(.*?)\]\((.*?)\)/, // Links
+    /^\s*[-*+]\s/m,    // Lists
+    /^\s*\d+\.\s/m,    // Numbered lists
+    /^>\s/m,           // Blockquotes
+    /`(.*?)`/,         // Inline code
+  ]
+  return markdownPatterns.some(pattern => pattern.test(text))
+}
 </script>
 
 <style scoped>
@@ -1488,6 +1549,17 @@ h4.rag-note-title {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+.message-actions {
+  display: flex;
+  gap: 0px;  /* 只使用 gap 来控制按钮间距 */
+  align-items: center;
+}
+
+/* 确保按钮本身没有额外的 margin */
+.message-actions :deep(.el-button) {
+  margin: 0;
 }
 </style>
 

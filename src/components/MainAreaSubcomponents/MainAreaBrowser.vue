@@ -1,5 +1,5 @@
 <template>
-  <div v-if="globalStore.showBrowser" class="browser-area">
+  <div v-if="globalStore.showBrowser" class="browser-area" :class="{ 'full-width': isFullWidth }">
     <div class="browser-toolbar">
       <div class="nav-buttons">
         <el-button 
@@ -30,6 +30,13 @@
         >
           <ScreenshotTwo theme="outline" />
         </el-button>
+        <el-button
+          @click="toggleWidth"
+          circle
+        >
+          <FullScreen v-if="!isFullWidth" theme="outline" />
+          <OffScreen v-else theme="outline" />
+        </el-button>
       </div>
 
       <div class="url-bar">
@@ -57,6 +64,9 @@
       @did-stop-loading="handleStopLoading"
       @did-navigate="handleNavigate"
       @did-navigate-in-page="handleNavigate"
+      webpreferences="javascript=yes, nodeIntegration=yes, contextIsolation=no, webSecurity=yes, allowRunningInsecureContent=yes"
+      allowpopups
+      partition="persist:webview"
     ></webview>
   </div>
 </template>
@@ -64,7 +74,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useGlobalStore } from '@/store'
-import { Left, Right, Refresh, Lock, Info, Loading, ScreenshotTwo } from '@icon-park/vue-next'
+import { Left, Right, Refresh, Lock, Info, Loading, ScreenshotTwo, FullScreen, OffScreen } from '@icon-park/vue-next'
 import { ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
@@ -105,6 +115,8 @@ const isHttps = computed(() => currentUrl.value.startsWith('https://'))
 const handleDomReady = () => {
   isWebviewReady.value = true
   updateNavigationState()
+  
+  // 如果需要在dom-ready后执行其他操作，可以在这里添加
 }
 
 // 处理新窗口事件
@@ -203,6 +215,12 @@ const clipCurrentPage = async () => {
     isClipping.value = false
   }
 }
+
+// 添加宽度控制
+const isFullWidth = ref(false)
+const toggleWidth = () => {
+  isFullWidth.value = !isFullWidth.value
+}
 </script>
 
 <style scoped>
@@ -216,6 +234,11 @@ const clipCurrentPage = async () => {
   border-left: 1px solid var(--el-border-color-light);
   display: flex;
   flex-direction: column;
+  transition: width 0.3s ease;
+}
+
+.browser-area.full-width {
+  width: 100%;
 }
 
 .browser-toolbar {
