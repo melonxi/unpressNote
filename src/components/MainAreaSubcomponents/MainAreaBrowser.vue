@@ -20,7 +20,8 @@
           @click="refresh" 
           circle
         >
-          <Refresh theme="outline" />
+          <Loading v-if="globalStore.isBrowserLoading" theme="outline" class="loading-icon is-loading" spin/>
+          <Refresh v-else theme="outline" />
         </el-button>
       </div>
 
@@ -32,8 +33,8 @@
           @keyup.enter="navigateToUrl"
         >
           <template #prefix>
-            <lock v-if="isHttps" theme="outline" class="secure-icon" />
-            <info v-else theme="outline" class="insecure-icon" />
+            <Lock v-if="isHttps" theme="outline" class="secure-icon" />
+            <Info v-else theme="outline" class="insecure-icon" />
           </template>
         </el-input>
       </div>
@@ -56,7 +57,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useGlobalStore } from '@/store'
-import { Left, Right, Refresh, Lock, Info } from '@icon-park/vue-next'
+import { Left, Right, Refresh, Lock, Info, Loading } from '@icon-park/vue-next'
 
 const globalStore = useGlobalStore()
 const webviewRef = ref(null)
@@ -205,5 +206,19 @@ const navigateToUrl = () => {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* 更新加载图标样式 */
+.loading-icon.is-loading {
+  animation: rotate 1s linear infinite;
+}
+
+@keyframes rotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 </style> 
