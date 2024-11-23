@@ -195,10 +195,11 @@ const editor = useEditor({
     }),
     Highlight,
     Link.configure({
-      openOnClick: true,
+      openOnClick: false,
       HTMLAttributes: {
         class: 'editor-link',
         rel: 'noopener noreferrer nofollow',
+        onclick: '(function(e) { e.preventDefault(); window.handleEditorLink(e.target.href); })(event)',
       },
     }),
     Color.configure({
@@ -901,6 +902,13 @@ const handleCopy = (event) => {
   if (event.handled) return;
   event.handled = true;
 };
+
+// 在setup中添加window处理函数
+if (typeof window !== 'undefined') {
+  window.handleEditorLink = (url) => {
+    globalStore.setBrowserUrl(url);
+  };
+}
 </script>
 <style lang="scss">
 // 样式保持不变

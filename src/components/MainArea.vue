@@ -4,7 +4,19 @@
       <MainAreaTabBar />
     </el-header>
     <el-main class="main-content">
-      <MainAreaNoteEditor class="editor" ref="editorRef" />
+      <div class="content-wrapper">
+        <MainAreaNoteEditor class="editor" ref="editorRef" />
+        <div v-if="showLinkPreview" class="link-preview-area">
+          <Text :text="linkContent" />
+        </div>
+        <div v-if="globalStore.showBrowser" class="browser-area">
+          <webview 
+            :src="globalStore.browserUrl" 
+            class="browser-view"
+            @new-window="handleNewWindow"
+          ></webview>
+        </div>
+      </div>
       <transition name="slide-fade">
         <div v-if="isInfoAreaVisible" class="info-area">
           <NoteInfArea />
@@ -24,6 +36,8 @@ import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
+import { useGlobalStore } from '@/store'
+import Text from './Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
@@ -74,6 +88,17 @@ provide('toggleEditorWidth', () => {
     editorWidth.value = 'default'
   }
 })
+
+const globalStore = useGlobalStore()
+
+// 添加缺失的变量
+const showLinkPreview = ref(false)
+const linkContent = ref('')
+
+// 处理新窗口事件
+const handleNewWindow = (e) => {
+  globalStore.setBrowserUrl(e.url)
+}
 </script>
 
 <style scoped>
@@ -138,5 +163,48 @@ provide('toggleEditorWidth', () => {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+}
+
+.browser-area {
+  width: 50%;  
+  flex-shrink: 0;
+  overflow: hidden;
+  background: var(--background-color);
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.browser-view {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.content-wrapper {
+  display: flex;
+  height: 100%;
+  width: 100%;
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.browser-area {
+  width: 50%;
+  border-left: 1px solid var(--el-border-color-light);
+}
+
+.browser-view {
+  width: 100%;
+  height: 100%;
+}
+
+.link-preview-area {
+  width: 50%;
+  padding: 16px;
+  border-left: 1px solid var(--el-border-color-light);
+  overflow-y: auto;
 }
 </style>

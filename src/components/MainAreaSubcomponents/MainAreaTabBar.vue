@@ -155,6 +155,22 @@
           <brain theme="outline" />
         </el-button>
       </el-tooltip>
+
+      <el-tooltip 
+        content="浏览器" 
+        placement="bottom"
+        :hide-after="0"
+        :show-after="100"
+        :show-arrow="false"
+      >
+        <el-button 
+          @click="globalStore.toggleBrowser"
+          :class="{ 'is-active': globalStore.showBrowser }"
+          circle
+        >
+          <browser theme="outline" />
+        </el-button>
+      </el-tooltip>
     </div>
   </div>
 </template>
@@ -163,9 +179,10 @@
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo } from '@icon-park/vue-next'
+import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
+import { useGlobalStore } from '@/store'
 
 const showSidebar = inject('showSidebar')
 const showPluginBar = inject('showPluginBar')
@@ -368,6 +385,8 @@ const openFlashcards = () => {
     switchPlugin('flashcardsSection')
   }
 }
+
+const globalStore = useGlobalStore()
 
 </script>
 
