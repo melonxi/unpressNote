@@ -4,7 +4,13 @@
       <MainAreaTabBar />
     </el-header>
     <el-main class="main-content">
-      <MainAreaNoteEditor class="editor" ref="editorRef" />
+      <div class="content-wrapper">
+        <MainAreaNoteEditor class="editor" ref="editorRef" />
+        <div v-if="showLinkPreview" class="link-preview-area">
+          <Text :text="linkContent" />
+        </div>
+        <MainAreaBrowser />
+      </div>
       <transition name="slide-fade">
         <div v-if="isInfoAreaVisible" class="info-area">
           <NoteInfArea />
@@ -22,8 +28,11 @@ import { inject, ref, provide } from 'vue'
 import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
+import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
+import { useGlobalStore } from '@/store'
+import Text from './Text.vue'
 
 const noteHeaderHeight = inject('noteHeaderHeight')
 const noteFooterHeight = inject('noteFooterHeight')
@@ -74,6 +83,12 @@ provide('toggleEditorWidth', () => {
     editorWidth.value = 'default'
   }
 })
+
+const globalStore = useGlobalStore()
+
+// 添加缺失的变量
+const showLinkPreview = ref(false)
+const linkContent = ref('')
 </script>
 
 <style scoped>
@@ -138,5 +153,24 @@ provide('toggleEditorWidth', () => {
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+}
+
+.content-wrapper {
+  display: flex;
+  height: 100%;
+  width: 100%;
+  gap: var(--padding);
+}
+
+.editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.link-preview-area {
+  width: 50%;
+  padding: 16px;
+  border-left: 1px solid var(--el-border-color-light);
+  overflow-y: auto;
 }
 </style>

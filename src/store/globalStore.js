@@ -12,6 +12,13 @@ export const useGlobalStore = defineStore('global', () => {
 
   const currentEmbeddingProfile = computed(() => settingsStore.currentEmbeddingProfile)
 
+  // 添加浏览器相关的状态
+  const showBrowser = ref(false)
+  const browserUrl = ref('https://www.bing.com')
+
+  // 添加浏览器加载状态
+  const isBrowserLoading = ref(false)
+
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
       try {
@@ -81,6 +88,22 @@ export const useGlobalStore = defineStore('global', () => {
     delete editorViewStates.value[noteId]
   }
 
+  // 浏览器相关的方法
+  function toggleBrowser() {
+    showBrowser.value = !showBrowser.value
+  }
+
+  function setBrowserUrl(url) {
+    browserUrl.value = url
+    if (!showBrowser.value) {
+      showBrowser.value = true
+    }
+  }
+
+  function setBrowserLoading(status) {
+    isBrowserLoading.value = status
+  }
+
   return {
     isVectorStoreInitialized,
     initializeVectorStores,
@@ -95,6 +118,12 @@ export const useGlobalStore = defineStore('global', () => {
     editorViewStates,
     saveEditorViewState,
     getEditorViewState,
-    removeEditorViewState
+    removeEditorViewState,
+    showBrowser,
+    browserUrl,
+    toggleBrowser,
+    setBrowserUrl,
+    isBrowserLoading,
+    setBrowserLoading,
   }
 })

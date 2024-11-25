@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, inject } from 'vue'
 import MarkdownIt from 'markdown-it'
 import MdKatex from '@vscode/markdown-it-katex'
 import mila from 'markdown-it-link-attributes'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/atom-one-dark.css'
+import { useGlobalStore } from '@/store'
 
 interface Props {
   text: string
 }
 
 const props = defineProps<Props>()
+
+const globalStore = useGlobalStore()
 
 const md = new MarkdownIt({
   linkify: true,
@@ -22,6 +25,13 @@ const md = new MarkdownIt({
     }
     return highlightBlock(hljs.highlightAuto(code).value, '')
   },
+})
+
+md.use(mila, {
+  attrs: {
+    onclick: '(function(e) { e.preventDefault(); window.handleMarkdownLink(e.target.href); })(event)',
+    class: 'markdown-link'
+  }
 })
 
 md.use(MdKatex)
@@ -60,6 +70,11 @@ function escapeBrackets(text: string) {
       return `$${roundBracket}$`
     return match
   })
+}
+
+// 在 window 上添加处理函数
+window.handleMarkdownLink = (url) => {
+  globalStore.setBrowserUrl(url)
 }
 </script>
 

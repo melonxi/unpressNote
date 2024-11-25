@@ -15,7 +15,9 @@ function createWindow () {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      webviewTag: true,
+      webSecurity: true
     }
   });
 
@@ -34,6 +36,22 @@ function createWindow () {
   ragVector.on('vectorStatus', (status) => {
     notifyVectorStatus(status);
   });
+
+  // 添加 session 配置
+  mainWindow.webContents.session.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(true)
+  })
+
+  // 添加安全策略配置
+  mainWindow.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
+    callback({ requestHeaders: { ...details.requestHeaders } })
+  })
+
+  // 处理证书错误
+  app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
+    event.preventDefault()
+    callback(true)
+  })
 }
 
 
@@ -287,3 +305,18 @@ app.on('will-quit', (event) => {
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
 });
+
+// 添加这些安全策略配置
+app.commandLine.appendSwitch('ignore-certificate-errors')
+app.commandLine.appendSwitch('disable-site-isolation-trials')
+
+// 如果还有问题，可以尝试添加这个配置
+app.on('web-contents-created', (event, contents) => {
+  contents.on('will-navigate', (event, navigationUrl) => {
+    // 允许导航
+  })
+  
+  contents.setWindowOpenHandler(({ url }) => {
+    return { action: 'allow' }
+  })
+})

@@ -8,7 +8,13 @@ export default defineConfig(async ({ command, mode }) => {
 
   return {
     plugins: [
-      vue()
+      vue({
+        template: {
+          compilerOptions: {
+            isCustomElement: tag => ['webview'].includes(tag)
+          }
+        }
+      })
     ],
     base,
     resolve: {

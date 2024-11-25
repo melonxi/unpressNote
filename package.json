@@ -134,6 +134,7 @@
     "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",
     "sass": "^1.80.7",
+    "sharp": "^0.33.5",
     "tesseract.js": "^5.1.1",
     "tiptap-imagresize": "^1.1.0",
     "tiptap-markdown": "^0.8.10",
