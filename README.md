@@ -5,6 +5,7 @@ UnpressNote 是一个基于 Electron + Vue 3 开发的现代化笔记应用，�
 ## ✨ 特性
 
 - 📝 强大的富文本编辑器
+
   - 支持 Markdown 语法
   - LaTeX 数学公式
   - 代码高亮
@@ -12,8 +13,8 @@ UnpressNote 是一个基于 Electron + Vue 3 开发的现代化笔记应用，�
   - 图片插入与调整
   - AI 辅助写作功能
   - 实时预览
-  
 - 🤖 AI 智能辅助
+
   - 多模型支持
     - OpenAI API 集成
     - Ollama 本地模型
@@ -31,8 +32,8 @@ UnpressNote 是一个基于 Electron + Vue 3 开发的现代化笔记应用，�
     - RAG (检索增强生成)
     - 智能问答系统
     - 文档相关性分析
-
 - 📚 知识管理
+
   - 笔记组织
     - 树形结构管理
     - 标签系统
@@ -49,8 +50,8 @@ UnpressNote 是一个基于 Electron + Vue 3 开发的现代化笔记应用，�
     - Markdown 格式支持
     - HTML 导出
     - 批量操作
-
 - 🔄 系统功能
+
   - 本地数据存储
     - IndexedDB 数据库
     - 向量数据库
@@ -86,34 +87,36 @@ npm run electron:build
 ### AI 功能配置
 
 1. OpenAI API 配置
+
    - 在设置中配置 API Key
    - 选择合适的模型
-
 2. Ollama 本地模型（可选）
+
    - 安装 Ollama
    - 配置模型和接口地址
-
 3. 向量存储初始化
+
    - 自动完成向量库初始化
    - 可选择不同的嵌入模型
 
 ## 🛠️ 技术栈
 
 - 前端框架
+
   - Vue 3 + Vite
   - Element Plus UI
   - Tiptap 编辑器
-  
 - 桌面框架
+
   - Electron
-  
 - AI 与向量检索
+
   - LangChain.js
   - LanceDB
   - OpenAI API
   - Ollama
-  
 - 数据存储
+
   - Dexie.js (IndexedDB)
   - LanceDB (向量存储)
 
@@ -138,6 +141,7 @@ unpressnote/
 ## 🔧 配置说明
 
 主要配置文件：
+
 - `electron/main.js` - Electron 主进程配置
 - `vite.config.js` - Vite 构建配置
 - `package.json` - 项目依赖配置
@@ -156,17 +160,13 @@ unpressnote/
 
 欢迎提交 Issue 和 Pull Request 来帮助改进项目。
 
-## 📞 联系方式
-
-- Email: your.email@example.com
-- GitHub Issues: [项目 Issues 页面]
-
 ## 🙏 致谢
 
 感谢所有为这个项目做出贡献的开发者。特别感谢以下开源项目：
+
 - Vue.js
 - Electron
 - Element Plus
 - Tiptap
 - LangChain.js
-- LanceDB 
+- LanceDB
