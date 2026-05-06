@@ -1,0 +1,9 @@
+[
+  {
+    "id": "rag-001",
+    "question": "当前项目的 RAG embedding 使用什么接入方式？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": true
+  }
+]

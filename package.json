@@ -40,7 +40,8 @@
     "electron:build": "cross-env ELECTRON=true vite build && electron-builder",
     "test:ai-generation": "node --test electron/aiGeneration/*.test.js",
     "test:embedding": "node --test electron/embedding/*.test.js",
-    "test:rag": "node --test 'src/rag/**/*.test.js'"
+    "test:rag": "node --test 'src/rag/**/*.test.js'",
+    "eval:rag:baseline": "node scripts/rag-eval-baseline.js"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
