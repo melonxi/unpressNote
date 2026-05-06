@@ -27,6 +27,26 @@ const electronAPI = {
   onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
   onClipProgress: (callback) => ipcRenderer.on('clip-progress', callback),
   getProxyPort: () => ipcRenderer.invoke('get-proxy-port'),
+  aiGeneration: {
+    generate: (payload) => ipcRenderer.invoke('aiGeneration:generate', payload),
+    stream: (payload) => ipcRenderer.invoke('aiGeneration:stream', payload),
+    abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
+    onChunk: (callback) => {
+      const listener = (event, payload) => callback(payload)
+      ipcRenderer.on('aiGeneration:chunk', listener)
+      return () => ipcRenderer.removeListener('aiGeneration:chunk', listener)
+    },
+    onDone: (callback) => {
+      const listener = (event, payload) => callback(payload)
+      ipcRenderer.on('aiGeneration:done', listener)
+      return () => ipcRenderer.removeListener('aiGeneration:done', listener)
+    },
+    onError: (callback) => {
+      const listener = (event, payload) => callback(payload)
+      ipcRenderer.on('aiGeneration:error', listener)
+      return () => ipcRenderer.removeListener('aiGeneration:error', listener)
+    },
+  },
 
 };
 
