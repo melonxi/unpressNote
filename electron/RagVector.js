@@ -62,13 +62,12 @@ class RagVector extends EventEmitter {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
       const embeddingDimension = await this.getEmbeddingDimension();
       const now = new Date().toISOString();
-      let openedExistingTable = false;
+      const tableNames = await this.db.tableNames();
+      const openedExistingTable = tableNames.includes(RAG_TABLE_NAME);
 
-      try {
+      if (openedExistingTable) {
         this.table = await this.db.openTable(RAG_TABLE_NAME);
-        openedExistingTable = true;
-      } catch (error)
-        {
+      } else {
         console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
 
         console.log(`嵌入维度为：${embeddingDimension}`);
@@ -233,8 +232,12 @@ class RagVector extends EventEmitter {
   }
 
   async deleteSavedRagIndex() {
-    await this.db.dropTable(RAG_TABLE_NAME);
+    const tableNames = await this.db.tableNames();
+    if (tableNames.includes(RAG_TABLE_NAME)) {
+      await this.db.dropTable(RAG_TABLE_NAME);
+    }
     deleteProfile(this.vectorStoreDirectory);
+    this.table = null;
     console.log('已删除rag_vectors表');
   }
 
