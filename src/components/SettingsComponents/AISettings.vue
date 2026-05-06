@@ -219,9 +219,8 @@
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
         <el-form-item label="接口类型" prop="interfaceType">
           <el-radio-group v-model="currentProfile.interfaceType">
-            <el-radio :value="'openai'">OpenAI</el-radio>
-            <el-radio :value="'azureOpenai'">Azure OpenAI</el-radio>
-            <el-radio :value="'ollama'">Ollama</el-radio>
+            <el-radio :value="'openaiCompatible'">OpenAI Compatible</el-radio>
+            <el-radio :value="'anthropic'">Anthropic</el-radio>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="提供商">
@@ -234,69 +233,48 @@
         <div class="required-section" v-if="currentProfile.interfaceType">
           <div class="section-title">必填配置</div>
           
-          <template v-if="currentProfile.interfaceType === 'openai'">
-            <el-form-item label="模型" prop="openai.model" required>
+          <template v-if="currentProfile.interfaceType === 'openaiCompatible'">
+            <el-form-item label="模型" prop="openaiCompatible.model" required>
               <el-input 
-                v-model="currentProfile.openai.model" 
-                placeholder="例如: gpt-4, gpt-3.5-turbo"
+                v-model="currentProfile.openaiCompatible.model" 
+                placeholder="例如: gpt-4.1, deepseek-chat, qwen-plus"
               />
             </el-form-item>
-            <el-form-item label="基础URL" prop="openai.baseURL" required>
+            <el-form-item label="基础URL" prop="openaiCompatible.baseURL" required>
               <el-input 
-                v-model="currentProfile.openai.baseURL" 
+                v-model="currentProfile.openaiCompatible.baseURL" 
                 placeholder="例如: https://api.openai.com/v1"
               />
             </el-form-item>
-            <el-form-item label="API密钥" prop="openai.apiKey" required>
+            <el-form-item label="API密钥" prop="openaiCompatible.apiKey" required>
               <el-input 
-                v-model="currentProfile.openai.apiKey" 
+                v-model="currentProfile.openaiCompatible.apiKey" 
                 type="password" 
                 show-password
-                placeholder="请输入您的API密钥"
+                placeholder="请输入API密钥"
               />
             </el-form-item>
           </template>
 
-          <template v-if="currentProfile.interfaceType === 'azureOpenai'">
-            <el-form-item label="部署名称" prop="azureOpenai.deployment" required>
+          <template v-if="currentProfile.interfaceType === 'anthropic'">
+            <el-form-item label="模型" prop="anthropic.model" required>
               <el-input 
-                v-model="currentProfile.azureOpenai.deployment" 
-                placeholder="输入Azure OpenAI部署名称"
+                v-model="currentProfile.anthropic.model" 
+                placeholder="例如: claude-sonnet-4-5"
               />
             </el-form-item>
-            <el-form-item label="终端点" prop="azureOpenai.endpoint" required>
+            <el-form-item label="API密钥" prop="anthropic.apiKey" required>
               <el-input 
-                v-model="currentProfile.azureOpenai.endpoint" 
-                placeholder="例如: https://your-resource.openai.azure.com"
-              />
-            </el-form-item>
-            <el-form-item label="API密钥" prop="azureOpenai.apiKey" required>
-              <el-input 
-                v-model="currentProfile.azureOpenai.apiKey" 
+                v-model="currentProfile.anthropic.apiKey" 
                 type="password" 
                 show-password
-                placeholder="请输入Azure OpenAI API密钥"
+                placeholder="请输入Anthropic API密钥"
               />
             </el-form-item>
-            <el-form-item label="API版本" prop="azureOpenai.apiVersion">
+            <el-form-item label="基础URL" prop="anthropic.baseURL">
               <el-input 
-                v-model="currentProfile.azureOpenai.apiVersion" 
-                placeholder="默认: 2024-05-01-preview"
-              />
-            </el-form-item>
-          </template>
-
-          <template v-if="currentProfile.interfaceType === 'ollama'">
-            <el-form-item label="Ollama模型" prop="ollama.model" required>
-              <el-input 
-                v-model="currentProfile.ollama.model" 
-                placeholder="例如: llama2, mistral"
-              />
-            </el-form-item>
-            <el-form-item label="OllamaURL" prop="ollama.baseUrl" required>
-              <el-input 
-                v-model="currentProfile.ollama.baseUrl" 
-                placeholder="例如: http://localhost:11434"
+                v-model="currentProfile.anthropic.baseURL" 
+                placeholder="选填，用于代理或兼容网关"
               />
             </el-form-item>
           </template>
@@ -484,14 +462,11 @@ const filteredAutocompleteProfiles = computed(() => {
 
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
-  'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
-  'ollama.baseUrl': [{ required: true, message: '请输入Ollama基础URL', trigger: 'blur' }],
-  'openai.model': [{ required: true, message: '请输入OpenAI模型', trigger: 'blur' }],
-  'openai.baseURL': [{ required: true, message: '请输入OpenAI基础URL', trigger: 'blur' }],
-  'openai.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
-  'azureOpenai.deployment': [{ required: true, message: '请输入部署名称', trigger: 'blur' }],
-  'azureOpenai.endpoint': [{ required: true, message: '请输入终端点', trigger: 'blur' }],
-  'azureOpenai.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
+  'openaiCompatible.model': [{ required: true, message: '请输入模型', trigger: 'blur' }],
+  'openaiCompatible.baseURL': [{ required: true, message: '请输入基础URL', trigger: 'blur' }],
+  'openaiCompatible.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
+  'anthropic.model': [{ required: true, message: '请输入Anthropic模型', trigger: 'blur' }],
+  'anthropic.apiKey': [{ required: true, message: '请输入Anthropic API密钥', trigger: 'blur' }],
 })
 
 const currentPage = ref(1)
@@ -546,6 +521,16 @@ function showAddDialog(type) {
       baseURL: '',
       apiKey: '',
     },
+    openaiCompatible: {
+      model: '',
+      baseURL: '',
+      apiKey: '',
+    },
+    anthropic: {
+      model: '',
+      apiKey: '',
+      baseURL: '',
+    },
     azureOpenai: {  // 添加 Azure OpenAI 配置
       endpoint: '',
       apiKey: '',
@@ -572,14 +557,14 @@ function saveProfile() {
 
       if (!profileToSave.provider) {
         switch (profileToSave.interfaceType) {
-          case 'ollama':
-            profileToSave.provider = profileToSave.ollama.model
-            break
           case 'huggingface':
             profileToSave.provider = profileToSave.huggingface.model
             break
-          case 'openai':
-            profileToSave.provider = profileToSave.openai.model
+          case 'openaiCompatible':
+            profileToSave.provider = profileToSave.openaiCompatible.model
+            break
+          case 'anthropic':
+            profileToSave.provider = profileToSave.anthropic.model
             break
         }
       }
@@ -724,12 +709,10 @@ function getModelName(profile) {
   if (!profile) return '未设置'
   
   switch (profile.interfaceType) {
-    case 'ollama':
-      return profile.ollama?.model || '未设置'
-    case 'openai':
-      return profile.openai?.model || '未设置'
-    case 'azureOpenai':
-      return profile.azureOpenai?.deployment || '未设置'
+    case 'openaiCompatible':
+      return profile.openaiCompatible?.model || '未设置'
+    case 'anthropic':
+      return profile.anthropic?.model || '未设置'
     default:
       return '未设置'
   }

@@ -92,10 +92,10 @@ const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
 
 function getProfileLabel(profile) {
   switch (profile.interfaceType) {
-    case 'ollama':
-      return profile.ollama.model
-    case 'openai':
-      return profile.openai.model
+    case 'openaiCompatible':
+      return profile.openaiCompatible?.model || '未设置'
+    case 'anthropic':
+      return profile.anthropic?.model || '未设置'
     case 'huggingface':
       return profile.huggingface.model
     default:
