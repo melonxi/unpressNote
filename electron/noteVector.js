@@ -1,6 +1,4 @@
-const { OpenAIEmbeddings } = require("@langchain/openai");
-const { OllamaEmbeddings } = require("@langchain/ollama");
-const { HuggingFaceTransformersEmbeddings } = require("@langchain/community/embeddings/hf_transformers");
+const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -21,18 +19,6 @@ class NoteVectorStore {
   }
 
   async initialize(embeddingConfig) {
-    // 在初始化时动态导入并设置环境
-    const { env } = await import('@xenova/transformers');
-    const transformersPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'transformers')
-      : path.join(app.getPath('userData'), 'transformers');
-    
-    env.localModelPath = transformersPath;
-    env.cacheDir = transformersPath;
-    env.allowRemoteModels = false;
-    env.useFSCache = true;
-    env.allowLocalModels = true;
-
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
@@ -67,53 +53,7 @@ class NoteVectorStore {
   }
 
   createEmbeddings(embeddingConfig) {
-    // 如果没有配置，使用默认的 HuggingFace 模型
-    if (!embeddingConfig || !embeddingConfig.interfaceType) {
-      console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
-      return new HuggingFaceTransformersEmbeddings({
-        model: "BAAI/bge-small-zh-v1.5",
-        pretrainedOptions: {
-          quantized: false
-        }
-      });
-    }
-  
-    // 根据配置创建相应的 embeddings
-    switch (embeddingConfig.interfaceType) {
-      case 'openai':
-        return new OpenAIEmbeddings({
-          openAIApiKey: embeddingConfig.apiKey,
-          modelName: embeddingConfig.model,
-        });
-        
-      case 'ollama':
-        return new OllamaEmbeddings({
-          baseUrl: embeddingConfig.baseUrl,
-          model: embeddingConfig.model,
-          requestOptions: {
-            useMmap: embeddingConfig.useMmap,
-            numThread: embeddingConfig.numThread,
-            numGpu: embeddingConfig.numGpu,
-          },
-        });
-        
-      case 'huggingface':
-        return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5",
-          pretrainedOptions: {
-            quantized: false
-          }
-        });
-        
-      default:
-        console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
-        return new HuggingFaceTransformersEmbeddings({
-          model: "BAAI/bge-small-zh-v1.5",
-          pretrainedOptions: {
-            quantized: false
-          }
-        });
-    }
+    return createOllamaEmbeddings(embeddingConfig);
   }
 
     // 添加这个新方法来获取嵌入维度

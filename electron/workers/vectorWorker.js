@@ -1,7 +1,5 @@
 const { parentPort } = require('worker_threads');
-const { OpenAIEmbeddings } = require("@langchain/openai");
-const { OllamaEmbeddings } = require("@langchain/ollama");
-const { HuggingFaceTransformersEmbeddings } = require("@langchain/community/embeddings/hf_transformers");
+const { createOllamaEmbeddings } = require('../embedding/ollamaEmbeddings');
 const lancedb = require("@lancedb/lancedb");
 
 // 添加日志函数
@@ -22,77 +20,11 @@ function logWorker(message, type = 'info') {
 // 移动 createEmbeddings 函数到这里
 function createEmbeddings(embeddingConfig) {
   logWorker('Creating embeddings with config:', embeddingConfig);
-  
-  if (!embeddingConfig || !embeddingConfig.interfaceType) {
-    logWorker('Using default HuggingFace model: BAAI/bge-small-zh-v1.5');
-    return new HuggingFaceTransformersEmbeddings({
-      model: "BAAI/bge-small-zh-v1.5",
-      pretrainedOptions: { quantized: false }
-    });
-  }
-
-  switch (embeddingConfig.interfaceType) {
-    case 'openai':
-      logWorker('Creating OpenAI embeddings');
-      return new OpenAIEmbeddings({
-        openAIApiKey: embeddingConfig.apiKey,
-        modelName: embeddingConfig.model,
-      });
-      
-    case 'ollama':
-      logWorker('Creating Ollama embeddings');
-      return new OllamaEmbeddings({
-        baseUrl: embeddingConfig.baseUrl,
-        model: embeddingConfig.model,
-        requestOptions: {
-          useMmap: embeddingConfig.useMmap,
-          numThread: embeddingConfig.numThread,
-          numGpu: embeddingConfig.numGpu,
-        },
-      });
-      
-    case 'huggingface':
-      logWorker('Creating HuggingFace embeddings');
-      return new HuggingFaceTransformersEmbeddings({
-        model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5",
-        pretrainedOptions: { quantized: false }
-      });
-      
-    default:
-      logWorker('Using default HuggingFace model: BAAI/bge-small-zh-v1.5');
-      return new HuggingFaceTransformersEmbeddings({
-        model: "BAAI/bge-small-zh-v1.5",
-        pretrainedOptions: { quantized: false }
-      });
-  }
-}
-
-async function initializeEnvironment(transformersPath) {
-  try {
-    logWorker('Initializing transformers environment...');
-    const { env } = await import('@xenova/transformers');
-    
-    // 确保路径存在且有效
-    if (!transformersPath) {
-      throw new Error('Transformers path is not provided');
-    }
-    
-    env.localModelPath = transformersPath;
-    env.cacheDir = transformersPath;
-    env.allowRemoteModels = false;
-    env.useFSCache = true;
-    env.allowLocalModels = true;
-    
-    logWorker('Transformers environment initialized successfully');
-    return env;
-  } catch (error) {
-    logWorker(`Failed to initialize transformers environment: ${error.message}`, 'error');
-    throw error;
-  }
+  return createOllamaEmbeddings(embeddingConfig);
 }
 
 async function processDocuments(data) {
-  const { docs, embeddingConfig, vectorStoreDirectory, transformersPath } = data;
+  const { docs, embeddingConfig, vectorStoreDirectory } = data;
   
   if (!docs || !docs.length) {
     throw new Error('No documents provided');
@@ -102,9 +34,6 @@ async function processDocuments(data) {
   logWorker(`Starting processing for noteId: ${noteId}`);
 
   try {
-    // 初始化环境
-    await initializeEnvironment(transformersPath);
-    
     // 创建 embeddings 实例
     logWorker('Creating embeddings instance...');
     const embeddings = createEmbeddings(embeddingConfig);
