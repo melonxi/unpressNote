@@ -195,12 +195,19 @@ export const useSettingsStore = defineStore('settings', () => {
     if (storedProfiles) {
       aiProfiles.value = JSON.parse(storedProfiles).map(profile => normalizeProfile(profile))
     }
+    const hadLegacyNullProfileId = [
+      'currentChatProfileId',
+      'currentEmbeddingProfileId',
+      'currentRankerProfileId',
+      'currentAutocompleteProfileId',
+    ].some(storageKey => localStorage.getItem(storageKey) === 'null')
+
     currentChatProfileId.value = getStoredProfileId('currentChatProfileId')
     currentEmbeddingProfileId.value = getStoredProfileId('currentEmbeddingProfileId')
     currentRankerProfileId.value = getStoredProfileId('currentRankerProfileId')
     currentAutocompleteProfileId.value = getStoredProfileId('currentAutocompleteProfileId')
 
-    if (sanitizeCurrentProfileIds()) {
+    if (sanitizeCurrentProfileIds() || hadLegacyNullProfileId) {
       saveProfiles()
     }
   }
