@@ -4,6 +4,7 @@ const assert = require('node:assert/strict')
 const {
   mapModelOptions,
   normalizeUsage,
+  toOpenAIUsageInfo,
 } = require('./modelOptions')
 
 test('mapModelOptions converts stored modelOptions to AI SDK settings', () => {
@@ -40,6 +41,28 @@ test('mapModelOptions omits empty values', () => {
   assert.deepEqual(result, {})
 })
 
+test('mapModelOptions safely handles null options', () => {
+  const result = mapModelOptions(null)
+
+  assert.deepEqual(result, {})
+})
+
+test('mapModelOptions preserves zero values', () => {
+  const result = mapModelOptions({
+    temperature: 0,
+    top_p: 0,
+    presence_penalty: 0,
+    frequency_penalty: 0,
+  })
+
+  assert.deepEqual(result, {
+    temperature: 0,
+    topP: 0,
+    presencePenalty: 0,
+    frequencyPenalty: 0,
+  })
+})
+
 test('normalizeUsage supports AI SDK usage names', () => {
   const usage = normalizeUsage({
     inputTokens: 10,
@@ -72,5 +95,29 @@ test('normalizeUsage supports OpenAI-style usage names', () => {
       completion_tokens: 22,
       total_tokens: 33,
     },
+  })
+})
+
+test('toOpenAIUsageInfo converts normalized usage into OpenAI-style usage info', () => {
+  const usage = toOpenAIUsageInfo({
+    inputTokens: 10,
+    outputTokens: 20,
+    totalTokens: 30,
+  })
+
+  assert.deepEqual(usage, {
+    prompt_tokens: 10,
+    completion_tokens: 20,
+    total_tokens: 30,
+  })
+})
+
+test('toOpenAIUsageInfo safely handles null usage', () => {
+  const usage = toOpenAIUsageInfo(null)
+
+  assert.deepEqual(usage, {
+    prompt_tokens: null,
+    completion_tokens: null,
+    total_tokens: null,
   })
 })

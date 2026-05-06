@@ -3,25 +3,26 @@ function hasValue(value) {
 }
 
 function mapModelOptions(modelOptions = {}, overrides = {}) {
+  const options = modelOptions ?? {}
   const mapped = {}
 
-  if (hasValue(modelOptions.max_tokens)) {
-    mapped.maxOutputTokens = modelOptions.max_tokens
+  if (hasValue(options.max_tokens)) {
+    mapped.maxOutputTokens = options.max_tokens
   }
-  if (hasValue(modelOptions.temperature)) {
-    mapped.temperature = modelOptions.temperature
+  if (hasValue(options.temperature)) {
+    mapped.temperature = options.temperature
   }
-  if (hasValue(modelOptions.top_p)) {
-    mapped.topP = modelOptions.top_p
+  if (hasValue(options.top_p)) {
+    mapped.topP = options.top_p
   }
-  if (hasValue(modelOptions.presence_penalty)) {
-    mapped.presencePenalty = modelOptions.presence_penalty
+  if (hasValue(options.presence_penalty)) {
+    mapped.presencePenalty = options.presence_penalty
   }
-  if (hasValue(modelOptions.frequency_penalty)) {
-    mapped.frequencyPenalty = modelOptions.frequency_penalty
+  if (hasValue(options.frequency_penalty)) {
+    mapped.frequencyPenalty = options.frequency_penalty
   }
-  if (Array.isArray(modelOptions.stop) && modelOptions.stop.length > 0) {
-    mapped.stopSequences = modelOptions.stop
+  if (Array.isArray(options.stop) && options.stop.length > 0) {
+    mapped.stopSequences = options.stop
   }
 
   return {
