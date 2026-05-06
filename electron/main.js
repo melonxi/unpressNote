@@ -4,6 +4,7 @@ const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
 const { clipWebContent } = require('./clipper');
+const { registerAiGenerationIpc } = require('./aiGeneration');
 const express = require('express');
 const { createProxyMiddleware } = require('http-proxy-middleware');
 const cors = require('cors');
@@ -91,6 +92,7 @@ function createProxyServer() {
 app.whenReady().then(() => {
   console.log('App ready');
   createWindow();
+  registerAiGenerationIpc(ipcMain);
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
