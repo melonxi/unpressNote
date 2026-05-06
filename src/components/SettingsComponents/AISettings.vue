@@ -336,7 +336,7 @@
         <div class="required-section" v-if="currentProfile.interfaceType">
           <div class="section-title">必填配置</div>
 
-          <template v-if="currentProfile.interfaceType === 'openaiCompatible'">
+          <template v-if="currentProfile.type !== 'embedding' && currentProfile.interfaceType === 'openaiCompatible'">
             <el-form-item label="模型" prop="openaiCompatible.model" required>
               <el-input
                 v-model="currentProfile.openaiCompatible.model"
@@ -359,7 +359,7 @@
             </el-form-item>
           </template>
 
-          <template v-if="currentProfile.interfaceType === 'anthropic'">
+          <template v-if="currentProfile.type !== 'embedding' && currentProfile.interfaceType === 'anthropic'">
             <el-form-item label="模型" prop="anthropic.model" required>
               <el-input
                 v-model="currentProfile.anthropic.model"
@@ -382,7 +382,7 @@
             </el-form-item>
           </template>
 
-          <template v-if="currentProfile.interfaceType === 'ollama'">
+          <template v-if="currentProfile.type === 'embedding' && currentProfile.interfaceType === 'ollama'">
             <el-form-item label="模型" prop="ollama.model" required>
               <el-input
                 v-model="currentProfile.ollama.model"
