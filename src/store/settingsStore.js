@@ -39,6 +39,16 @@ export const useSettingsStore = defineStore('settings', () => {
       baseURL: '',
       apiKey: '',
     },
+    openaiCompatible: {
+      model: '',
+      baseURL: '',
+      apiKey: '',
+    },
+    anthropic: {
+      model: '',
+      apiKey: '',
+      baseURL: '',
+    },
     azureOpenai: {  // 简化 Azure OpenAI 配置
       endpoint: '',
       apiKey: '',
@@ -66,14 +76,64 @@ export const useSettingsStore = defineStore('settings', () => {
     return bytes.toString(CryptoJS.enc.Utf8)
   }
 
+  function normalizeProfile(profile) {
+    const merged = {
+      ...profileTemplate,
+      ...profile,
+      modelOptions: {
+        ...profileTemplate.modelOptions,
+        ...profile.modelOptions,
+      },
+      openai: {
+        ...profileTemplate.openai,
+        ...profile.openai,
+      },
+      openaiCompatible: {
+        ...profileTemplate.openaiCompatible,
+        ...profile.openaiCompatible,
+      },
+      anthropic: {
+        ...profileTemplate.anthropic,
+        ...profile.anthropic,
+      },
+      azureOpenai: {
+        ...profileTemplate.azureOpenai,
+        ...profile.azureOpenai,
+      },
+      ollama: {
+        ...profileTemplate.ollama,
+        ...profile.ollama,
+      },
+      huggingface: {
+        ...profileTemplate.huggingface,
+        ...profile.huggingface,
+      },
+    }
+
+    if ((merged.type === 'chat' || merged.type === 'autocomplete') && merged.interfaceType === 'openai') {
+      merged.interfaceType = 'openaiCompatible'
+      merged.openaiCompatible = {
+        model: merged.openai?.model || '',
+        baseURL: merged.openai?.baseURL || '',
+        apiKey: merged.openai?.apiKey || '',
+      }
+    }
+
+    if (
+      (merged.type === 'chat' || merged.type === 'autocomplete') &&
+      (merged.interfaceType === 'azureOpenai' || merged.interfaceType === 'ollama')
+    ) {
+      merged.status = 'disabled'
+      merged.legacyUnsupported = true
+    }
+
+    return merged
+  }
+
   function loadProfiles() {
     const storedProfiles = localStorage.getItem('aiProfiles')
     if (storedProfiles) {
-      aiProfiles.value = JSON.parse(storedProfiles).map(profile => ({
-        ...profileTemplate,
-        ...profile,
-        apiKey: profile.apiKey ? decryptApiKey(profile.apiKey) : ''
-      }))
+      aiProfiles.value = JSON.parse(storedProfiles).map(profile => normalizeProfile(profile))
     }
     currentChatProfileId.value = localStorage.getItem('currentChatProfileId')
     currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
@@ -132,7 +192,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function setCurrentChatProfile(id) {
     const profile = aiProfiles.value.find(p => p.id === id)
-    if (profile && profile.status === 'enabled') {
+    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported) {
       currentChatProfileId.value = id
       saveProfiles()
     } else {
@@ -194,7 +254,7 @@ export const useSettingsStore = defineStore('settings', () => {
   // Add new function
   function setCurrentAutocompleteProfile(id) {
     const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
-    if (profile && profile.status === 'enabled') {
+    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported) {
       currentAutocompleteProfileId.value = id
       saveProfiles()
     } else {
