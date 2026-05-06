@@ -121,7 +121,9 @@ export const useSettingsStore = defineStore('settings', () => {
 
     if (
       (merged.type === 'chat' || merged.type === 'autocomplete') &&
-      (merged.interfaceType === 'azureOpenai' || merged.interfaceType === 'ollama')
+      merged.interfaceType &&
+      merged.interfaceType !== 'openaiCompatible' &&
+      merged.interfaceType !== 'anthropic'
     ) {
       merged.status = 'disabled'
       merged.legacyUnsupported = true
@@ -146,6 +148,10 @@ export const useSettingsStore = defineStore('settings', () => {
 
     if (type === 'embedding') {
       return profile.interfaceType === 'ollama'
+    }
+
+    if (type === 'chat' || type === 'autocomplete') {
+      return profile.interfaceType === 'openaiCompatible' || profile.interfaceType === 'anthropic'
     }
 
     return true
@@ -189,13 +195,26 @@ export const useSettingsStore = defineStore('settings', () => {
     if (storedProfiles) {
       aiProfiles.value = JSON.parse(storedProfiles).map(profile => normalizeProfile(profile))
     }
-    currentChatProfileId.value = localStorage.getItem('currentChatProfileId')
-    currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
-    currentRankerProfileId.value = localStorage.getItem('currentRankerProfileId')
-    currentAutocompleteProfileId.value = localStorage.getItem('currentAutocompleteProfileId')
+    currentChatProfileId.value = getStoredProfileId('currentChatProfileId')
+    currentEmbeddingProfileId.value = getStoredProfileId('currentEmbeddingProfileId')
+    currentRankerProfileId.value = getStoredProfileId('currentRankerProfileId')
+    currentAutocompleteProfileId.value = getStoredProfileId('currentAutocompleteProfileId')
 
     if (sanitizeCurrentProfileIds()) {
       saveProfiles()
+    }
+  }
+
+  function getStoredProfileId(storageKey) {
+    const value = localStorage.getItem(storageKey)
+    return value && value !== 'null' ? value : null
+  }
+
+  function saveProfileId(storageKey, id) {
+    if (id) {
+      localStorage.setItem(storageKey, id)
+    } else {
+      localStorage.removeItem(storageKey)
     }
   }
 
@@ -205,10 +224,10 @@ export const useSettingsStore = defineStore('settings', () => {
       apiKey: profile.apiKey ? encryptApiKey(profile.apiKey) : ''
     }))
     localStorage.setItem('aiProfiles', JSON.stringify(profilesToSave))
-    localStorage.setItem('currentChatProfileId', currentChatProfileId.value)
-    localStorage.setItem('currentEmbeddingProfileId', currentEmbeddingProfileId.value)
-    localStorage.setItem('currentRankerProfileId', currentRankerProfileId.value)
-    localStorage.setItem('currentAutocompleteProfileId', currentAutocompleteProfileId.value)
+    saveProfileId('currentChatProfileId', currentChatProfileId.value)
+    saveProfileId('currentEmbeddingProfileId', currentEmbeddingProfileId.value)
+    saveProfileId('currentRankerProfileId', currentRankerProfileId.value)
+    saveProfileId('currentAutocompleteProfileId', currentAutocompleteProfileId.value)
   }
 
   function addProfile(profile) {
