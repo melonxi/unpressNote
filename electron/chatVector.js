@@ -1,4 +1,5 @@
 const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -20,22 +21,20 @@ class ChatVectorStore {
 
   async initialize(embeddingConfig) {
     this.embeddings = this.createEmbeddings(embeddingConfig);
-    //如果嵌入模型是huggingface模型，通过this.getEmbeddingDimension来下载模型
-    const embeddingDimension = await this.getEmbeddingDimension();
-    console.log(`嵌入维度为：${embeddingDimension}`);
     console.log("embeddings",this.embeddings)
     try {
       console.log("尝试连接LanceDB数据库，路径：", this.vectorStoreDirectory);
       this.db = await lancedb.connect(this.vectorStoreDirectory);
-      
+      const embeddingDimension = await this.getEmbeddingDimension();
+      console.log(`嵌入维度为：${embeddingDimension}`);
+      let openedExistingTable = false;
+
       try {
         this.table = await this.db.openTable("chat_vectors");
-        console.log('已加载现有聊天向量存储表');
+        openedExistingTable = true;
       } catch (error) {
         console.log('未找到聊天向量存储表，创建新的聊天向量存储表');
-        
-        const embeddingDimension = await this.getEmbeddingDimension();
-        console.log(`嵌入维度为：${embeddingDimension}`);
+
         const schema = new arrow.Schema([
             new arrow.Field(
                 "vector",
@@ -48,6 +47,10 @@ class ChatVectorStore {
           new arrow.Field("chatid", new arrow.Utf8(), true)
         ]);
         this.table = await this.db.createEmptyTable("chat_vectors", schema);
+      }
+      if (openedExistingTable) {
+        await validateVectorTableDimension(this.table, "chat_vectors", embeddingDimension);
+        console.log('已加载现有聊天向量存储表');
       }
       console.log("chat_vectors表初始化完成");
     } catch (error) {

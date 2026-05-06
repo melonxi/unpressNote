@@ -1,4 +1,5 @@
 const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -24,14 +25,15 @@ class NoteVectorStore {
     try {
       console.log("尝试连接LanceDB数据库，路径：", this.vectorStoreDirectory);
       this.db = await lancedb.connect(this.vectorStoreDirectory);
-      
+      const embeddingDimension = await this.getEmbeddingDimension();
+      let openedExistingTable = false;
+
       try {
         this.table = await this.db.openTable("notes");
-        console.log('已加载现有笔记向量存储表');
+        openedExistingTable = true;
       } catch (error) {
         console.log('未找到笔记向量存储表，创建新的笔记向量存储表');
-        
-        const embeddingDimension = await this.getEmbeddingDimension();
+
         console.log(`嵌入维度为：${embeddingDimension}`);
         const schema = new arrow.Schema([
             new arrow.Field(
@@ -45,6 +47,10 @@ class NoteVectorStore {
           new arrow.Field("noteid", new arrow.Utf8(), true)
         ]);
         this.table = await this.db.createEmptyTable("notes", schema);
+      }
+      if (openedExistingTable) {
+        await validateVectorTableDimension(this.table, "notes", embeddingDimension);
+        console.log('已加载现有笔记向量存储表');
       }
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);

@@ -1,4 +1,5 @@
 const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -27,14 +28,16 @@ class RagVector extends EventEmitter {
 
     try {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
-      
+      const embeddingDimension = await this.getEmbeddingDimension();
+      let openedExistingTable = false;
+
       try {
         this.table = await this.db.openTable("rag_vectors");
-      } catch (error) 
+        openedExistingTable = true;
+      } catch (error)
         {
         console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
-        
-        const embeddingDimension = await this.getEmbeddingDimension();
+
         console.log(`嵌入维度为：${embeddingDimension}`);
         const schema = new arrow.Schema([
             new arrow.Field(
@@ -51,6 +54,9 @@ class RagVector extends EventEmitter {
           new arrow.Field("chunkindex", new arrow.Int32(), true)
         ]);
         this.table = await this.db.createEmptyTable("rag_vectors", schema);
+      }
+      if (openedExistingTable) {
+        await validateVectorTableDimension(this.table, "rag_vectors", embeddingDimension);
       }
       console.log("rag_vectors表初始化完成");
     } catch (error) {
