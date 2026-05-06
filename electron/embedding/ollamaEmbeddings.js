@@ -24,16 +24,36 @@ function normalizeOllamaEmbeddingConfig(config = null) {
   }
 }
 
+function formatInputCount(count) {
+  return `${count} ${count === 1 ? 'input' : 'inputs'}`
+}
+
+function formatRequestContext(config, inputCount) {
+  return `model ${config.model} at ${config.baseUrl} for ${formatInputCount(inputCount)}`
+}
+
+function isValidVector(vector) {
+  return Array.isArray(vector) && vector.every((value) => (
+    typeof value === 'number' && Number.isFinite(value)
+  ))
+}
+
 function parseEmbeddingResponse(data) {
+  let vectors
+
   if (Array.isArray(data.embeddings)) {
-    return data.embeddings
+    vectors = data.embeddings
+  } else if (Array.isArray(data.embedding)) {
+    vectors = [data.embedding]
+  } else {
+    throw new Error('Ollama embedding response did not include embeddings')
   }
 
-  if (Array.isArray(data.embedding)) {
-    return [data.embedding]
+  if (!vectors.every(isValidVector)) {
+    throw new Error('Ollama embedding response included an invalid vector; vectors must be arrays of finite numbers')
   }
 
-  throw new Error('Ollama embedding response did not include embeddings')
+  return vectors
 }
 
 function createOllamaEmbeddings(config = null, dependencies = {}) {
@@ -47,26 +67,39 @@ function createOllamaEmbeddings(config = null, dependencies = {}) {
   async function embed(input) {
     const inputs = Array.isArray(input) ? input : [input]
     const url = `${trimTrailingSlash(normalized.baseUrl)}/api/embed`
-    const response = await fetchImpl(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: normalized.model,
-        input: Array.isArray(input) ? inputs : input,
-      }),
-    })
+    const requestContext = formatRequestContext(normalized, inputs.length)
+    let response
+
+    try {
+      response = await fetchImpl(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: normalized.model,
+          input: Array.isArray(input) ? inputs : input,
+        }),
+      })
+    } catch (error) {
+      throw new Error(`Ollama embedding request failed for ${requestContext}: ${error.message}`)
+    }
 
     if (!response.ok) {
       const body = await response.text().catch(() => '')
       throw new Error(
-        `Ollama embedding request failed for model ${normalized.model} at ${normalized.baseUrl}: ${response.status} ${body}`.trim(),
+        `Ollama embedding request failed for ${requestContext}: ${response.status} ${body}`.trim(),
       )
     }
 
-    const data = await response.json()
+    let data
+    try {
+      data = await response.json()
+    } catch (error) {
+      throw new Error(`Ollama embedding response parse failed for ${requestContext}: ${error.message}`)
+    }
+
     const vectors = parseEmbeddingResponse(data)
 
-    if (vectors.length < inputs.length) {
+    if (vectors.length !== inputs.length) {
       throw new Error(`Ollama returned ${vectors.length} embeddings for ${inputs.length} inputs`)
     }
 

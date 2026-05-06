@@ -102,3 +102,82 @@ test('Ollama HTTP errors include model and base URL context', async () => {
     /Ollama embedding request failed.*missing-model.*http:\/\/localhost:11434.*404.*model not found/,
   )
 })
+
+test('flat embeddings response rejects as malformed', async () => {
+  const embeddings = createOllamaEmbeddings(null, {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ embeddings: [0.1, 0.2] }),
+    }),
+  })
+
+  await assert.rejects(
+    () => embeddings.embedQuery('hello'),
+    /Ollama embedding response.*valid vector/,
+  )
+})
+
+test('extra embeddings reject when vector count does not match inputs', async () => {
+  const embeddings = createOllamaEmbeddings(null, {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ embeddings: [[1, 2], [3, 4], [5, 6]] }),
+    }),
+  })
+
+  await assert.rejects(
+    () => embeddings.embedDocuments(['a', 'b']),
+    /Ollama returned 3 embeddings for 2 inputs/,
+  )
+})
+
+test('non-numeric vector values reject as malformed', async () => {
+  const embeddings = createOllamaEmbeddings(null, {
+    fetch: async () => ({
+      ok: true,
+      json: async () => ({ embeddings: [[1, 'not-a-number']] }),
+    }),
+  })
+
+  await assert.rejects(
+    () => embeddings.embedQuery('hello'),
+    /Ollama embedding response.*finite numbers/,
+  )
+})
+
+test('network errors include model and base URL context', async () => {
+  const embeddings = createOllamaEmbeddings({
+    interfaceType: 'ollama',
+    model: 'bge-m3',
+    baseUrl: 'http://localhost:11434',
+  }, {
+    fetch: async () => {
+      throw new Error('connect ECONNREFUSED')
+    },
+  })
+
+  await assert.rejects(
+    () => embeddings.embedDocuments(['a', 'b']),
+    /Ollama embedding request failed.*bge-m3.*http:\/\/localhost:11434.*2 inputs.*connect ECONNREFUSED/,
+  )
+})
+
+test('invalid JSON errors include model and base URL context', async () => {
+  const embeddings = createOllamaEmbeddings({
+    interfaceType: 'ollama',
+    model: 'bge-m3',
+    baseUrl: 'http://localhost:11434',
+  }, {
+    fetch: async () => ({
+      ok: true,
+      json: async () => {
+        throw new SyntaxError('Unexpected token')
+      },
+    }),
+  })
+
+  await assert.rejects(
+    () => embeddings.embedQuery('hello'),
+    /Ollama embedding response parse failed.*bge-m3.*http:\/\/localhost:11434.*1 input.*Unexpected token/,
+  )
+})
