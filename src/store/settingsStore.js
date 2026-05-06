@@ -127,6 +127,15 @@ export const useSettingsStore = defineStore('settings', () => {
       merged.legacyUnsupported = true
     }
 
+    if (
+      merged.type === 'embedding' &&
+      merged.interfaceType &&
+      merged.interfaceType !== 'ollama'
+    ) {
+      merged.status = 'disabled'
+      merged.legacyUnsupported = true
+    }
+
     return merged
   }
 
@@ -228,7 +237,7 @@ export const useSettingsStore = defineStore('settings', () => {
   // Add new functions to set current embedding and ranker profiles
   function setCurrentEmbeddingProfile(id) {
     const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
-    if (profile && profile.status === 'enabled') {
+    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported && profile.interfaceType === 'ollama') {
       currentEmbeddingProfileId.value = id
       saveProfiles()
     } else {
