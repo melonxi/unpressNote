@@ -54,7 +54,7 @@
             <template #default="{ row }">
               <div class="radio-wrapper">
                 <el-radio
-                  v-model="currentChatProfileId"
+                  :model-value="currentChatProfileId"
                   :label="row.id"
                   :disabled="row.status !== 'enabled'"
                   @change="() => setCurrentChatProfileWrapper(row.id)"
@@ -152,7 +152,7 @@
             <template #default="{ row }">
               <div class="radio-wrapper">
                 <el-radio
-                  v-model="currentAutocompleteProfileId"
+                  :model-value="currentAutocompleteProfileId"
                   :label="row.id"
                   :disabled="row.status !== 'enabled'"
                   @change="() => setCurrentAutocompleteProfileWrapper(row.id)"
@@ -250,7 +250,7 @@
             <template #default="{ row }">
               <div class="radio-wrapper">
                 <el-radio
-                  v-model="currentEmbeddingProfileId"
+                  :model-value="currentEmbeddingProfileId"
                   :label="row.id"
                   :disabled="row.status !== 'enabled' || row.legacyUnsupported"
                   @change="() => setCurrentEmbeddingProfileWrapper(row.id)"

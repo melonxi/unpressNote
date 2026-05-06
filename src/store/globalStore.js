@@ -22,20 +22,20 @@ export const useGlobalStore = defineStore('global', () => {
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
       try {
-        let serializableConfig = null
+        if (currentEmbeddingProfile.value?.interfaceType !== 'ollama') {
+          throw new Error('No active Ollama embedding profile is configured')
+        }
 
-        if (currentEmbeddingProfile.value?.interfaceType === 'ollama') {
-          serializableConfig = {
-            interfaceType: 'ollama',
-          }
+        const serializableConfig = {
+          interfaceType: 'ollama',
+        }
 
-          if (currentEmbeddingProfile.value.ollama?.model) {
-            serializableConfig.model = currentEmbeddingProfile.value.ollama.model
-          }
+        if (currentEmbeddingProfile.value.ollama?.model) {
+          serializableConfig.model = currentEmbeddingProfile.value.ollama.model
+        }
 
-          if (currentEmbeddingProfile.value.ollama?.baseUrl) {
-            serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl
-          }
+        if (currentEmbeddingProfile.value.ollama?.baseUrl) {
+          serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl
         }
 
         await window.electronAPI.initializeVectorStores(serializableConfig)
