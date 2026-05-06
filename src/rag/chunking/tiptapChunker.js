@@ -2,8 +2,27 @@ import CryptoJS from 'crypto-js'
 
 const DEFAULT_OPTIONS = {
   maxTokens: 500,
+  overlapTokens: 60,
   source: 'note',
 }
+
+const ATOMIC_BLOCK_TYPES = new Set(['code', 'table'])
+
+const SPLIT_SEPARATORS = [
+  '\n\n',
+  '\n',
+  '。',
+  '！',
+  '？',
+  '. ',
+  '! ',
+  '? ',
+  '；',
+  '; ',
+  '，',
+  ', ',
+  ' ',
+]
 
 export function estimateTokens(text) {
   if (!text) {
@@ -67,6 +86,73 @@ function setHeadingAtLevel(headingPath, level, text) {
     headingPath.push('')
   }
   headingPath.push(text)
+}
+
+function splitTextWithOverlap(text, maxTokens, overlapTokens) {
+  if (estimateTokens(text) <= maxTokens) {
+    return [text]
+  }
+
+  const maxChars = Math.max(1, maxTokens * 4)
+  const overlapChars = Math.max(0, Math.min(overlapTokens * 4, Math.floor(maxChars / 2)))
+  const minBreakOffset = Math.floor(maxChars / 2)
+
+  const segments = []
+  let cursor = 0
+
+  while (cursor < text.length) {
+    const remaining = text.length - cursor
+    if (remaining <= maxChars) {
+      segments.push(text.slice(cursor))
+      break
+    }
+
+    const window = text.slice(cursor, cursor + maxChars)
+    let breakAt = -1
+
+    for (const sep of SPLIT_SEPARATORS) {
+      const idx = window.lastIndexOf(sep)
+      if (idx >= minBreakOffset) {
+        breakAt = idx + sep.length
+        break
+      }
+    }
+
+    if (breakAt < 0) {
+      breakAt = maxChars
+    }
+
+    segments.push(text.slice(cursor, cursor + breakAt))
+
+    const advance = Math.max(1, breakAt - overlapChars)
+    cursor += advance
+  }
+
+  return segments.map(s => s.trim()).filter(Boolean)
+}
+
+function splitOversizedUnits(units, maxTokens, overlapTokens) {
+  const result = []
+  for (const unit of units) {
+    if (ATOMIC_BLOCK_TYPES.has(unit.blockType)) {
+      result.push(unit)
+      continue
+    }
+    if (estimateTokens(unit.text) <= maxTokens) {
+      result.push(unit)
+      continue
+    }
+
+    const segments = splitTextWithOverlap(unit.text, maxTokens, overlapTokens)
+    if (!segments.length) {
+      result.push(unit)
+      continue
+    }
+    for (const segment of segments) {
+      result.push({ ...unit, text: segment })
+    }
+  }
+  return result
 }
 
 function renderList(node, ordered = false) {
@@ -218,18 +304,20 @@ function createChunk({ noteId, chunkIndex, headingPath, blockType, text, source,
 }
 
 export function chunkTipTapDocument(document, options = {}) {
-  const { noteId, maxTokens, source, timestamp } = { ...DEFAULT_OPTIONS, ...options }
+  const { noteId, maxTokens, overlapTokens, source, timestamp } = { ...DEFAULT_OPTIONS, ...options }
 
   if (!noteId) {
     throw new Error('chunkTipTapDocument requires noteId')
   }
 
-  const units = []
-  collectUnits(document, { headingPath: [] }, units)
+  const collected = []
+  collectUnits(document, { headingPath: [] }, collected)
 
-  if (!units.length) {
+  if (!collected.length) {
     return []
   }
+
+  const units = splitOversizedUnits(collected, maxTokens, overlapTokens)
 
   const chunks = []
   let currentHeadingPath = []

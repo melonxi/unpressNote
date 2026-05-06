@@ -118,11 +118,14 @@ test('chunkTipTapDocument keeps code blocks intact', () => {
 })
 
 test('chunkTipTapDocument flushes oversized predecessor before code block', () => {
-  const longText = 'word '.repeat(40).trim() // ~199 chars => ~50 tokens
+  // Paragraph fits within maxTokens by itself (~25 tokens) but combined with the
+  // code block exceeds it. Confirms that an atomic block following accumulated
+  // content correctly triggers a flush rather than being merged into an oversize chunk.
+  const text = 'word '.repeat(20).trim() // ~99 chars => ~25 tokens
   const doc = {
     type: 'doc',
     content: [
-      { type: 'paragraph', content: [{ type: 'text', text: longText }] },
+      { type: 'paragraph', content: [{ type: 'text', text }] },
       { type: 'codeBlock', content: [{ type: 'text', text: 'function f() { return 1 }' }] },
     ],
   }
@@ -237,4 +240,140 @@ test('chunk shape matches docs contract for ragStore mapping', () => {
       'tokenEstimate',
     ],
   )
+})
+
+test('chunkTipTapDocument splits oversized paragraphs into multiple chunks', () => {
+  const sentence = 'This is a sentence. '
+  const longText = sentence.repeat(120) // ~2400 chars => ~600 tokens, well above maxTokens
+  const doc = {
+    type: 'doc',
+    content: [
+      { type: 'heading', attrs: { level: 1 }, content: [{ type: 'text', text: 'Topic' }] },
+      { type: 'paragraph', content: [{ type: 'text', text: longText.trim() }] },
+    ],
+  }
+
+  const chunks = chunkTipTapDocument(doc, {
+    noteId: 'long-para',
+    timestamp,
+    maxTokens: 100,
+    overlapTokens: 20,
+  })
+
+  assert.ok(chunks.length >= 2, `expected >= 2 chunks, got ${chunks.length}`)
+
+  // Every chunk's body should fit roughly within the budget. Allow a small overshoot
+  // for the heading prefix and overlap math.
+  for (const chunk of chunks) {
+    assert.ok(
+      chunk.metadata.tokenEstimate <= 150,
+      `chunk ${chunk.chunkIndex} tokenEstimate=${chunk.metadata.tokenEstimate} exceeded budget`,
+    )
+  }
+
+  // Heading path is inherited by every sub-chunk.
+  for (const chunk of chunks) {
+    assert.deepEqual(chunk.metadata.headingPath, ['Topic'])
+    assert.equal(chunk.metadata.blockType, 'paragraph')
+  }
+
+  // chunkIds remain unique even though pageContent overlaps.
+  const ids = chunks.map(c => c.chunkId)
+  assert.equal(new Set(ids).size, ids.length, 'duplicate chunkIds across split sub-chunks')
+})
+
+test('chunkTipTapDocument leaves oversized code blocks atomic', () => {
+  // Code blocks are atomic per spec — even when they exceed maxTokens, they stay
+  // as a single chunk rather than being mid-split.
+  const longCode = 'const x = 1\n'.repeat(80) // ~960 chars => ~240 tokens
+  const doc = {
+    type: 'doc',
+    content: [{ type: 'codeBlock', content: [{ type: 'text', text: longCode.trim() }] }],
+  }
+
+  const chunks = chunkTipTapDocument(doc, {
+    noteId: 'big-code',
+    timestamp,
+    maxTokens: 50,
+    overlapTokens: 10,
+  })
+
+  assert.equal(chunks.length, 1)
+  assert.equal(chunks[0].metadata.blockType, 'code')
+  assert.ok(
+    chunks[0].metadata.tokenEstimate > 50,
+    'oversized code block should stay atomic above maxTokens',
+  )
+})
+
+test('chunkTipTapDocument leaves oversized tables atomic', () => {
+  const rows = []
+  for (let i = 0; i < 40; i++) {
+    rows.push({
+      type: 'tableRow',
+      content: [
+        { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: `row${i}` }] }] },
+        { type: 'tableCell', content: [{ type: 'paragraph', content: [{ type: 'text', text: `value content ${i}` }] }] },
+      ],
+    })
+  }
+
+  const doc = { type: 'doc', content: [{ type: 'table', content: rows }] }
+
+  const chunks = chunkTipTapDocument(doc, {
+    noteId: 'big-table',
+    timestamp,
+    maxTokens: 30,
+    overlapTokens: 5,
+  })
+
+  assert.equal(chunks.length, 1)
+  assert.equal(chunks[0].metadata.blockType, 'table')
+})
+
+test('chunkTipTapDocument produces stable ids across runs for split paragraphs', () => {
+  const longText = 'sentence content here. '.repeat(60).trim()
+  const doc = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: longText }] }],
+  }
+
+  const opts = { noteId: 'stable-split', timestamp, maxTokens: 80, overlapTokens: 15 }
+  const first = chunkTipTapDocument(doc, opts)
+  const second = chunkTipTapDocument(doc, opts)
+
+  assert.equal(first.length, second.length)
+  assert.ok(first.length >= 2)
+  for (let i = 0; i < first.length; i++) {
+    assert.equal(first[i].chunkId, second[i].chunkId)
+    assert.equal(first[i].pageContent, second[i].pageContent)
+  }
+})
+
+test('chunkTipTapDocument keeps overlap between consecutive split chunks', () => {
+  const markers = Array.from({ length: 30 }, (_, i) => `Marker${i} content content content.`).join(' ')
+  const doc = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: markers }] }],
+  }
+
+  const chunks = chunkTipTapDocument(doc, {
+    noteId: 'overlap',
+    timestamp,
+    maxTokens: 50,
+    overlapTokens: 15,
+  })
+
+  assert.ok(chunks.length >= 2, 'expected the marker stream to split into multiple chunks')
+
+  let foundOverlap = false
+  for (let i = 1; i < chunks.length; i++) {
+    const prevMarkers = chunks[i - 1].pageContent.match(/Marker\d+/g) || []
+    const currMarkers = chunks[i].pageContent.match(/Marker\d+/g) || []
+    if (prevMarkers.some(m => currMarkers.includes(m))) {
+      foundOverlap = true
+      break
+    }
+  }
+  assert.ok(foundOverlap, 'expected at least one shared marker between consecutive split chunks')
 })
