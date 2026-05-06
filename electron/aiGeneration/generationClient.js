@@ -74,7 +74,7 @@ async function streamChatCompletion({
     }
 
     text += token
-    onToken?.(token)
+    await onToken?.(token)
 
     if (signal?.aborted) {
       aborted = true
