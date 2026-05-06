@@ -8,15 +8,28 @@ const REQUIRED_FIELDS = [
   'embeddingModel',
   'embeddingDim',
 ]
+const REQUIRED_FIELD_TYPES = {
+  schemaVersion: 'number',
+  embeddingProvider: 'string',
+  embeddingModel: 'string',
+  embeddingDim: 'number',
+}
 
 function profilePath(dir) {
   return path.join(dir, PROFILE_FILENAME)
 }
 
 function validateProfile(profile) {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+    throw new Error('profile must be an object')
+  }
+
   for (const field of REQUIRED_FIELDS) {
     if (!Object.prototype.hasOwnProperty.call(profile, field)) {
       throw new Error(`missing required field '${field}'`)
+    }
+    if (typeof profile[field] !== REQUIRED_FIELD_TYPES[field]) {
+      throw new Error(`field '${field}' must be a ${REQUIRED_FIELD_TYPES[field]}`)
     }
   }
 }
@@ -39,15 +52,24 @@ function readProfile(dir) {
 function writeProfile(dir, profile) {
   const filePath = profilePath(dir)
   const tmpPath = `${filePath}.tmp`
+  let primaryError = null
 
   try {
+    validateProfile(profile)
     fs.mkdirSync(dir, { recursive: true })
     fs.writeFileSync(tmpPath, `${JSON.stringify(profile, null, 2)}\n`)
     fs.renameSync(tmpPath, filePath)
   } catch (error) {
+    primaryError = error
     throw new Error(`Failed to write index profile at ${filePath}: ${error.message}`)
   } finally {
-    fs.rmSync(tmpPath, { force: true })
+    try {
+      fs.rmSync(tmpPath, { force: true })
+    } catch (cleanupError) {
+      if (!primaryError) {
+        throw cleanupError
+      }
+    }
   }
 }
 

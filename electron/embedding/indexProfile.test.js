@@ -77,6 +77,20 @@ test('indexProfile writeProfile round-trips through readProfile', () => {
   })
 })
 
+test('indexProfile writeProfile rejects missing embeddingModel and does not leave profile file', () => {
+  withTempDir((dir) => {
+    const filePath = path.join(dir, 'index-profile.json')
+    const value = profile()
+    delete value.embeddingModel
+
+    assert.throws(
+      () => writeProfile(dir, value),
+      new RegExp(`Failed to write index profile at ${escapeRegExp(filePath)}: missing required field 'embeddingModel'`),
+    )
+    assert.equal(fs.existsSync(filePath), false)
+  })
+})
+
 test('indexProfile writeProfile removes temp file when fs.renameSync is mocked to throw', () => {
   withTempDir((dir) => {
     const originalRenameSync = fs.renameSync
@@ -92,6 +106,32 @@ test('indexProfile writeProfile removes temp file when fs.renameSync is mocked t
       assert.equal(fs.existsSync(path.join(dir, 'index-profile.json.tmp')), false)
     } finally {
       fs.renameSync = originalRenameSync
+    }
+  })
+})
+
+test('indexProfile writeProfile reports rename failure when temp cleanup also fails', () => {
+  withTempDir((dir) => {
+    const originalRenameSync = fs.renameSync
+    const originalRmSync = fs.rmSync
+    fs.renameSync = () => {
+      throw new Error('rename failed')
+    }
+    fs.rmSync = (target, options) => {
+      if (target === path.join(dir, 'index-profile.json.tmp')) {
+        throw new Error('cleanup failed')
+      }
+      return originalRmSync(target, options)
+    }
+
+    try {
+      assert.throws(
+        () => writeProfile(dir, profile()),
+        new RegExp(`Failed to write index profile at ${escapeRegExp(path.join(dir, 'index-profile.json'))}: rename failed`),
+      )
+    } finally {
+      fs.renameSync = originalRenameSync
+      fs.rmSync = originalRmSync
     }
   })
 })
