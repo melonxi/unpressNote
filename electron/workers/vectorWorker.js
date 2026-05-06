@@ -86,7 +86,12 @@ async function processDocuments(data) {
       noteid: doc.metadata.noteId.toString(),
       source: doc.metadata.source,
       timestamp: doc.metadata.timestamp,
-      chunkindex: doc.metadata.chunkIndex
+      chunkindex: doc.metadata.chunkIndex,
+      chunkid: doc.metadata.chunkId,
+      headingpath: Array.isArray(doc.metadata.headingPath) ? doc.metadata.headingPath : [],
+      blocktype: doc.metadata.blockType,
+      tokenestimate: doc.metadata.tokenEstimate,
+      contenthash: doc.metadata.contentHash,
     }));
     
     parentPort.postMessage({
