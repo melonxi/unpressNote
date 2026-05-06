@@ -1,5 +1,11 @@
 const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
-const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
+const { writeProfile, deleteProfile } = require('./embedding/indexProfile');
+const {
+  RAG_TABLE_NAME,
+  createRagIndexProfile,
+  ensureRagIndexProfile,
+  mapRagSearchResultItem,
+} = require('./embedding/ragVectorIndex');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -11,6 +17,32 @@ const EventEmitter = require('events');
 process.env.LANCEDB_LIBRARY_PATH = app.isPackaged
   ? path.join(process.resourcesPath, 'lancedb')
   : path.join(__dirname, '../node_modules/@lancedb/lancedb/dist');
+
+function createRagVectorSchema(embeddingDimension) {
+  return new arrow.Schema([
+    new arrow.Field(
+      "vector",
+      new arrow.FixedSizeList(
+        embeddingDimension,
+        new arrow.Field("item", new arrow.Float32(), true),
+      ),
+    ),
+    new arrow.Field("text", new arrow.Utf8(), true),
+    new arrow.Field("noteid", new arrow.Utf8(), true),
+    new arrow.Field("source", new arrow.Utf8(), true),
+    new arrow.Field("timestamp", new arrow.Int64(), true),
+    new arrow.Field("chunkindex", new arrow.Int32(), true),
+    new arrow.Field("chunkid", new arrow.Utf8(), true),
+    new arrow.Field(
+      "headingpath",
+      new arrow.List(new arrow.Field("item", new arrow.Utf8(), true)),
+      true,
+    ),
+    new arrow.Field("blocktype", new arrow.Utf8(), true),
+    new arrow.Field("tokenestimate", new arrow.Int32(), true),
+    new arrow.Field("contenthash", new arrow.Utf8(), true),
+  ]);
+}
 
 class RagVector extends EventEmitter {
   constructor() {
@@ -29,34 +61,35 @@ class RagVector extends EventEmitter {
     try {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
       const embeddingDimension = await this.getEmbeddingDimension();
+      const now = new Date().toISOString();
       let openedExistingTable = false;
 
       try {
-        this.table = await this.db.openTable("rag_vectors");
+        this.table = await this.db.openTable(RAG_TABLE_NAME);
         openedExistingTable = true;
       } catch (error)
         {
         console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
 
         console.log(`嵌入维度为：${embeddingDimension}`);
-        const schema = new arrow.Schema([
-            new arrow.Field(
-                "vector",
-                new arrow.FixedSizeList(
-                    embeddingDimension,
-                  new arrow.Field("item", new arrow.Float32(), true),
-                ),
-              ),
-          new arrow.Field("text", new arrow.Utf8(), true),
-          new arrow.Field("noteid", new arrow.Utf8(), true),
-          new arrow.Field("source", new arrow.Utf8(), true),
-          new arrow.Field("timestamp", new arrow.Int64(), true),
-          new arrow.Field("chunkindex", new arrow.Int32(), true)
-        ]);
-        this.table = await this.db.createEmptyTable("rag_vectors", schema);
+        const schema = createRagVectorSchema(embeddingDimension);
+        this.table = await this.db.createEmptyTable(RAG_TABLE_NAME, schema);
       }
       if (openedExistingTable) {
-        await validateVectorTableDimension(this.table, "rag_vectors", embeddingDimension);
+        await ensureRagIndexProfile({
+          table: this.table,
+          tableName: RAG_TABLE_NAME,
+          vectorStoreDirectory: this.vectorStoreDirectory,
+          embeddingConfig: this.embeddings.config,
+          embeddingDimension,
+          timestamp: now,
+          logger: console,
+        });
+      } else {
+        writeProfile(
+          this.vectorStoreDirectory,
+          createRagIndexProfile(this.embeddings.config, embeddingDimension, now),
+        );
       }
       console.log("rag_vectors表初始化完成");
     } catch (error) {
@@ -87,7 +120,7 @@ class RagVector extends EventEmitter {
         if (message.type === 'success') {
           // 在工作线程成功后重新打开表
           try {
-            this.table = await this.db.openTable("rag_vectors");
+            this.table = await this.db.openTable(RAG_TABLE_NAME);
             console.log('Successfully reopened table after worker completion');
             this.cleanupWorker(noteId);
             resolve(message);
@@ -188,26 +221,8 @@ class RagVector extends EventEmitter {
       const results = await searchChain.toArray();
 
       console.log(`RAG搜索完成，找到 ${results.length} 个结果`);
-      
-      // 计算每个结果的相似度分数
-      const scoredResults = results.map(item => {
-        //console.log("处理结果项:", item.vector.length);
-        //const score = this.cosineSimilarity(queryVector, item.vector);
-        return [
-          {
-            pageContent: item.text,
-            metadata: {
-              noteId: item.noteid,
-              source: item.source,
-              timestamp: item.timestamp,
-              chunkIndex: item.chunkindex
-            }
-            
-          },
-          item._distance
-          
-        ];
-      });
+
+      const scoredResults = results.map(mapRagSearchResultItem);
 
       //console.log("最终评分结果:", scoredResults);
       return scoredResults;
@@ -218,7 +233,8 @@ class RagVector extends EventEmitter {
   }
 
   async deleteSavedRagIndex() {
-    await this.db.dropTable("rag_vectors");
+    await this.db.dropTable(RAG_TABLE_NAME);
+    deleteProfile(this.vectorStoreDirectory);
     console.log('已删除rag_vectors表');
   }
 
