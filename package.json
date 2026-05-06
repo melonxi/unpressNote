@@ -137,6 +137,8 @@
     "pinyin-pro": "^3.25.0",
     "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
     "sass": "^1.80.7",
     "sharp": "^0.33.5",
     "tesseract.js": "^5.1.1",
@@ -149,7 +151,8 @@
     "vditor": "^3.10.6",
     "vue-quilly": "^1.0.5",
     "vue-router": "^4.4.5",
-    "vuedraggable": "^4.1.0"
+    "vuedraggable": "^4.1.0",
+    "zod": "^3.25.76"
   },
   "description": "Your app description",
   "author": {
