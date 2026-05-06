@@ -27,8 +27,14 @@ export const useGlobalStore = defineStore('global', () => {
         if (currentEmbeddingProfile.value?.interfaceType === 'ollama') {
           serializableConfig = {
             interfaceType: 'ollama',
-            model: currentEmbeddingProfile.value.ollama?.model || 'bge-m3',
-            baseUrl: currentEmbeddingProfile.value.ollama?.baseUrl || 'http://localhost:11434',
+          }
+
+          if (currentEmbeddingProfile.value.ollama?.model) {
+            serializableConfig.model = currentEmbeddingProfile.value.ollama.model
+          }
+
+          if (currentEmbeddingProfile.value.ollama?.baseUrl) {
+            serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl
           }
         }
 

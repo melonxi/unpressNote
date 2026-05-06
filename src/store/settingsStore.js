@@ -139,6 +139,51 @@ export const useSettingsStore = defineStore('settings', () => {
     return merged
   }
 
+  function isSelectableProfile(profile, type) {
+    if (!profile || profile.type !== type || profile.status !== 'enabled' || profile.legacyUnsupported) {
+      return false
+    }
+
+    if (type === 'embedding') {
+      return profile.interfaceType === 'ollama'
+    }
+
+    return true
+  }
+
+  function findSelectableProfile(id, type) {
+    return aiProfiles.value.find(profile => profile.id === id && isSelectableProfile(profile, type)) || null
+  }
+
+  function getFirstSelectableProfile(type) {
+    return aiProfiles.value.find(profile => isSelectableProfile(profile, type)) || null
+  }
+
+  function sanitizeCurrentProfileIds() {
+    let changed = false
+
+    const currentProfiles = [
+      { idRef: currentChatProfileId, type: 'chat' },
+      { idRef: currentEmbeddingProfileId, type: 'embedding' },
+      { idRef: currentAutocompleteProfileId, type: 'autocomplete' },
+      { idRef: currentRankerProfileId, type: 'ranker' },
+    ]
+
+    for (const { idRef, type } of currentProfiles) {
+      if (!findSelectableProfile(idRef.value, type)) {
+        const fallbackProfile = getFirstSelectableProfile(type)
+        const fallbackId = fallbackProfile?.id || null
+
+        if (idRef.value !== fallbackId) {
+          idRef.value = fallbackId
+          changed = true
+        }
+      }
+    }
+
+    return changed
+  }
+
   function loadProfiles() {
     const storedProfiles = localStorage.getItem('aiProfiles')
     if (storedProfiles) {
@@ -148,6 +193,10 @@ export const useSettingsStore = defineStore('settings', () => {
     currentEmbeddingProfileId.value = localStorage.getItem('currentEmbeddingProfileId')
     currentRankerProfileId.value = localStorage.getItem('currentRankerProfileId')
     currentAutocompleteProfileId.value = localStorage.getItem('currentAutocompleteProfileId')
+
+    if (sanitizeCurrentProfileIds()) {
+      saveProfiles()
+    }
   }
 
   function saveProfiles() {
@@ -165,13 +214,13 @@ export const useSettingsStore = defineStore('settings', () => {
   function addProfile(profile) {
     console.log("新增AI配置", profile)
     const id = `${profile.provider}_${profile.model}_${Date.now()}`
-    const newProfile = {
+    const newProfile = normalizeProfile({
       ...profileTemplate,
       ...profile,
       id,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
-    }
+    })
     aiProfiles.value.push(newProfile)
     saveProfiles()
     return id
@@ -180,11 +229,12 @@ export const useSettingsStore = defineStore('settings', () => {
   function updateProfile(id, updates) {
     const index = aiProfiles.value.findIndex(p => p.id === id)
     if (index !== -1) {
-      aiProfiles.value[index] = {
+      aiProfiles.value[index] = normalizeProfile({
         ...aiProfiles.value[index],
         ...updates,
         updatedAt: new Date().toISOString()
-      }
+      })
+      sanitizeCurrentProfileIds()
       saveProfiles()
       return true
     }
@@ -193,15 +243,13 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function deleteProfile(id) {
     aiProfiles.value = aiProfiles.value.filter(p => p.id !== id)
-    if (currentChatProfileId.value === id) {
-      currentChatProfileId.value = aiProfiles.value.length > 0 ? aiProfiles.value[0].id : null
-    }
+    sanitizeCurrentProfileIds()
     saveProfiles()
   }
 
   function setCurrentChatProfile(id) {
-    const profile = aiProfiles.value.find(p => p.id === id)
-    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported) {
+    const profile = findSelectableProfile(id, 'chat')
+    if (profile) {
       currentChatProfileId.value = id
       saveProfiles()
     } else {
@@ -211,7 +259,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   // 将 getCurrentProfile 修改为计算属性
   const currentChatProfile = computed(() => {
-    return aiProfiles.value.find(p => p.id === currentChatProfileId.value) || null
+    return findSelectableProfile(currentChatProfileId.value, 'chat')
   })
 
   // 将 getProfileByProviderAndModel 修改为计算属性
@@ -227,17 +275,17 @@ export const useSettingsStore = defineStore('settings', () => {
 
   // Add new computed properties
   const currentEmbeddingProfile = computed(() => {
-    return aiProfiles.value.find(p => p.id === currentEmbeddingProfileId.value) || null
+    return findSelectableProfile(currentEmbeddingProfileId.value, 'embedding')
   })
 
   const currentRankerProfile = computed(() => {
-    return aiProfiles.value.find(p => p.id === currentRankerProfileId.value) || null
+    return findSelectableProfile(currentRankerProfileId.value, 'ranker')
   })
 
   // Add new functions to set current embedding and ranker profiles
   function setCurrentEmbeddingProfile(id) {
-    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
-    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported && profile.interfaceType === 'ollama') {
+    const profile = findSelectableProfile(id, 'embedding')
+    if (profile) {
       currentEmbeddingProfileId.value = id
       saveProfiles()
     } else {
@@ -246,8 +294,8 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function setCurrentRankerProfile(id) {
-    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'ranker')
-    if (profile && profile.status === 'enabled') {
+    const profile = findSelectableProfile(id, 'ranker')
+    if (profile) {
       currentRankerProfileId.value = id
       saveProfiles()
     } else {
@@ -257,13 +305,13 @@ export const useSettingsStore = defineStore('settings', () => {
 
   // Add new computed property
   const currentAutocompleteProfile = computed(() => {
-    return aiProfiles.value.find(p => p.id === currentAutocompleteProfileId.value) || null
+    return findSelectableProfile(currentAutocompleteProfileId.value, 'autocomplete')
   })
 
   // Add new function
   function setCurrentAutocompleteProfile(id) {
-    const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
-    if (profile && profile.status === 'enabled' && !profile.legacyUnsupported) {
+    const profile = findSelectableProfile(id, 'autocomplete')
+    if (profile) {
       currentAutocompleteProfileId.value = id
       saveProfiles()
     } else {
