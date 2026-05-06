@@ -23,17 +23,48 @@ function createEmbeddings(embeddingConfig) {
   return createOllamaEmbeddings(embeddingConfig);
 }
 
+function requireMetadataValue(metadata, field, index) {
+  if (metadata[field] === undefined || metadata[field] === null || metadata[field] === '') {
+    throw new Error(`Document ${index} metadata.${field} is required for RAG indexing`);
+  }
+  return metadata[field];
+}
+
+function requireFiniteMetadataNumber(metadata, field, index) {
+  const value = requireMetadataValue(metadata, field, index);
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`Document ${index} metadata.${field} must be a finite number for RAG indexing`);
+  }
+  return value;
+}
+
+function normalizeDocumentMetadata(doc, index) {
+  const metadata = doc.metadata || {};
+  return {
+    noteid: requireMetadataValue(metadata, 'noteId', index).toString(),
+    source: requireMetadataValue(metadata, 'source', index),
+    timestamp: requireFiniteMetadataNumber(metadata, 'timestamp', index),
+    chunkindex: requireFiniteMetadataNumber(metadata, 'chunkIndex', index),
+    chunkid: requireMetadataValue(metadata, 'chunkId', index).toString(),
+    headingpath: Array.isArray(metadata.headingPath) ? metadata.headingPath : [],
+    blocktype: requireMetadataValue(metadata, 'blockType', index).toString(),
+    tokenestimate: requireFiniteMetadataNumber(metadata, 'tokenEstimate', index),
+    contenthash: requireMetadataValue(metadata, 'contentHash', index).toString(),
+  };
+}
+
 async function processDocuments(data) {
   const { docs, embeddingConfig, vectorStoreDirectory } = data;
-  
+
   if (!docs || !docs.length) {
     throw new Error('No documents provided');
   }
-  
-  const noteId = docs[0].metadata.noteId;
-  logWorker(`Starting processing for noteId: ${noteId}`);
 
+  let noteId;
   try {
+    noteId = requireMetadataValue(docs[0].metadata || {}, 'noteId', 0).toString();
+    logWorker(`Starting processing for noteId: ${noteId}`);
+
     // 创建 embeddings 实例
     logWorker('Creating embeddings instance...');
     const embeddings = createEmbeddings(embeddingConfig);
@@ -80,18 +111,19 @@ async function processDocuments(data) {
     
     // 创建记录
     logWorker('Creating database records...');
+    const normalizedMetadata = docs.map(normalizeDocumentMetadata);
     const records = docs.map((doc, index) => ({
       vector: allVectors[index],
       text: doc.pageContent,
-      noteid: doc.metadata.noteId.toString(),
-      source: doc.metadata.source,
-      timestamp: doc.metadata.timestamp,
-      chunkindex: doc.metadata.chunkIndex,
-      chunkid: doc.metadata.chunkId,
-      headingpath: Array.isArray(doc.metadata.headingPath) ? doc.metadata.headingPath : [],
-      blocktype: doc.metadata.blockType,
-      tokenestimate: doc.metadata.tokenEstimate,
-      contenthash: doc.metadata.contentHash,
+      noteid: normalizedMetadata[index].noteid,
+      source: normalizedMetadata[index].source,
+      timestamp: normalizedMetadata[index].timestamp,
+      chunkindex: normalizedMetadata[index].chunkindex,
+      chunkid: normalizedMetadata[index].chunkid,
+      headingpath: normalizedMetadata[index].headingpath,
+      blocktype: normalizedMetadata[index].blocktype,
+      tokenestimate: normalizedMetadata[index].tokenestimate,
+      contenthash: normalizedMetadata[index].contenthash,
     }));
     
     parentPort.postMessage({
