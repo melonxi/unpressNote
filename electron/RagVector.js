@@ -1,6 +1,5 @@
-const { OpenAIEmbeddings } = require("@langchain/openai");
-const { OllamaEmbeddings } = require("@langchain/ollama");
-const { HuggingFaceTransformersEmbeddings } = require("@langchain/community/embeddings/hf_transformers");
+const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -25,31 +24,20 @@ class RagVector extends EventEmitter {
   }
 
   async initialize(embeddingConfig) {
-    // 在初始化时动态导入并设置环境
-    const { env } = await import('@xenova/transformers');
-    const transformersPath = app.isPackaged
-      ? path.join(process.resourcesPath, 'transformers')
-      : path.join(app.getPath('userData'), 'transformers');
-    
-    env.localModelPath = transformersPath;
-    env.cacheDir = transformersPath;
-    //禁用远程模型
-    env.allowRemoteModels = false;
-    env.useFSCache = true;
-    env.allowLocalModels = true;
-
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
-      
+      const embeddingDimension = await this.getEmbeddingDimension();
+      let openedExistingTable = false;
+
       try {
         this.table = await this.db.openTable("rag_vectors");
-      } catch (error) 
+        openedExistingTable = true;
+      } catch (error)
         {
         console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
-        
-        const embeddingDimension = await this.getEmbeddingDimension();
+
         console.log(`嵌入维度为：${embeddingDimension}`);
         const schema = new arrow.Schema([
             new arrow.Field(
@@ -67,6 +55,9 @@ class RagVector extends EventEmitter {
         ]);
         this.table = await this.db.createEmptyTable("rag_vectors", schema);
       }
+      if (openedExistingTable) {
+        await validateVectorTableDimension(this.table, "rag_vectors", embeddingDimension);
+      }
       console.log("rag_vectors表初始化完成");
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
@@ -75,53 +66,7 @@ class RagVector extends EventEmitter {
   }
 
   createEmbeddings(embeddingConfig) {
-    // 如果没有配置，使用默认的 HuggingFace 模型
-    if (!embeddingConfig || !embeddingConfig.interfaceType) {
-      console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
-      return new HuggingFaceTransformersEmbeddings({
-        model: "BAAI/bge-small-zh-v1.5",
-        pretrainedOptions: {
-          quantized: false
-        }
-      });
-    }
-  
-    // 根据配置创建相应的 embeddings
-    switch (embeddingConfig.interfaceType) {
-      case 'openai':
-        return new OpenAIEmbeddings({
-          openAIApiKey: embeddingConfig.apiKey,
-          modelName: embeddingConfig.model,
-        });
-        
-      case 'ollama':
-        return new OllamaEmbeddings({
-          baseUrl: embeddingConfig.baseUrl,
-          model: embeddingConfig.model,
-          requestOptions: {
-            useMmap: embeddingConfig.useMmap,
-            numThread: embeddingConfig.numThread,
-            numGpu: embeddingConfig.numGpu,
-          },
-        });
-        
-      case 'huggingface':
-        return new HuggingFaceTransformersEmbeddings({
-          model: embeddingConfig.model || "BAAI/bge-small-zh-v1.5",
-          pretrainedOptions: {
-            quantized: false
-          }
-        });
-        
-      default:
-        console.log('使用默认 HuggingFace 模型: BAAI/bge-small-zh-v1.5');
-        return new HuggingFaceTransformersEmbeddings({
-          model: "BAAI/bge-small-zh-v1.5",
-          pretrainedOptions: {
-            quantized: false
-          }
-        });
-    }
+    return createOllamaEmbeddings(embeddingConfig);
   }
 
   async addDocuments(docs) {
@@ -192,10 +137,7 @@ class RagVector extends EventEmitter {
         const workerData = {
           docs,
           embeddingConfig: this.embeddings.config,
-          vectorStoreDirectory: this.vectorStoreDirectory,
-          transformersPath: app.isPackaged
-            ? path.join(process.resourcesPath, 'transformers')
-            : path.join(app.getPath('userData'), 'transformers')
+          vectorStoreDirectory: this.vectorStoreDirectory
         };
         
         console.log(`Sending data to worker for noteId ${noteId}`);

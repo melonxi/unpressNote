@@ -19,7 +19,7 @@
             class="search-input"
           />
         </div>
-        
+
         <el-empty
           v-if="filteredChatProfiles.length === 0"
           description="暂无聊天AI配置"
@@ -27,9 +27,9 @@
           <el-button type="primary" @click="showAddDialog('chat')">添加新的AI配置</el-button>
         </el-empty>
 
-        <el-table 
+        <el-table
           v-else
-          :data="paginatedChatProfiles" 
+          :data="paginatedChatProfiles"
           style="width: 100%"
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
@@ -54,7 +54,7 @@
             <template #default="{ row }">
               <div class="radio-wrapper">
                 <el-radio
-                  v-model="currentChatProfileId"
+                  :model-value="currentChatProfileId"
                   :label="row.id"
                   :disabled="row.status !== 'enabled'"
                   @change="() => setCurrentChatProfileWrapper(row.id)"
@@ -67,26 +67,26 @@
           <el-table-column label="操作" width="240">
             <template #default="{ row }">
               <div class="action-buttons">
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="editProfile(row)"
                   class="action-button edit-button"
                 >
                   编辑
                 </el-button>
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="toggleProfileStatus(row)"
                   :disabled="currentChatProfileId === row.id"
                   class="action-button toggle-button"
                 >
                   {{ row.status === 'enabled' ? '禁用' : '启用' }}
                 </el-button>
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="deleteProfile(row.id)"
                   :disabled="currentChatProfileId === row.id"
                   class="action-button delete-button"
@@ -117,7 +117,7 @@
             class="search-input"
           />
         </div>
-        
+
         <el-empty
           v-if="filteredAutocompleteProfiles.length === 0"
           description="暂无Autocomplete AI配置"
@@ -125,9 +125,9 @@
           <el-button type="primary" @click="showAddDialog('autocomplete')">添加新的AI配置</el-button>
         </el-empty>
 
-        <el-table 
+        <el-table
           v-else
-          :data="paginatedAutocompleteProfiles" 
+          :data="paginatedAutocompleteProfiles"
           style="width: 100%"
           :max-height="tableMaxHeight"
           :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
@@ -152,7 +152,7 @@
             <template #default="{ row }">
               <div class="radio-wrapper">
                 <el-radio
-                  v-model="currentAutocompleteProfileId"
+                  :model-value="currentAutocompleteProfileId"
                   :label="row.id"
                   :disabled="row.status !== 'enabled'"
                   @change="() => setCurrentAutocompleteProfileWrapper(row.id)"
@@ -165,28 +165,126 @@
           <el-table-column label="操作" width="240">
             <template #default="{ row }">
               <div class="action-buttons">
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="editProfile(row)"
                   class="action-button edit-button"
                 >
                   编辑
                 </el-button>
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="toggleProfileStatus(row)"
                   :disabled="currentAutocompleteProfileId === row.id"
                   class="action-button toggle-button"
                 >
                   {{ row.status === 'enabled' ? '禁用' : '启用' }}
                 </el-button>
-                <el-button 
+                <el-button
                   plain
-                  size="small" 
+                  size="small"
                   @click="deleteProfile(row.id)"
                   :disabled="currentAutocompleteProfileId === row.id"
+                  class="action-button delete-button"
+                >
+                  删除
+                </el-button>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </el-tab-pane>
+
+      <el-tab-pane label="Embedding模型" name="embedding">
+        <div class="search-and-add">
+          <el-button
+            type="primary"
+            circle
+            @click="showAddDialog(activeTab)"
+            class="add-icon-button"
+          >
+            <el-icon><Plus /></el-icon>
+          </el-button>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索AI配置"
+            prefix-icon="el-icon-search"
+            clearable
+            class="search-input"
+          />
+        </div>
+
+        <el-empty
+          v-if="filteredEmbeddingProfiles.length === 0"
+          description="暂无Embedding AI配置"
+        >
+          <el-button type="primary" @click="showAddDialog('embedding')">添加新的AI配置</el-button>
+        </el-empty>
+
+        <el-table
+          v-else
+          :data="paginatedEmbeddingProfiles"
+          style="width: 100%"
+          :max-height="tableMaxHeight"
+          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+        >
+          <el-table-column prop="interfaceType" label="接口类型" />
+          <el-table-column prop="provider" label="提供商" />
+          <el-table-column label="模型">
+            <template #default="{ row }">
+              {{ getModelName(row) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 'enabled' ? 'success' : 'info'">
+                {{ row.status === 'enabled' ? '已启用' : '已禁用' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" />
+          <el-table-column prop="updatedAt" label="更新时间" />
+          <el-table-column label="当前使用">
+            <template #default="{ row }">
+              <div class="radio-wrapper">
+                <el-radio
+                  :model-value="currentEmbeddingProfileId"
+                  :label="row.id"
+                  :disabled="row.status !== 'enabled' || row.legacyUnsupported"
+                  @change="() => setCurrentEmbeddingProfileWrapper(row.id)"
+                >
+                  {{ currentEmbeddingProfileId === row.id ? '使用中' : '选择' }}
+                </el-radio>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="240">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <el-button
+                  plain
+                  size="small"
+                  @click="editProfile(row)"
+                  class="action-button edit-button"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  plain
+                  size="small"
+                  @click="toggleProfileStatus(row)"
+                  :disabled="currentEmbeddingProfileId === row.id"
+                  class="action-button toggle-button"
+                >
+                  {{ row.status === 'enabled' ? '禁用' : '启用' }}
+                </el-button>
+                <el-button
+                  plain
+                  size="small"
+                  @click="deleteProfile(row.id)"
+                  :disabled="currentEmbeddingProfileId === row.id"
                   class="action-button delete-button"
                 >
                   删除
@@ -219,68 +317,88 @@
       <el-form :model="currentProfile" label-width="120px" :rules="formRules" ref="profileForm">
         <el-form-item label="接口类型" prop="interfaceType">
           <el-radio-group v-model="currentProfile.interfaceType">
-            <el-radio :value="'openaiCompatible'">OpenAI Compatible</el-radio>
-            <el-radio :value="'anthropic'">Anthropic</el-radio>
+            <template v-if="currentProfile.type === 'embedding'">
+              <el-radio :value="'ollama'">Ollama</el-radio>
+            </template>
+            <template v-else>
+              <el-radio :value="'openaiCompatible'">OpenAI Compatible</el-radio>
+              <el-radio :value="'anthropic'">Anthropic</el-radio>
+            </template>
           </el-radio-group>
         </el-form-item>
         <el-form-item label="提供商">
-          <el-input 
-            v-model="currentProfile.provider" 
+          <el-input
+            v-model="currentProfile.provider"
             placeholder="选填，默认使用模型名称"
           />
         </el-form-item>
 
         <div class="required-section" v-if="currentProfile.interfaceType">
           <div class="section-title">必填配置</div>
-          
-          <template v-if="currentProfile.interfaceType === 'openaiCompatible'">
+
+          <template v-if="currentProfile.type !== 'embedding' && currentProfile.interfaceType === 'openaiCompatible'">
             <el-form-item label="模型" prop="openaiCompatible.model" required>
-              <el-input 
-                v-model="currentProfile.openaiCompatible.model" 
+              <el-input
+                v-model="currentProfile.openaiCompatible.model"
                 placeholder="例如: gpt-4.1, deepseek-chat, qwen-plus"
               />
             </el-form-item>
             <el-form-item label="基础URL" prop="openaiCompatible.baseURL" required>
-              <el-input 
-                v-model="currentProfile.openaiCompatible.baseURL" 
+              <el-input
+                v-model="currentProfile.openaiCompatible.baseURL"
                 placeholder="例如: https://api.openai.com/v1"
               />
             </el-form-item>
             <el-form-item label="API密钥" prop="openaiCompatible.apiKey" required>
-              <el-input 
-                v-model="currentProfile.openaiCompatible.apiKey" 
-                type="password" 
+              <el-input
+                v-model="currentProfile.openaiCompatible.apiKey"
+                type="password"
                 show-password
                 placeholder="请输入API密钥"
               />
             </el-form-item>
           </template>
 
-          <template v-if="currentProfile.interfaceType === 'anthropic'">
+          <template v-if="currentProfile.type !== 'embedding' && currentProfile.interfaceType === 'anthropic'">
             <el-form-item label="模型" prop="anthropic.model" required>
-              <el-input 
-                v-model="currentProfile.anthropic.model" 
+              <el-input
+                v-model="currentProfile.anthropic.model"
                 placeholder="例如: claude-sonnet-4-5"
               />
             </el-form-item>
             <el-form-item label="API密钥" prop="anthropic.apiKey" required>
-              <el-input 
-                v-model="currentProfile.anthropic.apiKey" 
-                type="password" 
+              <el-input
+                v-model="currentProfile.anthropic.apiKey"
+                type="password"
                 show-password
                 placeholder="请输入Anthropic API密钥"
               />
             </el-form-item>
             <el-form-item label="基础URL" prop="anthropic.baseURL">
-              <el-input 
-                v-model="currentProfile.anthropic.baseURL" 
+              <el-input
+                v-model="currentProfile.anthropic.baseURL"
                 placeholder="选填，用于代理或兼容网关"
+              />
+            </el-form-item>
+          </template>
+
+          <template v-if="currentProfile.type === 'embedding' && currentProfile.interfaceType === 'ollama'">
+            <el-form-item label="模型" prop="ollama.model" required>
+              <el-input
+                v-model="currentProfile.ollama.model"
+                placeholder="bge-m3"
+              />
+            </el-form-item>
+            <el-form-item label="基础URL" prop="ollama.baseUrl" required>
+              <el-input
+                v-model="currentProfile.ollama.baseUrl"
+                placeholder="http://localhost:11434"
               />
             </el-form-item>
           </template>
         </div>
 
-        <div class="optional-section" v-if="currentProfile.interfaceType">
+        <div class="optional-section" v-if="currentProfile.interfaceType && currentProfile.type !== 'embedding'">
           <div class="section-title" @click="toggleOptionalSection">
             可选配置
             <el-icon class="toggle-icon" :class="{ 'is-expanded': showOptionalSection }">
@@ -420,16 +538,18 @@ import { Plus, ArrowDown } from '@element-plus/icons-vue'
 
 
 const settingsStore = useSettingsStore()
-const { 
-  currentChatProfileId, 
+const {
+  currentChatProfileId,
   currentAutocompleteProfileId,
+  currentEmbeddingProfileId,
   enabledProfiles,
   aiProfiles
 } = storeToRefs(settingsStore)
 
-const { 
-  setCurrentChatProfile, 
+const {
+  setCurrentChatProfile,
   setCurrentAutocompleteProfile,
+  setCurrentEmbeddingProfile,
   updateProfile,
   deleteProfile,
   addProfile
@@ -460,6 +580,15 @@ const filteredAutocompleteProfiles = computed(() => {
   )
 })
 
+const filteredEmbeddingProfiles = computed(() => {
+  return settingsStore.aiProfiles.filter(profile =>
+    profile.type === 'embedding' &&
+    Object.values(profile).some(value =>
+      String(value).toLowerCase().includes(searchQuery.value.toLowerCase())
+    )
+  )
+})
+
 const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
   'openaiCompatible.model': [{ required: true, message: '请输入模型', trigger: 'blur' }],
@@ -467,6 +596,8 @@ const formRules = reactive({
   'openaiCompatible.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
   'anthropic.model': [{ required: true, message: '请输入Anthropic模型', trigger: 'blur' }],
   'anthropic.apiKey': [{ required: true, message: '请输入Anthropic API密钥', trigger: 'blur' }],
+  'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
+  'ollama.baseUrl': [{ required: true, message: '请输入Ollama基础URL', trigger: 'blur' }],
 })
 
 const currentPage = ref(1)
@@ -485,25 +616,36 @@ const paginatedAutocompleteProfiles = computed(() => {
   return filteredAutocompleteProfiles.value.slice(start, end)
 })
 
+const paginatedEmbeddingProfiles = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return filteredEmbeddingProfiles.value.slice(start, end)
+})
+
 const totalProfiles = computed(() => {
   switch (activeTab.value) {
     case 'chat':
       return filteredChatProfiles.value.length
     case 'autocomplete':
       return filteredAutocompleteProfiles.value.length
+    case 'embedding':
+      return filteredEmbeddingProfiles.value.length
+    default:
+      return 0
   }
 })
 
 function showAddDialog(type) {
   isEditing.value = false
   dialogVisible.value = true
+  const isEmbedding = type === 'embedding'
 
   currentProfile.value = reactive({
     type,
-    interfaceType: '',
-    provider: '',
+    interfaceType: isEmbedding ? 'ollama' : '',
+    provider: isEmbedding ? 'bge-m3' : '',
     status: 'enabled',
-    
+
     modelOptions: {
       max_tokens: 2000,
       temperature: 0.7,
@@ -538,7 +680,7 @@ function showAddDialog(type) {
       deployment: '',
     },
     ollama: {
-      model: '',
+      model: isEmbedding ? 'bge-m3' : '',
       baseUrl: 'http://localhost:11434'
     }
   })
@@ -557,8 +699,8 @@ function saveProfile() {
 
       if (!profileToSave.provider) {
         switch (profileToSave.interfaceType) {
-          case 'huggingface':
-            profileToSave.provider = profileToSave.huggingface.model
+          case 'ollama':
+            profileToSave.provider = profileToSave.ollama.model
             break
           case 'openaiCompatible':
             profileToSave.provider = profileToSave.openaiCompatible.model
@@ -599,18 +741,19 @@ function saveProfile() {
 async function toggleProfileStatus(profile) {
   try {
     // 检查是否为当前使用的配置
-    if (profile.id === currentChatProfileId.value || 
-        profile.id === currentAutocompleteProfileId.value) {
+    if (profile.id === currentChatProfileId.value ||
+        profile.id === currentAutocompleteProfileId.value ||
+        profile.id === currentEmbeddingProfileId.value) {
       ElMessage.warning('无法禁用当前正在使用的配置')
       return
     }
 
     const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
-    
+
     // 更新配置状态
-    await updateProfile(profile.id, { 
+    await updateProfile(profile.id, {
       ...profile,
-      status: newStatus 
+      status: newStatus
     })
 
     // 提供用户反馈
@@ -619,10 +762,11 @@ async function toggleProfileStatus(profile) {
     // 如果禁用了配置，需要检查是否需要切换当前使用的配置
     if (newStatus === 'disabled') {
       // 根据配置类型查找第一个可用的配置
-      const availableProfile = aiProfiles.value.find(p => 
-        p.type === profile.type && 
+      const availableProfile = aiProfiles.value.find(p =>
+        p.type === profile.type &&
         p.status === 'enabled' &&
-        p.id !== profile.id
+        p.id !== profile.id &&
+        !p.legacyUnsupported
       )
 
       // 如果找到可用配置，则自动切换
@@ -631,6 +775,8 @@ async function toggleProfileStatus(profile) {
           setCurrentChatProfile(availableProfile.id)
         } else if (profile.type === 'autocomplete') {
           setCurrentAutocompleteProfile(availableProfile.id)
+        } else if (profile.type === 'embedding') {
+          setCurrentEmbeddingProfile(availableProfile.id)
         }
         ElMessage.info('已自动切换到其他可用配置')
       }
@@ -643,11 +789,11 @@ async function toggleProfileStatus(profile) {
 
 const setCurrentChatProfileWrapper = async (id) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'chat')
-  if (!profile || profile.status !== 'enabled') {
-    ElMessage.warning('无法选择禁用的Autocomplete配置文件')
+  if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
+    ElMessage.warning('无法选择禁用的Chat配置文件')
     return
   }
-  
+
   setCurrentChatProfile(id)
   ElMessage.success('当前使用的ChatAI配置已更新')
 }
@@ -696,7 +842,7 @@ onUnmounted(() => {
 
 const setCurrentAutocompleteProfileWrapper = async (id) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
-  if (!profile || profile.status !== 'enabled') {
+  if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
     ElMessage.warning('无法选择禁用的Autocomplete配置文件')
     return
   }
@@ -705,14 +851,27 @@ const setCurrentAutocompleteProfileWrapper = async (id) => {
   ElMessage.success('当前使用的Autocomplete AI配置已更新')
 }
 
+const setCurrentEmbeddingProfileWrapper = async (id) => {
+  const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
+  if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
+    ElMessage.warning('无法选择禁用的Embedding配置文件')
+    return
+  }
+
+  setCurrentEmbeddingProfile(id)
+  ElMessage.success('当前使用的Embedding AI配置已更新')
+}
+
 function getModelName(profile) {
   if (!profile) return '未设置'
-  
+
   switch (profile.interfaceType) {
     case 'openaiCompatible':
       return profile.openaiCompatible?.model || '未设置'
     case 'anthropic':
       return profile.anthropic?.model || '未设置'
+    case 'ollama':
+      return profile.ollama?.model || '未设置'
     default:
       return '未设置'
   }
@@ -727,7 +886,7 @@ watch(() => dialogVisible.value, (newVal) => {
 function getDialogTitle() {
   const action = isEditing.value ? '编辑' : '添加'
   const type = currentProfile.value.type || ''
-  
+
   let typeText = ''
   switch (type) {
     case 'chat':
@@ -742,7 +901,7 @@ function getDialogTitle() {
     default:
       typeText = ''
   }
-  
+
   return `${action}${typeText}接口配置`
 }
 
@@ -1257,7 +1416,7 @@ const handleStopWordInputConfirm = () => {
   .el-row {
     display: block;
   }
-  
+
   .el-col {
     width: 100% !important;
     margin-bottom: 16px;

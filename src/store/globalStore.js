@@ -22,33 +22,27 @@ export const useGlobalStore = defineStore('global', () => {
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
       try {
-        let serializableConfig = null;
-        
-        if (currentEmbeddingProfile.value?.interfaceType) {
-          serializableConfig = {
-            interfaceType: currentEmbeddingProfile.value.interfaceType,
-            apiKey: currentEmbeddingProfile.value.apiKey,
-            useMmap: currentEmbeddingProfile.value.useMmap,
-            numThread: currentEmbeddingProfile.value.numThread,
-            numGpu: currentEmbeddingProfile.value.numGpu,
-          };
-
-          if (currentEmbeddingProfile.value.interfaceType === 'ollama') {
-            serializableConfig.model = currentEmbeddingProfile.value.ollama.model;
-            serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl;
-          } else if (currentEmbeddingProfile.value.interfaceType === 'openai') {
-            serializableConfig.model = currentEmbeddingProfile.value.model;
-            serializableConfig.baseUrl = currentEmbeddingProfile.value.baseUrl;
-          } else if (currentEmbeddingProfile.value.interfaceType === 'huggingface') {
-            serializableConfig.model = currentEmbeddingProfile.value.huggingface.model;
-          }
+        if (currentEmbeddingProfile.value?.interfaceType !== 'ollama') {
+          throw new Error('No active Ollama embedding profile is configured')
         }
-        //await window.electronAPI.initializeVectorStores(serializableConfig);
-        await window.electronAPI.initializeVectorStores(null);
-        isVectorStoreInitialized.value = true;
+
+        const serializableConfig = {
+          interfaceType: 'ollama',
+        }
+
+        if (currentEmbeddingProfile.value.ollama?.model) {
+          serializableConfig.model = currentEmbeddingProfile.value.ollama.model
+        }
+
+        if (currentEmbeddingProfile.value.ollama?.baseUrl) {
+          serializableConfig.baseUrl = currentEmbeddingProfile.value.ollama.baseUrl
+        }
+
+        await window.electronAPI.initializeVectorStores(serializableConfig)
+        isVectorStoreInitialized.value = true
       } catch (error) {
-        console.error('Vector store initialization failed:', error);
-        throw new Error(`Failed to initialize vector stores: ${error.message}`);
+        console.error('Vector store initialization failed:', error)
+        throw new Error(`Failed to initialize vector stores: ${error.message}`)
       }
     }
   }
