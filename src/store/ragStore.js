@@ -124,18 +124,21 @@ export const useRagStore = defineStore('rag', () => {
     return summary
   }
 
-  async function performRAG(query, k = 5, noteId = null) {
+  async function performRAG(queryOrQueries, k = 5, noteId = null, options = {}) {
     if (!globalStore.isVectorStoreInitialized) {
       console.log('Vector store not initialized. Initializing...');
       await globalStore.initializeVectorStores();
     }
-    
-    console.log(`Performing RAG query: "${query}" with k=${k}${noteId ? ` for noteId=${noteId}` : ''}`);
-    
+
+    const queryDescription = Array.isArray(queryOrQueries)
+      ? `${queryOrQueries.length} queries`
+      : `"${queryOrQueries}"`
+    console.log(`Performing RAG ${queryDescription} with k=${k}${noteId ? ` for noteId=${noteId}` : ''}`);
+
     console.time('similaritySearch');
-    const results = await window.electronAPI.performRAG(query, k, noteId);
+    const results = await window.electronAPI.performRAG(queryOrQueries, k, noteId, options);
     console.timeEnd('similaritySearch');
-    
+
     console.log('Raw results:', results);
 
     if (!Array.isArray(results)) {
@@ -154,7 +157,7 @@ export const useRagStore = defineStore('rag', () => {
     });
 
     const combinedResults = processedResults.join('\n\n');
-    
+
     //console.log('Combined results:', combinedResults);
     return results;
     //return combinedResults;

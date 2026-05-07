@@ -5,13 +5,18 @@ const { applyRerankStrategy, createHeuristicStrategy } = require('./rerankStrate
 
 const HYBRID_OVERFETCH = 20
 const HYBRID_RRF_C = 60
+const DEFAULT_RRF_NAMES = ['vector', 'keyword']
 
-function rrfFuse(rankedLists, { c = HYBRID_RRF_C, k }) {
+function rrfFuse(rankedLists, { c = HYBRID_RRF_C, k, names = DEFAULT_RRF_NAMES } = {}) {
   const acc = new Map()
-  const NAMES = ['vector', 'keyword']
+  const initialSourceRanks = () => {
+    const obj = {}
+    for (const n of DEFAULT_RRF_NAMES) obj[n] = null
+    return obj
+  }
 
   rankedLists.forEach((list, listIdx) => {
-    const sourceName = NAMES[listIdx] || `list${listIdx}`
+    const sourceName = names[listIdx] || `list${listIdx}`
     list.forEach((cand, i) => {
       const id = cand?.metadata?.chunkId
       if (id == null) return
@@ -26,7 +31,9 @@ function rrfFuse(rankedLists, { c = HYBRID_RRF_C, k }) {
         }
         entry.sourceRanks[sourceName] = i + 1
       } else {
-        const sourceRanks = { vector: null, keyword: null }
+        const sourceRanks = names === DEFAULT_RRF_NAMES
+          ? initialSourceRanks()
+          : {}
         sourceRanks[sourceName] = i + 1
         acc.set(id, { score: contrib, candidate: cand, sourceRanks })
       }

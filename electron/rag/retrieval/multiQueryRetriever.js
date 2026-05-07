@@ -1,0 +1,111 @@
+const {
+  HYBRID_OVERFETCH,
+  HYBRID_RRF_C,
+  rrfFuse,
+  retrieveHybridCandidates,
+} = require('./hybridRetriever')
+const { applyRerankStrategy, createHeuristicStrategy } = require('./rerankStrategy')
+
+async function retrieveMultiQuery({
+  queries,
+  k = 5,
+  noteId = null,
+  table,
+  embeddings,
+  keywordIndex,
+  rerankStrategy = null,
+  questionId = null,
+  now = () => Date.now(),
+}) {
+  if (!Array.isArray(queries) || queries.length === 0) {
+    throw new Error('retrieveMultiQuery requires a non-empty queries array')
+  }
+
+  if (queries.length === 1) {
+    return retrieveHybridCandidates({
+      query: queries[0],
+      k, noteId, table, embeddings, keywordIndex,
+      questionId, rerank: true, rerankStrategy, now,
+    })
+  }
+
+  const tStart = now()
+
+  const perQueryResults = await Promise.all(
+    queries.map((query) => retrieveHybridCandidates({
+      query,
+      k: HYBRID_OVERFETCH,
+      noteId, table, embeddings, keywordIndex,
+      questionId, rerank: false, now,
+    })),
+  )
+
+  const fuseStart = now()
+  const fused = rrfFuse(
+    perQueryResults.map((r) => r.candidates),
+    {
+      c: HYBRID_RRF_C,
+      k: HYBRID_OVERFETCH,
+      names: queries.map((_, i) => `q${i}`),
+    },
+  )
+  const fuseMs = now() - fuseStart
+
+  const strategy = rerankStrategy || createHeuristicStrategy()
+  const rerankStart = now()
+  const reranked = await applyRerankStrategy({
+    strategy,
+    query: queries[0],
+    candidates: fused,
+    k,
+  })
+  const rerankMs = now() - rerankStart
+
+  const totalMs = now() - tStart
+  const perQueryMaxMs = perQueryResults.reduce(
+    (m, r) => Math.max(m, r.trace?.timings?.totalMs ?? 0),
+    0,
+  )
+  const composedRetriever = strategy.name === 'heuristic'
+    ? 'multi-query'
+    : `multi-query-${strategy.name}`
+
+  return {
+    candidates: reranked,
+    trace: {
+      retriever: composedRetriever,
+      queries: [...queries],
+      k,
+      noteId,
+      perQueryTraces: perQueryResults.map((r, i) => ({
+        query: queries[i],
+        embedMs: r.trace?.timings?.embedMs ?? null,
+        vectorSearchMs: r.trace?.timings?.vectorSearchMs ?? null,
+        keywordSearchMs: r.trace?.timings?.keywordSearchMs ?? null,
+        fuseMs: r.trace?.timings?.fuseMs ?? null,
+        totalMs: r.trace?.timings?.totalMs ?? null,
+        candidates: r.trace?.candidates ?? [],
+      })),
+      fusion: {
+        numQueries: queries.length,
+        fusedUniqueCount: fused.length,
+        rrfC: HYBRID_RRF_C,
+        overfetch: HYBRID_OVERFETCH,
+        finalK: k,
+      },
+      rerank: {
+        inputCount: fused.length,
+        outputCount: reranked.length,
+        rerankMs,
+      },
+      timings: {
+        totalMs,
+        perQueryMaxMs,
+        fuseMs,
+        rerankMs,
+      },
+    },
+  }
+}
+
+module.exports = { retrieveMultiQuery }

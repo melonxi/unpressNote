@@ -86,6 +86,32 @@ test('fused candidates carry rrfScore and sourceRanks', () => {
   assert.equal(fused[0].rank, 1)
 })
 
+test('rrfFuse uses provided names array for sourceRanks labels', () => {
+  const fused = rrfFuse(
+    [
+      [cand('a', 0.1), cand('b', 0.2)],
+      [cand('a', null), cand('c', null)],
+      [cand('d', null)],
+    ],
+    { c: 60, k: 4, names: ['q0', 'q1', 'q2'] },
+  )
+  const a = fused.find((c) => c.metadata.chunkId === 'a')
+  assert.equal(a.sourceRanks.q0, 1)
+  assert.equal(a.sourceRanks.q1, 1)
+  assert.equal(a.sourceRanks.q2 ?? null, null)
+  const d = fused.find((c) => c.metadata.chunkId === 'd')
+  assert.equal(d.sourceRanks.q0 ?? null, null)
+  assert.equal(d.sourceRanks.q2, 1)
+})
+
+test('rrfFuse falls back to default vector/keyword names when names is omitted', () => {
+  const fused = rrfFuse(
+    [[cand('a', 0.1)], [cand('a', null)]],
+    { c: 60, k: 1 },
+  )
+  assert.deepEqual(fused[0].sourceRanks, { vector: 1, keyword: 1 })
+})
+
 const { composeHybridTrace, retrieveHybridCandidates } = require('./hybridRetriever')
 
 function makeNow(start = 1000) {
