@@ -135,63 +135,6 @@ const {
   formatTerminalSummary,
 } = require('./rag-eval-retrieval-lib')
 
-test('buildReport keeps full per-question metrics including missing ids', () => {
-  const config = {
-    k: 5,
-    vectorStoreDirectory: '/tmp/store',
-    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
-  }
-  const perQuestion = [{
-    id: 'rag-001',
-    scored: true,
-    relevanceType: 'chunk',
-    hit: true,
-    recallAtK: 0.5,
-    mrr: 1,
-    firstRelevantRank: 1,
-    expectedCount: 2,
-    retrievedRelevantCount: 1,
-    missingExpectedChunkIds: ['n1:0004:cafe1234'],
-    missingExpectedNoteIds: [],
-  }]
-  const traces = [{
-    traceId: 'rt-20260507-rag-001',
-    query: 'q?',
-    timings: { embedMs: 10, searchMs: 5, totalMs: 16 },
-    candidates: [{
-      rank: 1, noteId: 'n1', chunkId: 'n1:0001:abcd',
-      headingPath: ['A'], blockType: 'paragraph',
-      distance: 0.1, displaySimilarity: 0.9,
-      contentHash: 'abcd', preview: 'preview',
-    }],
-  }]
-  const summary = {
-    questions: 1, scoredQuestions: 1, unscoredQuestions: 0,
-    hitRateAtK: 1, recallAtK: 0.5, mrr: 1,
-    latency: { p50Ms: 16, p95Ms: 16, maxMs: 16 },
-  }
-
-  const report = buildReport({
-    generatedAt: '2026-05-07T12:00:00.000Z',
-    config, perQuestion, traces, summary,
-  })
-
-  assert.equal(report.generatedAt, '2026-05-07T12:00:00.000Z')
-  assert.equal(report.config.k, 5)
-  assert.equal(report.config.embedding.provider, 'ollama')
-  assert.deepEqual(report.summary, summary)
-
-  const result = report.results[0]
-  assert.equal(result.id, 'rag-001')
-  assert.equal(result.question, 'q?')
-  assert.equal(result.metrics.expectedCount, 2)
-  assert.equal(result.metrics.retrievedRelevantCount, 1)
-  assert.deepEqual(result.metrics.missingExpectedChunkIds, ['n1:0004:cafe1234'])
-  assert.deepEqual(result.metrics.missingExpectedNoteIds, [])
-  assert.equal(result.trace.traceId, 'rt-20260507-rag-001')
-  assert.equal(result.trace.candidates[0].chunkId, 'n1:0001:abcd')
-})
-
 test('formatTerminalSummary emits stable lines including report path', () => {
   const summary = {
     questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
@@ -286,4 +229,92 @@ test('computeDeltas returns null delta entry when either side has null metrics',
 
 test('computeDeltas returns empty array when only one retriever ran', () => {
   assert.deepEqual(computeDeltas({ vector: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.4 } }), [])
+})
+
+test('buildReport produces nested byRetriever shape with winner per question', () => {
+  const config = {
+    k: 5,
+    vectorStoreDirectory: '/tmp/store',
+    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    retrievers: ['vector', 'hybrid'],
+    hybrid: { overfetch: 20, rrfC: 60 },
+  }
+  const perQuestion = [{
+    id: 'rag-001',
+    question: 'q?',
+    byRetriever: {
+      vector: {
+        metrics: { scored: true, relevanceType: 'chunk', hit: true, recallAtK: 0.5, mrr: 0.5,
+                   firstRelevantRank: 2, expectedCount: 2, retrievedRelevantCount: 1,
+                   missingExpectedChunkIds: ['x'], missingExpectedNoteIds: [] },
+        trace: { traceId: 't1', retriever: 'vector', timings: { embedMs: 10, searchMs: 5, totalMs: 16 },
+                 candidates: [{ rank: 1, chunkId: 'a' }] },
+      },
+      hybrid: {
+        metrics: { scored: true, relevanceType: 'chunk', hit: true, recallAtK: 1, mrr: 1,
+                   firstRelevantRank: 1, expectedCount: 2, retrievedRelevantCount: 2,
+                   missingExpectedChunkIds: [], missingExpectedNoteIds: [] },
+        trace: { traceId: 't2', retriever: 'hybrid',
+                 timings: { embedMs: 10, vectorSearchMs: 5, keywordSearchMs: 1, fuseMs: 1, totalMs: 17 },
+                 fusion: { rrfC: 60, overfetch: 20, vectorCount: 20, keywordCount: 8, fusedUniqueCount: 26, finalK: 5 },
+                 candidates: [{ rank: 1, chunkId: 'a', rrfScore: 0.033, sourceRanks: { vector: 1, keyword: 2 } }] },
+      },
+    },
+  }]
+  const summary = {
+    questions: 1, scoredQuestions: 1, unscoredQuestions: 0,
+    byRetriever: {
+      vector: { hitRateAtK: 1, recallAtK: 0.5, mrr: 0.5, latency: { p50Ms: 16, p95Ms: 16, maxMs: 16 } },
+      hybrid: { hitRateAtK: 1, recallAtK: 1, mrr: 1, latency: { p50Ms: 17, p95Ms: 17, maxMs: 17 } },
+    },
+    deltas: [{ from: 'vector', to: 'hybrid', hitRateAtK: 0, recallAtK: 0.5, mrr: 0.5 }],
+    wins: { vector: 0, hybrid: 1, tie: 0, bothMiss: 0 },
+  }
+
+  const report = buildReport({
+    generatedAt: '2026-05-07T12:00:00.000Z',
+    config, perQuestion, summary,
+  })
+
+  assert.equal(report.config.retrievers.length, 2)
+  assert.deepEqual(report.config.hybrid, { overfetch: 20, rrfC: 60 })
+  assert.deepEqual(report.summary, summary)
+  assert.equal(report.results[0].id, 'rag-001')
+  assert.equal(report.results[0].winner, 'hybrid')
+  assert.equal(report.results[0].byRetriever.vector.metrics.hit, true)
+  assert.deepEqual(report.results[0].byRetriever.vector.metrics.missingExpectedChunkIds, ['x'])
+  assert.equal(report.results[0].byRetriever.hybrid.trace.fusion.fusedUniqueCount, 26)
+})
+
+test('buildReport works for single-retriever runs (no winner, no hybrid config block)', () => {
+  const config = {
+    k: 5,
+    vectorStoreDirectory: '/tmp/store',
+    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    retrievers: ['vector'],
+  }
+  const perQuestion = [{
+    id: 'rag-001',
+    question: 'q?',
+    byRetriever: {
+      vector: {
+        metrics: { scored: true, hit: true, mrr: 1, recallAtK: 1, firstRelevantRank: 1,
+                   relevanceType: 'chunk', expectedCount: 1, retrievedRelevantCount: 1,
+                   missingExpectedChunkIds: [], missingExpectedNoteIds: [] },
+        trace: { traceId: 't', retriever: 'vector', timings: { embedMs: 0, searchMs: 5, totalMs: 5 }, candidates: [] },
+      },
+    },
+  }]
+  const summary = {
+    questions: 1, scoredQuestions: 1, unscoredQuestions: 0,
+    byRetriever: { vector: { hitRateAtK: 1, recallAtK: 1, mrr: 1, latency: { p50Ms: 5, p95Ms: 5, maxMs: 5 } } },
+    deltas: [],
+    wins: null,
+  }
+  const report = buildReport({
+    generatedAt: '2026-05-07T12:00:00.000Z',
+    config, perQuestion, summary,
+  })
+  assert.equal(report.config.hybrid, undefined)
+  assert.equal(report.results[0].winner, undefined)
 })

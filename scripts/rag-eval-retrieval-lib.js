@@ -92,43 +92,41 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   return stored
 }
 
-function buildReport({ generatedAt, config, perQuestion, traces, summary }) {
+function buildReport({ generatedAt, config, perQuestion, summary }) {
+  const configBlock = {
+    k: config.k,
+    vectorStoreDirectory: config.vectorStoreDirectory,
+    embedding: {
+      provider: config.embedding.interfaceType,
+      model: config.embedding.model,
+      baseUrl: config.embedding.baseUrl,
+    },
+    retrievers: config.retrievers,
+  }
+  if (Array.isArray(config.retrievers) && config.retrievers.includes('hybrid') && config.hybrid) {
+    configBlock.hybrid = { overfetch: config.hybrid.overfetch, rrfC: config.hybrid.rrfC }
+  }
+
+  const results = perQuestion.map((q) => {
+    const entry = {
+      id: q.id,
+      question: q.question,
+      byRetriever: q.byRetriever,
+    }
+    if (q.byRetriever.vector && q.byRetriever.hybrid) {
+      entry.winner = computeWinner({
+        vector: q.byRetriever.vector.metrics,
+        hybrid: q.byRetriever.hybrid.metrics,
+      })
+    }
+    return entry
+  })
+
   return {
     generatedAt,
-    config: {
-      k: config.k,
-      vectorStoreDirectory: config.vectorStoreDirectory,
-      embedding: {
-        provider: config.embedding.interfaceType,
-        model: config.embedding.model,
-        baseUrl: config.embedding.baseUrl,
-      },
-    },
+    config: configBlock,
     summary,
-    results: perQuestion.map((m, index) => {
-      const trace = traces[index]
-      return {
-        id: m.id,
-        question: trace ? trace.query : null,
-        metrics: {
-          scored: m.scored,
-          relevanceType: m.relevanceType,
-          hit: m.hit,
-          recallAtK: m.recallAtK,
-          mrr: m.mrr,
-          firstRelevantRank: m.firstRelevantRank,
-          expectedCount: m.expectedCount,
-          retrievedRelevantCount: m.retrievedRelevantCount,
-          missingExpectedChunkIds: m.missingExpectedChunkIds,
-          missingExpectedNoteIds: m.missingExpectedNoteIds,
-        },
-        trace: trace ? {
-          traceId: trace.traceId,
-          timings: trace.timings,
-          candidates: trace.candidates,
-        } : null,
-      }
-    }),
+    results,
   }
 }
 
