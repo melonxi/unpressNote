@@ -34,6 +34,7 @@ function assertSafeNoteId(noteId) {
 
 async function retrieveVectorCandidates({
   query,
+  queryVector = null,
   k = 5,
   noteId = null,
   table,
@@ -44,10 +45,14 @@ async function retrieveVectorCandidates({
   assertSafeNoteId(noteId)
 
   const t0 = now()
-  const queryVector = await embeddings.embedQuery(query)
+  let resolvedVector = queryVector
+  if (resolvedVector == null) {
+    resolvedVector = await embeddings.embedQuery(query)
+  }
   const t1 = now()
+  const embedMs = queryVector == null ? t1 - t0 : 0
 
-  let searchChain = table.search(queryVector).distanceType('cosine').limit(k)
+  let searchChain = table.search(resolvedVector).distanceType('cosine').limit(k)
   if (noteId) {
     searchChain = searchChain.where(`noteid = "${noteId}"`)
   }
@@ -74,16 +79,17 @@ async function retrieveVectorCandidates({
 
   const trace = {
     traceId: buildTraceId({ questionId, timestamp: tEnd }),
+    retriever: 'vector',
     query,
     k,
     noteId,
     embedding: {
       provider: embeddings.config.interfaceType,
       model: embeddings.config.model,
-      dim: Array.isArray(queryVector) ? queryVector.length : null,
+      dim: Array.isArray(resolvedVector) ? resolvedVector.length : null,
     },
     timings: {
-      embedMs: t1 - t0,
+      embedMs,
       searchMs: tSearchEnd - tSearchStart,
       totalMs: tEnd - t0,
     },
