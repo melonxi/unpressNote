@@ -48,3 +48,54 @@ test('chunk-level relevance computes hit, recall, mrr and missing chunk ids', ()
   assert.deepEqual(result.missingExpectedChunkIds, ['n1:0002:bbbb'])
   assert.deepEqual(result.missingExpectedNoteIds, [])
 })
+
+test('falls back to note-level relevance when no chunk ids expected', () => {
+  const question = {
+    id: 'q-note',
+    expectedChunkIds: [],
+    expectedNoteIds: ['n1', 'n2'],
+  }
+  const candidates = [
+    candidate(1, { chunkId: 'n1:0001:aaaa', noteId: 'n1' }),
+    candidate(2, { chunkId: 'n3:0001:dddd', noteId: 'n3' }),
+  ]
+
+  const result = computeQuestionMetrics({ question, candidates, k: 5 })
+
+  assert.equal(result.relevanceType, 'note')
+  assert.equal(result.hit, true)
+  assert.equal(result.recallAtK, 0.5)
+  assert.equal(result.mrr, 1)
+  assert.equal(result.firstRelevantRank, 1)
+  assert.deepEqual(result.missingExpectedNoteIds, ['n2'])
+  assert.deepEqual(result.missingExpectedChunkIds, [])
+})
+
+test('marks question without expected ids as unscored', () => {
+  const question = { id: 'q-empty', expectedChunkIds: [], expectedNoteIds: [] }
+  const result = computeQuestionMetrics({ question, candidates: [], k: 5 })
+
+  assert.equal(result.scored, false)
+  assert.equal(result.relevanceType, null)
+  assert.equal(result.recallAtK, null)
+  assert.equal(result.mrr, null)
+  assert.equal(result.firstRelevantRank, null)
+})
+
+test('miss sets firstRelevantRank to null and mrr to 0', () => {
+  const question = {
+    id: 'q-miss',
+    expectedChunkIds: ['only:one:zzzz'],
+    expectedNoteIds: [],
+  }
+  const candidates = [
+    candidate(1, { chunkId: 'other:0001:aaaa', noteId: 'other' }),
+  ]
+  const result = computeQuestionMetrics({ question, candidates, k: 5 })
+
+  assert.equal(result.scored, true)
+  assert.equal(result.hit, false)
+  assert.equal(result.firstRelevantRank, null)
+  assert.equal(result.mrr, 0)
+  assert.equal(result.recallAtK, 0)
+})
