@@ -197,6 +197,23 @@ test('computeDeltas returns adjacent retriever arithmetic differences', () => {
   assert.ok(Math.abs(deltas[1].mrr - 0.05) < 1e-9)
 })
 
+test('computeDeltas places hybrid-cross-rerank after hybrid-rerank in preferred order', () => {
+  const deltas = computeDeltas({
+    'hybrid-cross-rerank': { hitRateAtK: 0.85, recallAtK: 0.86, mrr: 0.78 },
+    vector: { hitRateAtK: 0.6, recallAtK: 0.6, mrr: 0.5 },
+    'hybrid-rerank': { hitRateAtK: 0.8, recallAtK: 0.82, mrr: 0.7 },
+    hybrid: { hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65 },
+  })
+  assert.equal(deltas.length, 3)
+  assert.equal(deltas[0].from, 'vector')
+  assert.equal(deltas[0].to, 'hybrid')
+  assert.equal(deltas[1].from, 'hybrid')
+  assert.equal(deltas[1].to, 'hybrid-rerank')
+  assert.equal(deltas[2].from, 'hybrid-rerank')
+  assert.equal(deltas[2].to, 'hybrid-cross-rerank')
+  assert.ok(Math.abs(deltas[2].mrr - 0.08) < 1e-9)
+})
+
 test('computeDeltas returns null delta entry when either side has null metrics', () => {
   const deltas = computeDeltas({
     vector: { hitRateAtK: null, recallAtK: null, mrr: null },
