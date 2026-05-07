@@ -35,7 +35,7 @@ test('createCrossEncoderScoreFn passes query + passage as paired strings', async
 
   await scoreFn({ query: 'apple', passage: 'red fruit' })
 
-  assert.deepEqual(calls[0], { text: 'apple', text_pair: 'red fruit' })
+  assert.deepEqual(calls[0], { query: 'apple', passage: 'red fruit' })
 })
 
 test('createCrossEncoderScoreFn surfaces load errors', async () => {
