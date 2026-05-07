@@ -17,8 +17,11 @@
 - 检索 trace（`traceId`/`embedding`/`timings`/`candidates+preview`）已在 `RagVector.lastRetrievalTrace` 在内存中保留一份
 - profile gate：CLI 不接受 self-heal，`index-profile.json` 缺失或与 CLI embedding 配置不一致都会 fail-fast
 - 共享黄金题集 schema（`scripts/rag-eval-retrieval-lib.js#validateQuestion`）
+- **Hybrid retrieval + RRF**：`bigramTokenizer` + `keywordRetriever` + `hybridRetriever`，runtime 默认走 hybrid，CLI 单次跑出 vector vs hybrid 并排报告（含 deltas、wins、per-question winner）
 
-下一阶段瓶颈从"评估能不能做"变成"**用评估去推动检索/生成质量真实改进**"。Hybrid retrieval、citation-aware generation 不再是主观判断，而是有 baseline 可对比的工程命题。
+当前最大缺口：**黄金题集仍只有 1 条占位题**。所有评估基建（vector / hybrid 对比、Recall@k / MRR、missing-IDs 诊断）已就绪，但没数据 → 报告 `summary` 全是 `null`，"hybrid 让 Recall@5 涨了"还只是假设。
+
+下一阶段瓶颈从"评估能不能做"变成"**让评估有题可做**"，再到"用评估去推动 citation / rerank / 增量索引等改进"。
 
 ---
 
@@ -114,10 +117,10 @@ Ollama /api/embed 负责本地 embedding
 | Chunking | TipTap 结构化 chunker 已落地 | 未做语义合并 / 长块再切；overlap 策略待评估 |
 | Embedding | Ollama-only + profile 持久化 + fail-fast | 缺 embedding cache、重建 UX |
 | Index | LanceDB + 11 列 schema + sidecar profile | 缺增量更新、删除同步、重建 UI |
-| Retrieval | 向量检索 + 共享检索核心 + trace | 缺 hybrid fusion / RRF；FlexSearch 仅服务于 slash command |
+| Retrieval | 向量检索 + 关键词检索（chunk 级 bigram FlexSearch）+ RRF 融合 + trace | 缺 rerank；keyword 索引启动时全量 rebuild、运行时不增量 |
 | Rerank | 无 | 缺 cross-encoder 或云端 rerank |
 | Generation | Vercel AI SDK 已在用 | 缺 citation-aware prompt 和答案后处理 |
-| Evaluation | CLI Recall@k / MRR / latency / trace 已可跑 | 黄金题集仅 1 条；缺 faithfulness 和 citation coverage |
+| Evaluation | CLI Recall@k / MRR / latency / trace + vector vs hybrid A/B / wins / deltas 已可跑 | **黄金题集仅 1 条占位**，缺 faithfulness 和 citation coverage |
 
 ---
 
@@ -365,11 +368,17 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 | 3 | 实现 TipTap 结构化 chunker | ✅ 已完成 |
 | 4 | 加 embedding cache | 待办（推后；改善索引性能而非 RAG 质量）|
 | 5 | 做索引重建 UI：检测 dim/model 不一致后引导用户重建 | 待办（产品稳健性，非主线）|
-| 6 | 写 20 条黄金问答集，先跑 baseline | 🟡 评估基建已就绪，题集仅 1 条占位，需扩到 10-20 条 |
-| 7 | **实现 LanceDB vector + FlexSearch keyword 的 RRF 融合** | **下一步主线** |
-| 8 | 做 citation-aware prompt 与引用回填 | 第 7 项之后接续 |
+| 6 | **写 10-20 条黄金问答集，先跑 baseline** | **🔴 当前主线**：评估基建 + Hybrid 都就绪，但题集仍 1 条占位 |
+| 7 | LanceDB vector + FlexSearch keyword 的 RRF 融合 | ✅ 已完成 |
+| 8 | 做 citation-aware prompt 与引用回填 | 第 6 项数字落地后接续 |
 
-第 7 项是当前最值得做的事：评估基建（Recall@k / MRR / 失败诊断）已经能用数字证明每一步检索改进的真实收益，hybrid + RRF 是把这套基建"激活"的最直接证据。第 6 项的题集扩充建议和第 7 项并行做 —— 实施过程中顺手补 5-10 条与 hybrid 改进相关的负样本（"必须靠精确关键词命中"）。
+**当前主线是第 6 项**。前面投入的三轮工作（eval 基建 / hybrid / 报告 schema）就为了"用数字讲故事"，现在唯一缺的是数据。authoring guide 见 `docs/rag/eval/AUTHORING.md`。
+
+数字落地后可以走两条线之一：
+- **第 8 项 citation-aware generation**：把 retrieval trace 的 chunkId 接进 prompt + 后处理 + UI（产品说服力最强）
+- **第 4/5 项 embedding cache + 重建 UI**：稳健性与索引生命周期（产品级体验）
+
+如果第 6 项跑出来发现 hybrid 没显著优势 / 某些题反而退步 → 暂缓 8，回头按 missing-IDs 诊断决定升级 chunker、tokenizer 还是 RRF 参数。
 
 ### 8.2 中期：把 RAG 做成可解释 pipeline
 
@@ -421,4 +430,4 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 
 ---
 
-*文档版本：v2.1 ｜ 修订日期：2026-05-07*
+*文档版本：v2.2 ｜ 修订日期：2026-05-07*
