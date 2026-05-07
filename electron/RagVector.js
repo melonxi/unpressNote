@@ -246,21 +246,39 @@ class RagVector extends EventEmitter {
     }
   }
 
-  async performRAG(query, k, noteId = null, options = {}) {
+  async performRAG(queryOrQueries, k, noteId = null, options = {}) {
+    const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
     const strategyName = options.rerankStrategyName || 'heuristic'
-    console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}, strategy: ${strategyName}`);
+    console.log(
+      `执行RAG搜索，queries=${queries.length}, k=${k}${noteId ? `, noteId: ${noteId}` : ''}, strategy: ${strategyName}`,
+    );
     try {
       const rerankStrategy = await this.resolveRerankStrategy(strategyName)
-      const { candidates, trace } = await retrieveHybridCandidates({
-        query,
-        k,
-        noteId,
-        table: this.table,
-        embeddings: this.embeddings,
-        keywordIndex: this.keywordIndex,
-        rerank: true,
-        rerankStrategy,
-      });
+
+      let candidates, trace
+      if (queries.length <= 1) {
+        ({ candidates, trace } = await retrieveHybridCandidates({
+          query: queries[0],
+          k,
+          noteId,
+          table: this.table,
+          embeddings: this.embeddings,
+          keywordIndex: this.keywordIndex,
+          rerank: true,
+          rerankStrategy,
+        }));
+      } else {
+        const { retrieveMultiQuery } = require('./rag/retrieval/multiQueryRetriever')
+        ;({ candidates, trace } = await retrieveMultiQuery({
+          queries,
+          k,
+          noteId,
+          table: this.table,
+          embeddings: this.embeddings,
+          keywordIndex: this.keywordIndex,
+          rerankStrategy,
+        }))
+      }
 
       this.lastRetrievalTrace = trace;
 
