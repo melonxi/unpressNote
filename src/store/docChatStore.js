@@ -10,6 +10,7 @@ import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '@/services/aiGeneration'
 import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
+import { expandQuery } from '@/rag/query/expand'
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
@@ -279,8 +280,20 @@ export const useDocChatStore = defineStore('docChat', () => {
         })
         assistantMessage.standaloneQuery = standalone
 
-        const queryForRetrieval = standalone.rewritten
-        const results = await ragStore.performRAG(queryForRetrieval, 5, noteId)
+        const expansion = await expandQuery({
+          question: standalone.rewritten,
+          generate: async ({ messages }) => {
+            const result = await generateChatCompletion({
+              profile: currentChatProfile.value,
+              messages,
+            })
+            return { text: result.fullContent ?? result.text ?? '' }
+          },
+        })
+        assistantMessage.queryExpansion = expansion
+
+        const queriesForRetrieval = expansion.queries
+        const results = await ragStore.performRAG(queriesForRetrieval, 5, noteId)
         citations = toEvidenceList(results, {
           getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
         })
