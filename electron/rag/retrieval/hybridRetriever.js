@@ -1,6 +1,7 @@
 const { retrieveVectorCandidates, buildPreview, buildTraceId } = require('./vectorRetriever')
 const { retrieveKeywordCandidates } = require('./keywordRetriever')
 const { rerankCandidates, composeRerankTrace } = require('./reranker')
+const { applyRerankStrategy, createHeuristicStrategy } = require('./rerankStrategy')
 
 const HYBRID_OVERFETCH = 20
 const HYBRID_RRF_C = 60
@@ -107,6 +108,7 @@ async function retrieveHybridCandidates({
   keywordIndex,
   questionId = null,
   rerank = false,
+  rerankStrategy = null,
   now = () => Date.now(),
 }) {
   const queryVector = await embeddings.embedQuery(query)
@@ -143,8 +145,9 @@ async function retrieveHybridCandidates({
   })
 
   if (rerank) {
+    const strategy = rerankStrategy || createHeuristicStrategy()
     const rerankStart = now()
-    const reranked = rerankCandidates({ query, candidates: fused, k })
+    const reranked = await applyRerankStrategy({ strategy, query, candidates: fused, k })
     const rerankMs = now() - rerankStart
     const rerankTrace = composeRerankTrace({
       query,
@@ -154,10 +157,14 @@ async function retrieveHybridCandidates({
       rerankedCandidates: reranked,
       rerankMs,
     })
+    const composedRetriever = strategy.name === 'heuristic'
+      ? 'hybrid-rerank'
+      : `hybrid-${strategy.name}`
     return {
       candidates: reranked,
       trace: {
         ...rerankTrace,
+        retriever: composedRetriever,
         traceId: trace.traceId,
         embedding: trace.embedding,
         timings: {

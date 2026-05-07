@@ -242,6 +242,35 @@ test('retrieveHybridCandidates reranks fused candidates when enabled', async () 
   assert.equal(result.trace.candidates[0].originalRank, 2)
 })
 
+test('retrieveHybridCandidates accepts a rerankStrategy and uses it instead of the default heuristic', async () => {
+  const calls = []
+  const strategy = {
+    name: 'mock',
+    async rerank({ query, candidates, k }) {
+      calls.push({ query, count: candidates.length, k })
+      return candidates.slice(0, k).map((c, i) => ({
+        ...c,
+        rank: i + 1,
+        rerank: { originalRank: c.rank ?? i + 1, score: 1, signals: { mock: true } },
+      }))
+    },
+  }
+
+  const result = await retrieveHybridCandidates({
+    query: 'q', k: 3,
+    table: makeStubTable([]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: makeStubKeywordIndex(),
+    rerank: true,
+    rerankStrategy: strategy,
+    now: makeNow(),
+  })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].k, 3)
+  assert.equal(result.trace.retriever, 'hybrid-mock')
+})
+
 test('retrieveHybridCandidates wraps keyword path errors with context', async () => {
   await assert.rejects(
     () => retrieveHybridCandidates({
