@@ -246,9 +246,11 @@ class RagVector extends EventEmitter {
     }
   }
 
-  async performRAG(query, k, noteId = null) {
-    console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}`);
+  async performRAG(query, k, noteId = null, options = {}) {
+    const strategyName = options.rerankStrategyName || 'heuristic'
+    console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}, strategy: ${strategyName}`);
     try {
+      const rerankStrategy = await this.resolveRerankStrategy(strategyName)
       const { candidates, trace } = await retrieveHybridCandidates({
         query,
         k,
@@ -257,11 +259,12 @@ class RagVector extends EventEmitter {
         embeddings: this.embeddings,
         keywordIndex: this.keywordIndex,
         rerank: true,
+        rerankStrategy,
       });
 
       this.lastRetrievalTrace = trace;
 
-      console.log(`RAG搜索完成（hybrid-rerank，${candidates.length} 个结果）`);
+      console.log(`RAG搜索完成（${trace.retriever}，${candidates.length} 个结果）`);
 
       return candidates.map((candidate) => [
         {
@@ -274,6 +277,19 @@ class RagVector extends EventEmitter {
       console.error('执行RAG搜索时出错：', error);
       throw error;
     }
+  }
+
+  async resolveRerankStrategy(name) {
+    if (name === 'cross-encoder') {
+      if (!this._crossEncoderStrategy) {
+        const { createCrossEncoderStrategy } = require('./rag/retrieval/crossEncoderReranker')
+        const { createCrossEncoderScoreFn } = require('./rag/retrieval/crossEncoderModel')
+        const scoreFn = createCrossEncoderScoreFn({ app: require('electron').app })
+        this._crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
+      }
+      return this._crossEncoderStrategy
+    }
+    return null
   }
 
   async deleteSavedRagIndex() {
