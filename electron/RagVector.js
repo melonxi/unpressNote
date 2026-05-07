@@ -5,8 +5,8 @@ const {
   createRagIndexProfile,
   ensureRagIndexProfile,
 } = require('./embedding/ragVectorIndex');
-const { retrieveVectorCandidates } = require('./rag/retrieval/vectorRetriever');
 const { buildKeywordIndex } = require('./rag/retrieval/keywordRetriever');
+const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -210,17 +210,18 @@ class RagVector extends EventEmitter {
   async performRAG(query, k, noteId = null) {
     console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}`);
     try {
-      const { candidates, trace } = await retrieveVectorCandidates({
+      const { candidates, trace } = await retrieveHybridCandidates({
         query,
         k,
         noteId,
         table: this.table,
         embeddings: this.embeddings,
+        keywordIndex: this.keywordIndex,
       });
 
       this.lastRetrievalTrace = trace;
 
-      console.log(`RAG搜索完成，找到 ${candidates.length} 个结果`);
+      console.log(`RAG搜索完成（hybrid，${candidates.length} 个结果）`);
 
       return candidates.map((candidate) => [
         {
