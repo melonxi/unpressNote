@@ -107,6 +107,23 @@ CLI smoke test 通过：模块在 ESM 环境下可以被 import；用 mock `gene
 - 单元测试：`src/rag/query/expand.test.js` 18 个（skip / parse / dedupe / fallback / prompt 结构 / count 注入），`electron/rag/retrieval/multiQueryRetriever.test.js` 9 个（empty 抛错 / 单 query 短路 / 多 query happy / rerank query 是 queries[0] / strategy 命名 / noteId 传播 / 错误传播 / perQueryTraces 形状），`hybridRetriever.test.js` 增 2 个（names 参数 + 默认兼容）。`RagVector` / `ragStore` / `docChatStore` 集成靠手动 e2e 验证（见下）。
 - 延迟预算：每轮 RAG 现在约 2 次 LLM 调用（A2 + A3）+ 3× embed + 3× LanceDB scan + 3× keyword scan + 1× rerank。p95 单用户场景下从 ~2s 涨到 ~3-5s。可接受；若以后成为瓶颈，A2/A3 共用 lightweight model profile 即可。
 
+**Manual e2e（2026-05-07，部分 deferred）：**
+
+CLI smoke test 通过：`expandQuery` 模块 ESM 可 import；mock `generate` 调用产出符合契约的 `{ queries, rewrites, original, ms, skipped: false, error: null }`；prompt 结构符合 spec（`原问题：` 起始、`改写：` 结尾、count 注入到 system prompt）；解析正确处理 bullet/number/quote/case-insensitive dedupe；空文本 / 抛错 / 全是 dupes 等失败路径都 fallback 到 `[question]`。
+
+下面四类场景需要在运行的 Electron app + 真实 chat profile + 真实 LanceDB 索引下手动验证（CLI 环境无法启动 Electron GUI，等用户在本机验证）：
+
+| 场景 | 原 question | 期望 | 验证步骤 |
+|---|---|---|---|
+| 长多子句 | bge-m3 在中英文混合场景下相对 e5 的优势是什么，又有哪些场景不如 e5？ | `queryExpansion.queries.length === 3`，`rewrites.length === 2`，retrieve 出至少 1 条单 query 路径漏掉的 chunk | 新建 docChat → useRag → 发送 → devtools 看 `currentDocChat.messages.at(-1).queryExpansion` |
+| 词汇错配 | 如何让本地知识库回答得更准 | 同上，rewrites 应包含"提升 RAG 准确率"等近义改写 | 同上 |
+| 短问题（应 skip） | e5 是什么？ | `queryExpansion.skipped === true`，`queries === [question]`，`error === null`，无 LLM 调用 | 同上，对比 ms 是否为 0 |
+| 已独立单 query | bge-m3 适合中文吗？ | `queryExpansion.queries.length === 3`，多 query 路径走 `retrieveMultiQuery` | 同上，`window.ragVector?.lastRetrievalTrace?.retriever === 'multi-query'`（或 multi-query-cross-encoder） |
+
+需要记录的指标：`queryExpansion.ms` 平均值（取决于 chat profile 模型与网络）；`retrieveMultiQuery` 的 `trace.timings.totalMs` / `perQueryMaxMs`。生成阶段仍用 **原 question**——这是 spec 关键不变量，要在 UI / chat 历史里确认看到的依然是用户原文。
+
+如 e2e 验证发现重写质量不达预期（鬼扯改写、改写偏离原意、把"问句"改成"陈述句"等），下一步是在 prompt 中加 1-2 个 few-shot 例子（v2 调优）；当前 prompt 仅有规则列表无示例。
+
 ---
 
 ## 一、当前结论
