@@ -59,7 +59,15 @@ function buildResult({ original, rewritten, ms, skipped, error }) {
   }
 }
 
-export async function standaloneQuery({
+export function standaloneQuery(options = {}) {
+  const { generate } = options
+  if (typeof generate !== 'function') {
+    throw new Error('standaloneQuery requires a generate({ messages }) => { text } function')
+  }
+  return runStandaloneQuery(options)
+}
+
+async function runStandaloneQuery({
   question,
   history = [],
   generate,
@@ -67,10 +75,6 @@ export async function standaloneQuery({
   maxHistoryChars = 1500,
   now = Date.now,
 }) {
-  if (typeof generate !== 'function') {
-    throw new Error('standaloneQuery requires a generate({ messages }) => { text } function')
-  }
-
   const original = typeof question === 'string' ? question : ''
   const trimmedQ = original.trim()
 
@@ -110,7 +114,19 @@ export async function standaloneQuery({
     { role: 'system', content: SYSTEM_PROMPT },
     { role: 'user', content: userPrompt },
   ]
-  const result = await generate({ messages })
+  let result
+  try {
+    result = await generate({ messages })
+  } catch (err) {
+    const t1 = now()
+    return buildResult({
+      original,
+      rewritten: original,
+      ms: t1 - t0,
+      skipped: false,
+      error: err?.message ?? String(err),
+    })
+  }
   const t1 = now()
   const text = (result?.text ?? '').trim()
   return buildResult({
