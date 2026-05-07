@@ -140,18 +140,64 @@ function formatLatency(value) {
   return `${value}ms`
 }
 
+function formatSignedNumber(value) {
+  if (value == null) return 'n/a'
+  const num = Number(value)
+  const fixed = num.toFixed(2)
+  if (num > 0) return `+${fixed}`
+  return fixed
+}
+
+function padCell(value, width) {
+  return String(value).padEnd(width, ' ')
+}
+
 function formatTerminalSummary(summary, reportPath) {
-  return [
-    'RAG Retrieval Eval',
-    `Questions: ${summary.questions}`,
-    `Scored: ${summary.scoredQuestions}`,
-    `Unscored: ${summary.unscoredQuestions}`,
-    `Hit@5: ${formatNumber(summary.hitRateAtK)}`,
-    `Recall@5: ${formatNumber(summary.recallAtK)}`,
-    `MRR: ${formatNumber(summary.mrr)}`,
-    `Latency p50/p95: ${formatLatency(summary.latency.p50Ms)} / ${formatLatency(summary.latency.p95Ms)}`,
-    `Report: ${reportPath}`,
-  ].join('\n')
+  const retrieverNames = Object.keys(summary.byRetriever)
+  const isAB = retrieverNames.includes('vector') && retrieverNames.includes('hybrid')
+  const lines = []
+  lines.push(isAB ? 'RAG Retrieval Eval (vector vs hybrid)' : 'RAG Retrieval Eval')
+  lines.push(`Questions: ${summary.questions}  Scored: ${summary.scoredQuestions}  Unscored: ${summary.unscoredQuestions}`)
+  lines.push('')
+
+  const labelWidth = Math.max('delta'.length, ...retrieverNames.map((n) => n.length)) + 1
+
+  const header = padCell('', labelWidth)
+    + padCell('Hit@5', 8)
+    + padCell('Recall@5', 10)
+    + padCell('MRR', 7)
+    + padCell('p50', 9)
+    + padCell('p95', 9)
+  lines.push(header)
+
+  for (const name of retrieverNames) {
+    const m = summary.byRetriever[name]
+    lines.push(
+      padCell(name, labelWidth)
+      + padCell(formatNumber(m.hitRateAtK), 8)
+      + padCell(formatNumber(m.recallAtK), 10)
+      + padCell(formatNumber(m.mrr), 7)
+      + padCell(formatLatency(m.latency.p50Ms), 9)
+      + padCell(formatLatency(m.latency.p95Ms), 9),
+    )
+  }
+
+  if (isAB && summary.deltas && summary.deltas[0]) {
+    const d = summary.deltas[0]
+    lines.push(
+      padCell('delta', labelWidth)
+      + padCell(formatSignedNumber(d.hitRateAtK), 8)
+      + padCell(formatSignedNumber(d.recallAtK), 10)
+      + padCell(formatSignedNumber(d.mrr), 7),
+    )
+  }
+
+  if (summary.wins) {
+    lines.push(`Wins: hybrid ${summary.wins.hybrid}, vector ${summary.wins.vector}, tie ${summary.wins.tie}, both-miss ${summary.wins.bothMiss}`)
+  }
+
+  lines.push(`Report: ${reportPath}`)
+  return lines.join('\n')
 }
 
 function computeWinner(byRetriever) {

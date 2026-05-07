@@ -135,36 +135,6 @@ const {
   formatTerminalSummary,
 } = require('./rag-eval-retrieval-lib')
 
-test('formatTerminalSummary emits stable lines including report path', () => {
-  const summary = {
-    questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
-    hitRateAtK: 0.78, recallAtK: 0.72, mrr: 0.51,
-    latency: { p50Ms: 132, p95Ms: 280, maxMs: 410 },
-  }
-  const text = formatTerminalSummary(summary, 'docs/rag/eval/latest-report.json')
-
-  assert.match(text, /^RAG Retrieval Eval$/m)
-  assert.match(text, /Questions: 20/)
-  assert.match(text, /Scored: 18/)
-  assert.match(text, /Unscored: 2/)
-  assert.match(text, /Hit@5: 0\.78/)
-  assert.match(text, /Recall@5: 0\.72/)
-  assert.match(text, /MRR: 0\.51/)
-  assert.match(text, /Latency p50\/p95: 132ms \/ 280ms/)
-  assert.match(text, /Report: docs\/rag\/eval\/latest-report\.json/)
-})
-
-test('formatTerminalSummary handles null quality metrics', () => {
-  const summary = {
-    questions: 1, scoredQuestions: 0, unscoredQuestions: 1,
-    hitRateAtK: null, recallAtK: null, mrr: null,
-    latency: { p50Ms: null, p95Ms: null, maxMs: null },
-  }
-  const text = formatTerminalSummary(summary, 'r.json')
-  assert.match(text, /Hit@5: n\/a/)
-  assert.match(text, /Latency p50\/p95: n\/a \/ n\/a/)
-})
-
 const { computeWinner, computeDeltas } = require('./rag-eval-retrieval-lib')
 
 test('computeWinner: both unscored returns "unscored"', () => {
@@ -317,4 +287,56 @@ test('buildReport works for single-retriever runs (no winner, no hybrid config b
   })
   assert.equal(report.config.hybrid, undefined)
   assert.equal(report.results[0].winner, undefined)
+})
+
+test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins', () => {
+  const summary = {
+    questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
+    byRetriever: {
+      vector: { hitRateAtK: 0.61, recallAtK: 0.62, mrr: 0.51, latency: { p50Ms: 132, p95Ms: 280 } },
+      hybrid: { hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65, latency: { p50Ms: 140, p95Ms: 290 } },
+    },
+    deltas: [{ from: 'vector', to: 'hybrid', hitRateAtK: 0.17, recallAtK: 0.16, mrr: 0.14 }],
+    wins: { vector: 2, hybrid: 11, tie: 5, bothMiss: 2 },
+  }
+  const text = formatTerminalSummary(summary, 'docs/rag/eval/latest-report.json')
+
+  assert.match(text, /^RAG Retrieval Eval \(vector vs hybrid\)$/m)
+  assert.match(text, /Questions: 20.*Scored: 18.*Unscored: 2/)
+  assert.match(text, /vector\s+0\.61\s+0\.62\s+0\.51\s+132ms\s+280ms/)
+  assert.match(text, /hybrid\s+0\.78\s+0\.78\s+0\.65\s+140ms\s+290ms/)
+  assert.match(text, /delta\s+\+0\.17\s+\+0\.16\s+\+0\.14/)
+  assert.match(text, /Wins: hybrid 11, vector 2, tie 5, both-miss 2/)
+  assert.match(text, /Report: docs\/rag\/eval\/latest-report\.json/)
+})
+
+test('formatTerminalSummary renders single-retriever runs without delta or wins', () => {
+  const summary = {
+    questions: 1, scoredQuestions: 1, unscoredQuestions: 0,
+    byRetriever: {
+      vector: { hitRateAtK: 1, recallAtK: 1, mrr: 1, latency: { p50Ms: 16, p95Ms: 16 } },
+    },
+    deltas: [],
+    wins: null,
+  }
+  const text = formatTerminalSummary(summary, 'r.json')
+  assert.match(text, /^RAG Retrieval Eval$/m)
+  assert.match(text, /vector\s+1\.00\s+1\.00\s+1\.00\s+16ms\s+16ms/)
+  assert.equal(text.includes('delta'), false)
+  assert.equal(text.includes('Wins:'), false)
+})
+
+test('formatTerminalSummary renders n/a for null quality metrics', () => {
+  const summary = {
+    questions: 1, scoredQuestions: 0, unscoredQuestions: 1,
+    byRetriever: {
+      vector: { hitRateAtK: null, recallAtK: null, mrr: null, latency: { p50Ms: null, p95Ms: null } },
+      hybrid: { hitRateAtK: null, recallAtK: null, mrr: null, latency: { p50Ms: null, p95Ms: null } },
+    },
+    deltas: [null],
+    wins: { vector: 0, hybrid: 0, tie: 0, bothMiss: 0 },
+  }
+  const text = formatTerminalSummary(summary, 'r.json')
+  assert.match(text, /vector\s+n\/a\s+n\/a\s+n\/a\s+n\/a\s+n\/a/)
+  assert.equal(text.includes('delta'), false)
 })
