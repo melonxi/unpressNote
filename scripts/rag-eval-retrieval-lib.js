@@ -49,6 +49,10 @@ function resolveConfigFromEnv(env = process.env) {
       '  AIDOC_RAG_VECTOR_STORE="$HOME/Library/Application Support/unpressnote/LanceDB/ragVectorStore" npm run eval:rag:retrieval'
     )
   }
+
+  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid')
+    .split(',').map((s) => s.trim()).filter(Boolean)
+
   return {
     vectorStoreDirectory,
     questionsPath: env.AIDOC_RAG_EVAL_QUESTIONS || 'docs/rag/eval/baseline-questions.json',
@@ -59,6 +63,8 @@ function resolveConfigFromEnv(env = process.env) {
       baseUrl: env.OLLAMA_BASE_URL || 'http://localhost:11434',
     },
     k: 5,
+    retrievers,
+    hybrid: { overfetch: 20, rrfC: 60 },
   }
 }
 

@@ -340,3 +340,14 @@ test('formatTerminalSummary renders n/a for null quality metrics', () => {
   assert.match(text, /vector\s+n\/a\s+n\/a\s+n\/a\s+n\/a\s+n\/a/)
   assert.equal(text.includes('delta'), false)
 })
+
+test('resolveConfigFromEnv exposes retrievers and hybrid params with defaults', () => {
+  const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x' })
+  assert.deepEqual(cfg.retrievers, ['vector', 'hybrid'])
+  assert.deepEqual(cfg.hybrid, { overfetch: 20, rrfC: 60 })
+})
+
+test('resolveConfigFromEnv honors AIDOC_RAG_EVAL_RETRIEVERS', () => {
+  const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x', AIDOC_RAG_EVAL_RETRIEVERS: 'vector' })
+  assert.deepEqual(cfg.retrievers, ['vector'])
+})
