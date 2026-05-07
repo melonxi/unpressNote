@@ -92,9 +92,75 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   return stored
 }
 
+function buildReport({ generatedAt, config, perQuestion, traces, summary }) {
+  return {
+    generatedAt,
+    config: {
+      k: config.k,
+      vectorStoreDirectory: config.vectorStoreDirectory,
+      embedding: {
+        provider: config.embedding.interfaceType,
+        model: config.embedding.model,
+        baseUrl: config.embedding.baseUrl,
+      },
+    },
+    summary,
+    results: perQuestion.map((m, index) => {
+      const trace = traces[index]
+      return {
+        id: m.id,
+        question: trace ? trace.query : null,
+        metrics: {
+          scored: m.scored,
+          relevanceType: m.relevanceType,
+          hit: m.hit,
+          recallAtK: m.recallAtK,
+          mrr: m.mrr,
+          firstRelevantRank: m.firstRelevantRank,
+          expectedCount: m.expectedCount,
+          retrievedRelevantCount: m.retrievedRelevantCount,
+          missingExpectedChunkIds: m.missingExpectedChunkIds,
+          missingExpectedNoteIds: m.missingExpectedNoteIds,
+        },
+        trace: trace ? {
+          traceId: trace.traceId,
+          timings: trace.timings,
+          candidates: trace.candidates,
+        } : null,
+      }
+    }),
+  }
+}
+
+function formatNumber(value) {
+  if (value == null) return 'n/a'
+  return Number(value).toFixed(2)
+}
+
+function formatLatency(value) {
+  if (value == null) return 'n/a'
+  return `${value}ms`
+}
+
+function formatTerminalSummary(summary, reportPath) {
+  return [
+    'RAG Retrieval Eval',
+    `Questions: ${summary.questions}`,
+    `Scored: ${summary.scoredQuestions}`,
+    `Unscored: ${summary.unscoredQuestions}`,
+    `Hit@5: ${formatNumber(summary.hitRateAtK)}`,
+    `Recall@5: ${formatNumber(summary.recallAtK)}`,
+    `MRR: ${formatNumber(summary.mrr)}`,
+    `Latency p50/p95: ${formatLatency(summary.latency.p50Ms)} / ${formatLatency(summary.latency.p95Ms)}`,
+    `Report: ${reportPath}`,
+  ].join('\n')
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
   resolveConfigFromEnv,
   assertEvalProfileMatchesIndex,
+  buildReport,
+  formatTerminalSummary,
 }
