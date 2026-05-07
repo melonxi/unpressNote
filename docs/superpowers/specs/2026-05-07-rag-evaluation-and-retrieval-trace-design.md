@@ -137,7 +137,7 @@ Candidate shape:
 {
   rank: 1,
   distance: 0.1234,
-  score: 0.8766,
+  displaySimilarity: 0.8766,
   pageContent: '# RAG\n\nThe project uses Ollama /api/embed for local embeddings.',
   metadata: {
     noteId: 'note-1',
@@ -153,13 +153,40 @@ Candidate shape:
 }
 ```
 
-`score` is a display/metric convenience:
+`displaySimilarity` is only a report/UI readability convenience:
 
 ```js
-score = 1 - distance
+displaySimilarity = 1 - distance
 ```
 
-The raw LanceDB `_distance` remains available as `distance`. Metrics should rank by the order returned from LanceDB, not by recomputing score.
+The raw LanceDB `_distance` remains available as `distance`. **Do not use `displaySimilarity` to sort, rank, or compute retrieval metrics.** Recall@k and MRR must use the candidate order returned by LanceDB. This avoids treating a convenience value as a canonical similarity score across possible LanceDB distance implementations.
+
+`vectorRetriever.js` must derive candidates from the existing tuple mapper instead of re-implementing metadata mapping:
+
+```js
+const [document, distance] = mapRagSearchResultItem(row)
+const candidate = {
+  rank,
+  distance,
+  displaySimilarity: 1 - distance,
+  pageContent: document.pageContent,
+  metadata: document.metadata,
+}
+```
+
+`vectorRetriever.js` must reuse `mapRagSearchResultItem` and `normalizeHeadingPath` from `electron/embedding/ragVectorIndex.js`. This keeps app retrieval, CLI eval, and future schema changes on one metadata mapping path.
+
+The optional `noteId` filter is now a wider CLI boundary. `retrieveVectorCandidates()` must validate `noteId` before interpolating it into a LanceDB `where()` string. Allowed characters:
+
+```text
+A-Z a-z 0-9 _ - :
+```
+
+Invalid values should throw:
+
+```text
+noteId contains unsupported characters for RAG retrieval filter
+```
 
 Trace shape:
 
@@ -187,7 +214,7 @@ Trace shape:
       headingPath: ['Project', 'RAG'],
       blockType: 'paragraph',
       distance: 0.1234,
-      score: 0.8766,
+      displaySimilarity: 0.8766,
       contentHash: '9d5d1f83',
       preview: '# RAG The project uses Ollama /api/embed for local embeddings.'
     }
@@ -196,6 +223,22 @@ Trace shape:
 ```
 
 Trace intentionally stores previews, not full chunk content, by default. The eval report can include enough context for debugging without dumping a user’s entire knowledge base into report files.
+
+Preview rule:
+
+```text
+collapse all whitespace to single spaces, trim, then truncate to 200 characters
+```
+
+If truncated, append `...`. The implementation should use a named constant such as `TRACE_PREVIEW_MAX_CHARS = 200`.
+
+Trace id rule:
+
+```js
+traceId = `rt-${yyyymmdd}-${question.id}`
+```
+
+For runtime app calls without a question id, use a generated id with the same prefix, for example `rt-${yyyymmdd}-${Date.now()}`.
 
 ### Modified File: `electron/RagVector.js`
 
@@ -218,6 +261,8 @@ Optional but useful: store the last trace in memory for developer inspection:
 ```js
 this.lastRetrievalTrace = trace
 ```
+
+This is a single value overwritten on each retrieval call, not a growing trace buffer.
 
 No new IPC is required in this phase. A later observability/UI spec can expose traces.
 
@@ -255,6 +300,7 @@ Metric rules:
 - Else the question is `unscored` but still traced.
 - `Recall@k = relevantRetrieved / relevantExpected`.
 - `MRR = 1 / firstRelevantRank`, or `0` if no relevant candidate appears.
+- When no relevant candidate appears, `firstRelevantRank = null`.
 - `hit = true` when at least one relevant candidate is retrieved.
 
 Per-question metric output:
@@ -293,6 +339,15 @@ Aggregate output:
 }
 ```
 
+Aggregate metric rules:
+
+- `hitRateAtK`, `recallAtK`, and `mrr` are macro-averages over scored questions only.
+- `recallAtK` is `mean(question.metrics.recallAtK)`, not a micro-average across all expected IDs.
+- `mrr` is `mean(question.metrics.mrr)`.
+- Unscored questions contribute to `questions` and `unscoredQuestions`, but not to quality denominators.
+- Latency percentiles use nearest-rank: `sorted[Math.ceil(p * n) - 1]`.
+- If there are no scored questions, quality metrics should be `null` rather than `0`, so the report does not imply poor retrieval where no ground truth exists.
+
 ### Modified File: `docs/rag/eval/baseline-questions.json`
 
 Keep the file, but formalize it as the golden retrieval fixture.
@@ -308,6 +363,8 @@ Rules:
 - `tags`: optional array, e.g. `['architecture', 'embedding']`.
 
 The initial fixture can remain tiny. The goal of this spec is the harness, not a perfect dataset. For a demo/interview, manually curate 10-20 questions after indexing a representative note set.
+
+`expectedAnswerPoints` validation is intentionally minimal in this phase: require an array of strings when present, and do not normalize or mutate it. Retrieval eval does not consume answer points.
 
 ### New File: `scripts/rag-eval-retrieval.js`
 
@@ -336,6 +393,17 @@ Defaults:
 - Embedding model/base URL: same defaults as `createOllamaEmbeddings()`
 - Vector store directory: must be explicit through `AIDOC_RAG_VECTOR_STORE` unless a safe local default can be resolved without Electron.
 
+The macOS path above matches the current Electron app default. On Linux/Windows, use the platform-specific Electron `userData` equivalent and append `LanceDB/ragVectorStore`.
+
+The CLI must validate that the eval embedding configuration matches the saved RAG index profile before running questions:
+
+1. Read `index-profile.json` from `AIDOC_RAG_VECTOR_STORE`.
+2. If the profile is missing, fail instead of self-healing. Eval should not silently bless a possibly stale index.
+3. Compare `embeddingProvider`, `embeddingModel`, and `embeddingDim` with the CLI embedding config.
+4. On mismatch, fail with the same profile mismatch style used by runtime RAG startup.
+
+Implementation note: do **not** call `ensureRagIndexProfile()` from the CLI because that helper can self-heal a missing sidecar. Use `readProfile()`, `compareProfile()`, and `buildProfileMismatchMessage()`, or add a strict helper such as `assertRagIndexProfileMatches()` with `allowMissingProfile: false`.
+
 If `AIDOC_RAG_VECTOR_STORE` is missing, the script should fail with an actionable message:
 
 ```text
@@ -358,6 +426,19 @@ Latency p50/p95: 132ms / 280ms
 Report: docs/rag/eval/latest-report.json
 ```
 
+### Modified File: `scripts/rag-eval-baseline.js`
+
+Keep `eval:rag:baseline` as a lightweight fixture validation command, but move shared fixture validation into the new library described below. The baseline script should require the shared `validateQuestion()` instead of keeping a second schema definition.
+
+### Modified File: `.gitignore`
+
+Generated retrieval reports should not be committed by default:
+
+```gitignore
+docs/rag/eval/latest-report.json
+docs/rag/eval/reports/
+```
+
 ### Modified File: `package.json`
 
 Add:
@@ -370,7 +451,7 @@ Add:
 }
 ```
 
-Keep `eval:rag:baseline` for fixture validation, or make it call the validation mode of the new script. Do not remove it in this phase unless the implementation plan explicitly updates references.
+Keep `eval:rag:baseline` for lightweight fixture validation. It should use the shared validation library rather than duplicating schema logic.
 
 ## Report Format
 
@@ -428,7 +509,7 @@ Write `docs/rag/eval/latest-report.json`.
             "headingPath": ["RAG", "Embedding"],
             "blockType": "paragraph",
             "distance": 0.1234,
-            "score": 0.8766,
+            "displaySimilarity": 0.8766,
             "contentHash": "abcd1234",
             "preview": "# RAG The project uses Ollama /api/embed for local embeddings."
           }
@@ -468,13 +549,16 @@ scripts/rag-eval-retrieval.js
   lancedb.connect(vectorStoreDirectory)
   open rag_vectors
   createOllamaEmbeddings(config)
-  for each question:
+  verify CLI embedding config matches index-profile.json
+  for each question, serially:
     retrieveVectorCandidates({ query, k, noteId, table, embeddings })
     compute per-question metrics
   aggregate metrics
   write latest-report.json
   print terminal summary
 ```
+
+Questions run serially by default. Parallel evaluation would distort local Ollama latency and should be a future benchmark mode with explicit concurrency controls.
 
 ## Error Handling
 
@@ -505,6 +589,28 @@ Reuse `createOllamaEmbeddings()` errors. The eval script should add context:
 RAG retrieval eval could not embed query rag-001: <Ollama error>
 ```
 
+`retrieveVectorCandidates()` should rethrow embedding failures. The CLI catches per-question failures, adds the question id, and exits non-zero rather than writing a successful report with missing retrievals.
+
+### Embedding profile mismatch
+
+Fail before running questions:
+
+```text
+Existing LanceDB rag_vectors index profile does not match the current embedding configuration:
+  - embeddingModel: stored "bge-m3", current "nomic-embed-text"
+Delete the directory below and restart the app to rebuild:
+  /Users/example/Library/Application Support/unpressnote/LanceDB/ragVectorStore
+```
+
+### Missing index profile
+
+Fail before running questions:
+
+```text
+RAG index profile was not found at <dir>/index-profile.json.
+Open the app and rebuild/reindex notes before running retrieval evaluation.
+```
+
 ### Fixture has no expected IDs
 
 Do not fail. Mark question `unscored: true` and still write its trace. This supports exploratory questions while the dataset is being curated.
@@ -529,7 +635,9 @@ Cases:
 2. note-level relevance is used when expected chunk IDs are empty.
 3. question with no expected IDs is marked unscored.
 4. aggregate metrics ignore unscored questions for hit/recall/MRR denominators.
-5. latency p50/p95/max are computed deterministically.
+5. aggregate recall/MRR use macro-average over scored questions.
+6. miss sets `firstRelevantRank: null` and `mrr: 0`.
+7. latency p50/p95/max use nearest-rank percentiles deterministically.
 
 ### New Test File: `electron/rag/retrieval/vectorRetriever.test.js`
 
@@ -540,9 +648,11 @@ Cases:
 1. calls `embeddings.embedQuery(query)`.
 2. builds a search chain with cosine distance and limit.
 3. applies `where` only when `noteId` is supplied.
-4. maps LanceDB rows to standard candidates with rank, distance, score, pageContent, and full metadata.
+4. maps LanceDB rows to standard candidates with rank, distance, `displaySimilarity`, pageContent, and full metadata.
 5. returns a trace with timings and candidate previews.
 6. preserves `headingPath` as a plain array via existing `normalizeHeadingPath`.
+7. rejects unsafe `noteId` filter values before building `where`.
+8. rethrows embedding adapter failures.
 
 Stub shape:
 
@@ -559,11 +669,26 @@ const table = {
 
 ### New or Modified Test File: `scripts/rag-eval-retrieval.test.js`
 
-Keep script logic testable by exporting pure functions from a companion module, for example:
+Keep script logic testable by exporting pure functions from a companion module:
 
 ```text
 scripts/rag-eval-retrieval-lib.js
 ```
+
+Required exports:
+
+```js
+module.exports = {
+  validateQuestion,
+  validateQuestions,
+  resolveConfigFromEnv,
+  buildReport,
+  formatTerminalSummary,
+  assertEvalProfileMatchesIndex,
+}
+```
+
+Keep IO and network work in `scripts/rag-eval-retrieval.js`: `fs.readFileSync`, `fs.writeFileSync`, `lancedb.connect`, `openTable`, and real embedding calls. Keep deterministic validation/report formatting in `rag-eval-retrieval-lib.js`, so tests need no mock framework.
 
 Cases:
 
@@ -572,6 +697,8 @@ Cases:
 3. builds report JSON from stub retrieval results.
 4. prints terminal summary values with stable formatting.
 5. missing `AIDOC_RAG_VECTOR_STORE` returns an actionable error.
+6. missing index profile fails.
+7. index profile mismatch fails with profile diff.
 
 ### Existing Test Commands
 
@@ -618,11 +745,14 @@ This manual command requires:
 
 - App runtime RAG search and eval CLI share the same vector retrieval core.
 - `RagVector.performRAG()` keeps its current renderer-facing return contract.
-- Retrieval candidates include `chunkId`, `noteId`, `headingPath`, `blockType`, `contentHash`, rank, distance, score, and preview.
+- Retrieval candidates include `chunkId`, `noteId`, `headingPath`, `blockType`, `contentHash`, rank, distance, `displaySimilarity`, and preview.
 - Eval fixture validation still works.
+- `eval:rag:baseline` and `eval:rag:retrieval` share one `validateQuestion()` implementation.
 - Real retrieval eval can run from CLI against an existing local LanceDB RAG index.
+- Real retrieval eval refuses to run when CLI embedding config does not match `index-profile.json`.
 - Report JSON includes config, summary metrics, per-question metrics, and retrieval traces.
 - Questions without expected IDs are traced but excluded from aggregate retrieval quality metrics.
+- Generated reports are ignored by git by default.
 - Tests cover metrics, trace mapping, fixture validation, and the retrieval core with stubs.
 - Existing `test:embedding`, `test:rag`, `test:ai-generation`, and `build` continue to pass.
 
@@ -642,4 +772,4 @@ This spec intentionally creates the measurement layer first. It enables:
 
 This work gives a clean explanation:
 
-> I built the RAG pipeline as measurable infrastructure. TipTap structured chunking controls input quality; LanceDB/Ollama stores and retrieves local embeddings; metadata persistence makes every result traceable; the retrieval eval runner measures Recall@k and MRR against golden questions; traces show which chunk each query hit, what model/index was used, and where retrieval failed. That makes later hybrid retrieval, rerank, and citation work empirical rather than anecdotal.
+> I built the RAG pipeline as measurable infrastructure. TipTap structured chunking makes note structure observable and addressable; LanceDB/Ollama stores and retrieves local embeddings; metadata persistence makes every result traceable; the retrieval eval runner measures Recall@k and MRR against golden questions; traces show which chunk each query hit, what model/index was used, and where retrieval failed. That makes later hybrid retrieval, rerank, and citation work empirical rather than anecdotal.
