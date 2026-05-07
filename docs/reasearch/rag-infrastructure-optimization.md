@@ -41,6 +41,17 @@ delta          0.00
 
 因此，下一条主线建议是：**扩展真实题集 + 轻量 answer/citation eval**。面试展示项目不需要上复杂 LLM judge 或 tracing 平台，先用确定性指标解释系统质量即可。
 
+### 0.A Cross-encoder rerank（A1 实施已落地）
+
+- `electron/rag/retrieval/rerankStrategy.js` 抽象出 rerank 策略接口（`{ name, async rerank({ query, candidates, k }) }`），并提供 `createHeuristicStrategy` 适配现有 `reranker.js` 的启发式实现，行为零变化。
+- `electron/rag/retrieval/crossEncoderReranker.js` 提供 cross-encoder 策略，按 `scoreFn({ query, passage })` 评分降序、保留 originalRank、对非有限分数兜底为 0、最后切到 k。
+- `electron/rag/retrieval/crossEncoderModel.js` 用 transformers.js（`@xenova/transformers@^2.17.2`）懒加载 `Xenova/bge-reranker-base`（int8 量化 ONNX），单例 pipeline 全局复用，`text-classification` 流水线接受 `{ text, text_pair }`，返回 `[{ score }]`。
+- `electron/rag/retrieval/hybridRetriever.js#retrieveHybridCandidates` 接受可选 `rerankStrategy` 参数；trace.retriever 仍是 `'hybrid-rerank'`（heuristic）或 `'hybrid-' + strategy.name`（其他）。
+- `electron/RagVector.js#performRAG(query, k, noteId, options)` 接受 `options.rerankStrategyName`，默认 `'heuristic'`；当为 `'cross-encoder'` 时构建并复用单例 strategy。IPC / preload 透传 options。
+- `scripts/rag-eval-retrieval.js` 支持 `EVAL_RAG_RETRIEVERS=...,hybrid-cross-rerank` 走 cross-encoder 路径；`computeDeltas` 把 `'hybrid-cross-rerank'` 排在 `'hybrid-rerank'` 之后。
+- 模型权重通过 `npm run model:download:reranker` 按需下载到 `resources/transformers/Xenova/bge-reranker-base/`（被 `.gitignore` 排除），`resources/transformers/BAAI/bge-reranker-base/.gitkeep` 作为 packaging 目录占位。
+- runtime 默认仍为 `heuristic`；`hybrid-cross-rerank` 与 `hybrid-rerank` 的 baseline delta 与 default 切换决策见下文（Task 1.9 实测后回填）。
+
 ---
 
 ## 一、当前结论

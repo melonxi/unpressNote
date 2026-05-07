@@ -156,11 +156,26 @@ const path = require('path');
    - `AnsReady`：topK 证据是否同时找对来源并覆盖全部答案要点
    - `PointCov`：`expectedAnswerPoints` 在 topK 证据里的平均覆盖率
 7. 看 `docs/rag/eval/latest-report.json`：
-   - `summary.byRetriever.{vector,hybrid,hybrid-rerank}` —— 整体指标
-   - `summary.deltas` —— hybrid 的净改进
+   - `summary.byRetriever.{vector,hybrid,hybrid-rerank,hybrid-cross-rerank?}` —— 整体指标
+   - `summary.deltas` —— 相邻 retriever 的净改进
    - `summary.wins` —— 哪些题 hybrid 赢、哪些 vector 反而赢
    - `results[].byRetriever.<name>.metrics.missingExpectedNoteIds` —— 没命中的 ID 列表
    - `results[].byRetriever.<name>.answerReadiness.missingAnswerPoints` —— 找到来源但证据不够回答时，缺的答案要点
+
+## 支持的 retriever 名
+
+CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever：
+
+- `vector`：纯向量检索（LanceDB cosine）。基线参照。
+- `hybrid`：vector + keyword（FlexSearch + CJK bigram）并行检索 + RRF 融合。
+- `hybrid-rerank`（默认含）：在 `hybrid` 的 RRF top 20 候选上跑 deterministic-v1 启发式 rerank（rrf score + vector 相似度 + token / heading overlap + exact phrase）到 top 5。
+- `hybrid-cross-rerank`：在 `hybrid` 的 RRF top 20 候选上跑 cross-encoder 语义 rerank 到 top 5。
+  - 模型：`Xenova/bge-reranker-base`（int8 ONNX，约 70-90MB 推理权重）
+  - 模型位置：`resources/transformers/Xenova/bge-reranker-base/`，需要先 `npm run model:download:reranker`（一次性下载，被 `.gitignore` 排除）
+  - 延迟：rerank 单题 600~1600ms（CPU，20 候选），p95 显著高于 heuristic
+  - 默认不开启，按需附加：`EVAL_RAG_RETRIEVERS=vector,hybrid,hybrid-rerank,hybrid-cross-rerank npm run eval:rag:retrieval`
+  - 运行时启用（renderer / IPC）：`window.electronAPI.performRAG(query, k, noteId, { rerankStrategyName: 'cross-encoder' })`
+
 
 ## 常见误区
 
