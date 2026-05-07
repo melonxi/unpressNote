@@ -191,3 +191,87 @@ test('ms is computed from injected now()', async () => {
   })
   assert.equal(result.ms, 42)
 })
+
+test('falls back to [question] when generate throws', async () => {
+  const result = await expandQuery({
+    question: '如何让本地知识库回答得更准？',
+    generate: async () => { throw new Error('network down') },
+    now: () => 0,
+  }).catch((e) => e)
+  assert.ok(!(result instanceof Error), 'expandQuery must not propagate generate() errors')
+  assert.deepEqual(result.queries, ['如何让本地知识库回答得更准？'])
+  assert.deepEqual(result.rewrites, [])
+  assert.equal(result.skipped, false)
+  assert.equal(result.error, 'network down')
+})
+
+test('falls back to [question] when generate returns empty/whitespace text', async () => {
+  for (const text of ['', '   ', '\n\t  ']) {
+    const result = await expandQuery({
+      question: '如何让本地知识库回答得更准？',
+      generate: async () => ({ text }),
+      now: () => 0,
+    })
+    assert.deepEqual(result.queries, ['如何让本地知识库回答得更准？'])
+    assert.deepEqual(result.rewrites, [])
+    assert.equal(result.error, 'no valid rewrites')
+    assert.equal(result.skipped, false)
+  }
+})
+
+test('falls back to [question] when generate returns null/undefined/missing-text shapes', async () => {
+  for (const value of [null, undefined, {}, { text: null }, { text: undefined }]) {
+    const out = await expandQuery({
+      question: '如何让本地知识库回答得更准？',
+      generate: async () => value,
+      now: () => 0,
+    })
+    assert.deepEqual(out.queries, ['如何让本地知识库回答得更准？'])
+    assert.deepEqual(out.rewrites, [])
+    assert.equal(out.error, 'no valid rewrites')
+  }
+})
+
+test('returns rewrites=[] with error=null when LLM only echoes the original (case-insensitive)', async () => {
+  const original = '如何让本地知识库回答得更准？'
+  const result = await expandQuery({
+    question: original,
+    generate: async () => ({ text: `${original}\n${original.toUpperCase()}\n  ${original}  ` }),
+    now: () => 0,
+  })
+  assert.deepEqual(result.queries, [original])
+  assert.deepEqual(result.rewrites, [])
+  assert.equal(result.error, null)
+  assert.equal(result.skipped, false)
+})
+
+test('prompt structure: system message includes count, user prompt has 原问题/改写 markers', async () => {
+  let captured = null
+  await expandQuery({
+    question: 'bge-m3 在中英文场景下的优势是什么？',
+    generate: async ({ messages }) => { captured = messages; return { text: 'r1\nr2' } },
+    now: () => 0,
+  })
+  assert.equal(captured.length, 2)
+  assert.equal(captured[0].role, 'system')
+  assert.ok(captured[0].content.includes('生成 2 个'),
+    'system prompt must declare the count requested')
+  assert.ok(captured[0].content.includes('每行一个'))
+  assert.ok(captured[0].content.includes('不要输出原问题'))
+  assert.equal(captured[1].role, 'user')
+  assert.ok(captured[1].content.startsWith('原问题：'))
+  assert.ok(captured[1].content.includes('bge-m3 在中英文场景下的优势是什么？'))
+  assert.ok(captured[1].content.endsWith('改写：'))
+})
+
+test('count override propagates into system prompt', async () => {
+  let captured = null
+  await expandQuery({
+    question: 'bge-m3 在中英文场景下的优势是什么？',
+    generate: async ({ messages }) => { captured = messages; return { text: 'r1\nr2\nr3' } },
+    count: 3,
+    now: () => 0,
+  })
+  assert.ok(captured[0].content.includes('生成 3 个'),
+    'system prompt must reflect overridden count')
+})
