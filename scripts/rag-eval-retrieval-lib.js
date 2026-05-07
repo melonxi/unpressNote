@@ -1,3 +1,8 @@
+const {
+  readProfile,
+  compareProfile,
+} = require('../electron/embedding/indexProfile')
+
 function validateQuestion(question, index) {
   const prefix = `Question at index ${index}`
 
@@ -57,8 +62,39 @@ function resolveConfigFromEnv(env = process.env) {
   }
 }
 
+function buildProfileMismatchMessage(reasons, vectorStoreDirectory) {
+  return (
+    'Existing LanceDB rag_vectors index profile does not match the current embedding configuration:\n' +
+    `${reasons.map((r) => `  - ${r}`).join('\n')}\n` +
+    'Delete the directory below and restart the app to rebuild:\n' +
+    `  ${vectorStoreDirectory}`
+  )
+}
+
+function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embeddingDim }) {
+  const stored = readProfile(vectorStoreDirectory)
+  if (!stored) {
+    throw new Error(
+      `RAG index profile was not found at ${vectorStoreDirectory}/index-profile.json.\n` +
+      'Open the app and rebuild/reindex notes before running retrieval evaluation.'
+    )
+  }
+  const current = {
+    schemaVersion: stored.schemaVersion,
+    embeddingProvider: embedding.interfaceType,
+    embeddingModel: embedding.model,
+    embeddingDim,
+  }
+  const cmp = compareProfile(stored, current)
+  if (!cmp.match) {
+    throw new Error(buildProfileMismatchMessage(cmp.reasons, vectorStoreDirectory))
+  }
+  return stored
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
   resolveConfigFromEnv,
+  assertEvalProfileMatchesIndex,
 }
