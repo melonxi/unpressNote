@@ -4,8 +4,8 @@ const {
   RAG_TABLE_NAME,
   createRagIndexProfile,
   ensureRagIndexProfile,
-  mapRagSearchResultItem,
 } = require('./embedding/ragVectorIndex');
+const { retrieveVectorCandidates } = require('./rag/retrieval/vectorRetriever');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -53,6 +53,7 @@ class RagVector extends EventEmitter {
     this.db = null;
     this.table = null;
     this.activeWorkers = new Map(); // 跟踪活动的 workers
+    this.lastRetrievalTrace = null;
   }
 
   async initialize(embeddingConfig) {
@@ -205,26 +206,25 @@ class RagVector extends EventEmitter {
   async performRAG(query, k, noteId = null) {
     console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}`);
     try {
-      const queryVector = await this.embeddings.embedQuery(query);
-      
-      // 创搜索链
-      let searchChain = this.table.search(queryVector)
-        .distanceType("cosine")
-        .limit(k);
-      
-      // 如果指定了noteId，添加过滤条件
-      if (noteId) {
-        searchChain = searchChain.where(`noteid = "${noteId}"`);
-      }
+      const { candidates, trace } = await retrieveVectorCandidates({
+        query,
+        k,
+        noteId,
+        table: this.table,
+        embeddings: this.embeddings,
+      });
 
-      const results = await searchChain.toArray();
+      this.lastRetrievalTrace = trace;
 
-      console.log(`RAG搜索完成，找到 ${results.length} 个结果`);
+      console.log(`RAG搜索完成，找到 ${candidates.length} 个结果`);
 
-      const scoredResults = results.map(mapRagSearchResultItem);
-
-      //console.log("最终评分结果:", scoredResults);
-      return scoredResults;
+      return candidates.map((candidate) => [
+        {
+          pageContent: candidate.pageContent,
+          metadata: candidate.metadata,
+        },
+        candidate.distance,
+      ]);
     } catch (error) {
       console.error('执行RAG搜索时出错：', error);
       throw error;

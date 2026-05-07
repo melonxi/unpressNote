@@ -23,3 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 .worktrees/
+
+# RAG eval generated artifacts
+docs/rag/eval/latest-report.json
+docs/rag/eval/reports/
