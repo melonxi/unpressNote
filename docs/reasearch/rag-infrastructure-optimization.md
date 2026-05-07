@@ -79,6 +79,22 @@ delta          0.00
 - 不引入 cache、不引入 lightweight model profile、不改 IPC、不改 CLI eval（题集需要先增加 `dialogHistory` 字段，作为单独任务处理）。
 - 单元测试 14 个（src/rag/query/standalone.test.js），覆盖 happy path / 跳过条件 / fallback / 历史截断 / prompt 结构 / 同步参数校验 / 注入 now() 计时。`docChatStore` 的集成靠 manual e2e 验证（见下）。
 
+**Manual e2e（2026-05-07，部分 deferred）：**
+
+CLI smoke test 通过：模块在 ESM 环境下可以被 import；用 mock `generate` 调用产出符合契约的 `{ rewritten, original, ms, skipped: false, error: null }`；prompt 结构符合 spec（`对话历史：` 起始、`独立问题：` 结尾、`用户：`/`助手：` 渲染）。
+
+下面三类场景需要在运行的 Electron app + 真实 chat profile 下手动验证（CLI 环境无法启动 Electron GUI，等用户在本机验证）：
+
+| 场景 | 原 question | 期望 | 验证步骤 |
+|---|---|---|---|
+| 首轮跳过 | 任意（如 "bge-m3 是什么？"） | `assistantMessage.standaloneQuery.skipped === true`，无 LLM 调用 | 新建 docChat，开 useRag，发首轮，devtools 看 `currentDocChat.messages.at(-1).standaloneQuery` |
+| 指代追问 | 在上一轮回答后发送 "它和 e5 比怎么样？" | `rewritten` 把 "它" 消解为 "bge-m3" 之类的具体词 | 同上，对比 `rewritten` 与 `original` |
+| 已独立问题 | 单轮 "bge-m3 适合中文吗？" | `rewritten` 接近原问题或原样 | 同上 |
+
+需要记录的指标：`standaloneQuery.ms` 平均值（取决于 chat profile 模型与网络）。生成阶段仍用原 question——这是 spec 关键不变量，要在 UI / chat 历史里确认看到的依然是用户原文。
+
+如 e2e 验证发现重写质量不达预期（过度改写 / 漏指代 / 输出非问题文本），下一步是在 prompt 中加 1-2 个 few-shot 例子，作为 v2 微调；目前 prompt 只有规则列表无示例。
+
 ---
 
 ## 一、当前结论
