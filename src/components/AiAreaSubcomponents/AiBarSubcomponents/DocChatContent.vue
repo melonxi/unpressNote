@@ -134,8 +134,11 @@
             </template>
             
             <!-- 直接显示 RAG 信息 -->
-            <div v-if="message.role === 'assistant' && message.ragInfo" class="rag-info">
-              <div v-for="(groupedInfo, noteId) in groupRagInfoByNoteId(message.ragInfo)" :key="noteId" class="rag-group">
+            <div v-if="message.role === 'assistant' && getRagSources(message).length" class="rag-info">
+              <div v-if="message.citationValidation?.invalidCitationIds?.length" class="citation-warning">
+                存在无效引用：{{ message.citationValidation.invalidCitationIds.map(id => `[${id}]`).join(' ') }}
+              </div>
+              <div v-for="(groupedInfo, noteId) in groupRagInfoByNoteId(getRagSources(message))" :key="noteId" class="rag-group">
                 <div class="rag-group-header">
                   <div class="title-section">
                     <h4 class="rag-note-title clickable" @click="openAndNavigateToNote(noteId)">
@@ -152,7 +155,9 @@
                         :show-arrow="false"
                       >
                         <span class="rag-score" @click="showRagDetails(info)">
-                          Score: {{ info.score.toFixed(3) }}
+                          <template v-if="info.citationId">[{{ info.citationId }}]</template>
+                          {{ info.headingLabel || `Chunk ${info.chunkIndex ?? infoIndex + 1}` }}
+                          <span v-if="Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
                         </span>
                       </el-tooltip>
                     </div>
@@ -404,7 +409,10 @@
     >
       <div v-if="selectedRagInfo">
         <p><strong>笔记标题：</strong>{{ selectedRagInfo.noteTitle }}</p>
-        <p><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
+        <p v-if="selectedRagInfo.citationId"><strong>引用编号：</strong>[{{ selectedRagInfo.citationId }}]</p>
+        <p v-if="selectedRagInfo.chunkId"><strong>Chunk ID：</strong>{{ selectedRagInfo.chunkId }}</p>
+        <p v-if="selectedRagInfo.headingLabel"><strong>标题路径：</strong>{{ selectedRagInfo.headingLabel }}</p>
+        <p v-if="Number.isFinite(selectedRagInfo.score)"><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
         <p><strong>完整内容：</strong>{{ selectedRagInfo.content }}</p>
       </div>
     </el-dialog>
@@ -659,6 +667,16 @@ const groupRagInfoByNoteId = (ragInfo) => {
     return acc;
   }, {});
 };
+
+const getRagSources = (message) => {
+  if (Array.isArray(message?.citations) && message.citations.length > 0) {
+    return message.citations
+  }
+  if (Array.isArray(message?.ragInfo)) {
+    return message.ragInfo
+  }
+  return []
+}
 
 // 新增：RAG 详情相关的状态和方法
 const ragDetailsVisible = ref(false)
@@ -1133,6 +1151,11 @@ const isMarkdown = (text) => {
   color: var(--text-primary);
 }
 
+.citation-warning {
+  color: var(--el-color-warning);
+  padding: 4px 6px;
+}
+
 .rag-group {
   margin-bottom: 8px;
   padding: 6px;
@@ -1188,6 +1211,7 @@ h4.rag-note-title {
   cursor: pointer;
   transition: background-color 0.2s;
   font-size: 0.9em;
+  white-space: nowrap;
 }
 
 .rag-score:hover {

@@ -89,6 +89,16 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle('addDocumentToVectorStoreCached', async (event, docs) => {
+    try {
+      const result = await ragVector.addDocumentsCached(docs);
+      return result;
+    } catch (error) {
+      console.error('Error adding cached documents to vector store:', error);
+      throw error;
+    }
+  });
+
     // 从RAG向量存储中移除文档
   ipcMain.handle('removeDocumentsFromVectorStore', async (event, noteId) => {
     try {
@@ -117,6 +127,15 @@ app.whenReady().then(() => {
       return ragVector.vectorStoreDirectory;
     } catch (error) {
       console.error('Error deleting saved index:', error);
+      throw error;
+    }
+  });
+
+  ipcMain.handle('getRagIndexStatus', async () => {
+    try {
+      return await ragVector.getIndexStatus();
+    } catch (error) {
+      console.error('Error reading RAG index status:', error);
       throw error;
     }
   });

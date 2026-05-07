@@ -627,6 +627,21 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
+  async function getKnowledgeBaseNotesWithContent() {
+    const notes = await getAllNotes()
+    const activeNotes = notes.filter(note => note.is_in_knowledge_base && !note.is_trash)
+    const result = []
+
+    for (const note of activeNotes) {
+      result.push({
+        ...note,
+        content: await getNoteContent(note.id),
+      })
+    }
+
+    return result
+  }
+
   function selectAllNotes() {
     const allNoteIds = Object.keys(noteTreeMap.value).filter(id => !noteTreeMap.value[id].is_trash);
     selectedNotes.value = allNoteIds;
@@ -875,6 +890,7 @@ export const useNoteStore = defineStore('notes', () => {
     favoriteNotes,
     toggleFavorite,
     getAllNotes,
+    getKnowledgeBaseNotesWithContent,
     currentNote,
     selectAllNotes,
     expandedNodes,

@@ -50,6 +50,80 @@ export const useRagStore = defineStore('rag', () => {
     await window.electronAPI.addDocumentToVectorStore(docs);
   }
 
+  async function createDocsForNote(note, timestamp = Date.now()) {
+    const noteContent = note.content || await noteStore.getNoteContent(note.id)
+    const chunks = chunkTipTapDocument(noteContent, {
+      noteId: note.id,
+      source: 'note',
+      timestamp,
+    })
+
+    return chunks.map(chunk => ({
+      pageContent: chunk.pageContent,
+      metadata: {
+        noteId: chunk.metadata.noteId,
+        chunkId: chunk.metadata.chunkId,
+        chunkIndex: chunk.metadata.chunkIndex,
+        headingPath: chunk.metadata.headingPath,
+        blockType: chunk.metadata.blockType,
+        tokenEstimate: chunk.metadata.tokenEstimate,
+        contentHash: chunk.metadata.contentHash,
+        source: chunk.metadata.source,
+        timestamp: chunk.metadata.timestamp,
+      },
+    }))
+  }
+
+  async function getRagIndexStatus() {
+    return window.electronAPI.getRagIndexStatus()
+  }
+
+  async function rebuildRagIndex({ clearFirst = false, onProgress = null } = {}) {
+    if (!globalStore.isVectorStoreInitialized || clearFirst) {
+      if (clearFirst) {
+        await window.electronAPI.deleteSavedRagIndex()
+        globalStore.isVectorStoreInitialized = false
+      }
+      await globalStore.initializeVectorStores()
+    }
+
+    const notes = await noteStore.getKnowledgeBaseNotesWithContent()
+    const summary = {
+      totalNotes: notes.length,
+      processedNotes: 0,
+      indexedChunks: 0,
+      cachedChunks: 0,
+      failedNotes: 0,
+      failures: [],
+      currentNoteTitle: '',
+    }
+
+    onProgress?.({ ...summary })
+
+    for (const note of notes) {
+      summary.currentNoteTitle = note.title
+      onProgress?.({ ...summary })
+
+      try {
+        const docs = await createDocsForNote(note)
+        if (docs.length > 0) {
+          const result = await window.electronAPI.addDocumentToVectorStoreCached(docs)
+          summary.indexedChunks += result.indexedChunks || docs.length
+          summary.cachedChunks += result.cachedChunks || 0
+        }
+      } catch (error) {
+        summary.failedNotes += 1
+        summary.failures.push({ noteId: note.id, title: note.title, error: error.message })
+      } finally {
+        summary.processedNotes += 1
+        onProgress?.({ ...summary })
+      }
+    }
+
+    summary.currentNoteTitle = ''
+    return summary
+  }
+
   async function performRAG(query, k = 5, noteId = null) {
     if (!globalStore.isVectorStoreInitialized) {
       console.log('Vector store not initialized. Initializing...');
@@ -115,6 +189,8 @@ export const useRagStore = defineStore('rag', () => {
 
   return {
     addDocumentToVectorStore,
+    getRagIndexStatus,
+    rebuildRagIndex,
     removeDocumentFromVectorStore,
     updateDocumentInVectorStore,
     performRAG,

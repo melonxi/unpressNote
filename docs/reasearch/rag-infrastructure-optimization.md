@@ -1,12 +1,12 @@
 # AI Note RAG 基建优化研究
 
-> 本文档面向当前项目（Electron + Vue 3 + 本地 AI 笔记应用，`unpressnote@0.2.0`）作为 RAG 能力展示项目的优化建议。本文已按 2026-05-07 合并后的代码状态修订：聊天/生成模型接入层已迁移到 Vercel AI SDK，RAG embedding 已迁移为 Ollama-only，结构化 chunking、chunk metadata 持久化、retrieval 评估基建均已落地。
+> 本文档面向当前项目（Electron + Vue 3 + 本地 AI 笔记应用，`unpressnote@0.2.0`）作为面试展示型个人知识库 RAG 项目的优化建议。本文已按 2026-05-07 当前工作区状态修订：聊天/生成模型接入层已迁移到 Vercel AI SDK，RAG embedding 已迁移为 Ollama-only，结构化 chunking、chunk metadata、hybrid retrieval、deterministic rerank v1、citation、retrieval eval、answer readiness eval、RAG 索引状态 UI、手动重建与基础 chunk cache 均已有可运行版本。
 
 ---
 
 ## 零、本期进度（2026-05-07）
 
-继上一版 v2.0 之后已完成：
+继上一版 v2.2 之后，当前工作区已完成：
 
 - TipTap 结构化 chunker（`src/rag/chunking/tiptapChunker.js`）
 - chunk metadata 持久化到 LanceDB（`chunkId`/`headingPath`/`blockType`/`tokenEstimate`/`contentHash` 11 列 schema）
@@ -17,11 +17,29 @@
 - 检索 trace（`traceId`/`embedding`/`timings`/`candidates+preview`）已在 `RagVector.lastRetrievalTrace` 在内存中保留一份
 - profile gate：CLI 不接受 self-heal，`index-profile.json` 缺失或与 CLI embedding 配置不一致都会 fail-fast
 - 共享黄金题集 schema（`scripts/rag-eval-retrieval-lib.js#validateQuestion`）
-- **Hybrid retrieval + RRF**：`bigramTokenizer` + `keywordRetriever` + `hybridRetriever`，runtime 默认走 hybrid，CLI 单次跑出 vector vs hybrid 并排报告（含 deltas、wins、per-question winner）
+- **Hybrid retrieval + RRF**：`bigramTokenizer` + `keywordRetriever` + `hybridRetriever`，CLI 单次跑出 vector / hybrid / hybrid-rerank 并排报告（含 deltas、wins、per-question winner）
+- **Deterministic rerank v1**：`electron/rag/retrieval/reranker.js` 已落地，runtime 默认走 `hybrid-rerank`，在 hybrid top 20 上按 RRF 分、向量相似度、token overlap、heading overlap、exact phrase 二次排序到 top 5
+- **Citation / source grounding 第一版**：RAG 聊天会把 retrieval evidence 编号，要求答案使用 `[n]` 引用，并保存 `citations` / `citationValidation`
+- **Answer readiness eval 第一版**：retrieval eval 已用 `expectedAnswerPoints` 检查 topK 证据的答案要点覆盖率，并输出 `AnsReady` / `PointCov`
+- **黄金题集首版**：`docs/rag/eval/baseline-questions.json` 已从 1 条占位扩到 12 条（11 scored + 1 negative）
+- **本地种子笔记 + RAG 索引验收**：当前测试库有 7 条 RAG 主题笔记、21 个 chunks，`eval:rag:retrieval` 可跑通
+- **RAG index management 第一版**：`getRagIndexStatus` IPC、Storage Settings 状态展示、手动重建入口、重建进度、基础 chunk cache 已落地
+- **启动隔离**：app 启动时笔记加载不再被 vector store 初始化失败阻断
+- **LanceDB runtime 兼容修复**：`table.toArray()` 不存在时兼容 `table.query().limit(count).toArray()`
 
-当前最大缺口：**黄金题集仍只有 1 条占位题**。所有评估基建（vector / hybrid 对比、Recall@k / MRR、missing-IDs 诊断）已就绪，但没数据 → 报告 `summary` 全是 `null`，"hybrid 让 Recall@5 涨了"还只是假设。
+当前 eval 结果（基于可控种子笔记）：
 
-下一阶段瓶颈从"评估能不能做"变成"**让评估有题可做**"，再到"用评估去推动 citation / rerank / 增量索引等改进"。
+```text
+Questions: 12  Scored: 11  Unscored: 1
+vector         Hit@5 1.00  Recall@5 1.00  MRR 1.00  AnsReady 0.73  PointCov 0.89
+hybrid         Hit@5 1.00  Recall@5 1.00  MRR 1.00  AnsReady 0.73  PointCov 0.89
+hybrid-rerank  Hit@5 1.00  Recall@5 1.00  MRR 1.00  AnsReady 0.73  PointCov 0.89
+delta          0.00
+```
+
+这个结果的意义是**链路验收 + 初步质量诊断**。因为笔记与题目是为了验收流程人工写入，数据干净且主题集中，所以 vector、hybrid 和 hybrid-rerank 的检索指标都满分。`AnsReady=0.73` 反而更有价值：它暴露了“找到了相关笔记，但 topK 证据不一定覆盖所有答案要点”的问题。下一阶段瓶颈已经从"检索基建能不能跑"转为"**真实个人笔记问题下的证据排序和答案可信度是否稳定**"。
+
+因此，下一条主线建议是：**扩展真实题集 + 轻量 answer/citation eval**。面试展示项目不需要上复杂 LLM judge 或 tracing 平台，先用确定性指标解释系统质量即可。
 
 ---
 
@@ -40,7 +58,7 @@ Ollama /api/embed 负责本地 embedding
 自写 RAG pipeline 负责 chunking、retrieval、rerank、citation、evaluation
 ```
 
-下一阶段的瓶颈已经不在“模型 SDK 是否先进”，而在 **RAG pipeline 是否完整、可评估、可解释、可演示**。
+下一阶段的瓶颈已经不在“模型 SDK 是否先进”，也不在“检索能否跑通”，而在 **真实个人笔记场景下，证据排序、答案忠实度和引用可信度是否可量化**。
 
 ---
 
@@ -81,19 +99,24 @@ Ollama /api/embed 负责本地 embedding
 - TipTap 结构化 chunking + chunk metadata schema
 - chunk metadata 完整持久化到 LanceDB（`chunkId`/`headingPath`/`blockType`/`tokenEstimate`/`contentHash`）
 - 与 runtime 共享的检索核心 + retrieval trace
-- CLI 检索评估（Recall@k / MRR / latency / per-question 失败诊断）+ 黄金题集 schema 与共享校验
+- CLI 检索评估（Recall@k / MRR / latency / per-question 失败诊断）+ 12 条 baseline 黄金题集 + 共享校验
+- hybrid retrieval：LanceDB vector + FlexSearch keyword + RRF
+- deterministic rerank v1：hybrid top 20 -> rerank top 5，trace 记录原始 rank、rerank score 和各项 scoring signals
+- citation / source grounding v1：答案引用编号、来源列表、无效引用校验
+- RAG index status UI：可查看索引目录、profile、表状态、note 数、chunk 数、错误信息
+- 手动重建 RAG 索引入口与重建进度
+- 基础 chunk cache：同一 note 下 `contentHash` 未变化的 chunk 不重复 embedding
+- app 启动隔离：vector 初始化失败不阻断笔记列表加载
 - 生成模型通过 Vercel AI SDK 统一 OpenAI-compatible / Anthropic
 
 仍然缺失：
 
-- embedding cache
-- 增量索引
-- 混合检索融合层（hybrid + RRF）
-- rerank
+- 真正的增量索引队列（当前是手动重建 + chunk cache，不是后台自动同步）
 - 查询改写
-- citation / source grounding
-- 黄金题集只有 1 条占位，需要扩到 10-20 条
-- 长链 tracing / observability（目前只有内存里的最近一条 trace）
+- answer readiness eval：topK 证据是否覆盖 `expectedAnswerPoints`
+- 更完整的 answer eval：faithfulness、句子级 citation coverage、拒答质量
+- 更真实的个人笔记题集（当前 12 条主要是链路验收题）
+- 长链 tracing / observability（目前只有内存里的最近一条 trace + eval report）
 
 核心判断：
 
@@ -115,12 +138,12 @@ Ollama /api/embed 负责本地 embedding
 |---|---|---|
 | Ingestion | 有 pdfjs / tesseract / readability / turndown | 缺统一文档模型和解析质量分级 |
 | Chunking | TipTap 结构化 chunker 已落地 | 未做语义合并 / 长块再切；overlap 策略待评估 |
-| Embedding | Ollama-only + profile 持久化 + fail-fast | 缺 embedding cache、重建 UX |
-| Index | LanceDB + 11 列 schema + sidecar profile | 缺增量更新、删除同步、重建 UI |
-| Retrieval | 向量检索 + 关键词检索（chunk 级 bigram FlexSearch）+ RRF 融合 + trace | 缺 rerank；keyword 索引启动时全量 rebuild、运行时不增量 |
-| Rerank | 无 | 缺 cross-encoder 或云端 rerank |
-| Generation | Vercel AI SDK 已在用 | 缺 citation-aware prompt 和答案后处理 |
-| Evaluation | CLI Recall@k / MRR / latency / trace + vector vs hybrid A/B / wins / deltas 已可跑 | **黄金题集仅 1 条占位**，缺 faithfulness 和 citation coverage |
+| Embedding | Ollama-only + profile 持久化 + fail-fast + 基础 chunk cache | cache 仍是 note 内 `contentHash` 级别，未做后台队列 / 取消 / 重试 |
+| Index | LanceDB + 11 列 schema + sidecar profile + 状态 UI + 手动重建 | 缺真正增量同步、失败恢复、删除同步的系统化测试 |
+| Retrieval | 向量检索 + 关键词检索（chunk 级 bigram FlexSearch）+ RRF 融合 + trace | keyword 索引启动时全量 rebuild、运行时不增量 |
+| Rerank | deterministic rerank v1 已落地：RRF / similarity / token overlap / heading overlap / exact phrase | 缺 cross-encoder / 云端 rerank provider；需要真实题集验证收益 |
+| Generation | Vercel AI SDK 已在用；RAG 聊天已接 citation-aware prompt | 缺更严格的句子级 citation coverage 与拒答评估 |
+| Evaluation | CLI Recall@k / MRR / latency / trace + vector/hybrid/hybrid-rerank A/B + answer readiness + 12 条 baseline 已可跑 | 题集仍偏链路验收；缺真实个人笔记评估、faithfulness、citation coverage |
 
 ---
 
@@ -130,7 +153,7 @@ Ollama /api/embed 负责本地 embedding
 
 当前项目已移除运行时 LangChain 依赖。继续把 RAG 流程迁回 LangChain 1.x 不划算：
 
-- RAG 展示项目更需要“可解释 pipeline”，而不是更厚的抽象层。
+- local-first 个人知识库 RAG 更需要“可解释 pipeline”，而不是更厚的抽象层。
 - 当前生成模型接入已经由 Vercel AI SDK 承接。
 - 当前 embedding 已经由直接 Ollama HTTP adapter 承接。
 - Chunking / retrieval / rerank / citation 这些核心能力本来就需要项目自定义。
@@ -141,7 +164,7 @@ Ollama /api/embed 负责本地 embedding
 
 ### 4.2 为什么 embedding 切到 Ollama-only 是合理的
 
-这个项目的目标不是做产品级笔记应用，而是展示 RAG 能力。Ollama-only embedding 的优势是：
+这个项目当前正在从 RAG 能力展示推进到产品级个人知识库。Ollama-only embedding 的优势是：
 
 - 本地运行，符合“AI note / local-first”叙事
 - `bge-m3` 适合中英文和多语言检索展示
@@ -237,19 +260,27 @@ UtilityProcess: doc-worker
 
 ### 6.2 Embedding cache 与重建机制
 
-必须补：
+当前已完成第一版：
 
-- `hash(content + embeddingProvider + embeddingModel + embeddingDim) -> vector`
-- 保存当前索引的 embedding profile
-- 发现 profile / dim 不一致时提示用户重建
-- 支持“删除旧索引并重建”的显式 UI
-- 支持重建进度、取消、失败恢复
+- `getRagIndexStatus` 可返回索引目录、profile、表状态、note 数、chunk 数和错误信息
+- Storage Settings 可刷新 RAG 状态、删除索引、手动重建索引
+- 重建流程会扫描 `is_in_knowledge_base=true` 的笔记并按 TipTap chunker 重新生成 docs
+- 基础 cache 按同一 note 下的 `contentHash` 跳过未变化 chunk
+- app 启动隔离已经修正，vector 初始化失败不会导致笔记列表为空
 
-当前已经有 vector dimension fail-fast，这是正确方向；下一步需要把错误转成用户可操作的重建流程。
+仍然需要补：
+
+- cache key 应扩大为 `hash(content + embeddingProvider + embeddingModel + embeddingDim)`，避免同内容跨模型误复用
+- 支持取消、失败恢复、失败笔记重试
+- 支持删除同步：笔记移出知识库或删除后，对应 chunks 必须可靠清理
+- 支持自动/半自动增量索引，而不是只靠手动重建
+- 将重建任务迁出 renderer 驱动，改为 main/worker 持有队列状态
+
+当前版本已经把“索引是否存在、能不能重建”转成了用户可操作流程。下一步不是继续打磨重建 UI，而是把 retrieval 结果接到答案层，补 citation。
 
 ### 6.3 Hybrid retrieval + RRF
 
-单纯向量检索容易漏掉精确术语、文件名、代码符号。建议保留：
+单纯向量检索容易漏掉精确术语、文件名、代码符号。当前 hybrid + RRF 已落地，建议保留：
 
 - LanceDB：语义召回
 - FlexSearch 或 SQLite FTS5：关键词召回
@@ -269,23 +300,44 @@ function rrf(rankings, k = 60) {
 }
 ```
 
+当前 eval 中 vector 和 hybrid 在 12 条种子题上打平，原因是测试集较干净、题目和笔记主题高度一致。这个结果说明 hybrid 没破坏现有召回，但还不能证明它在真实个人笔记上优于 vector。后续需要更真实的题集验证：
+
+- 笔记标题/术语查询
+- 模糊语义查询
+- 跨笔记主题查询
+- 同义词 / 缩写 / 中英混合查询
+
 ### 6.4 Rerank
 
-Rerank 是 RAG 质量最明显的放大器。建议路线：
+Rerank v1 已落地，当前是 deterministic baseline：
+
+- 输入：hybrid fused top 20
+- 输出：rerank top 5
+- 信号：RRF score、vector similarity、query/content token overlap、heading overlap、exact phrase
+- trace：记录 originalRank、rerankScore、rerankSignals
+
+它的意义不是替代 cross-encoder，而是把 rerank 插槽、trace 和 eval 对照先建立起来。后续路线：
 
 - 本地优先：Ollama 如果可用 rerank 模型/接口，再评估接入
-- 工程展示优先：先抽象 `rerank(query, candidates)` 接口
 - 云端可选：Cohere Rerank / Jina Reranker API
 - 本地 cross-encoder 作为后续增强，不建议为了 rerank 重新引入 transformers 作为主线依赖
 
 ### 6.5 Citation / Source grounding
 
-没有 citation 的 RAG 展示说服力很弱。建议：
+第一版已经落地。没有 citation 的 RAG 即使检索命中，也很难成为产品级个人知识库，因为用户不能判断答案依据是否可靠。
 
-- Prompt 要求输出引用标记，例如 `[citation: chunk_id]`
-- 后处理把 `chunk_id` 映射到 note、heading、block position
-- UI 支持点击引用跳转并高亮原文块
-- 答案区展示“引用来源”和“未引用内容”警告
+已完成的最小闭环：
+
+1. retrieval 返回结构化 evidence：`noteId`、`chunkId`、`headingPath`、`preview`、`score`
+2. generation prompt 将 evidence 编号，例如 `[1] [2] [3]`
+3. 要求模型回答中使用引用标记，例如 `[1]`
+4. 后处理校验引用编号是否存在，丢弃或标记无效引用
+5. UI 在答案下方展示来源列表，点击可打开对应 note
+6. 后续再做块级高亮；第一版可以先跳转 note + 展示 headingPath/preview
+
+当前已补了第一版 answer readiness eval：检查 topK 证据是否覆盖 `expectedAnswerPoints`，以及是否具备可引用来源。它不是 LLM judge，但对面试展示很合适：稳定、可复现、能解释为什么“检索命中”不等于“答案可用”。
+
+后续如果继续做，再补真正的 answer/citation eval：检查模型最终答案的要点是否来自被引用证据、引用编号是否覆盖关键结论、反例是否拒答。
 
 ### 6.6 查询改写
 
@@ -299,7 +351,7 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 
 ### 6.7 评估体系
 
-最少建立 20-50 条黄金问答：
+当前已有 12 条 baseline，适合链路验收。面试展示项目建议扩成 15-25 条真实问题，不需要一开始做到产品级 50+ 条：
 
 - 用户问题
 - 期望命中的 noteId / chunkId
@@ -310,8 +362,10 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 
 - Recall@5
 - MRR
-- citation coverage
-- answer faithfulness
+- AnsReady：topK 证据是否足够支撑完整答案
+- PointCov：`expectedAnswerPoints` 覆盖率
+- citation coverage（后续检查最终答案时再做）
+- answer faithfulness（后续检查最终答案时再做）
 - latency p50 / p95
 
 工具可选：
@@ -329,7 +383,7 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 | 项 | 当前判断 |
 |---|---|
 | `chromadb` | 已有 LanceDB，本地笔记场景不需要同时保留 |
-| `@pinecone-database/pinecone` | 本地 RAG 展示项目不应默认依赖云向量库 |
+| `@pinecone-database/pinecone` | local-first 个人知识库不应默认依赖云向量库 |
 | `quill` / `quilljs-markdown` / `vue-quilly` | TipTap 已是主编辑器，应清理旧编辑器残留 |
 | `resources/transformers` / `extraResources` 配置 | embedding 已 Ollama-only，旧本地模型资源不再使用 |
 | `fuse.js` 或 `flexsearch` 二选一 | 当前 Fuse 仍用于 slash command，可先保留；RAG 检索建议统一到 FlexSearch 或 SQLite FTS |
@@ -351,9 +405,9 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 |---|---|
 | Tokenizer | `tiktoken` / `@dqbd/tiktoken`，用于 chunk size 控制 |
 | 中文分词 | `@node-rs/jieba`，用于关键词检索或 SQLite FTS 辅助 |
-| Eval runner | `promptfoo` 或自写脚本 |
+| Answer eval | 当前已有 answer readiness；面试展示先不接 `promptfoo`，除非要展示自动化 LLM judge |
 | Tracing | Langfuse，等 pipeline 稳定后接入 |
-| Index job queue | 自写轻量队列即可，支持进度、取消、重试 |
+| Index job queue | 当前已有手动重建；下一版自写轻量队列，支持进度、取消、重试 |
 
 ---
 
@@ -366,30 +420,36 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 | 1 | 清理 `resources/transformers` 打包残留 | 待办（小活，可任意时机做）|
 | 2 | 设计 chunk metadata schema | ✅ 已完成 |
 | 3 | 实现 TipTap 结构化 chunker | ✅ 已完成 |
-| 4 | 加 embedding cache | 待办（推后；改善索引性能而非 RAG 质量）|
-| 5 | 做索引重建 UI：检测 dim/model 不一致后引导用户重建 | 待办（产品稳健性，非主线）|
-| 6 | **写 10-20 条黄金问答集，先跑 baseline** | **🔴 当前主线**：评估基建 + Hybrid 都就绪，但题集仍 1 条占位 |
+| 4 | 加 embedding cache | ✅ 第一版完成：同 note 下按 `contentHash` 跳过未变化 chunks |
+| 5 | 做索引重建 UI：检测 dim/model 不一致后引导用户重建 | ✅ 第一版完成：状态、刷新、删除、重建、进度 |
+| 6 | 写 10-20 条黄金问答集，先跑 baseline | ✅ 第一版完成：12 条题，11 scored + 1 negative |
 | 7 | LanceDB vector + FlexSearch keyword 的 RRF 融合 | ✅ 已完成 |
-| 8 | 做 citation-aware prompt 与引用回填 | 第 6 项数字落地后接续 |
+| 8 | 做 citation-aware prompt 与引用回填 | ✅ 第一版完成：编号 evidence、引用校验、UI 来源列表 |
+| 9 | deterministic rerank v1 | ✅ 第一版完成：hybrid top 20 -> rerank top 5，eval 增加 `hybrid-rerank` |
+| 10 | **扩展真实个人笔记题集与 answer eval** | ✅ 第一版完成：answer readiness 输出 `AnsReady` / `PointCov`；下一步补真实题 |
+| 11 | **把题集换成真实个人笔记问题** | **🔴 当前主线**：用 15-25 条真实问题暴露 rerank / citation 的真实瓶颈 |
 
-**当前主线是第 6 项**。前面投入的三轮工作（eval 基建 / hybrid / 报告 schema）就为了"用数字讲故事"，现在唯一缺的是数据。authoring guide 见 `docs/rag/eval/AUTHORING.md`。
+**当前主线是第 11 项真实个人笔记题集**。理由：
 
-数字落地后可以走两条线之一：
-- **第 8 项 citation-aware generation**：把 retrieval trace 的 chunkId 接进 prompt + 后处理 + UI（产品说服力最强）
-- **第 4/5 项 embedding cache + 重建 UI**：稳健性与索引生命周期（产品级体验）
+- 检索、rerank、citation 都已经有第一版链路，继续局部优化前需要真实问题暴露瓶颈。
+- 当前 seed baseline 三条检索路径都满分，不能证明 rerank 真实收益。
+- `AnsReady=0.73` 已经说明“找对来源”和“证据足够回答”之间存在差距，下一步应该用真实笔记确认这些差距是否真实存在。
 
-如果第 6 项跑出来发现 hybrid 没显著优势 / 某些题反而退步 → 暂缓 8，回头按 missing-IDs 诊断决定升级 chunker、tokenizer 还是 RRF 参数。
+下一步不建议直接接云 reranker、Langfuse 或 promptfoo。先扩展真实题集，如果真实问题显示 deterministic rerank 不够，再接 cross-encoder 或云端 provider。
 
 ### 8.2 中期：把 RAG 做成可解释 pipeline
 
 | 顺序 | 任务 |
 |---|---|
 | 1 | 抽象 `retrieve(query) -> candidates` |
-| 2 | 抽象 `rerank(query, candidates) -> ranked` |
-| 3 | 接一个 reranker provider |
-| 4 | 增量索引：保存 diff chunk，只重算变更块 |
-| 5 | 将 RAG 重任务迁到 UtilityProcess，并加进度事件 |
-| 6 | 接入 tracing，记录 query、召回 chunk、rerank score、最终引用 |
+| 2 | 抽象 `generateGroundedAnswer(query, evidence) -> answer + citations` |
+| 3 | citation-aware prompt + citation parser + invalid citation guard |
+| 4 | 答案 UI 展示来源，并支持打开 note |
+| 5 | 接一个 reranker provider |
+| 6 | 做 rerank ablation：deterministic vs provider |
+| 7 | 增量索引：保存 diff chunk，只重算变更块 |
+| 8 | 将 RAG 重任务迁到 UtilityProcess，并加进度事件 |
+| 9 | 接入 tracing，记录 query、召回 chunk、rerank score、最终引用 |
 
 ### 8.3 长期：存储和检索统一
 
@@ -407,9 +467,9 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 
 1. **不要再回到 LangChain。** 当前项目已经完成 Vercel AI SDK + Ollama embedding 的拆分，继续自写 RAG pipeline 更利于展示能力。
 2. **不要再引入 transformers v3 作为 embedding 主线。** 如果目标是展示 RAG 工程能力，Ollama-only 更清晰；transformers 只会重新带来模型资源、打包和性能复杂度。
-3. **下一步最该做 chunking + evaluation。** 没有 chunking 和评估，RAG 质量无法证明。
+3. **下一步最该做 citation / source grounding。** 检索基建、基础题集、索引 UI 和 cache 已经跑通，产品级个人知识库需要让答案可核验。
 4. **必须把 embedding 模型版本写进索引生命周期。** bge-m3、维度、baseUrl、profile id 都会影响索引可用性。
-5. **citation 是展示项目的说服力核心。** 能跳回原笔记，比“回答看起来不错”更重要。
+5. **citation 是个人知识库 RAG 的可信度核心。** 能跳回原笔记，比“回答看起来不错”更重要。
 
 ---
 
@@ -430,4 +490,4 @@ Rerank 是 RAG 质量最明显的放大器。建议路线：
 
 ---
 
-*文档版本：v2.2 ｜ 修订日期：2026-05-07*
+*文档版本：v2.3 ｜ 修订日期：2026-05-07*

@@ -47,6 +47,8 @@ test('resolveConfigFromEnv applies defaults for optional vars', () => {
   assert.equal(config.embedding.model, 'bge-m3')
   assert.equal(config.embedding.baseUrl, 'http://localhost:11434')
   assert.equal(config.k, 5)
+  assert.deepEqual(config.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
+  assert.equal(config.rerank.inputK, 20)
 })
 
 test('resolveConfigFromEnv honors explicit overrides', () => {
@@ -176,17 +178,23 @@ test('computeWinner: both hit with equal MRR returns "tie"', () => {
   )
 })
 
-test('computeDeltas returns vector→hybrid arithmetic difference', () => {
+test('computeDeltas returns adjacent retriever arithmetic differences', () => {
   const deltas = computeDeltas({
     vector: { hitRateAtK: 0.6, recallAtK: 0.6, mrr: 0.5 },
     hybrid: { hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65 },
+    'hybrid-rerank': { hitRateAtK: 0.8, recallAtK: 0.82, mrr: 0.7 },
   })
-  assert.equal(deltas.length, 1)
+  assert.equal(deltas.length, 2)
   assert.equal(deltas[0].from, 'vector')
   assert.equal(deltas[0].to, 'hybrid')
   assert.ok(Math.abs(deltas[0].hitRateAtK - 0.18) < 1e-9)
   assert.ok(Math.abs(deltas[0].recallAtK - 0.18) < 1e-9)
   assert.ok(Math.abs(deltas[0].mrr - 0.15) < 1e-9)
+  assert.equal(deltas[1].from, 'hybrid')
+  assert.equal(deltas[1].to, 'hybrid-rerank')
+  assert.ok(Math.abs(deltas[1].hitRateAtK - 0.02) < 1e-9)
+  assert.ok(Math.abs(deltas[1].recallAtK - 0.04) < 1e-9)
+  assert.ok(Math.abs(deltas[1].mrr - 0.05) < 1e-9)
 })
 
 test('computeDeltas returns null delta entry when either side has null metrics', () => {
@@ -224,6 +232,15 @@ test('buildReport produces nested byRetriever shape with winner per question', (
         metrics: { scored: true, relevanceType: 'chunk', hit: true, recallAtK: 1, mrr: 1,
                    firstRelevantRank: 1, expectedCount: 2, retrievedRelevantCount: 2,
                    missingExpectedChunkIds: [], missingExpectedNoteIds: [] },
+        answerReadiness: {
+          scored: true,
+          answerReady: true,
+          citationReady: true,
+          sourceReady: true,
+          pointCoverage: 1,
+          foundAnswerPoints: ['RRF'],
+          missingAnswerPoints: [],
+        },
         trace: { traceId: 't2', retriever: 'hybrid',
                  timings: { embedMs: 10, vectorSearchMs: 5, keywordSearchMs: 1, fuseMs: 1, totalMs: 17 },
                  fusion: { rrfC: 60, overfetch: 20, vectorCount: 20, keywordCount: 8, fusedUniqueCount: 26, finalK: 5 },
@@ -253,6 +270,7 @@ test('buildReport produces nested byRetriever shape with winner per question', (
   assert.equal(report.results[0].winner, 'hybrid')
   assert.equal(report.results[0].byRetriever.vector.metrics.hit, true)
   assert.deepEqual(report.results[0].byRetriever.vector.metrics.missingExpectedChunkIds, ['x'])
+  assert.equal(report.results[0].byRetriever.hybrid.answerReadiness.answerReady, true)
   assert.equal(report.results[0].byRetriever.hybrid.trace.fusion.fusedUniqueCount, 26)
 })
 
@@ -293,8 +311,16 @@ test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins
   const summary = {
     questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
     byRetriever: {
-      vector: { hitRateAtK: 0.61, recallAtK: 0.62, mrr: 0.51, latency: { p50Ms: 132, p95Ms: 280 } },
-      hybrid: { hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65, latency: { p50Ms: 140, p95Ms: 290 } },
+      vector: {
+        hitRateAtK: 0.61, recallAtK: 0.62, mrr: 0.51,
+        answerReadiness: { answerReadyRate: 0.5, pointCoverage: 0.7 },
+        latency: { p50Ms: 132, p95Ms: 280 },
+      },
+      hybrid: {
+        hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65,
+        answerReadiness: { answerReadyRate: 0.72, pointCoverage: 0.86 },
+        latency: { p50Ms: 140, p95Ms: 290 },
+      },
     },
     deltas: [{ from: 'vector', to: 'hybrid', hitRateAtK: 0.17, recallAtK: 0.16, mrr: 0.14 }],
     wins: { vector: 2, hybrid: 11, tie: 5, bothMiss: 2 },
@@ -303,9 +329,9 @@ test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins
 
   assert.match(text, /^RAG Retrieval Eval \(vector vs hybrid\)$/m)
   assert.match(text, /Questions: 20.*Scored: 18.*Unscored: 2/)
-  assert.match(text, /vector\s+0\.61\s+0\.62\s+0\.51\s+132ms\s+280ms/)
-  assert.match(text, /hybrid\s+0\.78\s+0\.78\s+0\.65\s+140ms\s+290ms/)
-  assert.match(text, /delta\s+\+0\.17\s+\+0\.16\s+\+0\.14/)
+  assert.match(text, /vector\s+0\.61\s+0\.62\s+0\.51\s+0\.50\s+0\.70\s+132ms\s+280ms/)
+  assert.match(text, /hybrid\s+0\.78\s+0\.78\s+0\.65\s+0\.72\s+0\.86\s+140ms\s+290ms/)
+  assert.match(text, /vector->hybrid\s+\+0\.17\s+\+0\.16\s+\+0\.14/)
   assert.match(text, /Wins: hybrid 11, vector 2, tie 5, both-miss 2/)
   assert.match(text, /Report: docs\/rag\/eval\/latest-report\.json/)
 })
@@ -321,7 +347,7 @@ test('formatTerminalSummary renders single-retriever runs without delta or wins'
   }
   const text = formatTerminalSummary(summary, 'r.json')
   assert.match(text, /^RAG Retrieval Eval$/m)
-  assert.match(text, /vector\s+1\.00\s+1\.00\s+1\.00\s+16ms\s+16ms/)
+  assert.match(text, /vector\s+1\.00\s+1\.00\s+1\.00\s+n\/a\s+n\/a\s+16ms\s+16ms/)
   assert.equal(text.includes('delta'), false)
   assert.equal(text.includes('Wins:'), false)
 })
@@ -343,7 +369,7 @@ test('formatTerminalSummary renders n/a for null quality metrics', () => {
 
 test('resolveConfigFromEnv exposes retrievers and hybrid params with defaults', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x' })
-  assert.deepEqual(cfg.retrievers, ['vector', 'hybrid'])
+  assert.deepEqual(cfg.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
   assert.deepEqual(cfg.hybrid, { overfetch: 20, rrfC: 60 })
 })
 

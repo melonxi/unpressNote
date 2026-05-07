@@ -4,9 +4,11 @@ const electronAPI = {
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
   
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
+  addDocumentToVectorStoreCached: (docs) => ipcRenderer.invoke('addDocumentToVectorStoreCached', docs),
   removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId),
   performRAG: (query, k, noteId = null) => ipcRenderer.invoke('performRAG', query, k, noteId),
   deleteSavedRagIndex: () => ipcRenderer.invoke('deleteSavedRagIndex'),
+  getRagIndexStatus: () => ipcRenderer.invoke('getRagIndexStatus'),
 
   addNoteToVectorStore: (noteId, summary) => ipcRenderer.invoke('addNoteToVectorStore', noteId, summary),
   removeNoteFromVectorStore: (noteId) => ipcRenderer.invoke('removeNoteFromVectorStore', noteId),

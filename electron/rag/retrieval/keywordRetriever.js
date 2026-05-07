@@ -13,7 +13,12 @@ async function buildKeywordIndex({ table, tokenizer = defaultTokenize, now = () 
   const idToRow = new Map()
   let chunkCount = 0
 
-  const rows = await table.toArray()
+  const rows = typeof table.toArray === 'function'
+    ? await table.toArray()
+    : await (async () => {
+        const rowCount = await table.countRows()
+        return rowCount > 0 ? table.query().limit(rowCount).toArray() : []
+      })()
   for (const row of rows) {
     const id = row?.chunkid
     if (typeof id !== 'string' || id.length === 0) continue

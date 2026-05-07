@@ -10,6 +10,14 @@ function ensureApi() {
   return window.electronAPI.aiGeneration
 }
 
+export function toPlainIpcData(value) {
+  if (value === undefined) {
+    return undefined
+  }
+
+  return JSON.parse(JSON.stringify(value))
+}
+
 function toUsageInfo(usage) {
   if (!usage) {
     return null
@@ -24,7 +32,7 @@ function toUsageInfo(usage) {
 
 export async function generateChatCompletion(payload) {
   const api = ensureApi()
-  const result = await api.generate(payload)
+  const result = await api.generate(toPlainIpcData(payload))
 
   return {
     ...result,
@@ -81,12 +89,12 @@ export async function streamChatCompletion({
       cleanupFns.push(() => signal.removeEventListener('abort', abortHandler))
     }
 
-    api.stream({
+    api.stream(toPlainIpcData({
       requestId,
       profile,
       messages,
       options,
-    }).catch((error) => {
+    })).catch((error) => {
       cleanup()
       reject(error)
     })

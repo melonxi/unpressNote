@@ -1,9 +1,109 @@
 [
   {
     "id": "rag-001",
-    "question": "当前项目的 RAG embedding 使用什么接入方式？",
+    "question": "当前项目的 RAG embedding 用的是什么模型和接口？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["Ollama /api/embed", "bge-m3"],
+    "tags": ["exact", "embedding"]
+  },
+  {
+    "id": "rag-002",
+    "question": "RAG 的 LanceDB 表名是什么，里面保存哪些字段？",
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["rag_vectors", "noteid", "chunkid"],
+    "tags": ["exact", "lancedb"]
+  },
+  {
+    "id": "rag-003",
+    "question": "hybrid retrieval 现在是怎么把 vector 和 keyword 结果合并的？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["vector retriever", "keyword retriever", "RRF"],
+    "tags": ["exact", "hybrid"]
+  },
+  {
+    "id": "rag-004",
+    "question": "黄金题集第一轮应该写多少条问题，四类题目分别是什么？",
+    "expectedNoteIds": ["seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["10 到 15 条", "精确术语", "语义类长查询", "跨笔记", "反例"],
+    "tags": ["exact", "eval"]
+  },
+  {
+    "id": "rag-005",
+    "question": "如果本地 embedding 配置变了，为什么评估脚本不能直接复用旧索引？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["index-profile.json", "embeddingModel", "embeddingDim"],
+    "tags": ["semantic", "profile"]
+  },
+  {
+    "id": "rag-006",
+    "question": "我应该怎么理解这套 RAG 索引重建流程，从删除旧索引到重新写入 chunks？",
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile", "seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["deleteSavedRagIndex", "ragVectorStore", "contentHash"],
+    "tags": ["semantic", "rebuild"]
+  },
+  {
+    "id": "rag-007",
+    "question": "为什么 hybrid 可能比纯 vector 更适合查表名、模型名和配置项？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf", "seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["keyword", "精确术语", "漏召"],
+    "tags": ["semantic", "hybrid"]
+  },
+  {
+    "id": "rag-008",
+    "question": "拿到 retrieval 指标后，citation 这条线应该解决什么问题？",
+    "expectedNoteIds": ["seed-rag-citation-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["noteId", "chunkId", "回指", "核验"],
+    "tags": ["semantic", "citation"]
+  },
+  {
+    "id": "rag-009",
+    "question": "cache 和重建 UI 这条分支主要改善哪些日常使用问题？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["避免重复计算", "索引状态", "重建按钮"],
+    "tags": ["semantic", "cache", "ui"]
+  },
+  {
+    "id": "rag-010",
+    "question": "所有提到 hybrid retrieval 和黄金题集评估的笔记有哪些关键观点？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf", "seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["RRF", "Recall@5", "MRR"],
+    "tags": ["cross-note", "hybrid", "eval"]
+  },
+  {
+    "id": "rag-011",
+    "question": "围绕下一步路线，citation、cache 和重建 UI 分别适合解决什么？",
+    "expectedNoteIds": ["seed-rag-citation-next", "seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "expectedAnswerPoints": ["引用", "contentHash", "索引状态"],
+    "tags": ["cross-note", "roadmap"]
+  },
+  {
+    "id": "rag-012",
+    "question": "2026 年欧洲杯决赛在哪里举行？",
     "expectedNoteIds": [],
     "expectedChunkIds": [],
-    "mustCite": true
+    "mustCite": false,
+    "tags": ["negative", "off-topic"]
   }
 ]

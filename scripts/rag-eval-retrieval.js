@@ -19,9 +19,17 @@ const {
   composeHybridTrace,
 } = require('../electron/rag/retrieval/hybridRetriever')
 const {
+  rerankCandidates,
+  composeRerankTrace,
+} = require('../electron/rag/retrieval/reranker')
+const {
   computeQuestionMetrics,
   aggregateMetrics,
 } = require('../electron/rag/retrieval/retrievalMetrics')
+const {
+  computeAnswerReadiness,
+  aggregateAnswerReadiness,
+} = require('../electron/rag/retrieval/answerReadiness')
 const {
   validateQuestions,
   resolveConfigFromEnv,
@@ -84,12 +92,13 @@ async function main() {
   const table = await db.openTable(RAG_TABLE_NAME)
 
   const wantHybrid = config.retrievers.includes('hybrid')
+  const wantHybridRerank = config.retrievers.includes('hybrid-rerank')
   const wantVector = config.retrievers.includes('vector')
 
-  const keywordIndex = wantHybrid ? await buildKeywordIndex({ table }) : null
+  const keywordIndex = (wantHybrid || wantHybridRerank) ? await buildKeywordIndex({ table }) : null
 
   const perQuestion = []
-  const latenciesByRetriever = { vector: [], hybrid: [] }
+  const latenciesByRetriever = { vector: [], hybrid: [], 'hybrid-rerank': [] }
 
   for (const question of questions) {
     const queryVector = await embeddings.embedQuery(question.question)
@@ -107,7 +116,7 @@ async function main() {
       throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${error.message}`)
     }
 
-    if (wantHybrid) {
+    if (wantHybrid || wantHybridRerank) {
       try {
         keywordOverfetch = await retrieveKeywordCandidates({
           query: question.question, k: HYBRID_OVERFETCH,
@@ -128,6 +137,7 @@ async function main() {
       }
       byRetriever.vector = {
         metrics: computeQuestionMetrics({ question, candidates: topK, k: config.k }),
+        answerReadiness: computeAnswerReadiness({ question, candidates: topK, k: config.k }),
         trace: traceTopK,
       }
       latenciesByRetriever.vector.push(traceTopK.timings.totalMs)
@@ -150,9 +160,58 @@ async function main() {
       })
       byRetriever.hybrid = {
         metrics: computeQuestionMetrics({ question, candidates: fused, k: config.k }),
+        answerReadiness: computeAnswerReadiness({ question, candidates: fused, k: config.k }),
         trace,
       }
       latenciesByRetriever.hybrid.push(trace.timings.totalMs)
+    }
+
+    if (wantHybridRerank) {
+      const fuseStart = Date.now()
+      const fusedInput = rrfFuse(
+        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        { c: HYBRID_RRF_C, k: HYBRID_OVERFETCH },
+      )
+      const fuseMs = Date.now() - fuseStart
+      const hybridTrace = composeHybridTrace({
+        query: question.question, k: HYBRID_OVERFETCH, noteId: null,
+        questionId: question.id,
+        vectorTrace: vectorOverfetch.trace,
+        keywordTrace: keywordOverfetch.trace,
+        fusedCandidates: fusedInput,
+        fuseMs,
+      })
+      const rerankStart = Date.now()
+      const reranked = rerankCandidates({
+        query: question.question,
+        candidates: fusedInput,
+        k: config.k,
+      })
+      const rerankMs = Date.now() - rerankStart
+      const rerankTrace = composeRerankTrace({
+        query: question.question,
+        k: config.k,
+        inputCount: fusedInput.length,
+        rerankedCandidates: reranked,
+        rerankMs,
+      })
+      const trace = {
+        ...rerankTrace,
+        traceId: hybridTrace.traceId,
+        embedding: hybridTrace.embedding,
+        timings: {
+          ...hybridTrace.timings,
+          rerankMs,
+          totalMs: hybridTrace.timings.totalMs + rerankMs,
+        },
+        hybrid: hybridTrace,
+      }
+      byRetriever['hybrid-rerank'] = {
+        metrics: computeQuestionMetrics({ question, candidates: reranked, k: config.k }),
+        answerReadiness: computeAnswerReadiness({ question, candidates: reranked, k: config.k }),
+        trace,
+      }
+      latenciesByRetriever['hybrid-rerank'].push(trace.timings.totalMs)
     }
 
     perQuestion.push({ id: question.id, question: question.question, byRetriever })
@@ -167,6 +226,9 @@ async function main() {
       perQuestion: metrics,
       latencies: latenciesByRetriever[name],
     })
+    summaryByRetriever[name].answerReadiness = aggregateAnswerReadiness(perQuestion
+      .map((q) => q.byRetriever[name]?.answerReadiness)
+      .filter(Boolean))
   }
 
   const wins = wantVector && wantHybrid

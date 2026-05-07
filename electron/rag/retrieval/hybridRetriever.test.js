@@ -197,6 +197,51 @@ test('retrieveHybridCandidates embeds once, runs both retrievers, fuses', async 
   assert.equal(result.trace.fusion.finalK, 5)
 })
 
+test('retrieveHybridCandidates reranks fused candidates when enabled', async () => {
+  const result = await retrieveHybridCandidates({
+    query: 'citation 幻觉',
+    k: 1,
+    table: makeStubTable([
+      {
+        text: 'cache 重建 UI',
+        _distance: 0.1,
+        noteid: 'note-cache',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'cache',
+        headingpath: ['cache'],
+        blocktype: 'paragraph',
+        tokenestimate: 10,
+        contenthash: 'cache-hash',
+      },
+      {
+        text: 'citation 可以减少幻觉，并让用户核验来源',
+        _distance: 0.2,
+        noteid: 'note-citation',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'citation',
+        headingpath: ['citation 方案'],
+        blocktype: 'paragraph',
+        tokenestimate: 10,
+        contenthash: 'citation-hash',
+      },
+    ]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: makeStubKeywordIndex(),
+    rerank: true,
+    now: makeNow(),
+  })
+
+  assert.equal(result.candidates[0].metadata.chunkId, 'citation')
+  assert.equal(result.trace.retriever, 'hybrid-rerank')
+  assert.equal(result.trace.hybrid.retriever, 'hybrid')
+  assert.equal(result.trace.rerank.inputCount, 2)
+  assert.equal(result.trace.candidates[0].originalRank, 2)
+})
+
 test('retrieveHybridCandidates wraps keyword path errors with context', async () => {
   await assert.rejects(
     () => retrieveHybridCandidates({

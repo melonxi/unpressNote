@@ -5,6 +5,7 @@ import { useSettingsStore } from './settingsStore'
 export const useGlobalStore = defineStore('global', () => {
   const settingsStore = useSettingsStore()
   const isVectorStoreInitialized = ref(false)
+  const vectorStoreInitializationError = ref(null)
   const cursorPositions = ref({})
   const characterCount = ref(0)
   const wordCount = ref(0)
@@ -22,6 +23,7 @@ export const useGlobalStore = defineStore('global', () => {
   async function initializeVectorStores() {
     if (!isVectorStoreInitialized.value) {
       try {
+        vectorStoreInitializationError.value = null
         if (currentEmbeddingProfile.value?.interfaceType !== 'ollama') {
           throw new Error('No active Ollama embedding profile is configured')
         }
@@ -42,6 +44,7 @@ export const useGlobalStore = defineStore('global', () => {
         isVectorStoreInitialized.value = true
       } catch (error) {
         console.error('Vector store initialization failed:', error)
+        vectorStoreInitializationError.value = error.message
         throw new Error(`Failed to initialize vector stores: ${error.message}`)
       }
     }
@@ -100,6 +103,7 @@ export const useGlobalStore = defineStore('global', () => {
 
   return {
     isVectorStoreInitialized,
+    vectorStoreInitializationError,
     initializeVectorStores,
     cursorPositions,
     saveCursorPosition,

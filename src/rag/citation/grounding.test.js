@@ -1,0 +1,102 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import {
+  buildGroundedMessages,
+  parseCitationMarkers,
+  validateCitations,
+  toEvidenceList,
+} from './grounding.js'
+
+const retrievalResults = [
+  [
+    {
+      pageContent: 'BGE-M3 是当前本地 embedding 主模型，维度为 1024。',
+      metadata: {
+        noteId: 'note-embedding',
+        chunkId: 'note-embedding::0',
+        headingPath: ['RAG', 'Embedding'],
+        chunkIndex: 0,
+      },
+    },
+    0.12,
+  ],
+  [
+    {
+      pageContent: 'Hybrid 检索已经通过 RRF 融合 vector 与 keyword 两路结果。',
+      metadata: {
+        noteId: 'note-hybrid',
+        chunkId: 'note-hybrid::2',
+        headingPath: ['RAG', 'Retrieval'],
+        chunkIndex: 2,
+      },
+    },
+    0.33,
+  ],
+]
+
+test('toEvidenceList maps retrieval tuples into numbered source evidence', () => {
+  const evidence = toEvidenceList(retrievalResults, {
+    getNoteTitle: (noteId) => noteId === 'note-embedding' ? 'Embedding 方案' : 'Hybrid 方案',
+  })
+
+  assert.deepEqual(evidence.map((item) => ({
+    citationId: item.citationId,
+    noteId: item.noteId,
+    chunkId: item.chunkId,
+    headingPath: item.headingPath,
+    noteTitle: item.noteTitle,
+    score: item.score,
+  })), [
+    {
+      citationId: 1,
+      noteId: 'note-embedding',
+      chunkId: 'note-embedding::0',
+      headingPath: ['RAG', 'Embedding'],
+      noteTitle: 'Embedding 方案',
+      score: 0.12,
+    },
+    {
+      citationId: 2,
+      noteId: 'note-hybrid',
+      chunkId: 'note-hybrid::2',
+      headingPath: ['RAG', 'Retrieval'],
+      noteTitle: 'Hybrid 方案',
+      score: 0.33,
+    },
+  ])
+  assert.equal(evidence[0].preview, 'BGE-M3 是当前本地 embedding 主模型，维度为 1024。')
+})
+
+test('buildGroundedMessages includes numbered evidence and citation instructions', () => {
+  const evidence = toEvidenceList(retrievalResults, {
+    getNoteTitle: (noteId) => noteId,
+  })
+  const messages = buildGroundedMessages({
+    history: [{ role: 'user', content: '之前的问题' }],
+    question: '现在 embedding 用什么？',
+    evidence,
+  })
+
+  assert.equal(messages.at(-1).role, 'user')
+  assert.equal(messages.at(-1).content, '现在 embedding 用什么？')
+  assert.match(messages.at(-2).content, /\[1\] note-embedding/)
+  assert.match(messages.at(-2).content, /\[2\] note-hybrid/)
+  assert.match(messages.at(-2).content, /必须在关键结论后使用引用编号/)
+  assert.match(messages.at(-2).content, /如果证据不足/)
+})
+
+test('parseCitationMarkers extracts unique numeric citation markers in order', () => {
+  assert.deepEqual(parseCitationMarkers('BGE-M3 是主模型 [2]，Hybrid 已落地 [1][2]，但 [99] 不存在。'), [2, 1, 99])
+})
+
+test('validateCitations returns used evidence and invalid markers', () => {
+  const evidence = toEvidenceList(retrievalResults, {
+    getNoteTitle: (noteId) => noteId,
+  })
+  const validation = validateCitations('答案引用了 embedding [1]，也误引了 [7]。', evidence)
+
+  assert.deepEqual(validation.citationIds, [1, 7])
+  assert.deepEqual(validation.invalidCitationIds, [7])
+  assert.deepEqual(validation.usedCitations.map((item) => item.chunkId), ['note-embedding::0'])
+})

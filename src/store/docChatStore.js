@@ -8,6 +8,7 @@ import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '@/services/aiGeneration'
+import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
@@ -261,32 +262,39 @@ export const useDocChatStore = defineStore('docChat', () => {
       }
 
       // 准备RAG上下文
-      let context = ''
       let ragInfo = null
+      let citations = []
       if (useRag) {
         const results = await ragStore.performRAG(content, 5, noteId)
-        ragInfo = results.map(([doc, score]) => ({
-          score,
-          preview: doc.pageContent.substring(0, 100),
-          content: doc.pageContent,
-          noteId: doc.metadata.noteId,
-          noteTitle: noteStore.noteTreeMap[doc.metadata.noteId]?.title || 'Unknown Note'
+        citations = toEvidenceList(results, {
+          getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
+        })
+        ragInfo = citations.map((item) => ({
+          ...item,
+          score: item.score,
+          preview: item.preview,
+          content: item.content,
+          noteId: item.noteId,
+          noteTitle: item.noteTitle,
         }))
-        context = results.map(([doc]) => doc.pageContent).join('\n')
-        if (ragInfo) {
+        if (ragInfo.length) {
           assistantMessage.ragInfo = ragInfo
+          assistantMessage.citations = citations
         }
       }
 
       // 准备发送给 AI 的消息
-      const messagesForAI = [
-        ...toRaw(currentDocChat.value.messages).slice(0, -1),
-        ...(useRag ? [{ 
-          role: 'system', 
-          content: `你是一个RAG输出专用的助手，你应该根据RAG上下文回答用户问题，如果RAG上下文没有相关信息，你应该直接说你不知道。用户的问题是：${content}。RAG的上下文是：${context}。` 
-        }] : []),
-        { role: 'user', content }
-      ]
+      const historyMessages = toRaw(currentDocChat.value.messages).slice(0, -1)
+      const messagesForAI = useRag
+        ? buildGroundedMessages({
+            history: historyMessages,
+            question: content,
+            evidence: citations,
+          })
+        : [
+            ...historyMessages,
+            { role: 'user', content }
+          ]
 
       // 添加初始的空消息
       await addMessageToCurrentDocChat(assistantMessage)
@@ -316,6 +324,9 @@ export const useDocChatStore = defineStore('docChat', () => {
       // 清理并执行最后一次更新
       clearInterval(flushInterval)
       assistantMessage.content = fullContent
+      if (useRag) {
+        assistantMessage.citationValidation = validateCitations(fullContent, citations)
+      }
       assistantMessage.streaming = false // 移除streaming标记
       await updateLastMessage(assistantMessage)
 

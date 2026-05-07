@@ -24,10 +24,6 @@ provide('openGlobalSettings', () => {
 
 onMounted(async () => {
   try {
-    // 先初始化向量库
-    await globalStore.initializeVectorStores()
-    
-    // 再并行初始化其他store
     await Promise.all([
       noteStore.initializeNoteTree(),
       noteOverviewStore.initializeNoteOverviews(),
@@ -37,6 +33,12 @@ onMounted(async () => {
     ])
   } catch (error) {
     console.error('Initialization failed:', error)
+  }
+
+  try {
+    await globalStore.initializeVectorStores()
+  } catch (error) {
+    console.error('Vector initialization failed after app bootstrap:', error)
   }
 })
 </script>

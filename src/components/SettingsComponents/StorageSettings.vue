@@ -10,6 +10,12 @@
         </div>
       </template>
       <div class="button-group">
+        <el-button @click="refreshRagStatus">
+          刷新RAG状态
+        </el-button>
+        <el-button @click="handleRebuildRagIndex" type="primary" :loading="isRebuildingRag">
+          重建RAG向量索引
+        </el-button>
         <el-button @click="handleDeleteIndex('rag')" type="danger" plain>
           删除RAG向量索引
         </el-button>
@@ -19,6 +25,41 @@
         <el-button @click="handleDeleteIndex('chat')" type="danger" plain>
           删除对话向量索引
         </el-button>
+      </div>
+      <div class="status-grid">
+        <div class="status-item">
+          <span class="status-label">RAG索引</span>
+          <span>{{ ragStatus.exists ? '存在' : '不存在' }}</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">RAG表</span>
+          <span>{{ ragStatus.tableExists ? '存在' : '不存在' }}</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">笔记数</span>
+          <span>{{ ragStatus.noteCount }}</span>
+        </div>
+        <div class="status-item">
+          <span class="status-label">Chunk数</span>
+          <span>{{ ragStatus.chunkCount }}</span>
+        </div>
+        <div class="status-item wide">
+          <span class="status-label">Embedding</span>
+          <span>{{ ragEmbeddingLabel }}</span>
+        </div>
+        <div class="status-item wide">
+          <span class="status-label">目录</span>
+          <span class="path-text">{{ ragStatus.vectorStoreDirectory || '-' }}</span>
+        </div>
+        <div v-if="ragStatus.lastError" class="status-item wide error-text">
+          <span class="status-label">错误</span>
+          <span>{{ ragStatus.lastError }}</span>
+        </div>
+      </div>
+      <div v-if="isRebuildingRag || rebuildProgress.totalNotes > 0" class="rebuild-progress">
+        <div>进度：{{ rebuildProgress.processedNotes }} / {{ rebuildProgress.totalNotes }}</div>
+        <div>Indexed chunks：{{ rebuildProgress.indexedChunks }}，Cached chunks：{{ rebuildProgress.cachedChunks }}，Failed notes：{{ rebuildProgress.failedNotes }}</div>
+        <div v-if="rebuildProgress.currentNoteTitle">当前：{{ rebuildProgress.currentNoteTitle }}</div>
       </div>
     </el-card>
 
@@ -79,13 +120,15 @@ import { useTagStore } from '@/store/tagStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useGlobalStore } from '@/store/globalStore'
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRagStore } from '@/store/ragStore'
 
 const noteStore = useNoteStore()
 const tagStore = useTagStore()
 const docChatStore = useDocChatStore()
 const noteOverviewStore = useNoteOverviewStore()
 const globalStore = useGlobalStore()
+const ragStore = useRagStore()
 
 const deleteDialogVisible = ref(false)
 const deleteDialogTitle = ref('')
@@ -93,6 +136,72 @@ const deleteDialogMessage = ref('')
 const userInput = ref('')
 const confirmText = ref('')
 const pendingDeleteType = ref('')
+const isRebuildingRag = ref(false)
+const ragStatus = ref({
+  exists: false,
+  tableExists: false,
+  profile: null,
+  noteCount: 0,
+  chunkCount: 0,
+  vectorStoreDirectory: '',
+  lastError: null,
+})
+const rebuildProgress = ref({
+  totalNotes: 0,
+  processedNotes: 0,
+  indexedChunks: 0,
+  cachedChunks: 0,
+  failedNotes: 0,
+  currentNoteTitle: '',
+})
+
+const ragEmbeddingLabel = computed(() => {
+  const profile = ragStatus.value.profile
+  if (!profile) return '-'
+  return `${profile.embeddingProvider || '-'} / ${profile.embeddingModel || '-'} / ${profile.embeddingDim || '-'}d`
+})
+
+const refreshRagStatus = async () => {
+  try {
+    ragStatus.value = await ragStore.getRagIndexStatus()
+  } catch (error) {
+    ElMessage.error(`读取RAG状态失败: ${error.message}`)
+  }
+}
+
+const handleRebuildRagIndex = async () => {
+  try {
+    await ElMessageBox.confirm(
+      '将重新扫描已加入知识库的笔记，并复用未变化 chunk 的缓存。是否继续？',
+      '重建RAG向量索引',
+      { confirmButtonText: '重建', cancelButtonText: '取消', type: 'warning' },
+    )
+
+    isRebuildingRag.value = true
+    rebuildProgress.value = {
+      totalNotes: 0,
+      processedNotes: 0,
+      indexedChunks: 0,
+      cachedChunks: 0,
+      failedNotes: 0,
+      currentNoteTitle: '',
+    }
+    const result = await ragStore.rebuildRagIndex({
+      clearFirst: false,
+      onProgress: (progress) => {
+        rebuildProgress.value = progress
+      },
+    })
+    ElMessage.success(`RAG重建完成：索引 ${result.indexedChunks} chunks，缓存命中 ${result.cachedChunks} chunks`)
+    await refreshRagStatus()
+  } catch (error) {
+    if (error !== 'cancel') {
+      ElMessage.error(`RAG重建失败: ${error.message}`)
+    }
+  } finally {
+    isRebuildingRag.value = false
+  }
+}
 
 const handleDeleteIndex = async (type) => {
   const confirmMessages = {
@@ -148,6 +257,7 @@ const confirmDelete = async () => {
         case 'rag':
           await window.electronAPI.deleteSavedRagIndex()
           ElMessage.success('RAG向量索引已删除')
+          await refreshRagStatus()
           break
         case 'note':
           await window.electronAPI.deleteSavedNoteIndex()
@@ -185,6 +295,10 @@ const confirmDelete = async () => {
     ElMessage.error(`操作失败: ${error.message}`)
   }
 }
+
+onMounted(() => {
+  refreshRagStatus()
+})
 </script>
 
 <style scoped>
@@ -234,6 +348,46 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.status-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  font-size: 13px;
+}
+
+.status-item {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.status-item.wide {
+  grid-column: 1 / -1;
+}
+
+.status-label {
+  flex: 0 0 76px;
+  color: var(--el-text-color-secondary);
+}
+
+.path-text {
+  overflow-wrap: anywhere;
+}
+
+.error-text {
+  color: var(--el-color-danger);
+}
+
+.rebuild-progress {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--el-fill-color-light);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 :deep(.el-button) {

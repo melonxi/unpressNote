@@ -1,5 +1,6 @@
 const { retrieveVectorCandidates, buildPreview, buildTraceId } = require('./vectorRetriever')
 const { retrieveKeywordCandidates } = require('./keywordRetriever')
+const { rerankCandidates, composeRerankTrace } = require('./reranker')
 
 const HYBRID_OVERFETCH = 20
 const HYBRID_RRF_C = 60
@@ -105,6 +106,7 @@ async function retrieveHybridCandidates({
   embeddings,
   keywordIndex,
   questionId = null,
+  rerank = false,
   now = () => Date.now(),
 }) {
   const queryVector = await embeddings.embedQuery(query)
@@ -127,18 +129,46 @@ async function retrieveHybridCandidates({
   const fuseStart = now()
   const fused = rrfFuse(
     [vectorResult.candidates, keywordResult.candidates],
-    { c: HYBRID_RRF_C, k },
+    { c: HYBRID_RRF_C, k: rerank ? HYBRID_OVERFETCH : k },
   )
   const fuseMs = now() - fuseStart
 
   const trace = composeHybridTrace({
-    query, k, noteId, questionId,
+    query, k: rerank ? HYBRID_OVERFETCH : k, noteId, questionId,
     vectorTrace: vectorResult.trace,
     keywordTrace: keywordResult.trace,
     fusedCandidates: fused,
     fuseMs,
     now,
   })
+
+  if (rerank) {
+    const rerankStart = now()
+    const reranked = rerankCandidates({ query, candidates: fused, k })
+    const rerankMs = now() - rerankStart
+    const rerankTrace = composeRerankTrace({
+      query,
+      k,
+      noteId,
+      inputCount: fused.length,
+      rerankedCandidates: reranked,
+      rerankMs,
+    })
+    return {
+      candidates: reranked,
+      trace: {
+        ...rerankTrace,
+        traceId: trace.traceId,
+        embedding: trace.embedding,
+        timings: {
+          ...trace.timings,
+          rerankMs,
+          totalMs: trace.timings.totalMs + rerankMs,
+        },
+        hybrid: trace,
+      },
+    }
+  }
 
   return { candidates: fused, trace }
 }

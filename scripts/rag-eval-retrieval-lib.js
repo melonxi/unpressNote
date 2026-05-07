@@ -50,7 +50,7 @@ function resolveConfigFromEnv(env = process.env) {
     )
   }
 
-  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid')
+  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid,hybrid-rerank')
     .split(',').map((s) => s.trim()).filter(Boolean)
 
   return {
@@ -65,6 +65,7 @@ function resolveConfigFromEnv(env = process.env) {
     k: 5,
     retrievers,
     hybrid: { overfetch: 20, rrfC: 60 },
+    rerank: { inputK: 20, type: 'deterministic-v1' },
   }
 }
 
@@ -111,6 +112,9 @@ function buildReport({ generatedAt, config, perQuestion, summary }) {
   }
   if (Array.isArray(config.retrievers) && config.retrievers.includes('hybrid') && config.hybrid) {
     configBlock.hybrid = { overfetch: config.hybrid.overfetch, rrfC: config.hybrid.rrfC }
+  }
+  if (Array.isArray(config.retrievers) && config.retrievers.includes('hybrid-rerank') && config.rerank) {
+    configBlock.rerank = { inputK: config.rerank.inputK, type: config.rerank.type }
   }
 
   const results = perQuestion.map((q) => {
@@ -162,16 +166,23 @@ function formatTerminalSummary(summary, reportPath) {
   const retrieverNames = Object.keys(summary.byRetriever)
   const isAB = retrieverNames.includes('vector') && retrieverNames.includes('hybrid')
   const lines = []
-  lines.push(isAB ? 'RAG Retrieval Eval (vector vs hybrid)' : 'RAG Retrieval Eval')
+  lines.push(retrieverNames.length > 1
+    ? `RAG Retrieval Eval (${retrieverNames.join(' vs ')})`
+    : 'RAG Retrieval Eval')
   lines.push(`Questions: ${summary.questions}  Scored: ${summary.scoredQuestions}  Unscored: ${summary.unscoredQuestions}`)
   lines.push('')
 
-  const labelWidth = Math.max('delta'.length, ...retrieverNames.map((n) => n.length)) + 1
+  const deltaLabels = Array.isArray(summary.deltas)
+    ? summary.deltas.filter(Boolean).map((d) => `${d.from}->${d.to}`)
+    : []
+  const labelWidth = Math.max('delta'.length, ...retrieverNames.map((n) => n.length), ...deltaLabels.map((n) => n.length)) + 1
 
   const header = padCell('', labelWidth)
     + padCell('Hit@5', 8)
     + padCell('Recall@5', 10)
     + padCell('MRR', 7)
+    + padCell('AnsReady', 10)
+    + padCell('PointCov', 10)
     + padCell('p50', 9)
     + padCell('p95', 9)
   lines.push(header)
@@ -183,19 +194,24 @@ function formatTerminalSummary(summary, reportPath) {
       + padCell(formatNumber(m.hitRateAtK), 8)
       + padCell(formatNumber(m.recallAtK), 10)
       + padCell(formatNumber(m.mrr), 7)
+      + padCell(formatNumber(m.answerReadiness?.answerReadyRate), 10)
+      + padCell(formatNumber(m.answerReadiness?.pointCoverage), 10)
       + padCell(formatLatency(m.latency.p50Ms), 9)
       + padCell(formatLatency(m.latency.p95Ms), 9),
     )
   }
 
-  if (isAB && summary.deltas && summary.deltas[0]) {
-    const d = summary.deltas[0]
-    lines.push(
-      padCell('delta', labelWidth)
-      + padCell(formatSignedNumber(d.hitRateAtK), 8)
-      + padCell(formatSignedNumber(d.recallAtK), 10)
-      + padCell(formatSignedNumber(d.mrr), 7),
-    )
+  if (isAB && summary.deltas) {
+    for (const d of summary.deltas) {
+      if (!d) continue
+      const label = `${d.from}->${d.to}`
+      lines.push(
+        padCell(label, labelWidth)
+        + padCell(formatSignedNumber(d.hitRateAtK), 8)
+        + padCell(formatSignedNumber(d.recallAtK), 10)
+        + padCell(formatSignedNumber(d.mrr), 7),
+      )
+    }
   }
 
   if (summary.wins) {
@@ -219,22 +235,35 @@ function computeWinner(byRetriever) {
 }
 
 function computeDeltas(byRetrieverSummary) {
-  const v = byRetrieverSummary.vector
-  const h = byRetrieverSummary.hybrid
-  if (!v || !h) return []
-  if (
-    v.hitRateAtK == null || v.recallAtK == null || v.mrr == null ||
-    h.hitRateAtK == null || h.recallAtK == null || h.mrr == null
-  ) {
-    return [null]
+  const preferredOrder = ['vector', 'hybrid', 'hybrid-rerank']
+  const names = preferredOrder.filter((name) => byRetrieverSummary[name])
+  const extraNames = Object.keys(byRetrieverSummary).filter((name) => !preferredOrder.includes(name))
+  names.push(...extraNames)
+
+  if (names.length < 2) return []
+
+  const deltas = []
+  for (let i = 0; i < names.length - 1; i += 1) {
+    const from = names[i]
+    const to = names[i + 1]
+    const a = byRetrieverSummary[from]
+    const b = byRetrieverSummary[to]
+    if (
+      a.hitRateAtK == null || a.recallAtK == null || a.mrr == null ||
+      b.hitRateAtK == null || b.recallAtK == null || b.mrr == null
+    ) {
+      deltas.push(null)
+      continue
+    }
+    deltas.push({
+      from,
+      to,
+      hitRateAtK: b.hitRateAtK - a.hitRateAtK,
+      recallAtK: b.recallAtK - a.recallAtK,
+      mrr: b.mrr - a.mrr,
+    })
   }
-  return [{
-    from: 'vector',
-    to: 'hybrid',
-    hitRateAtK: h.hitRateAtK - v.hitRateAtK,
-    recallAtK: h.recallAtK - v.recallAtK,
-    mrr: h.mrr - v.mrr,
-  }]
+  return deltas
 }
 
 module.exports = {

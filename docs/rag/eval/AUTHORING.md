@@ -1,12 +1,12 @@
 # RAG 黄金题集编写指南
 
-> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。目标是 10-20 条题、覆盖 4 类典型查询，让 vector vs hybrid 的对比报告能跑出有意义的 Recall@k / MRR / wins 数字。
+> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。目标是 10-20 条题、覆盖 4 类典型查询，让 vector / hybrid / hybrid-rerank 的对比报告能跑出有意义的 Recall@k / MRR / answer readiness 数字。
 
 ## 为什么要写题集
 
 `scripts/rag-eval-retrieval.js` 已经能跑 vector + hybrid 双路评估，但 fixture 里只有 1 条 `expectedNoteIds: []` 的占位题，所有 scored metrics 都是 `null`。没有题集 → 评估基建 + hybrid + 报告 schema 这三轮工作的价值无从体现。
 
-写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，hybrid 比 vector 高 +0.NN"。
+写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，topK 证据的答案要点覆盖率是 Y.YY"。
 
 ## 题目数量与覆盖
 
@@ -29,8 +29,8 @@
   "question": "...",                     // 用户视角的自然语言查询
   "expectedNoteIds": ["note-id-1"],      // 期望命中的 noteId（数组，可空）
   "expectedChunkIds": [],                // 期望命中的 chunkId（数组，可空；优先级高于 noteId）
-  "mustCite": true,                      // 是否必须有引用（本期忽略，留给下一期 citation 用）
-  "expectedAnswerPoints": [               // 可选：答案要点（本期忽略，留给下一期 answer eval 用）
+  "mustCite": true,                      // 是否必须具备可引用来源
+  "expectedAnswerPoints": [               // 可选：答案要点，用于 answer readiness
     "Ollama /api/embed",
     "bge-m3"
   ],
@@ -151,19 +151,24 @@ const path = require('path');
      npm run eval:rag:retrieval
    ```
 
-6. 看终端输出的表格——这就是 hybrid vs vector 的真实数字
+6. 看终端输出的表格：
+   - `Hit@5` / `Recall@5` / `MRR`：检索是否找对来源
+   - `AnsReady`：topK 证据是否同时找对来源并覆盖全部答案要点
+   - `PointCov`：`expectedAnswerPoints` 在 topK 证据里的平均覆盖率
 7. 看 `docs/rag/eval/latest-report.json`：
-   - `summary.byRetriever.{vector,hybrid}` —— 整体指标
+   - `summary.byRetriever.{vector,hybrid,hybrid-rerank}` —— 整体指标
    - `summary.deltas` —— hybrid 的净改进
    - `summary.wins` —— 哪些题 hybrid 赢、哪些 vector 反而赢
-   - `results[].byRetriever.{vector,hybrid}.metrics.missingExpectedNoteIds` —— 没命中的 ID 列表，是诊断的入口
+   - `results[].byRetriever.<name>.metrics.missingExpectedNoteIds` —— 没命中的 ID 列表
+   - `results[].byRetriever.<name>.answerReadiness.missingAnswerPoints` —— 找到来源但证据不够回答时，缺的答案要点
 
 ## 常见误区
 
 - **❌ 题目全是精确名词查询**：会高估 hybrid 的优势，因为 keyword 路天然吃这种题。要平衡 B 类。
 - **❌ 题目和笔记里出现的句子高度雷同**：vector 和 keyword 都会赢，无法体现差异。问题应该是"用户怎么问"，而不是"笔记里怎么写"。
 - **❌ `expectedNoteIds` 只填 1 个**："跨笔记"的题目应该填 2-3 个 ID，evaluator 会按 Recall = 命中数/期望数 计算。
-- **❌ 把 `mustCite: false` 当成 D 类反例的唯一标记**：D 类反例应当 `expectedNoteIds: []` + `expectedChunkIds: []`，让 evaluator 把它标为 unscored，不计入 recall 分母。`mustCite` 是给下一期 citation eval 用的。
+- **❌ 把 `expectedAnswerPoints` 写成太长的句子**：当前 answer readiness 是确定性字符串覆盖检查，适合写短要点，例如 `"bge-m3"`、`"RRF"`、`"index-profile.json"`。
+- **❌ 把 `mustCite: false` 当成 D 类反例的唯一标记**：D 类反例应当 `expectedNoteIds: []` + `expectedChunkIds: []`，让 evaluator 把它标为 unscored，不计入 recall 分母。
 
 ## 跑完之后
 

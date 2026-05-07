@@ -7,6 +7,8 @@ const {
 } = require('./embedding/ragVectorIndex');
 const { buildKeywordIndex } = require('./rag/retrieval/keywordRetriever');
 const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
+const { getRagIndexStatus } = require('./rag/indexStatus');
+const { buildStaleChunkDeleteWhere, readRowsForNote, splitCachedDocuments } = require('./rag/chunkCache');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -187,6 +189,43 @@ class RagVector extends EventEmitter {
     });
   }
 
+  async addDocumentsCached(docs) {
+    if (!docs || !docs.length) {
+      throw new Error('No documents provided');
+    }
+
+    const noteId = docs[0].metadata.noteId;
+    const existingRows = await readRowsForNote(this.table, noteId);
+    const { cachedDocs, changedDocs } = splitCachedDocuments(docs, existingRows);
+    const incomingHashes = new Set(docs.map((doc) => doc.metadata.contentHash));
+    const staleRows = existingRows.filter((row) => !incomingHashes.has(row.contenthash));
+
+    if (staleRows.length > 0) {
+      await this.table.delete(buildStaleChunkDeleteWhere(noteId, incomingHashes));
+    }
+
+    if (changedDocs.length === 0) {
+      return {
+        type: 'success',
+        noteId,
+        totalChunks: docs.length,
+        cachedChunks: cachedDocs.length,
+        indexedChunks: 0,
+        deletedStaleChunks: staleRows.length,
+        message: 'All chunks already indexed',
+      };
+    }
+
+    const result = await this.addDocuments(changedDocs);
+    return {
+      ...result,
+      totalChunks: docs.length,
+      cachedChunks: cachedDocs.length,
+      indexedChunks: changedDocs.length,
+      deletedStaleChunks: staleRows.length,
+    };
+  }
+
   // 清理 worker
   cleanupWorker(noteId) {
     const worker = this.activeWorkers.get(noteId);
@@ -217,11 +256,12 @@ class RagVector extends EventEmitter {
         table: this.table,
         embeddings: this.embeddings,
         keywordIndex: this.keywordIndex,
+        rerank: true,
       });
 
       this.lastRetrievalTrace = trace;
 
-      console.log(`RAG搜索完成（hybrid，${candidates.length} 个结果）`);
+      console.log(`RAG搜索完成（hybrid-rerank，${candidates.length} 个结果）`);
 
       return candidates.map((candidate) => [
         {
@@ -237,6 +277,9 @@ class RagVector extends EventEmitter {
   }
 
   async deleteSavedRagIndex() {
+    if (!this.db) {
+      this.db = await lancedb.connect(this.vectorStoreDirectory);
+    }
     const tableNames = await this.db.tableNames();
     if (tableNames.includes(RAG_TABLE_NAME)) {
       await this.db.dropTable(RAG_TABLE_NAME);
@@ -245,6 +288,11 @@ class RagVector extends EventEmitter {
     this.table = null;
     this.keywordIndex = null;
     console.log('已删除rag_vectors表');
+  }
+
+  async getIndexStatus() {
+    const db = this.db || await lancedb.connect(this.vectorStoreDirectory);
+    return getRagIndexStatus({ db, vectorStoreDirectory: this.vectorStoreDirectory });
   }
 
   async removeDocuments(noteId) {
