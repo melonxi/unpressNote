@@ -102,3 +102,104 @@ test('maps lancedb rows to standard candidates with rank, distance, displaySimil
   assert.equal(typeof candidates[0].pageContent, 'string')
   assert.deepEqual(candidates[0].metadata.headingPath, ['Project', 'RAG'])
 })
+
+const {
+  buildPreview,
+  TRACE_PREVIEW_MAX_CHARS,
+} = require('./vectorRetriever')
+
+test('returns trace with timings and candidate previews', async () => {
+  const rows = [makeRow()]
+  const { trace } = await retrieveVectorCandidates({
+    query: 'q', k: 1,
+    table: makeStubTable(rows),
+    embeddings: makeStubEmbeddings(),
+    questionId: 'rag-001',
+    now: makeNow(1000),
+  })
+
+  assert.equal(trace.k, 1)
+  assert.equal(trace.embedding.provider, 'ollama')
+  assert.equal(trace.embedding.model, 'bge-m3')
+  assert.equal(typeof trace.timings.embedMs, 'number')
+  assert.equal(typeof trace.timings.searchMs, 'number')
+  assert.equal(typeof trace.timings.totalMs, 'number')
+  assert.ok(trace.timings.totalMs >= trace.timings.embedMs)
+  assert.equal(trace.candidates.length, 1)
+  assert.equal(trace.candidates[0].chunkId, 'note-1:0003:9d5d1f83')
+  assert.equal(typeof trace.candidates[0].preview, 'string')
+})
+
+test('preview is whitespace-collapsed and truncated to TRACE_PREVIEW_MAX_CHARS with ellipsis', () => {
+  const longText = `lots\nof\twhitespace\n${'x'.repeat(500)}`
+  const preview = buildPreview(longText)
+  assert.ok(!preview.includes('\n'))
+  assert.ok(!preview.includes('\t'))
+  assert.equal(preview.length, TRACE_PREVIEW_MAX_CHARS + 3)
+  assert.ok(preview.endsWith('...'))
+
+  const short = buildPreview('  hi   there  ')
+  assert.equal(short, 'hi there')
+  assert.ok(!short.endsWith('...'))
+})
+
+test('traceId follows rt-yyyymmddUtc-questionId format', async () => {
+  const fixedNow = () => 1778112000000
+  const { trace } = await retrieveVectorCandidates({
+    query: 'q', k: 1,
+    table: makeStubTable([makeRow()]),
+    embeddings: makeStubEmbeddings(),
+    questionId: 'rag-007',
+    now: fixedNow,
+  })
+  assert.equal(trace.traceId, 'rt-20260507-rag-007')
+})
+
+test('traceId uses timestamp suffix when questionId is missing', async () => {
+  const fixedNow = () => 1778112000000
+  const { trace } = await retrieveVectorCandidates({
+    query: 'q', k: 1,
+    table: makeStubTable([makeRow()]),
+    embeddings: makeStubEmbeddings(),
+    now: fixedNow,
+  })
+  assert.equal(trace.traceId, 'rt-20260507-1778112000000')
+})
+
+test('rejects unsafe noteId before building where clause', async () => {
+  const capture = {}
+  const table = makeStubTable([makeRow()], capture)
+  await assert.rejects(
+    () => retrieveVectorCandidates({
+      query: 'q', k: 1, noteId: 'evil"; drop table--',
+      table, embeddings: makeStubEmbeddings(), now: makeNow(),
+    }),
+    /noteId contains unsupported characters/,
+  )
+  assert.equal(capture.where, undefined)
+  assert.equal(capture.searchVector, undefined)
+})
+
+test('rethrows embedding adapter failures', async () => {
+  await assert.rejects(
+    () => retrieveVectorCandidates({
+      query: 'q', k: 1,
+      table: makeStubTable([makeRow()]),
+      embeddings: makeStubEmbeddings({ throwError: new Error('Ollama down') }),
+      now: makeNow(),
+    }),
+    /Ollama down/,
+  )
+})
+
+test('preserves headingPath as a plain array', async () => {
+  const rows = [makeRow({ headingpath: ['One', 'Two'] })]
+  const { candidates, trace } = await retrieveVectorCandidates({
+    query: 'q', k: 1,
+    table: makeStubTable(rows),
+    embeddings: makeStubEmbeddings(),
+    now: makeNow(),
+  })
+  assert.deepEqual(candidates[0].metadata.headingPath, ['One', 'Two'])
+  assert.deepEqual(trace.candidates[0].headingPath, ['One', 'Two'])
+})
