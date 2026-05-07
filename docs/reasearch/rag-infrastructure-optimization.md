@@ -69,6 +69,32 @@ delta          0.00
 
 后续验证条件：当 baseline 题集扩展到 30+ 道真实笔记问题（覆盖同义改写、跨域追问、长问题、多轮指代）并出现 hit@5 / MRR 不再 1.00 的格点后，再次跑 4-retriever 对比。若 `hybrid-cross-rerank` 在 MRR 上比 `hybrid-rerank` 高 ≥ 0.05 且 hit@5 不退化，则切换 runtime 默认；否则保持 opt-in。
 
+### 0.B 多轮 standalone query 重写（A2 实施已落地）
+
+- `src/rag/query/standalone.js` 提供 `standaloneQuery({ question, history, generate, maxHistoryTurns?, maxHistoryChars?, now? })`，把"代词/省略"问题改写成独立 query 后再喂检索；返回 `{ rewritten, original, ms, skipped, error }`，`rewritten` 始终是非空字符串（任何失败 / 跳过路径都 fallback 到 `question`）。
+- 重写发生在 `src/store/docChatStore.js#sendMessage` 的 `useRag === true` 分支，调用现有 `generateChatCompletion(profile=currentChatProfile)`，复用用户已配置的聊天 model；首轮（历史为空）直接跳过，节省一次 LLM 调用；空白 question 同样跳过。
+- 重写失败 / 返回空回复时 silent fallback 到原 question；错误信息保留在 `assistantMessage.standaloneQuery.error` 便于排查；用户和 UI 看到的仍是原 question。
+- 历史窗口默认最近 4 轮（user+assistant 各 4 条 = 8 messages），1500 字符上限，超长时**丢最旧消息**保留最新指代上下文；如果单条消息就超过字符上限会被全部丢光，整个调用变为 skipped。
+- 生成阶段（`buildGroundedMessages`）仍用**原始用户问题**。重写只对 `ragStore.performRAG` 的 query 起作用，对生成、引用、UI 透明。
+- 不引入 cache、不引入 lightweight model profile、不改 IPC、不改 CLI eval（题集需要先增加 `dialogHistory` 字段，作为单独任务处理）。
+- 单元测试 14 个（src/rag/query/standalone.test.js），覆盖 happy path / 跳过条件 / fallback / 历史截断 / prompt 结构 / 同步参数校验 / 注入 now() 计时。`docChatStore` 的集成靠 manual e2e 验证（见下）。
+
+**Manual e2e（2026-05-07，部分 deferred）：**
+
+CLI smoke test 通过：模块在 ESM 环境下可以被 import；用 mock `generate` 调用产出符合契约的 `{ rewritten, original, ms, skipped: false, error: null }`；prompt 结构符合 spec（`对话历史：` 起始、`独立问题：` 结尾、`用户：`/`助手：` 渲染）。
+
+下面三类场景需要在运行的 Electron app + 真实 chat profile 下手动验证（CLI 环境无法启动 Electron GUI，等用户在本机验证）：
+
+| 场景 | 原 question | 期望 | 验证步骤 |
+|---|---|---|---|
+| 首轮跳过 | 任意（如 "bge-m3 是什么？"） | `assistantMessage.standaloneQuery.skipped === true`，无 LLM 调用 | 新建 docChat，开 useRag，发首轮，devtools 看 `currentDocChat.messages.at(-1).standaloneQuery` |
+| 指代追问 | 在上一轮回答后发送 "它和 e5 比怎么样？" | `rewritten` 把 "它" 消解为 "bge-m3" 之类的具体词 | 同上，对比 `rewritten` 与 `original` |
+| 已独立问题 | 单轮 "bge-m3 适合中文吗？" | `rewritten` 接近原问题或原样 | 同上 |
+
+需要记录的指标：`standaloneQuery.ms` 平均值（取决于 chat profile 模型与网络）。生成阶段仍用原 question——这是 spec 关键不变量，要在 UI / chat 历史里确认看到的依然是用户原文。
+
+如 e2e 验证发现重写质量不达预期（过度改写 / 漏指代 / 输出非问题文本），下一步是在 prompt 中加 1-2 个 few-shot 例子，作为 v2 微调；目前 prompt 只有规则列表无示例。
+
 ---
 
 ## 一、当前结论
