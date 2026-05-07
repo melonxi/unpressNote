@@ -221,3 +221,69 @@ test('formatTerminalSummary handles null quality metrics', () => {
   assert.match(text, /Hit@5: n\/a/)
   assert.match(text, /Latency p50\/p95: n\/a \/ n\/a/)
 })
+
+const { computeWinner, computeDeltas } = require('./rag-eval-retrieval-lib')
+
+test('computeWinner: both unscored returns "unscored"', () => {
+  assert.equal(
+    computeWinner({ vector: { scored: false, hit: false }, hybrid: { scored: false, hit: false } }),
+    'unscored',
+  )
+})
+
+test('computeWinner: both miss returns "bothMiss"', () => {
+  assert.equal(
+    computeWinner({ vector: { scored: true, hit: false }, hybrid: { scored: true, hit: false } }),
+    'bothMiss',
+  )
+})
+
+test('computeWinner: single hit returns the hitter', () => {
+  assert.equal(
+    computeWinner({ vector: { scored: true, hit: false, mrr: 0 }, hybrid: { scored: true, hit: true, mrr: 1 } }),
+    'hybrid',
+  )
+  assert.equal(
+    computeWinner({ vector: { scored: true, hit: true, mrr: 0.5 }, hybrid: { scored: true, hit: false, mrr: 0 } }),
+    'vector',
+  )
+})
+
+test('computeWinner: both hit, MRR comparison decides', () => {
+  assert.equal(
+    computeWinner({ vector: { scored: true, hit: true, mrr: 0.5 }, hybrid: { scored: true, hit: true, mrr: 1 } }),
+    'hybrid',
+  )
+})
+
+test('computeWinner: both hit with equal MRR returns "tie"', () => {
+  assert.equal(
+    computeWinner({ vector: { scored: true, hit: true, mrr: 1 }, hybrid: { scored: true, hit: true, mrr: 1 } }),
+    'tie',
+  )
+})
+
+test('computeDeltas returns vector→hybrid arithmetic difference', () => {
+  const deltas = computeDeltas({
+    vector: { hitRateAtK: 0.6, recallAtK: 0.6, mrr: 0.5 },
+    hybrid: { hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65 },
+  })
+  assert.equal(deltas.length, 1)
+  assert.equal(deltas[0].from, 'vector')
+  assert.equal(deltas[0].to, 'hybrid')
+  assert.ok(Math.abs(deltas[0].hitRateAtK - 0.18) < 1e-9)
+  assert.ok(Math.abs(deltas[0].recallAtK - 0.18) < 1e-9)
+  assert.ok(Math.abs(deltas[0].mrr - 0.15) < 1e-9)
+})
+
+test('computeDeltas returns null delta entry when either side has null metrics', () => {
+  const deltas = computeDeltas({
+    vector: { hitRateAtK: null, recallAtK: null, mrr: null },
+    hybrid: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.4 },
+  })
+  assert.deepEqual(deltas, [null])
+})
+
+test('computeDeltas returns empty array when only one retriever ran', () => {
+  assert.deepEqual(computeDeltas({ vector: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.4 } }), [])
+})

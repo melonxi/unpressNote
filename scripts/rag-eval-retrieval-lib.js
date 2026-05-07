@@ -156,6 +156,37 @@ function formatTerminalSummary(summary, reportPath) {
   ].join('\n')
 }
 
+function computeWinner(byRetriever) {
+  const v = byRetriever.vector
+  const h = byRetriever.hybrid
+  if (!v || !h) return null
+  if (!v.scored && !h.scored) return 'unscored'
+  if (!v.hit && !h.hit) return 'bothMiss'
+  if (v.hit && !h.hit) return 'vector'
+  if (!v.hit && h.hit) return 'hybrid'
+  if (v.mrr === h.mrr) return 'tie'
+  return v.mrr > h.mrr ? 'vector' : 'hybrid'
+}
+
+function computeDeltas(byRetrieverSummary) {
+  const v = byRetrieverSummary.vector
+  const h = byRetrieverSummary.hybrid
+  if (!v || !h) return []
+  if (
+    v.hitRateAtK == null || v.recallAtK == null || v.mrr == null ||
+    h.hitRateAtK == null || h.recallAtK == null || h.mrr == null
+  ) {
+    return [null]
+  }
+  return [{
+    from: 'vector',
+    to: 'hybrid',
+    hitRateAtK: h.hitRateAtK - v.hitRateAtK,
+    recallAtK: h.recallAtK - v.recallAtK,
+    mrr: h.mrr - v.mrr,
+  }]
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
@@ -163,4 +194,6 @@ module.exports = {
   assertEvalProfileMatchesIndex,
   buildReport,
   formatTerminalSummary,
+  computeWinner,
+  computeDeltas,
 }
