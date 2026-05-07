@@ -69,6 +69,44 @@ function computeQuestionMetrics({ question, candidates, k }) {
   }
 }
 
+function percentile(values, p) {
+  if (!Array.isArray(values) || values.length === 0) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const index = Math.max(0, Math.ceil(p * sorted.length) - 1)
+  return sorted[index]
+}
+
+function meanBy(arr, key) {
+  if (arr.length === 0) return null
+  let sum = 0
+  for (const item of arr) sum += item[key]
+  return sum / arr.length
+}
+
+function aggregateMetrics({ perQuestion, latencies }) {
+  const list = Array.isArray(perQuestion) ? perQuestion : []
+  const scored = list.filter((m) => m && m.scored)
+  const lat = Array.isArray(latencies) ? latencies : []
+
+  return {
+    questions: list.length,
+    scoredQuestions: scored.length,
+    unscoredQuestions: list.length - scored.length,
+    hitRateAtK: scored.length === 0
+      ? null
+      : scored.filter((m) => m.hit).length / scored.length,
+    recallAtK: meanBy(scored, 'recallAtK'),
+    mrr: meanBy(scored, 'mrr'),
+    latency: {
+      p50Ms: percentile(lat, 0.5),
+      p95Ms: percentile(lat, 0.95),
+      maxMs: lat.length === 0 ? null : Math.max(...lat),
+    },
+  }
+}
+
 module.exports = {
   computeQuestionMetrics,
+  aggregateMetrics,
+  percentile,
 }

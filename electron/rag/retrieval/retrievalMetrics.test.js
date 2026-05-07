@@ -99,3 +99,59 @@ test('miss sets firstRelevantRank to null and mrr to 0', () => {
   assert.equal(result.mrr, 0)
   assert.equal(result.recallAtK, 0)
 })
+
+const { aggregateMetrics, percentile } = require('./retrievalMetrics')
+
+test('aggregate uses macro-average over scored questions only', () => {
+  const perQuestion = [
+    { id: 'a', scored: true,  hit: true,  recallAtK: 1,   mrr: 1   },
+    { id: 'b', scored: true,  hit: false, recallAtK: 0,   mrr: 0   },
+    { id: 'c', scored: true,  hit: true,  recallAtK: 0.5, mrr: 0.5 },
+    { id: 'd', scored: false, hit: false, recallAtK: null, mrr: null },
+  ]
+  const summary = aggregateMetrics({
+    perQuestion,
+    latencies: [10, 20, 30, 40],
+  })
+
+  assert.equal(summary.questions, 4)
+  assert.equal(summary.scoredQuestions, 3)
+  assert.equal(summary.unscoredQuestions, 1)
+  assert.equal(summary.hitRateAtK, 2 / 3)
+  assert.equal(summary.recallAtK, (1 + 0 + 0.5) / 3)
+  assert.equal(summary.mrr, (1 + 0 + 0.5) / 3)
+})
+
+test('aggregate returns null quality metrics when no questions are scored', () => {
+  const summary = aggregateMetrics({
+    perQuestion: [{ id: 'x', scored: false }],
+    latencies: [12],
+  })
+
+  assert.equal(summary.scoredQuestions, 0)
+  assert.equal(summary.hitRateAtK, null)
+  assert.equal(summary.recallAtK, null)
+  assert.equal(summary.mrr, null)
+  assert.equal(summary.latency.maxMs, 12)
+})
+
+test('percentile uses nearest-rank: sorted[ceil(p*n)-1]', () => {
+  const values = [10, 20, 30, 40, 50]
+  assert.equal(percentile(values, 0.5),  values[Math.ceil(0.5 * 5) - 1])  // 30
+  assert.equal(percentile(values, 0.95), values[Math.ceil(0.95 * 5) - 1]) // 50
+  assert.equal(percentile([], 0.5), null)
+  assert.equal(percentile([42], 0.95), 42)
+})
+
+test('aggregate latency covers all questions, scored or not', () => {
+  const summary = aggregateMetrics({
+    perQuestion: [
+      { id: 'a', scored: true,  recallAtK: 1, mrr: 1, hit: true  },
+      { id: 'b', scored: false, recallAtK: null, mrr: null, hit: false },
+    ],
+    latencies: [100, 300],
+  })
+  assert.equal(summary.latency.p50Ms, 100)
+  assert.equal(summary.latency.p95Ms, 300)
+  assert.equal(summary.latency.maxMs, 300)
+})
