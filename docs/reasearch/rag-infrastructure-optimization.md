@@ -41,6 +41,34 @@ delta          0.00
 
 因此，下一条主线建议是：**扩展真实题集 + 轻量 answer/citation eval**。面试展示项目不需要上复杂 LLM judge 或 tracing 平台，先用确定性指标解释系统质量即可。
 
+### 0.A Cross-encoder rerank（A1 实施已落地）
+
+- `electron/rag/retrieval/rerankStrategy.js` 抽象出 rerank 策略接口（`{ name, async rerank({ query, candidates, k }) }`），并提供 `createHeuristicStrategy` 适配现有 `reranker.js` 的启发式实现，行为零变化。
+- `electron/rag/retrieval/crossEncoderReranker.js` 提供 cross-encoder 策略，按 `scoreFn({ query, passage })` 评分降序、保留 originalRank、对非有限分数兜底为 0、最后切到 k。
+- `electron/rag/retrieval/crossEncoderModel.js` 用 transformers.js（`@xenova/transformers@^2.17.2`）懒加载 `Xenova/bge-reranker-base`（int8 量化 ONNX），单例 pipeline 全局复用，`text-classification` 流水线接受 `{ text, text_pair }`，返回 `[{ score }]`。
+- `electron/rag/retrieval/hybridRetriever.js#retrieveHybridCandidates` 接受可选 `rerankStrategy` 参数；trace.retriever 仍是 `'hybrid-rerank'`（heuristic）或 `'hybrid-' + strategy.name`（其他）。
+- `electron/RagVector.js#performRAG(query, k, noteId, options)` 接受 `options.rerankStrategyName`，默认 `'heuristic'`；当为 `'cross-encoder'` 时构建并复用单例 strategy。IPC / preload 透传 options。
+- `scripts/rag-eval-retrieval.js` 支持 `EVAL_RAG_RETRIEVERS=...,hybrid-cross-rerank` 走 cross-encoder 路径；`computeDeltas` 把 `'hybrid-cross-rerank'` 排在 `'hybrid-rerank'` 之后。
+- 模型权重通过 `npm run model:download:reranker` 按需下载到 `resources/transformers/Xenova/bge-reranker-base/`（被 `.gitignore` 排除），`resources/transformers/BAAI/bge-reranker-base/.gitkeep` 作为 packaging 目录占位。
+- runtime 默认仍为 `heuristic`；`hybrid-cross-rerank` 与 `hybrid-rerank` 的 baseline delta 与 default 切换决策见下文（Task 1.9 实测后回填）。
+
+**Cross-encoder vs heuristic on baseline (2026-05-07)：**
+
+| Retriever | Hit@5 | Recall@5 | MRR | AnsReady | PointCov | p50 Ms | p95 Ms |
+|---|---|---|---|---|---|---|---|
+| vector | 1.00 | 1.00 | 1.00 | 0.73 | 0.89 | 6 | 17 |
+| hybrid | 1.00 | 1.00 | 1.00 | 0.73 | 0.89 | 6 | 16 |
+| hybrid-rerank | 1.00 | 1.00 | 1.00 | 0.73 | 0.89 | 6 | 17 |
+| hybrid-cross-rerank | 1.00 | 1.00 | 1.00 | 0.73 | 0.89 | 880 | 1773 |
+
+测试床：12 道受控种子题（11 scored + 1 negative），bge-m3 embedding，bge-reranker-base ONNX int8，CPU 推理。
+
+决策：**保持 `heuristic` 为 runtime 默认。**
+
+理由：受控题集已饱和（hit@5 / recall@5 / MRR 三项都 1.00），三种 retriever 在四项检索质量指标上完全持平，无法分辨 cross-encoder 是否带来增益；同时 cross-encoder 的 p95 延迟比 heuristic 高约 100×（1773ms vs 17ms），在没有质量回报的前提下不应付出这个成本。`hybrid-cross-rerank` 作为 opt-in 可用——`performRAG(query, k, noteId, { rerankStrategyName: 'cross-encoder' })`、`EVAL_RAG_RETRIEVERS=...,hybrid-cross-rerank`——但默认不开启。
+
+后续验证条件：当 baseline 题集扩展到 30+ 道真实笔记问题（覆盖同义改写、跨域追问、长问题、多轮指代）并出现 hit@5 / MRR 不再 1.00 的格点后，再次跑 4-retriever 对比。若 `hybrid-cross-rerank` 在 MRR 上比 `hybrid-rerank` 高 ≥ 0.05 且 hit@5 不退化，则切换 runtime 默认；否则保持 opt-in。
+
 ---
 
 ## 一、当前结论

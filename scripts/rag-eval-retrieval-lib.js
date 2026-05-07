@@ -235,7 +235,7 @@ function computeWinner(byRetriever) {
 }
 
 function computeDeltas(byRetrieverSummary) {
-  const preferredOrder = ['vector', 'hybrid', 'hybrid-rerank']
+  const preferredOrder = ['vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank']
   const names = preferredOrder.filter((name) => byRetrieverSummary[name])
   const extraNames = Object.keys(byRetrieverSummary).filter((name) => !preferredOrder.includes(name))
   names.push(...extraNames)

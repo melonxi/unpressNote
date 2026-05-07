@@ -93,12 +93,21 @@ async function main() {
 
   const wantHybrid = config.retrievers.includes('hybrid')
   const wantHybridRerank = config.retrievers.includes('hybrid-rerank')
+  const wantHybridCrossRerank = config.retrievers.includes('hybrid-cross-rerank')
   const wantVector = config.retrievers.includes('vector')
 
-  const keywordIndex = (wantHybrid || wantHybridRerank) ? await buildKeywordIndex({ table }) : null
+  const keywordIndex = (wantHybrid || wantHybridRerank || wantHybridCrossRerank) ? await buildKeywordIndex({ table }) : null
+
+  let crossEncoderStrategy = null
+  if (wantHybridCrossRerank) {
+    const { createCrossEncoderStrategy } = require('../electron/rag/retrieval/crossEncoderReranker')
+    const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEncoderModel')
+    const scoreFn = createCrossEncoderScoreFn({ app: null })
+    crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
+  }
 
   const perQuestion = []
-  const latenciesByRetriever = { vector: [], hybrid: [], 'hybrid-rerank': [] }
+  const latenciesByRetriever = { vector: [], hybrid: [], 'hybrid-rerank': [], 'hybrid-cross-rerank': [] }
 
   for (const question of questions) {
     const queryVector = await embeddings.embedQuery(question.question)
@@ -116,7 +125,7 @@ async function main() {
       throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${error.message}`)
     }
 
-    if (wantHybrid || wantHybridRerank) {
+    if (wantHybrid || wantHybridRerank || wantHybridCrossRerank) {
       try {
         keywordOverfetch = await retrieveKeywordCandidates({
           query: question.question, k: HYBRID_OVERFETCH,
@@ -212,6 +221,55 @@ async function main() {
         trace,
       }
       latenciesByRetriever['hybrid-rerank'].push(trace.timings.totalMs)
+    }
+
+    if (wantHybridCrossRerank) {
+      const fuseStart = Date.now()
+      const fusedInput = rrfFuse(
+        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        { c: HYBRID_RRF_C, k: HYBRID_OVERFETCH },
+      )
+      const fuseMs = Date.now() - fuseStart
+      const hybridTrace = composeHybridTrace({
+        query: question.question, k: HYBRID_OVERFETCH, noteId: null,
+        questionId: question.id,
+        vectorTrace: vectorOverfetch.trace,
+        keywordTrace: keywordOverfetch.trace,
+        fusedCandidates: fusedInput,
+        fuseMs,
+      })
+      const rerankStart = Date.now()
+      const reranked = await crossEncoderStrategy.rerank({
+        query: question.question,
+        candidates: fusedInput,
+        k: config.k,
+      })
+      const rerankMs = Date.now() - rerankStart
+      const rerankTrace = composeRerankTrace({
+        query: question.question,
+        k: config.k,
+        inputCount: fusedInput.length,
+        rerankedCandidates: reranked,
+        rerankMs,
+      })
+      const trace = {
+        ...rerankTrace,
+        retriever: 'hybrid-cross-rerank',
+        traceId: hybridTrace.traceId,
+        embedding: hybridTrace.embedding,
+        timings: {
+          ...hybridTrace.timings,
+          rerankMs,
+          totalMs: hybridTrace.timings.totalMs + rerankMs,
+        },
+        hybrid: hybridTrace,
+      }
+      byRetriever['hybrid-cross-rerank'] = {
+        metrics: computeQuestionMetrics({ question, candidates: reranked, k: config.k }),
+        answerReadiness: computeAnswerReadiness({ question, candidates: reranked, k: config.k }),
+        trace,
+      }
+      latenciesByRetriever['hybrid-cross-rerank'].push(trace.timings.totalMs)
     }
 
     perQuestion.push({ id: question.id, question: question.question, byRetriever })

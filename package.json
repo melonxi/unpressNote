@@ -42,8 +42,10 @@
     "test:embedding": "node --test electron/embedding/*.test.js",
     "test:rag": "node --test 'src/rag/**/*.test.js'",
     "test:rag-retrieval": "node --test 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js'",
+    "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
     "eval:rag:baseline": "node scripts/rag-eval-baseline.js",
-    "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js"
+    "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
+    "model:download:reranker": "node scripts/download-reranker-model.js"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
@@ -98,6 +100,7 @@
     "@traptitech/markdown-it-katex": "^3.6.0",
     "@vscode/markdown-it-katex": "^1.1.0",
     "@vueuse/core": "^11.2.0",
+    "@xenova/transformers": "^2.17.2",
     "ai": "^6.0.175",
     "apache-arrow": "^17.0.0",
     "axios": "^1.7.7",

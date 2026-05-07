@@ -111,9 +111,9 @@ app.whenReady().then(() => {
   });
 
   // 执行RAG搜索
-  ipcMain.handle('performRAG', async (event, query, k, noteId = null) => {
+  ipcMain.handle('performRAG', async (event, query, k, noteId = null, options = {}) => {
     try {
-      return await ragVector.performRAG(query, k, noteId);
+      return await ragVector.performRAG(query, k, noteId, options);
     } catch (error) {
       console.error('Error performing RAG search:', error);
       throw error;
