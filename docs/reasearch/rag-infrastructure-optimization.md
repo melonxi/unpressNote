@@ -185,6 +185,9 @@ Ollama /api/embed 负责本地 embedding
 - CLI 检索评估（Recall@k / MRR / latency / per-question 失败诊断）+ 12 条 baseline 黄金题集 + 共享校验
 - hybrid retrieval：LanceDB vector + FlexSearch keyword + RRF
 - deterministic rerank v1：hybrid top 20 -> rerank top 5，trace 记录原始 rank、rerank score 和各项 scoring signals
+- **cross-encoder rerank 策略（A1）**：`hybrid-cross-rerank` 路线 opt-in，与 deterministic rerank 共存，eval CLI 可同时跑两条 retriever 对比
+- **多轮 standalone query 重写（A2）**：`src/rag/query/standalone.js` 在 useRag 路径里把指代/省略问题改写成独立 query 后再喂检索，failure silent fallback 到原 question
+- **多 query 改写检索（A3）**：`src/rag/query/expand.js` + `electron/rag/retrieval/multiQueryRetriever.js`，把 standalone query 扩展成 N 个 paraphrase，并行 hybrid 检索后做二级 RRF + 一次 rerank；`performRAG` 接受 `string | string[]` 双形态
 - citation / source grounding v1：答案引用编号、来源列表、无效引用校验
 - RAG index status UI：可查看索引目录、profile、表状态、note 数、chunk 数、错误信息
 - 手动重建 RAG 索引入口与重建进度
@@ -195,10 +198,10 @@ Ollama /api/embed 负责本地 embedding
 仍然缺失：
 
 - 真正的增量索引队列（当前是手动重建 + chunk cache，不是后台自动同步）
-- 查询改写
-- answer readiness eval：topK 证据是否覆盖 `expectedAnswerPoints`
-- 更完整的 answer eval：faithfulness、句子级 citation coverage、拒答质量
-- 更真实的个人笔记题集（当前 12 条主要是链路验收题）
+- HyDE / decompose 等 v2 查询改写模式（A3 v1 仅做 rephrase）
+- A2 / A3 的 lightweight chat profile（每轮 RAG 现在 2 次 LLM 调用，p95 ~3-5s，需要时可加轻量改写专用 profile）
+- answer readiness eval 已具备 `AnsReady` / `PointCov`，但仍缺 faithfulness、句子级 citation coverage、拒答质量
+- 更真实的个人笔记题集（当前 12 条已 saturated；A1/A2/A3 的真实收益无法被这套 fixture 区分）
 - 长链 tracing / observability（目前只有内存里的最近一条 trace + eval report）
 
 核心判断：
@@ -223,10 +226,11 @@ Ollama /api/embed 负责本地 embedding
 | Chunking | TipTap 结构化 chunker 已落地 | 未做语义合并 / 长块再切；overlap 策略待评估 |
 | Embedding | Ollama-only + profile 持久化 + fail-fast + 基础 chunk cache | cache 仍是 note 内 `contentHash` 级别，未做后台队列 / 取消 / 重试 |
 | Index | LanceDB + 11 列 schema + sidecar profile + 状态 UI + 手动重建 | 缺真正增量同步、失败恢复、删除同步的系统化测试 |
-| Retrieval | 向量检索 + 关键词检索（chunk 级 bigram FlexSearch）+ RRF 融合 + trace | keyword 索引启动时全量 rebuild、运行时不增量 |
-| Rerank | deterministic rerank v1 已落地：RRF / similarity / token overlap / heading overlap / exact phrase | 缺 cross-encoder / 云端 rerank provider；需要真实题集验证收益 |
-| Generation | Vercel AI SDK 已在用；RAG 聊天已接 citation-aware prompt | 缺更严格的句子级 citation coverage 与拒答评估 |
-| Evaluation | CLI Recall@k / MRR / latency / trace + vector/hybrid/hybrid-rerank A/B + answer readiness + 12 条 baseline 已可跑 | 题集仍偏链路验收；缺真实个人笔记评估、faithfulness、citation coverage |
+| Query Rewrite | A2 standalone query（多轮指代/省略）+ A3 multi-query expansion（N 个 paraphrase）已落地，failure silent fallback 到原 question | 仅 rephrase 模式；HyDE / decompose 未做；每轮 RAG 2 次 LLM 调用 |
+| Retrieval | 向量检索 + 关键词检索（chunk 级 bigram FlexSearch）+ RRF 融合 + trace；多 query 路径走 `retrieveMultiQuery`：per-query hybrid + 二级 RRF + rerank | keyword 索引启动时全量 rebuild、运行时不增量；多 query 真实收益未在 saturated fixture 上量化 |
+| Rerank | deterministic rerank v1（RRF / similarity / token overlap / heading overlap / exact phrase）+ A1 cross-encoder strategy（opt-in） | 真实题集才能区分 cross-encoder vs heuristic 收益；当前 fixture 三条 retriever 都满分 |
+| Generation | Vercel AI SDK 已在用；RAG 聊天已接 citation-aware prompt；生成始终用原 user content（standalone/expand 仅作用于检索） | 缺更严格的句子级 citation coverage 与拒答评估 |
+| Evaluation | CLI Recall@k / MRR / latency / trace + vector/hybrid/hybrid-rerank/hybrid-cross-rerank A/B + answer readiness（`AnsReady` / `PointCov`）+ 12 条 baseline 已可跑 | 题集 saturated；缺真实个人笔记评估、faithfulness、citation coverage、multi-query 路线对比 |
 
 ---
 
@@ -510,15 +514,18 @@ Rerank v1 已落地，当前是 deterministic baseline：
 | 8 | 做 citation-aware prompt 与引用回填 | ✅ 第一版完成：编号 evidence、引用校验、UI 来源列表 |
 | 9 | deterministic rerank v1 | ✅ 第一版完成：hybrid top 20 -> rerank top 5，eval 增加 `hybrid-rerank` |
 | 10 | **扩展真实个人笔记题集与 answer eval** | ✅ 第一版完成：answer readiness 输出 `AnsReady` / `PointCov`；下一步补真实题 |
-| 11 | **把题集换成真实个人笔记问题** | **🔴 当前主线**：用 15-25 条真实问题暴露 rerank / citation 的真实瓶颈 |
+| 11 | A1 cross-encoder rerank | ✅ 已落地：`hybrid-cross-rerank` opt-in，eval CLI 同时跑两条 retriever；切换默认值待真实题集验证 |
+| 12 | A2 多轮 standalone query 重写 | ✅ 已落地：`src/rag/query/standalone.js` 在 `useRag` 路径里做指代/省略消解，failure silent fallback |
+| 13 | A3 多 query 改写检索 | ✅ 已落地：`expandQuery` + `retrieveMultiQuery`，single/multi 双路径，`performRAG(string \| string[])` |
+| 14 | **把题集换成真实个人笔记问题** | **🔴 当前主线**：12 题 fixture 已 saturated，A1/A2/A3 真实收益无法被这套题区分；扩到 15-25 条覆盖多子句 / 词汇错配 / 多轮指代 |
 
-**当前主线是第 11 项真实个人笔记题集**。理由：
+**当前主线是第 14 项真实个人笔记题集**。理由：
 
-- 检索、rerank、citation 都已经有第一版链路，继续局部优化前需要真实问题暴露瓶颈。
-- 当前 seed baseline 三条检索路径都满分，不能证明 rerank 真实收益。
-- `AnsReady=0.73` 已经说明“找对来源”和“证据足够回答”之间存在差距，下一步应该用真实笔记确认这些差距是否真实存在。
+- 检索、rerank、citation、查询改写、multi-query 都已经有第一版链路，继续局部优化前需要真实问题暴露瓶颈。
+- 当前 seed baseline 三条检索路径（vector / hybrid / hybrid-rerank）都满分，A1/A2/A3 无法在这套 fixture 上量化收益。
+- `AnsReady=0.73` 已经说明"找对来源"和"证据足够回答"之间存在差距，下一步应该用真实笔记确认这些差距是否真实存在。
 
-下一步不建议直接接云 reranker、Langfuse 或 promptfoo。先扩展真实题集，如果真实问题显示 deterministic rerank 不够，再接 cross-encoder 或云端 provider。
+下一步不建议直接接云 reranker、Langfuse 或 promptfoo，也不建议立即引入 HyDE / decompose 或 agent-native RAG。先扩展真实题集，如果真实问题显示 pipeline 某一环不够，再针对性补强。
 
 ### 8.2 中期：把 RAG 做成可解释 pipeline
 
@@ -573,4 +580,4 @@ Rerank v1 已落地，当前是 deterministic baseline：
 
 ---
 
-*文档版本：v2.3 ｜ 修订日期：2026-05-07*
+*文档版本：v2.4 ｜ 修订日期：2026-05-07*
