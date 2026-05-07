@@ -203,3 +203,28 @@ test('preserves headingPath as a plain array', async () => {
   assert.deepEqual(candidates[0].metadata.headingPath, ['One', 'Two'])
   assert.deepEqual(trace.candidates[0].headingPath, ['One', 'Two'])
 })
+
+test('skips embedQuery when queryVector is provided', async () => {
+  const embedCapture = {}
+  const { trace } = await retrieveVectorCandidates({
+    query: 'q',
+    queryVector: [0.9, 0.1, 0.0],
+    k: 1,
+    table: makeStubTable([makeRow()]),
+    embeddings: makeStubEmbeddings({ capture: embedCapture }),
+    now: makeNow(),
+  })
+  assert.equal(embedCapture.lastQuery, undefined)
+  assert.equal(trace.timings.embedMs, 0)
+  assert.equal(trace.embedding.dim, 3)
+})
+
+test('vector trace includes retriever: "vector"', async () => {
+  const { trace } = await retrieveVectorCandidates({
+    query: 'q', k: 1,
+    table: makeStubTable([makeRow()]),
+    embeddings: makeStubEmbeddings(),
+    now: makeNow(),
+  })
+  assert.equal(trace.retriever, 'vector')
+})

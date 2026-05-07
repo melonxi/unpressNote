@@ -49,6 +49,10 @@ function resolveConfigFromEnv(env = process.env) {
       '  AIDOC_RAG_VECTOR_STORE="$HOME/Library/Application Support/unpressnote/LanceDB/ragVectorStore" npm run eval:rag:retrieval'
     )
   }
+
+  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid')
+    .split(',').map((s) => s.trim()).filter(Boolean)
+
   return {
     vectorStoreDirectory,
     questionsPath: env.AIDOC_RAG_EVAL_QUESTIONS || 'docs/rag/eval/baseline-questions.json',
@@ -59,6 +63,8 @@ function resolveConfigFromEnv(env = process.env) {
       baseUrl: env.OLLAMA_BASE_URL || 'http://localhost:11434',
     },
     k: 5,
+    retrievers,
+    hybrid: { overfetch: 20, rrfC: 60 },
   }
 }
 
@@ -92,43 +98,41 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   return stored
 }
 
-function buildReport({ generatedAt, config, perQuestion, traces, summary }) {
+function buildReport({ generatedAt, config, perQuestion, summary }) {
+  const configBlock = {
+    k: config.k,
+    vectorStoreDirectory: config.vectorStoreDirectory,
+    embedding: {
+      provider: config.embedding.interfaceType,
+      model: config.embedding.model,
+      baseUrl: config.embedding.baseUrl,
+    },
+    retrievers: config.retrievers,
+  }
+  if (Array.isArray(config.retrievers) && config.retrievers.includes('hybrid') && config.hybrid) {
+    configBlock.hybrid = { overfetch: config.hybrid.overfetch, rrfC: config.hybrid.rrfC }
+  }
+
+  const results = perQuestion.map((q) => {
+    const entry = {
+      id: q.id,
+      question: q.question,
+      byRetriever: q.byRetriever,
+    }
+    if (q.byRetriever.vector && q.byRetriever.hybrid) {
+      entry.winner = computeWinner({
+        vector: q.byRetriever.vector.metrics,
+        hybrid: q.byRetriever.hybrid.metrics,
+      })
+    }
+    return entry
+  })
+
   return {
     generatedAt,
-    config: {
-      k: config.k,
-      vectorStoreDirectory: config.vectorStoreDirectory,
-      embedding: {
-        provider: config.embedding.interfaceType,
-        model: config.embedding.model,
-        baseUrl: config.embedding.baseUrl,
-      },
-    },
+    config: configBlock,
     summary,
-    results: perQuestion.map((m, index) => {
-      const trace = traces[index]
-      return {
-        id: m.id,
-        question: trace ? trace.query : null,
-        metrics: {
-          scored: m.scored,
-          relevanceType: m.relevanceType,
-          hit: m.hit,
-          recallAtK: m.recallAtK,
-          mrr: m.mrr,
-          firstRelevantRank: m.firstRelevantRank,
-          expectedCount: m.expectedCount,
-          retrievedRelevantCount: m.retrievedRelevantCount,
-          missingExpectedChunkIds: m.missingExpectedChunkIds,
-          missingExpectedNoteIds: m.missingExpectedNoteIds,
-        },
-        trace: trace ? {
-          traceId: trace.traceId,
-          timings: trace.timings,
-          candidates: trace.candidates,
-        } : null,
-      }
-    }),
+    results,
   }
 }
 
@@ -142,18 +146,95 @@ function formatLatency(value) {
   return `${value}ms`
 }
 
+function formatSignedNumber(value) {
+  if (value == null) return 'n/a'
+  const num = Number(value)
+  const fixed = num.toFixed(2)
+  if (num > 0) return `+${fixed}`
+  return fixed
+}
+
+function padCell(value, width) {
+  return String(value).padEnd(width, ' ')
+}
+
 function formatTerminalSummary(summary, reportPath) {
-  return [
-    'RAG Retrieval Eval',
-    `Questions: ${summary.questions}`,
-    `Scored: ${summary.scoredQuestions}`,
-    `Unscored: ${summary.unscoredQuestions}`,
-    `Hit@5: ${formatNumber(summary.hitRateAtK)}`,
-    `Recall@5: ${formatNumber(summary.recallAtK)}`,
-    `MRR: ${formatNumber(summary.mrr)}`,
-    `Latency p50/p95: ${formatLatency(summary.latency.p50Ms)} / ${formatLatency(summary.latency.p95Ms)}`,
-    `Report: ${reportPath}`,
-  ].join('\n')
+  const retrieverNames = Object.keys(summary.byRetriever)
+  const isAB = retrieverNames.includes('vector') && retrieverNames.includes('hybrid')
+  const lines = []
+  lines.push(isAB ? 'RAG Retrieval Eval (vector vs hybrid)' : 'RAG Retrieval Eval')
+  lines.push(`Questions: ${summary.questions}  Scored: ${summary.scoredQuestions}  Unscored: ${summary.unscoredQuestions}`)
+  lines.push('')
+
+  const labelWidth = Math.max('delta'.length, ...retrieverNames.map((n) => n.length)) + 1
+
+  const header = padCell('', labelWidth)
+    + padCell('Hit@5', 8)
+    + padCell('Recall@5', 10)
+    + padCell('MRR', 7)
+    + padCell('p50', 9)
+    + padCell('p95', 9)
+  lines.push(header)
+
+  for (const name of retrieverNames) {
+    const m = summary.byRetriever[name]
+    lines.push(
+      padCell(name, labelWidth)
+      + padCell(formatNumber(m.hitRateAtK), 8)
+      + padCell(formatNumber(m.recallAtK), 10)
+      + padCell(formatNumber(m.mrr), 7)
+      + padCell(formatLatency(m.latency.p50Ms), 9)
+      + padCell(formatLatency(m.latency.p95Ms), 9),
+    )
+  }
+
+  if (isAB && summary.deltas && summary.deltas[0]) {
+    const d = summary.deltas[0]
+    lines.push(
+      padCell('delta', labelWidth)
+      + padCell(formatSignedNumber(d.hitRateAtK), 8)
+      + padCell(formatSignedNumber(d.recallAtK), 10)
+      + padCell(formatSignedNumber(d.mrr), 7),
+    )
+  }
+
+  if (summary.wins) {
+    lines.push(`Wins: hybrid ${summary.wins.hybrid}, vector ${summary.wins.vector}, tie ${summary.wins.tie}, both-miss ${summary.wins.bothMiss}`)
+  }
+
+  lines.push(`Report: ${reportPath}`)
+  return lines.join('\n')
+}
+
+function computeWinner(byRetriever) {
+  const v = byRetriever.vector
+  const h = byRetriever.hybrid
+  if (!v || !h) return null
+  if (!v.scored && !h.scored) return 'unscored'
+  if (!v.hit && !h.hit) return 'bothMiss'
+  if (v.hit && !h.hit) return 'vector'
+  if (!v.hit && h.hit) return 'hybrid'
+  if (v.mrr === h.mrr) return 'tie'
+  return v.mrr > h.mrr ? 'vector' : 'hybrid'
+}
+
+function computeDeltas(byRetrieverSummary) {
+  const v = byRetrieverSummary.vector
+  const h = byRetrieverSummary.hybrid
+  if (!v || !h) return []
+  if (
+    v.hitRateAtK == null || v.recallAtK == null || v.mrr == null ||
+    h.hitRateAtK == null || h.recallAtK == null || h.mrr == null
+  ) {
+    return [null]
+  }
+  return [{
+    from: 'vector',
+    to: 'hybrid',
+    hitRateAtK: h.hitRateAtK - v.hitRateAtK,
+    recallAtK: h.recallAtK - v.recallAtK,
+    mrr: h.mrr - v.mrr,
+  }]
 }
 
 module.exports = {
@@ -163,4 +244,6 @@ module.exports = {
   assertEvalProfileMatchesIndex,
   buildReport,
   formatTerminalSummary,
+  computeWinner,
+  computeDeltas,
 }

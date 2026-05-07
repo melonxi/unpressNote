@@ -9,6 +9,16 @@ const { createOllamaEmbeddings } = require('../electron/embedding/ollamaEmbeddin
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { retrieveVectorCandidates } = require('../electron/rag/retrieval/vectorRetriever')
 const {
+  buildKeywordIndex,
+  retrieveKeywordCandidates,
+} = require('../electron/rag/retrieval/keywordRetriever')
+const {
+  HYBRID_OVERFETCH,
+  HYBRID_RRF_C,
+  rrfFuse,
+  composeHybridTrace,
+} = require('../electron/rag/retrieval/hybridRetriever')
+const {
   computeQuestionMetrics,
   aggregateMetrics,
 } = require('../electron/rag/retrieval/retrievalMetrics')
@@ -18,20 +28,17 @@ const {
   assertEvalProfileMatchesIndex,
   buildReport,
   formatTerminalSummary,
+  computeDeltas,
+  computeWinner,
 } = require('./rag-eval-retrieval-lib')
 
 function readQuestions(questionsPath) {
-  const absolute = path.isAbsolute(questionsPath)
-    ? questionsPath
-    : path.join(process.cwd(), questionsPath)
-  const raw = fs.readFileSync(absolute, 'utf8')
-  return JSON.parse(raw)
+  const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
+  return JSON.parse(fs.readFileSync(absolute, 'utf8'))
 }
 
 function ensureReportDir(reportPath) {
-  const absolute = path.isAbsolute(reportPath)
-    ? reportPath
-    : path.join(process.cwd(), reportPath)
+  const absolute = path.isAbsolute(reportPath) ? reportPath : path.join(process.cwd(), reportPath)
   fs.mkdirSync(path.dirname(absolute), { recursive: true })
   return absolute
 }
@@ -48,7 +55,6 @@ function writeReport(reportPath, report) {
 
 async function main() {
   const config = resolveConfigFromEnv(process.env)
-
   const questions = readQuestions(config.questionsPath)
   validateQuestions(questions)
 
@@ -77,37 +83,118 @@ async function main() {
   }
   const table = await db.openTable(RAG_TABLE_NAME)
 
+  const wantHybrid = config.retrievers.includes('hybrid')
+  const wantVector = config.retrievers.includes('vector')
+
+  const keywordIndex = wantHybrid ? await buildKeywordIndex({ table }) : null
+
   const perQuestion = []
-  const traces = []
-  const latencies = []
+  const latenciesByRetriever = { vector: [], hybrid: [] }
 
   for (const question of questions) {
-    let trace
-    let candidates
+    const queryVector = await embeddings.embedQuery(question.question)
+
+    let vectorOverfetch = null
+    let keywordOverfetch = null
+
     try {
-      const result = await retrieveVectorCandidates({
-        query: question.question,
-        k: config.k,
-        noteId: null,
-        table,
-        embeddings,
-        questionId: question.id,
+      vectorOverfetch = await retrieveVectorCandidates({
+        query: question.question, queryVector,
+        k: HYBRID_OVERFETCH, noteId: null,
+        table, embeddings, questionId: question.id,
       })
-      candidates = result.candidates
-      trace = result.trace
     } catch (error) {
-      throw new Error(`RAG retrieval eval could not embed query ${question.id}: ${error.message}`)
+      throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${error.message}`)
     }
 
-    const metrics = computeQuestionMetrics({ question, candidates, k: config.k })
-    perQuestion.push(metrics)
-    traces.push(trace)
-    latencies.push(trace.timings.totalMs)
+    if (wantHybrid) {
+      try {
+        keywordOverfetch = await retrieveKeywordCandidates({
+          query: question.question, k: HYBRID_OVERFETCH,
+          keywordIndex, questionId: question.id,
+        })
+      } catch (error) {
+        throw new Error(`RAG keyword retrieval failed for query ${question.id}: ${error.message}`)
+      }
+    }
+
+    const byRetriever = {}
+
+    if (wantVector) {
+      const topK = vectorOverfetch.candidates.slice(0, config.k)
+      const traceTopK = {
+        ...vectorOverfetch.trace,
+        candidates: vectorOverfetch.trace.candidates.slice(0, config.k),
+      }
+      byRetriever.vector = {
+        metrics: computeQuestionMetrics({ question, candidates: topK, k: config.k }),
+        trace: traceTopK,
+      }
+      latenciesByRetriever.vector.push(traceTopK.timings.totalMs)
+    }
+
+    if (wantHybrid) {
+      const fuseStart = Date.now()
+      const fused = rrfFuse(
+        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        { c: HYBRID_RRF_C, k: config.k },
+      )
+      const fuseMs = Date.now() - fuseStart
+      const trace = composeHybridTrace({
+        query: question.question, k: config.k, noteId: null,
+        questionId: question.id,
+        vectorTrace: vectorOverfetch.trace,
+        keywordTrace: keywordOverfetch.trace,
+        fusedCandidates: fused,
+        fuseMs,
+      })
+      byRetriever.hybrid = {
+        metrics: computeQuestionMetrics({ question, candidates: fused, k: config.k }),
+        trace,
+      }
+      latenciesByRetriever.hybrid.push(trace.timings.totalMs)
+    }
+
+    perQuestion.push({ id: question.id, question: question.question, byRetriever })
   }
 
-  const summary = aggregateMetrics({ perQuestion, latencies })
+  const summaryByRetriever = {}
+  for (const name of config.retrievers) {
+    const metrics = perQuestion
+      .map((q) => q.byRetriever[name]?.metrics)
+      .filter(Boolean)
+    summaryByRetriever[name] = aggregateMetrics({
+      perQuestion: metrics,
+      latencies: latenciesByRetriever[name],
+    })
+  }
+
+  const wins = wantVector && wantHybrid
+    ? perQuestion.reduce((acc, q) => {
+        const w = computeWinner({
+          vector: q.byRetriever.vector?.metrics,
+          hybrid: q.byRetriever.hybrid?.metrics,
+        })
+        if (w === 'unscored') return acc
+        if (w === 'tie') acc.tie += 1
+        else if (w === 'bothMiss') acc.bothMiss += 1
+        else if (w === 'vector') acc.vector += 1
+        else if (w === 'hybrid') acc.hybrid += 1
+        return acc
+      }, { vector: 0, hybrid: 0, tie: 0, bothMiss: 0 })
+    : null
+
+  const summary = {
+    questions: questions.length,
+    scoredQuestions: summaryByRetriever[config.retrievers[0]].scoredQuestions,
+    unscoredQuestions: summaryByRetriever[config.retrievers[0]].unscoredQuestions,
+    byRetriever: summaryByRetriever,
+    deltas: computeDeltas(summaryByRetriever),
+    wins,
+  }
+
   const generatedAt = new Date().toISOString()
-  const report = buildReport({ generatedAt, config, perQuestion, traces, summary })
+  const report = buildReport({ generatedAt, config, perQuestion, summary })
 
   writeReport(config.reportPath, report)
   console.log(formatTerminalSummary(summary, config.reportPath))

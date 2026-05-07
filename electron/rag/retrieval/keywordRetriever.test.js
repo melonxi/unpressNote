@@ -1,0 +1,146 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+
+const { buildKeywordIndex } = require('./keywordRetriever')
+
+function makeRow(overrides = {}) {
+  return {
+    text: '当前项目用 Ollama bge-m3 接入',
+    noteid: 'note-1',
+    source: 'note',
+    timestamp: 0,
+    chunkindex: 0,
+    chunkid: 'note-1:0001:abcd',
+    headingpath: ['Project', 'RAG'],
+    blocktype: 'paragraph',
+    tokenestimate: 10,
+    contenthash: 'abcd',
+    ...overrides,
+  }
+}
+
+function makeStubTable(rows) {
+  return {
+    async toArray() { return rows },
+  }
+}
+
+test('builds an index with one entry per chunk', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'a', text: 'Ollama bge-m3' }),
+    makeRow({ chunkid: 'b', text: '另一个 笔记 关于 LanceDB' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  assert.equal(ki.chunkCount, 2)
+  assert.equal(ki.idToRow.size, 2)
+  assert.ok(ki.idToRow.has('a'))
+  assert.ok(ki.idToRow.has('b'))
+  assert.equal(typeof ki.builtAtMs, 'number')
+})
+
+test('skips rows missing chunkid', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'a' }),
+    makeRow({ chunkid: undefined }),
+    makeRow({ chunkid: '' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  assert.equal(ki.chunkCount, 1)
+  assert.equal(ki.idToRow.size, 1)
+  assert.ok(ki.idToRow.has('a'))
+})
+
+test('keeps idToRow entry for empty-text rows but does not index them', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'with', text: '内容' }),
+    makeRow({ chunkid: 'empty', text: '   ' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  assert.equal(ki.idToRow.size, 2)
+})
+
+test('propagates table errors', async () => {
+  const table = { async toArray() { throw new Error('lancedb fail') } }
+  await assert.rejects(() => buildKeywordIndex({ table }), /lancedb fail/)
+})
+
+const { retrieveKeywordCandidates } = require('./keywordRetriever')
+
+function makeNow(start = 1000) {
+  let t = start
+  return () => { const v = t; t += 1; return v }
+}
+
+test('retrieves keyword candidates with distance:null and trace retriever:keyword', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'a', text: 'Ollama bge-m3 接入' }),
+    makeRow({ chunkid: 'b', text: '另一个 笔记 关于 LanceDB', noteid: 'note-2' }),
+    makeRow({ chunkid: 'c', text: '随便 内容' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const { candidates, trace } = await retrieveKeywordCandidates({
+    query: 'Ollama 接入',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+
+  assert.ok(candidates.length >= 1)
+  assert.equal(candidates[0].metadata.chunkId, 'a')
+  assert.equal(candidates[0].distance, null)
+  assert.equal(candidates[0].displaySimilarity, null)
+  assert.equal(candidates[0].rank, 1)
+  assert.equal(typeof candidates[0].pageContent, 'string')
+  assert.equal(trace.retriever, 'keyword')
+  assert.equal(trace.k, 5)
+  assert.equal(typeof trace.timings.tokenizeMs, 'number')
+  assert.equal(typeof trace.timings.searchMs, 'number')
+  assert.equal(typeof trace.timings.totalMs, 'number')
+  assert.equal(trace.tokenCount > 0, true)
+})
+
+test('returns empty candidates for empty query tokens', async () => {
+  const table = makeStubTable([makeRow({ chunkid: 'a' })])
+  const ki = await buildKeywordIndex({ table })
+  const { candidates, trace } = await retrieveKeywordCandidates({
+    query: '   ，。',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+  assert.deepEqual(candidates, [])
+  assert.equal(trace.tokenCount, 0)
+})
+
+test('post-filters by noteId when supplied', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'a', text: 'Ollama 接入', noteid: 'note-1' }),
+    makeRow({ chunkid: 'b', text: 'Ollama 接入', noteid: 'note-2' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const { candidates } = await retrieveKeywordCandidates({
+    query: 'Ollama',
+    k: 5,
+    noteId: 'note-2',
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].metadata.noteId, 'note-2')
+})
+
+test('skips ids missing from idToRow and lists them in trace.staleIds', async () => {
+  const table = makeStubTable([makeRow({ chunkid: 'a' }), makeRow({ chunkid: 'b' })])
+  const ki = await buildKeywordIndex({ table })
+  ki.idToRow.delete('a')
+  const { candidates, trace } = await retrieveKeywordCandidates({
+    query: 'Ollama',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+  for (const c of candidates) {
+    assert.notEqual(c.metadata.chunkId, 'a')
+  }
+  assert.ok(trace.staleIds.includes('a'))
+})

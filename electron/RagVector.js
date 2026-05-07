@@ -5,7 +5,8 @@ const {
   createRagIndexProfile,
   ensureRagIndexProfile,
 } = require('./embedding/ragVectorIndex');
-const { retrieveVectorCandidates } = require('./rag/retrieval/vectorRetriever');
+const { buildKeywordIndex } = require('./rag/retrieval/keywordRetriever');
+const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -54,6 +55,7 @@ class RagVector extends EventEmitter {
     this.table = null;
     this.activeWorkers = new Map(); // 跟踪活动的 workers
     this.lastRetrievalTrace = null;
+    this.keywordIndex = null;
   }
 
   async initialize(embeddingConfig) {
@@ -91,6 +93,8 @@ class RagVector extends EventEmitter {
           createRagIndexProfile(this.embeddings.config, embeddingDimension, now),
         );
       }
+      this.keywordIndex = await buildKeywordIndex({ table: this.table });
+      console.log(`rag_vectors keyword index built: ${this.keywordIndex.chunkCount} chunks`);
       console.log("rag_vectors表初始化完成");
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
@@ -206,17 +210,18 @@ class RagVector extends EventEmitter {
   async performRAG(query, k, noteId = null) {
     console.log(`执行RAG搜索，查询: "${query}", k: ${k}${noteId ? `, noteId: ${noteId}` : ''}`);
     try {
-      const { candidates, trace } = await retrieveVectorCandidates({
+      const { candidates, trace } = await retrieveHybridCandidates({
         query,
         k,
         noteId,
         table: this.table,
         embeddings: this.embeddings,
+        keywordIndex: this.keywordIndex,
       });
 
       this.lastRetrievalTrace = trace;
 
-      console.log(`RAG搜索完成，找到 ${candidates.length} 个结果`);
+      console.log(`RAG搜索完成（hybrid，${candidates.length} 个结果）`);
 
       return candidates.map((candidate) => [
         {
@@ -238,6 +243,7 @@ class RagVector extends EventEmitter {
     }
     deleteProfile(this.vectorStoreDirectory);
     this.table = null;
+    this.keywordIndex = null;
     console.log('已删除rag_vectors表');
   }
 
@@ -249,6 +255,14 @@ class RagVector extends EventEmitter {
       await this.table.delete(`noteid = "${noteId}"`);
       const finalCount = await this.table.countRows();
       console.log(`删除完成，实际删除的行数：${initialCount - finalCount}`);
+
+      if (this.keywordIndex) {
+        for (const [chunkId, row] of this.keywordIndex.idToRow) {
+          if (row && row.noteid === noteId) {
+            this.keywordIndex.idToRow.delete(chunkId);
+          }
+        }
+      }
     } catch (error) {
       console.error('删除文档时出错：', error);
       throw error;
