@@ -95,6 +95,18 @@ CLI smoke test 通过：模块在 ESM 环境下可以被 import；用 mock `gene
 
 如 e2e 验证发现重写质量不达预期（过度改写 / 漏指代 / 输出非问题文本），下一步是在 prompt 中加 1-2 个 few-shot 例子，作为 v2 微调；目前 prompt 只有规则列表无示例。
 
+### 0.C 多 query 改写检索（A3 实施已落地）
+
+- `src/rag/query/expand.js` 提供 `expandQuery({ question, generate, count?, minLength?, now? })`，把单个（已经过 A2 standalone 改写的）问题扩展成 `count` 个语义相同但表述不同的改写，返回 `{ queries: [original, ...rewrites], rewrites, original, ms, skipped, error }`。`queries` 永远以原问题打头，长度 ≥ 1。
+- `electron/rag/retrieval/multiQueryRetriever.js` 提供 `retrieveMultiQuery({ queries, k, noteId, table, embeddings, keywordIndex, rerankStrategy?, questionId?, now? })`，对每条 query 并行跑 `retrieveHybridCandidates({ rerank: false, k: 20 })`，再对 N 个 top-20 做二级 RRF 融合得到一个 top-20，最后用 `queries[0]` 作为 rerank query 跑一遍 rerank 输出 top-k。`queries.length === 1` 时短路直接调用 `retrieveHybridCandidates({ rerank: true })`，与既有单 query 路径字节等价。
+- `electron/rag/retrieval/hybridRetriever.js#rrfFuse` 增加可选 `names` 参数：缺省时仍是 `['vector', 'keyword']`（兼容旧 trace），`multiQueryRetriever` 传入 `['q0', ..., 'qN-1']` 让 trace 的 `sourceRanks` 可读。
+- `electron/RagVector.js#performRAG` 与 `src/store/ragStore.js#performRAG` 同步扩展为 `(queryOrQueries: string | string[], k, noteId?, options?)`。`length <= 1` 走老路，`length >= 2` 走 `retrieveMultiQuery`。返回的 `[Document, distance][]` 形状不变；renderer / IPC / preload 都不改。
+- `src/store/docChatStore.js#sendMessage` 在 `useRag === true` 分支里，按 `standaloneQuery` → `expandQuery` → `performRAG(expansion.queries)` 顺序调用，并把 `expansion` 持久化到 `assistantMessage.queryExpansion`。生成阶段仍用 **原始用户 content**，UI 看到的依然是用户原文。
+- 失败兜底：`expandQuery` 在 `generate` 抛错 / 返回空文本 / 解析不出非空改写时 fallback 到 `queries: [question]`，错误信息留在 `assistantMessage.queryExpansion.error`；`retrieveMultiQuery` 单 query 短路 + 任一 per-query 调用抛错 propagate（与 `retrieveHybridCandidates` 一致）。短问题（`length < minLength`，默认 12）跳过 LLM 调用直接返回 `[question]`。
+- 不引入 cache、不改 LanceDB schema、不改 chunking / embedding，不引入 HyDE / decompose（v1 只做 rephrase 模式，留待 fixture 扩展后再迭代），不改 eval CLI（saturated 的 12 题 fixture 无法体现 multi-query 收益）。
+- 单元测试：`src/rag/query/expand.test.js` 18 个（skip / parse / dedupe / fallback / prompt 结构 / count 注入），`electron/rag/retrieval/multiQueryRetriever.test.js` 9 个（empty 抛错 / 单 query 短路 / 多 query happy / rerank query 是 queries[0] / strategy 命名 / noteId 传播 / 错误传播 / perQueryTraces 形状），`hybridRetriever.test.js` 增 2 个（names 参数 + 默认兼容）。`RagVector` / `ragStore` / `docChatStore` 集成靠手动 e2e 验证（见下）。
+- 延迟预算：每轮 RAG 现在约 2 次 LLM 调用（A2 + A3）+ 3× embed + 3× LanceDB scan + 3× keyword scan + 1× rerank。p95 单用户场景下从 ~2s 涨到 ~3-5s。可接受；若以后成为瓶颈，A2/A3 共用 lightweight model profile 即可。
+
 ---
 
 ## 一、当前结论
