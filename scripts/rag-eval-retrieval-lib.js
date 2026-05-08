@@ -31,6 +31,54 @@ function validateQuestion(question, index) {
       throw new Error(`${prefix} expectedAnswerPoints must be an array of strings`)
     }
   }
+
+  if (question.category !== undefined) {
+    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    if (typeof question.category !== 'string' || !allowed.includes(question.category)) {
+      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H`)
+    }
+  }
+
+  if (question.dialogHistory !== undefined) {
+    if (!Array.isArray(question.dialogHistory)) {
+      throw new Error(`${prefix} dialogHistory must be an array`)
+    }
+    question.dialogHistory.forEach((entry, j) => {
+      if (!entry || typeof entry !== 'object') {
+        throw new Error(`${prefix} dialogHistory[${j}] must be an object`)
+      }
+      if (entry.role !== 'user' && entry.role !== 'assistant') {
+        throw new Error(`${prefix} dialogHistory[${j}].role must be 'user' or 'assistant'`)
+      }
+      if (typeof entry.content !== 'string') {
+        throw new Error(`${prefix} dialogHistory[${j}].content must be a string`)
+      }
+    })
+  }
+
+  if (question.rewrittenQuery !== undefined) {
+    if (typeof question.rewrittenQuery !== 'string' || question.rewrittenQuery.length === 0) {
+      throw new Error(`${prefix} rewrittenQuery must be a non-empty string`)
+    }
+    if (question.dialogHistory === undefined) {
+      throw new Error(`${prefix} rewrittenQuery requires dialogHistory`)
+    }
+  }
+
+  if (question.expandedQueries !== undefined) {
+    const ok = Array.isArray(question.expandedQueries)
+      && question.expandedQueries.length > 0
+      && question.expandedQueries.every((p) => typeof p === 'string' && p.length > 0)
+    if (!ok) {
+      throw new Error(`${prefix} expandedQueries must be a non-empty array of non-empty strings`)
+    }
+  }
+
+  if (question.category === 'G') {
+    if (question.dialogHistory === undefined || question.rewrittenQuery === undefined) {
+      throw new Error(`${prefix} category G requires dialogHistory and rewrittenQuery`)
+    }
+  }
 }
 
 function validateQuestions(questions) {

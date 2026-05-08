@@ -394,3 +394,180 @@ test('resolveConfigFromEnv honors AIDOC_RAG_EVAL_RETRIEVERS', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x', AIDOC_RAG_EVAL_RETRIEVERS: 'vector' })
   assert.deepEqual(cfg.retrievers, ['vector'])
 })
+
+test('validateQuestion accepts category in {A..H}', () => {
+  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+    assert.doesNotThrow(() => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: cat,
+      ...(cat === 'G' ? {
+        dialogHistory: [{ role: 'user', content: 'prev' }],
+        rewrittenQuery: 'rewritten',
+      } : {}),
+    }, 0))
+  }
+})
+
+test('validateQuestion rejects category not in alphabet', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'Z',
+    }, 0),
+    /category must be one of/,
+  )
+})
+
+test('validateQuestion rejects category that is not a string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 1,
+    }, 0),
+    /category must be one of/,
+  )
+})
+
+test('validateQuestion accepts dialogHistory: array of {role, content}', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    dialogHistory: [
+      { role: 'user', content: 'prev q' },
+      { role: 'assistant', content: 'prev a' },
+    ],
+  }, 0))
+})
+
+test('validateQuestion rejects dialogHistory: not an array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: 'oops',
+    }, 0),
+    /dialogHistory must be an array/,
+  )
+})
+
+test('validateQuestion rejects dialogHistory entry with bad role', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'system', content: 'x' }],
+    }, 0),
+    /dialogHistory.*role must be 'user' or 'assistant'/,
+  )
+})
+
+test('validateQuestion rejects dialogHistory entry with non-string content', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 42 }],
+    }, 0),
+    /dialogHistory.*content must be a string/,
+  )
+})
+
+test('validateQuestion accepts rewrittenQuery: non-empty string when dialogHistory present', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    dialogHistory: [{ role: 'user', content: 'prev' }],
+    rewrittenQuery: 'rewritten standalone q',
+  }, 0))
+})
+
+test('validateQuestion rejects rewrittenQuery: empty string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+      rewrittenQuery: '',
+    }, 0),
+    /rewrittenQuery must be a non-empty string/,
+  )
+})
+
+test('validateQuestion rejects rewrittenQuery: not a string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+      rewrittenQuery: 123,
+    }, 0),
+    /rewrittenQuery must be a non-empty string/,
+  )
+})
+
+test('validateQuestion rejects rewrittenQuery without dialogHistory', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      rewrittenQuery: 'r',
+    }, 0),
+    /rewrittenQuery requires dialogHistory/,
+  )
+})
+
+test('validateQuestion enforces G class has both dialogHistory and rewrittenQuery', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'G',
+    }, 0),
+    /category G requires dialogHistory and rewrittenQuery/,
+  )
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'G',
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+    }, 0),
+    /category G requires dialogHistory and rewrittenQuery/,
+  )
+})
+
+test('validateQuestion accepts G class with full dialogHistory + rewrittenQuery', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    category: 'G',
+    dialogHistory: [{ role: 'user', content: 'prev' }],
+    rewrittenQuery: 'rewritten',
+  }, 0))
+})
+
+test('validateQuestion accepts expandedQueries: non-empty array of non-empty strings', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    expandedQueries: ['paraphrase 1', 'paraphrase 2'],
+  }, 0))
+})
+
+test('validateQuestion rejects expandedQueries: empty array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: [],
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
+
+test('validateQuestion rejects expandedQueries: array with empty string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: ['ok', ''],
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
+
+test('validateQuestion rejects expandedQueries: not an array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: 'oops',
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
