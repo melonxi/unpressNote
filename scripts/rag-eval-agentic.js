@@ -17,24 +17,13 @@ const { createHeuristicStrategy } = require('../electron/rag/retrieval/rerankStr
 
 const { generateChatCompletion, streamChatCompletion } = require('../electron/aiGeneration/generationClient')
 const { buildSearchNotesTool } = require('../electron/aiGeneration/tools/searchNotes')
+const { AGENTIC_SYSTEM_PROMPT } = require('../electron/aiGeneration/agenticPrompt')
 
 const {
   validateQuestions,
   assertEvalProfileMatchesIndex,
   getCategory,
 } = require('./rag-eval-retrieval-lib')
-
-const AGENTIC_SYSTEM_PROMPT = [
-  '你是一个个人知识库 RAG 助手，可以使用 `searchNotes` 工具检索用户的笔记。',
-  '判断规则：',
-  '- 如果问题涉及用户的具体笔记内容、之前的总结、记录的事实，调用 `searchNotes`。',
-  '- 如果问题是闲聊、通用编程或常识、不涉及用户笔记，不要调用 `searchNotes`，直接作答。',
-  '- 第一次检索证据不充分时，可以用不同 query 再次调用 `searchNotes`（最多累计 3 次）。',
-  '引用规则（仅当使用了 searchNotes 返回的证据时）：',
-  '- 在关键事实之后用 `[N]` 标记引用，N 是 tool 返回的 evidence 项目里的 `citationId`。',
-  '- 只能引用真的出现在 tool 结果里的 citationId。',
-  '- 如果证据不足，请直接说"我不知道"，并简短说明缺什么证据。',
-].join('\n')
 
 function readQuestions(questionsPath) {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)

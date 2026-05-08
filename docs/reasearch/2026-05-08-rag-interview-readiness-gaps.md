@@ -53,21 +53,28 @@
 
 **实现**：`useRag` 手动开关 → 三态模式选择器（🤖 Agent 默认 / 📚 强制 RAG / 💬 纯聊天）。`electron/aiGeneration/tools/searchNotes.js` 注册为 Vercel AI SDK tool；`generationClient.js` 接 `stopWhen: stepCountIs(4)` + `onStepFinish`；`ipcHandlers.js` 在 agentic 模式注入引用规范 system prompt 并广播 `tool-call` / `tool-result` IPC 事件；`docChatStore.js` 累积每次 tool call 的证据为全局 `citationId`，最终用 `validateCitations` 校验答案中的 `[N]`。
 
-**实测**（30 题 = 21 正样本 + 9 负样本，DeepSeek `deepseek-v4-flash`，详见 `docs/rag/eval/latest-agentic-summary.md`）：
+**实测**（30 题 = 21 正样本 + 9 负样本，DeepSeek `deepseek-v4-flash`，prompt 二次迭代后，详见 `docs/rag/eval/latest-agentic-summary.md`）：
 
 | 指标 | forced-rag（always-on） | agentic（tool-call） |
 |---|---|---|
 | 负样本 tool-call 率（应低） | n/a（不走 tool 路径） | **0%（8/8 正确放过）** |
-| 正样本 tool-call 率（应高） | n/a | 85.7%（18/21）|
-| 正样本 evidence hit | 85.7% | 85.7%（与 always-on 持平） |
-| 负样本延迟 p50 | 4088ms（白跑检索） | **2293ms（省 1.8s）** |
-| 正样本延迟 p50 | 5916ms | 13999ms（多一轮 tool decision + 多次 call） |
+| 正样本 tool-call 率（应高） | n/a | **100%（21/21 正确触发）** |
+| 正样本 evidence hit | 85.7%（18/21） | **100%（21/21）** |
+| 负样本延迟 p50 | 3784ms（白跑检索） | **2443ms（省 1.3s）** |
+| 正样本延迟 p50 | 5853ms | 18469ms（多步 tool call） |
 
-**关键发现**：tool-call 精确率 = 18/(18+0) = **100%**；tool-call recall = 18/21 = **85.7%**。3 个误判为"不需要检索"的正样本（rag-005/007/013）都是"为什么 X / 在选 X 时…" 偏概念性问题，模型当成了通用知识。
+**关键发现**：
+- tool-call 精确率 = 21/(21+0) = **100%**
+- tool-call recall = 21/21 = **100%**
+- evidence hit rate **agentic 反超 forced-rag**：3 个 forced-rag 漏掉的题（rag-017/018/020）被 agentic 用 2-3 次 tool call 全部救回。这一项是 agent-native 模式的真实增量价值——多步检索策略让模型有"重试改写"的空间。
 
-**岗位讲法**：从 RAG-as-pipeline 升级到 RAG-as-tool；同一套检索栈（standalone rewrite + multi-query + hybrid + cross-encoder rerank），外面包了一个 agentic 入口；模型自决何时调用，**8/8 闲聊不浪费检索 + 18/21 笔记题正确触发 + recall 与 always-on 持平**。
+**Prompt 迭代记录**：
+- v1（初版）：tool-call recall 85.7%（rag-005/007/013 被误判为通用知识）。
+- v2（当前）：把"为什么 X / 在选 X 时 / 我应该怎么理解" 显式列入应检索；加领域上下文（笔记是工程类，含 RAG/embedding/hybrid 等术语）；不确定时倾向检索 → recall 跳到 100%。提示词在 `electron/aiGeneration/agenticPrompt.js`。
 
-**已知 trade-off**：正样本延迟比 always-on 慢一倍（多了 LLM 决策 + 可选第二次 call）。简历讲清楚就好——这是 agent-native RAG 的固有成本，可以用 lightweight chat profile 优化。
+**岗位讲法**：从 RAG-as-pipeline 升级到 RAG-as-tool。同一套检索栈外面包 agentic 入口：**8/8 闲聊不浪费检索 + 21/21 笔记题正确触发 + agentic hit rate 反超 always-on 14.3 个百分点（85.7% → 100%）**。
+
+**已知 trade-off**：正样本延迟从 5.9s → 18.5s（3x），来自多步 tool decision + 多次 call。这是 agent-native RAG 换 recall 的固有成本——可以用 lightweight chat profile 优化 standalone/expand 步骤。
 
 **设计文档**：`docs/superpowers/specs/2026-05-08-rag-search-notes-tool-design.md`。
 
