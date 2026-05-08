@@ -32,6 +32,7 @@
     "expectedNoteIds": ["seed-rag-golden-questions"],
     "expectedChunkIds": [],
     "mustCite": true,
+    "category": "B",
     "expectedAnswerPoints": ["10 到 15 条", "精确术语", "语义类长查询", "跨笔记", "反例"],
     "tags": ["exact", "eval"]
   },
@@ -105,5 +106,159 @@
     "expectedChunkIds": [],
     "mustCite": false,
     "tags": ["negative", "off-topic"]
+  },
+  {
+    "id": "rag-013",
+    "question": "RAG 在选 embedding 模型的时候，既要考虑接入方式又要考虑向量维度和后续 LanceDB 表的字段设计，这块是怎么决定的？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "E",
+    "expectedAnswerPoints": ["Ollama /api/embed", "bge-m3", "rag_vectors", "embeddingDim"],
+    "tags": ["multi-clause", "embedding", "lancedb"],
+    "expandedQueries": [
+      "RAG embedding 用的是什么接入方式和模型？",
+      "LanceDB 的 rag_vectors 表保存哪些字段？",
+      "embedding 维度变了为什么不能复用旧索引？"
+    ]
+  },
+  {
+    "id": "rag-014",
+    "question": "为什么 hybrid 比纯 vector 好，配套的题集要怎么写才能体现这个优势？最少要多少条题、覆盖哪几类？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf", "seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "E",
+    "expectedAnswerPoints": ["keyword", "RRF", "10 到 15 条", "精确术语", "语义类长查询"],
+    "tags": ["multi-clause", "hybrid", "eval"],
+    "expandedQueries": [
+      "hybrid retrieval 比纯向量检索强在哪里？",
+      "RAG 黄金题集第一轮应该写多少题？",
+      "黄金题集要覆盖哪几类典型查询？"
+    ]
+  },
+  {
+    "id": "rag-015",
+    "question": "索引重建什么时候触发，重建期间用户怎么知道进度，重建完之后是不是要重新跑评估？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next", "seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "E",
+    "expectedAnswerPoints": ["重建按钮", "contentHash", "index-profile.json"],
+    "tags": ["multi-clause", "cache", "rebuild"],
+    "expandedQueries": [
+      "RAG 索引何时需要重建？",
+      "重建过程的 UI 进度是怎么呈现的？",
+      "embedding 配置变化后 evaluation 要重新跑吗？"
+    ]
+  },
+  {
+    "id": "rag-016",
+    "question": "怎么让 AI 答得更靠谱？",
+    "expectedNoteIds": ["seed-rag-citation-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["回指", "noteId", "核验"],
+    "tags": ["vocab-mismatch", "citation"],
+    "expandedQueries": [
+      "如何降低 RAG 答案的幻觉？",
+      "怎么让模型回答有可核验的来源？"
+    ]
+  },
+  {
+    "id": "rag-017",
+    "question": "本地知识库不要重新算重复的东西怎么做？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["contentHash", "避免重复计算"],
+    "tags": ["vocab-mismatch", "cache"],
+    "expandedQueries": [
+      "如何跳过未变化的 chunk 不重复 embedding？",
+      "RAG embedding cache 是按什么粒度跳过的？"
+    ]
+  },
+  {
+    "id": "rag-018",
+    "question": "评估检索好坏看什么数？",
+    "expectedNoteIds": ["seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["Recall@5", "MRR"],
+    "tags": ["vocab-mismatch", "eval"],
+    "expandedQueries": [
+      "RAG 检索质量用什么指标度量？",
+      "黄金题集跑出来后看哪些数字？"
+    ]
+  },
+  {
+    "id": "rag-019",
+    "question": "它的输出维度是多少？",
+    "dialogHistory": [
+      { "role": "user", "content": "RAG 用的什么 embedding 模型？" },
+      { "role": "assistant", "content": "用的是 bge-m3，通过 Ollama /api/embed 接入。" }
+    ],
+    "rewrittenQuery": "bge-m3 模型的输出维度是多少？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["bge-m3", "embeddingDim"],
+    "tags": ["coreference", "embedding"],
+    "expandedQueries": [
+      "bge-m3 默认 embedding 维度",
+      "RAG embedding vector 维度是多少"
+    ]
+  },
+  {
+    "id": "rag-020",
+    "question": "那这些字段是怎么保证一致性的？",
+    "dialogHistory": [
+      { "role": "user", "content": "项目用 LanceDB 存什么？" },
+      { "role": "assistant", "content": "rag_vectors 表存 chunk 内容、向量、noteid、chunkid、headingPath 等字段。" }
+    ],
+    "rewrittenQuery": "rag_vectors 表的 embedding profile 是怎么持久化和校验一致性的？",
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["index-profile.json", "embeddingModel", "embeddingDim"],
+    "tags": ["coreference", "lancedb"],
+    "expandedQueries": [
+      "rag_vectors index profile 怎么保存？",
+      "embedding model 校验机制是什么？"
+    ]
+  },
+  {
+    "id": "rag-021",
+    "question": "和它对比，cache-ui 这条线主要解决什么？",
+    "dialogHistory": [
+      { "role": "user", "content": "RAG 改造路线里 citation 这条线要解决什么？" },
+      { "role": "assistant", "content": "把答案里的引用编号能反查到 noteId/chunkId，方便核验。" }
+    ],
+    "rewrittenQuery": "RAG cache-ui 路线相对 citation 路线，核心解决的问题是什么？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["索引状态", "重建按钮", "避免重复计算"],
+    "tags": ["coreference", "roadmap"],
+    "expandedQueries": [
+      "cache-ui 路线主要做了哪些 UI？",
+      "RAG 索引状态界面解决了什么问题？"
+    ]
+  },
+  {
+    "id": "rag-022",
+    "question": "项目当前的 RAG embedding 默认模型是什么，通过哪个接口接入？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "H",
+    "expectedAnswerPoints": ["bge-m3", "Ollama /api/embed"],
+    "tags": ["independent", "embedding"]
   }
 ]

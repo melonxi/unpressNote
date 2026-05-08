@@ -5,6 +5,10 @@ const {
   validateQuestion,
   validateQuestions,
   resolveConfigFromEnv,
+  getCategory,
+  aggregateByCategory,
+  mergeCategories,
+  buildExpectations,
 } = require('./rag-eval-retrieval-lib')
 
 test('validateQuestion accepts a well-formed question', () => {
@@ -47,7 +51,9 @@ test('resolveConfigFromEnv applies defaults for optional vars', () => {
   assert.equal(config.embedding.model, 'bge-m3')
   assert.equal(config.embedding.baseUrl, 'http://localhost:11434')
   assert.equal(config.k, 5)
-  assert.deepEqual(config.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
+  assert.deepEqual(config.retrievers, [
+    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+  ])
   assert.equal(config.rerank.inputK, 20)
 })
 
@@ -324,6 +330,40 @@ test('buildReport works for single-retriever runs (no winner, no hybrid config b
   assert.equal(report.results[0].winner, undefined)
 })
 
+test('buildReport preserves category and G-class rewritten retriever results', () => {
+  const config = {
+    k: 5,
+    vectorStoreDirectory: '/tmp/store',
+    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    retrievers: ['hybrid-rerank'],
+  }
+  const perQuestion = [{
+    id: 'rag-019',
+    question: '它的输出维度是多少？',
+    category: 'G',
+    byRetriever: {
+      'hybrid-rerank': {
+        metrics: { scored: true, hit: false, mrr: 0, recallAtK: 0 },
+        trace: { traceId: 'original' },
+      },
+    },
+    byRetrieverRewritten: {
+      'hybrid-rerank': {
+        metrics: { scored: true, hit: true, mrr: 1, recallAtK: 1 },
+        trace: { traceId: 'rewritten' },
+      },
+    },
+  }]
+  const report = buildReport({
+    generatedAt: '2026-05-08T12:00:00.000Z',
+    config,
+    perQuestion,
+    summary: { byRetriever: {} },
+  })
+  assert.equal(report.results[0].category, 'G')
+  assert.equal(report.results[0].byRetrieverRewritten['hybrid-rerank'].trace.traceId, 'rewritten')
+})
+
 test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins', () => {
   const summary = {
     questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
@@ -386,11 +426,442 @@ test('formatTerminalSummary renders n/a for null quality metrics', () => {
 
 test('resolveConfigFromEnv exposes retrievers and hybrid params with defaults', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x' })
-  assert.deepEqual(cfg.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
+  assert.deepEqual(cfg.retrievers, [
+    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+  ])
   assert.deepEqual(cfg.hybrid, { overfetch: 20, rrfC: 60 })
 })
 
 test('resolveConfigFromEnv honors AIDOC_RAG_EVAL_RETRIEVERS', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x', AIDOC_RAG_EVAL_RETRIEVERS: 'vector' })
   assert.deepEqual(cfg.retrievers, ['vector'])
+})
+
+test('validateQuestion accepts category in {A..H}', () => {
+  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']) {
+    assert.doesNotThrow(() => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: cat,
+      ...(cat === 'G' ? {
+        dialogHistory: [{ role: 'user', content: 'prev' }],
+        rewrittenQuery: 'rewritten',
+      } : {}),
+    }, 0))
+  }
+})
+
+test('validateQuestion rejects category not in alphabet', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'Z',
+    }, 0),
+    /category must be one of/,
+  )
+})
+
+test('validateQuestion rejects category that is not a string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 1,
+    }, 0),
+    /category must be one of/,
+  )
+})
+
+test('validateQuestion accepts dialogHistory: array of {role, content}', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    dialogHistory: [
+      { role: 'user', content: 'prev q' },
+      { role: 'assistant', content: 'prev a' },
+    ],
+  }, 0))
+})
+
+test('validateQuestion rejects dialogHistory: not an array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: 'oops',
+    }, 0),
+    /dialogHistory must be an array/,
+  )
+})
+
+test('validateQuestion rejects dialogHistory entry with bad role', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'system', content: 'x' }],
+    }, 0),
+    /dialogHistory.*role must be 'user' or 'assistant'/,
+  )
+})
+
+test('validateQuestion rejects dialogHistory entry with non-string content', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 42 }],
+    }, 0),
+    /dialogHistory.*content must be a string/,
+  )
+})
+
+test('validateQuestion accepts rewrittenQuery: non-empty string when dialogHistory present', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    dialogHistory: [{ role: 'user', content: 'prev' }],
+    rewrittenQuery: 'rewritten standalone q',
+  }, 0))
+})
+
+test('validateQuestion rejects rewrittenQuery: empty string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+      rewrittenQuery: '',
+    }, 0),
+    /rewrittenQuery must be a non-empty string/,
+  )
+})
+
+test('validateQuestion rejects rewrittenQuery: not a string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+      rewrittenQuery: 123,
+    }, 0),
+    /rewrittenQuery must be a non-empty string/,
+  )
+})
+
+test('validateQuestion rejects rewrittenQuery without dialogHistory', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      rewrittenQuery: 'r',
+    }, 0),
+    /rewrittenQuery requires dialogHistory/,
+  )
+})
+
+test('validateQuestion enforces G class has both dialogHistory and rewrittenQuery', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'G',
+    }, 0),
+    /category G requires dialogHistory and rewrittenQuery/,
+  )
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      category: 'G',
+      dialogHistory: [{ role: 'user', content: 'prev' }],
+    }, 0),
+    /category G requires dialogHistory and rewrittenQuery/,
+  )
+})
+
+test('validateQuestion accepts G class with full dialogHistory + rewrittenQuery', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    category: 'G',
+    dialogHistory: [{ role: 'user', content: 'prev' }],
+    rewrittenQuery: 'rewritten',
+  }, 0))
+})
+
+test('validateQuestion accepts expandedQueries: non-empty array of non-empty strings', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+    expandedQueries: ['paraphrase 1', 'paraphrase 2'],
+  }, 0))
+})
+
+test('validateQuestion rejects expandedQueries: empty array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: [],
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
+
+test('validateQuestion rejects expandedQueries: array with empty string', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: ['ok', ''],
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
+
+test('validateQuestion rejects expandedQueries: not an array', () => {
+  assert.throws(
+    () => validateQuestion({
+      id: 'q', question: 'q', expectedNoteIds: [], expectedChunkIds: [], mustCite: false,
+      expandedQueries: 'oops',
+    }, 0),
+    /expandedQueries must be a non-empty array of non-empty strings/,
+  )
+})
+
+test('getCategory: explicit category wins over tags', () => {
+  const q = { id: 'x', tags: ['exact'], category: 'B' }
+  assert.equal(getCategory(q), 'B')
+})
+
+test('getCategory: legacy mapping exact -> A', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['exact', 'embedding'] }), 'A')
+})
+
+test('getCategory: legacy mapping semantic -> B', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['semantic', 'profile'] }), 'B')
+})
+
+test('getCategory: legacy mapping cross-note -> C', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['cross-note', 'hybrid'] }), 'C')
+})
+
+test('getCategory: legacy mapping negative -> D', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['negative', 'off-topic'] }), 'D')
+})
+
+test('getCategory: first matching tag wins (tag scan order matches array order)', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['semantic', 'cross-note'] }), 'B')
+})
+
+test('getCategory: unknown tag falls back to ?', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['random-tag'] }), '?')
+})
+
+test('getCategory: missing tags falls back to ?', () => {
+  assert.equal(getCategory({ id: 'x' }), '?')
+})
+
+function makeResult({ id, category, retrievers }) {
+  return { id, category, byRetriever: retrievers }
+}
+
+function makeMetricEntry({ hit = 1, mrr = 1.0, recall = 1.0 } = {}) {
+  return {
+    metrics: {
+      hitRateAtK: hit,
+      mrr,
+      recallAtK: recall,
+      scored: true,
+    },
+    answerReadiness: { answerReady: true, pointCoverage: 1.0 },
+  }
+}
+
+test('aggregateByCategory: groups results by category and averages metrics per retriever', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.8 }),
+      hybrid: makeMetricEntry({ mrr: 1.0 }),
+    }}),
+    makeResult({ id: 'a2', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.6 }),
+      hybrid: makeMetricEntry({ mrr: 0.9 }),
+    }}),
+    makeResult({ id: 'b1', category: 'B', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.4 }),
+      hybrid: makeMetricEntry({ mrr: 0.5 }),
+    }}),
+  ]
+  const out = aggregateByCategory(results, ['vector', 'hybrid'])
+  assert.equal(out.A.questionCount, 2)
+  assert.equal(out.A.byRetriever.vector.mrr, 0.7)
+  assert.equal(out.A.byRetriever.hybrid.mrr, 0.95)
+  assert.equal(out.B.questionCount, 1)
+  assert.equal(out.B.byRetriever.vector.mrr, 0.4)
+})
+
+test('aggregateByCategory: omits empty categories', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: { vector: makeMetricEntry() } }),
+  ]
+  const out = aggregateByCategory(results, ['vector'])
+  assert.ok(out.A)
+  assert.equal(out.B, undefined)
+  assert.equal(out.G, undefined)
+})
+
+test('aggregateByCategory: G class includes byRetrieverRewritten when at least one entry has it', () => {
+  const results = [
+    {
+      id: 'g1', category: 'G',
+      byRetriever: { vector: makeMetricEntry({ mrr: 0.2 }) },
+      byRetrieverRewritten: { vector: makeMetricEntry({ mrr: 0.9 }) },
+    },
+  ]
+  const out = aggregateByCategory(results, ['vector'])
+  assert.equal(out.G.questionCount, 1)
+  assert.equal(out.G.byRetriever.vector.mrr, 0.2)
+  assert.equal(out.G.byRetrieverRewritten.vector.mrr, 0.9)
+})
+
+test('aggregateByCategory: skips retriever entries that are missing on a result', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: { vector: makeMetricEntry({ mrr: 0.5 }) } }),
+    makeResult({ id: 'a2', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.7 }),
+      hybrid: makeMetricEntry({ mrr: 0.9 }),
+    }}),
+  ]
+  const out = aggregateByCategory(results, ['vector', 'hybrid'])
+  assert.equal(out.A.byRetriever.vector.mrr, 0.6)
+  assert.equal(out.A.byRetriever.hybrid.mrr, 0.9)
+})
+
+test('mergeCategories: averages metrics across multiple categories', () => {
+  const aCat = { questionCount: 2, byRetriever: { vector: { mrr: 0.8, hitRateAtK: 1, recallAtK: 1, answerReadiness: { answerReadyRate: 1, pointCoverage: 1 } } } }
+  const bCat = { questionCount: 1, byRetriever: { vector: { mrr: 0.5, hitRateAtK: 0, recallAtK: 0, answerReadiness: { answerReadyRate: 0, pointCoverage: 0 } } } }
+  const merged = mergeCategories([aCat, bCat], ['vector'])
+  assert.ok(Math.abs(merged.vector.mrr - 0.7) < 1e-9)
+})
+
+test('mergeCategories: returns empty object when input is empty', () => {
+  const merged = mergeCategories([], ['vector'])
+  assert.deepEqual(merged, {})
+})
+
+test('buildExpectations: A1 row labels left=hybrid-rerank, right=hybrid-cross-rerank', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.40 },
+        'hybrid-cross-rerank': { mrr: 0.65 },
+      },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  const a1 = out.find((r) => r.name.startsWith('A1'))
+  assert.ok(a1)
+  assert.equal(a1.left.retriever, 'hybrid-rerank')
+  assert.equal(a1.right.retriever, 'hybrid-cross-rerank')
+  assert.equal(a1.left.value, 0.40)
+  assert.equal(a1.right.value, 0.65)
+  assert.ok(Math.abs(a1.delta - 0.25) < 1e-9)
+  assert.equal(a1.winner, 'right')
+  assert.equal(a1.expectation, 'right')
+  assert.equal(a1.met, true)
+})
+
+test('buildExpectations: A1 row marks counter-example when heuristic wins', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.70 },
+        'hybrid-cross-rerank': { mrr: 0.60 },
+      },
+    },
+  }
+  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  assert.equal(a1.winner, 'left')
+  assert.equal(a1.met, false)
+})
+
+test('buildExpectations: A2 row uses original vs rewritten on hybrid-rerank', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+      byRetrieverRewritten: { 'hybrid-rerank': { mrr: 0.85 } },
+    },
+  }
+  const a2 = buildExpectations(byCategory).find((r) => r.name.startsWith('A2'))
+  assert.ok(a2)
+  assert.equal(a2.left.variant, 'original')
+  assert.equal(a2.right.variant, 'rewritten')
+  assert.equal(a2.left.value, 0.20)
+  assert.equal(a2.right.value, 0.85)
+  assert.equal(a2.winner, 'right')
+  assert.equal(a2.met, true)
+})
+
+test('buildExpectations: A3 row averages over E and F', () => {
+  const byCategory = {
+    E: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.50 }, 'multi-query': { mrr: 0.70 } },
+    },
+    F: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.40 }, 'multi-query': { mrr: 0.60 } },
+    },
+  }
+  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  assert.ok(a3)
+  assert.deepEqual(a3.categories, ['E', 'F'])
+  assert.equal(a3.left.retriever, 'hybrid')
+  assert.equal(a3.right.retriever, 'multi-query')
+  assert.ok(Math.abs(a3.left.value - 0.45) < 1e-9)
+  assert.ok(Math.abs(a3.right.value - 0.65) < 1e-9)
+  assert.equal(a3.winner, 'right')
+  assert.equal(a3.met, true)
+})
+
+test('buildExpectations: tie when |delta| < 0.01', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.500 },
+        'hybrid-cross-rerank': { mrr: 0.504 },
+      },
+    },
+  }
+  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  assert.equal(a1.winner, 'tie')
+  assert.equal(a1.met, false)
+})
+
+test('buildExpectations: handles missing F category gracefully (A1 row absent)', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+      byRetrieverRewritten: { 'hybrid-rerank': { mrr: 0.80 } },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  assert.equal(out.find((r) => r.name.startsWith('A1')), undefined)
+  assert.ok(out.find((r) => r.name.startsWith('A2')))
+})
+
+test('buildExpectations: handles missing G byRetrieverRewritten gracefully', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  assert.equal(out.find((r) => r.name.startsWith('A2')), undefined)
+})
+
+test('buildExpectations: A3 row works with E only (F missing)', () => {
+  const byCategory = {
+    E: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.50 }, 'multi-query': { mrr: 0.70 } },
+    },
+  }
+  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  assert.ok(a3)
+  assert.deepEqual(a3.categories, ['E'])
+  assert.equal(a3.left.value, 0.50)
+  assert.ok(Math.abs(a3.right.value - 0.70) < 1e-9)
 })

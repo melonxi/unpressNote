@@ -31,6 +31,54 @@ function validateQuestion(question, index) {
       throw new Error(`${prefix} expectedAnswerPoints must be an array of strings`)
     }
   }
+
+  if (question.category !== undefined) {
+    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    if (typeof question.category !== 'string' || !allowed.includes(question.category)) {
+      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H`)
+    }
+  }
+
+  if (question.dialogHistory !== undefined) {
+    if (!Array.isArray(question.dialogHistory)) {
+      throw new Error(`${prefix} dialogHistory must be an array`)
+    }
+    question.dialogHistory.forEach((entry, j) => {
+      if (!entry || typeof entry !== 'object') {
+        throw new Error(`${prefix} dialogHistory[${j}] must be an object`)
+      }
+      if (entry.role !== 'user' && entry.role !== 'assistant') {
+        throw new Error(`${prefix} dialogHistory[${j}].role must be 'user' or 'assistant'`)
+      }
+      if (typeof entry.content !== 'string') {
+        throw new Error(`${prefix} dialogHistory[${j}].content must be a string`)
+      }
+    })
+  }
+
+  if (question.rewrittenQuery !== undefined) {
+    if (typeof question.rewrittenQuery !== 'string' || question.rewrittenQuery.length === 0) {
+      throw new Error(`${prefix} rewrittenQuery must be a non-empty string`)
+    }
+    if (question.dialogHistory === undefined) {
+      throw new Error(`${prefix} rewrittenQuery requires dialogHistory`)
+    }
+  }
+
+  if (question.expandedQueries !== undefined) {
+    const ok = Array.isArray(question.expandedQueries)
+      && question.expandedQueries.length > 0
+      && question.expandedQueries.every((p) => typeof p === 'string' && p.length > 0)
+    if (!ok) {
+      throw new Error(`${prefix} expandedQueries must be a non-empty array of non-empty strings`)
+    }
+  }
+
+  if (question.category === 'G') {
+    if (question.dialogHistory === undefined || question.rewrittenQuery === undefined) {
+      throw new Error(`${prefix} category G requires dialogHistory and rewrittenQuery`)
+    }
+  }
 }
 
 function validateQuestions(questions) {
@@ -50,8 +98,9 @@ function resolveConfigFromEnv(env = process.env) {
     )
   }
 
-  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid,hybrid-rerank')
-    .split(',').map((s) => s.trim()).filter(Boolean)
+  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS
+    || 'vector,hybrid,hybrid-rerank,hybrid-cross-rerank,multi-query,multi-query-cross-rerank'
+  ).split(',').map((s) => s.trim()).filter(Boolean)
 
   return {
     vectorStoreDirectory,
@@ -122,6 +171,12 @@ function buildReport({ generatedAt, config, perQuestion, summary }) {
       id: q.id,
       question: q.question,
       byRetriever: q.byRetriever,
+    }
+    if (q.category !== undefined) {
+      entry.category = q.category
+    }
+    if (q.byRetrieverRewritten !== undefined) {
+      entry.byRetrieverRewritten = q.byRetrieverRewritten
     }
     if (q.byRetriever.vector && q.byRetriever.hybrid) {
       entry.winner = computeWinner({
@@ -266,6 +321,193 @@ function computeDeltas(byRetrieverSummary) {
   return deltas
 }
 
+const LEGACY_TAG_TO_CATEGORY = {
+  exact: 'A',
+  semantic: 'B',
+  'cross-note': 'C',
+  negative: 'D',
+}
+
+function getCategory(question) {
+  if (question && typeof question.category === 'string') {
+    return question.category
+  }
+  if (question && Array.isArray(question.tags)) {
+    for (const tag of question.tags) {
+      if (LEGACY_TAG_TO_CATEGORY[tag]) {
+        return LEGACY_TAG_TO_CATEGORY[tag]
+      }
+    }
+  }
+  return '?'
+}
+
+function averageMetricsAcrossEntries(entries) {
+  if (entries.length === 0) return null
+  const sum = {
+    mrr: 0, hitRateAtK: 0, recallAtK: 0,
+    answerReadyRate: 0, pointCoverage: 0,
+  }
+  let mrrCount = 0, hitCount = 0, recallCount = 0, ansCount = 0, pcCount = 0
+  for (const e of entries) {
+    if (e?.metrics?.mrr != null) { sum.mrr += e.metrics.mrr; mrrCount += 1 }
+    if (e?.metrics?.hitRateAtK != null) { sum.hitRateAtK += e.metrics.hitRateAtK; hitCount += 1 }
+    if (e?.metrics?.recallAtK != null) { sum.recallAtK += e.metrics.recallAtK; recallCount += 1 }
+    if (e?.answerReadiness?.answerReady != null) {
+      sum.answerReadyRate += e.answerReadiness.answerReady ? 1 : 0
+      ansCount += 1
+    }
+    if (e?.answerReadiness?.pointCoverage != null) { sum.pointCoverage += e.answerReadiness.pointCoverage; pcCount += 1 }
+  }
+  return {
+    mrr: mrrCount > 0 ? sum.mrr / mrrCount : null,
+    hitRateAtK: hitCount > 0 ? sum.hitRateAtK / hitCount : null,
+    recallAtK: recallCount > 0 ? sum.recallAtK / recallCount : null,
+    answerReadiness: {
+      answerReadyRate: ansCount > 0 ? sum.answerReadyRate / ansCount : null,
+      pointCoverage: pcCount > 0 ? sum.pointCoverage / pcCount : null,
+    },
+  }
+}
+
+function aggregateRetrieversForResults(results, retrievers, key) {
+  const out = {}
+  for (const name of retrievers) {
+    const entries = results.map((r) => r[key]?.[name]).filter(Boolean)
+    if (entries.length === 0) continue
+    out[name] = averageMetricsAcrossEntries(entries)
+  }
+  return out
+}
+
+function aggregateByCategory(results, retrievers) {
+  const categories = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '?']
+  const out = {}
+  for (const cat of categories) {
+    const inCat = results.filter((r) => r.category === cat)
+    if (inCat.length === 0) continue
+    const entry = {
+      questionCount: inCat.length,
+      byRetriever: aggregateRetrieversForResults(inCat, retrievers, 'byRetriever'),
+    }
+    if (inCat.some((r) => r.byRetrieverRewritten)) {
+      entry.byRetrieverRewritten = aggregateRetrieversForResults(inCat, retrievers, 'byRetrieverRewritten')
+    }
+    out[cat] = entry
+  }
+  return out
+}
+
+function mergeCategories(categoryEntries, retrievers) {
+  if (categoryEntries.length === 0) return {}
+  const out = {}
+  for (const name of retrievers) {
+    let mrrSum = 0, hitSum = 0, recallSum = 0, ansSum = 0, pcSum = 0
+    let totalQ = 0
+    for (const cat of categoryEntries) {
+      const m = cat.byRetriever?.[name]
+      if (!m) continue
+      const w = cat.questionCount
+      if (m.mrr != null) mrrSum += m.mrr * w
+      if (m.hitRateAtK != null) hitSum += m.hitRateAtK * w
+      if (m.recallAtK != null) recallSum += m.recallAtK * w
+      if (m.answerReadiness?.answerReadyRate != null) ansSum += m.answerReadiness.answerReadyRate * w
+      if (m.answerReadiness?.pointCoverage != null) pcSum += m.answerReadiness.pointCoverage * w
+      totalQ += w
+    }
+    if (totalQ === 0) continue
+    out[name] = {
+      mrr: mrrSum / totalQ,
+      hitRateAtK: hitSum / totalQ,
+      recallAtK: recallSum / totalQ,
+      answerReadiness: {
+        answerReadyRate: ansSum / totalQ,
+        pointCoverage: pcSum / totalQ,
+      },
+    }
+  }
+  return out
+}
+
+const TIE_TOLERANCE = 0.01
+
+function makeExpectation({ name, category, categories, metric, left, right, expectation }) {
+  const lv = left.value
+  const rv = right.value
+  let winner = 'n/a'
+  let delta = null
+  if (lv != null && rv != null) {
+    delta = rv - lv
+    if (Math.abs(delta) < TIE_TOLERANCE) winner = 'tie'
+    else winner = delta > 0 ? 'right' : 'left'
+  }
+  return {
+    name,
+    ...(category ? { category } : {}),
+    ...(categories ? { categories } : {}),
+    metric,
+    left,
+    right,
+    delta,
+    winner,
+    expectation,
+    met: winner === expectation,
+  }
+}
+
+function buildExpectations(byCategory) {
+  const out = []
+
+  if (byCategory.F) {
+    const left = byCategory.F.byRetriever?.['hybrid-rerank']?.mrr ?? null
+    const right = byCategory.F.byRetriever?.['hybrid-cross-rerank']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A1 cross-encoder lift on F class',
+        category: 'F', metric: 'MRR',
+        left: { retriever: 'hybrid-rerank', value: left },
+        right: { retriever: 'hybrid-cross-rerank', value: right },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  if (byCategory.G && byCategory.G.byRetrieverRewritten) {
+    const left = byCategory.G.byRetriever?.['hybrid-rerank']?.mrr ?? null
+    const right = byCategory.G.byRetrieverRewritten?.['hybrid-rerank']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A2 rewrite recovery on G class',
+        category: 'G', metric: 'MRR',
+        left: { retriever: 'hybrid-rerank', value: left, variant: 'original' },
+        right: { retriever: 'hybrid-rerank', value: right, variant: 'rewritten' },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  const efCats = []
+  if (byCategory.E) efCats.push(byCategory.E)
+  if (byCategory.F) efCats.push(byCategory.F)
+  if (efCats.length > 0) {
+    const merged = mergeCategories(efCats, ['hybrid', 'multi-query'])
+    const left = merged.hybrid?.mrr ?? null
+    const right = merged['multi-query']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A3 multi-query lift on E ∪ F class',
+        categories: ['E', 'F'].filter((c) => byCategory[c]),
+        metric: 'MRR',
+        left: { retriever: 'hybrid', value: left },
+        right: { retriever: 'multi-query', value: right },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  return out
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
@@ -275,4 +517,8 @@ module.exports = {
   formatTerminalSummary,
   computeWinner,
   computeDeltas,
+  getCategory,
+  aggregateByCategory,
+  mergeCategories,
+  buildExpectations,
 }
