@@ -143,18 +143,89 @@
                 <div
                   v-for="(call, callIdx) in message.toolCalls"
                   :key="call.toolCallId || callIdx"
-                  class="tool-call-row"
+                  class="tool-call-block"
                 >
-                  <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : '🔍' }}</span>
-                  <span class="tool-call-name">{{ call.toolName }}</span>
-                  <span class="tool-call-query">"{{ call.args?.query }}"</span>
-                  <span v-if="call.status === 'done'" class="tool-call-meta">
-                    → {{ call.evidenceCount }} 条证据
-                    <span v-if="call.startedAt && call.endedAt">
-                      ({{ call.endedAt - call.startedAt }}ms)
+                  <div class="tool-call-row">
+                    <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : '🔍' }}</span>
+                    <span class="tool-call-name">{{ call.toolName }}</span>
+                    <span class="tool-call-query">"{{ call.args?.query }}"</span>
+                    <span v-if="call.status === 'done'" class="tool-call-meta">
+                      → {{ call.evidenceCount }} 条证据
+                      <span v-if="call.startedAt && call.endedAt">
+                        ({{ call.endedAt - call.startedAt }}ms)
+                      </span>
                     </span>
-                  </span>
-                  <span v-else class="tool-call-meta">检索中…</span>
+                    <span v-else class="tool-call-meta">检索中…</span>
+                    <button
+                      v-if="call.trace"
+                      class="trace-toggle"
+                      @click="toggleTraceExpand(message, callIdx)"
+                    >
+                      {{ isTraceExpanded(message, callIdx) ? '收起 trace ▾' : '展开 trace ▸' }}
+                    </button>
+                  </div>
+                  <div
+                    v-if="call.trace && isTraceExpanded(message, callIdx)"
+                    class="trace-panel"
+                  >
+                    <div class="trace-meta-row">
+                      <span class="trace-tag">retriever: <b>{{ call.trace.retriever }}</b></span>
+                      <span v-if="call.rewrittenQuery && call.rewrittenQuery !== call.args?.query"
+                            class="trace-tag">rewritten: "{{ call.rewrittenQuery }}"</span>
+                      <span v-if="Array.isArray(call.expandedQueries) && call.expandedQueries.length > 1"
+                            class="trace-tag">expansions: {{ call.expandedQueries.length }}</span>
+                    </div>
+                    <div v-if="call.trace.timings" class="trace-timings">
+                      <span v-if="call.trace.timings.embedMs != null">embed {{ call.trace.timings.embedMs }}ms</span>
+                      <span v-if="call.trace.timings.vectorSearchMs != null">vector {{ call.trace.timings.vectorSearchMs }}ms</span>
+                      <span v-if="call.trace.timings.keywordSearchMs != null">keyword {{ call.trace.timings.keywordSearchMs }}ms</span>
+                      <span v-if="call.trace.timings.fuseMs != null">fuse {{ call.trace.timings.fuseMs }}ms</span>
+                      <span v-if="call.trace.timings.rerankMs != null">rerank {{ call.trace.timings.rerankMs }}ms</span>
+                      <span v-if="call.trace.timings.totalMs != null"><b>total {{ call.trace.timings.totalMs }}ms</b></span>
+                    </div>
+                    <div v-if="call.trace.fusion" class="trace-fusion">
+                      vector {{ call.trace.fusion.vectorCount }} + keyword {{ call.trace.fusion.keywordCount }}
+                      → fused {{ call.trace.fusion.fusedUniqueCount }}
+                      → rerank top {{ call.trace.fusion.finalK || call.trace.k }}
+                    </div>
+                    <div v-if="getSubQueryTraces(call.trace).length" class="trace-subqueries">
+                      <div class="trace-section-title">multi-query 分支</div>
+                      <ul>
+                        <li v-for="(sub, sidx) in getSubQueryTraces(call.trace)" :key="sidx">
+                          <span class="sub-q">"{{ sub.query }}"</span>
+                          <span class="sub-meta">→ {{ sub.totalMs ?? '?' }}ms · {{ (sub.candidates || []).length }} 候选</span>
+                        </li>
+                      </ul>
+                    </div>
+                    <div v-if="getFinalCandidates(call).length" class="trace-candidates">
+                      <div class="trace-section-title">本次候选（{{ getFinalCandidates(call).length }}）</div>
+                      <table class="trace-cand-table">
+                        <thead>
+                          <tr>
+                            <th>#</th>
+                            <th v-if="hasRrfScore(call)">RRF</th>
+                            <th v-if="hasSourceRanks(call)">vec/kw rank</th>
+                            <th>sim</th>
+                            <th v-if="hasRerankScoreOnCands(getFinalCandidates(call))">rerank</th>
+                            <th>note · heading</th>
+                            <th>preview</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <tr v-for="(cand, ci) in getFinalCandidates(call)" :key="ci"
+                              :class="{ 'cand-cited': isCandidateCited(message, cand) }">
+                            <td>{{ cand.rank ?? ci + 1 }}</td>
+                            <td v-if="hasRrfScore(call)">{{ formatScore(cand.rrfScore) }}</td>
+                            <td v-if="hasSourceRanks(call)" class="cand-source">{{ formatSourceRanks(cand.sourceRanks) }}</td>
+                            <td>{{ formatScore(cand.displaySimilarity) }}</td>
+                            <td v-if="hasRerankScoreOnCands(getFinalCandidates(call))">{{ formatScore(cand.rerankScore) }}</td>
+                            <td class="cand-note">{{ formatNoteCell(cand) }}</td>
+                            <td class="cand-preview" :title="cand.preview">{{ cand.preview }}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
                 </div>
               </div>
               <Text
@@ -504,6 +575,89 @@ const chatModeOptions = [
   { label: '📚 RAG', value: 'forced-rag' },
   { label: '💬 纯聊天', value: 'no-rag' },
 ]
+
+const expandedTraces = ref(new Set())
+const traceKey = (message, callIdx) => `${message?.id || message?.timestamp || ''}::${callIdx}`
+function isTraceExpanded(message, callIdx) {
+  return expandedTraces.value.has(traceKey(message, callIdx))
+}
+function toggleTraceExpand(message, callIdx) {
+  const key = traceKey(message, callIdx)
+  const next = new Set(expandedTraces.value)
+  if (next.has(key)) next.delete(key); else next.add(key)
+  expandedTraces.value = next
+}
+
+function getSubQueryTraces(trace) {
+  if (!trace) return []
+  if (Array.isArray(trace.perQueryTraces)) {
+    return trace.perQueryTraces.map((q) => ({
+      query: q.query,
+      totalMs: q.totalMs,
+      candidates: q.candidates,
+    }))
+  }
+  return []
+}
+
+function getFinalCandidates(call) {
+  if (Array.isArray(call?.trace?.candidates) && call.trace.candidates.length) {
+    return call.trace.candidates
+  }
+  if (Array.isArray(call?.evidence) && call.evidence.length) {
+    return call.evidence.map((e, idx) => ({
+      rank: idx + 1,
+      noteId: e.noteId,
+      chunkId: e.chunkId,
+      headingPath: e.headingPath,
+      preview: e.preview,
+      displaySimilarity: e.score,
+    }))
+  }
+  return []
+}
+
+function hasRerankScore(trace) {
+  return Array.isArray(trace?.candidates) && trace.candidates.some((c) => c?.rerankScore != null)
+}
+
+function hasRerankScoreOnCands(cands) {
+  return Array.isArray(cands) && cands.some((c) => c?.rerankScore != null)
+}
+
+function hasRrfScore(call) {
+  const cands = getFinalCandidates(call)
+  return cands.some((c) => c?.rrfScore != null)
+}
+
+function hasSourceRanks(call) {
+  const cands = getFinalCandidates(call)
+  return cands.some((c) => c?.sourceRanks != null)
+}
+
+function formatScore(value) {
+  if (value == null || Number.isNaN(value)) return '—'
+  if (Math.abs(value) < 0.01) return value.toExponential(2)
+  return value.toFixed(3)
+}
+
+function formatSourceRanks(sourceRanks) {
+  if (!sourceRanks || typeof sourceRanks !== 'object') return '—'
+  const v = sourceRanks.vector ?? sourceRanks.vec ?? '—'
+  const k = sourceRanks.keyword ?? sourceRanks.kw ?? '—'
+  return `${v}/${k}`
+}
+
+function formatNoteCell(cand) {
+  const heading = Array.isArray(cand?.headingPath) ? cand.headingPath.filter(Boolean).join(' / ') : ''
+  const noteId = cand?.noteId || ''
+  return heading ? `${noteId} · ${heading}` : noteId
+}
+
+function isCandidateCited(message, cand) {
+  if (!Array.isArray(message?.citations)) return false
+  return message.citations.some((c) => c.chunkId && cand.chunkId && c.chunkId === cand.chunkId)
+}
 
 // 新增：关联笔记相关的态和方法
 const associatedNotes = ref([])
@@ -1099,6 +1253,115 @@ const isMarkdown = (text) => {
 .tool-call-meta {
   color: var(--text-secondary, #909399);
   font-size: 11px;
+}
+
+.trace-toggle {
+  background: transparent;
+  border: 1px solid var(--border, #dcdfe6);
+  color: var(--primary, #409eff);
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  margin-left: auto;
+}
+
+.trace-toggle:hover {
+  background: var(--bg-hover, #ecf5ff);
+}
+
+.trace-panel {
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: var(--bg-primary, #fff);
+  border: 1px dashed var(--border, #dcdfe6);
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-primary, #303133);
+}
+
+.trace-meta-row,
+.trace-timings,
+.trace-fusion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.trace-tag {
+  padding: 1px 6px;
+  background: var(--bg-secondary, #f5f7fa);
+  border-radius: 3px;
+}
+
+.trace-timings span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-secondary, #606266);
+}
+
+.trace-fusion {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--text-secondary, #606266);
+}
+
+.trace-section-title {
+  font-weight: 600;
+  margin-top: 6px;
+  margin-bottom: 4px;
+  color: var(--text-primary, #303133);
+}
+
+.trace-subqueries ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.trace-subqueries .sub-q {
+  font-style: italic;
+}
+
+.trace-subqueries .sub-meta {
+  margin-left: 6px;
+  color: var(--text-secondary, #909399);
+}
+
+.trace-cand-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.trace-cand-table th,
+.trace-cand-table td {
+  border-bottom: 1px solid var(--border-light, #ebeef5);
+  padding: 3px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.trace-cand-table th {
+  font-weight: 600;
+  color: var(--text-secondary, #606266);
+  background: var(--bg-secondary, #fafafa);
+}
+
+.trace-cand-table .cand-source,
+.trace-cand-table .cand-note {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.trace-cand-table .cand-preview {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trace-cand-table .cand-cited {
+  background: var(--bg-success-light, #f0f9ff);
+  font-weight: 500;
 }
 
 .no-chat-selected {

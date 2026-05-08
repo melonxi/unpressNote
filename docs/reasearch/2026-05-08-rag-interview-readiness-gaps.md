@@ -84,11 +84,11 @@
 - **面试杀伤力**：中。faithfulness / NLI / LLM-as-judge 是当前评估基建标配话题。
 - **修复成本**：中。但短期收益不如 G1 直接。**面试前不动。**
 
-### 🟡 G5 — 没有现场可视化 demo
+### ~~🟡 G5 — 没有现场可视化 demo~~ ✅ 已闭环（2026-05-08）
 
-- **现状**：retrieval trace 字段全有，前端未消费。
-- **面试杀伤力**：中。面试现场如果能展示"问题 → 召回候选 → rerank score → 引用回链笔记"的可视化，比口头讲十分钟强。
-- **修复成本**：中。需要前端 panel + IPC trace channel。**G2 完成后视时间再决定。**
+**改动**：`searchNotes` tool 在 result 里附带 `ragVector.lastRetrievalTrace`（multi-query 包含 perQueryTraces / fusion / rerank 段）；前端 `DocChatContent.vue` 在每次 tool-call 行右侧加"展开 trace ▸"按钮，点开后看到：retriever 名 + rewritten query + expansions count + 各阶段 timings（embed / vector / keyword / fuse / rerank / total ms）+ fusion 摘要 + multi-query 子分支表 + 最终候选表（rank / RRF / vec/kw rank / sim / rerank score / note·heading / preview），最终被引用的候选高亮。
+
+**面试用法**：现场对任意一条 agentic 回答点"展开 trace"，从问题到证据到引用一图穿透。比口头讲架构强 10 倍。
 
 ### ⚪ G6 — 数据来源单一（仅 TipTap 笔记）
 

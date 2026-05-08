@@ -20,6 +20,7 @@ function buildSearchNotesTool({
   toEvidenceList,
   noteIdHint = null,
   getNoteTitle = () => 'Unknown Note',
+  getLastTrace = null,
 }) {
   if (typeof tool !== 'function') {
     throw new Error('buildSearchNotesTool requires a `tool` factory from the ai package')
@@ -93,12 +94,22 @@ function buildSearchNotesTool({
         return { ...item, localId, citationId: globalId }
       })
 
+      let trace = null
+      if (typeof getLastTrace === 'function') {
+        try {
+          trace = getLastTrace() ?? null
+        } catch (error) {
+          console.warn('[searchNotes] getLastTrace failed:', error?.message)
+        }
+      }
+
       return {
         evidence,
         rewrittenQuery,
         expandedQueries,
         noteIdHint: targetNoteId,
         count: evidence.length,
+        trace,
       }
     },
   })

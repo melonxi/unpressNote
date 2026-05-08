@@ -388,8 +388,10 @@ export const useDocChatStore = defineStore('docChat', () => {
                 slot.status = 'done'
                 slot.endedAt = Date.now()
                 slot.evidenceCount = evidence.length
+                slot.evidence = evidence
                 slot.rewrittenQuery = result.rewrittenQuery
                 slot.expandedQueries = result.expandedQueries
+                slot.trace = result.trace || null
               }
 
               if (evidence.length) {

@@ -108,6 +108,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           toEvidenceList: deps.toEvidenceList,
           noteIdHint,
           getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
+          getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
         })
 
         toolsParam = { searchNotes }
