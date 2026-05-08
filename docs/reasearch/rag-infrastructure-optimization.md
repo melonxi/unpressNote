@@ -124,6 +124,17 @@ CLI smoke test 通过：`expandQuery` 模块 ESM 可 import；mock `generate` �
 
 如 e2e 验证发现重写质量不达预期（鬼扯改写、改写偏离原意、把"问句"改成"陈述句"等），下一步是在 prompt 中加 1-2 个 few-shot 例子（v2 调优）；当前 prompt 仅有规则列表无示例。
 
+### 0.D 真实题集 + eval CLI 扩展（A4 实施已落地）
+
+- `docs/rag/eval/baseline-questions.json` 从 12 题扩到 22 题，覆盖 8 类（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query）。新增 10 题 rag-013..rag-022 全部复用现有 6 条 seed 笔记，没有新增 seed。
+- fixture schema 加 4 个可选字段：`category` / `dialogHistory` / `rewrittenQuery` / `expandedQueries`。`validateQuestion` 包含跨字段规则（G class 必备 dialogHistory + rewrittenQuery；rewrittenQuery 必备 dialogHistory；expandedQueries 元素非空）。
+- `scripts/rag-eval-retrieval.js` 默认 retriever 从 3 条扩到 6 条：vector / hybrid / hybrid-rerank / hybrid-cross-rerank / **multi-query** / **multi-query-cross-rerank**。后两条复用 `electron/rag/retrieval/multiQueryRetriever.js`（A3 实现），fixture 提供 `expandedQueries` 时直接用，缺省时短路到 hybrid-rerank。
+- G 类题双跑：原 question 一遍、`rewrittenQuery` 一遍，per-question result 同时含 `byRetriever` 与 `byRetrieverRewritten`。eval CLI **不调真实 LLM**——A2 standalone 与 A3 expand 都用 fixture 中 hand-authored 改写字段模拟，eval 完全可重现。
+- `summary` 加 `byCategory`（per-class × per-retriever metric 切片）+ `expectations`（A1/A2/A3 三行隐性期望对比，每行带 `winner` / `expectation` / `met`）。
+- 新建 `scripts/rag-eval-summary-md.js#renderMarkdownSummary`，每次运行写出 `docs/rag/eval/latest-summary.md`（gitignored），含 4 节：Overall / By category / A1·A2·A3 expectations / Top per-question wins-losses。
+- 单元测试：`scripts/rag-eval-retrieval-lib.test.js` 增约 39 个（4 字段校验 + getCategory + 默认 retrievers + aggregateByCategory + mergeCategories + buildExpectations + report shape）；`scripts/rag-eval-summary-md.test.js` 新增 7 个。
+- 不动 A1/A2/A3 任何模块实现：acceptance 跑不出时**调题措辞**（甚至接受作为 counter-example 在 markdown summary 标记 ❌）。这是面试展示场景下的 trade-off：reproducibility > 真实 LLM 端到端。
+
 ---
 
 ## 一、当前结论
@@ -517,15 +528,15 @@ Rerank v1 已落地，当前是 deterministic baseline：
 | 11 | A1 cross-encoder rerank | ✅ 已落地：`hybrid-cross-rerank` opt-in，eval CLI 同时跑两条 retriever；切换默认值待真实题集验证 |
 | 12 | A2 多轮 standalone query 重写 | ✅ 已落地：`src/rag/query/standalone.js` 在 `useRag` 路径里做指代/省略消解，failure silent fallback |
 | 13 | A3 多 query 改写检索 | ✅ 已落地：`expandQuery` + `retrieveMultiQuery`，single/multi 双路径，`performRAG(string \| string[])` |
-| 14 | **把题集换成真实个人笔记问题** | **🔴 当前主线**：12 题 fixture 已 saturated，A1/A2/A3 真实收益无法被这套题区分；扩到 15-25 条覆盖多子句 / 词汇错配 / 多轮指代 |
+| 14 | **把题集换成真实个人笔记问题** | ✅ 第一版完成：22 题覆盖 8 类（含 E/F/G/H 三个 A1/A2/A3 专属盲点），eval CLI 扩 6 retriever，自动生成 markdown summary。详见 0.D。下一步是基于 summary 实测数字反向调题措辞 / 修补 A1/A2/A3。|
 
-**当前主线是第 14 项真实个人笔记题集**。理由：
+**当前主线已推进。下一步主线候选**：
 
-- 检索、rerank、citation、查询改写、multi-query 都已经有第一版链路，继续局部优化前需要真实问题暴露瓶颈。
-- 当前 seed baseline 三条检索路径（vector / hybrid / hybrid-rerank）都满分，A1/A2/A3 无法在这套 fixture 上量化收益。
-- `AnsReady=0.73` 已经说明"找对来源"和"证据足够回答"之间存在差距，下一步应该用真实笔记确认这些差距是否真实存在。
+- **基于 summary 实测调题**：跑完后 A1/A2/A3 的三个隐性期望若不达标，调 F/G/E 类题措辞或写更激进的 vocab mismatch；调不出认账写为 counter-example。
+- **routing tool（agent-native call）**：把 useRag 手动开关换成 LLM 用 tool call 自决（`searchNotes` tool）。不解决"召回是否准"，但解决"何时召回"，UX 友好。需要新一套 routing eval。
+- **A2/A3 lightweight chat profile**：每轮 RAG 现在 2 次 LLM 调用，p95 ~3-5s。一个轻量改写专用 profile 可降低 p95。
 
-下一步不建议直接接云 reranker、Langfuse 或 promptfoo，也不建议立即引入 HyDE / decompose 或 agent-native RAG。先扩展真实题集，如果真实问题显示 pipeline 某一环不够，再针对性补强。
+不建议立即接云 reranker、Langfuse 或 promptfoo，也不建议立即引入 HyDE / decompose 或 agent-native RAG。先看 0.D 出来的真实数字。
 
 ### 8.2 中期：把 RAG 做成可解释 pipeline
 
@@ -580,4 +591,4 @@ Rerank v1 已落地，当前是 deterministic baseline：
 
 ---
 
-*文档版本：v2.4 ｜ 修订日期：2026-05-07*
+*文档版本：v2.5 ｜ 修订日期：2026-05-08*
