@@ -336,6 +336,93 @@ function getCategory(question) {
   return '?'
 }
 
+function averageMetricsAcrossEntries(entries) {
+  if (entries.length === 0) return null
+  const sum = {
+    mrr: 0, hitRateAtK: 0, recallAtK: 0,
+    answerReadyRate: 0, pointCoverage: 0,
+  }
+  let mrrCount = 0, hitCount = 0, recallCount = 0, ansCount = 0, pcCount = 0
+  for (const e of entries) {
+    if (e?.metrics?.mrr != null) { sum.mrr += e.metrics.mrr; mrrCount += 1 }
+    if (e?.metrics?.hitRateAtK != null) { sum.hitRateAtK += e.metrics.hitRateAtK; hitCount += 1 }
+    if (e?.metrics?.recallAtK != null) { sum.recallAtK += e.metrics.recallAtK; recallCount += 1 }
+    if (e?.answerReadiness?.answerReady != null) {
+      sum.answerReadyRate += e.answerReadiness.answerReady ? 1 : 0
+      ansCount += 1
+    }
+    if (e?.answerReadiness?.pointCoverage != null) { sum.pointCoverage += e.answerReadiness.pointCoverage; pcCount += 1 }
+  }
+  return {
+    mrr: mrrCount > 0 ? sum.mrr / mrrCount : null,
+    hitRateAtK: hitCount > 0 ? sum.hitRateAtK / hitCount : null,
+    recallAtK: recallCount > 0 ? sum.recallAtK / recallCount : null,
+    answerReadiness: {
+      answerReadyRate: ansCount > 0 ? sum.answerReadyRate / ansCount : null,
+      pointCoverage: pcCount > 0 ? sum.pointCoverage / pcCount : null,
+    },
+  }
+}
+
+function aggregateRetrieversForResults(results, retrievers, key) {
+  const out = {}
+  for (const name of retrievers) {
+    const entries = results.map((r) => r[key]?.[name]).filter(Boolean)
+    if (entries.length === 0) continue
+    out[name] = averageMetricsAcrossEntries(entries)
+  }
+  return out
+}
+
+function aggregateByCategory(results, retrievers) {
+  const categories = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '?']
+  const out = {}
+  for (const cat of categories) {
+    const inCat = results.filter((r) => r.category === cat)
+    if (inCat.length === 0) continue
+    const entry = {
+      questionCount: inCat.length,
+      byRetriever: aggregateRetrieversForResults(inCat, retrievers, 'byRetriever'),
+    }
+    if (inCat.some((r) => r.byRetrieverRewritten)) {
+      entry.byRetrieverRewritten = aggregateRetrieversForResults(inCat, retrievers, 'byRetrieverRewritten')
+    }
+    out[cat] = entry
+  }
+  return out
+}
+
+function mergeCategories(categoryEntries, retrievers) {
+  if (categoryEntries.length === 0) return {}
+  const out = {}
+  for (const name of retrievers) {
+    let mrrSum = 0, hitSum = 0, recallSum = 0, ansSum = 0, pcSum = 0
+    let totalQ = 0
+    for (const cat of categoryEntries) {
+      const m = cat.byRetriever?.[name]
+      if (!m) continue
+      const w = cat.questionCount
+      if (m.mrr != null) mrrSum += m.mrr * w
+      if (m.hitRateAtK != null) hitSum += m.hitRateAtK * w
+      if (m.recallAtK != null) recallSum += m.recallAtK * w
+      if (m.answerReadiness?.answerReadyRate != null) ansSum += m.answerReadiness.answerReadyRate * w
+      if (m.answerReadiness?.pointCoverage != null) pcSum += m.answerReadiness.pointCoverage * w
+      totalQ += w
+    }
+    if (totalQ === 0) continue
+    out[name] = {
+      mrr: mrrSum / totalQ,
+      hitRateAtK: hitSum / totalQ,
+      recallAtK: recallSum / totalQ,
+      answerReadiness: {
+        answerReadyRate: ansSum / totalQ,
+        pointCoverage: pcSum / totalQ,
+      },
+    }
+  }
+  return out
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
@@ -346,4 +433,6 @@ module.exports = {
   computeWinner,
   computeDeltas,
   getCategory,
+  aggregateByCategory,
+  mergeCategories,
 }

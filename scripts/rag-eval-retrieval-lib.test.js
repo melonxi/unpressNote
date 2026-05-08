@@ -6,6 +6,8 @@ const {
   validateQuestions,
   resolveConfigFromEnv,
   getCategory,
+  aggregateByCategory,
+  mergeCategories,
 } = require('./rag-eval-retrieval-lib')
 
 test('validateQuestion accepts a well-formed question', () => {
@@ -608,4 +610,92 @@ test('getCategory: unknown tag falls back to ?', () => {
 
 test('getCategory: missing tags falls back to ?', () => {
   assert.equal(getCategory({ id: 'x' }), '?')
+})
+
+function makeResult({ id, category, retrievers }) {
+  return { id, category, byRetriever: retrievers }
+}
+
+function makeMetricEntry({ hit = 1, mrr = 1.0, recall = 1.0 } = {}) {
+  return {
+    metrics: {
+      hitRateAtK: hit,
+      mrr,
+      recallAtK: recall,
+      scored: true,
+    },
+    answerReadiness: { answerReady: true, pointCoverage: 1.0 },
+  }
+}
+
+test('aggregateByCategory: groups results by category and averages metrics per retriever', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.8 }),
+      hybrid: makeMetricEntry({ mrr: 1.0 }),
+    }}),
+    makeResult({ id: 'a2', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.6 }),
+      hybrid: makeMetricEntry({ mrr: 0.9 }),
+    }}),
+    makeResult({ id: 'b1', category: 'B', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.4 }),
+      hybrid: makeMetricEntry({ mrr: 0.5 }),
+    }}),
+  ]
+  const out = aggregateByCategory(results, ['vector', 'hybrid'])
+  assert.equal(out.A.questionCount, 2)
+  assert.equal(out.A.byRetriever.vector.mrr, 0.7)
+  assert.equal(out.A.byRetriever.hybrid.mrr, 0.95)
+  assert.equal(out.B.questionCount, 1)
+  assert.equal(out.B.byRetriever.vector.mrr, 0.4)
+})
+
+test('aggregateByCategory: omits empty categories', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: { vector: makeMetricEntry() } }),
+  ]
+  const out = aggregateByCategory(results, ['vector'])
+  assert.ok(out.A)
+  assert.equal(out.B, undefined)
+  assert.equal(out.G, undefined)
+})
+
+test('aggregateByCategory: G class includes byRetrieverRewritten when at least one entry has it', () => {
+  const results = [
+    {
+      id: 'g1', category: 'G',
+      byRetriever: { vector: makeMetricEntry({ mrr: 0.2 }) },
+      byRetrieverRewritten: { vector: makeMetricEntry({ mrr: 0.9 }) },
+    },
+  ]
+  const out = aggregateByCategory(results, ['vector'])
+  assert.equal(out.G.questionCount, 1)
+  assert.equal(out.G.byRetriever.vector.mrr, 0.2)
+  assert.equal(out.G.byRetrieverRewritten.vector.mrr, 0.9)
+})
+
+test('aggregateByCategory: skips retriever entries that are missing on a result', () => {
+  const results = [
+    makeResult({ id: 'a1', category: 'A', retrievers: { vector: makeMetricEntry({ mrr: 0.5 }) } }),
+    makeResult({ id: 'a2', category: 'A', retrievers: {
+      vector: makeMetricEntry({ mrr: 0.7 }),
+      hybrid: makeMetricEntry({ mrr: 0.9 }),
+    }}),
+  ]
+  const out = aggregateByCategory(results, ['vector', 'hybrid'])
+  assert.equal(out.A.byRetriever.vector.mrr, 0.6)
+  assert.equal(out.A.byRetriever.hybrid.mrr, 0.9)
+})
+
+test('mergeCategories: averages metrics across multiple categories', () => {
+  const aCat = { questionCount: 2, byRetriever: { vector: { mrr: 0.8, hitRateAtK: 1, recallAtK: 1, answerReadiness: { answerReadyRate: 1, pointCoverage: 1 } } } }
+  const bCat = { questionCount: 1, byRetriever: { vector: { mrr: 0.5, hitRateAtK: 0, recallAtK: 0, answerReadiness: { answerReadyRate: 0, pointCoverage: 0 } } } }
+  const merged = mergeCategories([aCat, bCat], ['vector'])
+  assert.ok(Math.abs(merged.vector.mrr - 0.7) < 1e-9)
+})
+
+test('mergeCategories: returns empty object when input is empty', () => {
+  const merged = mergeCategories([], ['vector'])
+  assert.deepEqual(merged, {})
 })
