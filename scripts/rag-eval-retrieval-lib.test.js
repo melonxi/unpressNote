@@ -8,6 +8,7 @@ const {
   getCategory,
   aggregateByCategory,
   mergeCategories,
+  buildExpectations,
 } = require('./rag-eval-retrieval-lib')
 
 test('validateQuestion accepts a well-formed question', () => {
@@ -698,4 +699,135 @@ test('mergeCategories: averages metrics across multiple categories', () => {
 test('mergeCategories: returns empty object when input is empty', () => {
   const merged = mergeCategories([], ['vector'])
   assert.deepEqual(merged, {})
+})
+
+test('buildExpectations: A1 row labels left=hybrid-rerank, right=hybrid-cross-rerank', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.40 },
+        'hybrid-cross-rerank': { mrr: 0.65 },
+      },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  const a1 = out.find((r) => r.name.startsWith('A1'))
+  assert.ok(a1)
+  assert.equal(a1.left.retriever, 'hybrid-rerank')
+  assert.equal(a1.right.retriever, 'hybrid-cross-rerank')
+  assert.equal(a1.left.value, 0.40)
+  assert.equal(a1.right.value, 0.65)
+  assert.ok(Math.abs(a1.delta - 0.25) < 1e-9)
+  assert.equal(a1.winner, 'right')
+  assert.equal(a1.expectation, 'right')
+  assert.equal(a1.met, true)
+})
+
+test('buildExpectations: A1 row marks counter-example when heuristic wins', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.70 },
+        'hybrid-cross-rerank': { mrr: 0.60 },
+      },
+    },
+  }
+  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  assert.equal(a1.winner, 'left')
+  assert.equal(a1.met, false)
+})
+
+test('buildExpectations: A2 row uses original vs rewritten on hybrid-rerank', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+      byRetrieverRewritten: { 'hybrid-rerank': { mrr: 0.85 } },
+    },
+  }
+  const a2 = buildExpectations(byCategory).find((r) => r.name.startsWith('A2'))
+  assert.ok(a2)
+  assert.equal(a2.left.variant, 'original')
+  assert.equal(a2.right.variant, 'rewritten')
+  assert.equal(a2.left.value, 0.20)
+  assert.equal(a2.right.value, 0.85)
+  assert.equal(a2.winner, 'right')
+  assert.equal(a2.met, true)
+})
+
+test('buildExpectations: A3 row averages over E and F', () => {
+  const byCategory = {
+    E: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.50 }, 'multi-query': { mrr: 0.70 } },
+    },
+    F: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.40 }, 'multi-query': { mrr: 0.60 } },
+    },
+  }
+  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  assert.ok(a3)
+  assert.deepEqual(a3.categories, ['E', 'F'])
+  assert.equal(a3.left.retriever, 'hybrid')
+  assert.equal(a3.right.retriever, 'multi-query')
+  assert.ok(Math.abs(a3.left.value - 0.45) < 1e-9)
+  assert.ok(Math.abs(a3.right.value - 0.65) < 1e-9)
+  assert.equal(a3.winner, 'right')
+  assert.equal(a3.met, true)
+})
+
+test('buildExpectations: tie when |delta| < 0.01', () => {
+  const byCategory = {
+    F: {
+      questionCount: 3,
+      byRetriever: {
+        'hybrid-rerank': { mrr: 0.500 },
+        'hybrid-cross-rerank': { mrr: 0.504 },
+      },
+    },
+  }
+  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  assert.equal(a1.winner, 'tie')
+  assert.equal(a1.met, false)
+})
+
+test('buildExpectations: handles missing F category gracefully (A1 row absent)', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+      byRetrieverRewritten: { 'hybrid-rerank': { mrr: 0.80 } },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  assert.equal(out.find((r) => r.name.startsWith('A1')), undefined)
+  assert.ok(out.find((r) => r.name.startsWith('A2')))
+})
+
+test('buildExpectations: handles missing G byRetrieverRewritten gracefully', () => {
+  const byCategory = {
+    G: {
+      questionCount: 3,
+      byRetriever: { 'hybrid-rerank': { mrr: 0.20 } },
+    },
+  }
+  const out = buildExpectations(byCategory)
+  assert.equal(out.find((r) => r.name.startsWith('A2')), undefined)
+})
+
+test('buildExpectations: A3 row works with E only (F missing)', () => {
+  const byCategory = {
+    E: {
+      questionCount: 3,
+      byRetriever: { hybrid: { mrr: 0.50 }, 'multi-query': { mrr: 0.70 } },
+    },
+  }
+  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  assert.ok(a3)
+  assert.deepEqual(a3.categories, ['E'])
+  assert.equal(a3.left.value, 0.50)
+  assert.ok(Math.abs(a3.right.value - 0.70) < 1e-9)
 })

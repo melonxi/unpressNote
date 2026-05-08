@@ -423,6 +423,85 @@ function mergeCategories(categoryEntries, retrievers) {
   return out
 }
 
+const TIE_TOLERANCE = 0.01
+
+function makeExpectation({ name, category, categories, metric, left, right, expectation }) {
+  const lv = left.value
+  const rv = right.value
+  let winner = 'n/a'
+  let delta = null
+  if (lv != null && rv != null) {
+    delta = rv - lv
+    if (Math.abs(delta) < TIE_TOLERANCE) winner = 'tie'
+    else winner = delta > 0 ? 'right' : 'left'
+  }
+  return {
+    name,
+    ...(category ? { category } : {}),
+    ...(categories ? { categories } : {}),
+    metric,
+    left,
+    right,
+    delta,
+    winner,
+    expectation,
+    met: winner === expectation,
+  }
+}
+
+function buildExpectations(byCategory) {
+  const out = []
+
+  if (byCategory.F) {
+    const left = byCategory.F.byRetriever?.['hybrid-rerank']?.mrr ?? null
+    const right = byCategory.F.byRetriever?.['hybrid-cross-rerank']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A1 cross-encoder lift on F class',
+        category: 'F', metric: 'MRR',
+        left: { retriever: 'hybrid-rerank', value: left },
+        right: { retriever: 'hybrid-cross-rerank', value: right },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  if (byCategory.G && byCategory.G.byRetrieverRewritten) {
+    const left = byCategory.G.byRetriever?.['hybrid-rerank']?.mrr ?? null
+    const right = byCategory.G.byRetrieverRewritten?.['hybrid-rerank']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A2 rewrite recovery on G class',
+        category: 'G', metric: 'MRR',
+        left: { retriever: 'hybrid-rerank', value: left, variant: 'original' },
+        right: { retriever: 'hybrid-rerank', value: right, variant: 'rewritten' },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  const efCats = []
+  if (byCategory.E) efCats.push(byCategory.E)
+  if (byCategory.F) efCats.push(byCategory.F)
+  if (efCats.length > 0) {
+    const merged = mergeCategories(efCats, ['hybrid', 'multi-query'])
+    const left = merged.hybrid?.mrr ?? null
+    const right = merged['multi-query']?.mrr ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A3 multi-query lift on E ∪ F class',
+        categories: ['E', 'F'].filter((c) => byCategory[c]),
+        metric: 'MRR',
+        left: { retriever: 'hybrid', value: left },
+        right: { retriever: 'multi-query', value: right },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  return out
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
@@ -435,4 +514,5 @@ module.exports = {
   getCategory,
   aggregateByCategory,
   mergeCategories,
+  buildExpectations,
 }
