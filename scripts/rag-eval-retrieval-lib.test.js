@@ -5,6 +5,7 @@ const {
   validateQuestion,
   validateQuestions,
   resolveConfigFromEnv,
+  getCategory,
 } = require('./rag-eval-retrieval-lib')
 
 test('validateQuestion accepts a well-formed question', () => {
@@ -570,4 +571,37 @@ test('validateQuestion rejects expandedQueries: not an array', () => {
     }, 0),
     /expandedQueries must be a non-empty array of non-empty strings/,
   )
+})
+
+test('getCategory: explicit category wins over tags', () => {
+  const q = { id: 'x', tags: ['exact'], category: 'B' }
+  assert.equal(getCategory(q), 'B')
+})
+
+test('getCategory: legacy mapping exact -> A', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['exact', 'embedding'] }), 'A')
+})
+
+test('getCategory: legacy mapping semantic -> B', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['semantic', 'profile'] }), 'B')
+})
+
+test('getCategory: legacy mapping cross-note -> C', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['cross-note', 'hybrid'] }), 'C')
+})
+
+test('getCategory: legacy mapping negative -> D', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['negative', 'off-topic'] }), 'D')
+})
+
+test('getCategory: first matching tag wins (tag scan order matches array order)', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['semantic', 'cross-note'] }), 'B')
+})
+
+test('getCategory: unknown tag falls back to ?', () => {
+  assert.equal(getCategory({ id: 'x', tags: ['random-tag'] }), '?')
+})
+
+test('getCategory: missing tags falls back to ?', () => {
+  assert.equal(getCategory({ id: 'x' }), '?')
 })

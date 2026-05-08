@@ -314,6 +314,27 @@ function computeDeltas(byRetrieverSummary) {
   return deltas
 }
 
+const LEGACY_TAG_TO_CATEGORY = {
+  exact: 'A',
+  semantic: 'B',
+  'cross-note': 'C',
+  negative: 'D',
+}
+
+function getCategory(question) {
+  if (question && typeof question.category === 'string') {
+    return question.category
+  }
+  if (question && Array.isArray(question.tags)) {
+    for (const tag of question.tags) {
+      if (LEGACY_TAG_TO_CATEGORY[tag]) {
+        return LEGACY_TAG_TO_CATEGORY[tag]
+      }
+    }
+  }
+  return '?'
+}
+
 module.exports = {
   validateQuestion,
   validateQuestions,
@@ -323,4 +344,5 @@ module.exports = {
   formatTerminalSummary,
   computeWinner,
   computeDeltas,
+  getCategory,
 }
