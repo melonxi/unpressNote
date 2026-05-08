@@ -330,6 +330,40 @@ test('buildReport works for single-retriever runs (no winner, no hybrid config b
   assert.equal(report.results[0].winner, undefined)
 })
 
+test('buildReport preserves category and G-class rewritten retriever results', () => {
+  const config = {
+    k: 5,
+    vectorStoreDirectory: '/tmp/store',
+    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    retrievers: ['hybrid-rerank'],
+  }
+  const perQuestion = [{
+    id: 'rag-019',
+    question: '它的输出维度是多少？',
+    category: 'G',
+    byRetriever: {
+      'hybrid-rerank': {
+        metrics: { scored: true, hit: false, mrr: 0, recallAtK: 0 },
+        trace: { traceId: 'original' },
+      },
+    },
+    byRetrieverRewritten: {
+      'hybrid-rerank': {
+        metrics: { scored: true, hit: true, mrr: 1, recallAtK: 1 },
+        trace: { traceId: 'rewritten' },
+      },
+    },
+  }]
+  const report = buildReport({
+    generatedAt: '2026-05-08T12:00:00.000Z',
+    config,
+    perQuestion,
+    summary: { byRetriever: {} },
+  })
+  assert.equal(report.results[0].category, 'G')
+  assert.equal(report.results[0].byRetrieverRewritten['hybrid-rerank'].trace.traceId, 'rewritten')
+})
+
 test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins', () => {
   const summary = {
     questions: 20, scoredQuestions: 18, unscoredQuestions: 2,

@@ -172,6 +172,12 @@ function buildReport({ generatedAt, config, perQuestion, summary }) {
       question: q.question,
       byRetriever: q.byRetriever,
     }
+    if (q.category !== undefined) {
+      entry.category = q.category
+    }
+    if (q.byRetrieverRewritten !== undefined) {
+      entry.byRetrieverRewritten = q.byRetrieverRewritten
+    }
     if (q.byRetriever.vector && q.byRetriever.hybrid) {
       entry.winner = computeWinner({
         vector: q.byRetriever.vector.metrics,
