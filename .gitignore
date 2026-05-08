@@ -26,6 +26,7 @@ dist-ssr
 
 # RAG eval generated artifacts
 docs/rag/eval/latest-report.json
+docs/rag/eval/latest-agentic-report.json
 docs/rag/eval/reports/
 
 # Cross-encoder ONNX weights downloaded by scripts/download-reranker-model.js

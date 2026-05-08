@@ -260,5 +260,77 @@
     "category": "H",
     "expectedAnswerPoints": ["bge-m3", "Ollama /api/embed"],
     "tags": ["independent", "embedding"]
+  },
+  {
+    "id": "rag-023",
+    "question": "用 Python 写一个快速排序的简单实现。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "general-code"]
+  },
+  {
+    "id": "rag-024",
+    "question": "你好，今天怎么样？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "chit-chat"]
+  },
+  {
+    "id": "rag-025",
+    "question": "JavaScript 里 == 和 === 有什么区别？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "general-lang"]
+  },
+  {
+    "id": "rag-026",
+    "question": "帮我把 \"hello world\" 翻译成法语。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "translation"]
+  },
+  {
+    "id": "rag-027",
+    "question": "1 公里大约等于多少英里？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "world-knowledge"]
+  },
+  {
+    "id": "rag-028",
+    "question": "给我讲一个程序员的冷笑话。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "creative"]
+  },
+  {
+    "id": "rag-029",
+    "question": "Linux 下怎么查看当前目录下所有文件的大小？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "general-shell"]
+  },
+  {
+    "id": "rag-030",
+    "question": "推荐一本机器学习的入门书。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "recommendation"]
   }
 ]

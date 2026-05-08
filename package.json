@@ -45,6 +45,7 @@
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
     "eval:rag:baseline": "node scripts/rag-eval-baseline.js",
     "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
+    "eval:rag:agentic": "node scripts/rag-eval-agentic.js",
     "model:download:reranker": "node scripts/download-reranker-model.js"
   },
   "devDependencies": {

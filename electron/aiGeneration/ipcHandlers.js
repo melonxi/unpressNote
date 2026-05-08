@@ -32,7 +32,7 @@ async function loadDeps() {
   const groundingMod = await import('../../src/rag/citation/grounding.js')
   cachedDeps = {
     tool: aiModule.tool,
-    isStepCount: aiModule.isStepCount,
+    stepCountIs: aiModule.stepCountIs,
     standaloneQuery: standaloneMod.standaloneQuery,
     expandQuery: expandMod.expandQuery,
     toEvidenceList: groundingMod.toEvidenceList,
@@ -114,7 +114,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
         const stepCount = Number.isInteger(payload?.options?.maxSteps) && payload.options.maxSteps > 0
           ? payload.options.maxSteps
           : 4
-        stopWhenParam = typeof deps.isStepCount === 'function' ? deps.isStepCount(stepCount) : undefined
+        stopWhenParam = typeof deps.stepCountIs === 'function' ? deps.stepCountIs(stepCount) : undefined
       } catch (error) {
         event.sender.send('aiGeneration:error', { requestId, error: serializeError(error) })
         activeRequests.delete(requestId)

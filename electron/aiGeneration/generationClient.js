@@ -64,7 +64,7 @@ async function streamChatCompletion({
 
   const hasTools = tools && Object.keys(tools).length > 0
   const resolvedStopWhen = hasTools
-    ? stopWhen ?? (typeof aiModule.isStepCount === 'function' ? aiModule.isStepCount(4) : undefined)
+    ? stopWhen ?? (typeof aiModule.stepCountIs === 'function' ? aiModule.stepCountIs(4) : undefined)
     : undefined
 
   const stream = streamText({

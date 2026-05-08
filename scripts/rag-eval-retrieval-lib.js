@@ -33,9 +33,9 @@ function validateQuestion(question, index) {
   }
 
   if (question.category !== undefined) {
-    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X']
     if (typeof question.category !== 'string' || !allowed.includes(question.category)) {
-      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H`)
+      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H,X`)
     }
   }
 
