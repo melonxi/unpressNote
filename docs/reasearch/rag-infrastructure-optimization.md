@@ -529,14 +529,16 @@ Rerank v1 已落地，当前是 deterministic baseline：
 | 12 | A2 多轮 standalone query 重写 | ✅ 已落地：`src/rag/query/standalone.js` 在 `useRag` 路径里做指代/省略消解，failure silent fallback |
 | 13 | A3 多 query 改写检索 | ✅ 已落地：`expandQuery` + `retrieveMultiQuery`，single/multi 双路径，`performRAG(string \| string[])` |
 | 14 | **把题集换成真实个人笔记问题** | ✅ 第一版完成：22 题覆盖 8 类（含 E/F/G/H 三个 A1/A2/A3 专属盲点），eval CLI 扩 6 retriever，自动生成 markdown summary。详见 0.D。下一步是基于 summary 实测数字反向调题措辞 / 修补 A1/A2/A3。|
+| 15 | **基于 22 题集跑出 A1/A2/A3 收益数字** | ✅ 已落地（2026-05-08）：A1 cross-encoder 在 F 类（概念改写） Δ MRR **+0.52**（hybrid-rerank 0.23 → hybrid-cross-rerank 0.75）；A2 standalone rewrite 在 G 类（多轮指代） Δ MRR **+0.17**（original 0.67 → rewritten 0.83）；A3 multi-query 在 E∪F 类 Δ MRR **+0.11**（hybrid 0.70 → multi-query 0.81）；总榜 winner multi-query 22/22 hit@5、MRR 0.92、PointCov 0.81、p95=302ms。详见 `docs/rag/eval/latest-summary.md`。 |
+| 16 | **`searchNotes` tool（agentic RAG，从 RAG-as-pipeline 升级到 RAG-as-tool）** | ✅ 已落地（2026-05-08）：`electron/aiGeneration/tools/searchNotes.js` 注册为 Vercel AI SDK tool；`generationClient.js` 接 `stopWhen: isStepCount(4)` + `onStepFinish`；新增 `aiGeneration:tool-call` / `aiGeneration:tool-result` IPC channel；UI 三态模式（🤖 Agent 默认 / 📚 强制 RAG / 💬 纯聊天）；citationId 跨多次 tool call 全局递增；agentic 模式注入引用规范 system prompt。设计见 `docs/superpowers/specs/2026-05-08-rag-search-notes-tool-design.md`，缺口闭环见 `docs/reasearch/2026-05-08-rag-interview-readiness-gaps.md` G2。 |
 
 **当前主线已推进。下一步主线候选**：
 
-- **基于 summary 实测调题**：跑完后 A1/A2/A3 的三个隐性期望若不达标，调 F/G/E 类题措辞或写更激进的 vocab mismatch；调不出认账写为 counter-example。
-- **routing tool（agent-native call）**：把 useRag 手动开关换成 LLM 用 tool call 自决（`searchNotes` tool）。不解决"召回是否准"，但解决"何时召回"，UX 友好。需要新一套 routing eval。
-- **A2/A3 lightweight chat profile**：每轮 RAG 现在 2 次 LLM 调用，p95 ~3-5s。一个轻量改写专用 profile 可降低 p95。
+- **agentic-vs-always-on eval**：复用 22 题跑 chat 路径，量 tool-call 召回率与 latency；面试讲法 "agentic 模式在 N 个非检索题上跳过了 retrieval"。
+- **A2/A3 lightweight chat profile**：每轮 agentic RAG 现在最多 1 次 standalone + 1 次 expand + 1 次主回答 = 3 次 LLM 调用，p95 ~3-5s。轻量改写 profile 可降低 p95。
+- **parent-child chunking（A4）**：召回精确性 + LLM 上下文完整性双赢，但是大改动。
 
-不建议立即接云 reranker、Langfuse 或 promptfoo，也不建议立即引入 HyDE / decompose 或 agent-native RAG。先看 0.D 出来的真实数字。
+不建议立即接云 reranker、Langfuse 或 promptfoo，也不建议立即引入 HyDE / decompose。
 
 ### 8.2 中期：把 RAG 做成可解释 pipeline
 
@@ -591,4 +593,4 @@ Rerank v1 已落地，当前是 deterministic baseline：
 
 ---
 
-*文档版本：v2.5 ｜ 修订日期：2026-05-08*
+*文档版本：v2.6 ｜ 修订日期：2026-05-08*

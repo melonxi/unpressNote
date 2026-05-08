@@ -82,7 +82,16 @@
               <span class="message-role">{{ message.role === 'user' ? '用户' : 'AI' }}</span>
               <div class="message-actions">
                 <template v-if="message.role === 'assistant'">
-                  <el-tag v-if="message.isRag" size="small" type="success">RAG</el-tag>
+                  <el-tag
+                    v-if="message.chatMode === 'agentic'"
+                    size="small"
+                    type="primary"
+                  >🤖 Agent</el-tag>
+                  <el-tag
+                    v-else-if="message.isRag"
+                    size="small"
+                    type="success"
+                  >RAG</el-tag>
                   <el-button
                     size="small"
                     @click="copyMessageContent(message.content)"
@@ -127,8 +136,29 @@
               </div>
             </template>
             <template v-else>
-              <Text 
-                :text="message.content" 
+              <div
+                v-if="message.role === 'assistant' && Array.isArray(message.toolCalls) && message.toolCalls.length"
+                class="tool-call-trace"
+              >
+                <div
+                  v-for="(call, callIdx) in message.toolCalls"
+                  :key="call.toolCallId || callIdx"
+                  class="tool-call-row"
+                >
+                  <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : '🔍' }}</span>
+                  <span class="tool-call-name">{{ call.toolName }}</span>
+                  <span class="tool-call-query">"{{ call.args?.query }}"</span>
+                  <span v-if="call.status === 'done'" class="tool-call-meta">
+                    → {{ call.evidenceCount }} 条证据
+                    <span v-if="call.startedAt && call.endedAt">
+                      ({{ call.endedAt - call.startedAt }}ms)
+                    </span>
+                  </span>
+                  <span v-else class="tool-call-meta">检索中…</span>
+                </div>
+              </div>
+              <Text
+                :text="message.content"
                 :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
               />
             </template>
@@ -199,25 +229,27 @@
       <!-- 添加 RAG 区域 -->
       <div class="rag-area">
         <div class="rag-controls">
-          <el-tooltip 
-            content="使用RAG" 
+          <el-tooltip
             placement="top"
             :hide-after="0"
             :show-after="100"
             :show-arrow="false"
           >
-            <el-switch 
-              v-model="useRag" 
-              class="rag-switch"
-              inline-prompt
-              :active-icon="Data"
-              :inactive-icon="Data"
+            <template #content>
+              <div>🤖 Agent：AI 自决是否搜索笔记（推荐）</div>
+              <div>📚 强制 RAG：每轮都先做混合检索 + multi-query</div>
+              <div>💬 纯聊天：不查笔记，仅用对话上下文</div>
+            </template>
+            <el-segmented
+              v-model="chatMode"
+              :options="chatModeOptions"
               size="small"
+              class="chat-mode-segmented"
             />
           </el-tooltip>
-          
-          <el-tooltip 
-            content="选择检索范围" 
+
+          <el-tooltip
+            content="选择检索范围"
             placement="top"
             :hide-after="0"
             :show-after="100"
@@ -230,7 +262,7 @@
               placeholder="全部笔记"
               size="small"
               class="note-selector"
-              :disabled="!useRag || isGenerating"
+              :disabled="chatMode === 'no-rag' || isGenerating"
             >
               <el-option
                 v-for="note in knowledgeBaseNotes"
@@ -466,7 +498,12 @@ const currentMessages = computed(() => {
   return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
-const useRag = ref(false)
+const chatMode = ref('agentic')
+const chatModeOptions = [
+  { label: '🤖 Agent', value: 'agentic' },
+  { label: '📚 RAG', value: 'forced-rag' },
+  { label: '💬 纯聊天', value: 'no-rag' },
+]
 
 // 新增：关联笔记相关的态和方法
 const associatedNotes = ref([])
@@ -528,7 +565,7 @@ const handleSend = async () => {
 
     // 确保当前聊天存在后再发送消息
     if (currentChat && currentChat.id) {
-      await sendMessage(content, useRag.value, false, selectedNoteForRag.value)
+      await sendMessage(content, chatMode.value, false, selectedNoteForRag.value)
     } else {
       throw new Error('Failed to create or set current chat')
     }
@@ -560,7 +597,7 @@ const createNewDocChat = async () => {
   }
 }
 
-const sendMessage = async (content, useRag = false, isEdit = false, noteId = null) => {
+const sendMessage = async (content, modeOrUseRag = 'no-rag', isEdit = false, noteId = null) => {
   if (!currentDocChat.value) {
     throw new Error('没有选中的文档聊天')
   }
@@ -568,8 +605,8 @@ const sendMessage = async (content, useRag = false, isEdit = false, noteId = nul
   isLoading.value = true
   try {
     await docChatStore.sendMessage(
-      content, 
-      useRag,
+      content,
+      modeOrUseRag,
       isEdit,
       noteId
     )
@@ -825,7 +862,9 @@ const saveEdit = async (index) => {
     await docChatStore.updateChatMessages(currentDocChat.value.id, messages)
     
     // 发送消息获取新的回复
-    await docChatStore.sendMessage(editingContent.value, editedMessage.isRag, true)
+    const editMode = editedMessage.chatMode
+      || (editedMessage.isRag ? 'forced-rag' : 'no-rag')
+    await docChatStore.sendMessage(editingContent.value, editMode, true)
     
     ElMessage.success('消息已更新')
   } catch (error) {
@@ -1021,6 +1060,47 @@ const isMarkdown = (text) => {
 </script>
 
 <style scoped>
+.chat-mode-segmented {
+  font-size: 12px;
+}
+
+.tool-call-trace {
+  margin: 6px 0 8px;
+  padding: 6px 10px;
+  background: var(--bg-secondary, #f5f7fa);
+  border-left: 3px solid var(--primary, #409eff);
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--text-secondary, #606266);
+}
+
+.tool-call-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  line-height: 1.6;
+}
+
+.tool-call-icon {
+  flex-shrink: 0;
+}
+
+.tool-call-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--primary, #409eff);
+}
+
+.tool-call-query {
+  font-style: italic;
+  color: var(--text-primary, #303133);
+}
+
+.tool-call-meta {
+  color: var(--text-secondary, #909399);
+  font-size: 11px;
+}
+
 .no-chat-selected {
   display: flex;
   justify-content: center;

@@ -47,6 +47,8 @@ export async function streamChatCompletion({
   options = {},
   signal,
   onToken,
+  onToolCall,
+  onToolResult,
 }) {
   const api = ensureApi()
   const requestId = createRequestId()
@@ -79,6 +81,20 @@ export async function streamChatCompletion({
       cleanup()
       reject(new Error(payload.error?.message || 'AI generation failed'))
     }))
+
+    if (onToolCall && api.onToolCall) {
+      cleanupFns.push(api.onToolCall((payload) => {
+        if (payload.requestId !== requestId) return
+        onToolCall(payload)
+      }))
+    }
+
+    if (onToolResult && api.onToolResult) {
+      cleanupFns.push(api.onToolResult((payload) => {
+        if (payload.requestId !== requestId) return
+        onToolResult(payload)
+      }))
+    }
 
     if (signal) {
       const abortHandler = () => {

@@ -51,16 +51,46 @@ async function streamChatCompletion({
   options = {},
   signal,
   onToken,
+  onToolCall,
+  onToolResult,
+  tools,
+  stopWhen,
   ai,
   providers,
 }) {
-  const { streamText } = await loadAi(ai)
+  const aiModule = await loadAi(ai)
+  const { streamText } = aiModule
   const { model, config } = await createLanguageModel(profile, providers)
+
+  const hasTools = tools && Object.keys(tools).length > 0
+  const resolvedStopWhen = hasTools
+    ? stopWhen ?? (typeof aiModule.isStepCount === 'function' ? aiModule.isStepCount(4) : undefined)
+    : undefined
 
   const stream = streamText({
     model,
     messages,
+    tools: hasTools ? tools : undefined,
+    stopWhen: resolvedStopWhen,
     abortSignal: signal,
+    onStepFinish: hasTools
+      ? async ({ toolCalls = [], toolResults = [] }) => {
+        for (const call of toolCalls) {
+          try {
+            await onToolCall?.(call)
+          } catch (error) {
+            console.warn('[streamChatCompletion] onToolCall handler threw:', error?.message)
+          }
+        }
+        for (const result of toolResults) {
+          try {
+            await onToolResult?.(result)
+          } catch (error) {
+            console.warn('[streamChatCompletion] onToolResult handler threw:', error?.message)
+          }
+        }
+      }
+      : undefined,
     ...mapModelOptions(profile.modelOptions, options),
   })
 

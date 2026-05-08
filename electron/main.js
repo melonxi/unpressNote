@@ -62,7 +62,9 @@ async function initializeVectorStores(embeddingConfig) {
 app.whenReady().then(() => {
   console.log('App ready');
   createWindow();
-  registerAiGenerationIpc(ipcMain);
+  registerAiGenerationIpc(ipcMain, {
+    getRagVector: () => ragVector,
+  });
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

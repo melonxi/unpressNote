@@ -215,7 +215,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
+  const sendChatRequest = async (messages, onChunk, signal, options = {}, hooks = {}) => {
     if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
@@ -231,6 +231,8 @@ export const useDocChatStore = defineStore('docChat', () => {
         }
         onChunk?.({ choices: [{ delta: { content } }] })
       },
+      onToolCall: hooks.onToolCall,
+      onToolResult: hooks.onToolResult,
     })
 
     return {
@@ -239,14 +241,27 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendMessage = async (content, useRag = false, isEdit = false, noteId = null) => {
+  function resolveChatMode(modeOrUseRag) {
+    if (modeOrUseRag === 'agentic' || modeOrUseRag === 'forced-rag' || modeOrUseRag === 'no-rag') {
+      return modeOrUseRag
+    }
+    if (modeOrUseRag === true) return 'forced-rag'
+    return 'no-rag'
+  }
+
+  const sendMessage = async (content, modeOrUseRag = false, isEdit = false, noteId = null) => {
     if (!currentDocChat.value) return
 
-    console.log('Starting to send message:', content)
-    
+    const mode = resolveChatMode(modeOrUseRag)
+    const useRag = mode === 'forced-rag'
+    const useAgentic = mode === 'agentic'
+    const isRagMessage = useRag || useAgentic
+
+    console.log(`Starting to send message (mode=${mode}):`, content)
+
     // 只有在非编辑模式下才添加用户消息
     if (!isEdit) {
-      const userMessage = { role: 'user', content: content, isRag: useRag }
+      const userMessage = { role: 'user', content: content, isRag: isRagMessage, chatMode: mode }
       await addMessageToCurrentDocChat(userMessage)
     }
 
@@ -254,13 +269,14 @@ export const useDocChatStore = defineStore('docChat', () => {
       isGenerating.value = true
       isInterrupted.value = false
       abortController.value = new AbortController()
-      
+
       // 创建新的 assistant 消息
-      const assistantMessage = { 
-        role: 'assistant', 
-        content: '', 
-        isRag: useRag,
-        streaming: true // 添加streaming标记
+      const assistantMessage = {
+        role: 'assistant',
+        content: '',
+        isRag: isRagMessage,
+        chatMode: mode,
+        streaming: true, // 添加streaming标记
       }
 
       // 准备RAG上下文
@@ -313,16 +329,21 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 准备发送给 AI 的消息
       const historyMessages = toRaw(currentDocChat.value.messages).slice(0, -1)
-      const messagesForAI = useRag
-        ? buildGroundedMessages({
-            history: historyMessages,
-            question: content,
-            evidence: citations,
-          })
-        : [
-            ...historyMessages,
-            { role: 'user', content }
-          ]
+      let messagesForAI
+      if (useRag) {
+        messagesForAI = buildGroundedMessages({
+          history: historyMessages,
+          question: content,
+          evidence: citations,
+        })
+      } else {
+        messagesForAI = [...historyMessages, { role: 'user', content }]
+      }
+
+      // agentic 模式下需要把工具调用过程挂到 assistant 消息上
+      if (useAgentic) {
+        assistantMessage.toolCalls = []
+      }
 
       // 添加初始的空消息
       await addMessageToCurrentDocChat(assistantMessage)
@@ -340,19 +361,70 @@ export const useDocChatStore = defineStore('docChat', () => {
       // 设置定期刷新计时器
       const flushInterval = setInterval(flushBuffer, 100) // 每100ms刷新一次
 
+      const requestOptions = useAgentic
+        ? { tools: ['searchNotes'], maxSteps: 4, noteId }
+        : {}
+
+      const requestHooks = useAgentic
+        ? {
+            onToolCall: async (call) => {
+              assistantMessage.toolCalls.push({
+                toolCallId: call.toolCallId,
+                toolName: call.toolName,
+                args: call.args,
+                status: 'running',
+                startedAt: Date.now(),
+              })
+              await updateLastMessage(assistantMessage)
+            },
+            onToolResult: async (payload) => {
+              const slot = assistantMessage.toolCalls.find(
+                (c) => c.toolCallId === payload.toolCallId,
+              )
+              const result = payload.result || {}
+              const evidence = Array.isArray(result.evidence) ? result.evidence : []
+
+              if (slot) {
+                slot.status = 'done'
+                slot.endedAt = Date.now()
+                slot.evidenceCount = evidence.length
+                slot.rewrittenQuery = result.rewrittenQuery
+                slot.expandedQueries = result.expandedQueries
+              }
+
+              if (evidence.length) {
+                citations = [...citations, ...evidence]
+                assistantMessage.citations = citations
+                assistantMessage.ragInfo = citations.map((item) => ({
+                  ...item,
+                  score: item.score,
+                  preview: item.preview,
+                  content: item.content,
+                  noteId: item.noteId,
+                  noteTitle: item.noteTitle,
+                }))
+              }
+
+              await updateLastMessage(assistantMessage)
+            },
+          }
+        : {}
+
       const { fullContent, usageInfo } = await sendChatRequest(
         messagesForAI,
         async (chunk) => {
           const newContent = chunk.choices[0]?.delta?.content || ''
           buffer += newContent
         },
-        abortController.value.signal
+        abortController.value.signal,
+        requestOptions,
+        requestHooks,
       )
 
       // 清理并执行最后一次更新
       clearInterval(flushInterval)
       assistantMessage.content = fullContent
-      if (useRag) {
+      if (useRag || useAgentic) {
         assistantMessage.citationValidation = validateCitations(fullContent, citations)
       }
       assistantMessage.streaming = false // 移除streaming标记

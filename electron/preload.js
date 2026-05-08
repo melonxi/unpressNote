@@ -47,6 +47,16 @@ const electronAPI = {
       ipcRenderer.on('aiGeneration:error', listener)
       return () => ipcRenderer.removeListener('aiGeneration:error', listener)
     },
+    onToolCall: (callback) => {
+      const listener = (event, payload) => callback(payload)
+      ipcRenderer.on('aiGeneration:tool-call', listener)
+      return () => ipcRenderer.removeListener('aiGeneration:tool-call', listener)
+    },
+    onToolResult: (callback) => {
+      const listener = (event, payload) => callback(payload)
+      ipcRenderer.on('aiGeneration:tool-result', listener)
+      return () => ipcRenderer.removeListener('aiGeneration:tool-result', listener)
+    },
   },
 
 };
