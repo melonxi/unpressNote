@@ -98,8 +98,9 @@ function resolveConfigFromEnv(env = process.env) {
     )
   }
 
-  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS || 'vector,hybrid,hybrid-rerank')
-    .split(',').map((s) => s.trim()).filter(Boolean)
+  const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS
+    || 'vector,hybrid,hybrid-rerank,hybrid-cross-rerank,multi-query,multi-query-cross-rerank'
+  ).split(',').map((s) => s.trim()).filter(Boolean)
 
   return {
     vectorStoreDirectory,

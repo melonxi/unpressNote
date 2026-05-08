@@ -48,7 +48,9 @@ test('resolveConfigFromEnv applies defaults for optional vars', () => {
   assert.equal(config.embedding.model, 'bge-m3')
   assert.equal(config.embedding.baseUrl, 'http://localhost:11434')
   assert.equal(config.k, 5)
-  assert.deepEqual(config.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
+  assert.deepEqual(config.retrievers, [
+    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+  ])
   assert.equal(config.rerank.inputK, 20)
 })
 
@@ -387,7 +389,9 @@ test('formatTerminalSummary renders n/a for null quality metrics', () => {
 
 test('resolveConfigFromEnv exposes retrievers and hybrid params with defaults', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x' })
-  assert.deepEqual(cfg.retrievers, ['vector', 'hybrid', 'hybrid-rerank'])
+  assert.deepEqual(cfg.retrievers, [
+    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+  ])
   assert.deepEqual(cfg.hybrid, { overfetch: 20, rrfC: 60 })
 })
 
