@@ -24,6 +24,13 @@ dist-ssr
 *.sw?
 .worktrees/
 
+# Python local artifacts
+__pycache__/
+*.pyc
+
+# Local app data
+data/*.db
+
 # RAG eval generated artifacts
 docs/rag/eval/latest-report.json
 docs/rag/eval/latest-agentic-report.json
