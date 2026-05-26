@@ -110,3 +110,26 @@ test('shutdown: 关闭 worker，后续调用抛错', async () => {
   await client.shutdown()
   await assert.rejects(client.embed(['x']), /shutdown/)
 })
+
+test('worker 连续崩溃超 MAX_RESTART → 后续调用拒绝（不再 spawn）', async () => {
+  let spawnCount = 0
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => {
+      spawnCount += 1
+      return fakeWorker()
+    },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+  assert.strictEqual(spawnCount, 1)
+  client._currentWorker().emit('exit', 1)  // restart 1
+  // 还能 embed 一次（第二个 worker）
+  const out1 = await client.embed(['x'])
+  assert.strictEqual(out1.vectors.length, 1)
+  assert.strictEqual(spawnCount, 2)
+  client._currentWorker().emit('exit', 1)  // 第二次 exit → 超 MAX_RESTART
+  // 第三次调用应该被拒绝，不再 spawn
+  await assert.rejects(client.embed(['y']), /permanently|no more restarts/)
+  assert.strictEqual(spawnCount, 2)  // 没有第三次 spawn
+})

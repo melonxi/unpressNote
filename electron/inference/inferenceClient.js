@@ -48,6 +48,7 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
 
   async function ensureReady() {
     if (shutdownFlag) throw new Error('client already shutdown')
+    if (restartCount > MAX_RESTART) throw new Error('worker failed permanently, no more restarts allowed')
     await modelManager.ensureReady()
     if (worker && initialized) return
     if (!worker) {
@@ -66,6 +67,7 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
 
   async function send(type, payload) {
     if (shutdownFlag) throw new Error('client already shutdown')
+    if (restartCount > MAX_RESTART) throw new Error('worker failed permanently, no more restarts allowed')
     if (!worker || !initialized) {
       await ensureReady()
     }
