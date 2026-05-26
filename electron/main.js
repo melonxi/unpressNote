@@ -1,10 +1,49 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
+const fs = require('node:fs');
+const { Worker } = require('node:worker_threads');
 const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
 const { clipWebContent } = require('./clipper');
 const { registerAiGenerationIpc } = require('./aiGeneration');
+const modelManifest = require('./inference/modelManifest');
+const { createModelManager } = require('./inference/modelManager');
+const { createInferenceClient, setInferenceClientSingleton } = require('./inference/inferenceClient');
+const { runIndexRebuild } = require('./migration/indexRebuild');
+const {
+  buildRebuildStoreAdapter,
+  checkAnyStoreNeedsRebuild,
+  purgeStaleBackupsAfterVerifiedRetrieval,
+} = require('./migration/storeAdapters');
+
+// 简易 settings 读写（替代 electron-store 10 的 ESM 限制）
+function settingsPath() {
+  return path.join(app.getPath('userData'), 'inference-settings.json');
+}
+function readSettings() {
+  try { return JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); }
+  catch (_) { return {}; }
+}
+function writeSettings(obj) {
+  fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
+  fs.writeFileSync(settingsPath(), JSON.stringify(obj, null, 2));
+}
+
+// 单例：在 app.whenReady 阶段创建，整个进程共享
+let modelManager = null;
+let inferenceClient = null;
+let retrievalVerifiedThisSession = false;
+
+function markRetrievalSuccess() {
+  if (retrievalVerifiedThisSession) return;
+  retrievalVerifiedThisSession = true;
+  purgeStaleBackupsAfterVerifiedRetrieval([
+    ragVector.vectorStoreDirectory,
+    chatVectorStore.vectorStoreDirectory,
+    noteVectorStore.vectorStoreDirectory,
+  ]).catch((e) => console.warn('purge .bak failed:', e.message));
+}
 
 function createWindow () {
   const mainWindow = new BrowserWindow({
@@ -62,6 +101,29 @@ async function initializeVectorStores(embeddingConfig) {
 app.whenReady().then(() => {
   console.log('App ready');
   createWindow();
+
+  // 初始化推理运行时（ModelManager + InferenceClient 单例）
+  const userDataDir = app.getPath('userData');
+  modelManager = createModelManager({
+    userDataDir,
+    manifest: modelManifest,
+    mirror: readSettings().mirror || 'hf-mirror.com',
+    fetch: globalThis.fetch,
+  });
+  inferenceClient = createInferenceClient({
+    modelManager,
+    spawnWorker: () => new Worker(path.join(__dirname, 'inference', 'inferenceWorker.js')),
+    manifest: modelManifest,
+  });
+  setInferenceClientSingleton(inferenceClient);
+
+  // 转发 modelManager 的 progress 事件给渲染层
+  modelManager.on('progress', (e) => {
+    for (const w of BrowserWindow.getAllWindows()) {
+      w.webContents.send('inference:progress', e);
+    }
+  });
+
   registerAiGenerationIpc(ipcMain, {
     getRagVector: () => ragVector,
   });
@@ -115,7 +177,9 @@ app.whenReady().then(() => {
   // 执行RAG搜索
   ipcMain.handle('performRAG', async (event, query, k, noteId = null, options = {}) => {
     try {
-      return await ragVector.performRAG(query, k, noteId, options);
+      const result = await ragVector.performRAG(query, k, noteId, options);
+      markRetrievalSuccess();
+      return result;
     } catch (error) {
       console.error('Error performing RAG search:', error);
       throw error;
@@ -280,12 +344,52 @@ app.whenReady().then(() => {
     return await clipWebContent(url, progressCallback);
   });
 
+  // 推理运行时 IPC
+  ipcMain.handle('inference:status', async () => modelManager.status());
+  ipcMain.handle('inference:ensureReady', async () => {
+    await modelManager.ensureReady();
+    return true;
+  });
+  ipcMain.handle('inference:purge', async (_event, kind) => modelManager.purge(kind));
+  ipcMain.handle('inference:setMirror', async (_event, mirror) => {
+    const s = readSettings();
+    s.mirror = mirror;
+    writeSettings(s);
+    return true;
+  });
+
+  // 索引重建 IPC
+  ipcMain.handle('rag:needsRebuild', async () => checkAnyStoreNeedsRebuild([
+    ragVector.vectorStoreDirectory,
+    chatVectorStore.vectorStoreDirectory,
+    noteVectorStore.vectorStoreDirectory,
+  ]));
+  ipcMain.handle('rag:rebuild', async () => {
+    const stores = [
+      buildRebuildStoreAdapter('rag', ragVector),
+      buildRebuildStoreAdapter('chat', chatVectorStore),
+      buildRebuildStoreAdapter('note', noteVectorStore),
+    ].filter(Boolean);
+    await runIndexRebuild({
+      stores,
+      embedClient: inferenceClient,
+      onProgress: (e) => {
+        for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rag:rebuildProgress', e);
+      },
+    });
+    return true;
+  });
+
 });
 
 // 修改应用退出前的处理
-app.on('will-quit', (event) => {
-  // 不再需要阻止应用立即退出，因为不需要手动保存
-  console.log('应用程序正在退出');
+app.on('will-quit', async (event) => {
+  console.log('应用程序正在退出，关闭 inferenceClient');
+  try {
+    if (inferenceClient) await inferenceClient.shutdown();
+  } catch (e) {
+    console.error('shutdown error:', e.message);
+  }
 });
 
 // 关闭所有窗口时退出应用
