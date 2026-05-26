@@ -320,20 +320,24 @@ module.exports = { createCrossEncoderScoreFn }
 for each store in [rag, chat, note]:
   1. read current profile → compare → 标记是否需迁移
   2. 需迁移 → lock store dir
-  3. rename oldTable/ → oldTable.bak/
+  3. rename storeDir/ → storeDir.bak/，重新 connect 到 storeDir 创建新表
   4. createEmptyTable(new schema)
-  5. enumerate sources (notes / chat history / chunkCache)
-  6. for each source:
-       - 如果 chunkCache 有对应 contentHash 的 chunks → 复用 chunks
-       - 否则重新走 chunker
-       - 走 inferenceClient.embed
-       - table.add(records)
+  5. 从 .bak/ 旧表逐 chunk/row 读出已持久化的文本：
+       - rag_vectors: text + 全部元数据 (chunkid / headingpath / blocktype / ...)
+       - chat_vectors: content + chatid
+       - notes: content + noteid
+  6. for each batch of rows:
+       - 调 inferenceClient.embed(texts)
+       - 拼回 records（元数据保持原值）
+       - newTable.add(records)
        - onProgress({ store, processed, total })
-  7. sanity check：row count ≥ 旧表 90%、随机抽 3 条 vector 范数 ∈ [0.9, 1.1]
-  8. 通过 → 写新 profile；失败 → 回滚 (rename .bak/ → 原名)
+  7. sanity check：newCount ≥ oldCount × 0.95、随机抽 3 条 vector 范数 ∈ [0.9, 1.1]
+  8. 通过 → 写新 profile（含 migrationVerifiedOnce: false）；失败 → 删 storeDir 当前内容，rename .bak/ 回原名
 ```
 
-清理 `.bak/`：next app launch 时，如果检测到 `.bak/` 存在且当前表有过至少一次成功检索（设个 flag 在 profile 里），则删 `.bak/`。
+> **不重新走 chunker**：旧表里 `text/content` 已经是 chunk 后的文本，重新 chunk 反而可能改变边界（chunker 升级或排序不同），让重建结果不可比。直接复用旧文本 + 新 embed 是最稳的迁移路径。
+
+清理 `.bak/`：next app launch 时检查 profile 的 `migrationVerifiedOnce` 字段，如果当前 session 内有过一次成功检索就翻成 true 并删 `.bak/`。
 
 迁移期间 RAG 入口禁用，banner 显示进度。
 
