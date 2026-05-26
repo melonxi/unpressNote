@@ -43,8 +43,6 @@ function validateRequest(msg) {
       break
     case 'shutdown':
       break
-    default:
-      throw new Error(`unhandled type: ${msg.type}`)
   }
 }
 
@@ -52,6 +50,7 @@ function validateResponse(msg) {
   if (!msg || typeof msg !== 'object') throw new Error('response must be an object')
   assertString(msg.requestId, 'requestId')
   if (!RESPONSE_TYPES.has(msg.type)) throw new Error(`unknown response type: ${msg.type}`)
+  // result/progress payloads vary by request type and are validated by the caller, not here
   if (msg.type === 'error') {
     if (!msg.payload || typeof msg.payload.message !== 'string') {
       throw new Error('error response must include payload.message')
