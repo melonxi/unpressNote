@@ -137,9 +137,11 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   }
   const current = {
     schemaVersion: stored.schemaVersion,
-    embeddingProvider: embedding.interfaceType,
+    embeddingProvider: 'transformers.js',
     embeddingModel: embedding.model,
     embeddingDim,
+    embeddingDtype: embedding.dtype || stored.embeddingDtype,
+    embeddingRevision: embedding.revision || stored.embeddingRevision,
   }
   const cmp = compareProfile(stored, current)
   if (!cmp.match) {

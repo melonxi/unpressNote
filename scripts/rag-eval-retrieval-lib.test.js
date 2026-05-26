@@ -99,16 +99,18 @@ test('assertEvalProfileMatchesIndex fails with diff when profile mismatches', ()
   const dir = makeTempDir()
   try {
     writeProfile(dir, {
-      schemaVersion: 2,
-      embeddingProvider: 'ollama',
+      schemaVersion: 3,
+      embeddingProvider: 'transformers.js',
       embeddingModel: 'bge-m3',
       embeddingDim: 1024,
+      embeddingDtype: 'q8',
+      embeddingRevision: '4de13258303883538bd53b696b452bf8099f0858',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     })
     assert.throws(() => assertEvalProfileMatchesIndex({
       vectorStoreDirectory: dir,
-      embedding: { interfaceType: 'ollama', model: 'nomic-embed-text' },
+      embedding: { interfaceType: 'transformers', model: 'nomic-embed-text', dtype: 'q8', revision: '4de13258303883538bd53b696b452bf8099f0858' },
       embeddingDim: 1024,
     }), /embeddingModel: stored "bge-m3", current "nomic-embed-text"/)
   } finally {
@@ -120,16 +122,18 @@ test('assertEvalProfileMatchesIndex returns the stored profile when configs matc
   const dir = makeTempDir()
   try {
     writeProfile(dir, {
-      schemaVersion: 2,
-      embeddingProvider: 'ollama',
+      schemaVersion: 3,
+      embeddingProvider: 'transformers.js',
       embeddingModel: 'bge-m3',
       embeddingDim: 1024,
+      embeddingDtype: 'q8',
+      embeddingRevision: '4de13258303883538bd53b696b452bf8099f0858',
       createdAt: '2026-01-01T00:00:00.000Z',
       updatedAt: '2026-01-01T00:00:00.000Z',
     })
     const result = assertEvalProfileMatchesIndex({
       vectorStoreDirectory: dir,
-      embedding: { interfaceType: 'ollama', model: 'bge-m3' },
+      embedding: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8', revision: '4de13258303883538bd53b696b452bf8099f0858' },
       embeddingDim: 1024,
     })
     assert.equal(result.embeddingModel, 'bge-m3')

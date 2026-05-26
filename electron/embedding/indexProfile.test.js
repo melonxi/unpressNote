@@ -22,10 +22,12 @@ function withTempDir(fn) {
 
 function profile(overrides = {}) {
   return {
-    schemaVersion: 2,
-    embeddingProvider: 'ollama',
+    schemaVersion: 3,
+    embeddingProvider: 'transformers.js',
     embeddingModel: 'bge-m3',
     embeddingDim: 1024,
+    embeddingDtype: 'q8',
+    embeddingRevision: '4de13258303883538bd53b696b452bf8099f0858',
     createdAt: '2026-05-06T00:00:00.000Z',
     ...overrides,
   }
@@ -157,18 +159,22 @@ test('indexProfile compareProfile returns match when identity fields agree and i
 test('indexProfile compareProfile reports every identity mismatch', () => {
   assert.deepEqual(
     compareProfile(profile(), {
-      schemaVersion: 3,
+      schemaVersion: 4,
       embeddingProvider: 'openai',
       embeddingModel: 'nomic-embed-text',
       embeddingDim: 768,
+      embeddingDtype: 'fp16',
+      embeddingRevision: 'ffffffffffffffffffffffffffffffffffffffff',
     }),
     {
       match: false,
       reasons: [
-        'schemaVersion: stored 2, current 3',
-        'embeddingProvider: stored "ollama", current "openai"',
+        'schemaVersion: stored 3, current 4',
+        'embeddingProvider: stored "transformers.js", current "openai"',
         'embeddingModel: stored "bge-m3", current "nomic-embed-text"',
         'embeddingDim: stored 1024, current 768',
+        'embeddingDtype: stored "q8", current "fp16"',
+        'embeddingRevision: stored "4de13258303883538bd53b696b452bf8099f0858", current "ffffffffffffffffffffffffffffffffffffffff"',
       ],
     },
   )
