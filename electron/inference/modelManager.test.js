@@ -173,3 +173,39 @@ test('purge: 删除指定模型目录', async () => {
   await mgr.purge('embed')
   assert.strictEqual((await mgr.status()).embed, 'missing')
 })
+
+test('purgeStaleRepos: 删除不在 knownRepos 里的 repo 目录', async () => {
+  const dir = await tmpDir()
+  // 构造 userData/models/transformers/Xenova/{bge-m3, bge-reranker-base, bge-reranker-v2-m3}
+  const base = path.join(dir, 'models', 'transformers', 'Xenova')
+  await fs.mkdir(path.join(base, 'bge-m3'), { recursive: true })
+  await fs.mkdir(path.join(base, 'bge-reranker-base'), { recursive: true })
+  await fs.mkdir(path.join(base, 'bge-reranker-v2-m3'), { recursive: true })
+  await fs.writeFile(path.join(base, 'bge-reranker-base', 'dummy.bin'), 'x')
+
+  const mgr = createModelManager({
+    userDataDir: dir,
+    manifest: { embed: { repo: 'Xenova/bge-m3' }, rerank: { repo: 'Xenova/bge-reranker-v2-m3' } },
+    mirror: 'fake',
+    fetch: async () => { throw new Error('no fetch') },
+  })
+
+  const result = await mgr.purgeStaleRepos(['Xenova/bge-m3', 'Xenova/bge-reranker-v2-m3'])
+
+  assert.deepStrictEqual(result.purged, ['Xenova/bge-reranker-base'])
+  assert.ok(!(await fs.stat(path.join(base, 'bge-reranker-base')).catch(() => null)))
+  assert.ok(await fs.stat(path.join(base, 'bge-m3')))
+  assert.ok(await fs.stat(path.join(base, 'bge-reranker-v2-m3')))
+})
+
+test('purgeStaleRepos: root 目录不存在时返回空 purged', async () => {
+  const dir = await tmpDir() // 没建任何 models 子树
+  const mgr = createModelManager({
+    userDataDir: dir,
+    manifest: { embed: { repo: 'a/b' }, rerank: { repo: 'a/c' } },
+    mirror: 'fake',
+    fetch: async () => { throw new Error('no fetch') },
+  })
+  const result = await mgr.purgeStaleRepos(['a/b', 'a/c'])
+  assert.deepStrictEqual(result.purged, [])
+})
