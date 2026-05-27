@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** macOS 自动启用 CoreML EP（启动自检 + sticky 失败回退 CPU）；reranker 升级到 `Xenova/bge-reranker-v2-m3`；旧 `bge-reranker-base` 权重启动期静默清理。embedding 模型不动，索引不重建。
+**Goal:** macOS 自动启用 CoreML EP（启动自检 + sticky 失败回退 CPU）；reranker 升级到 `onnx-community/bge-reranker-v2-m3-ONNX`；旧 `bge-reranker-base` 权重启动期静默清理。embedding 模型不动，索引不重建。
 
 **Architecture:** 在现有 `worker_thread` 推理架构内做三件事：(1) 给 `inferenceWorker` 增加 `devicePreference` 参数 + `epSelfCheck` 模块负责正确性自检；(2) `inferenceClient` 透传 device 偏好并暴露 `getDiagnostics()`；(3) `modelManager.purgeStaleRepos` + `main.js` 启动期清理旧 repo 目录。EP 状态进程级 sticky，每次启动重新自检。
 
@@ -35,11 +35,11 @@
 - Modify: `scripts/probe-model-manifest.js`
 - Modify: `electron/inference/modelManifest.js`
 
-**目标**：用现有探测脚本拉一次 `Xenova/bge-reranker-v2-m3` 的 q8 ONNX + tokenizer，写入 manifest。Embedding 段不动。
+**目标**：用现有探测脚本拉一次 `onnx-community/bge-reranker-v2-m3-ONNX` 的 q8 ONNX + tokenizer，写入 manifest。Embedding 段不动。
 
 - [ ] **Step 1: 把 probe 脚本里的 rerank repo 改为 v2-m3**
 
-修改 `scripts/probe-model-manifest.js` 中的 `REPOS` 常量，把 `rerank` 项的 `repo` 从 `Xenova/bge-reranker-base` 改为 `Xenova/bge-reranker-v2-m3`，其余字段照旧（v2-m3 同样导出 `onnx/model_quantized.onnx` + 同名 tokenizer 文件，结构与 base 一致）：
+修改 `scripts/probe-model-manifest.js` 中的 `REPOS` 常量，把 `rerank` 项的 `repo` 从 `Xenova/bge-reranker-base` 改为 `onnx-community/bge-reranker-v2-m3-ONNX`，其余字段照旧（v2-m3 同样导出 `onnx/model_quantized.onnx` + 同名 tokenizer 文件，结构与 base 一致）：
 
 ```js
 const REPOS = [
@@ -56,7 +56,7 @@ const REPOS = [
   },
   {
     key: 'rerank',
-    repo: 'Xenova/bge-reranker-v2-m3',
+    repo: 'onnx-community/bge-reranker-v2-m3-ONNX',
     files: [
       'tokenizer.json',
       'tokenizer_config.json',
@@ -82,7 +82,7 @@ node scripts/probe-model-manifest.js --repo=rerank --mirror=hf-mirror.com 2> pro
 
 打开 `electron/inference/modelManifest.js`，把 `"rerank": { ... }` 整段替换为 Step 2 输出里的对象（保持 JSON 字段顺序与缩进，与现有 embed 段一致）。embed 段**不动**。
 
-替换后 `manifest.rerank.repo` 必须等于 `'Xenova/bge-reranker-v2-m3'`，`revision` 是 40 位 commit sha，`files` 含 `.onnx`、`tokenizer.json` 等。
+替换后 `manifest.rerank.repo` 必须等于 `'onnx-community/bge-reranker-v2-m3-ONNX'`，`revision` 是 40 位 commit sha，`files` 含 `.onnx`、`tokenizer.json` 等。
 
 - [ ] **Step 4: 删除 probe.log 临时文件**
 
@@ -94,7 +94,7 @@ rm probe.log
 
 ```bash
 git add scripts/probe-model-manifest.js electron/inference/modelManifest.js
-git commit -m "chore(inference): manifest 切换 rerank → Xenova/bge-reranker-v2-m3 (pinned revision + sha256)"
+git commit -m "chore(inference): manifest 切换 rerank → onnx-community/bge-reranker-v2-m3-ONNX (pinned revision + sha256)"
 ```
 
 ---
@@ -123,12 +123,12 @@ test('purgeStaleRepos: 删除不在 knownRepos 里的 repo 目录', async () => 
 
   const mgr = createModelManager({
     userDataDir: dir,
-    manifest: { embed: { repo: 'Xenova/bge-m3' }, rerank: { repo: 'Xenova/bge-reranker-v2-m3' } },
+    manifest: { embed: { repo: 'Xenova/bge-m3' }, rerank: { repo: 'onnx-community/bge-reranker-v2-m3-ONNX' } },
     mirror: 'fake',
     fetch: async () => { throw new Error('no fetch') },
   })
 
-  const result = await mgr.purgeStaleRepos(['Xenova/bge-m3', 'Xenova/bge-reranker-v2-m3'])
+  const result = await mgr.purgeStaleRepos(['Xenova/bge-m3', 'onnx-community/bge-reranker-v2-m3-ONNX'])
 
   assert.deepStrictEqual(result.purged, ['Xenova/bge-reranker-base'])
   assert.ok(!(await fs.stat(path.join(base, 'bge-reranker-base')).catch(() => null)))
@@ -298,7 +298,7 @@ git commit -m "feat(inference): main 启动期调用 modelManager.purgeStaleRepo
 打开 `electron/rag/retrieval/crossEncoderModel.js`：
 
 ```js
-const DEFAULT_MODEL_ID = 'Xenova/bge-reranker-v2-m3'
+const DEFAULT_MODEL_ID = 'onnx-community/bge-reranker-v2-m3-ONNX'
 ```
 
 - [ ] **Step 2: 检查测试**
@@ -307,7 +307,7 @@ const DEFAULT_MODEL_ID = 'Xenova/bge-reranker-v2-m3'
 grep -n "bge-reranker-base\|DEFAULT_MODEL_ID" electron/rag/retrieval/crossEncoderModel.test.js 2>/dev/null
 ```
 
-若测试断言了字符串 `'Xenova/bge-reranker-base'`，把它改成 `'Xenova/bge-reranker-v2-m3'`。
+若测试断言了字符串 `'Xenova/bge-reranker-base'`，把它改成 `'onnx-community/bge-reranker-v2-m3-ONNX'`。
 
 - [ ] **Step 3: 跑测试**
 
