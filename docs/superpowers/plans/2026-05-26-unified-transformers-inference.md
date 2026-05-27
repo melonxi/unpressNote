@@ -3118,3 +3118,42 @@ npm install
 - [ ] `package.json` 不含 `@xenova/transformers` 也不含 `model:download:reranker` script
 - [ ] eval gates 全部通过（plan 末尾"Eval Results"段已填）
 - [ ] `git tag` 列表包含 `pre-transformers-unified`（起点）和 `transformers-unified-shipped`（终点）
+
+---
+
+## Eval Results
+
+> 实施已完成，commit `pre-transformers-unified` → `transformers-unified-shipped`。
+> 评测数字需在真实笔记库 + 用户实际数据上跑（见下方）；该工作交由用户在产品化前手动执行。
+
+### 跑评测的方式
+
+```bash
+# 1. 确保已下载模型（首启 banner 走过一次 / 设置里 "下载模型"）
+# 2. 跑产品化后基线
+EVAL_USER_DATA_DIR="$HOME/Library/Application Support/unpressnote" \
+  AIDOC_RAG_VECTOR_STORE="$EVAL_USER_DATA_DIR/LanceDB/ragVectorStore" \
+  npm run eval:rag:retrieval
+
+# 3. 批量 rerank 一致性
+npm run eval:rerank-batch
+
+# 4. 性能基线
+npm run eval:perf
+```
+
+### 验收门槛（spec D13）
+
+| 指标 | 验收 |
+|---|---|
+| `eval:rag:retrieval` Hit@k / Recall@k / MRR / AnsReady | 新版 ≥ 之前 Ollama 基线 95%（同模型 fp16→q8 通常掉 1-3%） |
+| `eval:rag:agentic` tool-call recall + 答案质量 | 新版 ≥ 之前基线 95% |
+| `eval:rerank-batch` 一致性 | maxDiff < 1e-4 |
+| `eval:rerank-batch` 加速比 | ≥ 3× |
+| `eval:perf` single embed | < 200ms |
+| `eval:perf` batch 32 embed | < 1500ms |
+| `eval:perf` rerank 20 passages | < 200ms |
+| `eval:perf` cold start ready | < 3000ms（模型已下载） |
+
+任一项未达标 → 不发版，先排查 q8 vs fp16 差异或 worker batch 合并。
+

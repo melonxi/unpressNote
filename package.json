@@ -41,7 +41,9 @@
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
     "eval:rag:baseline": "node scripts/rag-eval-baseline.js",
     "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
-    "eval:rag:agentic": "node scripts/rag-eval-agentic.js"
+    "eval:rag:agentic": "node scripts/rag-eval-agentic.js",
+    "eval:rerank-batch": "node scripts/eval-rerank-batch-vs-single.js",
+    "eval:perf": "node scripts/eval-perf-baseline.js"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",
