@@ -47,9 +47,9 @@ test('resolveConfigFromEnv applies defaults for optional vars', () => {
   assert.equal(config.vectorStoreDirectory, '/tmp/store')
   assert.equal(config.questionsPath, 'docs/rag/eval/baseline-questions.json')
   assert.equal(config.reportPath, 'docs/rag/eval/latest-report.json')
-  assert.equal(config.embedding.interfaceType, 'ollama')
+  assert.equal(config.embedding.interfaceType, 'transformers')
   assert.equal(config.embedding.model, 'bge-m3')
-  assert.equal(config.embedding.baseUrl, 'http://localhost:11434')
+  assert.equal(config.embedding.dtype, 'q8')
   assert.equal(config.k, 5)
   assert.deepEqual(config.retrievers, [
     'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
@@ -62,13 +62,9 @@ test('resolveConfigFromEnv honors explicit overrides', () => {
     AIDOC_RAG_VECTOR_STORE: '/x',
     AIDOC_RAG_EVAL_QUESTIONS: 'custom/q.json',
     AIDOC_RAG_EVAL_REPORT: 'custom/r.json',
-    OLLAMA_EMBEDDING_MODEL: 'nomic-embed-text',
-    OLLAMA_BASE_URL: 'http://other:11434',
   })
   assert.equal(config.questionsPath, 'custom/q.json')
   assert.equal(config.reportPath, 'custom/r.json')
-  assert.equal(config.embedding.model, 'nomic-embed-text')
-  assert.equal(config.embedding.baseUrl, 'http://other:11434')
 })
 
 const fs = require('node:fs')
@@ -87,7 +83,7 @@ test('assertEvalProfileMatchesIndex fails when index profile is missing', () => 
   try {
     assert.throws(() => assertEvalProfileMatchesIndex({
       vectorStoreDirectory: dir,
-      embedding: { interfaceType: 'ollama', model: 'bge-m3' },
+      embedding: { interfaceType: 'transformers', model: 'bge-m3' },
       embeddingDim: 1024,
     }), /RAG index profile was not found/)
   } finally {
@@ -240,7 +236,7 @@ test('buildReport produces nested byRetriever shape with winner per question', (
   const config = {
     k: 5,
     vectorStoreDirectory: '/tmp/store',
-    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    embedding: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8' },
     retrievers: ['vector', 'hybrid'],
     hybrid: { overfetch: 20, rrfC: 60 },
   }
@@ -305,7 +301,7 @@ test('buildReport works for single-retriever runs (no winner, no hybrid config b
   const config = {
     k: 5,
     vectorStoreDirectory: '/tmp/store',
-    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    embedding: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8' },
     retrievers: ['vector'],
   }
   const perQuestion = [{
@@ -338,7 +334,7 @@ test('buildReport preserves category and G-class rewritten retriever results', (
   const config = {
     k: 5,
     vectorStoreDirectory: '/tmp/store',
-    embedding: { interfaceType: 'ollama', model: 'bge-m3', baseUrl: 'http://localhost:11434' },
+    embedding: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8' },
     retrievers: ['hybrid-rerank'],
   }
   const perQuestion = [{

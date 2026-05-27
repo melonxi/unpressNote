@@ -8,7 +8,7 @@ const { z } = require('zod')
 
 const lancedb = require('@lancedb/lancedb')
 
-const { createOllamaEmbeddings } = require('../electron/embedding/ollamaEmbeddings')
+const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
 const { retrieveHybridCandidates } = require('../electron/rag/retrieval/hybridRetriever')
@@ -77,9 +77,9 @@ function resolveAgenticConfig(env = process.env) {
     reportPath: env.AIDOC_AGENTIC_REPORT || 'docs/rag/eval/latest-agentic-report.json',
     summaryPath: env.AIDOC_AGENTIC_SUMMARY || 'docs/rag/eval/latest-agentic-summary.md',
     embedding: {
-      interfaceType: 'ollama',
-      model: env.OLLAMA_EMBEDDING_MODEL || 'bge-m3',
-      baseUrl: env.OLLAMA_BASE_URL || 'http://localhost:11434',
+      interfaceType: 'transformers',
+      model: 'bge-m3',
+      dtype: 'q8',
     },
     chatProfile: buildChatProfile(profileType, { baseUrl, apiKey, model }),
     k: 5,
@@ -453,7 +453,15 @@ async function main() {
   validateQuestions(questions)
   if (config.limit) questions = questions.slice(0, config.limit)
 
-  const embeddings = createOllamaEmbeddings(config.embedding)
+  const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  config.embedding = {
+    interfaceType: 'transformers',
+    model: 'bge-m3',
+    dtype: manifest.embed.dtype,
+    revision: manifest.embed.revision,
+  }
+  process.on('exit', () => { shutdown() })
+
   const probeVector = await embeddings.embedQuery('agentic eval probe')
   assertEvalProfileMatchesIndex({
     vectorStoreDirectory: config.vectorStoreDirectory,
