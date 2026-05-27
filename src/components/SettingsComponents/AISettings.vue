@@ -318,7 +318,7 @@
         <el-form-item label="接口类型" prop="interfaceType">
           <el-radio-group v-model="currentProfile.interfaceType">
             <template v-if="currentProfile.type === 'embedding'">
-              <el-radio :value="'ollama'">Ollama</el-radio>
+              <el-radio :value="'transformers'">本地推理 (transformers.js)</el-radio>
             </template>
             <template v-else>
               <el-radio :value="'openaiCompatible'">OpenAI Compatible</el-radio>
@@ -382,18 +382,10 @@
             </el-form-item>
           </template>
 
-          <template v-if="currentProfile.type === 'embedding' && currentProfile.interfaceType === 'ollama'">
-            <el-form-item label="模型" prop="ollama.model" required>
-              <el-input
-                v-model="currentProfile.ollama.model"
-                placeholder="bge-m3"
-              />
-            </el-form-item>
-            <el-form-item label="基础URL" prop="ollama.baseUrl" required>
-              <el-input
-                v-model="currentProfile.ollama.baseUrl"
-                placeholder="http://localhost:11434"
-              />
+          <template v-if="currentProfile.type === 'embedding' && currentProfile.interfaceType === 'transformers'">
+            <el-form-item label="模型">
+              <span>{{ currentProfile.transformers?.model || 'bge-m3' }} ({{ currentProfile.transformers?.dtype || 'q8' }})</span>
+              <div class="form-item-tip">本地 ONNX 推理，模型首次启用时自动下载到用户数据目录</div>
             </el-form-item>
           </template>
         </div>
@@ -596,8 +588,6 @@ const formRules = reactive({
   'openaiCompatible.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
   'anthropic.model': [{ required: true, message: '请输入Anthropic模型', trigger: 'blur' }],
   'anthropic.apiKey': [{ required: true, message: '请输入Anthropic API密钥', trigger: 'blur' }],
-  'ollama.model': [{ required: true, message: '请输入Ollama模型', trigger: 'blur' }],
-  'ollama.baseUrl': [{ required: true, message: '请输入Ollama基础URL', trigger: 'blur' }],
 })
 
 const currentPage = ref(1)
@@ -642,7 +632,7 @@ function showAddDialog(type) {
 
   currentProfile.value = reactive({
     type,
-    interfaceType: isEmbedding ? 'ollama' : '',
+    interfaceType: isEmbedding ? 'transformers' : '',
     provider: isEmbedding ? 'bge-m3' : '',
     status: 'enabled',
 
@@ -673,16 +663,16 @@ function showAddDialog(type) {
       apiKey: '',
       baseURL: '',
     },
-    azureOpenai: {  // 添加 Azure OpenAI 配置
+    azureOpenai: {
       endpoint: '',
       apiKey: '',
       apiVersion: '2024-05-01-preview',
       deployment: '',
     },
-    ollama: {
-      model: isEmbedding ? 'bge-m3' : '',
-      baseUrl: 'http://localhost:11434'
-    }
+    transformers: {
+      model: 'bge-m3',
+      dtype: 'q8',
+    },
   })
 }
 
@@ -699,8 +689,8 @@ function saveProfile() {
 
       if (!profileToSave.provider) {
         switch (profileToSave.interfaceType) {
-          case 'ollama':
-            profileToSave.provider = profileToSave.ollama.model
+          case 'transformers':
+            profileToSave.provider = profileToSave.transformers?.model || 'bge-m3'
             break
           case 'openaiCompatible':
             profileToSave.provider = profileToSave.openaiCompatible.model
@@ -870,8 +860,8 @@ function getModelName(profile) {
       return profile.openaiCompatible?.model || '未设置'
     case 'anthropic':
       return profile.anthropic?.model || '未设置'
-    case 'ollama':
-      return profile.ollama?.model || '未设置'
+    case 'transformers':
+      return profile.transformers?.model || 'bge-m3'
     default:
       return '未设置'
   }

@@ -55,16 +55,11 @@ export const useSettingsStore = defineStore('settings', () => {
       apiVersion: '2024-05-01-preview',
       deployment: '', // deployment 就是模型名称
     },
-    ollama: {
-      model: '',
-      baseUrl: 'http://localhost:11434', // Ollama默认地址
+    transformers: {
+      model: 'bge-m3',
+      dtype: 'q8',
     },
-    huggingface: {
-      model: '',
-      localModelPath: '', // 新增本地模型路径
-      cacheDir: '',      // 新增缓存目录
-    },
-    
+
   }
 
   function encryptApiKey(apiKey) {
@@ -100,13 +95,9 @@ export const useSettingsStore = defineStore('settings', () => {
         ...profileTemplate.azureOpenai,
         ...profile.azureOpenai,
       },
-      ollama: {
-        ...profileTemplate.ollama,
-        ...profile.ollama,
-      },
-      huggingface: {
-        ...profileTemplate.huggingface,
-        ...profile.huggingface,
+      transformers: {
+        ...profileTemplate.transformers,
+        ...profile.transformers,
       },
     }
 
@@ -129,10 +120,19 @@ export const useSettingsStore = defineStore('settings', () => {
       merged.legacyUnsupported = true
     }
 
+    // 旧 ollama embedding profile 自动迁移到 transformers
+    if (merged.type === 'embedding' && merged.interfaceType === 'ollama') {
+      merged.interfaceType = 'transformers'
+      merged.transformers = {
+        model: profile.ollama?.model || 'bge-m3',
+        dtype: 'q8',
+      }
+    }
+
     if (
       merged.type === 'embedding' &&
       merged.interfaceType &&
-      merged.interfaceType !== 'ollama'
+      merged.interfaceType !== 'transformers'
     ) {
       merged.status = 'disabled'
       merged.legacyUnsupported = true
@@ -147,7 +147,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
 
     if (type === 'embedding') {
-      return profile.interfaceType === 'ollama'
+      return profile.interfaceType === 'transformers'
     }
 
     if (type === 'chat' || type === 'autocomplete') {
