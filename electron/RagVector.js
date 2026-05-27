@@ -1,4 +1,6 @@
-const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
+const { processDocumentsInline } = require('./workers/vectorWorker');
+const modelManifest = require('./inference/modelManifest');
 const { writeProfile, deleteProfile } = require('./embedding/indexProfile');
 const {
   RAG_TABLE_NAME,
@@ -13,7 +15,6 @@ const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
 const arrow = require("apache-arrow");
-const { Worker } = require('worker_threads');
 const EventEmitter = require('events');
 
 // 设置 LanceDB 的路径
@@ -55,7 +56,6 @@ class RagVector extends EventEmitter {
     this.vectorStoreDirectory = path.join(app.getPath('userData'), 'LanceDB', 'ragVectorStore');
     this.db = null;
     this.table = null;
-    this.activeWorkers = new Map(); // 跟踪活动的 workers
     this.lastRetrievalTrace = null;
     this.keywordIndex = null;
   }
@@ -105,88 +105,31 @@ class RagVector extends EventEmitter {
   }
 
   createEmbeddings(embeddingConfig) {
-    return createOllamaEmbeddings(embeddingConfig);
+    return createTransformersEmbeddings({
+      ...embeddingConfig,
+      revision: modelManifest.embed.revision,
+      dtype: modelManifest.embed.dtype,
+    });
   }
 
   async addDocuments(docs) {
-    return new Promise((resolve, reject) => {
-      const noteId = docs[0].metadata.noteId;
-      console.log(`Starting worker for noteId: ${noteId}`);
-      
-      const worker = new Worker(path.join(__dirname, 'workers', 'vectorWorker.js'));
-      
-      // 存储 worker 引用
-      this.activeWorkers.set(noteId, worker);
-
-      // 处理 worker 消息
-      worker.on('message', async (message) => {
-        console.log(`Received message from worker for noteId ${noteId}:`, message.type);
-        this.emit('vectorStatus', message);
-        
-        if (message.type === 'success') {
-          // 在工作线程成功后重新打开表
-          try {
-            this.table = await this.db.openTable(RAG_TABLE_NAME);
-            console.log('Successfully reopened table after worker completion');
-            this.cleanupWorker(noteId);
-            resolve(message);
-          } catch (error) {
-            console.error('Error reopening table:', error);
-            this.cleanupWorker(noteId);
-            reject(error);
-          }
-        } else if (message.type === 'error') {
-          console.error('Worker error details:', message.error, message.stack);
-          this.cleanupWorker(noteId);
-          reject(new Error(message.error));
-        }
+    if (!docs || !docs.length) throw new Error('No documents provided');
+    const noteId = docs[0].metadata.noteId;
+    try {
+      const result = await processDocumentsInline({
+        docs,
+        embeddingConfig: this.embeddings.config,
+        table: this.table,
+        embeddings: this.embeddings,
+        onProgress: (p) => this.emit('vectorStatus', { type: 'progress', noteId, ...p }),
       });
-
-      // 处理 worker 错误
-      worker.on('error', (error) => {
-        console.error(`Worker error for noteId ${noteId}:`, error);
-        this.emit('vectorStatus', {
-          type: 'error',
-          noteId,
-          error: error.message,
-          stack: error.stack
-        });
-        this.cleanupWorker(noteId);
-        reject(error);
-      });
-
-      // 处理 worker 退出
-      worker.on('exit', (code) => {
-        console.log(`Worker for noteId ${noteId} exited with code ${code}`);
-        this.cleanupWorker(noteId);
-        // 只有在非成功消息的情况下才处理退出码
-        if (code !== 0 && !this.hasReceivedSuccess) {
-          const error = new Error(`Worker stopped with exit code ${code}`);
-          this.emit('vectorStatus', {
-            type: 'error',
-            noteId,
-            error: error.message
-          });
-          reject(error);
-        }
-      });
-
-      try {
-        // 发送数据到 worker
-        const workerData = {
-          docs,
-          embeddingConfig: this.embeddings.config,
-          vectorStoreDirectory: this.vectorStoreDirectory
-        };
-        
-        console.log(`Sending data to worker for noteId ${noteId}`);
-        worker.postMessage(workerData);
-      } catch (error) {
-        console.error(`Error sending data to worker for noteId ${noteId}:`, error);
-        this.cleanupWorker(noteId);
-        reject(error);
-      }
-    });
+      this.table = await this.db.openTable(RAG_TABLE_NAME);
+      this.emit('vectorStatus', { type: 'success', noteId, message: 'Documents added successfully' });
+      return { type: 'success', noteId, added: result.added };
+    } catch (error) {
+      this.emit('vectorStatus', { type: 'error', noteId, error: error.message });
+      throw error;
+    }
   }
 
   async addDocumentsCached(docs) {
@@ -226,24 +169,9 @@ class RagVector extends EventEmitter {
     };
   }
 
-  // 清理 worker
-  cleanupWorker(noteId) {
-    const worker = this.activeWorkers.get(noteId);
-    if (worker) {
-      // 给 worker 一些时间完成清理
-      setTimeout(() => {
-        worker.terminate();
-        this.activeWorkers.delete(noteId);
-      }, 100);
-    }
-  }
-
-  // 清理所有活动的 workers
+  // 清理资源（保留接口，但 inferenceClient 由主进程统一管理）
   async cleanup() {
-    for (const [noteId, worker] of this.activeWorkers) {
-      await worker.terminate();
-      this.activeWorkers.delete(noteId);
-    }
+    // no-op: worker_threads 已取消，inferenceClient 由 main.js 在 will-quit 阶段 shutdown
   }
 
   async performRAG(queryOrQueries, k, noteId = null, options = {}) {
@@ -302,7 +230,7 @@ class RagVector extends EventEmitter {
       if (!this._crossEncoderStrategy) {
         const { createCrossEncoderStrategy } = require('./rag/retrieval/crossEncoderReranker')
         const { createCrossEncoderScoreFn } = require('./rag/retrieval/crossEncoderModel')
-        const scoreFn = createCrossEncoderScoreFn({ app: require('electron').app })
+        const scoreFn = createCrossEncoderScoreFn()
         this._crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
       }
       return this._crossEncoderStrategy

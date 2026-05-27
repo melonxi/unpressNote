@@ -1,5 +1,6 @@
-const { createOllamaEmbeddings } = require('./embedding/ollamaEmbeddings');
+const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
 const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
+const modelManifest = require('./inference/modelManifest');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -59,7 +60,11 @@ class NoteVectorStore {
   }
 
   createEmbeddings(embeddingConfig) {
-    return createOllamaEmbeddings(embeddingConfig);
+    return createTransformersEmbeddings({
+      ...embeddingConfig,
+      revision: modelManifest.embed.revision,
+      dtype: modelManifest.embed.dtype,
+    });
   }
 
     // 添加这个新方法来获取嵌入维度

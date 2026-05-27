@@ -1,57 +1,28 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+const { test } = require('node:test')
+const assert = require('node:assert')
 
 const { createCrossEncoderScoreFn } = require('./crossEncoderModel')
 
-test('createCrossEncoderScoreFn lazily loads the pipeline once across many calls', async () => {
-  let loadCount = 0
-  const fakePipeline = async () => [{ label: 'LABEL_0', score: 0.42 }]
-  const scoreFn = createCrossEncoderScoreFn({
-    async loadPipeline() {
-      loadCount += 1
-      return fakePipeline
-    },
-  })
-
-  const a = await scoreFn({ query: 'q', passage: 'p1' })
-  const b = await scoreFn({ query: 'q', passage: 'p2' })
-
-  assert.equal(loadCount, 1)
-  assert.equal(a, 0.42)
-  assert.equal(b, 0.42)
-})
-
-test('createCrossEncoderScoreFn passes query + passage as paired strings', async () => {
-  const calls = []
-  const fakePipeline = async (input) => {
-    calls.push(input)
-    return [{ score: 0.5 }]
+function mockClient(scores) {
+  return {
+    rerank: async ({ query, passages }) => ({ scores: scores ?? passages.map(() => 0.42), ms: 1 }),
   }
-  const scoreFn = createCrossEncoderScoreFn({
-    async loadPipeline() {
-      return fakePipeline
-    },
-  })
+}
 
-  await scoreFn({ query: 'apple', passage: 'red fruit' })
-
-  assert.deepEqual(calls[0], { query: 'apple', passage: 'red fruit' })
+test('单条 passage：返回单个 number', async () => {
+  const fn = createCrossEncoderScoreFn({ inferenceClient: mockClient([0.9]) })
+  const s = await fn({ query: 'q', passage: 'p' })
+  assert.strictEqual(s, 0.9)
 })
 
-test('createCrossEncoderScoreFn surfaces load errors', async () => {
-  const scoreFn = createCrossEncoderScoreFn({
-    async loadPipeline() {
-      throw new Error('model missing')
-    },
-  })
-  await assert.rejects(() => scoreFn({ query: 'q', passage: 'p' }), /model missing/)
+test('批量 passages：返回数组', async () => {
+  const fn = createCrossEncoderScoreFn({ inferenceClient: mockClient([0.1, 0.5, 0.9]) })
+  const s = await fn({ query: 'q', passages: ['a', 'b', 'c'] })
+  assert.deepStrictEqual(s, [0.1, 0.5, 0.9])
 })
 
-test('createCrossEncoderScoreFn handles output as raw .data array fallback', async () => {
-  const fakePipeline = async () => ({ data: [0.7] })
-  const scoreFn = createCrossEncoderScoreFn({
-    async loadPipeline() { return fakePipeline },
-  })
-  const score = await scoreFn({ query: 'q', passage: 'p' })
-  assert.equal(score, 0.7)
+test('client 返回空 scores → 0', async () => {
+  const fn = createCrossEncoderScoreFn({ inferenceClient: { rerank: async () => ({ scores: [] }) } })
+  const s = await fn({ query: 'q', passage: 'p' })
+  assert.strictEqual(s, 0)
 })

@@ -5,7 +5,7 @@ const path = require('node:path')
 
 const lancedb = require('@lancedb/lancedb')
 
-const { createOllamaEmbeddings } = require('../electron/embedding/ollamaEmbeddings')
+const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { retrieveVectorCandidates } = require('../electron/rag/retrieval/vectorRetriever')
 const {
@@ -76,11 +76,14 @@ async function main() {
   const questions = readQuestions(config.questionsPath)
   validateQuestions(questions)
 
-  const embeddings = createOllamaEmbeddings({
-    interfaceType: config.embedding.interfaceType,
-    model: config.embedding.model,
-    baseUrl: config.embedding.baseUrl,
-  })
+  const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  config.embedding = {
+    interfaceType: 'transformers',
+    model: 'bge-m3',
+    dtype: manifest.embed.dtype,
+    revision: manifest.embed.revision,
+  }
+  process.on('exit', () => { shutdown() })
 
   const probeVector = await embeddings.embedQuery('rag eval probe')
   const embeddingDim = probeVector.length

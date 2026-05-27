@@ -9,18 +9,20 @@ const {
 } = require('./indexProfile')
 
 const RAG_TABLE_NAME = 'rag_vectors'
-const RAG_INDEX_SCHEMA_VERSION = 2
+const RAG_INDEX_SCHEMA_VERSION = 3
 const REQUIRED_RAG_METADATA_COLUMNS = ['chunkid', 'headingpath', 'blocktype', 'tokenestimate', 'contenthash']
 
 function createRagIndexProfile(embeddingConfig, embeddingDimension, timestamp) {
   return {
     schemaVersion: RAG_INDEX_SCHEMA_VERSION,
-    // The sidecar says provider; current normalized config stores it as interfaceType.
-    embeddingProvider: embeddingConfig.interfaceType,
+    embeddingProvider: 'transformers.js',
     embeddingModel: embeddingConfig.model,
     embeddingDim: embeddingDimension,
+    embeddingDtype: embeddingConfig.dtype || 'q8',
+    embeddingRevision: embeddingConfig.revision || 'unknown',
     createdAt: timestamp,
     updatedAt: timestamp,
+    migrationVerifiedOnce: false,
   }
 }
 

@@ -42,10 +42,12 @@ test('reports missing directory and missing table without throwing', async () =>
 test('reports profile and table counts for populated table', async () => {
   const dir = makeTempDir()
   fs.writeFileSync(path.join(dir, 'index-profile.json'), JSON.stringify({
-    schemaVersion: 2,
-    embeddingProvider: 'ollama',
+    schemaVersion: 3,
+    embeddingProvider: 'transformers.js',
     embeddingModel: 'bge-m3',
     embeddingDim: 1024,
+    embeddingDtype: 'q8',
+    embeddingRevision: '4de13258303883538bd53b696b452bf8099f0858',
   }))
 
   const table = makeTable([

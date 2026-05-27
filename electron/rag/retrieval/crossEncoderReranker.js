@@ -6,14 +6,14 @@ function createCrossEncoderStrategy({ scoreFn } = {}) {
   return {
     name: 'cross-encoder',
     async rerank({ query, candidates, k }) {
-      const scored = await Promise.all(
-        candidates.map(async (candidate, index) => {
-          const originalRank = candidate.rank ?? index + 1
-          const raw = await scoreFn({ query, passage: candidate.pageContent })
-          const score = Number.isFinite(raw) ? Number(raw) : 0
-          return { candidate, score, originalRank }
-        }),
-      )
+      const rawScores = await scoreFn({ query, passages: candidates.map((c) => c.pageContent) })
+      const scores = Array.isArray(rawScores) ? rawScores : [rawScores]
+      const scored = candidates.map((candidate, index) => {
+        const originalRank = candidate.rank ?? index + 1
+        const raw = scores[index]
+        const score = Number.isFinite(raw) ? Number(raw) : 0
+        return { candidate, score, originalRank }
+      })
 
       scored.sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score

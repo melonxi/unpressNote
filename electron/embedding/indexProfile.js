@@ -7,12 +7,16 @@ const REQUIRED_FIELDS = [
   'embeddingProvider',
   'embeddingModel',
   'embeddingDim',
+  'embeddingDtype',
+  'embeddingRevision',
 ]
 const REQUIRED_FIELD_TYPES = {
   schemaVersion: 'number',
   embeddingProvider: 'string',
   embeddingModel: 'string',
   embeddingDim: 'number',
+  embeddingDtype: 'string',
+  embeddingRevision: 'string',
 }
 
 function profilePath(dir) {

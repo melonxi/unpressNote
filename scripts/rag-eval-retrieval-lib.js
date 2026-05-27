@@ -107,9 +107,9 @@ function resolveConfigFromEnv(env = process.env) {
     questionsPath: env.AIDOC_RAG_EVAL_QUESTIONS || 'docs/rag/eval/baseline-questions.json',
     reportPath: env.AIDOC_RAG_EVAL_REPORT || 'docs/rag/eval/latest-report.json',
     embedding: {
-      interfaceType: 'ollama',
-      model: env.OLLAMA_EMBEDDING_MODEL || 'bge-m3',
-      baseUrl: env.OLLAMA_BASE_URL || 'http://localhost:11434',
+      interfaceType: 'transformers',
+      model: 'bge-m3',
+      dtype: 'q8',
     },
     k: 5,
     retrievers,
@@ -137,9 +137,11 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   }
   const current = {
     schemaVersion: stored.schemaVersion,
-    embeddingProvider: embedding.interfaceType,
+    embeddingProvider: 'transformers.js',
     embeddingModel: embedding.model,
     embeddingDim,
+    embeddingDtype: embedding.dtype || stored.embeddingDtype,
+    embeddingRevision: embedding.revision || stored.embeddingRevision,
   }
   const cmp = compareProfile(stored, current)
   if (!cmp.match) {

@@ -28,6 +28,30 @@ const electronAPI = {
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
   onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
   onClipProgress: (callback) => ipcRenderer.on('clip-progress', callback),
+
+  // 推理运行时
+  inference: {
+    status: () => ipcRenderer.invoke('inference:status'),
+    ensureReady: () => ipcRenderer.invoke('inference:ensureReady'),
+    purge: (kind) => ipcRenderer.invoke('inference:purge', kind),
+    setMirror: (mirror) => ipcRenderer.invoke('inference:setMirror', mirror),
+    onProgress: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('inference:progress', listener)
+      return () => ipcRenderer.removeListener('inference:progress', listener)
+    },
+  },
+
+  // 索引重建
+  rag: {
+    needsRebuild: () => ipcRenderer.invoke('rag:needsRebuild'),
+    rebuild: () => ipcRenderer.invoke('rag:rebuild'),
+    onRebuildProgress: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('rag:rebuildProgress', listener)
+      return () => ipcRenderer.removeListener('rag:rebuildProgress', listener)
+    },
+  },
   aiGeneration: {
     generate: (payload) => ipcRenderer.invoke('aiGeneration:generate', payload),
     stream: (payload) => ipcRenderer.invoke('aiGeneration:stream', payload),

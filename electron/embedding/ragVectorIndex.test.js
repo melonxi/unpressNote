@@ -39,19 +39,22 @@ function fullRagSchemaFields(vectorDimension = 1024) {
 
 function makeProfile(overrides = {}) {
   return Object.assign({
-    schemaVersion: 2,
-    embeddingProvider: 'ollama',
+    schemaVersion: 3,
+    embeddingProvider: 'transformers.js',
     embeddingModel: 'bge-m3',
     embeddingDim: 1024,
+    embeddingDtype: 'q8',
+    embeddingRevision: '4de13258303883538bd53b696b452bf8099f0858',
     createdAt: '2026-05-06T12:00:00.000Z',
     updatedAt: '2026-05-06T12:00:00.000Z',
+    migrationVerifiedOnce: false,
   }, overrides)
 }
 
-test('ragVectorIndex createRagIndexProfile maps normalized interfaceType to sidecar embeddingProvider', () => {
+test('ragVectorIndex createRagIndexProfile writes transformers.js provider with dtype/revision', () => {
   assert.deepEqual(
     createRagIndexProfile(
-      { interfaceType: 'ollama', model: 'bge-m3' },
+      { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8', revision: '4de13258303883538bd53b696b452bf8099f0858' },
       1024,
       '2026-05-06T12:00:00.000Z',
     ),
@@ -67,7 +70,7 @@ test('ragVectorIndex ensureRagIndexProfile self-heals missing sidecar for an exi
     await ensureRagIndexProfile({
       table: stubTable(fullRagSchemaFields()),
       vectorStoreDirectory: dir,
-      embeddingConfig: { interfaceType: 'ollama', model: 'bge-m3' },
+      embeddingConfig: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8', revision: '4de13258303883538bd53b696b452bf8099f0858' },
       embeddingDimension: 1024,
       timestamp: '2026-05-06T12:00:00.000Z',
       logger: { warn: (message) => warnings.push(message) },
@@ -92,7 +95,7 @@ test('ragVectorIndex ensureRagIndexProfile rejects existing table profile mismat
       () => ensureRagIndexProfile({
         table: stubTable(fullRagSchemaFields()),
         vectorStoreDirectory: dir,
-        embeddingConfig: { interfaceType: 'ollama', model: 'bge-m3' },
+        embeddingConfig: { interfaceType: 'transformers', model: 'bge-m3', dtype: 'q8', revision: '4de13258303883538bd53b696b452bf8099f0858' },
         embeddingDimension: 1024,
         timestamp: '2026-05-06T12:00:00.000Z',
       }),
