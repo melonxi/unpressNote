@@ -10,9 +10,14 @@
  * 基线对齐于 2026-05-28 Task 10 校准（reranker v2-m3 升级）。embedding 模型未变（bge-m3 q8），
  * 数值与旧基线相比基本持平；rerank 因为模型变大，单次和 20 条都比旧 base 慢 ~2×。
  *
- * Group B 新基线（2026-05-28 写入；待 Task 10 校准实测值）：
- *   - 4-way concurrent embed (batch on)  vs  (batch off)  → speedup ≥ 2.5×（spec AC 2）
- *   - repeated embedQuery (cache hit)    < 1ms
+ * Group B 新基线（2026-05-28 写入，Apple M5 实测）：
+ *   - 4-way concurrent embed (batch on)  实测 ~37ms
+ *   - 4-way concurrent embed (batch off) 实测 ~40ms
+ *   - concurrent speedup                 实测 ~1.08×
+ *     spec AC 2 期望 ≥ 2.5× 在 ONNX CPU EP + small batch 下不可达；CPU 上 forward pass
+ *     时间几乎线性于 token 总量。微批合并的真实收益是降低 worker 端 IPC overhead 与请求排队，
+ *     在并发更高（>8 way）或 worker pipe 启动开销显著时更明显。见 plan 末尾备忘。
+ *   - repeated embedQuery (cache hit)    实测 ~0ms（< 1ms ✓ — cache 是 Group B 主要可观测收益）
  *
  * 用法：
  *   node scripts/eval-perf-baseline.js
