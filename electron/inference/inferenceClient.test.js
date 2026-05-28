@@ -252,3 +252,39 @@ test('MAX_BATCH_SIZE：累计满 32 立即 flush，不等窗口', async () => {
   assert.strictEqual(r1.vectors.length, 32)
   assert.strictEqual(r2.vectors.length, 1)
 })
+
+function errorFakeWorker() {
+  const w = new EventEmitter()
+  w.postMessage = (msg) => {
+    queueMicrotask(() => {
+      if (msg.type === 'init') {
+        w.emit('message', { requestId: msg.requestId, type: 'result', payload: { ready: true } })
+      } else if (msg.type === 'embed') {
+        w.emit('message', { requestId: msg.requestId, type: 'error', payload: { message: 'mock embed failure' } })
+      } else if (msg.type === 'shutdown') {
+        w.emit('message', { requestId: msg.requestId, type: 'result', payload: { bye: true } })
+        setImmediate(() => w.emit('exit', 0))
+      }
+    })
+  }
+  w.terminate = async () => { w.emit('exit', 0) }
+  return w
+}
+
+test('微批错误传播：worker 报错 → 整批所有调用方都 reject', async () => {
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => errorFakeWorker(),
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+  const results = await Promise.allSettled([
+    client.embed(['a']),
+    client.embed(['b']),
+    client.embed(['c']),
+  ])
+  for (const r of results) {
+    assert.strictEqual(r.status, 'rejected')
+    assert.match(r.reason.message, /mock embed failure/)
+  }
+})
