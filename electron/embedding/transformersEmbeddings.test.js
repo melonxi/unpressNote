@@ -57,3 +57,18 @@ test('config 字段：返回 normalize 后的 config', () => {
   assert.strictEqual(e.config.interfaceType, 'transformers')
   assert.strictEqual(e.config.model, 'bge-m3')
 })
+
+test('normalize: 透传 revision 字段（来自 caller）', () => {
+  const n = normalizeTransformersEmbeddingConfig({
+    interfaceType: 'transformers',
+    model: 'bge-m3',
+    dtype: 'q8',
+    revision: '4de13258303883538bd53b696b452bf8099f0858',
+  })
+  assert.strictEqual(n.revision, '4de13258303883538bd53b696b452bf8099f0858')
+})
+
+test('normalize: revision 缺失时返回 "unknown"', () => {
+  const n = normalizeTransformersEmbeddingConfig({ model: 'bge-m3' })
+  assert.strictEqual(n.revision, 'unknown')
+})

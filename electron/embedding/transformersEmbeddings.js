@@ -5,13 +5,16 @@ const DEFAULT_TRANSFORMERS_EMBEDDING_CONFIG = {
 }
 
 function normalizeTransformersEmbeddingConfig(config = null) {
-  if (!config) return { ...DEFAULT_TRANSFORMERS_EMBEDDING_CONFIG }
+  if (!config) return { ...DEFAULT_TRANSFORMERS_EMBEDDING_CONFIG, revision: 'unknown' }
   if (config.interfaceType && config.interfaceType !== 'transformers' && config.interfaceType !== 'ollama') {
     throw new Error(`Unsupported embedding interfaceType: ${config.interfaceType}`)
   }
   const model = config.model || config.ollama?.model || DEFAULT_TRANSFORMERS_EMBEDDING_CONFIG.model
   const dtype = config.dtype || DEFAULT_TRANSFORMERS_EMBEDDING_CONFIG.dtype
-  return { interfaceType: 'transformers', model, dtype }
+  const revision = typeof config.revision === 'string' && config.revision.length > 0
+    ? config.revision
+    : 'unknown'
+  return { interfaceType: 'transformers', model, dtype, revision }
 }
 
 function createTransformersEmbeddings(config = null, deps = {}) {
