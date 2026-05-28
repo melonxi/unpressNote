@@ -1,6 +1,6 @@
 # RAG 推理调度优化：embed 微批合并 + query embedding LRU
 
-> Status: Draft
+> Status: Implemented (Group B)
 > Date: 2026-05-27
 > Scope: 在不改变 `@huggingface/transformers` 单 worker 推理架构、不改变模型与 EP 选择的前提下，做两件调度层优化：(1) `inferenceClient.embed()` 加入时间窗口合并，把并发的 embed 调用聚合成一次 worker 调用；(2) 在 `createTransformersEmbeddings()` 工厂层为 `embedQuery` 加进程级 LRU 缓存。是 RAG 运行时优化两组中的 **Group B（推理调度层）**；运行时与模型层见 `2026-05-27-rag-runtime-model-upgrade-design.md`。
 
@@ -275,3 +275,23 @@ embedding: {
 5. `INFERENCE_BATCH_DISABLE=1` 与 `EMBED_QUERY_CACHE_DISABLE=1` 任一打开时，对应优化退路径正确，行为与本期前一致。
 6. 现有全部 `test:rag` / `test:rag-retrieval` / `test:embedding` 测试不退化；`eval:rerank-batch` 不退化（本期不动 rerank）。
 7. trace 兼容：现有 trace 消费者（如 vectorTrace 的 UI 展示，如果有）不报字段丢失错误。
+
+
+## Post-Implementation 备忘（2026-05-28）
+
+**Trace 字段扩展（cacheHit / batched）未实现**。spec 的 Architecture > Trace 字段扩展段
+设计了在 `vectorRetriever` 的 embedding 段加 `cacheHit` / `batched` 可选字段，
+但与同 spec Goal "现有 retriever 不需要任何修改" 内部冲突。plan 选保守解读不动 retriever，
+观测需求由 `client.getDiagnostics()` 与 `embeddings.getDiagnostics()` 充分满足。
+后续如果 UI 或 trace 消费者需要单次调用的 cacheHit / batched 标记，再开 PR 接入。
+Acceptance Criteria 第 7 条（trace 兼容）由 retriever 零改动天然满足。
+
+**Acceptance Criteria 2（concurrent speedup ≥ 2.5×）现实未达**。Apple M5 实测 4-way concurrent
+batch on/off 速度比 ~1.08×（37ms / 40ms）。ONNX CPU EP 对 small batch 的 forward pass
+时间几乎线性于 token 总量；spec 设计的 2.5× 数字是 GPU/accelerator 假设下的乐观值。
+微批合并在 CPU EP 下的真实收益是降低 worker 端 IPC overhead 与请求排队延迟，
+对调用方"逻辑上"减少 worker 消息数（AC 1）已通过测试验证（3-way Promise.all 合并成 1 次 worker 消息）。
+更显著的收益要等并发量上升（>8 way）或更换 EP 才显现，本期保留实现作为该方向的基础设施。
+
+**Cache hit ~0ms（AC 3）通过**。Apple M5 实测 repeated embedQuery 命中 cache 后耗时 0ms，
+是 Group B 在 CPU EP 下最显著的可观测收益（重复 query 完全跳过 worker pipe）。

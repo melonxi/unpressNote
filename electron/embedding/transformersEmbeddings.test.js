@@ -57,3 +57,104 @@ test('config 字段：返回 normalize 后的 config', () => {
   assert.strictEqual(e.config.interfaceType, 'transformers')
   assert.strictEqual(e.config.model, 'bge-m3')
 })
+
+test('normalize: 透传 revision 字段（来自 caller）', () => {
+  const n = normalizeTransformersEmbeddingConfig({
+    interfaceType: 'transformers',
+    model: 'bge-m3',
+    dtype: 'q8',
+    revision: '4de13258303883538bd53b696b452bf8099f0858',
+  })
+  assert.strictEqual(n.revision, '4de13258303883538bd53b696b452bf8099f0858')
+})
+
+test('normalize: revision 缺失时返回 "unknown"', () => {
+  const n = normalizeTransformersEmbeddingConfig({ model: 'bge-m3' })
+  assert.strictEqual(n.revision, 'unknown')
+})
+
+function countingClient() {
+  const calls = []
+  return {
+    calls,
+    embed: async (texts) => {
+      calls.push([...texts])
+      return { vectors: texts.map((_, i) => [i, i + 1, i + 2, i + 3]), dim: 4, ms: 1 }
+    },
+  }
+}
+
+test('embedQuery: 同一文本第二次命中 cache，client.embed 只调一次', async () => {
+  const client = countingClient()
+  const e = createTransformersEmbeddings(
+    { revision: 'r1' },
+    { inferenceClient: client },
+  )
+  const v1 = await e.embedQuery('hello')
+  const v2 = await e.embedQuery('hello')
+  assert.deepStrictEqual(v1, v2)
+  assert.strictEqual(client.calls.length, 1)
+})
+
+test('embedQuery: normalize 后等价的不同输入命中同一 cache entry', async () => {
+  const client = countingClient()
+  const e = createTransformersEmbeddings(
+    { revision: 'r1' },
+    { inferenceClient: client },
+  )
+  await e.embedQuery('  hello   world ')
+  await e.embedQuery('hello world')
+  assert.strictEqual(client.calls.length, 1)
+})
+
+test('embedQuery: revision 不同 → cache key 不冲突', async () => {
+  const client = countingClient()
+  const e1 = createTransformersEmbeddings({ revision: 'r1' }, { inferenceClient: client })
+  const e2 = createTransformersEmbeddings({ revision: 'r2' }, { inferenceClient: client })
+  await e1.embedQuery('hello')
+  await e2.embedQuery('hello')
+  assert.strictEqual(client.calls.length, 2)
+})
+
+test('embedQuery: EMBED_QUERY_CACHE_DISABLE=1 关闭 cache', async () => {
+  const prev = process.env.EMBED_QUERY_CACHE_DISABLE
+  process.env.EMBED_QUERY_CACHE_DISABLE = '1'
+  try {
+    const client = countingClient()
+    const e = createTransformersEmbeddings({ revision: 'r1' }, { inferenceClient: client })
+    await e.embedQuery('hello')
+    await e.embedQuery('hello')
+    assert.strictEqual(client.calls.length, 2)
+  } finally {
+    if (prev === undefined) delete process.env.EMBED_QUERY_CACHE_DISABLE
+    else process.env.EMBED_QUERY_CACHE_DISABLE = prev
+  }
+})
+
+test('embedDocuments: 不走 cache（不影响调用次数）', async () => {
+  const client = countingClient()
+  const e = createTransformersEmbeddings({ revision: 'r1' }, { inferenceClient: client })
+  await e.embedDocuments(['a', 'b'])
+  await e.embedDocuments(['a', 'b'])
+  assert.strictEqual(client.calls.length, 2)
+})
+
+test('embedQuery: cache 返回拷贝（防御写）', async () => {
+  const client = countingClient()
+  const e = createTransformersEmbeddings({ revision: 'r1' }, { inferenceClient: client })
+  const v1 = await e.embedQuery('hello')
+  v1[0] = 999
+  const v2 = await e.embedQuery('hello')
+  assert.notStrictEqual(v2[0], 999)
+})
+
+test('getDiagnostics: 暴露 cache stats', async () => {
+  const client = countingClient()
+  const e = createTransformersEmbeddings({ revision: 'r1' }, { inferenceClient: client })
+  await e.embedQuery('hello')
+  await e.embedQuery('hello')
+  const diag = e.getDiagnostics()
+  assert.strictEqual(diag.cache.hits, 1)
+  assert.strictEqual(diag.cache.misses, 1)
+  assert.strictEqual(diag.cache.size, 1)
+})

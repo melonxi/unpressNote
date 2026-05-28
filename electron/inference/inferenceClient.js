@@ -10,6 +10,12 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
   let restartCount = 0
   const MAX_RESTART = 1
 
+  const BATCH_WINDOW_MS = 5
+  const MAX_BATCH_SIZE = 32
+  const pendingBatch = []
+  let batchTimer = null
+  const batchStats = { batches: 0, callers: 0, texts: 0 }
+
   function attachWorker(w) {
     w.on('message', (msg) => {
       if (msg.requestId === '__ready__') return
@@ -29,12 +35,14 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
       initialized = false
       const pendingList = [...pending.values()]
       pending.clear()
+      const batchList = pendingBatch.splice(0, pendingBatch.length)
+      if (batchTimer != null) { clearTimeout(batchTimer); batchTimer = null }
       restartCount += 1
-      if (restartCount > MAX_RESTART) {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}) after ${MAX_RESTART + 1} attempts`))
-      } else {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}), will respawn on next call`))
-      }
+      const reason = restartCount > MAX_RESTART
+        ? new Error(`worker exited (code ${code}) after ${MAX_RESTART + 1} attempts`)
+        : new Error(`worker exited (code ${code}), will respawn on next call`)
+      for (const p of pendingList) p.reject(reason)
+      for (const item of batchList) item.reject(reason)
     })
   }
 
@@ -75,7 +83,52 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
   }
 
   async function embed(texts) {
-    return send('embed', { texts })
+    if (shutdownFlag) throw new Error('client already shutdown')
+    if (restartCount > MAX_RESTART) throw new Error('worker failed permanently, no more restarts allowed')
+    if (process.env.INFERENCE_BATCH_DISABLE === '1') {
+      if (!worker || !initialized) await ensureReady()
+      return postRequest('embed', { texts })
+    }
+    if (!worker || !initialized) await ensureReady()
+    return new Promise((resolve, reject) => {
+      pendingBatch.push({ texts: [...texts], resolve, reject })
+      const totalTexts = pendingBatch.reduce((sum, item) => sum + item.texts.length, 0)
+      if (totalTexts >= MAX_BATCH_SIZE) {
+        flushBatchNow()
+      } else if (batchTimer == null) {
+        batchTimer = setTimeout(flushBatchNow, BATCH_WINDOW_MS)
+      }
+    })
+  }
+
+  function flushBatchNow() {
+    if (batchTimer != null) { clearTimeout(batchTimer); batchTimer = null }
+    if (pendingBatch.length === 0) return
+    const batch = pendingBatch.splice(0, pendingBatch.length)
+    const allTexts = []
+    const slices = []
+    for (const item of batch) {
+      slices.push({ start: allTexts.length, length: item.texts.length, resolve: item.resolve, reject: item.reject })
+      allTexts.push(...item.texts)
+    }
+    batchStats.batches += 1
+    batchStats.callers += batch.length
+    batchStats.texts += allTexts.length
+    postRequest('embed', { texts: allTexts }).then(
+      (payload) => {
+        for (const s of slices) {
+          s.resolve({
+            vectors: payload.vectors.slice(s.start, s.start + s.length),
+            dim: payload.dim,
+            ms: payload.ms,
+            batched: batch.length > 1,
+          })
+        }
+      },
+      (err) => {
+        for (const s of slices) s.reject(err)
+      },
+    )
   }
 
   async function rerank({ query, passages }) {
@@ -84,6 +137,9 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
 
   async function shutdown() {
     shutdownFlag = true
+    if (pendingBatch.length > 0) {
+      flushBatchNow()
+    }
     if (worker) {
       try {
         await postRequest('shutdown', {})
@@ -98,6 +154,19 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
     embed,
     rerank,
     shutdown,
+    getDiagnostics() {
+      return {
+        batch: {
+          enabled: process.env.INFERENCE_BATCH_DISABLE !== '1',
+          windowMs: BATCH_WINDOW_MS,
+          maxSize: MAX_BATCH_SIZE,
+          batches: batchStats.batches,
+          callers: batchStats.callers,
+          texts: batchStats.texts,
+          pendingCallers: pendingBatch.length,
+        },
+      }
+    },
     on: (...a) => emitter.on(...a),
     off: (...a) => emitter.off(...a),
     _currentWorker: () => worker,
