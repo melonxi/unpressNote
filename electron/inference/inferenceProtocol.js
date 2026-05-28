@@ -28,6 +28,11 @@ function validateRequest(msg) {
       if (!p.embedManifest || !p.rerankManifest) {
         throw new Error('init.payload.embedManifest / rerankManifest required')
       }
+      if (p.devicePreference !== undefined &&
+          p.devicePreference !== 'cpu' &&
+          p.devicePreference !== 'coreml-auto') {
+        throw new Error(`init.payload.devicePreference must be 'cpu' | 'coreml-auto', got: ${p.devicePreference}`)
+      }
       break
     case 'embed':
       assertArrayOfStrings(p.texts, 'embed.payload.texts')
