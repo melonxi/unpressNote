@@ -206,3 +206,49 @@ test('embed 微批合并：调用方各自传多 texts 时切片正确', async (
   assert.strictEqual(rB.vectors.length, 1)
   assert.deepStrictEqual(rB.vectors[0], [4, 0, 0, 0])
 })
+
+test('INFERENCE_BATCH_DISABLE=1：每个 embed 调用各自 postMessage', async () => {
+  const prev = process.env.INFERENCE_BATCH_DISABLE
+  process.env.INFERENCE_BATCH_DISABLE = '1'
+  try {
+    let workerRef
+    const client = createInferenceClient({
+      modelManager: fakeModelManager(),
+      spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+      manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+    })
+    await client.ensureReady()
+    const before = workerRef._calls.filter((c) => c.type === 'embed').length
+    await Promise.all([
+      client.embed(['a']),
+      client.embed(['b']),
+      client.embed(['c']),
+    ])
+    const after = workerRef._calls.filter((c) => c.type === 'embed').length
+    assert.strictEqual(after - before, 3, 'DISABLE 模式应当 3 次 postMessage')
+  } finally {
+    if (prev === undefined) delete process.env.INFERENCE_BATCH_DISABLE
+    else process.env.INFERENCE_BATCH_DISABLE = prev
+  }
+})
+
+test('MAX_BATCH_SIZE：累计满 32 立即 flush，不等窗口', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+  const before = workerRef._calls.filter((c) => c.type === 'embed').length
+
+  // 一次扔 33 个，分两个调用方：第一个 32 条 → 立即 flush；第二个 1 条 → 等窗口
+  const p1 = client.embed(Array.from({ length: 32 }, (_, i) => `t${i}`))
+  const p2 = client.embed(['extra'])
+  const [r1, r2] = await Promise.all([p1, p2])
+  const after = workerRef._calls.filter((c) => c.type === 'embed').length
+
+  assert.strictEqual(after - before, 2, '应当 2 次 flush（首批 32 满即 flush，第二批等窗口）')
+  assert.strictEqual(r1.vectors.length, 32)
+  assert.strictEqual(r2.vectors.length, 1)
+})
