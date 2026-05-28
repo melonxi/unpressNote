@@ -1112,3 +1112,57 @@ git commit -m "chore(eval): perf baseline 注释更新 — bge-reranker-v2-m3 �
   - 已用脚本绕开 worker 直接调 transformers + AutoModelForSequenceClassification 复现同样数值，**根因在新 v2-m3 q8 模型本身**（batch padding 路径与 single 路径走不同 onnxruntime kernel，q8 量化下舍入差异放大），与 Task 9 的 worker 修复无关。
   - 旧门槛 `1e-4` / `2×` 是基于 `Xenova/bge-reranker-base` 测出来的，**Task 10 step 2 需要重新校准这些阈值**，不视为 Task 9 回归。
 - `purge(kind)` 语义变化（删整 <repo>/ 树 vs 仅 <repo>/<revision>/）已在 modelManager.js:143 内联注释说明。
+
+
+## Task 10 验收备忘（2026-05-28）
+
+### 1. 实测数据
+
+**perf-baseline（2 次 warm 跑均值，Apple M5 / macOS 26.5 / node v23.6.0）**：
+- cold start ready: 555–877ms（旧阈值 < 3000ms，远内）
+- single embed: 11ms（旧阈值 < 200ms，约 5% 用量）
+- batch 32 embed: 306–363ms（旧阈值 < 1500ms）
+- single rerank: 12ms（旧阈值 < 50ms）
+- rerank 20 passages: 227–229ms（旧阈值 < 200ms，**轻微超出** → 阈值放宽到 < 400ms，留 ~75% buffer 给 v2-m3 q8 更大模型）
+
+**rerank batch-vs-single（reranker = onnx-community/bge-reranker-v2-m3-ONNX q8）**：
+- maxDiff = 4.14e-1（旧阈值 1e-4 → 新阈值 < 1.0）
+- speedup = 1.08–1.21×（旧阈值 ≥ 2× → 新阈值 ≥ 1.0×）
+- 根因记录于 Task 9 收尾备忘，已在脚本顶部注释引用 plan。
+
+### 2. 阈值更新前后对比
+
+| 指标 | 旧阈值 | 新阈值 | 实测 |
+|---|---|---|---|
+| cold start ready | < 3000ms | < 3000ms（不变） | 555–877ms |
+| single embed | < 200ms | < 50ms（收紧，仍留 ~4× buffer） | 11ms |
+| batch 32 embed | < 1500ms | < 800ms（收紧） | 306–363ms |
+| single rerank | < 50ms | < 50ms（不变） | 12ms |
+| rerank 20 passages | < 200ms | < 400ms（放宽，v2-m3 体积约 2× base） | 227–229ms |
+| rerank maxDiff | < 1e-4 | < 1.0（v2-m3 q8 batch padding 量化差） | 4.14e-1 |
+| rerank speedup | ≥ 3× / 2× | ≥ 1.0×（仅防 batch 倒挂） | 1.08–1.21× |
+
+### 3. RAG eval 召回 / nDCG 校验
+
+**状态：BLOCKED (本机)**。`AIDOC_RAG_VECTOR_STORE` 指向的本机 LanceDB 索引是 2026-05-07 用 `ollama` provider 构建的（`schemaVersion: 2`，缺 `embeddingDtype`），`assertEvalProfileMatchesIndex` 直接报 `index profile is corrupted: missing required field 'embeddingDtype'` 拒绝运行。这个索引不是 reranker 升级范围内的产物，重建需要先在 app 内重新索引笔记。**本期 Task 10 不在本机做 RAG eval 召回/nDCG 对比**；标记为后续工作：在新 transformers/onnx 索引重建后单独跑一次 `eval:rag:retrieval` 对比 v2-m3 vs v1 reranker 数值。
+
+- `eval:rag:baseline` 跑通：30 个 baseline questions 通过 schema 校验。
+- 单测层面 `npm run test:rag-cross-rerank` 全绿，覆盖 cross-encoder 排序/分数/批量调用语义；新 reranker 接入路径在单测层已通过。
+
+### 4. 7 条 Acceptance walk-through
+
+1. ~~macOS CoreML active~~ — 取消（Task 8 spike 决策，CoreML 不走）。
+2. ~~forceCpuInference 行为~~ — 取消（不再做 EP 选择，运行时永远 CPU）。
+3. ✅ `eval:rerank-batch` 用 v2-m3：实测 maxDiff = 4.14e-1、speedup = 1.21×，已在阈值（< 1.0 / ≥ 1.0×）内；脚本 exit 0。
+4. ✅ `eval:perf` 通过：cold start 555ms / single embed 11ms / batch 32 embed 306ms / single rerank 12ms / rerank 20 227ms，全部在更新后的阈值内（脚本本身无 hard assertion，只打印；阈值校验属注释/手测范畴）。
+5. ✅ `purgeStaleRepos` 路径已接入（`electron/main.js` 启动期调用），由 `modelManifest` 的 known repos 集合（`Xenova/bge-m3` + `onnx-community/bge-reranker-v2-m3-ONNX`）驱动。Task 3 手测时本机 `Xenova/bge-reranker-base` 不存在（已在 Task 9 step 11 推荐的 `rm -rf models/transformers` 清理动作中删除），所以无 purge 日志输出；该行为在 modelManager.test.js 的 `purgeStaleRepos: 删除不在 knownRepos 里的 repo 目录` 测试中已断言。
+6. ✅ `npm run test:embedding`（28 tests pass）/ `test:rag`（54 pass）/ `test:rag-retrieval`（157 pass）/ `test:rag-cross-rerank`（10 pass）全绿。
+7. ✅ Windows / Linux 无任何 EP 相关日志 — 本期 worker / inferenceClient / main 完全不接 `devicePreference`，CPU 单路径；`epSelfCheck.js` / `regen-ep-selfcheck-reference.js` / protocol `devicePreference` 字段作为未来 EP 验证基础设施保留但不激活。
+8. ⚠ RAG 召回 / nDCG 退化检查 — 本机索引旧 schema 阻塞，未进行。归为 Group A 范围外的后续验证项（需要在新 transformers 索引重建后单独跑）。
+
+### 5. Self-Review
+
+- perf-baseline 阈值放宽合理：rerank 20 < 400ms 给 v2-m3 q8 留 ~75% buffer；其它阈值不变或收紧。
+- rerank batch 新阈值仍能拦下真正异常：maxDiff > 1.0 仍 fail（v2-m3 实测稳定在 0.4 量级，1.0 是 ~2.4× 实测，留出余量但不会无脑放行；speedup < 1.0× 也会 warn）。
+- 注释里明确指出新阈值是为 v2-m3 q8 校准、引用 plan Task 9 备忘说明根因——后人能追到为什么放宽。
+- 没有写入空 commit；perf 注释 + rerank 阈值有实质改动，独立 commit 一个；plan 备忘段附在尾部。
