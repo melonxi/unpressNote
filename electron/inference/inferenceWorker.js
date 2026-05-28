@@ -83,7 +83,8 @@ function createInferenceCore({ transformersLoader }) {
     if (!initialized) return err(requestId, 'inference worker not initialized — call init first')
     const { tokenizer, model } = await loadRerank()
     const t0 = Date.now()
-    const inputs = tokenizer(payload.query, {
+    const queries = new Array(payload.passages.length).fill(payload.query)
+    const inputs = tokenizer(queries, {
       text_pair: payload.passages,
       padding: true,
       truncation: true,

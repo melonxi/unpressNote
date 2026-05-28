@@ -96,3 +96,40 @@ test('shutdown: 返回 result', async () => {
   const r = await core.handle({ requestId: 'r1', type: 'shutdown', payload: {} })
   assert.strictEqual(r.type, 'result')
 })
+
+test('rerank: 真实 transformers 签名 — query 复制为数组喂 tokenizer', async () => {
+  const observed = { tokenizerCall: null }
+  const loader = async () => ({
+    pipeline: async () => async (texts) => ({ tolist: () => texts.map(() => [0.1]) }),
+    AutoTokenizer: {
+      from_pretrained: async () => (text, opts) => {
+        observed.tokenizerCall = { text, text_pair: opts.text_pair }
+        const n = Array.isArray(opts.text_pair) ? opts.text_pair.length : 1
+        return { batch: n }
+      },
+    },
+    AutoModelForSequenceClassification: {
+      from_pretrained: async () => async (inputs) => ({
+        logits: { data: new Float32Array(inputs.batch).fill(0.5) },
+      }),
+    },
+    env: {},
+  })
+  const core = createInferenceCore({ transformersLoader: loader })
+  await core.handle({
+    requestId: 'init', type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: { repo: 'a/b', revision: '0', dtype: 'q8' },
+      rerankManifest: { repo: 'a/c', revision: '0', dtype: 'q8' },
+    },
+  })
+  const res = await core.handle({
+    requestId: 'r1', type: 'rerank',
+    payload: { query: 'Q', passages: ['p1', 'p2', 'p3'] },
+  })
+  assert.strictEqual(res.type, 'result')
+  assert.strictEqual(res.payload.scores.length, 3)
+  assert.deepStrictEqual(observed.tokenizerCall.text, ['Q', 'Q', 'Q'])
+  assert.deepStrictEqual(observed.tokenizerCall.text_pair, ['p1', 'p2', 'p3'])
+})

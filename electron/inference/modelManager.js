@@ -11,7 +11,8 @@ class MirrorUnreachableError extends Error {
 }
 
 function modelDirFor(userDataDir, repo, revision) {
-  return path.join(userDataDir, 'models', 'transformers', ...repo.split('/'), revision)
+  // revision 仅参与 SHA256 验证，不进文件系统路径；transformers v4 local_files_only 在 <root>/<repo>/ 下查找
+  return path.join(userDataDir, 'models', 'transformers', ...repo.split('/'))
 }
 
 async function fileSha256(filePath) {
