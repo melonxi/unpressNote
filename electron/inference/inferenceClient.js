@@ -154,6 +154,19 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
     embed,
     rerank,
     shutdown,
+    getDiagnostics() {
+      return {
+        batch: {
+          enabled: process.env.INFERENCE_BATCH_DISABLE !== '1',
+          windowMs: BATCH_WINDOW_MS,
+          maxSize: MAX_BATCH_SIZE,
+          batches: batchStats.batches,
+          callers: batchStats.callers,
+          texts: batchStats.texts,
+          pendingCallers: pendingBatch.length,
+        },
+      }
+    },
     on: (...a) => emitter.on(...a),
     off: (...a) => emitter.off(...a),
     _currentWorker: () => worker,

@@ -330,3 +330,51 @@ test('worker 退出：pendingBatch 立即 reject', async () => {
   workerRef.emit('exit', 1)
   await assert.rejects(p, /worker exited/)
 })
+
+test('getDiagnostics：暴露 batch 统计 + 启用状态', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+  // diagnostics 初值
+  let d = client.getDiagnostics()
+  assert.strictEqual(d.batch.enabled, true)
+  assert.strictEqual(d.batch.batches, 0)
+  assert.strictEqual(d.batch.callers, 0)
+  assert.strictEqual(d.batch.texts, 0)
+  assert.strictEqual(d.batch.windowMs, 5)
+  assert.strictEqual(d.batch.maxSize, 32)
+
+  await Promise.all([
+    client.embed(['a']),
+    client.embed(['b', 'c']),
+  ])
+  d = client.getDiagnostics()
+  assert.strictEqual(d.batch.batches, 1)
+  assert.strictEqual(d.batch.callers, 2)
+  assert.strictEqual(d.batch.texts, 3)
+})
+
+test('getDiagnostics：DISABLE 时 enabled=false 且 batches 不增', async () => {
+  const prev = process.env.INFERENCE_BATCH_DISABLE
+  process.env.INFERENCE_BATCH_DISABLE = '1'
+  try {
+    const client = createInferenceClient({
+      modelManager: fakeModelManager(),
+      spawnWorker: () => countingFakeWorker(),
+      manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+    })
+    await client.ensureReady()
+    await client.embed(['x'])
+    await client.embed(['y'])
+    const d = client.getDiagnostics()
+    assert.strictEqual(d.batch.enabled, false)
+    assert.strictEqual(d.batch.batches, 0)
+  } finally {
+    if (prev === undefined) delete process.env.INFERENCE_BATCH_DISABLE
+    else process.env.INFERENCE_BATCH_DISABLE = prev
+  }
+})
