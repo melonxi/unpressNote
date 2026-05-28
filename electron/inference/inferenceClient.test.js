@@ -133,3 +133,76 @@ test('worker 连续崩溃超 MAX_RESTART → 后续调用拒绝（不再 spawn�
   await assert.rejects(client.embed(['y']), /permanently|no more restarts/)
   assert.strictEqual(spawnCount, 2)  // 没有第三次 spawn
 })
+
+function countingFakeWorker() {
+  const w = new EventEmitter()
+  const calls = []
+  w.postMessage = (msg) => {
+    calls.push({ type: msg.type, payload: msg.payload })
+    queueMicrotask(() => {
+      if (msg.type === 'init') {
+        w.emit('message', { requestId: msg.requestId, type: 'result', payload: { ready: true } })
+      } else if (msg.type === 'embed') {
+        w.emit('message', {
+          requestId: msg.requestId,
+          type: 'result',
+          payload: {
+            vectors: msg.payload.texts.map((t) => [t.length, 0, 0, 0]),
+            dim: 4,
+            ms: 1,
+          },
+        })
+      } else if (msg.type === 'shutdown') {
+        w.emit('message', { requestId: msg.requestId, type: 'result', payload: { bye: true } })
+        setImmediate(() => w.emit('exit', 0))
+      }
+    })
+  }
+  w.terminate = async () => { w.emit('exit', 0) }
+  w._calls = calls
+  return w
+}
+
+test('embed 微批合并：3 个 Promise.all 调用触发 1 次 worker embed', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+  const before = workerRef._calls.filter((c) => c.type === 'embed').length
+
+  const [r1, r2, r3] = await Promise.all([
+    client.embed(['short']),
+    client.embed(['longer text']),
+    client.embed(['x']),
+  ])
+  const after = workerRef._calls.filter((c) => c.type === 'embed').length
+
+  assert.strictEqual(after - before, 1, '应当合并成 1 次 embed 消息')
+  assert.strictEqual(r1.vectors.length, 1)
+  assert.deepStrictEqual(r1.vectors[0], [5, 0, 0, 0])      // 'short' 长度 5
+  assert.deepStrictEqual(r2.vectors[0], [11, 0, 0, 0])     // 'longer text' 长度 11
+  assert.deepStrictEqual(r3.vectors[0], [1, 0, 0, 0])      // 'x' 长度 1
+})
+
+test('embed 微批合并：调用方各自传多 texts 时切片正确', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+
+  const [rA, rB] = await Promise.all([
+    client.embed(['aa', 'bbb']),       // 2 条
+    client.embed(['cccc']),            // 1 条
+  ])
+  assert.strictEqual(rA.vectors.length, 2)
+  assert.deepStrictEqual(rA.vectors[0], [2, 0, 0, 0])
+  assert.deepStrictEqual(rA.vectors[1], [3, 0, 0, 0])
+  assert.strictEqual(rB.vectors.length, 1)
+  assert.deepStrictEqual(rB.vectors[0], [4, 0, 0, 0])
+})
