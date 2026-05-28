@@ -2,7 +2,8 @@
 /**
  * 模型清单：repo + revision (commit sha) 锁定，sha256 校验。
  * 由 scripts/probe-model-manifest.js 探测真实数据后填入。
- * 升级模型 = 重跑脚本 + 改本文件 + 改 schemaVersion → 触发用户索引重建。
+ * 升级 embed 模型 = 重跑脚本 + 改本文件 + 改 schemaVersion → 触发用户索引重建。
+ * 升级 rerank 模型 = 重跑脚本 + 改本文件（indexProfile 不含 rerank 字段，索引不重建）。
  */
 module.exports = {
   "embed": {

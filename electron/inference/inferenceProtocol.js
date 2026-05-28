@@ -28,6 +28,8 @@ function validateRequest(msg) {
       if (!p.embedManifest || !p.rerankManifest) {
         throw new Error('init.payload.embedManifest / rerankManifest required')
       }
+      // devicePreference 字段保留作为未来 EP 验证基础设施；当前 inferenceClient 不发送该字段，
+      // 仅在测试与 regen 脚本走到此分支。详见 spec 2026-05-28 Scope Update。
       if (p.devicePreference !== undefined &&
           p.devicePreference !== 'cpu' &&
           p.devicePreference !== 'coreml-auto') {

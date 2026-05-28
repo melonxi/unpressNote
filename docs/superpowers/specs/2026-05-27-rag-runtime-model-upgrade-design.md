@@ -1,8 +1,17 @@
 # RAG 运行时与模型升级：CoreML EP + bge-reranker-v2-m3
 
-> Status: Draft
+> Status: Superseded in part (see Scope Update 2026-05-28)
 > Date: 2026-05-27
 > Scope: 在不改变 `@huggingface/transformers` v4.x 单 worker 推理架构的前提下，做两件事：(1) 在 macOS 上自动启用 CoreML Execution Provider 加速 embed/rerank，并提供启动期自检 + 失败回退到 CPU；(2) 把 reranker 从 `Xenova/bge-reranker-base` 升级到 `onnx-community/bge-reranker-v2-m3-ONNX`，并在升级后静默清理用户机上旧模型权重。这是 RAG 运行时优化两组中的 **Group A（模型 / 运行时层）**；调度层的微批合并与 query embedding LRU 见同日的 `2026-05-27-rag-inference-scheduling-design.md`。
+
+> **Scope Update 2026-05-28**：Task 8 spike 在 M5 Mac 上实测 `bge-m3 q8` 在 CoreML EP 下比 CPU **慢约 10×**（推测 INT8 算子 CoreML 支持不全 → 部分 op fallback → CPU↔ANE/GPU 内存拷贝吃光收益）。本期 **CoreML EP 集成取消**：worker / client / main 都不接入 `devicePreference`，运行时 100% 走 CPU EP。下方 D1-D5、D9、D10、状态机、Acceptance Criteria #1/#2 涉及 CoreML 启用 / forceCpuInference / getDiagnostics 的描述**已不反映现实代码**。
+>
+> 本期实际交付：
+> - reranker 升级（`Xenova/bge-reranker-base` → `onnx-community/bge-reranker-v2-m3-ONNX`）+ purge 旧 repo（保留）
+> - 两个先前生产 bug 修复：`inferenceWorker.handleRerank` tokenize 签名 / `modelManager.modelDirFor` 去 revision 子目录（在 Task 9 一并修）
+> - EP 自检基础设施保留作为未来 DirectML / FP16 实验入口：`epSelfCheck.js`、`regen-ep-selfcheck-reference.js`、`inferenceProtocol` 的 `devicePreference` 字段。这些在本期不被 worker/client/main 调用。
+>
+> 详见 `docs/superpowers/plans/2026-05-27-rag-runtime-model-upgrade.md` 末尾的 "Task 8 spike 备忘" 和 "Task 9 / Task 10 收尾备忘"。
 
 ## Goal
 
