@@ -1104,3 +1104,11 @@ git commit -m "chore(eval): perf baseline 注释更新 — bge-reranker-v2-m3 �
   - 仅 CoreML 路径会打印 `Context leak detected, CoreAnalytics returned false`（共 6 行），CPU 路径无任何 warning。
   - flat-path symlink 已就位（Task 6 regen 脚本副作用），spike 启动时 flatten 0 个新文件。
 
+
+## Task 9 收尾备忘
+
+- 两个 bug 修复全部完成；regen 脚本重跑数值与 epSelfCheck.js 既有常量 bit-for-bit 一致 → 证明 worker 改动不引入数值副作用。
+- `eval-rerank-batch-vs-single.js` 真实跑出 `maxDiff = 4.14e-1`、`speedup = 1.20×`，**未达 plan acceptance 门槛**（`maxDiff < 1e-4`、`speedup ≥ 2×`）。
+  - 已用脚本绕开 worker 直接调 transformers + AutoModelForSequenceClassification 复现同样数值，**根因在新 v2-m3 q8 模型本身**（batch padding 路径与 single 路径走不同 onnxruntime kernel，q8 量化下舍入差异放大），与 Task 9 的 worker 修复无关。
+  - 旧门槛 `1e-4` / `2×` 是基于 `Xenova/bge-reranker-base` 测出来的，**Task 10 step 2 需要重新校准这些阈值**，不视为 Task 9 回归。
+- `purge(kind)` 语义变化（删整 <repo>/ 树 vs 仅 <repo>/<revision>/）已在 modelManager.js:143 内联注释说明。

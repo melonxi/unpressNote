@@ -140,6 +140,8 @@ function createModelManager({ userDataDir, manifest, mirror, fetch: fetchImpl })
     }
   }
 
+  // modelDirFor 不再包含 revision 段后，删的是整个 <repo>/ 树（含历史 revision 残留文件）。
+  // 生产中只用于手工排障 IPC；revision 切换走 purgeStaleRepos。
   async function purge(kind) {
     const entry = manifest[kind]
     if (!entry) throw new Error(`unknown kind: ${kind}`)
