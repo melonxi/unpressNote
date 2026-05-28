@@ -1,4 +1,4 @@
-const DEFAULT_MODEL_ID = 'Xenova/bge-reranker-base'
+const DEFAULT_MODEL_ID = 'onnx-community/bge-reranker-v2-m3-ONNX'
 
 function createCrossEncoderScoreFn({ inferenceClient = null } = {}) {
   let client = inferenceClient
