@@ -11,7 +11,8 @@ class MirrorUnreachableError extends Error {
 }
 
 function modelDirFor(userDataDir, repo, revision) {
-  return path.join(userDataDir, 'models', 'transformers', ...repo.split('/'), revision)
+  // revision 仅参与 SHA256 验证，不进文件系统路径；transformers v4 local_files_only 在 <root>/<repo>/ 下查找
+  return path.join(userDataDir, 'models', 'transformers', ...repo.split('/'))
 }
 
 async function fileSha256(filePath) {
@@ -139,11 +140,46 @@ function createModelManager({ userDataDir, manifest, mirror, fetch: fetchImpl })
     }
   }
 
+  // modelDirFor 不再包含 revision 段后，删的是整个 <repo>/ 树（含历史 revision 残留文件）。
+  // 生产中只用于手工排障 IPC；revision 切换走 purgeStaleRepos。
   async function purge(kind) {
     const entry = manifest[kind]
     if (!entry) throw new Error(`unknown kind: ${kind}`)
     const dir = modelDirFor(userDataDir, entry.repo, entry.revision)
     await fs.rm(dir, { recursive: true, force: true })
+  }
+
+  async function purgeStaleRepos(knownRepos) {
+    const known = new Set(knownRepos)
+    const root = path.join(userDataDir, 'models', 'transformers')
+    const purged = []
+    let orgs = []
+    try {
+      orgs = await fs.readdir(root, { withFileTypes: true })
+    } catch (err) {
+      if (err.code === 'ENOENT') return { purged: [] }
+      return { purged: [], error: err.message }
+    }
+    for (const orgEntry of orgs) {
+      if (!orgEntry.isDirectory()) continue
+      const orgDir = path.join(root, orgEntry.name)
+      let names = []
+      try {
+        names = await fs.readdir(orgDir, { withFileTypes: true })
+      } catch (_) { continue }
+      for (const nameEntry of names) {
+        if (!nameEntry.isDirectory()) continue
+        const fullRepo = `${orgEntry.name}/${nameEntry.name}`
+        if (known.has(fullRepo)) continue
+        try {
+          await fs.rm(path.join(orgDir, nameEntry.name), { recursive: true, force: true })
+          purged.push(fullRepo)
+        } catch (err) {
+          emitter.emit('progress', { stage: 'purge-failed', repo: fullRepo, error: err.message })
+        }
+      }
+    }
+    return { purged }
   }
 
   function modelDir(kind) {
@@ -158,7 +194,7 @@ function createModelManager({ userDataDir, manifest, mirror, fetch: fetchImpl })
   function on(...args) { emitter.on(...args) }
   function off(...args) { emitter.off(...args) }
 
-  return { status, ensureReady, purge, modelDir, rootDir, on, off, _emitter: emitter }
+  return { status, ensureReady, purge, purgeStaleRepos, modelDir, rootDir, on, off, _emitter: emitter }
 }
 
 module.exports = { createModelManager, MirrorUnreachableError, modelDirFor }

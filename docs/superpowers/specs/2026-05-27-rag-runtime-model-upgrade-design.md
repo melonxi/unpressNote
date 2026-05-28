@@ -1,8 +1,17 @@
 # RAG 运行时与模型升级：CoreML EP + bge-reranker-v2-m3
 
-> Status: Draft
+> Status: Superseded in part (see Scope Update 2026-05-28)
 > Date: 2026-05-27
-> Scope: 在不改变 `@huggingface/transformers` v4.x 单 worker 推理架构的前提下，做两件事：(1) 在 macOS 上自动启用 CoreML Execution Provider 加速 embed/rerank，并提供启动期自检 + 失败回退到 CPU；(2) 把 reranker 从 `Xenova/bge-reranker-base` 升级到 `Xenova/bge-reranker-v2-m3`，并在升级后静默清理用户机上旧模型权重。这是 RAG 运行时优化两组中的 **Group A（模型 / 运行时层）**；调度层的微批合并与 query embedding LRU 见同日的 `2026-05-27-rag-inference-scheduling-design.md`。
+> Scope: 在不改变 `@huggingface/transformers` v4.x 单 worker 推理架构的前提下，做两件事：(1) 在 macOS 上自动启用 CoreML Execution Provider 加速 embed/rerank，并提供启动期自检 + 失败回退到 CPU；(2) 把 reranker 从 `Xenova/bge-reranker-base` 升级到 `onnx-community/bge-reranker-v2-m3-ONNX`，并在升级后静默清理用户机上旧模型权重。这是 RAG 运行时优化两组中的 **Group A（模型 / 运行时层）**；调度层的微批合并与 query embedding LRU 见同日的 `2026-05-27-rag-inference-scheduling-design.md`。
+
+> **Scope Update 2026-05-28**：Task 8 spike 在 M5 Mac 上实测 `bge-m3 q8` 在 CoreML EP 下比 CPU **慢约 10×**（推测 INT8 算子 CoreML 支持不全 → 部分 op fallback → CPU↔ANE/GPU 内存拷贝吃光收益）。本期 **CoreML EP 集成取消**：worker / client / main 都不接入 `devicePreference`，运行时 100% 走 CPU EP。下方 D1-D5、D9、D10、状态机、Acceptance Criteria #1/#2 涉及 CoreML 启用 / forceCpuInference / getDiagnostics 的描述**已不反映现实代码**。
+>
+> 本期实际交付：
+> - reranker 升级（`Xenova/bge-reranker-base` → `onnx-community/bge-reranker-v2-m3-ONNX`）+ purge 旧 repo（保留）
+> - 两个先前生产 bug 修复：`inferenceWorker.handleRerank` tokenize 签名 / `modelManager.modelDirFor` 去 revision 子目录（在 Task 9 一并修）
+> - EP 自检基础设施保留作为未来 DirectML / FP16 实验入口：`epSelfCheck.js`、`regen-ep-selfcheck-reference.js`、`inferenceProtocol` 的 `devicePreference` 字段。这些在本期不被 worker/client/main 调用。
+>
+> 详见 `docs/superpowers/plans/2026-05-27-rag-runtime-model-upgrade.md` 末尾的 "Task 8 spike 备忘" 和 "Task 9 / Task 10 收尾备忘"。
 
 ## Goal
 
@@ -50,7 +59,7 @@
 | D3 | 自检指标（embed） | CoreML 与 CPU 同输入向量 cosine ≥ 0.999 | INT8 在两种 EP 间存在数值漂移，0.999 是经验门槛 |
 | D4 | 自检指标（rerank） | 同输入 logits 绝对差 ≤ 5e-3 | rerank 输出未归一化，cosine 不稳；用绝对差 |
 | D5 | 回退粒度 | 单 worker 内整体回退（不区分 embed/rerank 单独回退） | 简化状态机；CoreML 在一个模型上失败通常意味着 ORT EP 整体配置问题 |
-| D6 | reranker 模型 | `Xenova/bge-reranker-v2-m3` q8 | 同代 bge-m3 分布对齐；多语言更优；同量级 INT8 大小 |
+| D6 | reranker 模型 | `onnx-community/bge-reranker-v2-m3-ONNX` q8 | 同代 bge-m3 分布对齐；多语言更优；同量级 INT8 大小 |
 | D7 | 旧 reranker 权重 | 启动时静默 purge | 节省约 280MB 磁盘；用户无感；不依赖 settings UI |
 | D8 | reranker 升级触发索引重建 | 否 | `indexProfile` 不含 rerank 字段；rerank 是后处理，与索引向量解耦 |
 | D9 | 隐藏 debug 开关 | `forceCpuInference: true` 写 settings.json | 排障入口；不进入设置面板 UI |
@@ -112,9 +121,9 @@ CoreML 参考向量怎么来？两个方案：
 
 ### reranker 升级实现
 
-1. `scripts/probe-model-manifest.js` 增补对 `Xenova/bge-reranker-v2-m3` 的探测分支；运行一次（手工，与现有流程一致）。
+1. `scripts/probe-model-manifest.js` 增补对 `onnx-community/bge-reranker-v2-m3-ONNX` 的探测分支；运行一次（手工，与现有流程一致）。
 2. `modelManifest.js` 的 `rerank` 整段替换。schemaVersion（如有，目前 `indexProfile` 里有，跟 embedding 强相关 → 不动）。
-3. `crossEncoderModel.js`：`DEFAULT_MODEL_ID = 'Xenova/bge-reranker-v2-m3'`（这个常量目前只用于注释/默认值，实际加载从 manifest 走，不影响行为，但保持一致）。
+3. `crossEncoderModel.js`：`DEFAULT_MODEL_ID = 'onnx-community/bge-reranker-v2-m3-ONNX'`（这个常量目前只用于注释/默认值，实际加载从 manifest 走，不影响行为，但保持一致）。
 4. `modelManager.purgeStaleRepos(knownRepos)`：扫 `userData/models/transformers/Xenova/`、`userData/models/transformers/BAAI/` 等组织目录，删除不在 `knownRepos` 集合内的 repo 子树。**在 `createInferenceClient` 之前调用，避免与 worker 启动并发**。purge 失败（权限/锁）只记日志，不中断启动。
 5. `eval-rerank-batch-vs-single.js`、`eval-perf-baseline.js` 重跑取新基线，把 perf 目标里 `single rerank < 50ms` / `rerank 20 < 200ms` 必要时上调（v2-m3 体积近似，预计变化不大）。
 
@@ -127,7 +136,7 @@ app.whenReady()
   ├─ modelManager = createModelManager({ userDataDir, manifest, ... })
   ├─ modelManager.purgeStaleRepos([
   │     manifest.embed.repo,    // 'Xenova/bge-m3'
-  │     manifest.rerank.repo,   // 'Xenova/bge-reranker-v2-m3'
+  │     manifest.rerank.repo,   // 'onnx-community/bge-reranker-v2-m3-ONNX'
   │  ])                          // 同步 rm -rf 旧 bge-reranker-base
   ├─ devicePreference = settings.forceCpuInference ? 'cpu' : 'coreml-auto'
   ├─ inferenceClient = createInferenceClient({ modelManager, spawnWorker, manifest, devicePreference })

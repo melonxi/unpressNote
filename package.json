@@ -43,7 +43,8 @@
     "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
     "eval:rag:agentic": "node scripts/rag-eval-agentic.js",
     "eval:rerank-batch": "node scripts/eval-rerank-batch-vs-single.js",
-    "eval:perf": "node scripts/eval-perf-baseline.js"
+    "eval:perf": "node scripts/eval-perf-baseline.js",
+    "eval:regen-ep-ref": "node scripts/regen-ep-selfcheck-reference.js"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^5.1.4",

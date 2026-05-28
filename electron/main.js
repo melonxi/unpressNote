@@ -110,6 +110,19 @@ app.whenReady().then(() => {
     mirror: readSettings().mirror || 'hf-mirror.com',
     fetch: globalThis.fetch,
   });
+
+  // 升级清理：把不在当前 manifest 内的旧 repo 目录删掉（一次性、无感）
+  modelManager
+    .purgeStaleRepos([modelManifest.embed.repo, modelManifest.rerank.repo])
+    .then((result) => {
+      if (result.purged?.length) {
+        console.log('[inference] purged stale repos:', result.purged.join(', '))
+      }
+    })
+    .catch((err) => {
+      console.warn('[inference] purgeStaleRepos failed (non-fatal):', err.message)
+    })
+
   inferenceClient = createInferenceClient({
     modelManager,
     spawnWorker: () => new Worker(path.join(__dirname, 'inference', 'inferenceWorker.js')),

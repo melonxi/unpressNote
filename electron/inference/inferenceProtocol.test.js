@@ -61,3 +61,41 @@ test('validateResponse: error payload 必须有 message', () => {
     /message/,
   )
 })
+
+test('init: 接受 devicePreference = coreml-auto', () => {
+  validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: { repo: 'a/b', revision: '0', files: [], totalBytes: 0 },
+      rerankManifest: { repo: 'a/c', revision: '0', files: [], totalBytes: 0 },
+      devicePreference: 'coreml-auto',
+    },
+  })
+})
+
+test('init: 不认识的 devicePreference 抛错', () => {
+  assert.throws(() => validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: {},
+      rerankManifest: {},
+      devicePreference: 'cuda',
+    },
+  }), /devicePreference/)
+})
+
+test('init: devicePreference 缺省合法', () => {
+  validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: {},
+      rerankManifest: {},
+    },
+  })
+})

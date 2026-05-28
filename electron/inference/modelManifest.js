@@ -2,7 +2,8 @@
 /**
  * 模型清单：repo + revision (commit sha) 锁定，sha256 校验。
  * 由 scripts/probe-model-manifest.js 探测真实数据后填入。
- * 升级模型 = 重跑脚本 + 改本文件 + 改 schemaVersion → 触发用户索引重建。
+ * 升级 embed 模型 = 重跑脚本 + 改本文件 + 改 schemaVersion → 触发用户索引重建。
+ * 升级 rerank 模型 = 重跑脚本 + 改本文件（indexProfile 不含 rerank 字段，索引不重建）。
  */
 module.exports = {
   "embed": {
@@ -39,36 +40,36 @@ module.exports = {
     "totalBytes": 586780258
   },
   "rerank": {
-    "repo": "Xenova/bge-reranker-base",
-    "revision": "280bcc27a84e0b898c251e06fddb25171bd9b101",
+    "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
+    "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
     "dtype": "q8",
     "files": [
       {
         "name": "tokenizer.json",
-        "sha256": "48564c5c7d3fa64d85d95e65414a542385f88b0f128fd8d4163fd7a57f2be05c",
-        "bytes": 17098079
+        "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
+        "bytes": 17082900
       },
       {
         "name": "tokenizer_config.json",
-        "sha256": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b",
-        "bytes": 443
+        "sha256": "b87c8703482b0300d3da30e201519aa641f6a450f5eb5bf1e624afbf70c74d80",
+        "bytes": 1203
       },
       {
         "name": "config.json",
-        "sha256": "b6575b9d5be20d6747417c8e20c5a0db1636356e0b6d422d7244c628423c4d4c",
-        "bytes": 782
+        "sha256": "122e922dcfed6503c8721e6fe1daf090340c3d95ca7f3aa3a72730b321a51cfd",
+        "bytes": 848
       },
       {
         "name": "special_tokens_map.json",
-        "sha256": "d5469a60db23249c7f8945013d78df30b44b6bf686c6bb4740f4223f77b1b535",
-        "bytes": 279
+        "sha256": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
+        "bytes": 964
       },
       {
         "name": "onnx/model_quantized.onnx",
-        "sha256": "dd98f3e67837d23210a6b7550c08cced4f61845b940ac45be3565840a10f3244",
-        "bytes": 279301077
+        "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+        "bytes": 570727094
       }
     ],
-    "totalBytes": 296400660
+    "totalBytes": 587813009
   }
 }
