@@ -288,3 +288,45 @@ test('微批错误传播：worker 报错 → 整批所有调用方都 reject', a
     assert.match(r.reason.message, /mock embed failure/)
   }
 })
+
+test('shutdown：当前 pendingBatch 不能永远挂起，要么完成要么 reject', async () => {
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => fakeWorker(),
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+
+  // 发起 embed 但不 await；同 tick 立刻 shutdown
+  const p = client.embed(['x']).catch(() => 'rejected')
+  await client.shutdown()
+  // 期望 p 完成或 reject，但不挂起
+  const settled = await Promise.race([
+    p,
+    new Promise((resolve) => setTimeout(() => resolve('timeout'), 500)),
+  ])
+  assert.notStrictEqual(settled, 'timeout', 'pendingBatch never settled')
+})
+
+test('worker 退出：pendingBatch 立即 reject', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = fakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+  })
+  await client.ensureReady()
+
+  // 把 worker 的 embed postMessage 换成 noop，让 batch 发出但不回包
+  const realPost = workerRef.postMessage
+  workerRef.postMessage = (msg) => {
+    if (msg.type === 'embed') return // 不回包
+    return realPost(msg)
+  }
+  const p = client.embed(['x'])
+  // 等 5ms 窗口让 batch 发出
+  await new Promise((r) => setTimeout(r, 20))
+  // 然后模拟 worker 异常 exit
+  workerRef.emit('exit', 1)
+  await assert.rejects(p, /worker exited/)
+})

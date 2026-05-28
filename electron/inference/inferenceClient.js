@@ -35,12 +35,14 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
       initialized = false
       const pendingList = [...pending.values()]
       pending.clear()
+      const batchList = pendingBatch.splice(0, pendingBatch.length)
+      if (batchTimer != null) { clearTimeout(batchTimer); batchTimer = null }
       restartCount += 1
-      if (restartCount > MAX_RESTART) {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}) after ${MAX_RESTART + 1} attempts`))
-      } else {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}), will respawn on next call`))
-      }
+      const reason = restartCount > MAX_RESTART
+        ? new Error(`worker exited (code ${code}) after ${MAX_RESTART + 1} attempts`)
+        : new Error(`worker exited (code ${code}), will respawn on next call`)
+      for (const p of pendingList) p.reject(reason)
+      for (const item of batchList) item.reject(reason)
     })
   }
 
@@ -135,6 +137,9 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
 
   async function shutdown() {
     shutdownFlag = true
+    if (pendingBatch.length > 0) {
+      flushBatchNow()
+    }
     if (worker) {
       try {
         await postRequest('shutdown', {})
