@@ -811,135 +811,61 @@ git commit -m "docs(plan): Task 8 spike 备忘 — CoreML EP 加载验证结果"
 
 ---
 
-## Task 9: `inferenceWorker` — EP 选择 + 启动自检 + 启动期回退
+## Task 9: 修复 worker 两个先前 bug（rerank tokenize + flat-path）
+
+> **背景**：Task 8 spike 实测 bge-m3 q8 在 CoreML EP 上比 CPU 慢约 10×，CoreML 路径被取消（决策见 plan 末尾 "实施备忘"）。原 Task 9 设计的"EP 选择 + 启动期自检 + 回退"全部不做。Tasks 5-7 的产出（`epSelfCheck.js` / `regen-ep-selfcheck-reference.js` / protocol 的 `devicePreference` 字段）作为未来 EP 验证基础设施保留，**不**接入 worker / client / main。
+>
+> 本 task 收口 Task 6 期间发现的两个先前 bug：
+> 1. `inferenceWorker.handleRerank` 的 tokenize 签名在 transformers v4 下抛错（所有 batch rerank 已挂）
+> 2. `modelManager.modelDirFor` 把文件下到带 revision 的子目录，但 transformers v4 + `local_files_only: true` 只在 `<root>/<repo>/<file>` 找文件（冷启动加载已挂）
 
 **Files:**
 - Modify: `electron/inference/inferenceWorker.js`
 - Modify: `electron/inference/inferenceWorker.test.js`
+- Modify: `electron/inference/modelManager.js`
+- Modify: `electron/inference/modelManager.test.js`
+- Modify: `scripts/regen-ep-selfcheck-reference.js`（删 workaround）
 
-**目标**：worker 内部状态机：根据 `devicePreference` 决定先尝试 CoreML 还是 CPU；CoreML 路径下跑 `epSelfCheck`，参考 `compareEmbedSelfCheck/compareRerankSelfCheck`；任意一项失败或加载抛错 → 丢弃 CoreML、加载 CPU；最终 `activeDevice` 通过 `result.payload.activeDevice` 报给 client。
+- [ ] **Step 1: 写失败测试 — rerank tokenize 修复后接受 batch passages**
 
-- [ ] **Step 1: 写失败测试**
-
-打开 `electron/inference/inferenceWorker.test.js`，先看一下文件末尾结构（可能已有 init 测试），追加：
+打开 `electron/inference/inferenceWorker.test.js`，追加：
 
 ```js
-test('init: devicePreference=cpu 时只加载 CPU pipeline', async () => {
-  const calls = { sessionOptions: [] }
+test('rerank: 真实 transformers 签名 — query 复制为数组喂 tokenizer', async () => {
+  const observed = { tokenizerCall: null }
   const loader = async () => ({
-    pipeline: async (task, repo, opts) => {
-      calls.sessionOptions.push(opts.session_options || null)
-      return async (texts) => ({ tolist: () => texts.map(() => [0.1, 0.2, 0.3, 0.4]) })
+    pipeline: async () => async (texts) => ({ tolist: () => texts.map(() => [0.1]) }),
+    AutoTokenizer: {
+      from_pretrained: async () => (text, opts) => {
+        observed.tokenizerCall = { text, text_pair: opts.text_pair }
+        const n = Array.isArray(opts.text_pair) ? opts.text_pair.length : 1
+        return { batch: n }
+      },
     },
-    AutoTokenizer: { from_pretrained: async () => (q, o) => ({ batch: (o.text_pair || []).length || 1 }) },
     AutoModelForSequenceClassification: {
-      from_pretrained: async () => async (inputs) => ({ logits: { data: new Float32Array(inputs.batch).fill(0.42) } }),
+      from_pretrained: async () => async (inputs) => ({
+        logits: { data: new Float32Array(inputs.batch).fill(0.5) },
+      }),
     },
     env: {},
   })
   const core = createInferenceCore({ transformersLoader: loader })
-  const res = await core.handle({
-    requestId: 'r1', type: 'init',
+  await core.handle({
+    requestId: 'init', type: 'init',
     payload: {
       modelDir: '/tmp',
       embedManifest: { repo: 'a/b', revision: '0', dtype: 'q8' },
       rerankManifest: { repo: 'a/c', revision: '0', dtype: 'q8' },
-      devicePreference: 'cpu',
     },
+  })
+  const res = await core.handle({
+    requestId: 'r1', type: 'rerank',
+    payload: { query: 'Q', passages: ['p1', 'p2', 'p3'] },
   })
   assert.strictEqual(res.type, 'result')
-  assert.strictEqual(res.payload.ready, true)
-  assert.strictEqual(res.payload.activeDevice, 'cpu')
-})
-
-test('init: devicePreference=coreml-auto 时若加载抛错则回退 cpu，上报 fallback reason', async () => {
-  let coremlAttempts = 0
-  const loader = async () => ({
-    pipeline: async (task, repo, opts) => {
-      const isCoreml = opts.session_options?.executionProviders?.[0] === 'coreml'
-      if (isCoreml) {
-        coremlAttempts += 1
-        throw new Error('CoreML EP not available')
-      }
-      return async (texts) => ({ tolist: () => texts.map(() => [0.1, 0.2, 0.3, 0.4]) })
-    },
-    AutoTokenizer: { from_pretrained: async () => (q, o) => ({ batch: (o.text_pair || []).length || 1 }) },
-    AutoModelForSequenceClassification: {
-      from_pretrained: async (repo, opts) => {
-        if (opts.session_options?.executionProviders?.[0] === 'coreml') throw new Error('CoreML EP not available')
-        return async (inputs) => ({ logits: { data: new Float32Array(inputs.batch).fill(0.42) } })
-      },
-    },
-    env: {},
-  })
-  const core = createInferenceCore({
-    transformersLoader: loader,
-    selfCheckDeps: { hasReferenceData: () => true, compareEmbedSelfCheck: () => ({ pass: true }), compareRerankSelfCheck: () => ({ pass: true }) },
-  })
-  const res = await core.handle({
-    requestId: 'r1', type: 'init',
-    payload: {
-      modelDir: '/tmp',
-      embedManifest: { repo: 'a/b', revision: '0', dtype: 'q8' },
-      rerankManifest: { repo: 'a/c', revision: '0', dtype: 'q8' },
-      devicePreference: 'coreml-auto',
-    },
-  })
-  assert.strictEqual(res.payload.activeDevice, 'cpu')
-  assert.match(res.payload.fallbackReason || '', /CoreML EP not available|ep-unavailable/)
-  assert.ok(coremlAttempts >= 1)
-})
-
-test('init: coreml-auto 自检 cosine 不达标则回退 cpu', async () => {
-  const loader = async () => ({
-    pipeline: async () => async (texts) => ({ tolist: () => texts.map(() => [1, 0, 0, 0]) }),
-    AutoTokenizer: { from_pretrained: async () => (q, o) => ({ batch: (o.text_pair || []).length || 1 }) },
-    AutoModelForSequenceClassification: { from_pretrained: async () => async (inputs) => ({ logits: { data: new Float32Array(inputs.batch).fill(0) } }) },
-    env: {},
-  })
-  const core = createInferenceCore({
-    transformersLoader: loader,
-    selfCheckDeps: {
-      hasReferenceData: () => true,
-      compareEmbedSelfCheck: () => ({ pass: false, cosine: 0.5 }),
-      compareRerankSelfCheck: () => ({ pass: true }),
-    },
-  })
-  const res = await core.handle({
-    requestId: 'r1', type: 'init',
-    payload: {
-      modelDir: '/tmp',
-      embedManifest: { repo: 'a/b', revision: '0', dtype: 'q8' },
-      rerankManifest: { repo: 'a/c', revision: '0', dtype: 'q8' },
-      devicePreference: 'coreml-auto',
-    },
-  })
-  assert.strictEqual(res.payload.activeDevice, 'cpu')
-  assert.match(res.payload.fallbackReason, /selfcheck-cosine-low|cosine/i)
-})
-
-test('init: coreml-auto 但参考数据缺失时直接走 cpu', async () => {
-  const loader = async () => ({
-    pipeline: async () => async (texts) => ({ tolist: () => texts.map(() => [0.1]) }),
-    AutoTokenizer: { from_pretrained: async () => () => ({ batch: 1 }) },
-    AutoModelForSequenceClassification: { from_pretrained: async () => async () => ({ logits: { data: new Float32Array([0]) } }) },
-    env: {},
-  })
-  const core = createInferenceCore({
-    transformersLoader: loader,
-    selfCheckDeps: { hasReferenceData: () => false, compareEmbedSelfCheck: () => ({ pass: true }), compareRerankSelfCheck: () => ({ pass: true }) },
-  })
-  const res = await core.handle({
-    requestId: 'r1', type: 'init',
-    payload: {
-      modelDir: '/tmp',
-      embedManifest: { repo: 'a/b', revision: '0', dtype: 'q8' },
-      rerankManifest: { repo: 'a/c', revision: '0', dtype: 'q8' },
-      devicePreference: 'coreml-auto',
-    },
-  })
-  assert.strictEqual(res.payload.activeDevice, 'cpu')
-  assert.match(res.payload.fallbackReason, /selfcheck-reference-missing/)
+  assert.strictEqual(res.payload.scores.length, 3)
+  assert.deepStrictEqual(observed.tokenizerCall.text, ['Q', 'Q', 'Q'])
+  assert.deepStrictEqual(observed.tokenizerCall.text_pair, ['p1', 'p2', 'p3'])
 })
 ```
 
@@ -949,693 +875,153 @@ test('init: coreml-auto 但参考数据缺失时直接走 cpu', async () => {
 node --test electron/inference/inferenceWorker.test.js
 ```
 
-Expected：新 case 全部 FAIL（`activeDevice` 字段不存在 / `selfCheckDeps` 未注入）。
+Expected：新测试 FAIL，observed.tokenizerCall.text 是 `'Q'`（string），不是 `['Q','Q','Q']`。
 
-- [ ] **Step 3: 改实现**
+- [ ] **Step 3: 改 worker.handleRerank**
 
-修改 `electron/inference/inferenceWorker.js`，把 `createInferenceCore` 函数签名扩展为接受 `selfCheckDeps`，并加入 EP 路径切换逻辑：
+修改 `electron/inference/inferenceWorker.js` 的 `handleRerank`：
 
 ```js
-const { validateRequest } = require('./inferenceProtocol')
-
-function createInferenceCore({ transformersLoader, selfCheckDeps = null }) {
-  let initialized = false
-  let env = null
-  let embedRepo = null
-  let rerankRepo = null
-  let embedPipe = null
-  let rerankTokenizer = null
-  let rerankModel = null
-  let transformers = null
-  let activeDevice = 'cpu'
-  let stickyFallback = false
-
-  const selfCheck = selfCheckDeps || require('./epSelfCheck')
-
-  async function ensureTransformers() {
-    if (!transformers) {
-      transformers = await transformersLoader()
-      env = transformers.env
-    }
-    return transformers
-  }
-
-  function sessionOptionsFor(device) {
-    if (device === 'coreml') {
-      return { session_options: { executionProviders: ['coreml', 'cpu'] } }
-    }
-    return {}
-  }
-
-  async function loadEmbedPipeAt(device) {
-    await ensureTransformers()
-    return transformers.pipeline('feature-extraction', embedRepo.repo, {
-      dtype: embedRepo.dtype || 'q8',
-      local_files_only: true,
-      revision: embedRepo.revision,
-      ...sessionOptionsFor(device),
-    })
-  }
-
-  async function loadRerankAt(device) {
-    await ensureTransformers()
-    const tok = await transformers.AutoTokenizer.from_pretrained(rerankRepo.repo, {
-      local_files_only: true,
-      revision: rerankRepo.revision,
-    })
-    const model = await transformers.AutoModelForSequenceClassification.from_pretrained(rerankRepo.repo, {
-      local_files_only: true,
-      revision: rerankRepo.revision,
-      dtype: rerankRepo.dtype || 'q8',
-      ...sessionOptionsFor(device),
-    })
-    return { tokenizer: tok, model }
-  }
-
-  async function runSelfCheckOn(device) {
-    const tmpEmbed = await loadEmbedPipeAt(device)
-    const eOut = await tmpEmbed([selfCheck.EMBED_SELFCHECK_TEXT], { pooling: 'mean', normalize: true })
-    const eList = eOut.tolist ? eOut.tolist() : eOut
-    const eVec = Array.isArray(eList[0]) ? eList[0] : eList
-    const eRes = selfCheck.compareEmbedSelfCheck(eVec, selfCheck.EMBED_REFERENCE_VECTOR_CPU)
-    if (!eRes.pass) {
-      return { ok: false, reason: `selfcheck-cosine-low (cosine=${eRes.cosine?.toFixed(4)})` }
-    }
-    const { tokenizer, model } = await loadRerankAt(device)
-    const rInputs = tokenizer(selfCheck.RERANK_SELFCHECK_QUERY, {
-      text_pair: selfCheck.RERANK_SELFCHECK_PASSAGES,
-      padding: true,
-      truncation: true,
-    })
-    const rOut = await model(rInputs)
-    const rRaw = rOut?.logits?.data
-    const rScores = rRaw ? Array.from(rRaw).slice(0, selfCheck.RERANK_SELFCHECK_PASSAGES.length) : []
-    const rRes = selfCheck.compareRerankSelfCheck(rScores, selfCheck.RERANK_REFERENCE_LOGITS_CPU)
-    if (!rRes.pass) {
-      return { ok: false, reason: `selfcheck-rerank-diff-high (max=${rRes.maxAbsDiff?.toExponential(2)})` }
-    }
-    return { ok: true, embedPipe: tmpEmbed, tokenizer, model }
-  }
-
-  function result(requestId, payload) {
-    return { requestId, type: 'result', payload }
-  }
-  function err(requestId, message) {
-    return { requestId, type: 'error', payload: { message } }
-  }
-
-  async function handleInit(requestId, payload) {
-    await ensureTransformers()
-    if (env) {
-      env.localModelPath = payload.modelDir
-      env.allowRemoteModels = false
-      env.allowLocalModels = true
-    }
-    embedRepo = payload.embedManifest
-    rerankRepo = payload.rerankManifest
-    const pref = payload.devicePreference || 'cpu'
-
-    let fallbackReason = null
-
-    if (pref === 'coreml-auto') {
-      if (!selfCheck.hasReferenceData()) {
-        fallbackReason = 'selfcheck-reference-missing'
-      } else {
-        try {
-          const check = await runSelfCheckOn('coreml')
-          if (check.ok) {
-            embedPipe = check.embedPipe
-            rerankTokenizer = check.tokenizer
-            rerankModel = check.model
-            activeDevice = 'coreml'
-            initialized = true
-            return result(requestId, { ready: true, activeDevice })
-          }
-          fallbackReason = check.reason
-        } catch (e) {
-          fallbackReason = `ep-unavailable: ${e.message}`
-        }
-      }
-    }
-
-    // CPU 路径（pref === 'cpu' 或 coreml 自检失败）
-    activeDevice = 'cpu'
-    embedPipe = null
-    rerankTokenizer = null
-    rerankModel = null
-    initialized = true
-    return result(requestId, { ready: true, activeDevice, ...(fallbackReason ? { fallbackReason } : {}) })
-  }
-
-  async function loadEmbedLazy() {
-    if (embedPipe) return embedPipe
-    embedPipe = await loadEmbedPipeAt(activeDevice)
-    return embedPipe
-  }
-  async function loadRerankLazy() {
-    if (rerankTokenizer && rerankModel) return { tokenizer: rerankTokenizer, model: rerankModel }
-    const { tokenizer, model } = await loadRerankAt(activeDevice)
-    rerankTokenizer = tokenizer
-    rerankModel = model
-    return { tokenizer, model }
-  }
-
-  async function handleEmbed(requestId, payload) {
-    if (!initialized) return err(requestId, 'inference worker not initialized — call init first')
-    const pipe = await loadEmbedLazy()
-    const t0 = Date.now()
-    const output = await pipe(payload.texts, { pooling: 'mean', normalize: true })
-    const list = output.tolist ? output.tolist() : output
-    const vectors = Array.isArray(list[0]) ? list : [list]
-    return result(requestId, { vectors, dim: vectors[0]?.length || 0, ms: Date.now() - t0 })
-  }
-
-  async function handleRerank(requestId, payload) {
-    if (!initialized) return err(requestId, 'inference worker not initialized — call init first')
-    const { tokenizer, model } = await loadRerankLazy()
-    const t0 = Date.now()
-    const inputs = tokenizer(payload.query, {
-      text_pair: payload.passages, padding: true, truncation: true,
-    })
-    const output = await model(inputs)
-    const raw = output?.logits?.data
-    const scores = raw ? Array.from(raw).slice(0, payload.passages.length) : []
-    return result(requestId, { scores, ms: Date.now() - t0 })
-  }
-
-  async function handleWarmup(requestId, payload) {
-    if (!initialized) return err(requestId, 'inference worker not initialized — call init first')
-    const t0 = Date.now()
-    if (payload.kind === 'embed') await loadEmbedLazy()
-    else if (payload.kind === 'rerank') await loadRerankLazy()
-    return result(requestId, { ms: Date.now() - t0 })
-  }
-
-  async function handle(message) {
-    try { validateRequest(message) } catch (e) { return err(message?.requestId || 'unknown', e.message) }
-    try {
-      switch (message.type) {
-        case 'init': return await handleInit(message.requestId, message.payload)
-        case 'embed': return await handleEmbed(message.requestId, message.payload)
-        case 'rerank': return await handleRerank(message.requestId, message.payload)
-        case 'warmup': return await handleWarmup(message.requestId, message.payload)
-        case 'shutdown': return result(message.requestId, { bye: true })
-      }
-    } catch (e) {
-      return err(message.requestId, e.message)
-    }
-  }
-
-  return { handle }
-}
-
-if (require.main === module) {
-  const { parentPort } = require('node:worker_threads')
-  const core = createInferenceCore({
-    transformersLoader: () => import('@huggingface/transformers'),
+async function handleRerank(requestId, payload) {
+  if (!initialized) return err(requestId, 'inference worker not initialized — call init first')
+  const { tokenizer, model } = await loadRerank()
+  const t0 = Date.now()
+  const queries = new Array(payload.passages.length).fill(payload.query)
+  const inputs = tokenizer(queries, {
+    text_pair: payload.passages,
+    padding: true,
+    truncation: true,
   })
-  parentPort.on('message', async (msg) => {
-    const res = await core.handle(msg)
-    parentPort.postMessage(res)
-    if (msg.type === 'shutdown') process.exit(0)
-  })
-  parentPort.postMessage({ requestId: '__ready__', type: 'progress', payload: { stage: 'worker-up' } })
+  const output = await model(inputs)
+  const raw = output?.logits?.data
+  const scores = raw ? Array.from(raw).slice(0, payload.passages.length) : []
+  return result(requestId, { scores, ms: Date.now() - t0 })
 }
-
-module.exports = { createInferenceCore }
 ```
 
-注意：本 task 不做 runtime sticky-fallback（推理中 ORT 抛错时的回退）。runtime 路径放在 Task 10 client 侧实现：worker 报错时 client 检测 activeDevice === coreml + 错误特征 → 重 init 一次 devicePreference='cpu' + 重试。这样能保持 worker 状态机简单。
-
-- [ ] **Step 4: 跑测试**
+- [ ] **Step 4: 跑测试确认通过**
 
 ```bash
 node --test electron/inference/inferenceWorker.test.js
 ```
 
-Expected：全 PASS。如果旧 test（`init 设置 modelDir 后 ready`）测的是 `res.payload.ready === true`，会继续通过，因为 payload 还是含 ready 字段，新加 activeDevice 不破坏。
+Expected：新测试 + 现有测试全 PASS。
 
-- [ ] **Step 5: 跑全量测试**
+- [ ] **Step 5: 写失败测试 — modelDirFor 不带 revision**
 
-```bash
-npm run test:embedding && npm run test:rag-retrieval && npm run test:rag-cross-rerank
+打开 `electron/inference/modelManager.test.js`，追加：
+
+```js
+const { modelDirFor } = require('./modelManager')
+
+test('modelDirFor: 返回路径不含 revision 子目录', () => {
+  const dir = modelDirFor('/tmp/user', 'Xenova/bge-m3', '4de13258303883538bd53b696b452bf8099f0858')
+  assert.strictEqual(dir, path.join('/tmp/user', 'models', 'transformers', 'Xenova', 'bge-m3'))
+})
 ```
 
-Expected：全绿。
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: 跑测试确认失败**
 
 ```bash
-git add electron/inference/inferenceWorker.js electron/inference/inferenceWorker.test.js
-git commit -m "feat(inference): worker EP 选择 + 启动期自检 + 启动期回退 CPU"
+node --test electron/inference/modelManager.test.js
 ```
 
-### Task 9 额外清理项（Task 6 实施期发现的两个先前 bug）
+Expected：FAIL，路径含 revision 子目录。
 
-在写 Step 3 实现时**必须**同时修复：
+- [ ] **Step 7: 改 modelDirFor（去 revision）**
 
-1. **rerank tokenize 签名**：当前 worker `handleRerank` 用 `tokenizer(payload.query, { text_pair: payload.passages, ... })`，在 transformers v4 下当 `passages.length >= 1` 时抛 `text_pair must also be a string`。正确写法是把 query 复制 N 份成数组：
+修改 `electron/inference/modelManager.js`：
 
-   ```js
-   const queries = new Array(payload.passages.length).fill(payload.query)
-   const inputs = tokenizer(queries, {
-     text_pair: payload.passages, padding: true, truncation: true,
-   })
-   ```
+```js
+function modelDirFor(userDataDir, repo, revision) {
+  // revision 仅参与 SHA256 验证，不进文件系统路径；transformers v4 local_files_only 在 <root>/<repo>/ 下查找
+  return path.join(userDataDir, 'models', 'transformers', ...repo.split('/'))
+}
+```
 
-   `runSelfCheckOn` 内的 rerank 调用同理。
+注意 `classifyManifestEntry` / `downloadEntry` / `purge` 内部都用 `modelDirFor` 解析，自动跟随。无需改 `modelManager` 的其它代码。
 
-2. **flat-path 模型加载**：`modelManager` 把文件下到 `<root>/<repo>/<revision>/<file>`，但 transformers v4 + `local_files_only: true` 只在 `<root>/<repo>/<file>` 找文件。两种修复路径择一：
-   - (a) **改 worker**：`loadEmbedPipeAt` / `loadRerankAt` 把 `env.localModelPath` 设为 `modelManager.modelDir(kind)` 的父级，并把 repo 拼写从 `entry.repo` 改成"包含 revision 的相对路径"——但 transformers 不接受 `/` 作 repo 分隔符以外的语义，这条不通。
-   - (b) **改 modelManager.modelDirFor**（推荐）：去掉 revision 子目录层，直接下到 `<root>/<repo>/<file>`；revision 锁定通过 SHA256 校验保证唯一性。同步改 `classifyManifestEntry` / `downloadEntry` 路径计算。
-   - (c) **下载后扁平化**：保留 `<repo>/<revision>/<file>` 作为原始位置，再额外 symlink/copy 到 `<repo>/<file>`。但这是 regen 脚本里的 workaround——不应进生产代码（多余复杂度、与 purge/校验路径耦合）。
-   
-   **采纳 (b)**。改 `modelDirFor` 一处，配合更新 `modelManager.test.js` 里所有用 `0'.repeat(40)` 拼 revision 路径的 fixture。
+`purge(kind)` 的语义变化：原本是删 `<repo>/<revision>/`（保留同 repo 其它 revision）。现在改完后删 `<repo>/`（整个 repo）。这与 v2-m3 升级路径里"reranker 升级 = 删旧 repo 整树"的 `purgeStaleRepos` 语义保持一致；`purge(kind)` 在 production 几乎不被独立调用（只用于手工排障），所以语义变化可接受。
 
-3. **删除 regen 脚本里的 workaround**：`scripts/regen-ep-selfcheck-reference.js` 里的 `flattenRevisionFiles` 函数及其调用、以及"绕开 client.rerank 自加载 reranker"的 fallback 代码块全部删除，让脚本回归到 plan 原本的 30 行简洁形态。
+- [ ] **Step 8: 跑测试确认通过 + 修可能受影响的其它测试**
 
-4. **重跑 regen 脚本**确认参考向量 / logits 与修好的 worker 输出一致（应相同到浮点位）。
+```bash
+node --test electron/inference/modelManager.test.js
+```
+
+可能有原本 `modelManager.test.js` 里的测试 fixture 用 `path.join(dir, 'models', 'transformers', 'fake', 'repo', '0'.repeat(40))` 拼路径放 fixture 文件；这些位置因 `modelDirFor` 变更而读不到文件，会从原本的 `status === 'ready'` 退化成 `'missing'`。把那些 fixture 写入路径去掉 `'0'.repeat(40)` 段。
+
+跑测试直到全绿。
+
+- [ ] **Step 9: 删除 regen 脚本里的 workaround**
+
+打开 `scripts/regen-ep-selfcheck-reference.js`，删除：
+- `flattenRevisionFiles` 函数及其调用（Task 6 实施时加的 symlink 兜底）
+- "绕开 client.rerank 自加载 reranker" 的 fallback 代码块
+- 相关 require/import
+
+让脚本回归到 plan 原本约 30 行的简洁形态：用 `setupEvalInferenceClient` 拿 client，调 `client.embed` + `client.rerank`，打印两行常量。
+
+- [ ] **Step 10: 验证 — 真实 rerank batch + 加载 + regen 一致性**
+
+```bash
+RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js
+```
+
+Expected：`maxDiff < 1e-4`、speedup ≥ 2×。这步真正证明 (a) worker 加载不再依赖扁平 symlink (b) batch rerank 真的工作。
+
+```bash
+RUN_REAL_INFERENCE=1 node scripts/regen-ep-selfcheck-reference.js
+```
+
+Expected：输出的 `EMBED_REFERENCE_VECTOR_CPU` 和 `RERANK_REFERENCE_LOGITS_CPU` 与 Task 6 填进 `epSelfCheck.js` 的值**逐位相同**（修 bug 不应改变 CPU 推理结果）。若不同：调查根因再继续。若相同：不必再粘 — 现存的值就是对的。
+
+- [ ] **Step 11: 清理本机扁平 symlink（可选）**
+
+Task 6 实施期 `regen` 跑过在 `~/Library/Application Support/unpressnote/models/transformers/Xenova/bge-m3/` 下放了一些 symlink（指向 revision 子目录里的文件）。修 Bug #1 后，新路径就是 `<repo>/` 直接含文件——但这台机器上 modelManager 下载到的 `<repo>/<revision>/<file>` 老路径文件仍在，且 symlink 还指向它们，构成"老路径 + 同名 symlink 在 <repo>/ 下" 的混乱状态。
+
+清理选项：
+- (a) 删 `<repo>/<revision>/` 子目录（保留 symlink 指向的文件已断），重新 ensureReady 触发下载到新路径 `<repo>/<file>`
+- (b) 把 symlink 改成真文件（把 symlink 解析后的内容 cp 替换 symlink），同时删 `<revision>/` 子目录
+- (c) 简单暴力：删整个 `models/transformers/`，重启 app 让 modelManager 重新下载到新位置
+
+**推荐 (c)** — 一次性、状态最清晰。本机重下 ~1.2GB（embed + rerank）约几分钟。开发者可手动执行：
+
+```bash
+rm -rf "$HOME/Library/Application Support/unpressnote/models/transformers"
+```
+
+之后下次启动 app 或下次跑 eval 时 ensureReady 自动重下。**不**写进 commit；属于开发者本机清理动作。
+
+- [ ] **Step 12: Commit**
+
+```bash
+git add electron/inference/inferenceWorker.js electron/inference/inferenceWorker.test.js \
+        electron/inference/modelManager.js electron/inference/modelManager.test.js \
+        scripts/regen-ep-selfcheck-reference.js
+git commit -m "fix(inference): rerank tokenize batch 签名 + modelDirFor 去 revision 子目录"
+```
 
 ### Task 9 Acceptance
 
 完成判定：
-- `npm run test:rag-cross-rerank` 全绿（含 batch rerank 真实路径）
-- `RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js` 通过（`maxDiff < 1e-4`、speedup ≥ 2×）——这意味着 worker rerank 真的能跑
-- regen 脚本里的 `flattenRevisionFiles` 与 in-script rerank fallback 已删除
-- 新单测覆盖 EP 选择 4 分支（cpu / coreml-success / coreml-load-fail / cosine-low / missing-ref）
-- 模型目录布局变更（如采 (b) 方案）：`userData/models/transformers/<repo>/` 下直接是文件，没有 revision 子目录
+- `npm run test:rag-cross-rerank` 全绿
+- `npm run test:embedding` 全绿
+- `RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js` 通过：`maxDiff < 1e-4`、speedup ≥ 2×
+- `RUN_REAL_INFERENCE=1 node scripts/regen-ep-selfcheck-reference.js` 输出与 `epSelfCheck.js` 内已有常量数值一致
+- `scripts/regen-ep-selfcheck-reference.js` 行数回到 ~30-40 行（不含 header 注释），无 `flattenRevisionFiles`、无 in-script rerank fallback
+- 模型目录布局：`<userData>/models/transformers/<repo>/` 下直接是文件
 
 ---
 
-## Task 10: `inferenceClient` — devicePreference 透传 + `getDiagnostics()` + runtime sticky 回退
+## Task 10: eval 重新校准 + 验收
 
 **Files:**
-- Modify: `electron/inference/inferenceClient.js`
-- Modify: `electron/inference/inferenceClient.test.js`
+- Modify (注释): `scripts/eval-perf-baseline.js` / `scripts/eval-rerank-batch-vs-single.js` （仅注释，如基线变化）
 
-**目标**：
-- (A) `createInferenceClient` 新增 `devicePreference` 选项，透传给 worker `init`。
-- (B) 新增 `getDiagnostics() → { activeDevice, devicePreference, fallbackReason, stickyFallback }`。
-- (C) 推理 (`embed`/`rerank`) 报错且 `activeDevice === 'coreml'` 时：标记 `stickyFallback=true`、重新 init worker（devicePreference='cpu'）、重跑当前请求一次；仍失败 → 透出原始错误。
+**目标**：用新 reranker (`onnx-community/bge-reranker-v2-m3-ONNX`) 跑全套 eval，更新预期基线注释。**不再做 CoreML/CPU 双路径对比**（Task 8 spike 已确认 CoreML 不走）。
 
-- [ ] **Step 1: 写失败测试**
-
-打开 `electron/inference/inferenceClient.test.js`，追加：
-
-```js
-test('devicePreference 透传给 worker init', async () => {
-  const sentMessages = []
-  const fakeWorker = {
-    on: () => {},
-    postMessage: (m) => {
-      sentMessages.push(m)
-      // 模拟立刻回 init 成功
-      if (m.type === 'init') {
-        process.nextTick(() => attachedListeners.message?.({ requestId: m.requestId, type: 'result', payload: { ready: true, activeDevice: 'coreml' } }))
-      }
-    },
-    terminate: () => Promise.resolve(),
-  }
-  const attachedListeners = {}
-  fakeWorker.on = (event, handler) => { attachedListeners[event] = handler }
-
-  const client = createInferenceClient({
-    modelManager: { ensureReady: async () => {}, rootDir: () => '/tmp' },
-    spawnWorker: () => fakeWorker,
-    manifest: { embed: { repo: 'a/b', revision: '0' }, rerank: { repo: 'a/c', revision: '0' } },
-    devicePreference: 'coreml-auto',
-  })
-  await client.ensureReady()
-  const initMsg = sentMessages.find((m) => m.type === 'init')
-  assert.strictEqual(initMsg.payload.devicePreference, 'coreml-auto')
-  const diag = client.getDiagnostics()
-  assert.strictEqual(diag.activeDevice, 'coreml')
-  assert.strictEqual(diag.devicePreference, 'coreml-auto')
-})
-
-test('getDiagnostics 在未 init 之前返回默认值', () => {
-  const client = createInferenceClient({
-    modelManager: { ensureReady: async () => {}, rootDir: () => '/tmp' },
-    spawnWorker: () => ({ on: () => {}, postMessage: () => {}, terminate: () => Promise.resolve() }),
-    manifest: { embed: {}, rerank: {} },
-  })
-  const diag = client.getDiagnostics()
-  assert.strictEqual(diag.activeDevice, null)
-  assert.strictEqual(diag.stickyFallback, false)
-})
-```
-
-如果文件目前没有 import `createInferenceClient` 直接（而是测 `getInferenceClient` singleton），用 `resetInferenceClientForTests` 重置后再测；参照文件已有用法。
-
-- [ ] **Step 2: 跑测试确认失败**
-
-```bash
-node --test electron/inference/inferenceClient.test.js
-```
-
-Expected：新 case FAIL。
-
-- [ ] **Step 3: 改实现 — devicePreference + diagnostics（增量编辑，非整文件替换）**
-
-打开 `electron/inference/inferenceClient.js`。做下列**增量编辑**（不要整体替换文件）：
-
-**(a) 函数签名加 `devicePreference`**
-
-把：
-
-```js
-function createInferenceClient({ modelManager, spawnWorker, manifest }) {
-```
-
-改为：
-
-```js
-function createInferenceClient({ modelManager, spawnWorker, manifest, devicePreference = 'cpu' }) {
-```
-
-**(b) 顶部状态变量增 4 个**
-
-在 `const MAX_RESTART = 1` 这一行下面增加：
-
-```js
-  let activeDevice = null
-  let fallbackReason = null
-  let stickyFallback = false
-  let restartingFlag = false
-  let effectiveDevicePreference = devicePreference
-```
-
-**(c) `attachWorker` 的 `exit` 处理：受控重启不计入 restartCount**
-
-把 `w.on('exit', (code) => { ... })` 整段改为：
-
-```js
-    w.on('exit', (code) => {
-      if (shutdownFlag) return
-      worker = null
-      initialized = false
-      const pendingList = [...pending.values()]
-      pending.clear()
-      const isControlled = restartingFlag
-      restartingFlag = false
-      if (!isControlled) restartCount += 1
-      if (restartCount > MAX_RESTART) {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}) after ${MAX_RESTART + 1} attempts`))
-      } else {
-        for (const p of pendingList) p.reject(new Error(`worker exited (code ${code}), will respawn on next call`))
-      }
-    })
-```
-
-要点：受控重启时**仍然 reject 当前 pending**（让兄弟 embed/rerank 调用方拿到错误，不挂死），但**不计** `restartCount`，避免触发"worker failed permanently"上限。
-
-**(d) `ensureReady` 在 init 之后保存返回值并发 progress**
-
-把 `if (!initialized) { await postRequest('init', { ... }); initialized = true; }` 整段改为：
-
-```js
-    if (!initialized) {
-      const initRes = await postRequest('init', {
-        modelDir: modelManager.rootDir(),
-        embedManifest: manifest.embed,
-        rerankManifest: manifest.rerank,
-        devicePreference: effectiveDevicePreference,
-      })
-      activeDevice = initRes?.activeDevice || null
-      fallbackReason = initRes?.fallbackReason || null
-      initialized = true
-      emitter.emit('progress', { stage: 'ep-selected', activeDevice, fallbackReason })
-    }
-```
-
-**(e) 新增 `getDiagnostics`，并把它加入 return 对象**
-
-在 `async function shutdown() { ... }` 上方插入：
-
-```js
-  function getDiagnostics() {
-    return {
-      activeDevice,
-      devicePreference,
-      effectiveDevicePreference,
-      fallbackReason,
-      stickyFallback,
-    }
-  }
-```
-
-并把 return 对象从：
-
-```js
-  return {
-    ensureReady,
-    embed,
-    rerank,
-    shutdown,
-    on: (...a) => emitter.on(...a),
-    off: (...a) => emitter.off(...a),
-    _currentWorker: () => worker,
-  }
-```
-
-改为：
-
-```js
-  return {
-    ensureReady,
-    embed,
-    rerank,
-    shutdown,
-    on: (...a) => emitter.on(...a),
-    off: (...a) => emitter.off(...a),
-    getDiagnostics,
-    _currentWorker: () => worker,
-  }
-```
-
-注意：`postRequest('init', ...)` 返回的 Promise resolve 时拿到的就是 worker `result` payload（attachWorker 里 `p.resolve(msg.payload)`），所以可以直接读 `initRes.activeDevice`。
-
-- [ ] **Step 4: 加 runtime sticky 回退逻辑**
-
-把现有的 `embed` 和 `rerank` 函数：
-
-```js
-  async function embed(texts) {
-    return send('embed', { texts })
-  }
-
-  async function rerank({ query, passages }) {
-    return send('rerank', { query, passages })
-  }
-```
-
-替换为：
-
-```js
-  async function tryWithFallback(type, payload) {
-    try {
-      return await send(type, payload)
-    } catch (err) {
-      if (activeDevice !== 'coreml' || stickyFallback) throw err
-      // CoreML runtime 错误：切 CPU、重 init worker、重试一次
-      stickyFallback = true
-      fallbackReason = `ep-runtime-fallback: ${err.message}`
-      effectiveDevicePreference = 'cpu'
-      emitter.emit('progress', { stage: 'ep-runtime-fallback', reason: err.message })
-      // 受控重启 worker：restartingFlag 让 exit handler 不把这次计入 restartCount
-      restartingFlag = true
-      if (worker) {
-        try { await worker.terminate?.() } catch (_) {}
-      }
-      // exit handler 触发后会清 worker / initialized / restartingFlag。这里防御性兜底：
-      worker = null
-      initialized = false
-      await ensureReady()
-      return await send(type, payload)
-    }
-  }
-
-  async function embed(texts) {
-    return tryWithFallback('embed', { texts })
-  }
-
-  async function rerank({ query, passages }) {
-    return tryWithFallback('rerank', { query, passages })
-  }
-```
-
-`restartingFlag` 已在 Step 3 (b) 声明、(c) 在 exit handler 里短路；这里只是设置 / 复位。tryWithFallback 触发时 pending 列表已经是空（catch 来自 await send 自己的 reject），所以 exit handler 不动 pending 是安全的。
-
-- [ ] **Step 5: 写 runtime 回退的测试**
-
-继续在 `inferenceClient.test.js` 追加：
-
-```js
-test('runtime: CoreML embed 抛错时 sticky 回退 CPU 并重试成功', async () => {
-  let workerInstance = 0
-  const listenersByWorker = []
-  const sentByWorker = []
-  const spawnWorker = () => {
-    const idx = workerInstance++
-    listenersByWorker[idx] = {}
-    sentByWorker[idx] = []
-    return {
-      on: (event, handler) => { listenersByWorker[idx][event] = handler },
-      postMessage: (m) => {
-        sentByWorker[idx].push(m)
-        const lis = listenersByWorker[idx]
-        process.nextTick(() => {
-          if (m.type === 'init') {
-            const isFirst = idx === 0
-            lis.message?.({
-              requestId: m.requestId, type: 'result',
-              payload: { ready: true, activeDevice: isFirst ? 'coreml' : 'cpu' },
-            })
-          } else if (m.type === 'embed') {
-            if (idx === 0) {
-              lis.message?.({ requestId: m.requestId, type: 'error', payload: { message: 'CoreML kernel failure' } })
-            } else {
-              lis.message?.({
-                requestId: m.requestId, type: 'result',
-                payload: { vectors: [[1, 2, 3, 4]], dim: 4, ms: 10 },
-              })
-            }
-          }
-        })
-      },
-      terminate: () => Promise.resolve(),
-    }
-  }
-  const client = createInferenceClient({
-    modelManager: { ensureReady: async () => {}, rootDir: () => '/tmp' },
-    spawnWorker,
-    manifest: { embed: {}, rerank: {} },
-    devicePreference: 'coreml-auto',
-  })
-  const result = await client.embed(['hello'])
-  assert.deepStrictEqual(result.vectors, [[1, 2, 3, 4]])
-  const diag = client.getDiagnostics()
-  assert.strictEqual(diag.stickyFallback, true)
-  assert.strictEqual(diag.effectiveDevicePreference, 'cpu')
-  assert.strictEqual(diag.activeDevice, 'cpu')
-})
-```
-
-- [ ] **Step 6: 跑测试**
-
-```bash
-node --test electron/inference/inferenceClient.test.js
-```
-
-Expected：全 PASS。如果 attachWorker 的 exit handler 把 pending reject 干扰了 tryWithFallback 的重试 await，调整 attachWorker：在 `worker.removeAllListeners('exit')` 后再 terminate；或直接给 exit handler 加 `if (restartingFlag) return;`。
-
-- [ ] **Step 7: 跑全量测试**
-
-```bash
-npm run test:embedding && npm run test:rag-retrieval && npm run test:rag-cross-rerank
-```
-
-Expected：全绿。
-
-- [ ] **Step 8: Commit**
-
-```bash
-git add electron/inference/inferenceClient.js electron/inference/inferenceClient.test.js
-git commit -m "feat(inference): client devicePreference + getDiagnostics + runtime CoreML sticky 回退"
-```
-
----
-
-## Task 11: `main.js` — 读 `forceCpuInference` 设置并注入 `devicePreference`
-
-**Files:**
-- Modify: `electron/main.js`
-
-**目标**：从 `inference-settings.json` 读 `forceCpuInference` 字段（默认 false）；macOS 且未强制 CPU → `devicePreference = 'coreml-auto'`；其它情况 → `'cpu'`。把它传给 `createInferenceClient`。把 `inference:progress` 事件加上 `ep-selected` / `ep-runtime-fallback` 透传（已由 client 通过 emitter 发出，main.js 已转发 `progress`）。
-
-- [ ] **Step 1: 改 main.js**
-
-找到 `inferenceClient = createInferenceClient({ ... })`，改为：
-
-```js
-  const settings = readSettings();
-  const forceCpu = settings.forceCpuInference === true;
-  const devicePreference = (process.platform === 'darwin' && !forceCpu) ? 'coreml-auto' : 'cpu';
-
-  inferenceClient = createInferenceClient({
-    modelManager,
-    spawnWorker: () => new Worker(path.join(__dirname, 'inference', 'inferenceWorker.js')),
-    manifest: modelManifest,
-    devicePreference,
-  });
-  setInferenceClientSingleton(inferenceClient);
-
-  // EP 选择 / runtime fallback 事件转发给 renderer
-  inferenceClient.on('progress', (e) => {
-    for (const w of BrowserWindow.getAllWindows()) {
-      w.webContents.send('inference:progress', e);
-    }
-  });
-```
-
-- [ ] **Step 2: 加 IPC handler 暴露 diagnostics（可选但简单）**
-
-在 `ipcMain.handle('initializeVectorStores', ...)` 旁边加：
-
-```js
-  ipcMain.handle('inference:getDiagnostics', () => {
-    return inferenceClient ? inferenceClient.getDiagnostics() : null;
-  });
-```
-
-便于将来 renderer / debug 面板查询。
-
-- [ ] **Step 3: 手测 — macOS 默认路径**
-
-```bash
-NODE_ENV=development npm run electron:dev
-```
-
-观察主进程控制台是否打印 `[inference] progress: ep-selected coreml`（如果 client 的 emitter.emit 是同步发出且 attach 在 main.js 转发处之前；如果先后顺序错把 ensureReady 之前就 emit 错过，注意调一下顺序：emit 应在 main.js attach progress listener 之后才生效）。
-
-如果观察不到，把 `inferenceClient.on('progress', ...)` 放在 `setInferenceClientSingleton(...)` 之后、但**任何**触发 `ensureReady()` 的 IPC handler 之前。
-
-- [ ] **Step 4: 手测 — forceCpuInference=true 路径**
-
-编辑 `<userData>/inference-settings.json` 加 `"forceCpuInference": true`，重启 app。
-
-```bash
-NODE_ENV=development npm run electron:dev
-```
-
-观察日志：`ep-selected cpu`，无 fallback reason。
-
-- [ ] **Step 5: 跑全量测试**
-
-```bash
-npm run test:embedding && npm run test:rag && npm run test:rag-retrieval && npm run test:rag-cross-rerank
-```
-
-Expected：全绿。
-
-- [ ] **Step 6: Commit**
-
-```bash
-git add electron/main.js
-git commit -m "feat(inference): main 注入 devicePreference（macOS 默认 coreml-auto）+ progress 事件转发 + diagnostics IPC"
-```
-
----
-
-## Task 12: eval 重新校准 + 验收
-
-**Files:**
-- Modify: `scripts/eval-perf-baseline.js` (注释中更新基线如有变化)
-- Modify: `scripts/eval-rerank-batch-vs-single.js` (同上)
-
-**目标**：用新 reranker + CoreML 路径跑全套 eval，更新预期基线注释。这不是修代码、只是把"现状"写进脚本注释，确认通过。
-
-- [ ] **Step 1: 校准 perf-baseline（CoreML 路径）**
+- [ ] **Step 1: 校准 perf-baseline**
 
 ```bash
 RUN_REAL_INFERENCE=1 node scripts/eval-perf-baseline.js
@@ -1643,19 +1029,9 @@ RUN_REAL_INFERENCE=1 node scripts/eval-perf-baseline.js
 
 记录 single embed / batch 32 / single rerank / batch 20 / cold start 数值。
 
-- [ ] **Step 2: 校准 perf-baseline（CPU 路径）**
+`single rerank` 和 `rerank 20` 因 v2-m3 模型大约 2× 旧 base 体积，预期 latency 也约 2×。把脚本头部 `single rerank < 50ms` / `rerank 20 < 200ms` 注释更新到与实测匹配（留 ~20% buffer）。
 
-临时编辑 `<userData>/inference-settings.json` 设 `forceCpuInference: true` 或运行：
-
-```bash
-INFERENCE_DEVICE_PREFERENCE=cpu RUN_REAL_INFERENCE=1 node scripts/eval-perf-baseline.js
-```
-
-（注：`eval-inference-helper.js` 需要支持读 `INFERENCE_DEVICE_PREFERENCE`；如果不支持，本步骤改为修改 `inference-settings.json`。）
-
-记录数值并对比 CoreML 数据，确认 CoreML 至少不退化（spec 不强制必须更快，但若更慢需要排查）。
-
-- [ ] **Step 3: 跑 rerank batch-vs-single 校准**
+- [ ] **Step 2: 校准 rerank batch-vs-single**
 
 ```bash
 RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js
@@ -1663,44 +1039,47 @@ RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js
 
 Expected：`maxDiff < 1e-4`、`speedup >= 2×`。
 
-如果 v2-m3 的某个数值不再满足，分析原因后更新 `eval-rerank-batch-vs-single.js` 的注释（如改 spec 期望 ≥ X，需回 spec 同步）。
+若 v2-m3 的 speedup 不再满足，分析根因。理论上 v2-m3 与 base 在 batch 算子层一致，speedup 应该相近。
 
-- [ ] **Step 4: 跑 RAG eval**
+- [ ] **Step 3: 跑 RAG eval**
 
 ```bash
 RUN_REAL_INFERENCE=1 npm run eval:rag:retrieval
 RUN_REAL_INFERENCE=1 npm run eval:rag:baseline
 ```
 
-观察召回 / nDCG 与之前 v1 reranker 的对比；只要不显著退化即通过（reranker 升级目的是质量提升，预期持平或更优）。如有退化 ≥ 5%，回 spec 评审。
+观察召回 / nDCG 与之前 v1 reranker 的对比。预期持平或略优（v2-m3 在多语言上更强；本工作负载主要是中文，提升可能小）。如有显著退化（≥ 5%），回 spec 评审。
 
-- [ ] **Step 5: 更新 perf-baseline 注释**
+- [ ] **Step 4: 更新 perf-baseline 注释**
 
-若新数值偏离旧 spec 的注释（"single rerank < 50ms"等），打开 `scripts/eval-perf-baseline.js` 把头部注释里的具体阈值更新到与实测匹配的新基线（留 ~20% buffer）。
+若新数值偏离脚本注释里的阈值，更新到与实测匹配的新基线（留 ~20% buffer）。如无明显偏离，无需改动。
 
-- [ ] **Step 6: 验收清单（手工 walk through）**
+- [ ] **Step 5: 验收清单 walk-through**
 
-对照 `docs/superpowers/specs/2026-05-27-rag-runtime-model-upgrade-design.md` 末尾的 7 条 Acceptance Criteria 逐条勾对：
+对照 `docs/superpowers/specs/2026-05-27-rag-runtime-model-upgrade-design.md` 的 Acceptance Criteria 调整后**只保留与 reranker 升级相关的部分**：
 
-1. macOS：`getDiagnostics().activeDevice === 'coreml'`，progress 事件含 `ep-selected coreml`。
-2. `forceCpuInference: true`：`activeDevice === 'cpu'`，无 fallback。
-3. `eval:rerank-batch` 通过。
-4. `eval:perf` CoreML / CPU 两 mode 通过现有阈值。
-5. 启动日志含 `purged stale repos: Xenova/bge-reranker-base`（若机器之前下载过旧 reranker）。
-6. `test:rag` / `test:rag-retrieval` / `test:embedding` 全绿。
-7. Windows / Linux 上（最少在 macOS 设 `forceCpuInference: true` 模拟）无 EP 相关异常事件。
+1. ~~macOS CoreML active~~ — 取消（CoreML 不走）
+2. ~~forceCpuInference 行为~~ — 取消
+3. ✅ `eval:rerank-batch` 用 v2-m3 + worker 修复后 batch 真路径：`maxDiff < 1e-4`、speedup ≥ 2×
+4. ✅ `eval:perf` 通过（CPU 单路径；预期基线已对齐 v2-m3）
+5. ✅ 首启时 `<userData>/models/transformers/Xenova/bge-reranker-base/` 被 purgeStaleRepos 删除（机器若曾下载过）
+6. ✅ `test:rag` / `test:rag-retrieval` / `test:embedding` 全绿
+7. ✅ Windows / Linux 无任何 EP 相关日志（本期就没接入 EP）
 
-- [ ] **Step 7: Commit**
+把这些勾对到 plan 末尾的 "实施备忘" 段。
 
-如果有 perf 注释更新：
+- [ ] **Step 6: Commit**
+
+如果 perf 注释有更新：
 
 ```bash
 git add scripts/eval-perf-baseline.js scripts/eval-rerank-batch-vs-single.js
-git commit -m "chore(eval): perf baseline 注释更新 — bge-reranker-v2-m3 + CoreML 新基线"
+git commit -m "chore(eval): perf baseline 注释更新 — bge-reranker-v2-m3 新基线"
 ```
 
 否则不创建空 commit。Plan 完成。
 
+---
 ---
 
 ## 实施备忘（执行期填入）
