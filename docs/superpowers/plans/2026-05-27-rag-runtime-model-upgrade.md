@@ -596,6 +596,12 @@ git add scripts/regen-ep-selfcheck-reference.js electron/inference/epSelfCheck.j
 git commit -m "feat(inference): epSelfCheck 参考向量 / logits + regen 脚本（CPU 离线生成）"
 ```
 
+> **执行期发现（写入于 Task 6 实施后）**：跑 regen 脚本时发现两个**先前就存在的**生产 bug：
+> 1. **flat-path 加载**：`modelManager` 把模型下到 `<userData>/models/transformers/<repo>/<revision>/<file>`，但 `@huggingface/transformers` v4 + `local_files_only: true` 只在 `<root>/<repo>/<file>` 下找文件（revision 仅参与 cacheKey）。冷启动会 throw `file was not found locally`。
+> 2. **rerank tokenize 签名**：`inferenceWorker.handleRerank` 用 `tokenizer(query_string, { text_pair: passages_array })` 调用，v4 严格校验 — `text` 是 string 时 `text_pair` 也必须是 string，否则抛错。所有 batch rerank（passages.length > 1）会失败。
+>
+> regen 脚本里以"扁平化 symlink"和"绕开 client.rerank 直接加载 tokenizer/model"两个 workaround 兜住了。但这是**先前代码**的 bug，不属于 Task 6 责任。**修复将在 Task 9 worker rewrite 时一并解决**——见 Task 9 末尾 acceptance 项。
+
 ---
 
 ## Task 7: `inferenceProtocol` — `init` 新增 `devicePreference` 字段
@@ -1183,6 +1189,41 @@ Expected：全绿。
 git add electron/inference/inferenceWorker.js electron/inference/inferenceWorker.test.js
 git commit -m "feat(inference): worker EP 选择 + 启动期自检 + 启动期回退 CPU"
 ```
+
+### Task 9 额外清理项（Task 6 实施期发现的两个先前 bug）
+
+在写 Step 3 实现时**必须**同时修复：
+
+1. **rerank tokenize 签名**：当前 worker `handleRerank` 用 `tokenizer(payload.query, { text_pair: payload.passages, ... })`，在 transformers v4 下当 `passages.length >= 1` 时抛 `text_pair must also be a string`。正确写法是把 query 复制 N 份成数组：
+
+   ```js
+   const queries = new Array(payload.passages.length).fill(payload.query)
+   const inputs = tokenizer(queries, {
+     text_pair: payload.passages, padding: true, truncation: true,
+   })
+   ```
+
+   `runSelfCheckOn` 内的 rerank 调用同理。
+
+2. **flat-path 模型加载**：`modelManager` 把文件下到 `<root>/<repo>/<revision>/<file>`，但 transformers v4 + `local_files_only: true` 只在 `<root>/<repo>/<file>` 找文件。两种修复路径择一：
+   - (a) **改 worker**：`loadEmbedPipeAt` / `loadRerankAt` 把 `env.localModelPath` 设为 `modelManager.modelDir(kind)` 的父级，并把 repo 拼写从 `entry.repo` 改成"包含 revision 的相对路径"——但 transformers 不接受 `/` 作 repo 分隔符以外的语义，这条不通。
+   - (b) **改 modelManager.modelDirFor**（推荐）：去掉 revision 子目录层，直接下到 `<root>/<repo>/<file>`；revision 锁定通过 SHA256 校验保证唯一性。同步改 `classifyManifestEntry` / `downloadEntry` 路径计算。
+   - (c) **下载后扁平化**：保留 `<repo>/<revision>/<file>` 作为原始位置，再额外 symlink/copy 到 `<repo>/<file>`。但这是 regen 脚本里的 workaround——不应进生产代码（多余复杂度、与 purge/校验路径耦合）。
+   
+   **采纳 (b)**。改 `modelDirFor` 一处，配合更新 `modelManager.test.js` 里所有用 `0'.repeat(40)` 拼 revision 路径的 fixture。
+
+3. **删除 regen 脚本里的 workaround**：`scripts/regen-ep-selfcheck-reference.js` 里的 `flattenRevisionFiles` 函数及其调用、以及"绕开 client.rerank 自加载 reranker"的 fallback 代码块全部删除，让脚本回归到 plan 原本的 30 行简洁形态。
+
+4. **重跑 regen 脚本**确认参考向量 / logits 与修好的 worker 输出一致（应相同到浮点位）。
+
+### Task 9 Acceptance
+
+完成判定：
+- `npm run test:rag-cross-rerank` 全绿（含 batch rerank 真实路径）
+- `RUN_REAL_INFERENCE=1 node scripts/eval-rerank-batch-vs-single.js` 通过（`maxDiff < 1e-4`、speedup ≥ 2×）——这意味着 worker rerank 真的能跑
+- regen 脚本里的 `flattenRevisionFiles` 与 in-script rerank fallback 已删除
+- 新单测覆盖 EP 选择 4 分支（cpu / coreml-success / coreml-load-fail / cosine-low / missing-ref）
+- 模型目录布局变更（如采 (b) 方案）：`userData/models/transformers/<repo>/` 下直接是文件，没有 revision 子目录
 
 ---
 
