@@ -1705,5 +1705,23 @@ git commit -m "chore(eval): perf baseline 注释更新 — bge-reranker-v2-m3 + 
 
 ## 实施备忘（执行期填入）
 
-（Task 8 spike 完成后写入此处）
+## Task 8 spike 备忘
+
+- 平台: MacBook Air (Mac17,3) / Apple M5 / 16GB / macOS 26.5 (Build 25F71) / node v23.6.0 / @huggingface/transformers 4.2.0 / onnxruntime-node 1.24.3（由 transformers 4.2.0 bundle 携带，项目根 node_modules 下没有独立 onnxruntime-node）
+- API 路径: **可用** — `session_options.executionProviders: ['coreml', 'cpu']` 被 transformers v4 接受，pipeline 加载与推理都成功；CoreML 初始化打印 6 次 `Context leak detected, CoreAnalytics returned false`（macOS CoreAnalytics 日志，属 CoreML 框架启动正常副作用，不影响推理）；没有任何 ORT "Failed to find kernel" 报错，说明所有算子在 CoreML EP 路径下都至少有 fallback。
+- 性能（bge-m3 q8，single embed，5 次平均，已 warmup；两轮独立实验）:
+  - CPU: run1 avg 8 ms (7–9)，run2 avg 10 ms (8–11)
+  - CoreML: run1 avg 75 ms (52–121)，run2 avg 99 ms (59–172)
+  - **speedup ≈ 0.08–0.13× — CoreML 反而比 CPU 慢约 10×**
+- 结论: **推进 Task 9，但需调整策略** — `session_options.executionProviders` API 可用、CoreML 真的被加载，但 bge-m3 q8（INT8 量化）在 CoreML EP 上吞吐显著劣于 CPU EP。推测原因：ONNX Runtime 的 CoreML EP 对 INT8 量化算子支持有限，相当一部分 op fallback 到 CPU 导致频繁的 CPU↔ANE/GPU 内存拷贝。
+  - 这不是 spec 里 B1（静默忽略）也不是 B2（kernel 缺失），是新的"路径 C：CoreML 启用但反向"。
+  - **Task 9 实现建议**：默认走 CPU EP，不要无条件偏向 CoreML；`devicePreference: 'auto'` 在 macOS 上应该选 CPU；CoreML 仅作为显式 opt-in（用户在设置里强制 GPU/ANE 时才走）；epSelfCheck 在 CoreML 路径下要把 perf 实测纳入判据，CoreML 平均 latency 必须显著优于 CPU 才算"健康"，否则即便数值校验通过也回退到 CPU。
+  - 这条结论需要回写到 Task 9 的设计里（当前 Task 9 plan 假设 CoreML 默认更快）。
+- 详细 spike 输出（节选）:
+  - CoreML run1: `pipeline created OK in 2832 ms`, `warmup 382 ms`, single embed `[121, 52, 60, 72, 68]`, `min=52 avg=75 max=121`
+  - CoreML run2: `pipeline created OK in ~3s`, `warmup 673 ms`, single embed `[172, 94, 81, 59, 87]`, `min=59 avg=99 max=172`
+  - CPU run1: `pipeline created OK in 752 ms`, `warmup 17 ms`, single embed `[7, 8, 8, 8, 9]`, `min=7 avg=8 max=9`
+  - CPU run2: `pipeline created OK in 832 ms`, `warmup 16 ms`, single embed `[10, 8, 11, 8, 11]`, `min=8 avg=10 max=11`
+  - 仅 CoreML 路径会打印 `Context leak detected, CoreAnalytics returned false`（共 6 行），CPU 路径无任何 warning。
+  - flat-path symlink 已就位（Task 6 regen 脚本副作用），spike 启动时 flatten 0 个新文件。
 
