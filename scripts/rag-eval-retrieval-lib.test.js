@@ -52,7 +52,16 @@ test('resolveConfigFromEnv applies defaults for optional vars', () => {
   assert.equal(config.embedding.dtype, 'q8')
   assert.equal(config.k, 5)
   assert.deepEqual(config.retrievers, [
-    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+    'vector',
+    'hybrid',
+    'hybrid-rerank',
+    'hybrid-rerank+expand',
+    'hybrid-cross-rerank',
+    'hybrid-cross-rerank+expand',
+    'multi-query',
+    'multi-query+expand',
+    'multi-query-cross-rerank',
+    'multi-query-cross-rerank+expand',
   ])
   assert.equal(config.rerank.inputK, 20)
 })
@@ -427,7 +436,16 @@ test('formatTerminalSummary renders n/a for null quality metrics', () => {
 test('resolveConfigFromEnv exposes retrievers and hybrid params with defaults', () => {
   const cfg = resolveConfigFromEnv({ AIDOC_RAG_VECTOR_STORE: '/x' })
   assert.deepEqual(cfg.retrievers, [
-    'vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank', 'multi-query', 'multi-query-cross-rerank',
+    'vector',
+    'hybrid',
+    'hybrid-rerank',
+    'hybrid-rerank+expand',
+    'hybrid-cross-rerank',
+    'hybrid-cross-rerank+expand',
+    'multi-query',
+    'multi-query+expand',
+    'multi-query-cross-rerank',
+    'multi-query-cross-rerank+expand',
   ])
   assert.deepEqual(cfg.hybrid, { overfetch: 20, rrfC: 60 })
 })
@@ -864,4 +882,55 @@ test('buildExpectations: A3 row works with E only (F missing)', () => {
   assert.deepEqual(a3.categories, ['E'])
   assert.equal(a3.left.value, 0.50)
   assert.ok(Math.abs(a3.right.value - 0.70) < 1e-9)
+})
+
+test('validateQuestion accepts category I for cross-chunk context questions', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'rag-031',
+    question: 'small-to-big 为什么要回填邻块？',
+    expectedNoteIds: ['seed-rag-parent-child-context'],
+    expectedChunkIds: [],
+    mustCite: true,
+    category: 'I',
+    expectedAnswerPoints: ['小 chunk 保召回精度', '答案上下文完整性'],
+  }, 30))
+})
+
+test('computeDeltas keeps expand variants adjacent to their base retrievers', () => {
+  const deltas = computeDeltas({
+    vector: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.5 },
+    hybrid: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.5 },
+    'hybrid-rerank+expand': { hitRateAtK: 0.7, recallAtK: 0.7, mrr: 0.7 },
+    'hybrid-rerank': { hitRateAtK: 0.6, recallAtK: 0.6, mrr: 0.6 },
+  })
+  assert.deepEqual(deltas.map((d) => d && `${d.from}->${d.to}`), [
+    'vector->hybrid',
+    'hybrid->hybrid-rerank',
+    'hybrid-rerank->hybrid-rerank+expand',
+  ])
+})
+
+test('buildExpectations adds A4 expansion lift on I class PointCov', () => {
+  const expectations = buildExpectations({
+    I: {
+      questionCount: 2,
+      byRetriever: {
+        'hybrid-rerank': {
+          mrr: 1,
+          answerReadiness: { pointCoverage: 0.5 },
+        },
+        'hybrid-rerank+expand': {
+          mrr: 1,
+          answerReadiness: { pointCoverage: 1 },
+        },
+      },
+    },
+  })
+
+  const a4 = expectations.find((item) => item.name === 'A4 context expansion lift on I class')
+  assert.equal(a4.metric, 'PointCov')
+  assert.equal(a4.left.retriever, 'hybrid-rerank')
+  assert.equal(a4.right.retriever, 'hybrid-rerank+expand')
+  assert.equal(a4.delta, 0.5)
+  assert.equal(a4.met, true)
 })

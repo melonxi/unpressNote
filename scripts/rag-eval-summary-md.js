@@ -49,7 +49,7 @@ function renderCategoryMatrix(byCategory, retrievers) {
   lines.push('')
   lines.push(tableRow(['category (n)', ...retrievers]))
   lines.push(tableRow(['---', ...retrievers.map(() => '---')]))
-  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '?']) {
+  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X', '?']) {
     const entry = byCategory[cat]
     if (!entry) continue
     if (cat === 'G' && entry.byRetrieverRewritten) {
@@ -78,7 +78,7 @@ function renderCategoryMatrix(byCategory, retrievers) {
 function renderExpectations(expectations) {
   if (!Array.isArray(expectations) || expectations.length === 0) return ''
   const lines = []
-  lines.push('## A1 / A2 / A3 expectations')
+  lines.push('## A1 / A2 / A3 / A4 expectations')
   lines.push('')
   for (const exp of expectations) {
     const ok = exp.met ? '✅' : '❌'

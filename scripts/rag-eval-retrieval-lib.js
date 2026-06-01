@@ -33,9 +33,9 @@ function validateQuestion(question, index) {
   }
 
   if (question.category !== undefined) {
-    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'X']
+    const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X']
     if (typeof question.category !== 'string' || !allowed.includes(question.category)) {
-      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H,X`)
+      throw new Error(`${prefix} category must be one of A,B,C,D,E,F,G,H,I,X`)
     }
   }
 
@@ -99,7 +99,18 @@ function resolveConfigFromEnv(env = process.env) {
   }
 
   const retrievers = (env.AIDOC_RAG_EVAL_RETRIEVERS
-    || 'vector,hybrid,hybrid-rerank,hybrid-cross-rerank,multi-query,multi-query-cross-rerank'
+    || [
+      'vector',
+      'hybrid',
+      'hybrid-rerank',
+      'hybrid-rerank+expand',
+      'hybrid-cross-rerank',
+      'hybrid-cross-rerank+expand',
+      'multi-query',
+      'multi-query+expand',
+      'multi-query-cross-rerank',
+      'multi-query-cross-rerank+expand',
+    ].join(',')
   ).split(',').map((s) => s.trim()).filter(Boolean)
 
   return {
@@ -292,7 +303,18 @@ function computeWinner(byRetriever) {
 }
 
 function computeDeltas(byRetrieverSummary) {
-  const preferredOrder = ['vector', 'hybrid', 'hybrid-rerank', 'hybrid-cross-rerank']
+  const preferredOrder = [
+    'vector',
+    'hybrid',
+    'hybrid-rerank',
+    'hybrid-rerank+expand',
+    'hybrid-cross-rerank',
+    'hybrid-cross-rerank+expand',
+    'multi-query',
+    'multi-query+expand',
+    'multi-query-cross-rerank',
+    'multi-query-cross-rerank+expand',
+  ]
   const names = preferredOrder.filter((name) => byRetrieverSummary[name])
   const extraNames = Object.keys(byRetrieverSummary).filter((name) => !preferredOrder.includes(name))
   names.push(...extraNames)
@@ -383,7 +405,7 @@ function aggregateRetrieversForResults(results, retrievers, key) {
 }
 
 function aggregateByCategory(results, retrievers) {
-  const categories = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '?']
+  const categories = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X', '?']
   const out = {}
   for (const cat of categories) {
     const inCat = results.filter((r) => r.category === cat)
@@ -502,6 +524,21 @@ function buildExpectations(byCategory) {
         metric: 'MRR',
         left: { retriever: 'hybrid', value: left },
         right: { retriever: 'multi-query', value: right },
+        expectation: 'right',
+      }))
+    }
+  }
+
+  if (byCategory.I) {
+    const left = byCategory.I.byRetriever?.['hybrid-rerank']?.answerReadiness?.pointCoverage ?? null
+    const right = byCategory.I.byRetriever?.['hybrid-rerank+expand']?.answerReadiness?.pointCoverage ?? null
+    if (left != null || right != null) {
+      out.push(makeExpectation({
+        name: 'A4 context expansion lift on I class',
+        category: 'I',
+        metric: 'PointCov',
+        left: { retriever: 'hybrid-rerank', value: left },
+        right: { retriever: 'hybrid-rerank+expand', value: right },
         expectation: 'right',
       }))
     }

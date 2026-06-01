@@ -1,10 +1,10 @@
 # RAG 黄金题集编写指南
 
-> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 22 条、覆盖 8 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query），让 6 条 retriever（vector / hybrid / hybrid-rerank / hybrid-cross-rerank / multi-query / multi-query-cross-rerank）的对比报告能跑出有意义的 Recall@k / MRR / answer readiness 数字，并自动生成 `docs/rag/eval/latest-summary.md` 给 README / 简历用。
+> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 32 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），让 10 条 retriever（含 `*+expand` 邻块回填路线）的对比报告能跑出有意义的 Recall@k / MRR / answer readiness 数字，并自动生成 `docs/rag/eval/latest-summary.md` 给 README / 简历用。
 
 ## 为什么要写题集
 
-`scripts/rag-eval-retrieval.js` 已经能跑 6 条 retriever 对比，fixture 也从占位题扩到了 22 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite 改造都能落到可比较的 Recall@k / MRR / answer readiness / by-category 数字上。
+`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 32 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / answer readiness / by-category 数字上。
 
 写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，topK 证据的答案要点覆盖率是 Y.YY"。
 
@@ -20,8 +20,10 @@
 | **F. 词汇错配 / 同义术语** | 3-4 条 | 用户用近义词与笔记术语不匹配；A1 cross-encoder + A3 协作场景（"怎么让 AI 答得靠谱" vs 笔记说"降低幻觉"）|
 | **G. 多轮指代** | 2-3 条 | A2 standalone query 唯一战场；带 `dialogHistory` 与 `rewrittenQuery` 字段，eval CLI 跑两遍对比 |
 | **H. 已独立单 query** | 1-2 条 | sanity 防错改：A2/A3 不该把简单题改坏（不填 expandedQueries 会让 multi-query 短路到 hybrid-rerank）|
+| **I. 跨块上下文 / small-to-big** | 2-3 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
+| **X. 非知识库请求** | 6-8 条 | 不应触发知识库引用的通用问题；作为 should-not-search 负例 sanity check |
 
-总数 20-25 条即可让 `summary.byCategory` 与 `summary.expectations` 出现可解释的差异。25 条以上边际收益递减。
+总数 30-35 条即可让 `summary.byCategory` 与 `summary.expectations` 出现可解释的差异。题量继续增加时优先补薄弱类别，而不是重复同类 query。
 
 ## 字段速查
 
@@ -39,7 +41,7 @@
   // optional
   "expectedAnswerPoints": [...],          // 答案要点，用于 answer readiness
   "tags": ["coreference", "embedding"],   // 分类标签
-  "category": "G",                        // 显式 A..H；缺省时按 tags legacy mapping (exact→A / semantic→B / cross-note→C / negative→D)
+  "category": "G",                        // 显式 A..I / X；缺省时按 tags legacy mapping (exact→A / semantic→B / cross-note→C / negative→D)
   "dialogHistory": [                      // 仅 G class；模拟 RAG 调用前的对话上下文
     { "role": "user",      "content": "..." },
     { "role": "assistant", "content": "..." }
@@ -162,7 +164,7 @@ const path = require('path');
 
 1. 先开 app，浏览 5-10 个写过的笔记，每个笔记问自己"如果一个月后我会怎么提问让 AI 找到这条笔记？"，写下自然语言查询
 2. 用方法 2 拿 noteId
-3. 按 8 类配比平衡题目（不要全是精确术语，也不要全是模糊查询）
+3. 按 A-I / X 类配比平衡题目（不要全是精确术语，也不要全是模糊查询）
 4. 把所有题塞进 `docs/rag/eval/baseline-questions.json`
 5. 运行：
 
@@ -176,17 +178,19 @@ const path = require('path');
    - `AnsReady`：topK 证据是否同时找对来源并覆盖全部答案要点
    - `PointCov`：`expectedAnswerPoints` 在 topK 证据里的平均覆盖率
 7. 看 `docs/rag/eval/latest-report.json`：
-   - `summary.byRetriever` —— 6 条 retriever 的整体指标
-   - `summary.byCategory` —— 8 类问题的 per-retriever MRR 切片
-   - `summary.expectations` —— A1/A2/A3 隐性期望的 winner / met 标记
+   - `summary.byRetriever` —— 10 条 retriever 的整体指标
+   - `summary.byCategory` —— A-I / X 类问题的 per-retriever MRR 切片
+   - `summary.expectations` —— A1/A2/A3 与 expansion 期望的 winner / met 标记
    - `summary.deltas` —— 相邻 retriever 的净改进
    - `summary.wins` —— 哪些题 hybrid 赢、哪些 vector 反而赢
    - `results[].byRetriever.<name>.metrics.missingExpectedNoteIds` —— 没命中的 ID 列表
    - `results[].byRetriever.<name>.answerReadiness.missingAnswerPoints` —— 找到来源但证据不够回答时，缺的答案要点
 
+Category I requires a local seed note with noteId `seed-rag-parent-child-context`. The note is intentionally long under one heading so the existing chunker splits it into adjacent chunks with the same `headingPath`; without that seed note, expansion can run but the I-class questions cannot demonstrate PointCov lift.
+
 ## 支持的 retriever 名
 
-CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever。**默认 6 条全跑**：
+CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever。**默认 10 条全跑**：
 
 - `vector`：纯向量检索（LanceDB cosine）。基线参照。
 - `hybrid`：vector + keyword（FlexSearch + CJK bigram）并行检索 + RRF 融合。
@@ -197,8 +201,12 @@ CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever
   - 延迟：rerank 单题 600~1600ms（CPU，20 候选），p95 显著高于 heuristic
 - `multi-query`：用 `[question, ...expandedQueries]` 多 query 并行跑 hybrid（每条 query rerank=false，top 20），再做二级 RRF + 一次 deterministic 启发式 rerank 到 top 5。`expandedQueries` 缺省时短路到 `hybrid-rerank`。
 - `multi-query-cross-rerank`：同上，但二级 rerank 用 cross-encoder。
+- `hybrid-rerank+expand`：`hybrid-rerank` 的 reranked topK 经同 section 邻块回填后的证据。
+- `hybrid-cross-rerank+expand`：`hybrid-cross-rerank` 的 reranked topK 经同 section 邻块回填后的证据。
+- `multi-query+expand`：`multi-query` 的 reranked topK 经同 section 邻块回填后的证据。
+- `multi-query-cross-rerank+expand`：`multi-query-cross-rerank` 的 reranked topK 经同 section 邻块回填后的证据。
 
-跑 cross-encoder 路线前要先 `npm run model:download:reranker` 下载权重。轻量跑：`AIDOC_RAG_EVAL_RETRIEVERS=vector,hybrid,hybrid-rerank,multi-query npm run eval:rag:retrieval`（不跑 cross-encoder，<30s）。
+跑 cross-encoder 路线前要先 `npm run model:download:reranker` 下载权重。轻量跑：`AIDOC_RAG_EVAL_RETRIEVERS=vector,hybrid,hybrid-rerank,hybrid-rerank+expand,multi-query,multi-query+expand npm run eval:rag:retrieval`（不跑 cross-encoder，<30s）。
 
 ## 常见误区
 
@@ -212,12 +220,12 @@ CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever
 
 每次运行会写出三个产物：
 
-1. **终端表格**：6 retriever × 5 metric × latency p50/p95，立刻看 overall。
-2. `docs/rag/eval/latest-report.json`（gitignored）：完整原始报告，含 `summary.byRetriever`、`summary.byCategory`（per-class × per-retriever 切片）、`summary.expectations`（A1/A2/A3 三行隐性期望对比）、`summary.deltas`、`summary.wins`、`results[]`（per-question 含 `category`、`byRetriever`、G class 多 `byRetrieverRewritten`）。
+1. **终端表格**：10 retriever × 5 metric × latency p50/p95，立刻看 overall。
+2. `docs/rag/eval/latest-report.json`（gitignored）：完整原始报告，含 `summary.byRetriever`、`summary.byCategory`（per-class × per-retriever 切片）、`summary.expectations`（A1/A2/A3 与 expansion 期望对比）、`summary.deltas`、`summary.wins`、`results[]`（per-question 含 `category`、`byRetriever`、G class 多 `byRetrieverRewritten`）。
 3. **`docs/rag/eval/latest-summary.md`**（也 gitignored，便于 share）：4 节 markdown 摘要：
-   - **Overall**：6 retriever × 全 metric 汇总
-   - **By category (MRR)**：6 retriever × 8 类 MRR 矩阵；G 类同时呈现 original vs rewritten
-   - **A1 / A2 / A3 expectations**：三个隐性期望（A1 cross-encoder lift on F、A2 rewrite recovery on G、A3 multi-query lift on E∪F），✅ / ❌ 标注
+   - **Overall**：10 retriever × 全 metric 汇总
+   - **By category (MRR)**：10 retriever × A-I / X 类 MRR 矩阵；G 类同时呈现 original vs rewritten
+   - **A1 / A2 / A3 / expansion expectations**：隐性期望（A1 cross-encoder lift on F、A2 rewrite recovery on G、A3 multi-query lift on E∪F、expansion lift on I），✅ / ❌ 标注
    - **Top per-question wins / losses**：当前为 placeholder，等后续迭代补全
 
 把 markdown summary 截图或粘贴到简历 / interview README 即可。

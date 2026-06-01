@@ -9,8 +9,14 @@ const {
 } = require('./embedding/ragVectorIndex');
 const { buildKeywordIndex } = require('./rag/retrieval/keywordRetriever');
 const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
+const { expandCandidates, normalizeRows } = require('./rag/retrieval/contextExpander');
 const { getRagIndexStatus } = require('./rag/indexStatus');
-const { buildStaleChunkDeleteWhere, readRowsForNote, splitCachedDocuments } = require('./rag/chunkCache');
+const {
+  buildStaleChunkDeleteWhere,
+  readRowsForNote,
+  readRowsForNoteFiltered,
+  splitCachedDocuments,
+} = require('./rag/chunkCache');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -206,6 +212,31 @@ class RagVector extends EventEmitter {
           keywordIndex: this.keywordIndex,
           rerankStrategy,
         }))
+      }
+
+      if (
+        options.expandContext !== false
+        && process.env.RAG_CONTEXT_EXPANSION_DISABLE !== '1'
+      ) {
+        const expansionStart = Date.now()
+        const expanded = await expandCandidates({
+          candidates,
+          loadNoteChunks: async (candidateNoteId) => normalizeRows(
+            await readRowsForNoteFiltered(this.table, candidateNoteId),
+          ),
+          options,
+        })
+        const expansionMs = Date.now() - expansionStart
+        candidates = expanded.candidates
+        trace = {
+          ...trace,
+          expansion: expanded.expansionTrace,
+          timings: {
+            ...trace.timings,
+            expansionMs,
+            totalMs: (trace.timings?.totalMs ?? 0) + expansionMs,
+          },
+        }
       }
 
       this.lastRetrievalTrace = trace;
