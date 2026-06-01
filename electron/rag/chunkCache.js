@@ -1,3 +1,5 @@
+const { assertSafeNoteId } = require('./retrieval/vectorRetriever')
+
 async function readRowsForNote(table, noteId) {
   const rowCount = await table.countRows()
   if (rowCount === 0) {
@@ -15,6 +17,22 @@ async function readRowsForNote(table, noteId) {
   }
 
   return []
+}
+
+async function readRowsForNoteFiltered(table, noteId) {
+  assertSafeNoteId(noteId)
+  if (!noteId) return []
+
+  if (!table || typeof table.query !== 'function') {
+    throw new Error('readRowsForNoteFiltered requires a LanceDB table with query()')
+  }
+
+  const chain = table.query()
+  if (!chain || typeof chain.where !== 'function' || typeof chain.toArray !== 'function') {
+    throw new Error('readRowsForNoteFiltered requires query().where().toArray()')
+  }
+
+  return chain.where(`noteid = "${noteId}"`).toArray()
 }
 
 function splitCachedDocuments(docs, existingRows) {
@@ -55,5 +73,6 @@ function buildStaleChunkDeleteWhere(noteId, incomingContentHashes) {
 module.exports = {
   buildStaleChunkDeleteWhere,
   readRowsForNote,
+  readRowsForNoteFiltered,
   splitCachedDocuments,
 }

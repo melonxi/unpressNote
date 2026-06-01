@@ -35,3 +35,59 @@ test('buildStaleChunkDeleteWhere targets note rows outside incoming hashes', () 
   const where = buildStaleChunkDeleteWhere("note-'1", new Set(['a', "b'"]))
   assert.equal(where, "noteid = 'note-''1' AND contenthash NOT IN ('a', 'b''')")
 })
+
+test('readRowsForNoteFiltered uses DB-side where and no full-table limit', async () => {
+  const calls = []
+  const rows = [
+    { noteid: 'note-1', chunkid: 'a' },
+    { noteid: 'note-1', chunkid: 'b' },
+  ]
+  const chain = {
+    where(expr) {
+      calls.push(['where', expr])
+      return chain
+    },
+    limit(value) {
+      calls.push(['limit', value])
+      return chain
+    },
+    async toArray() {
+      calls.push(['toArray'])
+      return rows
+    },
+  }
+  const table = {
+    query() {
+      calls.push(['query'])
+      return chain
+    },
+    async countRows() {
+      calls.push(['countRows'])
+      return 999
+    },
+  }
+
+  const { readRowsForNoteFiltered } = require('./chunkCache')
+  const result = await readRowsForNoteFiltered(table, 'note-1')
+
+  assert.deepEqual(result, rows)
+  assert.deepEqual(calls, [
+    ['query'],
+    ['where', 'noteid = "note-1"'],
+    ['toArray'],
+  ])
+})
+
+test('readRowsForNoteFiltered rejects unsafe noteId before querying', async () => {
+  const { readRowsForNoteFiltered } = require('./chunkCache')
+  const table = {
+    query() {
+      throw new Error('query should not run')
+    },
+  }
+
+  await assert.rejects(
+    () => readRowsForNoteFiltered(table, 'bad"id'),
+    /unsupported characters/,
+  )
+})
