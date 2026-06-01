@@ -12,6 +12,11 @@ const {
   buildKeywordIndex,
   retrieveKeywordCandidates,
 } = require('../electron/rag/retrieval/keywordRetriever')
+const { readRowsForNoteFiltered } = require('../electron/rag/chunkCache')
+const {
+  expandCandidates,
+  normalizeRows,
+} = require('../electron/rag/retrieval/contextExpander')
 const {
   HYBRID_OVERFETCH,
   HYBRID_RRF_C,
@@ -104,20 +109,31 @@ async function main() {
   }
   const table = await db.openTable(RAG_TABLE_NAME)
 
-  const wantHybrid = config.retrievers.includes('hybrid')
-  const wantHybridRerank = config.retrievers.includes('hybrid-rerank')
-  const wantHybridCrossRerank = config.retrievers.includes('hybrid-cross-rerank')
-  const wantMultiQuery = config.retrievers.includes('multi-query')
-  const wantMultiQueryCrossRerank = config.retrievers.includes('multi-query-cross-rerank')
-  const wantVector = config.retrievers.includes('vector')
+  const hasRetriever = (name) => config.retrievers.includes(name)
+  const wantHybrid = hasRetriever('hybrid')
+  const wantHybridRerank = hasRetriever('hybrid-rerank')
+  const wantHybridRerankExpand = hasRetriever('hybrid-rerank+expand')
+  const wantHybridCrossRerank = hasRetriever('hybrid-cross-rerank')
+  const wantHybridCrossRerankExpand = hasRetriever('hybrid-cross-rerank+expand')
+  const wantMultiQuery = hasRetriever('multi-query')
+  const wantMultiQueryExpand = hasRetriever('multi-query+expand')
+  const wantMultiQueryCrossRerank = hasRetriever('multi-query-cross-rerank')
+  const wantMultiQueryCrossRerankExpand = hasRetriever('multi-query-cross-rerank+expand')
+  const wantVector = hasRetriever('vector')
 
-  const keywordIndex = (
-    wantHybrid || wantHybridRerank || wantHybridCrossRerank
-    || wantMultiQuery || wantMultiQueryCrossRerank
-  ) ? await buildKeywordIndex({ table }) : null
+  const needsKeywordIndex = (
+    wantHybrid || wantHybridRerank || wantHybridRerankExpand
+    || wantHybridCrossRerank || wantHybridCrossRerankExpand
+    || wantMultiQuery || wantMultiQueryExpand
+    || wantMultiQueryCrossRerank || wantMultiQueryCrossRerankExpand
+  )
+  const keywordIndex = needsKeywordIndex ? await buildKeywordIndex({ table }) : null
 
   let crossEncoderStrategy = null
-  if (wantHybridCrossRerank || wantMultiQueryCrossRerank) {
+  if (
+    wantHybridCrossRerank || wantHybridCrossRerankExpand
+    || wantMultiQueryCrossRerank || wantMultiQueryCrossRerankExpand
+  ) {
     const { createCrossEncoderStrategy } = require('../electron/rag/retrieval/crossEncoderReranker')
     const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEncoderModel')
     const scoreFn = createCrossEncoderScoreFn({ app: null })
@@ -125,10 +141,50 @@ async function main() {
   }
 
   const perQuestion = []
-  const latenciesByRetriever = {
-    vector: [], hybrid: [],
-    'hybrid-rerank': [], 'hybrid-cross-rerank': [],
-    'multi-query': [], 'multi-query-cross-rerank': [],
+  const latenciesByRetriever = Object.fromEntries(config.retrievers.map((name) => [name, []]))
+
+  function cloneCandidate(candidate) {
+    return {
+      ...candidate,
+      metadata: {
+        ...(candidate.metadata || {}),
+      },
+    }
+  }
+
+  async function expandForEval({ candidates, trace, retrieverName }) {
+    const clonedCandidates = candidates.map(cloneCandidate)
+    const expansionStart = Date.now()
+    const expanded = await expandCandidates({
+      candidates: clonedCandidates,
+      loadNoteChunks: async (noteId) => normalizeRows(await readRowsForNoteFiltered(table, noteId)),
+      options: {},
+      env: {},
+    })
+    const expansionMs = Date.now() - expansionStart
+    const baseTotalMs = trace.timings?.totalMs ?? 0
+    return {
+      candidates: expanded.candidates,
+      trace: {
+        ...trace,
+        retriever: retrieverName,
+        timings: {
+          ...trace.timings,
+          expansionMs,
+          totalMs: baseTotalMs + expansionMs,
+        },
+        expansion: expanded.expansionTrace,
+      },
+    }
+  }
+
+  function recordRetriever({ byRetriever, name, question, candidates, trace }) {
+    byRetriever[name] = {
+      metrics: computeQuestionMetrics({ question, candidates, k: config.k }),
+      answerReadiness: computeAnswerReadiness({ question, candidates, k: config.k }),
+      trace,
+    }
+    latenciesByRetriever[name].push(trace.timings?.totalMs ?? 0)
   }
 
   async function runRetrieversForQuery(effectiveQuery, question) {
@@ -147,7 +203,10 @@ async function main() {
       throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${error.message}`)
     }
 
-    if (wantHybrid || wantHybridRerank || wantHybridCrossRerank) {
+    if (
+      wantHybrid || wantHybridRerank || wantHybridRerankExpand
+      || wantHybridCrossRerank || wantHybridCrossRerankExpand
+    ) {
       try {
         keywordOverfetch = await retrieveKeywordCandidates({
           query: effectiveQuery, k: HYBRID_OVERFETCH,
@@ -166,12 +225,13 @@ async function main() {
         ...vectorOverfetch.trace,
         candidates: vectorOverfetch.trace.candidates.slice(0, config.k),
       }
-      byRetriever.vector = {
-        metrics: computeQuestionMetrics({ question, candidates: topK, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: topK, k: config.k }),
+      recordRetriever({
+        byRetriever,
+        name: 'vector',
+        question,
+        candidates: topK,
         trace: traceTopK,
-      }
-      latenciesByRetriever.vector.push(traceTopK.timings.totalMs)
+      })
     }
 
     if (wantHybrid) {
@@ -189,15 +249,16 @@ async function main() {
         fusedCandidates: fused,
         fuseMs,
       })
-      byRetriever.hybrid = {
-        metrics: computeQuestionMetrics({ question, candidates: fused, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: fused, k: config.k }),
+      recordRetriever({
+        byRetriever,
+        name: 'hybrid',
+        question,
+        candidates: fused,
         trace,
-      }
-      latenciesByRetriever.hybrid.push(trace.timings.totalMs)
+      })
     }
 
-    if (wantHybridRerank) {
+    if (wantHybridRerank || wantHybridRerankExpand) {
       const fuseStart = Date.now()
       const fusedInput = rrfFuse(
         [vectorOverfetch.candidates, keywordOverfetch.candidates],
@@ -237,15 +298,32 @@ async function main() {
         },
         hybrid: hybridTrace,
       }
-      byRetriever['hybrid-rerank'] = {
-        metrics: computeQuestionMetrics({ question, candidates: reranked, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: reranked, k: config.k }),
-        trace,
+      if (wantHybridRerank) {
+        recordRetriever({
+          byRetriever,
+          name: 'hybrid-rerank',
+          question,
+          candidates: reranked,
+          trace,
+        })
       }
-      latenciesByRetriever['hybrid-rerank'].push(trace.timings.totalMs)
+      if (wantHybridRerankExpand) {
+        const expanded = await expandForEval({
+          candidates: reranked,
+          trace,
+          retrieverName: 'hybrid-rerank+expand',
+        })
+        recordRetriever({
+          byRetriever,
+          name: 'hybrid-rerank+expand',
+          question,
+          candidates: expanded.candidates,
+          trace: expanded.trace,
+        })
+      }
     }
 
-    if (wantHybridCrossRerank) {
+    if (wantHybridCrossRerank || wantHybridCrossRerankExpand) {
       const fuseStart = Date.now()
       const fusedInput = rrfFuse(
         [vectorOverfetch.candidates, keywordOverfetch.candidates],
@@ -286,15 +364,32 @@ async function main() {
         },
         hybrid: hybridTrace,
       }
-      byRetriever['hybrid-cross-rerank'] = {
-        metrics: computeQuestionMetrics({ question, candidates: reranked, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: reranked, k: config.k }),
-        trace,
+      if (wantHybridCrossRerank) {
+        recordRetriever({
+          byRetriever,
+          name: 'hybrid-cross-rerank',
+          question,
+          candidates: reranked,
+          trace,
+        })
       }
-      latenciesByRetriever['hybrid-cross-rerank'].push(trace.timings.totalMs)
+      if (wantHybridCrossRerankExpand) {
+        const expanded = await expandForEval({
+          candidates: reranked,
+          trace,
+          retrieverName: 'hybrid-cross-rerank+expand',
+        })
+        recordRetriever({
+          byRetriever,
+          name: 'hybrid-cross-rerank+expand',
+          question,
+          candidates: expanded.candidates,
+          trace: expanded.trace,
+        })
+      }
     }
 
-    if (wantMultiQuery) {
+    if (wantMultiQuery || wantMultiQueryExpand) {
       const queries = (Array.isArray(question.expandedQueries) && question.expandedQueries.length > 0)
         ? [effectiveQuery, ...question.expandedQueries]
         : [effectiveQuery]
@@ -304,15 +399,32 @@ async function main() {
         questionId: question.id,
         rerankStrategy: createHeuristicStrategy(),
       })
-      byRetriever['multi-query'] = {
-        metrics: computeQuestionMetrics({ question, candidates: result.candidates, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: result.candidates, k: config.k }),
-        trace: result.trace,
+      if (wantMultiQuery) {
+        recordRetriever({
+          byRetriever,
+          name: 'multi-query',
+          question,
+          candidates: result.candidates,
+          trace: result.trace,
+        })
       }
-      latenciesByRetriever['multi-query'].push(result.trace.timings?.totalMs ?? 0)
+      if (wantMultiQueryExpand) {
+        const expanded = await expandForEval({
+          candidates: result.candidates,
+          trace: result.trace,
+          retrieverName: 'multi-query+expand',
+        })
+        recordRetriever({
+          byRetriever,
+          name: 'multi-query+expand',
+          question,
+          candidates: expanded.candidates,
+          trace: expanded.trace,
+        })
+      }
     }
 
-    if (wantMultiQueryCrossRerank) {
+    if (wantMultiQueryCrossRerank || wantMultiQueryCrossRerankExpand) {
       const queries = (Array.isArray(question.expandedQueries) && question.expandedQueries.length > 0)
         ? [effectiveQuery, ...question.expandedQueries]
         : [effectiveQuery]
@@ -322,12 +434,29 @@ async function main() {
         questionId: question.id,
         rerankStrategy: crossEncoderStrategy,
       })
-      byRetriever['multi-query-cross-rerank'] = {
-        metrics: computeQuestionMetrics({ question, candidates: result.candidates, k: config.k }),
-        answerReadiness: computeAnswerReadiness({ question, candidates: result.candidates, k: config.k }),
-        trace: result.trace,
+      if (wantMultiQueryCrossRerank) {
+        recordRetriever({
+          byRetriever,
+          name: 'multi-query-cross-rerank',
+          question,
+          candidates: result.candidates,
+          trace: result.trace,
+        })
       }
-      latenciesByRetriever['multi-query-cross-rerank'].push(result.trace.timings?.totalMs ?? 0)
+      if (wantMultiQueryCrossRerankExpand) {
+        const expanded = await expandForEval({
+          candidates: result.candidates,
+          trace: result.trace,
+          retrieverName: 'multi-query-cross-rerank+expand',
+        })
+        recordRetriever({
+          byRetriever,
+          name: 'multi-query-cross-rerank+expand',
+          question,
+          candidates: expanded.candidates,
+          trace: expanded.trace,
+        })
+      }
     }
 
     return byRetriever
