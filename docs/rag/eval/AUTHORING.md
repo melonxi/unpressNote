@@ -1,10 +1,10 @@
 # RAG 黄金题集编写指南
 
-> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 32 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），让 10 条 retriever（含 `*+expand` 邻块回填路线）的对比报告能跑出有意义的 Recall@k / MRR / answer readiness 数字，并自动生成 `docs/rag/eval/latest-summary.md` 给 README / 简历用。
+> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 52 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），并包含一批带 graded relevance / hard negatives 的 P0-C hard slice，让 10 条 retriever（含 `*+expand` 邻块回填路线）的对比报告能跑出有意义的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness 数字，并自动生成 `docs/rag/eval/latest-summary.md` 给 README / 简历用。
 
 ## 为什么要写题集
 
-`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 32 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / answer readiness / by-category 数字上。
+`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 52 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness / by-category 数字上。
 
 写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，topK 证据的答案要点覆盖率是 Y.YY"。
 
@@ -12,18 +12,18 @@
 
 | 类别 | 数量建议 | 检验目标 |
 |---|---|---|
-| **A. 精确术语命中** | 3-4 条 | hybrid 的 keyword 路是否真的在补救 vector 漏召（"bge-m3 默认维度"、"LanceDB 表名是什么"、"项目用的 embedding 接口"）|
-| **B. 语义类长查询** | 4-6 条 | vector 是否仍是主力（"如何配置本地 embedding"、"我之前总结的 RAG 改进路线"）|
-| **C. 跨笔记场景** | 2-3 条 | 召回是否能跨多个 note 找到相关 chunk（"所有提到 hybrid retrieval 的笔记"）|
-| **D. 反例（双 miss 预期）** | 1-2 条 | 验证当问题在知识库外时，系统是否如预期 miss（用作 sanity check）|
-| **E. 多子句长查询** | 3-4 条 | 单 query embedding 命中不全；A3 multi-query 主战场（"既要…又要…还要…"）|
-| **F. 词汇错配 / 同义术语** | 3-4 条 | 用户用近义词与笔记术语不匹配；A1 cross-encoder + A3 协作场景（"怎么让 AI 答得靠谱" vs 笔记说"降低幻觉"）|
-| **G. 多轮指代** | 2-3 条 | A2 standalone query 唯一战场；带 `dialogHistory` 与 `rewrittenQuery` 字段，eval CLI 跑两遍对比 |
-| **H. 已独立单 query** | 1-2 条 | sanity 防错改：A2/A3 不该把简单题改坏（不填 expandedQueries 会让 multi-query 短路到 hybrid-rerank）|
-| **I. 跨块上下文 / small-to-big** | 2-3 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
-| **X. 非知识库请求** | 6-8 条 | 不应触发知识库引用的通用问题；作为 should-not-search 负例 sanity check |
+| **A. 精确术语命中** | 当前 3 条 | hybrid 的 keyword 路是否真的在补救 vector 漏召（"bge-m3 默认维度"、"LanceDB 表名是什么"、"项目用的 embedding 接口"）|
+| **B. 语义类长查询** | 当前 6 条 | vector 是否仍是主力（"如何配置本地 embedding"、"我之前总结的 RAG 改进路线"）|
+| **C. 跨笔记场景** | 当前 6 条 | 召回是否能跨多个 note 找到相关 chunk，并能区分相似但无关的 distractor |
+| **D. 反例（双 miss 预期）** | 当前 1 条 | 验证当问题在知识库外时，系统是否如预期 miss（用作 sanity check）|
+| **E. 多子句长查询** | 当前 3 条 | 单 query embedding 命中不全；A3 multi-query 主战场（"既要…又要…还要…"）|
+| **F. 词汇错配 / 同义术语** | 当前 8 条 | 用户用近义词与笔记术语不匹配；A1 cross-encoder + A3 协作场景（"怎么让 AI 答得靠谱" vs 笔记说"降低幻觉"）|
+| **G. 多轮指代** | 当前 7 条 | A2 standalone query 唯一战场；带 `dialogHistory` 与 `rewrittenQuery` 字段，eval CLI 跑两遍对比 |
+| **H. 已独立单 query** | 当前 1 条 | sanity 防错改：A2/A3 不该把简单题改坏（不填 expandedQueries 会让 multi-query 短路到 hybrid-rerank）|
+| **I. 跨块上下文 / small-to-big** | 当前 5 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
+| **X. 非知识库请求** | 当前 12 条 | 不应触发知识库引用的通用问题；作为 should-not-search 负例 sanity check |
 
-总数 30-35 条即可让 `summary.byCategory` 与 `summary.expectations` 出现可解释的差异。题量继续增加时优先补薄弱类别，而不是重复同类 query。
+当前 52 条已经足够让 `summary.byCategory` 与 `summary.expectations` 出现可解释差异。继续扩题时优先补薄弱类别和真实失败案例，而不是重复同类 query；每次扩 hard slice 后运行 `node --test scripts/rag-eval-baseline.test.js`，确保 C/F/G/I、graded judgments 和 hard negatives 不倒退。
 
 ## 字段速查
 
@@ -50,7 +50,14 @@
   "expandedQueries": [                    // 任何 class 可填；hand-authored "A3 expand 改写出"的 paraphrase 数组；multi-query / multi-query-cross-rerank 路线用 [question, ...expandedQueries] 喂 retrieveMultiQuery
     "...",
     "..."
-  ]
+  ],
+  "relevanceJudgments": [                 // P0-C hard 题推荐；用于 precision/nDCG/MAP
+    { "noteId": "primary-note-id", "grade": 3, "label": "primary" },
+    { "noteId": "supporting-note-id", "grade": 1, "label": "supporting" },
+    { "noteId": "confusable-note-id", "grade": 0, "label": "hard-negative" }
+  ],
+  "hardNegativeNoteIds": ["confusable-note-id"],
+  "hardNegativeChunkIds": ["confusable-note-id:0000:hash"]
 }
 ```
 
@@ -59,6 +66,23 @@
 - `rewrittenQuery` 出现 → `dialogHistory` 也必须出现。
 - `category === "G"` → `dialogHistory` + `rewrittenQuery` 都必须出现。
 - `expandedQueries` 出现时所有元素必须为非空字符串。
+- `relevanceJudgments` 出现时，每条 judgment 必须包含 `noteId` 或 `chunkId`，且 `grade` 是 0-3 的整数。
+- `hardNegativeNoteIds` / `hardNegativeChunkIds` 出现时，必须是非空字符串数组。
+
+### P0-C hard 题写法
+
+P0-C hard slice 的目标是打破 easy fixture 对 `hybrid-rerank` 的满分天花板。新增 hard 题优先写四类：C 跨笔记合成、F 词汇错配、G 多轮指代、I 跨块上下文；同时给相似但不该作为主证据的 note/chunk 标成 hard negative。
+
+`relevanceJudgments.grade` 的约定：
+
+| grade | 含义 | 示例 |
+|---|---|---|
+| 3 | 主证据，缺它答案就不完整 | 用户问 index profile，一定要命中 `seed-rag-lancedb-index-profile` |
+| 2 | 精确 supporting chunk，特别适合 I 类跨块题 | 同 section 邻块含有 window/boundary 限制 |
+| 1 | 背景或弱支持，命中有帮助但不是主答案 | golden-questions 解释 PointCov 指标 |
+| 0 | hard negative，语义接近但不应该被当作答案证据 | 问 cache-ui 时 citation note 只是前文干扰 |
+
+注意：同一个候选同时有 note 级和 chunk 级正相关 judgment 时，当前 evaluator 只按最高相关 key 计一次命中。为了避免把 Recall 分母写成不可达，除非你确实要测多个 chunk，否则同一道题不要同时给同一来源写 note 正例和 chunk 正例。
 
 ### 关键决策：用 noteId 还是 chunkId？
 
@@ -67,7 +91,7 @@
 | **`expectedNoteIds`（推荐起步）** | 简单——只要知道笔记 ID，眼看一下笔记列表就能填 | 95% 的题目，特别是首批 10-15 条 |
 | **`expectedChunkIds`** | 精确——能验"是否命中正确段落"而不只是"正确笔记"| 想测 chunking 切片质量、写测试要锁定具体段落时 |
 
-> **建议：第一轮全部用 `expectedNoteIds`。** 跑出 baseline，等真要诊断"vector 找对了笔记但段落不对"才升级到 chunkId 精度。
+> **建议：普通题优先用 `expectedNoteIds`，I 类和 chunking 诊断题再用 `expectedChunkIds`。** P0-C 之后，如果一题是为了区分"找对笔记但段落不对"，就应该升级到 chunkId / `relevanceJudgments` 精度。
 
 ## 找 noteId 的两种方法
 
@@ -92,7 +116,8 @@ const path = require('path');
 (async () => {
   const db = await lancedb.connect(process.env.RAG_DIR);
   const table = await db.openTable('rag_vectors');
-  const rows = await table.toArray();
+  const rowCount = await table.countRows();
+  const rows = rowCount > 0 ? await table.query().limit(rowCount).toArray() : [];
   const seen = new Map();
   for (const r of rows) {
     if (!seen.has(r.noteid)) {
@@ -226,7 +251,7 @@ CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever
    - **Overall**：10 retriever × 全 metric 汇总
    - **By category (MRR)**：10 retriever × A-I / X 类 MRR 矩阵；G 类同时呈现 original vs rewritten
    - **A1 / A2 / A3 / expansion expectations**：隐性期望（A1 cross-encoder lift on F、A2 rewrite recovery on G、A3 multi-query lift on E∪F、expansion lift on I），✅ / ❌ 标注
-   - **Top per-question wins / losses**：当前为 placeholder，等后续迭代补全
+   - **Top per-question wins / losses**：列出相邻 retriever pair 上 nDCG/MAP/MRR/precision 变化最大的题，优先用来定位瓶颈
 
 把 markdown summary 截图或粘贴到简历 / interview README 即可。
 

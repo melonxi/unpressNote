@@ -352,5 +352,379 @@
     "category": "I",
     "expectedAnswerPoints": ["windowN = 1", "maxExpandedTokens = 1200", "headingPath 必须完全相等", "MIN_OVERLAP_CHARS"],
     "tags": ["cross-chunk", "small-to-big", "runtime-expansion"]
+  },
+  {
+    "id": "rag-033",
+    "question": "如果我要解释 RAG 为什么既要能命中 bge-m3 这种配置项，又要确认 rag_vectors 的索引配置没漂移，应该引用哪几条笔记？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile", "seed-rag-hybrid-rrf"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "C",
+    "expectedAnswerPoints": ["bge-m3", "rag_vectors", "index-profile.json", "keyword"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 3, "label": "primary-model-config" },
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-index-profile" },
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 1, "label": "supporting-exact-term-retrieval" },
+      { "noteId": "seed-rag-golden-questions", "grade": 0, "label": "hard-negative-eval-metrics" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-golden-questions"],
+    "tags": ["cross-note", "hard", "embedding", "lancedb", "distractor"],
+    "expandedQueries": [
+      "bge-m3 embedding 配置和 rag_vectors index profile 有什么关系？",
+      "hybrid 为什么适合查 embeddingDim 和 index-profile.json？"
+    ]
+  },
+  {
+    "id": "rag-034",
+    "question": "从“答案能被用户检查”和“检索指标能说明找没找对”两个角度看，citation 和黄金题集分别承担什么角色？",
+    "expectedNoteIds": ["seed-rag-citation-next", "seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "C",
+    "expectedAnswerPoints": ["noteId", "chunkId", "Hit@5", "Recall@5", "MRR"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-citation-next", "grade": 3, "label": "primary-citation" },
+      { "noteId": "seed-rag-golden-questions", "grade": 3, "label": "primary-eval" },
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 1, "label": "supporting-retrieval" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 0, "label": "hard-negative-cache-ui" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-cache-ui-next"],
+    "tags": ["cross-note", "hard", "citation", "eval", "distractor"],
+    "expandedQueries": [
+      "citation 怎么让答案可核验？",
+      "黄金题集用哪些指标评估检索？"
+    ]
+  },
+  {
+    "id": "rag-035",
+    "question": "索引重建这件事里，哪些内容说明“什么时候要重建”，哪些内容说明“用户怎么知道重建好了”？",
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile", "seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "C",
+    "expectedAnswerPoints": ["embeddingModel", "embeddingDim", "deleteSavedRagIndex", "索引状态", "重建按钮"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-rebuild-rule" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 3, "label": "primary-rebuild-ui" },
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 1, "label": "supporting-embedding-drift" },
+      { "noteId": "seed-rag-citation-next", "grade": 0, "label": "hard-negative-citation" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-citation-next"],
+    "tags": ["cross-note", "hard", "rebuild", "cache", "distractor"],
+    "expandedQueries": [
+      "embedding 配置变化后为什么要删除旧 ragVectorStore？",
+      "重建 UI 应该展示哪些索引状态？"
+    ]
+  },
+  {
+    "id": "rag-036",
+    "question": "我想把 RAG 的“找得准”和“讲得全”放在一段里说明，应该同时引用 hybrid RRF 和 small-to-big 的哪些观点？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf", "seed-rag-parent-child-context"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "C",
+    "expectedAnswerPoints": ["RRF", "vector retriever", "keyword retriever", "小 chunk 负责找准", "大上下文负责讲全"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-retrieval-fusion" },
+      { "noteId": "seed-rag-parent-child-context", "grade": 3, "label": "primary-context-expansion" },
+      { "noteId": "seed-rag-golden-questions", "grade": 1, "label": "supporting-metrics" },
+      { "noteId": "seed-rag-citation-next", "grade": 0, "label": "hard-negative-citation" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-citation-next"],
+    "tags": ["cross-note", "hard", "hybrid", "small-to-big", "distractor"],
+    "expandedQueries": [
+      "hybrid RRF 如何提升检索定位？",
+      "small-to-big 如何补全生成上下文？"
+    ]
+  },
+  {
+    "id": "rag-037",
+    "question": "本地资料里说的“别把旧向量拿来凑合用”具体是哪套防漂移机制？",
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["index-profile.json", "embeddingModel", "embeddingDim", "拒绝复用旧索引"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-profile-guard" },
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 1, "label": "supporting-embedding-space" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 0, "label": "hard-negative-rebuild-ui" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-cache-ui-next"],
+    "tags": ["vocab-mismatch", "hard", "profile", "distractor"],
+    "expandedQueries": [
+      "旧向量索引为什么不能直接复用？",
+      "index-profile.json 如何校验 embedding 配置一致？"
+    ]
+  },
+  {
+    "id": "rag-038",
+    "question": "哪些笔记能证明“搜索不是只靠语义猜，而是还要照顾代码词和配置词”？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["keyword retriever", "表名", "模型名", "配置项", "RRF"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-keyword-hybrid" },
+      { "noteId": "seed-rag-golden-questions", "grade": 1, "label": "supporting-exact-term-tests" },
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 0, "label": "hard-negative-model-config" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-embedding-bge-m3"],
+    "tags": ["vocab-mismatch", "hard", "hybrid", "distractor"],
+    "expandedQueries": [
+      "hybrid retrieval 为什么能处理代码 token 和配置项？",
+      "keyword retriever 在 RRF 里补什么？"
+    ]
+  },
+  {
+    "id": "rag-039",
+    "question": "如果用户说“回答要能落回原文，不要只凭感觉说”，应该找哪条 RAG 改造线？",
+    "expectedNoteIds": ["seed-rag-citation-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["回指", "noteId", "chunkId", "核验"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-citation-next", "grade": 3, "label": "primary-citable-answer" },
+      { "noteId": "seed-rag-golden-questions", "grade": 1, "label": "supporting-retrieval-metrics" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 0, "label": "hard-negative-cache-ui" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-cache-ui-next"],
+    "tags": ["vocab-mismatch", "hard", "citation", "distractor"],
+    "expandedQueries": [
+      "如何让 RAG 答案可追踪到原始笔记？",
+      "citation 如何降低幻觉并支持核验？"
+    ]
+  },
+  {
+    "id": "rag-040",
+    "question": "“别反复干同一份活”在 RAG 索引里对应什么设计？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["contentHash", "避免重复计算", "Cached chunks"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-cache-ui-next", "grade": 3, "label": "primary-cache" },
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 1, "label": "supporting-rebuild-flow" },
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 0, "label": "hard-negative-retrieval-fusion" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-hybrid-rrf"],
+    "tags": ["vocab-mismatch", "hard", "cache", "distractor"],
+    "expandedQueries": [
+      "RAG 怎么跳过没变化的 chunk embedding？",
+      "contentHash 在索引缓存里起什么作用？"
+    ]
+  },
+  {
+    "id": "rag-041",
+    "question": "要判断检索结果是不是“证据足够回答”，除了命中来源还要看哪个覆盖指标？",
+    "expectedNoteIds": ["seed-rag-golden-questions"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "F",
+    "expectedAnswerPoints": ["answer readiness", "PointCov", "expectedAnswerPoints"],
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-golden-questions", "grade": 3, "label": "primary-pointcov" },
+      { "noteId": "seed-rag-parent-child-context", "grade": 1, "label": "supporting-expansion-pointcov" },
+      { "noteId": "seed-rag-citation-next", "grade": 0, "label": "hard-negative-citation-only" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-citation-next"],
+    "tags": ["vocab-mismatch", "hard", "eval", "distractor"],
+    "expandedQueries": [
+      "answer readiness 和 PointCov 分别看什么？",
+      "expectedAnswerPoints 在检索评估里怎么用？"
+    ]
+  },
+  {
+    "id": "rag-042",
+    "question": "那它为什么不能直接沿用？",
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["旧向量索引不能直接复用", "embedding 空间", "embeddingModel", "embeddingDim"],
+    "dialogHistory": [
+      { "role": "user", "content": "如果我把 embedding 模型从 bge-m3 换掉，旧索引还能继续用吗？" },
+      { "role": "assistant", "content": "不能直接用，旧向量和新向量不在同一个空间。" }
+    ],
+    "rewrittenQuery": "embedding 模型或维度变化后，旧向量索引为什么不能直接复用？",
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 3, "label": "primary-embedding-space" },
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-profile-check" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 0, "label": "hard-negative-rebuild-button" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-cache-ui-next"],
+    "tags": ["coreference", "hard", "embedding", "distractor"],
+    "expandedQueries": [
+      "旧向量和新 embedding 空间不一致会怎样？",
+      "index-profile.json 怎么发现 embeddingModel 或 embeddingDim 变化？"
+    ]
+  },
+  {
+    "id": "rag-043",
+    "question": "和前面那条相比，它解决的不是同一个问题吧？",
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["索引状态", "进度", "重建按钮", "避免重复计算"],
+    "dialogHistory": [
+      { "role": "user", "content": "citation 这条线是不是负责让答案能回指到 noteId 和 chunkId？" },
+      { "role": "assistant", "content": "对，它主要解决答案可核验和来源回指。" },
+      { "role": "user", "content": "那 cache-ui 呢？" }
+    ],
+    "rewrittenQuery": "RAG cache-ui 路线相对 citation 路线主要解决哪些索引状态、重建进度和重复计算问题？",
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-cache-ui-next", "grade": 3, "label": "primary-cache-ui" },
+      { "noteId": "seed-rag-citation-next", "grade": 0, "label": "hard-negative-previous-topic" },
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 1, "label": "supporting-rebuild-flow" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-citation-next"],
+    "tags": ["coreference", "hard", "cache", "distractor"],
+    "expandedQueries": [
+      "cache-ui 和 citation 的区别是什么？",
+      "cache-ui 如何展示索引状态和重建进度？"
+    ]
+  },
+  {
+    "id": "rag-044",
+    "question": "这个策略里的两个列表最后怎么合到一起？",
+    "expectedNoteIds": ["seed-rag-hybrid-rrf"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["vector retriever", "keyword retriever", "RRF", "reciprocal rank fusion"],
+    "dialogHistory": [
+      { "role": "user", "content": "hybrid retrieval 为什么同时跑语义和关键词？" },
+      { "role": "assistant", "content": "vector 负责语义相似，keyword 负责表名、模型名、配置项和代码 token。" }
+    ],
+    "rewrittenQuery": "hybrid retrieval 的 vector retriever 和 keyword retriever 两个候选列表如何通过 RRF 合并？",
+    "relevanceJudgments": [
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-rrf" },
+      { "noteId": "seed-rag-golden-questions", "grade": 1, "label": "supporting-hybrid-eval" },
+      { "noteId": "seed-rag-embedding-bge-m3", "grade": 0, "label": "hard-negative-model-only" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-embedding-bge-m3"],
+    "tags": ["coreference", "hard", "hybrid", "distractor"],
+    "expandedQueries": [
+      "RRF 如何融合 vector 和 keyword 排名？",
+      "reciprocal rank fusion 在 hybrid retrieval 中怎么用？"
+    ]
+  },
+  {
+    "id": "rag-045",
+    "question": "这个窗口如果打到边界会发生什么？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": ["seed-rag-parent-child-context:0001:cacc7c62"],
+    "mustCite": true,
+    "category": "G",
+    "expectedAnswerPoints": ["windowN = 1", "边界 chunk", "只能补入存在的那个邻块"],
+    "dialogHistory": [
+      { "role": "user", "content": "small-to-big 的同 section 邻块回填默认窗口是多少？" },
+      { "role": "assistant", "content": "默认 windowN = 1，会补同 section 前后各一个邻块。" }
+    ],
+    "rewrittenQuery": "small-to-big context expansion 的 windowN = 1 命中边界 chunk 时会如何回填邻块？",
+    "relevanceJudgments": [
+      { "chunkId": "seed-rag-parent-child-context:0001:cacc7c62", "grade": 3, "label": "primary-boundary-window" },
+      { "chunkId": "seed-rag-parent-child-context:0000:b9fbd512", "grade": 1, "label": "supporting-window-defaults" },
+      { "noteId": "seed-rag-cache-ui-next", "grade": 0, "label": "hard-negative-rebuild-ui" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-cache-ui-next"],
+    "hardNegativeChunkIds": ["seed-rag-cache-ui-next:0000:2eb8af2f"],
+    "tags": ["coreference", "hard", "cross-chunk", "distractor"],
+    "expandedQueries": [
+      "windowN = 1 命中边界 chunk 时补哪些邻块？",
+      "small-to-big 邻块回填边界条件是什么？"
+    ]
+  },
+  {
+    "id": "rag-046",
+    "question": "命中“填充段落三”时，评估应该如何证明邻块回填带来了前文里的限制和原因？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": ["seed-rag-parent-child-context:0001:cacc7c62"],
+    "mustCite": true,
+    "category": "I",
+    "expectedAnswerPoints": ["PointCov", "windowN = 1", "headingPath 必须完全相等", "邻块回填"],
+    "relevanceJudgments": [
+      { "chunkId": "seed-rag-parent-child-context:0001:cacc7c62", "grade": 3, "label": "primary-hit-chunk" },
+      { "chunkId": "seed-rag-parent-child-context:0000:b9fbd512", "grade": 2, "label": "supporting-adjacent-context" },
+      { "noteId": "seed-rag-golden-questions", "grade": 1, "label": "supporting-pointcov-metric" },
+      { "noteId": "seed-rag-hybrid-rrf", "grade": 0, "label": "hard-negative-fusion" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-hybrid-rrf"],
+    "hardNegativeChunkIds": ["seed-rag-hybrid-rrf:0000:e5ba74cf"],
+    "tags": ["cross-chunk", "hard", "small-to-big", "distractor"]
+  },
+  {
+    "id": "rag-047",
+    "question": "small-to-big 里“找得准”和“证据讲得全”分别落在哪些相邻 chunk 信息上？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": ["seed-rag-parent-child-context:0000:b9fbd512", "seed-rag-parent-child-context:0001:cacc7c62"],
+    "mustCite": true,
+    "category": "I",
+    "expectedAnswerPoints": ["小 chunk 负责找准", "大上下文负责讲全", "前一个和后一个 chunk", "边界 chunk"],
+    "relevanceJudgments": [
+      { "chunkId": "seed-rag-parent-child-context:0000:b9fbd512", "grade": 3, "label": "primary-small-to-big-definition" },
+      { "chunkId": "seed-rag-parent-child-context:0001:cacc7c62", "grade": 2, "label": "supporting-window-boundary" },
+      { "noteId": "seed-rag-citation-next", "grade": 0, "label": "hard-negative-citation" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-citation-next"],
+    "hardNegativeChunkIds": ["seed-rag-citation-next:0000:afbb5a51"],
+    "tags": ["cross-chunk", "hard", "small-to-big", "distractor"]
+  },
+  {
+    "id": "rag-048",
+    "question": "为什么同 section 的约束会影响邻块扩展，而不是随便把别的笔记拼进来？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": ["seed-rag-parent-child-context:0000:b9fbd512"],
+    "mustCite": true,
+    "category": "I",
+    "expectedAnswerPoints": ["headingPath 必须完全相等", "避免跨 section 混入无关上下文", "MIN_OVERLAP_CHARS"],
+    "relevanceJudgments": [
+      { "chunkId": "seed-rag-parent-child-context:0000:b9fbd512", "grade": 3, "label": "primary-section-boundary" },
+      { "chunkId": "seed-rag-parent-child-context:0001:cacc7c62", "grade": 1, "label": "supporting-same-section-neighbor" },
+      { "noteId": "seed-rag-lancedb-index-profile", "grade": 0, "label": "hard-negative-index-schema" }
+    ],
+    "hardNegativeNoteIds": ["seed-rag-lancedb-index-profile"],
+    "hardNegativeChunkIds": ["seed-rag-lancedb-index-profile:0000:3a6f6519"],
+    "tags": ["cross-chunk", "hard", "small-to-big", "distractor"]
+  },
+  {
+    "id": "rag-049",
+    "question": "帮我把下面这段中文润色得更有礼貌：麻烦你快点回。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "writing"]
+  },
+  {
+    "id": "rag-050",
+    "question": "写一个 SQL 查询，统计 users 表里每个城市的人数。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "general-sql"]
+  },
+  {
+    "id": "rag-051",
+    "question": "今天上海适合穿短袖吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "weather"]
+  },
+  {
+    "id": "rag-052",
+    "question": "给我一个三天健身计划，不需要引用我的笔记。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "tags": ["negative", "should-not-search", "planning"]
   }
 ]
