@@ -52,6 +52,7 @@ const {
   getCategory,
   aggregateByCategory,
   buildExpectations,
+  buildTopPerQuestionDeltas,
 } = require('./rag-eval-retrieval-lib')
 const { renderMarkdownSummary } = require('./rag-eval-summary-md')
 
@@ -516,6 +517,11 @@ async function main() {
     byCategory,
     expectations,
     deltas: computeDeltas(summaryByRetriever),
+    topPerQuestionDeltas: buildTopPerQuestionDeltas({
+      results: perQuestion,
+      retrievers: config.retrievers,
+      limit: 12,
+    }),
     wins,
   }
 

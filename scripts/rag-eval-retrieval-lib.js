@@ -32,6 +32,39 @@ function validateQuestion(question, index) {
     }
   }
 
+  if (question.relevanceJudgments !== undefined) {
+    if (!Array.isArray(question.relevanceJudgments)) {
+      throw new Error(`${prefix} relevanceJudgments must be an array`)
+    }
+    question.relevanceJudgments.forEach((judgment, j) => {
+      if (!judgment || typeof judgment !== 'object' || Array.isArray(judgment)) {
+        throw new Error(`${prefix} relevanceJudgments[${j}] must be an object`)
+      }
+      const hasChunkId = typeof judgment.chunkId === 'string' && judgment.chunkId.length > 0
+      const hasNoteId = typeof judgment.noteId === 'string' && judgment.noteId.length > 0
+      if (!hasChunkId && !hasNoteId) {
+        throw new Error(`${prefix} relevanceJudgments[${j}] must include chunkId or noteId`)
+      }
+      const grade = judgment.grade
+      if (!Number.isInteger(grade) || grade < 0 || grade > 3) {
+        throw new Error(`${prefix} relevanceJudgments[${j}].grade must be an integer from 0 to 3`)
+      }
+      if (judgment.label !== undefined && typeof judgment.label !== 'string') {
+        throw new Error(`${prefix} relevanceJudgments[${j}].label must be a string`)
+      }
+    })
+  }
+
+  for (const field of ['hardNegativeNoteIds', 'hardNegativeChunkIds']) {
+    if (question[field] !== undefined) {
+      const ok = Array.isArray(question[field])
+        && question[field].every((id) => typeof id === 'string' && id.length > 0)
+      if (!ok) {
+        throw new Error(`${prefix} ${field} must be an array of non-empty strings`)
+      }
+    }
+  }
+
   if (question.category !== undefined) {
     const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X']
     if (typeof question.category !== 'string' || !allowed.includes(question.category)) {
@@ -248,6 +281,9 @@ function formatTerminalSummary(summary, reportPath) {
   const header = padCell('', labelWidth)
     + padCell('Hit@5', 8)
     + padCell('Recall@5', 10)
+    + padCell('Prec@5', 8)
+    + padCell('nDCG@5', 8)
+    + padCell('MAP@5', 8)
     + padCell('MRR', 7)
     + padCell('AnsReady', 10)
     + padCell('PointCov', 10)
@@ -261,6 +297,9 @@ function formatTerminalSummary(summary, reportPath) {
       padCell(name, labelWidth)
       + padCell(formatNumber(m.hitRateAtK), 8)
       + padCell(formatNumber(m.recallAtK), 10)
+      + padCell(formatNumber(m.precisionAtK), 8)
+      + padCell(formatNumber(m.ndcgAtK), 8)
+      + padCell(formatNumber(m.mapAtK), 8)
       + padCell(formatNumber(m.mrr), 7)
       + padCell(formatNumber(m.answerReadiness?.answerReadyRate), 10)
       + padCell(formatNumber(m.answerReadiness?.pointCoverage), 10)
@@ -277,6 +316,9 @@ function formatTerminalSummary(summary, reportPath) {
         padCell(label, labelWidth)
         + padCell(formatSignedNumber(d.hitRateAtK), 8)
         + padCell(formatSignedNumber(d.recallAtK), 10)
+        + padCell(formatSignedNumber(d.precisionAtK), 8)
+        + padCell(formatSignedNumber(d.ndcgAtK), 8)
+        + padCell(formatSignedNumber(d.mapAtK), 8)
         + padCell(formatSignedNumber(d.mrr), 7),
       )
     }
@@ -339,10 +381,96 @@ function computeDeltas(byRetrieverSummary) {
       to,
       hitRateAtK: b.hitRateAtK - a.hitRateAtK,
       recallAtK: b.recallAtK - a.recallAtK,
+      precisionAtK: b.precisionAtK == null || a.precisionAtK == null ? null : b.precisionAtK - a.precisionAtK,
+      ndcgAtK: b.ndcgAtK == null || a.ndcgAtK == null ? null : b.ndcgAtK - a.ndcgAtK,
+      mapAtK: b.mapAtK == null || a.mapAtK == null ? null : b.mapAtK - a.mapAtK,
       mrr: b.mrr - a.mrr,
     })
   }
   return deltas
+}
+
+function metricDelta(fromValue, toValue) {
+  if (fromValue == null || toValue == null) return null
+  return toValue - fromValue
+}
+
+function boolDelta(fromValue, toValue) {
+  if (fromValue == null || toValue == null) return null
+  return Number(Boolean(toValue)) - Number(Boolean(fromValue))
+}
+
+function deltaMagnitude(delta) {
+  return Math.max(
+    Math.abs(delta.mrr ?? 0),
+    Math.abs(delta.ndcgAtK ?? 0),
+    Math.abs(delta.precisionAtK ?? 0),
+    Math.abs(delta.recallAtK ?? 0),
+    Math.abs(delta.averagePrecisionAtK ?? 0),
+    Math.abs(delta.answerReady ?? 0),
+    Math.abs(delta.pointCoverage ?? 0),
+  )
+}
+
+function deltaDirection(delta) {
+  const ordered = [
+    delta.mrr,
+    delta.ndcgAtK,
+    delta.precisionAtK,
+    delta.recallAtK,
+    delta.averagePrecisionAtK,
+    delta.answerReady,
+    delta.pointCoverage,
+  ]
+  const first = ordered.find((value) => value != null && Math.abs(value) > 1e-12)
+  if (first == null) return 'tie'
+  return first > 0 ? 'win' : 'loss'
+}
+
+function buildTopPerQuestionDeltas({ results, retrievers, limit = 12 }) {
+  const rows = []
+  const list = Array.isArray(results) ? results : []
+  const names = Array.isArray(retrievers) ? retrievers : []
+
+  for (const result of list) {
+    for (let i = 0; i < names.length - 1; i += 1) {
+      const from = names[i]
+      const to = names[i + 1]
+      const fromEntry = result.byRetriever?.[from]
+      const toEntry = result.byRetriever?.[to]
+      const fromMetrics = fromEntry?.metrics
+      const toMetrics = toEntry?.metrics
+      if (!fromMetrics || !toMetrics || !fromMetrics.scored || !toMetrics.scored) continue
+
+      const delta = {
+        hit: boolDelta(fromMetrics.hit, toMetrics.hit),
+        recallAtK: metricDelta(fromMetrics.recallAtK, toMetrics.recallAtK),
+        precisionAtK: metricDelta(fromMetrics.precisionAtK, toMetrics.precisionAtK),
+        ndcgAtK: metricDelta(fromMetrics.ndcgAtK, toMetrics.ndcgAtK),
+        averagePrecisionAtK: metricDelta(fromMetrics.averagePrecisionAtK, toMetrics.averagePrecisionAtK),
+        mrr: metricDelta(fromMetrics.mrr, toMetrics.mrr),
+        answerReady: boolDelta(fromEntry.answerReadiness?.answerReady, toEntry.answerReadiness?.answerReady),
+        pointCoverage: metricDelta(fromEntry.answerReadiness?.pointCoverage, toEntry.answerReadiness?.pointCoverage),
+      }
+      const magnitude = deltaMagnitude(delta)
+      if (magnitude <= 1e-12) continue
+      rows.push({
+        questionId: result.id,
+        question: result.question,
+        category: result.category,
+        from,
+        to,
+        direction: deltaDirection(delta),
+        magnitude,
+        delta,
+      })
+    }
+  }
+
+  return rows
+    .sort((a, b) => b.magnitude - a.magnitude)
+    .slice(0, limit)
+    .map(({ magnitude, ...row }) => row)
 }
 
 const LEGACY_TAG_TO_CATEGORY = {
@@ -370,13 +498,17 @@ function averageMetricsAcrossEntries(entries) {
   if (entries.length === 0) return null
   const sum = {
     mrr: 0, hitRateAtK: 0, recallAtK: 0,
+    precisionAtK: 0, ndcgAtK: 0, mapAtK: 0,
     answerReadyRate: 0, pointCoverage: 0,
   }
-  let mrrCount = 0, hitCount = 0, recallCount = 0, ansCount = 0, pcCount = 0
+  let mrrCount = 0, hitCount = 0, recallCount = 0, precisionCount = 0, ndcgCount = 0, mapCount = 0, ansCount = 0, pcCount = 0
   for (const e of entries) {
     if (e?.metrics?.mrr != null) { sum.mrr += e.metrics.mrr; mrrCount += 1 }
     if (e?.metrics?.hitRateAtK != null) { sum.hitRateAtK += e.metrics.hitRateAtK; hitCount += 1 }
     if (e?.metrics?.recallAtK != null) { sum.recallAtK += e.metrics.recallAtK; recallCount += 1 }
+    if (e?.metrics?.precisionAtK != null) { sum.precisionAtK += e.metrics.precisionAtK; precisionCount += 1 }
+    if (e?.metrics?.ndcgAtK != null) { sum.ndcgAtK += e.metrics.ndcgAtK; ndcgCount += 1 }
+    if (e?.metrics?.averagePrecisionAtK != null) { sum.mapAtK += e.metrics.averagePrecisionAtK; mapCount += 1 }
     if (e?.answerReadiness?.answerReady != null) {
       sum.answerReadyRate += e.answerReadiness.answerReady ? 1 : 0
       ansCount += 1
@@ -387,6 +519,9 @@ function averageMetricsAcrossEntries(entries) {
     mrr: mrrCount > 0 ? sum.mrr / mrrCount : null,
     hitRateAtK: hitCount > 0 ? sum.hitRateAtK / hitCount : null,
     recallAtK: recallCount > 0 ? sum.recallAtK / recallCount : null,
+    precisionAtK: precisionCount > 0 ? sum.precisionAtK / precisionCount : null,
+    ndcgAtK: ndcgCount > 0 ? sum.ndcgAtK / ndcgCount : null,
+    mapAtK: mapCount > 0 ? sum.mapAtK / mapCount : null,
     answerReadiness: {
       answerReadyRate: ansCount > 0 ? sum.answerReadyRate / ansCount : null,
       pointCoverage: pcCount > 0 ? sum.pointCoverage / pcCount : null,
@@ -426,7 +561,7 @@ function mergeCategories(categoryEntries, retrievers) {
   if (categoryEntries.length === 0) return {}
   const out = {}
   for (const name of retrievers) {
-    let mrrSum = 0, hitSum = 0, recallSum = 0, ansSum = 0, pcSum = 0
+    let mrrSum = 0, hitSum = 0, recallSum = 0, precisionSum = 0, ndcgSum = 0, mapSum = 0, ansSum = 0, pcSum = 0
     let totalQ = 0
     for (const cat of categoryEntries) {
       const m = cat.byRetriever?.[name]
@@ -435,6 +570,9 @@ function mergeCategories(categoryEntries, retrievers) {
       if (m.mrr != null) mrrSum += m.mrr * w
       if (m.hitRateAtK != null) hitSum += m.hitRateAtK * w
       if (m.recallAtK != null) recallSum += m.recallAtK * w
+      if (m.precisionAtK != null) precisionSum += m.precisionAtK * w
+      if (m.ndcgAtK != null) ndcgSum += m.ndcgAtK * w
+      if (m.mapAtK != null) mapSum += m.mapAtK * w
       if (m.answerReadiness?.answerReadyRate != null) ansSum += m.answerReadiness.answerReadyRate * w
       if (m.answerReadiness?.pointCoverage != null) pcSum += m.answerReadiness.pointCoverage * w
       totalQ += w
@@ -444,6 +582,9 @@ function mergeCategories(categoryEntries, retrievers) {
       mrr: mrrSum / totalQ,
       hitRateAtK: hitSum / totalQ,
       recallAtK: recallSum / totalQ,
+      precisionAtK: precisionSum / totalQ,
+      ndcgAtK: ndcgSum / totalQ,
+      mapAtK: mapSum / totalQ,
       answerReadiness: {
         answerReadyRate: ansSum / totalQ,
         pointCoverage: pcSum / totalQ,
@@ -560,4 +701,5 @@ module.exports = {
   aggregateByCategory,
   mergeCategories,
   buildExpectations,
+  buildTopPerQuestionDeltas,
 }

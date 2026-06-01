@@ -9,6 +9,7 @@ const {
   aggregateByCategory,
   mergeCategories,
   buildExpectations,
+  buildTopPerQuestionDeltas,
 } = require('./rag-eval-retrieval-lib')
 
 test('validateQuestion accepts a well-formed question', () => {
@@ -34,6 +35,53 @@ test('validateQuestion rejects malformed entries with index in message', () => {
 
 test('validateQuestions rejects non-array fixture', () => {
   assert.throws(() => validateQuestions({ not: 'array' }), /must be an array/)
+})
+
+test('validateQuestion accepts graded relevance judgments and hard negatives', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q-judged',
+    question: 'why?',
+    expectedNoteIds: [],
+    expectedChunkIds: [],
+    mustCite: true,
+    relevanceJudgments: [
+      { chunkId: 'note-a:0001:aaaa', grade: 3 },
+      { noteId: 'note-b', grade: 1, label: 'supporting' },
+      { chunkId: 'note-c:0001:cccc', grade: 0, label: 'hard-negative' },
+    ],
+    hardNegativeNoteIds: ['note-z'],
+    hardNegativeChunkIds: ['note-y:0001:yyyy'],
+  }, 0))
+})
+
+test('validateQuestion rejects malformed relevance judgments and hard negatives', () => {
+  const base = {
+    id: 'q-bad',
+    question: 'why?',
+    expectedNoteIds: [],
+    expectedChunkIds: [],
+    mustCite: true,
+  }
+  assert.throws(
+    () => validateQuestion({ ...base, relevanceJudgments: [{ grade: 1 }] }, 0),
+    /relevanceJudgments\[0\].*chunkId or noteId/,
+  )
+  assert.throws(
+    () => validateQuestion({ ...base, relevanceJudgments: [{ noteId: 'n1', grade: 4 }] }, 0),
+    /relevanceJudgments\[0\].grade/,
+  )
+  assert.throws(
+    () => validateQuestion({ ...base, relevanceJudgments: 'bad' }, 0),
+    /relevanceJudgments must be an array/,
+  )
+  assert.throws(
+    () => validateQuestion({ ...base, hardNegativeNoteIds: [42] }, 0),
+    /hardNegativeNoteIds/,
+  )
+  assert.throws(
+    () => validateQuestion({ ...base, hardNegativeChunkIds: 'bad' }, 0),
+    /hardNegativeChunkIds/,
+  )
 })
 
 test('resolveConfigFromEnv requires AIDOC_RAG_VECTOR_STORE', () => {
@@ -241,6 +289,57 @@ test('computeDeltas returns empty array when only one retriever ran', () => {
   assert.deepEqual(computeDeltas({ vector: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.4 } }), [])
 })
 
+function comparisonEntry({ mrr, recall = 1, precision = 1, ndcg = 1, ap = 1, answerReady = true, pointCoverage = 1 }) {
+  return {
+    metrics: {
+      scored: true,
+      hit: mrr > 0,
+      mrr,
+      recallAtK: recall,
+      precisionAtK: precision,
+      ndcgAtK: ndcg,
+      averagePrecisionAtK: ap,
+    },
+    answerReadiness: { answerReady, pointCoverage },
+  }
+}
+
+test('buildTopPerQuestionDeltas ranks adjacent retriever wins and losses', () => {
+  const results = [
+    {
+      id: 'g1',
+      category: 'G',
+      byRetriever: {
+        'hybrid-rerank': comparisonEntry({ mrr: 1, precision: 1, ndcg: 1 }),
+        'hybrid-cross-rerank': comparisonEntry({ mrr: 0.5, precision: 0.8, ndcg: 0.6 }),
+      },
+    },
+    {
+      id: 'f1',
+      category: 'F',
+      byRetriever: {
+        hybrid: comparisonEntry({ mrr: 0.4, precision: 0.5, ndcg: 0.5 }),
+        'hybrid-rerank': comparisonEntry({ mrr: 0.8, precision: 1, ndcg: 0.9 }),
+      },
+    },
+  ]
+
+  const out = buildTopPerQuestionDeltas({
+    results,
+    retrievers: ['hybrid', 'hybrid-rerank', 'hybrid-cross-rerank'],
+    limit: 5,
+  })
+
+  assert.equal(out[0].questionId, 'g1')
+  assert.equal(out[0].from, 'hybrid-rerank')
+  assert.equal(out[0].to, 'hybrid-cross-rerank')
+  assert.equal(out[0].direction, 'loss')
+  assert.equal(out[0].delta.mrr, -0.5)
+  assert.equal(out[0].delta.precisionAtK, -0.19999999999999996)
+  assert.equal(out[1].questionId, 'f1')
+  assert.equal(out[1].direction, 'win')
+})
+
 test('buildReport produces nested byRetriever shape with winner per question', () => {
   const config = {
     k: 5,
@@ -378,26 +477,26 @@ test('formatTerminalSummary renders a vector-vs-hybrid table with delta and wins
     questions: 20, scoredQuestions: 18, unscoredQuestions: 2,
     byRetriever: {
       vector: {
-        hitRateAtK: 0.61, recallAtK: 0.62, mrr: 0.51,
+        hitRateAtK: 0.61, recallAtK: 0.62, precisionAtK: 0.52, ndcgAtK: 0.53, mapAtK: 0.54, mrr: 0.51,
         answerReadiness: { answerReadyRate: 0.5, pointCoverage: 0.7 },
         latency: { p50Ms: 132, p95Ms: 280 },
       },
       hybrid: {
-        hitRateAtK: 0.78, recallAtK: 0.78, mrr: 0.65,
+        hitRateAtK: 0.78, recallAtK: 0.78, precisionAtK: 0.72, ndcgAtK: 0.73, mapAtK: 0.74, mrr: 0.65,
         answerReadiness: { answerReadyRate: 0.72, pointCoverage: 0.86 },
         latency: { p50Ms: 140, p95Ms: 290 },
       },
     },
-    deltas: [{ from: 'vector', to: 'hybrid', hitRateAtK: 0.17, recallAtK: 0.16, mrr: 0.14 }],
+    deltas: [{ from: 'vector', to: 'hybrid', hitRateAtK: 0.17, recallAtK: 0.16, precisionAtK: 0.20, ndcgAtK: 0.20, mapAtK: 0.20, mrr: 0.14 }],
     wins: { vector: 2, hybrid: 11, tie: 5, bothMiss: 2 },
   }
   const text = formatTerminalSummary(summary, 'docs/rag/eval/latest-report.json')
 
   assert.match(text, /^RAG Retrieval Eval \(vector vs hybrid\)$/m)
   assert.match(text, /Questions: 20.*Scored: 18.*Unscored: 2/)
-  assert.match(text, /vector\s+0\.61\s+0\.62\s+0\.51\s+0\.50\s+0\.70\s+132ms\s+280ms/)
-  assert.match(text, /hybrid\s+0\.78\s+0\.78\s+0\.65\s+0\.72\s+0\.86\s+140ms\s+290ms/)
-  assert.match(text, /vector->hybrid\s+\+0\.17\s+\+0\.16\s+\+0\.14/)
+  assert.match(text, /vector\s+0\.61\s+0\.62\s+0\.52\s+0\.53\s+0\.54\s+0\.51\s+0\.50\s+0\.70\s+132ms\s+280ms/)
+  assert.match(text, /hybrid\s+0\.78\s+0\.78\s+0\.72\s+0\.73\s+0\.74\s+0\.65\s+0\.72\s+0\.86\s+140ms\s+290ms/)
+  assert.match(text, /vector->hybrid\s+\+0\.17\s+\+0\.16\s+\+0\.20\s+\+0\.20\s+\+0\.20\s+\+0\.14/)
   assert.match(text, /Wins: hybrid 11, vector 2, tie 5, both-miss 2/)
   assert.match(text, /Report: docs\/rag\/eval\/latest-report\.json/)
 })
@@ -413,7 +512,7 @@ test('formatTerminalSummary renders single-retriever runs without delta or wins'
   }
   const text = formatTerminalSummary(summary, 'r.json')
   assert.match(text, /^RAG Retrieval Eval$/m)
-  assert.match(text, /vector\s+1\.00\s+1\.00\s+1\.00\s+n\/a\s+n\/a\s+16ms\s+16ms/)
+  assert.match(text, /vector\s+1\.00\s+1\.00\s+n\/a\s+n\/a\s+n\/a\s+1\.00\s+n\/a\s+n\/a\s+16ms\s+16ms/)
   assert.equal(text.includes('delta'), false)
   assert.equal(text.includes('Wins:'), false)
 })
@@ -669,12 +768,22 @@ function makeResult({ id, category, retrievers }) {
   return { id, category, byRetriever: retrievers }
 }
 
-function makeMetricEntry({ hit = 1, mrr = 1.0, recall = 1.0 } = {}) {
+function makeMetricEntry({
+  hit = 1,
+  mrr = 1.0,
+  recall = 1.0,
+  precision = 1.0,
+  ndcg = 1.0,
+  ap = 1.0,
+} = {}) {
   return {
     metrics: {
       hitRateAtK: hit,
       mrr,
       recallAtK: recall,
+      precisionAtK: precision,
+      ndcgAtK: ndcg,
+      averagePrecisionAtK: ap,
       scored: true,
     },
     answerReadiness: { answerReady: true, pointCoverage: 1.0 },
@@ -684,11 +793,11 @@ function makeMetricEntry({ hit = 1, mrr = 1.0, recall = 1.0 } = {}) {
 test('aggregateByCategory: groups results by category and averages metrics per retriever', () => {
   const results = [
     makeResult({ id: 'a1', category: 'A', retrievers: {
-      vector: makeMetricEntry({ mrr: 0.8 }),
+      vector: makeMetricEntry({ mrr: 0.8, precision: 0.5, ndcg: 0.6, ap: 0.7 }),
       hybrid: makeMetricEntry({ mrr: 1.0 }),
     }}),
     makeResult({ id: 'a2', category: 'A', retrievers: {
-      vector: makeMetricEntry({ mrr: 0.6 }),
+      vector: makeMetricEntry({ mrr: 0.6, precision: 1.0, ndcg: 0.8, ap: 0.9 }),
       hybrid: makeMetricEntry({ mrr: 0.9 }),
     }}),
     makeResult({ id: 'b1', category: 'B', retrievers: {
@@ -699,6 +808,9 @@ test('aggregateByCategory: groups results by category and averages metrics per r
   const out = aggregateByCategory(results, ['vector', 'hybrid'])
   assert.equal(out.A.questionCount, 2)
   assert.equal(out.A.byRetriever.vector.mrr, 0.7)
+  assert.equal(out.A.byRetriever.vector.precisionAtK, 0.75)
+  assert.equal(out.A.byRetriever.vector.ndcgAtK, 0.7)
+  assert.equal(out.A.byRetriever.vector.mapAtK, 0.8)
   assert.equal(out.A.byRetriever.hybrid.mrr, 0.95)
   assert.equal(out.B.questionCount, 1)
   assert.equal(out.B.byRetriever.vector.mrr, 0.4)

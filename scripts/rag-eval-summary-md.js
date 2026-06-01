@@ -25,14 +25,17 @@ function renderOverall(byRetriever) {
   const lines = []
   lines.push('## Overall')
   lines.push('')
-  lines.push(tableRow(['retriever', 'hit@5', 'recall@5', 'MRR', 'AnsReady', 'PointCov', 'p50/p95 (ms)']))
-  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---']))
+  lines.push(tableRow(['retriever', 'hit@5', 'recall@5', 'precision@5', 'nDCG@5', 'MAP@5', 'MRR', 'AnsReady', 'PointCov', 'p50/p95 (ms)']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---']))
   for (const name of names) {
     const m = byRetriever[name]
     lines.push(tableRow([
       name,
       fmt(m.hitRateAtK),
       fmt(m.recallAtK),
+      fmt(m.precisionAtK),
+      fmt(m.ndcgAtK),
+      fmt(m.mapAtK),
       fmt(m.mrr),
       fmt(m.answerReadiness?.answerReadyRate),
       fmt(m.answerReadiness?.pointCoverage),
@@ -103,11 +106,28 @@ function renderExpectations(expectations) {
   return lines.join('\n')
 }
 
-function renderTopPerQuestion() {
+function renderTopPerQuestion(topPerQuestionDeltas) {
   const lines = []
   lines.push('## Top per-question wins / losses')
   lines.push('')
-  lines.push('_Per-question deltas not rendered in v1; see `latest-report.json` `results[]` for raw data._')
+  if (!Array.isArray(topPerQuestionDeltas) || topPerQuestionDeltas.length === 0) {
+    lines.push('_No non-zero per-question deltas._')
+    return lines.join('\n')
+  }
+  lines.push(tableRow(['id', 'cat', 'direction', 'ΔMRR', 'ΔPrecision', 'ΔnDCG', 'ΔMAP', 'pair']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---', '---']))
+  for (const row of topPerQuestionDeltas) {
+    lines.push(tableRow([
+      row.questionId,
+      row.category || '?',
+      row.direction,
+      fmtSigned(row.delta?.mrr),
+      fmtSigned(row.delta?.precisionAtK),
+      fmtSigned(row.delta?.ndcgAtK),
+      fmtSigned(row.delta?.averagePrecisionAtK),
+      `${row.from} -> ${row.to}`,
+    ]))
+  }
   return lines.join('\n')
 }
 
@@ -129,7 +149,7 @@ function renderMarkdownSummary({ generatedAt, summary }) {
   const exp = renderExpectations(summary.expectations)
   if (exp) { lines.push(exp); lines.push('') }
 
-  lines.push(renderTopPerQuestion())
+  lines.push(renderTopPerQuestion(summary.topPerQuestionDeltas))
   lines.push('')
 
   return lines.join('\n')
