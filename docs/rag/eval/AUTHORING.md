@@ -178,9 +178,9 @@ const path = require('path');
    - `AnsReady`：topK 证据是否同时找对来源并覆盖全部答案要点
    - `PointCov`：`expectedAnswerPoints` 在 topK 证据里的平均覆盖率
 7. 看 `docs/rag/eval/latest-report.json`：
-   - `summary.byRetriever` —— 6 条 retriever 的整体指标
-   - `summary.byCategory` —— 8 类问题的 per-retriever MRR 切片
-   - `summary.expectations` —— A1/A2/A3 隐性期望的 winner / met 标记
+   - `summary.byRetriever` —— 10 条 retriever 的整体指标
+   - `summary.byCategory` —— A-I / X 类问题的 per-retriever MRR 切片
+   - `summary.expectations` —— A1/A2/A3 与 expansion 期望的 winner / met 标记
    - `summary.deltas` —— 相邻 retriever 的净改进
    - `summary.wins` —— 哪些题 hybrid 赢、哪些 vector 反而赢
    - `results[].byRetriever.<name>.metrics.missingExpectedNoteIds` —— 没命中的 ID 列表

@@ -63,7 +63,7 @@ test('renderMarkdownSummary: produces 4 top-level sections', () => {
   assert.match(md, /^# RAG Eval Summary/m)
   assert.match(md, /^## Overall/m)
   assert.match(md, /^## By category/m)
-  assert.match(md, /^## A1 \/ A2 \/ A3 expectations/m)
+  assert.match(md, /^## A1 \/ A2 \/ A3 \/ A4 expectations/m)
   assert.match(md, /^## Top per-question/m)
 })
 
