@@ -49,7 +49,7 @@ function renderCategoryMatrix(byCategory, retrievers) {
   lines.push('')
   lines.push(tableRow(['category (n)', ...retrievers]))
   lines.push(tableRow(['---', ...retrievers.map(() => '---')]))
-  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', '?']) {
+  for (const cat of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X', '?']) {
     const entry = byCategory[cat]
     if (!entry) continue
     if (cat === 'G' && entry.byRetrieverRewritten) {
