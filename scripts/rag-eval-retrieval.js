@@ -3,8 +3,12 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
+const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
+configureQuietNativeLogging(process.env)
+
 const lancedb = require('@lancedb/lancedb')
 
+const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { retrieveVectorCandidates } = require('../electron/rag/retrieval/vectorRetriever')
@@ -56,6 +60,8 @@ const {
 } = require('./rag-eval-retrieval-lib')
 const { renderMarkdownSummary } = require('./rag-eval-summary-md')
 
+const shutdownGuard = createShutdownGuard()
+
 function readQuestions(questionsPath) {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
   return JSON.parse(fs.readFileSync(absolute, 'utf8'))
@@ -83,13 +89,13 @@ async function main() {
   validateQuestions(questions)
 
   const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  shutdownGuard.setShutdown(shutdown)
   config.embedding = {
     interfaceType: 'transformers',
     model: 'bge-m3',
     dtype: manifest.embed.dtype,
     revision: manifest.embed.revision,
   }
-  process.on('exit', () => { shutdown() })
 
   const probeVector = await embeddings.embedQuery('rag eval probe')
   const embeddingDim = probeVector.length
@@ -537,9 +543,11 @@ async function main() {
   }))
   console.log(`Markdown summary: ${summaryMdPath}`)
   console.log(formatTerminalSummary(summary, config.reportPath))
+  await shutdownGuard.shutdownOnce()
 }
 
-main().catch((error) => {
+main().catch(async (error) => {
+  await shutdownGuard.shutdownOnce()
   console.error(error.message)
   process.exit(1)
 })

@@ -1,7 +1,8 @@
 # RAG 测评体系覆盖度分析
 
 > 日期：2026-06-02
-> 最新复测：2026-06-02 06:49:12 CST（`2026-06-01T22:49:12.452Z`）
+> 最新质量复测：2026-06-02 06:49:12 CST（`2026-06-01T22:49:12.452Z`）
+> 最新可运维性复测：2026-06-02 07:15 CST（LanceDB native 日志静音与 eval shutdown 修复后）
 > 背景：当前项目已有 6 个 `eval:*` npm 入口、52 道 RAG golden questions、10 种 retriever 对比能力。本文基于 P0-A/B/C 后的最新 hard-set 复测，分析测评怎么做、覆盖了什么、缺少什么。
 
 ---
@@ -10,7 +11,7 @@
 
 本次先完成了 P0-C：把 `docs/rag/eval/baseline-questions.json` 从 32 题扩到 52 题，其中 hard slice 重点补 C/F/G/I，并给 16 道 scored hard 题加入 `relevanceJudgments` 与 hard negatives。新增 `scripts/rag-eval-baseline.test.js` 固化题集门槛：总题量 >=50，C>=6、F>=8、G>=7、I>=5，且至少 16 题有 relevance judgments、至少 12 题有 hard negatives。
 
-完整 10 retriever 默认 eval 在本机仍会触发 LanceDB/DataFusion trace 洪水，5 分钟未写出新报告，日志已到 32MB；因此这次质量结论采用 hard-set fast eval：
+这次质量结论采用 hard-set fast eval：
 
 ```bash
 AIDOC_RAG_EVAL_RETRIEVERS="vector,hybrid,hybrid-rerank,multi-query" \
@@ -22,6 +23,8 @@ npm run eval:rag:retrieval
 
 - `docs/rag/eval/latest-report.json`
 - `docs/rag/eval/latest-summary.md`
+
+随后补做了 eval runner 可运维性修复：`scripts/rag-eval-retrieval.js` 和 `scripts/rag-eval-agentic.js` 在加载 `@lancedb/lancedb` 之前默认设置 `LANCEDB_LOG=warn`、`LANCEDB_LOG_STYLE=never`，并用显式 shutdown guard 关闭 inference worker。修复后同一 fast eval 写到 `/tmp` 的验证结果：11 秒自然退出，日志 18 行 / 1.1KB，未检出 `TRACE` / `DEBUG` / `lance_encoding` / `datafusion`。
 
 复测题集：52 题，其中 39 道 scored、13 道 unscored。
 
@@ -42,7 +45,7 @@ npm run eval:rag:retrieval
 4. **G 类 query rewrite 现在有真实信号。** `hybrid-rerank` 的 G original MRR=0.93，rewritten MRR=1.00，A2 从旧题集的 0 增益变成 +0.07。
 5. **multi-query 不是普遍收益。** overall 相比 `hybrid-rerank` 只小幅提升 nDCG/MAP/MRR（+0.01/+0.02/+0.01），但 Recall 从 0.98 降到 0.97；A3（E∪F）MRR 与 hybrid 持平，仍需要更好的 query expansion 或题集扩展策略。
 6. **vector 与 hybrid 在当前 seed index 上几乎等价。** 这批 seed note 很少，且 hard 题多为语义改写，keyword 路没有独立优势；后续要测 hybrid 的 keyword 价值，需要更多真实代码 token、表名、配置项、相似标题干扰。
-7. **eval runner 可运维性已经成为真实问题。** 默认 full 10 retriever 在 hard set 上受 LanceDB trace 和进程不退出影响，不适合直接作为 CI/nightly gate；必须在 P2 前修掉日志与 shutdown。
+7. **eval runner 的 LanceDB trace 与进程不退出已修复。** 之前默认 runner 会被 native trace 洪水拖到几十 MB 日志，并在 report 写完后挂住；现在 fast hard-set run 可安静完成并自然退出。full 10 retriever gate 仍需单独复测 cross-encoder 权重与延迟预算。
 
 ---
 
@@ -164,7 +167,7 @@ npm run eval:rag:retrieval
 |---|---|---|
 | **生成质量评测** | 只有 AnsReady 和 citation validation | 没有 LLM-as-judge 或人工评分的答案准确性、忠实性、幻觉率 |
 | **工具调用决策** | agentic vs forced-rag 有框架 | X 类仍主要是 unscored retrieval sanity，不是独立 router / abstention gate |
-| **cross-rerank / expand hard-set gate** | 默认 runner 支持 10 retriever | hard set full 10 run 受 LanceDB trace 与进程不退出影响，暂不适合 CI |
+| **cross-rerank / expand hard-set gate** | 默认 runner 支持 10 retriever | LanceDB trace 与 shutdown 已修；仍要补 full 10 复测、cross-encoder 权重检查和 CI 时间预算 |
 | **题集规模** | 52 题已能打破天花板 | 仍是 seed-note 小宇宙；需要更多真实用户笔记、更多同标题/同概念 distractors |
 | **模型/配置横向对比** | 可通过 env 和 manifest 切换 | 没有固化成一键矩阵：embedding model、reranker model、chunking 策略、topK |
 
@@ -212,6 +215,7 @@ npm run eval:rag:retrieval
 | P0-A | Precision@k / nDCG@k / MAP + graded relevance schema | ✅ 完成 |
 | P0-B | summary 增加 per-question wins/losses | ✅ 完成 |
 | P0-C | 扩 hard golden set，重点 F/G/I/C 和 distractors | ✅ 完成，52 题 hard set 已打破满分天花板 |
+| P1-C | 修 full eval 的 LanceDB trace、进程不退出、report 写完后 shutdown | ✅ 完成 runner 修复；fast hard-set run 已验证日志 18 行 / 1.1KB、自然退出 |
 
 下一步按 ROI 排序：
 
@@ -219,7 +223,7 @@ npm run eval:rag:retrieval
 |---|---|---|
 | 🔴 P1-A | 把 X 类拆成 router / abstention eval | 单独衡量“该不该搜”“搜不到该不该拒答”，不再混在 retrieval recall 里 |
 | 🔴 P1-B | 在 agentic eval 上加答案质量 judge | 补齐 correctness / faithfulness / citation support，真正测端到端 RAG |
-| 🟡 P1-C | 修 full eval 的 LanceDB trace、进程不退出、report 写完后 shutdown | 让 full 10 retriever hard-set eval 可进入 CI/nightly |
+| 🟡 P1-D | full 10 retriever hard-set 复测 cross-rerank 与 expand | 在 runner 稳定后重新判断 `cross-rerank` / `+expand` 是否值得进入默认路线 |
 | 🟡 P2 | CI/nightly gate、趋势报告、模型/chunking 横向对比 | 把 eval 从脚本变成上线门禁 |
 | 🟢 P2 | 继续扩真实用户 hard negatives | 提升 F/C/G/I 的统计稳定性，降低 seed-note 小样本偏差 |
 
@@ -231,4 +235,4 @@ npm run eval:rag:retrieval
 - P0-A/B/C 后，它也能惩罚噪声证据、看 graded ranking，并定位具体失败题。
 - 最新 52 题复测已经证明 `hybrid-rerank` 不再满分，瓶颈集中在 F 类 hard negatives、C 类跨证据完整性、G 类 rewrite 端到端质量、I 类 expansion full-run 稳定复测。
 
-但它还不是工业级上线门禁。要到工业级，至少还需要 router/abstention、端到端答案 judge、full eval 可运维性、趋势报告和模型/chunking 矩阵。当前最可靠的产品判断是：`hybrid-rerank` 仍是质量/延迟性价比最高的默认路线；`multi-query` 有小幅排序收益但不稳定；`cross-rerank` 和 `+expand` 必须等 full hard-set runner 稳定后重新复测，不能只凭理论切默认。
+但它还不是工业级上线门禁。要到工业级，至少还需要 router/abstention、端到端答案 judge、full 10 hard-set 复测、趋势报告和模型/chunking 矩阵。当前最可靠的产品判断是：`hybrid-rerank` 仍是质量/延迟性价比最高的默认路线；`multi-query` 有小幅排序收益但不稳定；`cross-rerank` 和 `+expand` 必须在 runner 稳定后重新跑 full hard-set，不能只凭理论切默认。

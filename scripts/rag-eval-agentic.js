@@ -6,8 +6,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { z } = require('zod')
 
+const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
+configureQuietNativeLogging(process.env)
+
 const lancedb = require('@lancedb/lancedb')
 
+const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
@@ -24,6 +28,8 @@ const {
   assertEvalProfileMatchesIndex,
   getCategory,
 } = require('./rag-eval-retrieval-lib')
+
+const shutdownGuard = createShutdownGuard()
 
 function readQuestions(questionsPath) {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
@@ -454,13 +460,13 @@ async function main() {
   if (config.limit) questions = questions.slice(0, config.limit)
 
   const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  shutdownGuard.setShutdown(shutdown)
   config.embedding = {
     interfaceType: 'transformers',
     model: 'bge-m3',
     dtype: manifest.embed.dtype,
     revision: manifest.embed.revision,
   }
-  process.on('exit', () => { shutdown() })
 
   const probeVector = await embeddings.embedQuery('agentic eval probe')
   assertEvalProfileMatchesIndex({
@@ -537,9 +543,11 @@ async function main() {
   console.log('')
   console.log(`Report:  ${reportPath}`)
   console.log(`Summary: ${summaryPath}`)
+  await shutdownGuard.shutdownOnce()
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
+  await shutdownGuard.shutdownOnce()
   console.error('Agentic eval failed:', err.stack || err.message || err)
   process.exit(1)
 })

@@ -233,6 +233,8 @@ CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever
 
 跑 cross-encoder 路线前要先 `npm run model:download:reranker` 下载权重。轻量跑：`AIDOC_RAG_EVAL_RETRIEVERS=vector,hybrid,hybrid-rerank,hybrid-rerank+expand,multi-query,multi-query+expand npm run eval:rag:retrieval`（不跑 cross-encoder，<30s）。
 
+eval runner 默认会在加载 LanceDB native module 前设置 `LANCEDB_LOG=warn`、`LANCEDB_LOG_STYLE=never`，避免 DataFusion / LanceDB trace 洪水污染报告和拖慢命令。需要调试 native 日志时，显式设置 `AIDOC_RAG_EVAL_VERBOSE_NATIVE_LOGS=1`，或自己覆盖 `LANCEDB_LOG`。
+
 ## 常见误区
 
 - **❌ 题目全是精确名词查询**：会高估 hybrid 的优势，因为 keyword 路天然吃这种题。要平衡 B 类。
