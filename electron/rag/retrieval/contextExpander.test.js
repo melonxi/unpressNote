@@ -58,6 +58,7 @@ test('renderHeadingContext matches chunk heading format', () => {
 test('headingPathEqual compares normalized string values', () => {
   assert.equal(headingPathEqual(['A', 2], ['A', '2']), true)
   assert.equal(headingPathEqual(['A'], ['A', 'B']), false)
+  assert.equal(headingPathEqual(['A', '', 'B'], ['A', 'B']), false)
 })
 
 test('stripHeadingPrefix removes only the repeated heading prefix', () => {
@@ -177,6 +178,28 @@ test('expandCandidates respects maxExpandedTokens while preserving hit body', as
   assert.equal(candidates[0].pageContent.includes(rightBody), false)
   assert.equal(candidates[0].metadata.expansionTruncated, true)
   assert.equal(expansionTrace.perHit[0].truncated, true)
+})
+
+test('expandCandidates does not keep farther neighbors after a nearer neighbor is over budget', async () => {
+  const tooLong = 'L'.repeat(1200)
+  const rows = [
+    row({ chunkIndex: 0, text: '# Section\n\nfar' }),
+    row({ chunkIndex: 1, text: `# Section\n\n${tooLong}` }),
+    row({ chunkIndex: 2, text: '# Section\n\nhit' }),
+  ]
+  const hit = candidate({ chunkIndex: 2, pageContent: '# Section\n\nhit' })
+
+  const { candidates } = await expandCandidates({
+    candidates: [hit],
+    loadNoteChunks: async () => rows,
+    options: { windowN: 2, maxExpandedTokens: 2 },
+    env: {},
+  })
+
+  assert.equal(candidates[0].pageContent.includes('hit'), true)
+  assert.equal(candidates[0].pageContent.includes(tooLong), false)
+  assert.equal(candidates[0].pageContent.includes('far'), false)
+  assert.deepEqual(candidates[0].metadata.neighborChunkIds, [])
 })
 
 test('expandCandidates returns original candidates when disabled by option or env', async () => {

@@ -14,18 +14,14 @@ function headingPrefix(level) {
 
 function normalizeHeadingPath(value) {
   if (value == null) return []
-  if (Array.isArray(value)) return value.filter(Boolean).map(String)
+  if (Array.isArray(value)) return value.map(String)
+  if (typeof value === 'string') return [value]
   if (typeof value[Symbol.iterator] !== 'function') return []
-  return Array.from(value).filter(Boolean).map(String)
+  return Array.from(value).map(String)
 }
 
 function renderHeadingContext(headingPath) {
-  const levels = Array.isArray(headingPath)
-    ? headingPath
-    : headingPath != null && typeof headingPath[Symbol.iterator] === 'function'
-      ? Array.from(headingPath)
-      : []
-  return levels
+  return normalizeHeadingPath(headingPath)
     .map((heading, index) => (heading ? `${headingPrefix(index + 1)} ${heading}` : null))
     .filter(Boolean)
     .join('\n')
@@ -80,34 +76,40 @@ function applyTokenBudget(bodies, hitIndex, maxExpandedTokens) {
   let truncated = bodies.length > 1 && total > maxTokens
 
   if (total <= maxTokens) {
+    let leftBlocked = false
+    let rightBlocked = false
+
     for (let distance = 1; distance < bodies.length; distance += 1) {
       const left = hitIndex - distance
       const right = hitIndex + distance
-      let addedThisRound = false
 
-      if (left >= 0) {
+      if (!leftBlocked && left >= 0) {
         const tokens = estimateTokens(bodies[left])
         if (total + tokens <= maxTokens) {
           kept.add(left)
           total += tokens
-          addedThisRound = true
         } else {
           truncated = true
+          leftBlocked = true
         }
+      } else if (left < 0) {
+        leftBlocked = true
       }
 
-      if (right < bodies.length) {
+      if (!rightBlocked && right < bodies.length) {
         const tokens = estimateTokens(bodies[right])
         if (total + tokens <= maxTokens) {
           kept.add(right)
           total += tokens
-          addedThisRound = true
         } else {
           truncated = true
+          rightBlocked = true
         }
+      } else if (right >= bodies.length) {
+        rightBlocked = true
       }
 
-      if (!addedThisRound && left < 0 && right >= bodies.length) break
+      if (leftBlocked && rightBlocked) break
     }
   }
 
