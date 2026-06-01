@@ -19,9 +19,10 @@
 2. **candidate 结构**（rerank 输出）：`{ rank, distance, displaySimilarity, pageContent, metadata: { noteId, chunkId, chunkIndex, headingPath, blockType, tokenEstimate, contentHash, source, timestamp } }`。
 3. **chunk 顺序与 section 可从现有字段推断**：LanceDB 表 `rag_vectors` 已有 `chunkindex`（Int32，同笔记内顺序号）与 `headingpath`（List&lt;Utf8&gt;）。同 `noteId` 下 `chunkindex` 相邻 = 文档顺序相邻；连续 `chunkindex` 且 `headingPath` 相等 = 同一 section 被切断的部分。`chunkId` 格式为 `noteId:chunkIndex(4 位):contentHash`（`src/rag/chunking/tiptapChunker.js`）。
 4. **heading 前缀已在 pageContent 内**：`tiptapChunker.renderChunkContent` 把 `# 标题路径\n\n正文` 拼进每个 chunk 的 `pageContent`，因此"标题层上下文"已具备；本期补的是**相邻正文**。这也意味着合并同 section 多块时会出现重复标题前缀，需要处理（见 Architecture）。
-5. **取数能力已存在**：`readRowsForNote(table, noteId)`（`electron/rag/chunkCache.js`）已能读出单 note 全量行；`assertSafeNoteId` / `NOTE_ID_PATTERN`（`electron/rag/retrieval/vectorRetriever.js`）已有 noteId 注入防护。
+5. **取数能力现状（有性能坑）**：`readRowsForNote(table, noteId)`（`electron/rag/chunkCache.js`）能读单 note 全量行，但实现是 `countRows()` + `table.query().limit(rowCount).toArray()` + JS 端 `noteid` 过滤——即**全表扫描**。索引侧（`addDocumentsCached`）低频可接受，放进 performRAG 热路径每命中 note 全表读不可接受，需改 filtered 查询（见 D6）。`assertSafeNoteId` / `NOTE_ID_PATTERN`（`electron/rag/retrieval/vectorRetriever.js`）已有 noteId 注入防护，filtered 查询复用它。
 6. **schema 版本**：`RAG_INDEX_SCHEMA_VERSION = 3`（`electron/embedding/ragVectorIndex.js`），profile 不匹配会 throw 要求用户删库重建。本期不触发该路径。
 7. **模块系统差异**：`src/rag/*` 是前端（ESM），`electron/*` 是主进程（CommonJS）。`renderHeadingContext` 当前定义在前端的 `tiptapChunker.js`，electron 端不能直接 require。
+8. **eval 绕过 performRAG**：`scripts/rag-eval-retrieval.js` 的 `runRetrieversForQuery`（line 134–334）直接调用 `retrieveVectorCandidates` / `rrfFuse` / `rerankCandidates` / `retrieveMultiQuery` / `crossEncoderStrategy.rerank`，从不 import `RagVector`。因此上下文扩展必须做成可被 eval 复用的纯函数，否则 eval 测不到生产路径的 expansion。
 
 ## Non-Goals
 
@@ -44,15 +45,17 @@
 | D3 | 窗口大小 N | 默认 `1`，可配 | 量小、延迟增量低；N 大收益递减、context 膨胀 |
 | D4 | section 边界判定 | `headingPath` 数组**完全相等** | 最保守最相关；前缀匹配留作未来扩展 |
 | D5 | evidence 编号 | 邻块正文合并进命中块，共用 `citationId` | 对 grounding / `validateCitations` 零破坏；最符合 small-to-big 本意 |
-| D6 | 取邻块数据源 | 复用 `readRowsForNote(table, noteId)`，按 `noteId` 分组、单 note 只读一次 | 已存在、已测；命中通常集中在少数 note，单 note chunk 数有限 |
+| D6 | 取邻块数据源 | 新增 `readRowsForNoteFiltered(table, noteId)`（`table.query().where(\`noteid = "..."\`)` + `assertSafeNoteId`），expander 内按 `noteId` memo、单 note 只查一次 | **不**复用 `readRowsForNote`——它是 `countRows()` + `limit(rowCount)` 全表扫描，热路径每命中 note 全表读不可接受；`readRowsForNote` 保留给 `addDocumentsCached` |
 | D7 | 取数接口边界 | 注入 `loadNoteChunks(noteId)` 返回规范化 `[{ chunkIndex, chunkId, headingPath, text }]`（按 chunkIndex 升序） | expander 不碰 LanceDB 小写列名细节，可独立测试 |
 | D8 | heading 前缀重复 | 合并时剥离邻块的重复前缀，最终结果只保留一份 | `tiptapChunker` 已把 `# 标题` 拼进每块 `pageContent`，不处理会重复 N 次 |
 | D9 | `renderHeadingContext` 复用 | 在 `contextExpander` 内置等价实现（约 5 行纯函数），**不**跨 src/electron 端依赖 | 两端模块系统不同（ESM vs CJS），复制 5 行比强行共享简单（YAGNI） |
-| D10 | overlap 去重 | 保守的"后块开头 = 前块结尾子串则截断"，上限 ~`overlapTokens*4` 字符 | chunker `overlapTokens=60` 仅在超大 unit 被切分时产生重叠；保守避免误删 |
+| D10 | overlap 去重 | 最长 suffix-prefix overlap，长度需 ≥ `MIN_OVERLAP_CHARS`（默认 24）且 ≤ `overlapTokens*4`（≈240）才截断，否则保留 | chunker `overlapTokens=60` 仅在超大 unit 被切分时产生重叠；设下限避免误删短词/标点/常见短语 |
 | D11 | token 预算 | `maxExpandedTokens` 默认 `1200`，命中块正文必保留，超限从离命中块最远端逐块丢弃 | 控制 context 膨胀与生成延迟/成本 |
 | D12 | 触发时机 | 默认开启 | 邻块查询是本地的、无 embedding，延迟增量小 |
 | D13 | 关闭开关 | `RAG_CONTEXT_EXPANSION_DISABLE=1`（env）+ `options.expandContext === false` | eval 对照 / 排障；与项目惯例一致（每个优化都有 disable 开关） |
 | D14 | 模块位置 | 新增 `electron/rag/retrieval/contextExpander.js`，纯逻辑 + 注入取数 | 单一职责，可独立测试，performRAG 只做编排 |
+| D15 | 集成点 | expander 是可复用纯函数，**生产与 eval 共用**：`performRAG` 在 rerank/multi-query 之后调用，`rag-eval-retrieval.js` 每个精排变体也在 reranked candidates 上调用同一函数 | eval 当前绕过 `performRAG` 直接调底层；只挂 performRAG 会导致 eval 测不到 expansion |
+| D16 | 返回契约 | `expandCandidates` 返回 `{ candidates, expansionTrace }` | 单返回 candidates 无法支撑 trace 的 `perHit` 与 error 的 `expandFailed`；显式返回 trace 让调用方组装 |
 
 ## Architecture
 
@@ -61,18 +64,25 @@
 ```text
 electron/rag/retrieval/
   contextExpander.js (新增)
-    - expandCandidates({ candidates, loadNoteChunks, options }) → candidates（同引用，pageContent 已合并）
+    - expandCandidates({ candidates, loadNoteChunks, options }) → { candidates, expansionTrace }
+      （candidates 同引用、pageContent 已合并；expansionTrace 供调用方挂到 trace，见 Trace 段）
     - 纯逻辑：按 noteId 分组、取 section 内窗口、剥离重复 heading 前缀、overlap 去重、token 预算裁剪、写诊断字段
     - 内置 renderHeadingContext(headingPath)（等价 tiptapChunker 实现，约 5 行）
     - loadNoteChunks(noteId) 由调用方注入；返回规范化 [{ chunkIndex, chunkId, headingPath, text }]，按 chunkIndex 升序
+    - 是 retrieval 层可复用纯函数：生产（performRAG）与 eval（rag-eval-retrieval.js）共用同一实现（D15）
   contextExpander.test.js (新增)
+
+electron/rag/chunkCache.js
+  readRowsForNoteFiltered(table, noteId) (新增)
+    - assertSafeNoteId(noteId) 后 table.query().where(`noteid = "${noteId}"`).toArray()
+    - 不做全表 limit(rowCount) 扫描；现有 readRowsForNote 保留给 addDocumentsCached
 
 electron/
   RagVector.js
     - performRAG：拿到 rerank 后的 candidates 后，若 expandContext 未关闭，则调用 expandCandidates；
-      注入的 loadNoteChunks = (noteId) => 映射 readRowsForNote(this.table, noteId) 的 raw 行为规范化结构；
-      用一个 Map 按 noteId memo，单 note 只读一次。
-    - 把 expansion 摘要挂到 this.lastRetrievalTrace.expansion（不破坏既有 trace 字段）。
+      注入的 loadNoteChunks = (noteId) => 映射 readRowsForNoteFiltered(this.table, noteId) 为规范化结构；
+      expander 内部按 noteId memo，单 note 只查一次。
+    - 把返回的 expansionTrace 挂到 this.lastRetrievalTrace.expansion（不破坏既有 trace 字段）。
 ```
 
 ### 数据流：同 section 邻块回填
@@ -80,6 +90,7 @@ electron/
 ```text
 expandCandidates({ candidates, loadNoteChunks, options: { windowN = 1, maxExpandedTokens = 1200 } }):
   noteCache = new Map()                       // noteId -> 规范化 rows（升序）
+  expansionTrace = { enabled: true, windowN, maxExpandedTokens, perHit: [] }
   for hit in candidates:
     rows = noteCache.get(hit.metadata.noteId) ?? loadNoteChunks(hit.metadata.noteId)
     byIndex = Map(row.chunkIndex -> row)
@@ -108,7 +119,8 @@ expandCandidates({ candidates, loadNoteChunks, options: { windowN = 1, maxExpand
     hit.metadata.expandedFrom = hit.metadata.chunkId
     hit.metadata.neighborChunkIds = (left ++ right).map(r => r.chunkId)
     hit.metadata.expansionTruncated = (被预算丢弃过邻块)
-  return candidates                              // 条数不变、引用语义不变
+    expansionTrace.perHit.push({ chunkId, neighborChunkIds, mergedTokenEstimate, truncated, expandFailed })
+  return { candidates, expansionTrace }                              // 条数不变、引用语义不变
 ```
 
 ### 关键子逻辑
@@ -124,22 +136,22 @@ expandCandidates({ candidates, loadNoteChunks, options: { windowN = 1, maxExpand
   ```
 - **`stripHeadingPrefix(text, headingPath)`**：`prefix = renderHeadingContext(headingPath)`；若 `text` 以 `prefix + '\n\n'` 开头则截掉返回 body，否则原样返回（防御，避免误删正文）。
 - **`headingPathEqual(a, b)`**：长度相等且逐项 `String` 相等（数组深比较）。
-- **`dedupeOverlap(bodies)`**：相邻 body，若后者开头与前者结尾存在 ≤ `overlapTokens*4`（≈240）字符的公共子串，则从后者截掉该重叠；保守，仅截明确重叠。
+- **`dedupeOverlap(bodies)`**：对相邻 body，求后者**开头**与前者**结尾**的最长公共子串（suffix-prefix overlap）；仅当其长度 ≥ `MIN_OVERLAP_CHARS`（默认 24）且 ≤ `overlapTokens*4`（≈240）时，才从后者截掉该重叠；低于下限**不截断**，避免误删短词/标点/常见短语。
 - **`applyTokenBudget(bodies, hitIndex, maxExpandedTokens)`**：用 `estimateTokens(text) = ceil(len/4)`（与 chunker 一致）。命中块 body 必保留；从命中块向两侧逐块累加，超 `maxExpandedTokens` 即停止并丢弃更远的块（标记 `expansionTruncated`）。命中块本身超预算时只保留命中块。
 
 ### Trace
 
 - 既有 `composeHybridTrace` / rerank trace 字段**不动**。
-- `performRAG` 在 `this.lastRetrievalTrace` 上新增可选 `expansion` 段：
+- `expandCandidates` 返回 `expansionTrace`，由调用方挂到 trace：生产侧 `performRAG` 挂到 `this.lastRetrievalTrace.expansion`，eval 侧挂到该 retriever 变体的 trace。结构：
   ```js
-  expansion: {
+  expansionTrace = {
     enabled: true,
     windowN: 1,
     maxExpandedTokens: 1200,
-    perHit: [{ chunkId, neighborChunkIds, mergedTokenEstimate, truncated }],
+    perHit: [{ chunkId, neighborChunkIds, mergedTokenEstimate, truncated, expandFailed }],
   }
   ```
-- 字段为新增、可选，不破坏现有 trace 消费者。
+- 字段为新增、可选，不破坏现有 trace 消费者。`expandFailed`（loadNoteChunks 抛错/返回空）随对应 `perHit` 项返回，不单独抛错。
 
 ## Error Handling
 
@@ -170,7 +182,7 @@ expandCandidates({ candidates, loadNoteChunks, options: { windowN = 1, maxExpand
 
 ### 集成 evaluation（`scripts/rag-eval-retrieval.js`）
 
-- 新增 expand on/off 对照维度（或新 retriever 变体 `hybrid-rerank+expand`）。
+- **接入点（关键）**：eval 绕过 `performRAG`（见 Current Context 8）。须在 `runRetrieversForQuery` 里，对每个会精排/合并的变体（`hybrid-rerank` / `hybrid-cross-rerank` / `multi-query` / `multi-query-cross-rerank`）拿到 reranked candidates 之后，调用**同一个** `expandCandidates`（loadNoteChunks 用 `readRowsForNoteFiltered(table, noteId)`），产出 `*+expand` 对照变体。否则实现完生产路径后 eval 数字不会变。
 - 主指标：**答案要点覆盖 PointCov**（small-to-big 的核心假设是提升它）+ p50/p95 延迟（应只增本地查询时间，不增 embedding）。
 - **诚实风险（必须处理）**：现有 22 题 fixture（`docs/rag/eval/baseline-questions.json`）多数可能在单块内即命中，测不出 expansion 收益。需补 **2-3 道"答案跨被切断的相邻块 / 同 section 多块"的题**，否则 eval 数字不会动。本期把"补 fixture 题"列为实现任务的一部分；若不补，需在 eval summary 明确标注"现有 fixture 无法证伪本优化"。
 - 回归：`test:rag-retrieval`、`test:rag`、`test:embedding` 不退化。
@@ -199,5 +211,8 @@ expandCandidates({ candidates, loadNoteChunks, options: { windowN = 1, maxExpand
 4. 超 `maxExpandedTokens` 时裁剪，命中块正文必保留，`expansionTruncated` 正确置位（单测）。
 5. `RAG_CONTEXT_EXPANSION_DISABLE=1` 或 `options.expandContext === false` 时走原路径，行为与本期前一致（单测）。
 6. 不改 LanceDB schema、不 bump `RAG_INDEX_SCHEMA_VERSION`、用户无需重建（人工确认 + `test:rag-retrieval` 不退化）。
-7. eval 跑通，expand on/off 对照产出 PointCov 与延迟；fixture 已补跨块题（集成 eval）。
-8. `lastRetrievalTrace.expansion` 记录每个命中的 `neighborChunkIds` 与裁剪情况（单测 + 手工）。
+7. 邻块取数用 `readRowsForNoteFiltered`（`where(noteid=...)` + `assertSafeNoteId`），**不**触发全表扫描（单测：mock `table.query/where`，断言无 `limit(rowCount)` 全表读）。
+8. `expandCandidates` 返回 `{ candidates, expansionTrace }`；`expansionTrace.perHit` 含 `neighborChunkIds`/`truncated`/`expandFailed`，调用方据此组装 trace（单测）。
+9. `dedupeOverlap` 仅在重叠长度 ≥ `MIN_OVERLAP_CHARS` 时截断，短公共子串不被误删（单测）。
+10. eval 在每个精排 retriever 变体的 reranked candidates 后调用同一 `expandCandidates`，产出 `*+expand` 对照；fixture 已补跨块题（集成 eval）。
+11. `lastRetrievalTrace.expansion` 记录每个命中的 `neighborChunkIds` 与裁剪情况（单测 + 手工）。
