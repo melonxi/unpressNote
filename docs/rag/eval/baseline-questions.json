@@ -332,5 +332,25 @@
     "mustCite": false,
     "category": "X",
     "tags": ["negative", "should-not-search", "recommendation"]
+  },
+  {
+    "id": "rag-031",
+    "question": "small-to-big retrieval 为什么要先用小 chunk 召回，再把邻块上下文补给模型？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "I",
+    "expectedAnswerPoints": ["小 chunk 负责找准", "大上下文负责讲全", "PointCov"],
+    "tags": ["cross-chunk", "small-to-big", "context-expansion"]
+  },
+  {
+    "id": "rag-032",
+    "question": "这版同 section 邻块回填的默认限制是什么？",
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedChunkIds": [],
+    "mustCite": true,
+    "category": "I",
+    "expectedAnswerPoints": ["windowN = 1", "maxExpandedTokens = 1200", "headingPath 完全相等", "MIN_OVERLAP_CHARS"],
+    "tags": ["cross-chunk", "small-to-big", "runtime-expansion"]
   }
 ]
