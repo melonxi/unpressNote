@@ -350,7 +350,7 @@
     "expectedChunkIds": [],
     "mustCite": true,
     "category": "I",
-    "expectedAnswerPoints": ["windowN = 1", "maxExpandedTokens = 1200", "headingPath 完全相等", "MIN_OVERLAP_CHARS"],
+    "expectedAnswerPoints": ["windowN = 1", "maxExpandedTokens = 1200", "headingPath 必须完全相等", "MIN_OVERLAP_CHARS"],
     "tags": ["cross-chunk", "small-to-big", "runtime-expansion"]
   }
 ]
