@@ -93,13 +93,13 @@ test('buildJudgeProfile falls back to agentic profile settings', () => {
   })
 })
 
-test('normalizeLlmJudgeResult preserves valid judge scores without coercing types', () => {
+test('normalizeLlmJudgeResult preserves valid judge scores and reason text', () => {
   const result = normalizeLlmJudgeResult({
     correctness: 1,
     faithfulness: 0.5,
     citationSupport: 0,
     passes: false,
-    reason: 42,
+    reason: 'citation missing',
   })
 
   assert.deepEqual(result, {
@@ -107,7 +107,7 @@ test('normalizeLlmJudgeResult preserves valid judge scores without coercing type
     faithfulness: 0.5,
     citationSupport: 0,
     passes: false,
-    reason: '42',
+    reason: 'citation missing',
   })
 })
 
@@ -120,6 +120,8 @@ test('normalizeLlmJudgeResult rejects malformed judge score and pass fields', ()
     [{ correctness: 1, faithfulness: Number.NaN, citationSupport: 0.5, passes: true }, /faithfulness must be a finite number in \[0, 1\]/],
     [{ correctness: 1, faithfulness: 0.5, citationSupport: -0.1, passes: true }, /citationSupport must be a finite number in \[0, 1\]/],
     [{ correctness: 1, faithfulness: 0.5, citationSupport: 0.5, passes: 'false' }, /passes must be a boolean/],
+    [{ correctness: 1, faithfulness: 0.5, citationSupport: 0.5, passes: false }, /reason must be a string/],
+    [{ correctness: 1, faithfulness: 0.5, citationSupport: 0.5, passes: false, reason: 42 }, /reason must be a string/],
   ]
 
   for (const [parsed, pattern] of invalidCases) {

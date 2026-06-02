@@ -188,9 +188,20 @@ function evidenceField(evidence, field) {
     ?? null
 }
 
+function expectedEvidenceSets(question) {
+  return {
+    expectedNoteIds: new Set(toStringArray(question?.expectedNoteIds)),
+    expectedChunkIds: new Set(toStringArray(question?.expectedChunkIds)),
+  }
+}
+
+function isPositiveQuestion(question) {
+  const { expectedNoteIds, expectedChunkIds } = expectedEvidenceSets(question)
+  return expectedNoteIds.size > 0 || expectedChunkIds.size > 0
+}
+
 function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
-  const expectedNoteIds = new Set(toStringArray(question?.expectedNoteIds))
-  const expectedChunkIds = new Set(toStringArray(question?.expectedChunkIds))
+  const { expectedNoteIds, expectedChunkIds } = expectedEvidenceSets(question)
   const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0
   const evidence = Array.isArray(modeResult.evidence) ? modeResult.evidence : []
   const rawToolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
@@ -235,13 +246,81 @@ function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
     toolCallCount: toolCalls.length,
     latencyMs: modeResult.latencyMs,
     evidenceCount: evidence.length,
-    answer,
     answerPreview: answer.slice(0, 200),
     citationIds,
     invalidCitationIds,
     routerEval,
     answerQuality,
   }
+}
+
+function evaluateQuestionErrorResult({ question, error } = {}) {
+  const isPositive = isPositiveQuestion(question)
+  const evidenceHit = isPositive ? false : null
+  const routerEval = evaluateRouterDecision({
+    question,
+    toolCalled: false,
+    evidenceHit,
+    answer: '',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+  if (routerEval.scored) {
+    routerEval.searchDecisionCorrect = false
+    if (routerEval.noteAnswerDecisionCorrect !== null && routerEval.noteAnswerDecisionCorrect !== undefined) {
+      routerEval.noteAnswerDecisionCorrect = false
+    }
+    if (routerEval.abstentionCorrect !== null && routerEval.abstentionCorrect !== undefined) {
+      routerEval.abstentionCorrect = false
+    }
+  }
+
+  const answerQuality = evaluateAnswerQuality({
+    question,
+    answer: '',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit,
+  })
+  if (answerQuality.scored) {
+    answerQuality.deterministicPass = false
+    if (answerQuality.citationSupport) answerQuality.citationSupport.valid = false
+  }
+
+  return {
+    error: error?.message || String(error),
+    isPositive,
+    evidenceHit,
+    toolCalled: false,
+    toolCallCount: 0,
+    evidenceCount: 0,
+    answerPreview: '',
+    citationIds: [],
+    invalidCitationIds: [],
+    routerEval,
+    answerQuality,
+  }
+}
+
+function makeForcedRagToolCalls({
+  queries = [],
+  evidence = [],
+  startedAt = null,
+  endedAt = null,
+} = {}) {
+  const rawQueries = Array.isArray(queries) ? queries : [queries]
+  const normalizedQueries = rawQueries
+    .filter((query) => query !== null && query !== undefined)
+    .map((query) => String(query))
+    .filter(Boolean)
+  const query = normalizedQueries[0] || ''
+  return [{
+    toolName: 'searchNotes',
+    args: { query, queries: normalizedQueries },
+    evidenceCount: Array.isArray(evidence) ? evidence.length : 0,
+    startedAt,
+    endedAt,
+  }]
 }
 
 function percentile(values, p) {
@@ -453,7 +532,7 @@ function filterQuestionsForAgenticEval(questions, options = {}) {
   let filtered = [...questions]
 
   if (split !== 'all') {
-    filtered = filtered.filter((question) => question.evalSplit === split)
+    filtered = filtered.filter((question) => (question.evalSplit || 'dev') === split)
   }
   if (objectives.length > 0) {
     filtered = filtered.filter((question) => {
@@ -556,6 +635,7 @@ function topFailures(perQuestion) {
         || []
       const citationFailed = modeEval.answerQuality?.citationSupport?.valid === false
       const parts = []
+      if (modeEval.error) parts.push(`error: ${String(modeEval.error).slice(0, 200)}`)
       if (missing.length) parts.push(`missing assertions: ${missing.join(', ')}`)
       if (forbidden.length) parts.push(`forbidden violations: ${forbidden.join(', ')}`)
       if (invalid.length) parts.push(`invalid citations: ${invalid.join(', ')}`)
@@ -618,9 +698,11 @@ module.exports = {
   normalizeText,
   evaluateRouterDecision,
   evaluateAnswerQuality,
+  evaluateQuestionErrorResult,
   evaluateQuestionResult,
   aggregateAgenticGates,
   filterQuestionsForAgenticEval,
+  makeForcedRagToolCalls,
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,

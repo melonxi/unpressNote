@@ -4,9 +4,11 @@ const assert = require('node:assert/strict')
 const {
   evaluateRouterDecision,
   evaluateAnswerQuality,
+  evaluateQuestionErrorResult,
   evaluateQuestionResult,
   aggregateAgenticGates,
   filterQuestionsForAgenticEval,
+  makeForcedRagToolCalls,
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
@@ -488,6 +490,21 @@ test('filterQuestionsForAgenticEval applies split/objective filters before limit
   assert.deepEqual(filtered.map((q) => q.id), ['holdout-router'])
 })
 
+test('filterQuestionsForAgenticEval treats missing evalSplit as dev', () => {
+  const questions = [
+    { id: 'implicit-dev-router', evalObjectives: ['router'] },
+    { id: 'explicit-dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    { id: 'holdout-router', evalSplit: 'holdout', evalObjectives: ['router'] },
+  ]
+
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'dev',
+    objectives: ['router'],
+  })
+
+  assert.deepEqual(filtered.map((q) => q.id), ['implicit-dev-router', 'explicit-dev-router'])
+})
+
 test('filterQuestionsForAgenticEval rejects invalid limits and applies valid limit after filters', () => {
   const questions = [
     { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
@@ -604,6 +621,41 @@ test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge witho
   assert.deepEqual(result.answerQuality.llmJudge, { pass: false, reason: 'model disagrees' })
 })
 
+test('evaluateQuestionErrorResult preserves error and fails scored router and answer gates', () => {
+  const modeEval = evaluateQuestionErrorResult({
+    question: {
+      id: 'q-error',
+      expectedNoteIds: ['n1'],
+      routerExpectation: routerQuestion('search').routerExpectation,
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: ['beta'],
+        citationSupport: 'required',
+      },
+    },
+    error: new Error('model unavailable'),
+  })
+  const summary = aggregateAgenticGates([
+    { id: 'q-error', evalSplit: 'holdout', modes: { agentic: modeEval } },
+  ])
+
+  assert.equal(modeEval.error, 'model unavailable')
+  assert.equal(modeEval.isPositive, true)
+  assert.equal(modeEval.toolCalled, false)
+  assert.equal(modeEval.evidenceHit, false)
+  assert.equal(modeEval.routerEval.scored, true)
+  assert.equal(modeEval.routerEval.searchDecisionCorrect, false)
+  assert.equal(modeEval.routerEval.noteAnswerDecisionCorrect, false)
+  assert.equal(modeEval.answerQuality.scored, true)
+  assert.deepEqual(modeEval.answerQuality.requiredAssertions.missing, ['alpha'])
+  assert.equal(modeEval.answerQuality.deterministicPass, false)
+  assert.equal(summary.byMode.agentic.router.scored, 1)
+  assert.equal(summary.byMode.agentic.router.searchDecisionAccuracy, 0)
+  assert.equal(summary.byMode.agentic.answerQuality.scored, 1)
+  assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0)
+})
+
 test('evaluateQuestionResult counts only named searchNotes tool calls while preserving unnamed call behavior', () => {
   const otherOnly = evaluateQuestionResult({
     question: routerQuestion('search', {
@@ -650,6 +702,23 @@ test('evaluateQuestionResult counts only named searchNotes tool calls while pres
   assert.equal(unnamed.toolCallCount, 1)
 })
 
+test('makeForcedRagToolCalls records forced retrieval as a searchNotes tool call', () => {
+  const calls = makeForcedRagToolCalls({
+    queries: ['rewritten query', 'expanded query'],
+    evidence: [{ noteId: 'n1' }, { noteId: 'n2' }],
+    startedAt: 100,
+    endedAt: 125,
+  })
+
+  assert.deepEqual(calls, [{
+    toolName: 'searchNotes',
+    args: { query: 'rewritten query', queries: ['rewritten query', 'expanded query'] },
+    evidenceCount: 2,
+    startedAt: 100,
+    endedAt: 125,
+  }])
+})
+
 test('aggregateAgenticGates preserves summary.agentic and summary[\'forced-rag\'] aliases beside byMode', () => {
   const summary = aggregateAgenticGates([
     {
@@ -665,7 +734,7 @@ test('aggregateAgenticGates preserves summary.agentic and summary[\'forced-rag\'
   assert.strictEqual(summary['forced-rag'], summary.byMode['forced-rag'])
 })
 
-test('evaluateQuestionResult keeps answer text, citation IDs, routerEval, and answerQuality', () => {
+test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and answerQuality without full answer text', () => {
   const result = evaluateQuestionResult({
     question: {
       id: 'q1',
@@ -688,7 +757,7 @@ test('evaluateQuestionResult keeps answer text, citation IDs, routerEval, and an
     },
   })
 
-  assert.equal(result.answer, 'alpha [1]')
+  assert.equal(Object.prototype.hasOwnProperty.call(result, 'answer'), false)
   assert.equal(result.answerPreview, 'alpha [1]')
   assert.equal(result.isPositive, true)
   assert.equal(result.evidenceHit, true)

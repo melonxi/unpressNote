@@ -29,9 +29,11 @@ const {
   getCategory,
 } = require('./rag-eval-retrieval-lib')
 const {
+  evaluateQuestionErrorResult,
   evaluateQuestionResult,
   aggregateAgenticGates,
   filterQuestionsForAgenticEval,
+  makeForcedRagToolCalls,
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
@@ -270,7 +272,12 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
     expandedQueries: queries,
     evidence,
     answer: stream.text || answer,
-    toolCalls: [],
+    toolCalls: makeForcedRagToolCalls({
+      queries,
+      evidence,
+      startedAt: t0,
+      endedAt: t1,
+    }),
     citationValidation,
   }
 }
@@ -398,12 +405,15 @@ function normalizeLlmJudgeResult(parsed) {
   if (typeof parsed.passes !== 'boolean') {
     throw new Error('passes must be a boolean')
   }
+  if (typeof parsed.reason !== 'string') {
+    throw new Error('reason must be a string')
+  }
   return {
     correctness,
     faithfulness,
     citationSupport,
     passes: parsed.passes,
-    reason: String(parsed.reason || ''),
+    reason: parsed.reason,
   }
 }
 
@@ -515,7 +525,7 @@ async function main() {
         entry.modes['forced-rag'].rewrittenQuery = result.rewrittenQuery
       } catch (error) {
         console.error(`  forced-rag failed for ${question.id}:`, error.message)
-        entry.modes['forced-rag'] = { error: error.message }
+        entry.modes['forced-rag'] = evaluateQuestionErrorResult({ question, error })
       }
     }
 
@@ -544,7 +554,7 @@ async function main() {
         }))
       } catch (error) {
         console.error(`  agentic failed for ${question.id}:`, error.message)
-        entry.modes.agentic = { error: error.message }
+        entry.modes.agentic = evaluateQuestionErrorResult({ question, error })
       }
     }
 
