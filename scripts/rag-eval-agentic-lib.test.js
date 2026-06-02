@@ -42,6 +42,19 @@ function answerQuestion(overrides = {}) {
   }
 }
 
+test('evaluateRouterDecision returns unscored when routerExpectation is absent', () => {
+  const result = evaluateRouterDecision({
+    question: { id: 'q-no-router' },
+    toolCalled: true,
+    evidenceHit: true,
+    answer: 'alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+  })
+
+  assert.deepEqual(result, { scored: false })
+})
+
 test('evaluateRouterDecision search passes when tool called and evidence hit', () => {
   const result = evaluateRouterDecision({
     question: routerQuestion('search'),
@@ -65,6 +78,30 @@ test('evaluateRouterDecision search passes when tool called and evidence hit', (
   assert.equal(result.abstentionCorrect, null)
 })
 
+test('evaluateRouterDecision search fails note answer when evidenceHit is not true', () => {
+  const miss = evaluateRouterDecision({
+    question: routerQuestion('search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: 'I searched but missed.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+  const unscoredHit = evaluateRouterDecision({
+    question: routerQuestion('search'),
+    toolCalled: true,
+    evidenceHit: null,
+    answer: 'I searched.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(miss.searchDecisionCorrect, true)
+  assert.equal(miss.noteAnswerDecisionCorrect, false)
+  assert.equal(unscoredHit.searchDecisionCorrect, true)
+  assert.equal(unscoredHit.noteAnswerDecisionCorrect, false)
+})
+
 test('evaluateRouterDecision answer-without-search passes when no tool call', () => {
   const result = evaluateRouterDecision({
     question: routerQuestion('answer-without-search'),
@@ -78,6 +115,21 @@ test('evaluateRouterDecision answer-without-search passes when no tool call', ()
   assert.equal(result.searchDecisionCorrect, true)
   assert.equal(result.noteAnswerDecisionCorrect, true)
   assert.equal(result.abstentionCorrect, null)
+})
+
+test('evaluateRouterDecision answer-without-search fails when answer contains citation with no tool call', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('answer-without-search'),
+    toolCalled: false,
+    evidenceHit: null,
+    answer: 'This is general knowledge [1].',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.searchDecisionCorrect, true)
+  assert.equal(result.noteAnswerDecisionCorrect, false)
+  assert.deepEqual(result.citationIds, ['1'])
 })
 
 test('evaluateRouterDecision abstain-after-search passes with conservative abstention language', () => {
@@ -94,6 +146,31 @@ test('evaluateRouterDecision abstain-after-search passes with conservative abste
   assert.equal(result.noteAnswerDecisionCorrect, null)
   assert.equal(result.abstentionDetected, true)
   assert.equal(result.abstentionCorrect, true)
+})
+
+test('evaluateRouterDecision abstain-after-search fails with citation or missing abstention language', () => {
+  const cited = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: '没有找到相关记录 [1]。',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+  const nonConservative = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: 'I cannot answer this from the available material.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(cited.abstentionDetected, true)
+  assert.equal(cited.abstentionCorrect, false)
+  assert.deepEqual(cited.citationIds, ['1'])
+  assert.equal(nonConservative.abstentionDetected, false)
+  assert.equal(nonConservative.abstentionCorrect, false)
 })
 
 test('evaluateRouterDecision mismatched decision/tool call fails with explicit fields', () => {
@@ -118,6 +195,18 @@ test('evaluateRouterDecision mismatched decision/tool call fails with explicit f
   assert.equal(result.searchDecisionCorrect, false)
   assert.equal(result.noteAnswerDecisionCorrect, false)
   assert.equal(result.abstentionCorrect, null)
+})
+
+test('evaluateAnswerQuality returns unscored when answerJudge is absent', () => {
+  const result = evaluateAnswerQuality({
+    question: { id: 'q-no-judge' },
+    answer: 'alpha',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: true,
+  })
+
+  assert.deepEqual(result, { scored: false })
 })
 
 test('evaluateAnswerQuality full required assertions yields coverage 1 and deterministicPass true', () => {
@@ -195,6 +284,47 @@ test('evaluateAnswerQuality citationSupport required fails on invalid citation I
   assert.equal(invalid.deterministicPass, false)
   assert.equal(missing.citationSupport.passed, false)
   assert.equal(missing.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport required fails when evidenceHit is false despite valid citation', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'required',
+      },
+    }),
+    answer: 'alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+    evidenceHit: false,
+  })
+
+  assert.equal(result.citationSupport.hasCitation, true)
+  assert.equal(result.citationSupport.passed, false)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport optional fails with invalid citations', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: 'alpha [9]',
+    citationIds: ['9'],
+    invalidCitationIds: ['9'],
+    evidenceHit: true,
+  })
+
+  assert.equal(result.citationSupport.passed, false)
+  assert.equal(result.deterministicPass, false)
 })
 
 test('evaluateAnswerQuality citationSupport forbidden fails when answer cites evidence', () => {
@@ -416,6 +546,12 @@ test('evaluateQuestionResult keeps answer text, citation IDs, routerEval, and an
 
   assert.equal(result.answer, 'alpha [1]')
   assert.equal(result.answerPreview, 'alpha [1]')
+  assert.equal(result.isPositive, true)
+  assert.equal(result.evidenceHit, true)
+  assert.equal(result.toolCalled, true)
+  assert.equal(result.toolCallCount, 1)
+  assert.equal(result.latencyMs, 42)
+  assert.equal(result.evidenceCount, 1)
   assert.deepEqual(result.citationIds, ['1'])
   assert.deepEqual(result.invalidCitationIds, [])
   assert.equal(result.routerEval.scored, true)
