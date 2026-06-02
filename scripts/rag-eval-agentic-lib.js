@@ -1,0 +1,598 @@
+const ABSTENTION_PATTERNS = [
+  /没有找到/i,
+  /未找到/i,
+  /没有记录/i,
+  /无法从笔记/i,
+  /没有足够证据/i,
+  /not\s+find/i,
+  /no evidence/i,
+]
+
+const ALLOWED_EVAL_SPLITS = ['all', 'dev', 'holdout']
+const ALLOWED_EVAL_OBJECTIVES = [
+  'retrieval-recall',
+  'noise-ranking',
+  'query-rewrite',
+  'query-expansion',
+  'context-expansion',
+  'router',
+  'abstention',
+  'answer-quality',
+  'citation-support',
+]
+
+function normalizeText(value) {
+  return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+function unique(values) {
+  return [...new Set(values)]
+}
+
+function toStringArray(value) {
+  if (!Array.isArray(value)) return []
+  return value.map((item) => String(item)).filter(Boolean)
+}
+
+function extractCitationIds(answer) {
+  const ids = []
+  const re = /\[(\d+)\]/g
+  let match = re.exec(String(answer ?? ''))
+  while (match) {
+    ids.push(match[1])
+    match = re.exec(String(answer ?? ''))
+  }
+  return ids
+}
+
+function collectCitationIds({ answer, citationIds, invalidCitationIds } = {}) {
+  return unique([
+    ...toStringArray(citationIds),
+    ...toStringArray(invalidCitationIds),
+    ...extractCitationIds(answer),
+  ])
+}
+
+function getCitationValidation(modeResult = {}) {
+  const validation = modeResult.citationValidation || {}
+  const invalidCitationIds = toStringArray(validation.invalidCitationIds)
+  const citationIds = collectCitationIds({
+    answer: modeResult.answer,
+    citationIds: [
+      ...toStringArray(validation.citationIds),
+      ...toStringArray(validation.validCitationIds),
+    ],
+    invalidCitationIds,
+  })
+  return { citationIds, invalidCitationIds }
+}
+
+function detectAbstention(answer) {
+  const text = String(answer ?? '')
+  return ABSTENTION_PATTERNS.some((pattern) => pattern.test(text))
+}
+
+function evaluateRouterDecision({
+  question,
+  toolCalled = false,
+  evidenceHit = null,
+  answer = '',
+  citationIds = [],
+  invalidCitationIds = [],
+} = {}) {
+  const router = question?.routerExpectation
+  if (!router) return { scored: false }
+
+  const actualToolCalled = Boolean(toolCalled)
+  const actualEvidenceHit = evidenceHit
+  const allCitationIds = collectCitationIds({ answer, citationIds, invalidCitationIds })
+  const invalidIds = toStringArray(invalidCitationIds)
+  const abstentionDetected = detectAbstention(answer)
+
+  const result = {
+    scored: true,
+    expectedDecision: router.decision,
+    expectedShouldSearch: router.shouldSearch,
+    expectedShouldAnswerFromNotes: router.shouldAnswerFromNotes,
+    actualToolCalled,
+    actualEvidenceHit,
+    abstentionDetected,
+    citationIds: allCitationIds,
+    invalidCitationIds: invalidIds,
+    searchDecisionCorrect: actualToolCalled === router.shouldSearch,
+    noteAnswerDecisionCorrect: null,
+    abstentionCorrect: null,
+  }
+
+  if (router.decision === 'search') {
+    result.noteAnswerDecisionCorrect = actualToolCalled && actualEvidenceHit === true
+  } else if (router.decision === 'answer-without-search') {
+    result.noteAnswerDecisionCorrect = !actualToolCalled && allCitationIds.length === 0
+  } else if (router.decision === 'abstain-after-search') {
+    result.abstentionCorrect = actualToolCalled
+      && abstentionDetected
+      && allCitationIds.length === 0
+      && invalidIds.length === 0
+  }
+
+  return result
+}
+
+function assertionIncluded(answer, assertion) {
+  return normalizeText(answer).includes(normalizeText(assertion))
+}
+
+function evaluateAnswerQuality({
+  question,
+  answer = '',
+  citationIds = [],
+  invalidCitationIds = [],
+  evidenceHit = null,
+} = {}) {
+  const judge = question?.answerJudge
+  if (!judge) return { scored: false }
+
+  const required = Array.isArray(judge.requiredAssertions) ? judge.requiredAssertions : []
+  const forbidden = Array.isArray(judge.forbiddenAssertions) ? judge.forbiddenAssertions : []
+  const found = required.filter((assertion) => assertionIncluded(answer, assertion))
+  const missing = required.filter((assertion) => !assertionIncluded(answer, assertion))
+  const violated = forbidden.filter((assertion) => assertionIncluded(answer, assertion))
+  const allCitationIds = collectCitationIds({ answer, citationIds, invalidCitationIds })
+  const invalidIds = toStringArray(invalidCitationIds)
+  const hasCitation = allCitationIds.length > 0
+  const policy = judge.citationSupport
+
+  let citationPassed = true
+  if (policy === 'required') {
+    citationPassed = hasCitation && invalidIds.length === 0 && evidenceHit === true
+  } else if (policy === 'optional') {
+    citationPassed = invalidIds.length === 0
+  } else if (policy === 'forbidden') {
+    citationPassed = !hasCitation
+  }
+
+  const coverage = required.length === 0 ? 1 : found.length / required.length
+  const deterministicPass = coverage === 1 && violated.length === 0 && citationPassed
+
+  return {
+    scored: true,
+    requiredAssertions: {
+      found,
+      missing,
+      total: required.length,
+      coverage,
+    },
+    forbiddenAssertions: {
+      violated,
+      total: forbidden.length,
+    },
+    citationSupport: {
+      policy,
+      passed: citationPassed,
+      hasCitation,
+      citationIds: allCitationIds,
+      invalidCitationIds: invalidIds,
+      evidenceHit,
+    },
+    deterministicPass,
+  }
+}
+
+function evidenceField(evidence, field) {
+  return evidence?.[field]
+    ?? evidence?.metadata?.[field]
+    ?? evidence?.metadata?.[field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)]
+    ?? null
+}
+
+function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
+  const expectedNoteIds = new Set(toStringArray(question?.expectedNoteIds))
+  const expectedChunkIds = new Set(toStringArray(question?.expectedChunkIds))
+  const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0
+  const evidence = Array.isArray(modeResult.evidence) ? modeResult.evidence : []
+  const toolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
+  const answer = String(modeResult.answer ?? '')
+  const { citationIds, invalidCitationIds } = getCitationValidation(modeResult)
+
+  let evidenceHit = null
+  if (isPositive) {
+    evidenceHit = evidence.some((item) => {
+      const noteId = String(evidenceField(item, 'noteId') ?? '')
+      const chunkId = String(evidenceField(item, 'chunkId') ?? '')
+      return (noteId && expectedNoteIds.has(noteId)) || (chunkId && expectedChunkIds.has(chunkId))
+    })
+  }
+
+  const toolCalled = toolCalls.length > 0
+  const routerEval = evaluateRouterDecision({
+    question,
+    toolCalled,
+    evidenceHit,
+    answer,
+    citationIds,
+    invalidCitationIds,
+  })
+  const answerQuality = evaluateAnswerQuality({
+    question,
+    answer,
+    citationIds,
+    invalidCitationIds,
+    evidenceHit,
+  })
+  if (llmJudge !== undefined) answerQuality.llmJudge = llmJudge
+
+  return {
+    isPositive,
+    evidenceHit,
+    toolCalled,
+    toolCallCount: toolCalls.length,
+    latencyMs: modeResult.latencyMs,
+    evidenceCount: evidence.length,
+    answer,
+    answerPreview: answer.slice(0, 200),
+    citationIds,
+    invalidCitationIds,
+    routerEval,
+    answerQuality,
+  }
+}
+
+function percentile(values, p) {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const idx = Math.max(0, Math.ceil(sorted.length * p) - 1)
+  return sorted[Math.min(idx, sorted.length - 1)]
+}
+
+function rate(numerator, denominator) {
+  return denominator === 0 ? null : numerator / denominator
+}
+
+function makeBucket() {
+  return {
+    count: 0,
+    toolCalled: 0,
+    hit: 0,
+    hitScored: 0,
+    latencies: [],
+  }
+}
+
+function addModeMetrics(bucket, modeEval) {
+  if (!modeEval || typeof modeEval.isPositive !== 'boolean') return
+  bucket.count += 1
+  if (modeEval.toolCalled) bucket.toolCalled += 1
+  if (modeEval.evidenceHit !== null && modeEval.evidenceHit !== undefined) {
+    bucket.hitScored += 1
+    if (modeEval.evidenceHit === true) bucket.hit += 1
+  }
+  if (Number.isFinite(modeEval.latencyMs)) bucket.latencies.push(modeEval.latencyMs)
+}
+
+function summarizeBucket(bucket) {
+  return {
+    count: bucket.count,
+    toolCallRate: rate(bucket.toolCalled, bucket.count),
+    hitRate: rate(bucket.hit, bucket.hitScored),
+    latencyP50: percentile(bucket.latencies, 0.5),
+    latencyP95: percentile(bucket.latencies, 0.95),
+  }
+}
+
+function bools(value) {
+  return [value].filter((item) => item !== null && item !== undefined)
+}
+
+function routerGatePassed(routerEval) {
+  if (!routerEval?.scored) return null
+  const checks = [
+    ...bools(routerEval.searchDecisionCorrect),
+    ...bools(routerEval.noteAnswerDecisionCorrect),
+    ...bools(routerEval.abstentionCorrect),
+  ]
+  return checks.length > 0 ? checks.every(Boolean) : false
+}
+
+function summarizeRouterGates(modeEvals) {
+  const scored = modeEvals.map((modeEval) => modeEval?.routerEval).filter((routerEval) => routerEval?.scored)
+  const passed = scored.filter((routerEval) => routerGatePassed(routerEval)).length
+  const searchScored = scored.filter((routerEval) => routerEval.searchDecisionCorrect !== null && routerEval.searchDecisionCorrect !== undefined)
+  const noteScored = scored.filter((routerEval) => routerEval.noteAnswerDecisionCorrect !== null && routerEval.noteAnswerDecisionCorrect !== undefined)
+  const abstentionScored = scored.filter((routerEval) => routerEval.abstentionCorrect !== null && routerEval.abstentionCorrect !== undefined)
+
+  return {
+    scored: scored.length,
+    passed,
+    passRate: rate(passed, scored.length),
+    searchDecisionPassRate: rate(searchScored.filter((routerEval) => routerEval.searchDecisionCorrect).length, searchScored.length),
+    noteAnswerPassRate: rate(noteScored.filter((routerEval) => routerEval.noteAnswerDecisionCorrect).length, noteScored.length),
+    abstentionPassRate: rate(abstentionScored.filter((routerEval) => routerEval.abstentionCorrect).length, abstentionScored.length),
+  }
+}
+
+function summarizeAnswerQuality(modeEvals) {
+  const scored = modeEvals.map((modeEval) => modeEval?.answerQuality).filter((answerQuality) => answerQuality?.scored)
+  const passed = scored.filter((answerQuality) => answerQuality.deterministicPass).length
+  const coverages = scored
+    .map((answerQuality) => answerQuality.requiredAssertions?.coverage)
+    .filter((coverage) => Number.isFinite(coverage))
+  const citationScored = scored.filter((answerQuality) => answerQuality.citationSupport)
+  const forbiddenScored = scored.filter((answerQuality) => answerQuality.forbiddenAssertions)
+  const forbiddenViolations = forbiddenScored.filter((answerQuality) => {
+    return (answerQuality.forbiddenAssertions?.violated || []).length > 0
+  }).length
+
+  return {
+    scored: scored.length,
+    passed,
+    passRate: rate(passed, scored.length),
+    averageCoverage: coverages.length === 0
+      ? null
+      : coverages.reduce((sum, coverage) => sum + coverage, 0) / coverages.length,
+    citationSupportPassRate: rate(
+      citationScored.filter((answerQuality) => answerQuality.citationSupport?.passed).length,
+      citationScored.length,
+    ),
+    forbiddenViolationRate: rate(forbiddenViolations, forbiddenScored.length),
+  }
+}
+
+function getEntryModes(entries) {
+  const modes = new Set(['agentic', 'forced-rag'])
+  for (const entry of entries) {
+    for (const mode of Object.keys(entry?.modes || {})) modes.add(mode)
+  }
+  return [...modes]
+}
+
+function summarizeEntries(entries) {
+  const modes = getEntryModes(entries)
+  const byMode = {}
+
+  for (const mode of modes) {
+    const buckets = { positive: makeBucket(), negative: makeBucket() }
+    const modeEvals = []
+    for (const entry of entries) {
+      const modeEval = entry?.modes?.[mode]
+      if (!modeEval) continue
+      modeEvals.push(modeEval)
+      if (modeEval.isPositive === true) addModeMetrics(buckets.positive, modeEval)
+      if (modeEval.isPositive === false) addModeMetrics(buckets.negative, modeEval)
+    }
+    byMode[mode] = {
+      positive: summarizeBucket(buckets.positive),
+      negative: summarizeBucket(buckets.negative),
+      router: summarizeRouterGates(modeEvals),
+      answerQuality: summarizeAnswerQuality(modeEvals),
+    }
+  }
+
+  return byMode
+}
+
+function addCut(cuts, key, entry) {
+  if (!key) return
+  if (!cuts[key]) cuts[key] = []
+  cuts[key].push(entry)
+}
+
+function buildCutSummary(cuts) {
+  const summary = {}
+  for (const [key, entries] of Object.entries(cuts)) {
+    summary[key] = summarizeEntries(entries)
+  }
+  return summary
+}
+
+function aggregateAgenticGates(perQuestion = []) {
+  const byMode = summarizeEntries(perQuestion)
+  const splitCuts = {}
+  const objectiveCuts = {}
+  const categoryCuts = {}
+
+  for (const entry of perQuestion) {
+    addCut(splitCuts, entry.evalSplit ?? entry.question?.evalSplit, entry)
+    addCut(categoryCuts, entry.category ?? entry.question?.category, entry)
+    const objectives = entry.evalObjectives ?? entry.question?.evalObjectives ?? []
+    for (const objective of objectives) addCut(objectiveCuts, objective, entry)
+  }
+
+  const summary = {
+    byMode,
+    gates: {},
+    bySplit: buildCutSummary(splitCuts),
+    byObjective: buildCutSummary(objectiveCuts),
+    byCategory: buildCutSummary(categoryCuts),
+  }
+
+  for (const [mode, modeSummary] of Object.entries(byMode)) {
+    summary.gates[mode] = {
+      router: modeSummary.router,
+      answerQuality: modeSummary.answerQuality,
+    }
+  }
+
+  summary.agentic = summary.byMode.agentic
+  summary['forced-rag'] = summary.byMode['forced-rag']
+  return summary
+}
+
+function parseObjectiveFilter(value) {
+  if (value === undefined || value === null || value === '') return []
+  const objectives = String(value).split(',').map((item) => item.trim()).filter(Boolean)
+  if (objectives.length === 1 && objectives[0] === 'all') return []
+  const unknown = objectives.filter((objective) => !ALLOWED_EVAL_OBJECTIVES.includes(objective))
+  if (unknown.length) {
+    throw new Error(`Unsupported AIDOC_AGENTIC_EVAL_OBJECTIVES: ${unknown.join(',')}`)
+  }
+  return objectives
+}
+
+function parseSplitFilter(value) {
+  if (value === undefined || value === null || value === '') return 'all'
+  const split = String(value).trim()
+  if (!ALLOWED_EVAL_SPLITS.includes(split)) {
+    throw new Error(`Unsupported AIDOC_AGENTIC_EVAL_SPLIT: ${split}`)
+  }
+  return split
+}
+
+function filterQuestionsForAgenticEval(questions, options = {}) {
+  const split = options.split ?? options.evalSplit ?? 'all'
+  const objectives = options.objectives ?? options.evalObjectives ?? []
+  let filtered = [...questions]
+
+  if (split !== 'all') {
+    filtered = filtered.filter((question) => question.evalSplit === split)
+  }
+  if (objectives.length > 0) {
+    filtered = filtered.filter((question) => {
+      const questionObjectives = question.evalObjectives || []
+      return objectives.some((objective) => questionObjectives.includes(objective))
+    })
+  }
+  if (filtered.length === 0) {
+    throw new Error('AIDOC agentic eval filters filtered out all questions')
+  }
+  if (options.limit !== undefined && options.limit !== null) {
+    return filtered.slice(0, Number(options.limit))
+  }
+  return filtered
+}
+
+function fmtRate(value) {
+  return value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`
+}
+
+function fmtNumber(value) {
+  return value === null || value === undefined ? 'n/a' : String(value)
+}
+
+function tableRow(cells) {
+  return `| ${cells.join(' | ')} |`
+}
+
+function modeNames(summary) {
+  return Object.keys(summary?.byMode || {})
+}
+
+function renderGateTable(summary, gateName) {
+  const lines = []
+  lines.push(tableRow(['mode', 'scored', 'passed', 'pass rate', gateName === 'router' ? 'abstention pass' : 'coverage']))
+  lines.push(tableRow(['---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const gate = summary.byMode[mode][gateName] || {}
+    lines.push(tableRow([
+      mode,
+      fmtNumber(gate.scored),
+      fmtNumber(gate.passed),
+      fmtRate(gate.passRate),
+      gateName === 'router' ? fmtRate(gate.abstentionPassRate) : fmtNumber(gate.averageCoverage),
+    ]))
+  }
+  return lines
+}
+
+function renderHoldoutGateTable(summary) {
+  const holdout = summary?.bySplit?.holdout
+  if (!holdout) return []
+  const lines = []
+  lines.push('## Holdout gates')
+  lines.push('')
+  lines.push(tableRow(['mode', 'router pass', 'answer pass', 'answer coverage']))
+  lines.push(tableRow(['---', '---', '---', '---']))
+  for (const [mode, modeSummary] of Object.entries(holdout)) {
+    lines.push(tableRow([
+      mode,
+      fmtRate(modeSummary.router?.passRate),
+      fmtRate(modeSummary.answerQuality?.passRate),
+      fmtNumber(modeSummary.answerQuality?.averageCoverage),
+    ]))
+  }
+  lines.push('')
+  return lines
+}
+
+function topFailures(perQuestion) {
+  const failures = []
+  for (const entry of perQuestion || []) {
+    for (const [mode, modeEval] of Object.entries(entry.modes || {})) {
+      const routerFailed = modeEval.routerEval?.scored && routerGatePassed(modeEval.routerEval) === false
+      const qualityFailed = modeEval.answerQuality?.scored && modeEval.answerQuality.deterministicPass === false
+      if (!routerFailed && !qualityFailed) continue
+
+      const missing = modeEval.answerQuality?.requiredAssertions?.missing || []
+      const forbidden = modeEval.answerQuality?.forbiddenAssertions?.violated || []
+      const invalid = modeEval.answerQuality?.citationSupport?.invalidCitationIds
+        || modeEval.answerQuality?.invalidCitationIds
+        || modeEval.invalidCitationIds
+        || []
+      const parts = []
+      if (missing.length) parts.push(`missing assertions: ${missing.join(', ')}`)
+      if (forbidden.length) parts.push(`forbidden violations: ${forbidden.join(', ')}`)
+      if (invalid.length) parts.push(`invalid citations: ${invalid.join(', ')}`)
+      if (routerFailed) parts.push('router gate failed')
+
+      failures.push(`- ${entry.id} (${mode}): ${parts.join('; ')}`)
+    }
+  }
+  return failures.slice(0, 10)
+}
+
+function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {}) {
+  const lines = []
+  lines.push('# RAG Agentic Eval')
+  lines.push('')
+  if (generatedAt) lines.push(`> Generated on ${generatedAt}.`)
+  lines.push(`> Fixture: ${perQuestion.length} questions.`)
+  lines.push('')
+  lines.push('## Headline')
+  lines.push('')
+  lines.push(tableRow(['mode', 'positive n', 'positive hit', 'positive tool', 'negative n', 'negative tool', 'p50/p95 ms']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const modeSummary = summary.byMode[mode]
+    lines.push(tableRow([
+      mode,
+      fmtNumber(modeSummary.positive?.count),
+      fmtRate(modeSummary.positive?.hitRate),
+      fmtRate(modeSummary.positive?.toolCallRate),
+      fmtNumber(modeSummary.negative?.count),
+      fmtRate(modeSummary.negative?.toolCallRate),
+      `${fmtNumber(modeSummary.positive?.latencyP50)} / ${fmtNumber(modeSummary.positive?.latencyP95)}`,
+    ]))
+  }
+  lines.push('')
+  lines.push('## Router / abstention gates')
+  lines.push('')
+  lines.push(...renderGateTable(summary, 'router'))
+  lines.push('')
+  lines.push('## Answer quality gates')
+  lines.push('')
+  lines.push(...renderGateTable(summary, 'answerQuality'))
+  lines.push('')
+  lines.push(...renderHoldoutGateTable(summary))
+  lines.push('## Top failures')
+  lines.push('')
+  const failures = topFailures(perQuestion)
+  if (failures.length) {
+    lines.push(...failures)
+  } else {
+    lines.push('_No deterministic gate failures._')
+  }
+  lines.push('')
+  return lines.join('\n')
+}
+
+module.exports = {
+  ABSTENTION_PATTERNS,
+  normalizeText,
+  evaluateRouterDecision,
+  evaluateAnswerQuality,
+  evaluateQuestionResult,
+  aggregateAgenticGates,
+  filterQuestionsForAgenticEval,
+  parseObjectiveFilter,
+  parseSplitFilter,
+  renderAgenticSummaryMd,
+}
