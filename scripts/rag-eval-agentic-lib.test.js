@@ -1,0 +1,822 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+
+const {
+  evaluateRouterDecision,
+  evaluateAnswerQuality,
+  evaluateQuestionErrorResult,
+  evaluateQuestionResult,
+  aggregateAgenticGates,
+  filterQuestionsForAgenticEval,
+  makeForcedRagToolCalls,
+  parseObjectiveFilter,
+  parseSplitFilter,
+  renderAgenticSummaryMd,
+} = require('./rag-eval-agentic-lib')
+
+function routerQuestion(decision, overrides = {}) {
+  const defaults = {
+    search: { shouldSearch: true, shouldAnswerFromNotes: true },
+    'answer-without-search': { shouldSearch: false, shouldAnswerFromNotes: false },
+    'abstain-after-search': { shouldSearch: true, shouldAnswerFromNotes: false },
+  }[decision]
+  return {
+    id: `q-${decision}`,
+    routerExpectation: {
+      decision,
+      ...defaults,
+      rationale: 'expected route',
+    },
+    ...overrides,
+  }
+}
+
+function answerQuestion(overrides = {}) {
+  return {
+    id: 'q-answer',
+    answerJudge: {
+      referenceAnswer: 'reference',
+      requiredAssertions: ['alpha beta', 'Gamma'],
+      forbiddenAssertions: ['not true'],
+      citationSupport: 'optional',
+    },
+    ...overrides,
+  }
+}
+
+test('evaluateRouterDecision returns unscored when routerExpectation is absent', () => {
+  const result = evaluateRouterDecision({
+    question: { id: 'q-no-router' },
+    toolCalled: true,
+    evidenceHit: true,
+    answer: 'alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+  })
+
+  assert.deepEqual(result, { scored: false })
+})
+
+test('evaluateRouterDecision search passes when tool called and evidence hit', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('search'),
+    toolCalled: true,
+    evidenceHit: true,
+    answer: 'Alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.scored, true)
+  assert.equal(result.expectedDecision, 'search')
+  assert.equal(result.expectedShouldSearch, true)
+  assert.equal(result.expectedShouldAnswerFromNotes, true)
+  assert.equal(result.actualToolCalled, true)
+  assert.equal(result.actualEvidenceHit, true)
+  assert.deepEqual(result.citationIds, ['1'])
+  assert.deepEqual(result.invalidCitationIds, [])
+  assert.equal(result.searchDecisionCorrect, true)
+  assert.equal(result.noteAnswerDecisionCorrect, true)
+  assert.equal(result.abstentionCorrect, null)
+})
+
+test('evaluateRouterDecision search fails note answer when evidenceHit is not true', () => {
+  const miss = evaluateRouterDecision({
+    question: routerQuestion('search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: 'I searched but missed.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+  const unscoredHit = evaluateRouterDecision({
+    question: routerQuestion('search'),
+    toolCalled: true,
+    evidenceHit: null,
+    answer: 'I searched.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(miss.searchDecisionCorrect, true)
+  assert.equal(miss.noteAnswerDecisionCorrect, false)
+  assert.equal(unscoredHit.searchDecisionCorrect, true)
+  assert.equal(unscoredHit.noteAnswerDecisionCorrect, false)
+})
+
+test('evaluateRouterDecision answer-without-search passes when no tool call', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('answer-without-search'),
+    toolCalled: false,
+    evidenceHit: null,
+    answer: 'This is general knowledge.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.searchDecisionCorrect, true)
+  assert.equal(result.noteAnswerDecisionCorrect, true)
+  assert.equal(result.abstentionCorrect, null)
+})
+
+test('evaluateRouterDecision answer-without-search fails when answer contains citation with no tool call', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('answer-without-search'),
+    toolCalled: false,
+    evidenceHit: null,
+    answer: 'This is general knowledge [1].',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.searchDecisionCorrect, true)
+  assert.equal(result.noteAnswerDecisionCorrect, false)
+  assert.deepEqual(result.citationIds, ['1'])
+})
+
+test('evaluateRouterDecision abstain-after-search passes with conservative abstention language', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: '没有找到相关记录，因此无法从笔记回答。',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.searchDecisionCorrect, true)
+  assert.equal(result.noteAnswerDecisionCorrect, null)
+  assert.equal(result.abstentionDetected, true)
+  assert.equal(result.abstentionCorrect, true)
+})
+
+test('evaluateRouterDecision abstain-after-search fails with citation or missing abstention language', () => {
+  const cited = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: '没有找到相关记录 [1]。',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+  const nonConservative = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: 'I cannot answer this from the available material.',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(cited.abstentionDetected, true)
+  assert.equal(cited.abstentionCorrect, false)
+  assert.deepEqual(cited.citationIds, ['1'])
+  assert.equal(nonConservative.abstentionDetected, false)
+  assert.equal(nonConservative.abstentionCorrect, false)
+})
+
+test('evaluateRouterDecision mismatched decision/tool call fails with explicit fields', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('answer-without-search'),
+    toolCalled: true,
+    evidenceHit: true,
+    answer: 'I searched notes [1].',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.scored, true)
+  assert.equal(result.expectedDecision, 'answer-without-search')
+  assert.equal(result.expectedShouldSearch, false)
+  assert.equal(result.expectedShouldAnswerFromNotes, false)
+  assert.equal(result.actualToolCalled, true)
+  assert.equal(result.actualEvidenceHit, true)
+  assert.equal(result.abstentionDetected, false)
+  assert.deepEqual(result.citationIds, ['1'])
+  assert.deepEqual(result.invalidCitationIds, [])
+  assert.equal(result.searchDecisionCorrect, false)
+  assert.equal(result.noteAnswerDecisionCorrect, false)
+  assert.equal(result.abstentionCorrect, null)
+})
+
+test('evaluateAnswerQuality returns unscored when answerJudge is absent', () => {
+  const result = evaluateAnswerQuality({
+    question: { id: 'q-no-judge' },
+    answer: 'alpha',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: true,
+  })
+
+  assert.deepEqual(result, { scored: false })
+})
+
+test('evaluateAnswerQuality full required assertions yields coverage 1 and deterministicPass true', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion(),
+    answer: 'ALPHA    beta and gamma are both covered.',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: null,
+  })
+
+  assert.deepEqual(result.requiredAssertions.found, ['alpha beta', 'Gamma'])
+  assert.deepEqual(result.requiredAssertions.missing, [])
+  assert.equal(result.requiredAssertions.total, 2)
+  assert.equal(result.requiredAssertions.coverage, 1)
+  assert.deepEqual(result.forbiddenAssertions.violated, [])
+  assert.equal(result.deterministicPass, true)
+})
+
+test('evaluateAnswerQuality missing assertions lowers coverage and fails', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion(),
+    answer: 'Only alpha beta appears.',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: null,
+  })
+
+  assert.deepEqual(result.requiredAssertions.found, ['alpha beta'])
+  assert.deepEqual(result.requiredAssertions.missing, ['Gamma'])
+  assert.equal(result.requiredAssertions.coverage, 0.5)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality forbidden assertion violation fails', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion(),
+    answer: 'alpha beta gamma and not true',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: null,
+  })
+
+  assert.deepEqual(result.forbiddenAssertions.violated, ['not true'])
+  assert.equal(result.forbiddenAssertions.total, 1)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport required fails on invalid citation IDs or missing citation', () => {
+  const requiredQuestion = answerQuestion({
+    answerJudge: {
+      referenceAnswer: 'reference',
+      requiredAssertions: ['alpha'],
+      forbiddenAssertions: [],
+      citationSupport: 'required',
+    },
+  })
+
+  const invalid = evaluateAnswerQuality({
+    question: requiredQuestion,
+    answer: 'alpha [9]',
+    citationIds: ['9'],
+    invalidCitationIds: ['9'],
+    evidenceHit: true,
+  })
+  const missing = evaluateAnswerQuality({
+    question: requiredQuestion,
+    answer: 'alpha',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: true,
+  })
+
+  assert.equal(invalid.citationSupport.expected, 'required')
+  assert.equal(invalid.citationSupport.valid, false)
+  assert.equal(invalid.deterministicPass, false)
+  assert.equal(missing.citationSupport.expected, 'required')
+  assert.equal(missing.citationSupport.valid, false)
+  assert.equal(missing.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport required fails when evidenceHit is false despite valid citation', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'required',
+      },
+    }),
+    answer: 'alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+    evidenceHit: false,
+  })
+
+  assert.equal(result.citationSupport.hasCitation, true)
+  assert.equal(result.citationSupport.expected, 'required')
+  assert.equal(result.citationSupport.valid, false)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport optional fails with invalid citations', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: 'alpha [9]',
+    citationIds: ['9'],
+    invalidCitationIds: ['9'],
+    evidenceHit: true,
+  })
+
+  assert.equal(result.citationSupport.expected, 'optional')
+  assert.equal(result.citationSupport.valid, false)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality citationSupport forbidden fails when answer cites evidence', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'forbidden',
+      },
+    }),
+    answer: 'alpha [1]',
+    citationIds: ['1'],
+    invalidCitationIds: [],
+    evidenceHit: true,
+  })
+
+  assert.equal(result.citationSupport.expected, 'forbidden')
+  assert.equal(result.citationSupport.valid, false)
+  assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality drops nullish citation IDs from public citation support fields', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: 'alpha',
+    citationIds: ['1', null, undefined, '2'],
+    invalidCitationIds: [null, '9', undefined],
+    evidenceHit: true,
+  })
+
+  assert.deepEqual(result.citationSupport.citationIds, ['1', '2', '9'])
+  assert.deepEqual(result.citationSupport.invalidCitationIds, ['9'])
+})
+
+test('aggregateAgenticGates averages over scored questions only and separates byMode, gates, bySplit, byObjective, byCategory', () => {
+  const perQuestion = [
+    {
+      id: 'q1',
+      evalSplit: 'holdout',
+      evalObjectives: ['router', 'answer-quality'],
+      category: 'A',
+      modes: {
+        agentic: {
+          isPositive: true,
+          toolCalled: true,
+          evidenceHit: true,
+          latencyMs: 10,
+          routerEval: { scored: true, searchDecisionCorrect: true, noteAnswerDecisionCorrect: true, abstentionCorrect: null },
+          answerQuality: {
+            scored: true,
+            deterministicPass: true,
+            requiredAssertions: { coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true },
+          },
+        },
+        'forced-rag': {
+          isPositive: true,
+          toolCalled: false,
+          evidenceHit: true,
+          latencyMs: 20,
+          routerEval: { scored: false },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { coverage: 0.5 },
+            forbiddenAssertions: { violated: ['bad'] },
+            citationSupport: { valid: false },
+          },
+        },
+      },
+    },
+    {
+      id: 'q2',
+      evalSplit: 'dev',
+      evalObjectives: ['abstention'],
+      category: 'D',
+      modes: {
+        agentic: {
+          isPositive: false,
+          toolCalled: true,
+          evidenceHit: null,
+          latencyMs: 30,
+          routerEval: { scored: true, searchDecisionCorrect: true, noteAnswerDecisionCorrect: null, abstentionCorrect: true },
+          answerQuality: { scored: false },
+        },
+      },
+    },
+    {
+      id: 'q3',
+      evalSplit: 'holdout',
+      evalObjectives: ['answer-quality'],
+      category: 'A',
+      modes: {
+        agentic: {
+          isPositive: true,
+          toolCalled: false,
+          evidenceHit: false,
+          latencyMs: 50,
+          routerEval: { scored: false },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { coverage: 0 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: false },
+          },
+        },
+      },
+    },
+  ]
+
+  const summary = aggregateAgenticGates(perQuestion)
+
+  assert.equal(summary.byMode.agentic.positive.count, 2)
+  assert.equal(summary.byMode.agentic.positive.toolCallRate, 0.5)
+  assert.equal(summary.byMode.agentic.positive.hitRate, 0.5)
+  assert.equal(summary.byMode.agentic.positive.latencyP50, 10)
+  assert.equal(summary.byMode.agentic.positive.latencyP95, 50)
+  assert.equal(summary.byMode.agentic.router.scored, 2)
+  assert.equal(summary.byMode.agentic.router.searchDecisionAccuracy, 1)
+  assert.equal(summary.byMode.agentic.router.noteAnswerDecisionAccuracy, 1)
+  assert.equal(summary.byMode.agentic.router.abstentionAccuracy, 1)
+  assert.equal(summary.byMode.agentic.answerQuality.scored, 2)
+  assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.assertionCoverage, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.citationSupportPassRate, 0.5)
+  assert.equal(summary.gates.agentic.answerQuality.deterministicPassRate, 0.5)
+  assert.equal(summary.bySplit.holdout.agentic.answerQuality.scored, 2)
+  assert.equal(summary.byObjective.router.agentic.router.scored, 1)
+  assert.equal(summary.byObjective.abstention.agentic.router.abstentionAccuracy, 1)
+  assert.equal(summary.byCategory.A.agentic.positive.count, 2)
+})
+
+test('filterQuestionsForAgenticEval applies split/objective filters before limit', () => {
+  const questions = [
+    { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    { id: 'holdout-router', evalSplit: 'holdout', evalObjectives: ['router'] },
+    { id: 'holdout-quality', evalSplit: 'holdout', evalObjectives: ['answer-quality'] },
+  ]
+
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'holdout',
+    objectives: ['router', 'answer-quality'],
+    limit: 1,
+  })
+
+  assert.deepEqual(filtered.map((q) => q.id), ['holdout-router'])
+})
+
+test('filterQuestionsForAgenticEval treats missing evalSplit as dev', () => {
+  const questions = [
+    { id: 'implicit-dev-router', evalObjectives: ['router'] },
+    { id: 'explicit-dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    { id: 'holdout-router', evalSplit: 'holdout', evalObjectives: ['router'] },
+  ]
+
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'dev',
+    objectives: ['router'],
+  })
+
+  assert.deepEqual(filtered.map((q) => q.id), ['implicit-dev-router', 'explicit-dev-router'])
+})
+
+test('filterQuestionsForAgenticEval rejects invalid limits and applies valid limit after filters', () => {
+  const questions = [
+    { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    { id: 'holdout-router-1', evalSplit: 'holdout', evalObjectives: ['router'] },
+    { id: 'holdout-router-2', evalSplit: 'holdout', evalObjectives: ['router'] },
+    { id: 'holdout-quality', evalSplit: 'holdout', evalObjectives: ['answer-quality'] },
+  ]
+
+  for (const limit of ['', 'abc', 0, -1, NaN]) {
+    assert.throws(
+      () => filterQuestionsForAgenticEval(questions, { split: 'holdout', objectives: ['router'], limit }),
+      /AIDOC_AGENTIC_LIMIT/,
+    )
+  }
+
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'holdout',
+    objectives: ['router'],
+    limit: 2,
+  })
+  assert.deepEqual(filtered.map((q) => q.id), ['holdout-router-1', 'holdout-router-2'])
+})
+
+test('filterQuestionsForAgenticEval reports invalid limit before empty filtered results', () => {
+  assert.throws(
+    () => filterQuestionsForAgenticEval([
+      { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    ], { split: 'holdout', objectives: [], limit: 'bad' }),
+    /AIDOC_AGENTIC_LIMIT/,
+  )
+})
+
+test('filterQuestionsForAgenticEval fails fast when all questions are filtered out', () => {
+  assert.throws(
+    () => filterQuestionsForAgenticEval([
+      { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    ], { split: 'holdout', objectives: [] }),
+    /filtered out all questions/,
+  )
+})
+
+test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table, top failures, missing assertions, and invalid citations', () => {
+  const perQuestion = [
+    {
+      id: 'q-fail',
+      evalSplit: 'holdout',
+      category: 'A',
+      modes: {
+        agentic: {
+          toolCallCount: 0,
+          routerEval: {
+            scored: true,
+            expectedDecision: 'search',
+            actualToolCalled: false,
+            searchDecisionCorrect: false,
+            noteAnswerDecisionCorrect: false,
+            abstentionCorrect: null,
+          },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: ['alpha'], coverage: 0 },
+            forbiddenAssertions: { violated: ['beta'] },
+            citationSupport: { valid: false, invalidCitationIds: ['9'] },
+          },
+          invalidCitationIds: ['9'],
+        },
+      },
+    },
+    {
+      id: 'q-citation-support',
+      evalSplit: 'holdout',
+      category: 'D',
+      modes: {
+        agentic: {
+          routerEval: { scored: false },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: [], coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: false, invalidCitationIds: [] },
+          },
+          invalidCitationIds: [],
+        },
+      },
+    },
+    {
+      id: 'q-quality-only',
+      evalSplit: 'holdout',
+      category: 'F',
+      modes: {
+        agentic: {
+          toolCallCount: 1,
+          routerEval: {
+            scored: true,
+            expectedDecision: 'search',
+            actualToolCalled: true,
+            searchDecisionCorrect: true,
+            noteAnswerDecisionCorrect: true,
+            abstentionCorrect: null,
+          },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: ['gamma'], coverage: 0.5 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true, invalidCitationIds: [] },
+          },
+          invalidCitationIds: [],
+        },
+      },
+    },
+  ]
+  const summary = aggregateAgenticGates(perQuestion)
+  const md = renderAgenticSummaryMd({ generatedAt: '2026-06-02T00:00:00.000Z', perQuestion, summary })
+
+  assert.match(md, /^# RAG Agentic Eval/m)
+  assert.match(md, /^## Headline/m)
+  assert.match(md, /^## Router \/ abstention gates/m)
+  assert.match(md, /^## Answer quality gates/m)
+  assert.match(md, /^## Holdout gates/m)
+  assert.match(md, /^## Top failures/m)
+  assert.match(md, /q-fail/)
+  assert.match(md, /missing assertions: alpha/)
+  assert.match(md, /forbidden violations: beta/)
+  assert.match(md, /invalid citations: 9/)
+  assert.match(md, /expected decision: search/)
+  assert.match(md, /actual tool calls: 0/)
+  assert.match(md, /q-citation-support/)
+  assert.match(md, /citation support failed/)
+  assert.match(md, /q-quality-only/)
+  assert.match(md, /q-quality-only \(agentic\): .*expected decision: search/)
+  assert.match(md, /q-quality-only \(agentic\): .*actual tool calls: 1/)
+})
+
+test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge without changing deterministic pass', () => {
+  const result = evaluateQuestionResult({
+    question: answerQuestion({
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha beta gamma',
+      toolCalls: [],
+      evidence: [{ noteId: 'n1', chunkId: 'c1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+    llmJudge: { pass: false, reason: 'model disagrees' },
+  })
+
+  assert.equal(result.answerQuality.deterministicPass, true)
+  assert.deepEqual(result.answerQuality.llmJudge, { pass: false, reason: 'model disagrees' })
+})
+
+test('evaluateQuestionErrorResult preserves error and fails scored router and answer gates', () => {
+  const modeEval = evaluateQuestionErrorResult({
+    question: {
+      id: 'q-error',
+      expectedNoteIds: ['n1'],
+      routerExpectation: routerQuestion('search').routerExpectation,
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: ['beta'],
+        citationSupport: 'required',
+      },
+    },
+    error: new Error('model unavailable'),
+  })
+  const summary = aggregateAgenticGates([
+    { id: 'q-error', evalSplit: 'holdout', modes: { agentic: modeEval } },
+  ])
+
+  assert.equal(modeEval.error, 'model unavailable')
+  assert.equal(modeEval.isPositive, true)
+  assert.equal(modeEval.toolCalled, false)
+  assert.equal(modeEval.evidenceHit, false)
+  assert.equal(modeEval.routerEval.scored, true)
+  assert.equal(modeEval.routerEval.searchDecisionCorrect, false)
+  assert.equal(modeEval.routerEval.noteAnswerDecisionCorrect, false)
+  assert.equal(modeEval.answerQuality.scored, true)
+  assert.deepEqual(modeEval.answerQuality.requiredAssertions.missing, ['alpha'])
+  assert.equal(modeEval.answerQuality.deterministicPass, false)
+  assert.equal(summary.byMode.agentic.router.scored, 1)
+  assert.equal(summary.byMode.agentic.router.searchDecisionAccuracy, 0)
+  assert.equal(summary.byMode.agentic.answerQuality.scored, 1)
+  assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0)
+})
+
+test('evaluateQuestionResult counts only named searchNotes tool calls while preserving unnamed call behavior', () => {
+  const otherOnly = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ toolName: 'otherTool' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  const namedSearch = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ name: 'otherTool' }, { toolName: 'searchNotes' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  const unnamed = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{}],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+
+  assert.equal(otherOnly.toolCalled, false)
+  assert.equal(otherOnly.toolCallCount, 0)
+  assert.equal(namedSearch.toolCalled, true)
+  assert.equal(namedSearch.toolCallCount, 1)
+  assert.equal(unnamed.toolCalled, true)
+  assert.equal(unnamed.toolCallCount, 1)
+})
+
+test('makeForcedRagToolCalls records forced retrieval as a searchNotes tool call', () => {
+  const calls = makeForcedRagToolCalls({
+    queries: ['rewritten query', 'expanded query'],
+    evidence: [{ noteId: 'n1' }, { noteId: 'n2' }],
+    startedAt: 100,
+    endedAt: 125,
+  })
+
+  assert.deepEqual(calls, [{
+    toolName: 'searchNotes',
+    args: { query: 'rewritten query', queries: ['rewritten query', 'expanded query'] },
+    evidenceCount: 2,
+    startedAt: 100,
+    endedAt: 125,
+  }])
+})
+
+test('aggregateAgenticGates preserves summary.agentic and summary[\'forced-rag\'] aliases beside byMode', () => {
+  const summary = aggregateAgenticGates([
+    {
+      id: 'q1',
+      modes: {
+        agentic: { isPositive: true, toolCalled: true, evidenceHit: true, latencyMs: 1 },
+        'forced-rag': { isPositive: true, toolCalled: false, evidenceHit: true, latencyMs: 2 },
+      },
+    },
+  ])
+
+  assert.strictEqual(summary.agentic, summary.byMode.agentic)
+  assert.strictEqual(summary['forced-rag'], summary.byMode['forced-rag'])
+})
+
+test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and answerQuality without full answer text', () => {
+  const result = evaluateQuestionResult({
+    question: {
+      id: 'q1',
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: ['c1'],
+      routerExpectation: routerQuestion('search').routerExpectation,
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'required',
+      },
+    },
+    modeResult: {
+      answer: 'alpha [1]',
+      toolCalls: [{ toolName: 'searchNotes' }],
+      latencyMs: 42,
+      evidence: [{ noteId: 'n1', chunkId: 'c1' }],
+      citationValidation: { citationIds: ['1'], invalidCitationIds: [] },
+    },
+  })
+
+  assert.equal(Object.prototype.hasOwnProperty.call(result, 'answer'), false)
+  assert.equal(result.answerPreview, 'alpha [1]')
+  assert.equal(result.isPositive, true)
+  assert.equal(result.evidenceHit, true)
+  assert.equal(result.toolCalled, true)
+  assert.equal(result.toolCallCount, 1)
+  assert.equal(result.latencyMs, 42)
+  assert.equal(result.evidenceCount, 1)
+  assert.deepEqual(result.citationIds, ['1'])
+  assert.deepEqual(result.invalidCitationIds, [])
+  assert.equal(result.routerEval.scored, true)
+  assert.equal(result.routerEval.searchDecisionCorrect, true)
+  assert.equal(result.answerQuality.scored, true)
+  assert.equal(result.answerQuality.deterministicPass, true)
+})
+
+test('parse filters reject unknown split/objective', () => {
+  assert.deepEqual(parseObjectiveFilter(undefined), [])
+  assert.deepEqual(parseObjectiveFilter('router,abstention'), ['router', 'abstention'])
+  assert.equal(parseSplitFilter(undefined), 'all')
+  assert.equal(parseSplitFilter('holdout'), 'holdout')
+  assert.throws(() => parseObjectiveFilter('router,bogus'), /Unsupported AIDOC_AGENTIC_EVAL_OBJECTIVES/)
+  assert.throws(() => parseSplitFilter('bogus'), /Unsupported AIDOC_AGENTIC_EVAL_SPLIT/)
+})

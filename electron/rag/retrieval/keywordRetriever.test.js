@@ -99,6 +99,31 @@ test('retrieves keyword candidates with distance:null and trace retriever:keywor
   assert.equal(trace.tokenCount > 0, true)
 })
 
+test('retrieves partial BM25 matches for long natural-language queries', async () => {
+  const table = makeStubTable([
+    makeRow({
+      chunkid: 'embedding',
+      text: '# RAG embedding bge-m3\n\n当前项目的 RAG embedding 默认模型是 bge-m3，通过 Ollama /api/embed 接口接入。',
+    }),
+    makeRow({
+      chunkid: 'noise',
+      text: '# 其他内容\n\ncache-ui 主要解决重复计算和索引可见性问题。',
+      noteid: 'note-2',
+    }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const { candidates, trace } = await retrieveKeywordCandidates({
+    query: '当前项目的 RAG embedding 用的是什么模型和接口？',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+
+  assert.equal(candidates.length >= 1, true)
+  assert.equal(candidates[0].metadata.chunkId, 'embedding')
+  assert.equal(trace.tokenCount > 0, true)
+})
+
 test('returns empty candidates for empty query tokens', async () => {
   const table = makeStubTable([makeRow({ chunkid: 'a' })])
   const ki = await buildKeywordIndex({ table })

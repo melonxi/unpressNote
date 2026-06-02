@@ -303,10 +303,17 @@ test('retrieveHybridCandidates wraps keyword path errors with context', async ()
       query: 'q', k: 1,
       table: makeStubTable([]),
       embeddings: makeStubEmbeddings(),
-      keywordIndex: { index: { search: () => { throw new Error('flex broken') } }, idToRow: new Map() },
+      keywordIndex: {
+        idToRow: new Map(),
+        bm25: {
+          documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
+          docFrequency: new Map(),
+          avgDocLength: 1,
+        },
+      },
       questionId: 'rag-007',
       now: makeNow(),
     }),
-    /RAG keyword retrieval failed for query rag-007: .*flex broken/,
+    /RAG keyword retrieval failed for query rag-007: .*bm25 broken/,
   )
 })

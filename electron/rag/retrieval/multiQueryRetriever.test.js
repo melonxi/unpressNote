@@ -226,12 +226,16 @@ test('multi-query propagates per-query hybrid errors (keyword path)', async () =
       table: makeStubTable([[row('a', 0.1)], [row('b', 0.2)]]),
       embeddings: makeStubEmbeddings(),
       keywordIndex: {
-        index: { search: () => { throw new Error('flex broken') } },
         idToRow: new Map(),
+        bm25: {
+          documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
+          docFrequency: new Map(),
+          avgDocLength: 1,
+        },
       },
       now: makeNow(),
     }),
-    /RAG keyword retrieval failed.*flex broken/,
+    /RAG keyword retrieval failed.*bm25 broken/,
   )
 })
 

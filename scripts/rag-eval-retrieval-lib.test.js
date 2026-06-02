@@ -84,6 +84,82 @@ test('validateQuestion rejects malformed relevance judgments and hard negatives'
   )
 })
 
+test('validateQuestion accepts industrial eval split, router expectation, and answer judge fields', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'q-industrial',
+    question: '我的笔记里怎么说明 citation support？',
+    expectedNoteIds: ['seed-rag-citation-next'],
+    expectedChunkIds: [],
+    mustCite: true,
+    evalSplit: 'holdout',
+    evalObjectives: ['retrieval-recall', 'answer-quality', 'citation-support'],
+    routerExpectation: {
+      decision: 'search',
+      shouldSearch: true,
+      shouldAnswerFromNotes: true,
+      rationale: 'question asks about local notes and has expected evidence',
+    },
+    answerJudge: {
+      referenceAnswer: 'citation support requires noteId and chunkId-backed citations.',
+      requiredAssertions: ['noteId', 'chunkId', '核验'],
+      forbiddenAssertions: ['不需要引用'],
+      citationSupport: 'required',
+    },
+  }, 0))
+})
+
+test('validateQuestion rejects malformed industrial eval fields', () => {
+  const base = {
+    id: 'q-bad-industrial',
+    question: 'q',
+    expectedNoteIds: [],
+    expectedChunkIds: [],
+    mustCite: false,
+  }
+  assert.throws(
+    () => validateQuestion({ ...base, evalSplit: 'training' }, 0),
+    /evalSplit must be one of dev,holdout/,
+  )
+  assert.throws(
+    () => validateQuestion({ ...base, evalObjectives: ['unknown-objective'] }, 0),
+    /evalObjectives/,
+  )
+  assert.throws(
+    () => validateQuestion({
+      ...base,
+      routerExpectation: {
+        decision: 'search',
+        shouldSearch: false,
+        shouldAnswerFromNotes: true,
+        rationale: 'bad',
+      },
+    }, 0),
+    /routerExpectation decision search requires shouldSearch=true and shouldAnswerFromNotes=true/,
+  )
+  assert.throws(
+    () => validateQuestion({
+      ...base,
+      answerJudge: {
+        referenceAnswer: '',
+        requiredAssertions: ['ok'],
+        citationSupport: 'required',
+      },
+    }, 0),
+    /answerJudge.referenceAnswer/,
+  )
+  assert.throws(
+    () => validateQuestion({
+      ...base,
+      answerJudge: {
+        referenceAnswer: 'ok',
+        requiredAssertions: ['ok'],
+        citationSupport: 'maybe',
+      },
+    }, 0),
+    /answerJudge.citationSupport/,
+  )
+})
+
 test('resolveConfigFromEnv requires AIDOC_RAG_VECTOR_STORE', () => {
   assert.throws(() => resolveConfigFromEnv({}), /AIDOC_RAG_VECTOR_STORE is required/)
 })

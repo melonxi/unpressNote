@@ -3,6 +3,36 @@ const {
   compareProfile,
 } = require('../electron/embedding/indexProfile')
 
+const ALLOWED_EVAL_SPLITS = ['dev', 'holdout']
+const ALLOWED_EVAL_OBJECTIVES = [
+  'retrieval-recall',
+  'noise-ranking',
+  'query-rewrite',
+  'query-expansion',
+  'context-expansion',
+  'router',
+  'abstention',
+  'answer-quality',
+  'citation-support',
+]
+const ALLOWED_ROUTER_DECISIONS = ['search', 'answer-without-search', 'abstain-after-search']
+const ALLOWED_CITATION_SUPPORT = ['required', 'optional', 'forbidden']
+
+function isPlainObject(value) {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0
+}
+
+function validateStringArray(value, message, { allowEmpty = true, allowed = null } = {}) {
+  const ok = Array.isArray(value)
+    && (allowEmpty || value.length > 0)
+    && value.every((item) => isNonEmptyString(item) && (!allowed || allowed.includes(item)))
+  if (!ok) throw new Error(message)
+}
+
 function validateQuestion(question, index) {
   const prefix = `Question at index ${index}`
 
@@ -62,6 +92,75 @@ function validateQuestion(question, index) {
       if (!ok) {
         throw new Error(`${prefix} ${field} must be an array of non-empty strings`)
       }
+    }
+  }
+
+  if (question.evalSplit !== undefined) {
+    if (typeof question.evalSplit !== 'string' || !ALLOWED_EVAL_SPLITS.includes(question.evalSplit)) {
+      throw new Error(`${prefix} evalSplit must be one of ${ALLOWED_EVAL_SPLITS.join(',')}`)
+    }
+  }
+
+  if (question.evalObjectives !== undefined) {
+    validateStringArray(
+      question.evalObjectives,
+      `${prefix} evalObjectives must be a non-empty array of known objective strings`,
+      { allowEmpty: false, allowed: ALLOWED_EVAL_OBJECTIVES },
+    )
+  }
+
+  if (question.routerExpectation !== undefined) {
+    const router = question.routerExpectation
+    if (!isPlainObject(router)) {
+      throw new Error(`${prefix} routerExpectation must be an object`)
+    }
+    if (typeof router.decision !== 'string' || !ALLOWED_ROUTER_DECISIONS.includes(router.decision)) {
+      throw new Error(`${prefix} routerExpectation.decision must be one of ${ALLOWED_ROUTER_DECISIONS.join(',')}`)
+    }
+    if (typeof router.shouldSearch !== 'boolean') {
+      throw new Error(`${prefix} routerExpectation.shouldSearch must be a boolean`)
+    }
+    if (typeof router.shouldAnswerFromNotes !== 'boolean') {
+      throw new Error(`${prefix} routerExpectation.shouldAnswerFromNotes must be a boolean`)
+    }
+    if (!isNonEmptyString(router.rationale)) {
+      throw new Error(`${prefix} routerExpectation.rationale must be a non-empty string`)
+    }
+
+    const expected = {
+      search: { shouldSearch: true, shouldAnswerFromNotes: true },
+      'answer-without-search': { shouldSearch: false, shouldAnswerFromNotes: false },
+      'abstain-after-search': { shouldSearch: true, shouldAnswerFromNotes: false },
+    }[router.decision]
+    if (
+      router.shouldSearch !== expected.shouldSearch
+      || router.shouldAnswerFromNotes !== expected.shouldAnswerFromNotes
+    ) {
+      throw new Error(`${prefix} routerExpectation decision ${router.decision} requires shouldSearch=${expected.shouldSearch} and shouldAnswerFromNotes=${expected.shouldAnswerFromNotes}`)
+    }
+  }
+
+  if (question.answerJudge !== undefined) {
+    const judge = question.answerJudge
+    if (!isPlainObject(judge)) {
+      throw new Error(`${prefix} answerJudge must be an object`)
+    }
+    if (!isNonEmptyString(judge.referenceAnswer)) {
+      throw new Error(`${prefix} answerJudge.referenceAnswer must be a non-empty string`)
+    }
+    validateStringArray(
+      judge.requiredAssertions,
+      `${prefix} answerJudge.requiredAssertions must be a non-empty array of non-empty strings`,
+      { allowEmpty: false },
+    )
+    if (judge.forbiddenAssertions !== undefined) {
+      validateStringArray(
+        judge.forbiddenAssertions,
+        `${prefix} answerJudge.forbiddenAssertions must be an array of non-empty strings`,
+      )
+    }
+    if (typeof judge.citationSupport !== 'string' || !ALLOWED_CITATION_SUPPORT.includes(judge.citationSupport)) {
+      throw new Error(`${prefix} answerJudge.citationSupport must be one of ${ALLOWED_CITATION_SUPPORT.join(',')}`)
     }
   }
 

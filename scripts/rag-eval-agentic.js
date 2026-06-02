@@ -6,8 +6,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { z } = require('zod')
 
+const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
+configureQuietNativeLogging(process.env)
+
 const lancedb = require('@lancedb/lancedb')
 
+const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
@@ -24,6 +28,18 @@ const {
   assertEvalProfileMatchesIndex,
   getCategory,
 } = require('./rag-eval-retrieval-lib')
+const {
+  evaluateQuestionErrorResult,
+  evaluateQuestionResult,
+  aggregateAgenticGates,
+  filterQuestionsForAgenticEval,
+  makeForcedRagToolCalls,
+  parseObjectiveFilter,
+  parseSplitFilter,
+  renderAgenticSummaryMd,
+} = require('./rag-eval-agentic-lib')
+
+const shutdownGuard = createShutdownGuard()
 
 function readQuestions(questionsPath) {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
@@ -55,6 +71,10 @@ function resolveAgenticConfig(env = process.env) {
   const baseUrl = env.AIDOC_AGENTIC_BASE_URL
   const apiKey = env.AIDOC_AGENTIC_API_KEY
   const model = env.AIDOC_AGENTIC_MODEL
+  const judgeMode = env.AIDOC_AGENTIC_JUDGE_MODE || 'deterministic'
+  if (!['deterministic', 'llm', 'both'].includes(judgeMode)) {
+    throw new Error(`Unsupported AIDOC_AGENTIC_JUDGE_MODE: ${judgeMode}`)
+  }
   if (!model) {
     throw new Error(
       'AIDOC_AGENTIC_MODEL is required.\n' +
@@ -82,13 +102,25 @@ function resolveAgenticConfig(env = process.env) {
       dtype: 'q8',
     },
     chatProfile: buildChatProfile(profileType, { baseUrl, apiKey, model }),
+    judgeMode,
+    evalSplit: parseSplitFilter(env.AIDOC_AGENTIC_EVAL_SPLIT),
+    evalObjectives: parseObjectiveFilter(env.AIDOC_AGENTIC_EVAL_OBJECTIVES),
+    judgeProfile: buildJudgeProfile(env),
     k: 5,
     maxSteps: Number.isFinite(Number(env.AIDOC_AGENTIC_MAX_STEPS))
       ? Number(env.AIDOC_AGENTIC_MAX_STEPS) : 4,
-    limit: Number.isFinite(Number(env.AIDOC_AGENTIC_LIMIT))
-      ? Number(env.AIDOC_AGENTIC_LIMIT) : null,
+    limit: parseAgenticLimit(env.AIDOC_AGENTIC_LIMIT),
     skipModes: (env.AIDOC_AGENTIC_SKIP_MODES || '').split(',').map((s) => s.trim()).filter(Boolean),
   }
+}
+
+function parseAgenticLimit(value) {
+  if (value === undefined || value === null || value === '') return null
+  const limit = Number(value)
+  if (!Number.isFinite(limit) || limit <= 0) {
+    throw new Error(`AIDOC_AGENTIC_LIMIT must be a positive finite number, got ${String(value)}`)
+  }
+  return limit
 }
 
 function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
@@ -117,6 +149,22 @@ function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
     }
   }
   throw new Error(`Unsupported AIDOC_AGENTIC_PROFILE_TYPE: ${profileType}`)
+}
+
+function buildJudgeProfile(env = process.env) {
+  const hasJudgeEnv = [
+    'AIDOC_AGENTIC_JUDGE_PROFILE_TYPE',
+    'AIDOC_AGENTIC_JUDGE_MODEL',
+    'AIDOC_AGENTIC_JUDGE_BASE_URL',
+    'AIDOC_AGENTIC_JUDGE_API_KEY',
+  ].some((key) => env[key])
+  if (!hasJudgeEnv) return null
+
+  return buildChatProfile(env.AIDOC_AGENTIC_JUDGE_PROFILE_TYPE || env.AIDOC_AGENTIC_PROFILE_TYPE || 'openaiCompatible', {
+    baseUrl: env.AIDOC_AGENTIC_JUDGE_BASE_URL || env.AIDOC_AGENTIC_BASE_URL,
+    apiKey: env.AIDOC_AGENTIC_JUDGE_API_KEY || env.AIDOC_AGENTIC_API_KEY,
+    model: env.AIDOC_AGENTIC_JUDGE_MODEL || env.AIDOC_AGENTIC_MODEL,
+  })
 }
 
 function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
@@ -224,7 +272,12 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
     expandedQueries: queries,
     evidence,
     answer: stream.text || answer,
-    toolCalls: [],
+    toolCalls: makeForcedRagToolCalls({
+      queries,
+      evidence,
+      startedAt: t0,
+      endedAt: t1,
+    }),
     citationValidation,
   }
 }
@@ -296,171 +349,128 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
   }
 }
 
-function evaluateQuestionResult({ question, modeResult }) {
-  const expectedNoteIds = new Set((question.expectedNoteIds || []).map(String))
-  const expectedChunkIds = new Set((question.expectedChunkIds || []).map(String))
-  const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0
-
-  const evidence = Array.isArray(modeResult.evidence) ? modeResult.evidence : []
-  const evidenceNoteIds = new Set(evidence.map((e) => String(e.noteId || '')).filter(Boolean))
-  const evidenceChunkIds = new Set(evidence.map((e) => String(e.chunkId || '')).filter(Boolean))
-
-  let evidenceHit = null
-  if (isPositive) {
-    evidenceHit = false
-    for (const id of expectedNoteIds) {
-      if (evidenceNoteIds.has(id)) { evidenceHit = true; break }
-    }
-    if (!evidenceHit) {
-      for (const id of expectedChunkIds) {
-        if (evidenceChunkIds.has(id)) { evidenceHit = true; break }
-      }
+function redactProfile(profile) {
+  if (!profile) return profile
+  const redacted = { ...profile }
+  for (const key of ['openaiCompatible', 'openai', 'anthropic']) {
+    if (!redacted[key]) continue
+    redacted[key] = { ...redacted[key] }
+    if (Object.prototype.hasOwnProperty.call(redacted[key], 'apiKey')) {
+      redacted[key].apiKey = '[redacted]'
     }
   }
-
-  const toolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
-  const toolCalled = toolCalls.length > 0
-
-  return {
-    isPositive,
-    evidenceHit,
-    toolCalled,
-    toolCallCount: toolCalls.length,
-    latencyMs: modeResult.latencyMs,
-    evidenceCount: evidence.length,
-    answerPreview: (modeResult.answer || '').slice(0, 200),
-    invalidCitationIds: modeResult.citationValidation?.invalidCitationIds || [],
-  }
+  return redacted
 }
 
-function aggregate(perQuestion) {
-  const byMode = { 'forced-rag': {}, agentic: {} }
-  const buckets = {
-    positive: { count: 0, hit: 0, toolCalled: 0, latencies: [] },
-    negative: { count: 0, hit: 0, toolCalled: 0, latencies: [] },
-  }
-  const initBucket = () => ({
-    positive: { count: 0, hit: 0, toolCalled: 0, latencies: [] },
-    negative: { count: 0, hit: 0, toolCalled: 0, latencies: [] },
-  })
-  byMode['forced-rag'] = initBucket()
-  byMode['agentic'] = initBucket()
+function redactAgenticConfig(config) {
+  const chatProfile = redactProfile(config.chatProfile)
+  const judgeProfile = redactProfile(config.judgeProfile)
+  return { ...config, chatProfile, judgeProfile }
+}
 
-  for (const entry of perQuestion) {
-    for (const [mode, modeEval] of Object.entries(entry.modes)) {
-      const bucket = byMode[mode]?.[modeEval.isPositive ? 'positive' : 'negative']
-      if (!bucket) continue
-      bucket.count += 1
-      bucket.latencies.push(modeEval.latencyMs)
-      if (modeEval.toolCalled) bucket.toolCalled += 1
-      if (modeEval.evidenceHit === true) bucket.hit += 1
-    }
-  }
+function pctStr(value) {
+  return value == null ? 'n/a' : `${(value * 100).toFixed(1)}%`
+}
 
-  function pct(n, d) { return d === 0 ? null : n / d }
-  function pctStr(n, d) {
-    const v = pct(n, d)
-    return v === null ? 'n/a' : `${(v * 100).toFixed(1)}%`
-  }
-  function pctile(arr, p) {
-    if (!arr.length) return null
-    const sorted = [...arr].sort((a, b) => a - b)
-    const idx = Math.max(0, Math.floor(sorted.length * p) - 1)
-    return sorted[Math.min(idx, sorted.length - 1)]
-  }
-
-  function summarizeBucket(bucket) {
+function buildJudgeEvidencePreview(evidence = []) {
+  if (!Array.isArray(evidence)) return []
+  return evidence.slice(0, 8).map((item) => {
+    const previewSource = item?.preview !== undefined && item?.preview !== null
+      ? item.preview
+      : item?.content
     return {
-      count: bucket.count,
-      toolCallRate: pct(bucket.toolCalled, bucket.count),
-      hitRate: pct(bucket.hit, bucket.count),
-      latencyP50: pctile(bucket.latencies, 0.5),
-      latencyP95: pctile(bucket.latencies, 0.95),
+      citationId: item?.citationId ?? null,
+      noteId: item?.noteId ?? null,
+      chunkId: item?.chunkId ?? null,
+      preview: String(previewSource ?? '').slice(0, 240),
     }
-  }
+  })
+}
 
+function readJudgeScore(parsed, key) {
+  const value = parsed?.[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`${key} must be a finite number in [0, 1]`)
+  }
+  return value
+}
+
+function normalizeLlmJudgeResult(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('LLM judge response must be a JSON object')
+  }
+  const correctness = readJudgeScore(parsed, 'correctness')
+  const faithfulness = readJudgeScore(parsed, 'faithfulness')
+  const citationSupport = readJudgeScore(parsed, 'citationSupport')
+  if (typeof parsed.passes !== 'boolean') {
+    throw new Error('passes must be a boolean')
+  }
+  if (typeof parsed.reason !== 'string') {
+    throw new Error('reason must be a string')
+  }
   return {
-    byMode: {
-      'forced-rag': {
-        positive: summarizeBucket(byMode['forced-rag'].positive),
-        negative: summarizeBucket(byMode['forced-rag'].negative),
-      },
-      agentic: {
-        positive: summarizeBucket(byMode['agentic'].positive),
-        negative: summarizeBucket(byMode['agentic'].negative),
-      },
-    },
-    helpers: { pctStr, pctile },
+    correctness,
+    faithfulness,
+    citationSupport,
+    passes: parsed.passes,
+    reason: parsed.reason,
   }
 }
 
-function renderSummaryMd({ generatedAt, config, perQuestion, summary }) {
-  const lines = []
-  lines.push('# RAG Agentic Eval — agentic vs forced-rag')
-  lines.push('')
-  lines.push(`> Generated by \`scripts/rag-eval-agentic.js\` on ${generatedAt}.`)
-  lines.push(`> Fixture: ${perQuestion.length} questions`
-    + ` (${perQuestion.filter((q) => q.modes.agentic?.isPositive).length} positive,`
-    + ` ${perQuestion.filter((q) => !q.modes.agentic?.isPositive).length} negative).`)
-  lines.push(`> Chat model: \`${config.chatProfile?.openaiCompatible?.model
-    ?? config.chatProfile?.openai?.model
-    ?? config.chatProfile?.anthropic?.model
-    ?? 'unknown'}\``)
-  lines.push('')
-  lines.push('## Headline')
-  lines.push('')
-  lines.push('| metric | forced-rag | agentic |')
-  lines.push('| --- | --- | --- |')
-  const agg = summary
-  function row(label, getter) {
-    return `| ${label} | ${getter(agg.byMode['forced-rag'])} | ${getter(agg.byMode.agentic)} |`
+async function runLlmJudge({ question, modeResult, chatProfile }) {
+  if (!question?.answerJudge) return null
+
+  try {
+    const judge = question.answerJudge
+    const response = await generateChatCompletion({
+      profile: chatProfile,
+      messages: [
+        {
+          role: 'system',
+          content: [
+            'You are a strict RAG evaluation judge.',
+            'Return JSON only, with no markdown, prose, or code fences.',
+            'Score correctness, faithfulness, and citationSupport from 0 to 1.',
+            'Set passes to true only when the answer satisfies all required assertions, avoids forbidden assertions, and uses citations as expected.',
+            'The JSON schema is: {"correctness":number,"faithfulness":number,"citationSupport":number,"passes":boolean,"reason":string}.',
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            question: question.question,
+            referenceAnswer: judge.referenceAnswer,
+            requiredAssertions: judge.requiredAssertions || [],
+            forbiddenAssertions: judge.forbiddenAssertions || [],
+            expectedCitationSupport: judge.citationSupport,
+            evidence: buildJudgeEvidencePreview(modeResult?.evidence),
+            answer: modeResult?.answer || '',
+            citationValidation: modeResult?.citationValidation || null,
+          }),
+        },
+      ],
+    })
+    const parsed = JSON.parse(response.text)
+    return normalizeLlmJudgeResult(parsed)
+  } catch (error) {
+    return { judgeError: error?.message || String(error) }
   }
-  function fmtPct(v) { return v === null ? 'n/a' : `${(v * 100).toFixed(1)}%` }
-  function fmtMs(v) { return v === null ? 'n/a' : `${v}ms` }
-  lines.push(row('positive · tool-call rate', (m) => fmtPct(m.positive.toolCallRate)))
-  lines.push(row('positive · evidence hit',  (m) => fmtPct(m.positive.hitRate)))
-  lines.push(row('positive · latency p50',   (m) => fmtMs(m.positive.latencyP50)))
-  lines.push(row('positive · latency p95',   (m) => fmtMs(m.positive.latencyP95)))
-  lines.push(row('negative · tool-call rate (lower=better)', (m) => fmtPct(m.negative.toolCallRate)))
-  lines.push(row('negative · latency p50',   (m) => fmtMs(m.negative.latencyP50)))
-  lines.push(row('negative · latency p95',   (m) => fmtMs(m.negative.latencyP95)))
-  lines.push('')
-  lines.push('## Per-question detail')
-  lines.push('')
-  lines.push('| id | category | class | forced-rag tool | forced-rag hit | agentic tool | agentic hit | agentic toolCalls |')
-  lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |')
-  for (const q of perQuestion) {
-    const f = q.modes['forced-rag'] || {}
-    const a = q.modes.agentic || {}
-    const cls = (f.isPositive ?? a.isPositive) ? 'pos' : 'neg'
-    function hitStr(h) {
-      if (h === true) return '✅'
-      if (h === false) return '❌'
-      return '—'
-    }
-    function callStr(c) { return c ? '🔍' : '·' }
-    lines.push(`| ${q.id} | ${q.category || '?'} | ${cls} | `
-      + `${callStr(f.toolCalled)} | ${hitStr(f.evidenceHit)} | `
-      + `${callStr(a.toolCalled)} | ${hitStr(a.evidenceHit)} | ${a.toolCallCount ?? '—'} |`)
-  }
-  lines.push('')
-  return lines.join('\n')
 }
 
 async function main() {
   const config = resolveAgenticConfig(process.env)
   let questions = readQuestions(config.questionsPath)
   validateQuestions(questions)
-  if (config.limit) questions = questions.slice(0, config.limit)
+  questions = filterQuestionsForAgenticEval(questions, config)
 
   const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  shutdownGuard.setShutdown(shutdown)
   config.embedding = {
     interfaceType: 'transformers',
     model: 'bge-m3',
     dtype: manifest.embed.dtype,
     revision: manifest.embed.revision,
   }
-  process.on('exit', () => { shutdown() })
 
   const probeVector = await embeddings.embedQuery('agentic eval probe')
   assertEvalProfileMatchesIndex({
@@ -488,16 +498,34 @@ async function main() {
   for (const question of questions) {
     qi += 1
     process.stdout.write(`[${qi}/${questions.length}] ${question.id} ${question.question.slice(0, 50)}…\n`)
-    const entry = { id: question.id, category: getCategory(question), question: question.question, modes: {} }
+    const entry = {
+      id: question.id,
+      category: getCategory(question),
+      evalSplit: question.evalSplit || 'dev',
+      evalObjectives: question.evalObjectives || [],
+      question: question.question,
+      modes: {},
+    }
 
     if (runForced) {
       try {
         const result = await runForcedRag({ question, chatProfile: config.chatProfile, ragVectorAdapter, deps })
-        entry.modes['forced-rag'] = evaluateQuestionResult({ question, modeResult: result })
+        const llmJudge = ['llm', 'both'].includes(config.judgeMode)
+          ? await runLlmJudge({
+            question,
+            modeResult: result,
+            chatProfile: config.judgeProfile || config.chatProfile,
+          })
+          : null
+        entry.modes['forced-rag'] = evaluateQuestionResult({
+          question,
+          modeResult: result,
+          ...(llmJudge ? { llmJudge } : {}),
+        })
         entry.modes['forced-rag'].rewrittenQuery = result.rewrittenQuery
       } catch (error) {
         console.error(`  forced-rag failed for ${question.id}:`, error.message)
-        entry.modes['forced-rag'] = { error: error.message }
+        entry.modes['forced-rag'] = evaluateQuestionErrorResult({ question, error })
       }
     }
 
@@ -506,7 +534,18 @@ async function main() {
         const result = await runAgentic({
           question, chatProfile: config.chatProfile, ragVectorAdapter, deps, maxSteps: config.maxSteps,
         })
-        entry.modes.agentic = evaluateQuestionResult({ question, modeResult: result })
+        const llmJudge = ['llm', 'both'].includes(config.judgeMode)
+          ? await runLlmJudge({
+            question,
+            modeResult: result,
+            chatProfile: config.judgeProfile || config.chatProfile,
+          })
+          : null
+        entry.modes.agentic = evaluateQuestionResult({
+          question,
+          modeResult: result,
+          ...(llmJudge ? { llmJudge } : {}),
+        })
         entry.modes.agentic.toolCalls = (result.toolCalls || []).map((c) => ({
           toolName: c.toolName,
           query: c.args?.query,
@@ -515,31 +554,48 @@ async function main() {
         }))
       } catch (error) {
         console.error(`  agentic failed for ${question.id}:`, error.message)
-        entry.modes.agentic = { error: error.message }
+        entry.modes.agentic = evaluateQuestionErrorResult({ question, error })
       }
     }
 
     perQuestion.push(entry)
   }
 
-  const summary = aggregate(perQuestion)
+  const summary = aggregateAgenticGates(perQuestion)
   const generatedAt = new Date().toISOString()
-  const report = { generatedAt, config: { ...config, chatProfile: { ...config.chatProfile, openaiCompatible: { ...(config.chatProfile.openaiCompatible || {}), apiKey: '[redacted]' } } }, perQuestion, summary: summary.byMode }
+  const report = { generatedAt, config: redactAgenticConfig(config), perQuestion, summary }
   const reportPath = writeFile(config.reportPath, `${JSON.stringify(report, null, 2)}\n`)
-  const summaryMd = renderSummaryMd({ generatedAt, config, perQuestion, summary })
+  const summaryMd = renderAgenticSummaryMd({ generatedAt, perQuestion, summary })
   const summaryPath = writeFile(config.summaryPath, `${summaryMd}\n`)
 
   console.log('\n=== Agentic Eval Headline ===')
-  console.log(`forced-rag positive: tool=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes['forced-rag']?.isPositive && q.modes['forced-rag']?.toolCalled).length, perQuestion.filter((q) => q.modes['forced-rag']?.isPositive).length)}, hit=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes['forced-rag']?.isPositive && q.modes['forced-rag']?.evidenceHit === true).length, perQuestion.filter((q) => q.modes['forced-rag']?.isPositive).length)}`)
-  console.log(`agentic    positive: tool=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes.agentic?.isPositive && q.modes.agentic?.toolCalled).length, perQuestion.filter((q) => q.modes.agentic?.isPositive).length)}, hit=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes.agentic?.isPositive && q.modes.agentic?.evidenceHit === true).length, perQuestion.filter((q) => q.modes.agentic?.isPositive).length)}`)
-  console.log(`forced-rag negative: tool=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes['forced-rag'] && q.modes['forced-rag'].isPositive === false && q.modes['forced-rag']?.toolCalled).length, perQuestion.filter((q) => q.modes['forced-rag'] && q.modes['forced-rag'].isPositive === false).length)}`)
-  console.log(`agentic    negative: tool=${summary.helpers.pctStr(perQuestion.filter((q) => q.modes.agentic && q.modes.agentic.isPositive === false && q.modes.agentic?.toolCalled).length, perQuestion.filter((q) => q.modes.agentic && q.modes.agentic.isPositive === false).length)}  (lower = better)`)
+  console.log(`forced-rag positive: tool=${pctStr(summary.byMode['forced-rag']?.positive.toolCallRate)}, hit=${pctStr(summary.byMode['forced-rag']?.positive.hitRate)}`)
+  console.log(`agentic    positive: tool=${pctStr(summary.byMode.agentic?.positive.toolCallRate)}, hit=${pctStr(summary.byMode.agentic?.positive.hitRate)}`)
+  console.log(`forced-rag negative: tool=${pctStr(summary.byMode['forced-rag']?.negative.toolCallRate)}`)
+  console.log(`agentic    negative: tool=${pctStr(summary.byMode.agentic?.negative.toolCallRate)}  (lower = better)`)
+  if (summary.gates.agentic) {
+    console.log(`agentic router: search=${pctStr(summary.gates.agentic.router.searchDecisionAccuracy)}, note-answer=${pctStr(summary.gates.agentic.router.noteAnswerDecisionAccuracy)}, abstention=${pctStr(summary.gates.agentic.router.abstentionAccuracy)}`)
+    console.log(`agentic answer: pass=${pctStr(summary.gates.agentic.answerQuality.deterministicPassRate)}, citations=${pctStr(summary.gates.agentic.answerQuality.citationSupportPassRate)}`)
+  }
   console.log('')
   console.log(`Report:  ${reportPath}`)
   console.log(`Summary: ${summaryPath}`)
+  await shutdownGuard.shutdownOnce()
 }
 
-main().catch((err) => {
-  console.error('Agentic eval failed:', err.stack || err.message || err)
-  process.exit(1)
-})
+if (require.main === module) {
+  main().catch(async (err) => {
+    await shutdownGuard.shutdownOnce()
+    console.error('Agentic eval failed:', err.stack || err.message || err)
+    process.exit(1)
+  })
+}
+
+module.exports = {
+  buildChatProfile,
+  buildJudgeEvidencePreview,
+  buildJudgeProfile,
+  normalizeLlmJudgeResult,
+  resolveAgenticConfig,
+  redactAgenticConfig,
+}
