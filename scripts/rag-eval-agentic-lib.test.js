@@ -592,6 +592,32 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
         },
       },
     },
+    {
+      id: 'q-quality-only',
+      evalSplit: 'holdout',
+      category: 'F',
+      modes: {
+        agentic: {
+          toolCallCount: 1,
+          routerEval: {
+            scored: true,
+            expectedDecision: 'search',
+            actualToolCalled: true,
+            searchDecisionCorrect: true,
+            noteAnswerDecisionCorrect: true,
+            abstentionCorrect: null,
+          },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: ['gamma'], coverage: 0.5 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true, invalidCitationIds: [] },
+          },
+          invalidCitationIds: [],
+        },
+      },
+    },
   ]
   const summary = aggregateAgenticGates(perQuestion)
   const md = renderAgenticSummaryMd({ generatedAt: '2026-06-02T00:00:00.000Z', perQuestion, summary })
@@ -610,6 +636,9 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /actual tool calls: 0/)
   assert.match(md, /q-citation-support/)
   assert.match(md, /citation support failed/)
+  assert.match(md, /q-quality-only/)
+  assert.match(md, /q-quality-only \(agentic\): .*expected decision: search/)
+  assert.match(md, /q-quality-only \(agentic\): .*actual tool calls: 1/)
 })
 
 test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge without changing deterministic pass', () => {
