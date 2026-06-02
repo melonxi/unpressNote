@@ -2,7 +2,9 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 
 const {
+  buildJudgeEvidencePreview,
   buildJudgeProfile,
+  normalizeLlmJudgeResult,
   resolveAgenticConfig,
 } = require('./rag-eval-agentic')
 
@@ -88,5 +90,78 @@ test('buildJudgeProfile falls back to agentic profile settings', () => {
     model: 'judge-model',
     apiKey: 'agentic-key',
     baseURL: 'https://agentic.example/v1',
+  })
+})
+
+test('normalizeLlmJudgeResult preserves valid judge scores without coercing types', () => {
+  const result = normalizeLlmJudgeResult({
+    correctness: 1,
+    faithfulness: 0.5,
+    citationSupport: 0,
+    passes: false,
+    reason: 42,
+  })
+
+  assert.deepEqual(result, {
+    correctness: 1,
+    faithfulness: 0.5,
+    citationSupport: 0,
+    passes: false,
+    reason: '42',
+  })
+})
+
+test('normalizeLlmJudgeResult rejects malformed judge score and pass fields', () => {
+  const invalidCases = [
+    [{ correctness: '1', faithfulness: 0.5, citationSupport: 0.5, passes: true }, /correctness must be a finite number in \[0, 1\]/],
+    [{ correctness: true, faithfulness: 0.5, citationSupport: 0.5, passes: true }, /correctness must be a finite number in \[0, 1\]/],
+    [{ correctness: null, faithfulness: 0.5, citationSupport: 0.5, passes: true }, /correctness must be a finite number in \[0, 1\]/],
+    [{ correctness: 1.1, faithfulness: 0.5, citationSupport: 0.5, passes: true }, /correctness must be a finite number in \[0, 1\]/],
+    [{ correctness: 1, faithfulness: Number.NaN, citationSupport: 0.5, passes: true }, /faithfulness must be a finite number in \[0, 1\]/],
+    [{ correctness: 1, faithfulness: 0.5, citationSupport: -0.1, passes: true }, /citationSupport must be a finite number in \[0, 1\]/],
+    [{ correctness: 1, faithfulness: 0.5, citationSupport: 0.5, passes: 'false' }, /passes must be a boolean/],
+  ]
+
+  for (const [parsed, pattern] of invalidCases) {
+    assert.throws(
+      () => normalizeLlmJudgeResult(parsed),
+      pattern,
+    )
+  }
+})
+
+test('buildJudgeEvidencePreview limits evidence count and truncates preview text to 240 chars', () => {
+  const evidence = [
+    {
+      citationId: 1,
+      noteId: 'n1',
+      chunkId: 'c1',
+      preview: 'p'.repeat(300),
+      content: 'unused',
+    },
+    {
+      citationId: 2,
+      noteId: 'n2',
+      chunkId: 'c2',
+      content: 'c'.repeat(300),
+    },
+    ...Array.from({ length: 8 }, (_, index) => ({
+      citationId: index + 3,
+      noteId: `n${index + 3}`,
+      chunkId: `c${index + 3}`,
+      preview: 'short',
+    })),
+  ]
+
+  const preview = buildJudgeEvidencePreview(evidence)
+
+  assert.equal(preview.length, 8)
+  assert.equal(preview[0].preview, 'p'.repeat(240))
+  assert.equal(preview[1].preview, 'c'.repeat(240))
+  assert.deepEqual(preview[0], {
+    citationId: 1,
+    noteId: 'n1',
+    chunkId: 'c1',
+    preview: 'p'.repeat(240),
   })
 })

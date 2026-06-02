@@ -368,16 +368,43 @@ function pctStr(value) {
 function buildJudgeEvidencePreview(evidence = []) {
   if (!Array.isArray(evidence)) return []
   return evidence.slice(0, 8).map((item) => {
-    const preview = item?.preview
-      ? String(item.preview)
-      : String(item?.content ?? '').slice(0, 240)
+    const previewSource = item?.preview !== undefined && item?.preview !== null
+      ? item.preview
+      : item?.content
     return {
       citationId: item?.citationId ?? null,
       noteId: item?.noteId ?? null,
       chunkId: item?.chunkId ?? null,
-      preview,
+      preview: String(previewSource ?? '').slice(0, 240),
     }
   })
+}
+
+function readJudgeScore(parsed, key) {
+  const value = parsed?.[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
+    throw new Error(`${key} must be a finite number in [0, 1]`)
+  }
+  return value
+}
+
+function normalizeLlmJudgeResult(parsed) {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('LLM judge response must be a JSON object')
+  }
+  const correctness = readJudgeScore(parsed, 'correctness')
+  const faithfulness = readJudgeScore(parsed, 'faithfulness')
+  const citationSupport = readJudgeScore(parsed, 'citationSupport')
+  if (typeof parsed.passes !== 'boolean') {
+    throw new Error('passes must be a boolean')
+  }
+  return {
+    correctness,
+    faithfulness,
+    citationSupport,
+    passes: parsed.passes,
+    reason: String(parsed.reason || ''),
+  }
 }
 
 async function runLlmJudge({ question, modeResult, chatProfile }) {
@@ -414,13 +441,7 @@ async function runLlmJudge({ question, modeResult, chatProfile }) {
       ],
     })
     const parsed = JSON.parse(response.text)
-    return {
-      correctness: Number(parsed.correctness),
-      faithfulness: Number(parsed.faithfulness),
-      citationSupport: Number(parsed.citationSupport),
-      passes: Boolean(parsed.passes),
-      reason: String(parsed.reason || ''),
-    }
+    return normalizeLlmJudgeResult(parsed)
   } catch (error) {
     return { judgeError: error?.message || String(error) }
   }
@@ -562,7 +583,9 @@ if (require.main === module) {
 
 module.exports = {
   buildChatProfile,
+  buildJudgeEvidencePreview,
   buildJudgeProfile,
+  normalizeLlmJudgeResult,
   resolveAgenticConfig,
   redactAgenticConfig,
 }
