@@ -443,6 +443,13 @@ function parseSplitFilter(value) {
 function filterQuestionsForAgenticEval(questions, options = {}) {
   const split = options.split ?? options.evalSplit ?? 'all'
   const objectives = options.objectives ?? options.evalObjectives ?? []
+  let limit = null
+  if (options.limit !== undefined && options.limit !== null) {
+    limit = options.limit
+    if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) {
+      throw new Error(`AIDOC_AGENTIC_LIMIT must be a positive finite number, got ${String(limit)}`)
+    }
+  }
   let filtered = [...questions]
 
   if (split !== 'all') {
@@ -457,11 +464,7 @@ function filterQuestionsForAgenticEval(questions, options = {}) {
   if (filtered.length === 0) {
     throw new Error('AIDOC agentic eval filters filtered out all questions')
   }
-  if (options.limit !== undefined && options.limit !== null) {
-    const limit = options.limit
-    if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) {
-      throw new Error(`AIDOC_AGENTIC_LIMIT must be a positive finite number, got ${String(limit)}`)
-    }
+  if (limit !== null) {
     filtered = filtered.slice(0, limit)
     if (filtered.length === 0) {
       throw new Error('AIDOC agentic eval filters filtered out all questions')

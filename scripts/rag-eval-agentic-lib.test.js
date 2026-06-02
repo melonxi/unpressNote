@@ -511,6 +511,15 @@ test('filterQuestionsForAgenticEval rejects invalid limits and applies valid lim
   assert.deepEqual(filtered.map((q) => q.id), ['holdout-router-1', 'holdout-router-2'])
 })
 
+test('filterQuestionsForAgenticEval reports invalid limit before empty filtered results', () => {
+  assert.throws(
+    () => filterQuestionsForAgenticEval([
+      { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    ], { split: 'holdout', objectives: [], limit: 'bad' }),
+    /AIDOC_AGENTIC_LIMIT/,
+  )
+})
+
 test('filterQuestionsForAgenticEval fails fast when all questions are filtered out', () => {
   assert.throws(
     () => filterQuestionsForAgenticEval([
