@@ -31,6 +31,9 @@ const {
 const {
   evaluateQuestionResult,
   aggregateAgenticGates,
+  filterQuestionsForAgenticEval,
+  parseObjectiveFilter,
+  parseSplitFilter,
   renderAgenticSummaryMd,
 } = require('./rag-eval-agentic-lib')
 
@@ -66,6 +69,10 @@ function resolveAgenticConfig(env = process.env) {
   const baseUrl = env.AIDOC_AGENTIC_BASE_URL
   const apiKey = env.AIDOC_AGENTIC_API_KEY
   const model = env.AIDOC_AGENTIC_MODEL
+  const judgeMode = env.AIDOC_AGENTIC_JUDGE_MODE || 'deterministic'
+  if (!['deterministic', 'llm', 'both'].includes(judgeMode)) {
+    throw new Error(`Unsupported AIDOC_AGENTIC_JUDGE_MODE: ${judgeMode}`)
+  }
   if (!model) {
     throw new Error(
       'AIDOC_AGENTIC_MODEL is required.\n' +
@@ -93,13 +100,25 @@ function resolveAgenticConfig(env = process.env) {
       dtype: 'q8',
     },
     chatProfile: buildChatProfile(profileType, { baseUrl, apiKey, model }),
+    judgeMode,
+    evalSplit: parseSplitFilter(env.AIDOC_AGENTIC_EVAL_SPLIT),
+    evalObjectives: parseObjectiveFilter(env.AIDOC_AGENTIC_EVAL_OBJECTIVES),
+    judgeProfile: buildJudgeProfile(env),
     k: 5,
     maxSteps: Number.isFinite(Number(env.AIDOC_AGENTIC_MAX_STEPS))
       ? Number(env.AIDOC_AGENTIC_MAX_STEPS) : 4,
-    limit: Number.isFinite(Number(env.AIDOC_AGENTIC_LIMIT))
-      ? Number(env.AIDOC_AGENTIC_LIMIT) : null,
+    limit: parseAgenticLimit(env.AIDOC_AGENTIC_LIMIT),
     skipModes: (env.AIDOC_AGENTIC_SKIP_MODES || '').split(',').map((s) => s.trim()).filter(Boolean),
   }
+}
+
+function parseAgenticLimit(value) {
+  if (value === undefined || value === null || value === '') return null
+  const limit = Number(value)
+  if (!Number.isFinite(limit) || limit <= 0) {
+    throw new Error(`AIDOC_AGENTIC_LIMIT must be a positive finite number, got ${String(value)}`)
+  }
+  return limit
 }
 
 function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
@@ -128,6 +147,22 @@ function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
     }
   }
   throw new Error(`Unsupported AIDOC_AGENTIC_PROFILE_TYPE: ${profileType}`)
+}
+
+function buildJudgeProfile(env = process.env) {
+  const hasJudgeEnv = [
+    'AIDOC_AGENTIC_JUDGE_PROFILE_TYPE',
+    'AIDOC_AGENTIC_JUDGE_MODEL',
+    'AIDOC_AGENTIC_JUDGE_BASE_URL',
+    'AIDOC_AGENTIC_JUDGE_API_KEY',
+  ].some((key) => env[key])
+  if (!hasJudgeEnv) return null
+
+  return buildChatProfile(env.AIDOC_AGENTIC_JUDGE_PROFILE_TYPE || env.AIDOC_AGENTIC_PROFILE_TYPE || 'openaiCompatible', {
+    baseUrl: env.AIDOC_AGENTIC_JUDGE_BASE_URL || env.AIDOC_AGENTIC_BASE_URL,
+    apiKey: env.AIDOC_AGENTIC_JUDGE_API_KEY || env.AIDOC_AGENTIC_API_KEY,
+    model: env.AIDOC_AGENTIC_JUDGE_MODEL || env.AIDOC_AGENTIC_MODEL,
+  })
 }
 
 function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
@@ -334,7 +369,7 @@ async function main() {
   const config = resolveAgenticConfig(process.env)
   let questions = readQuestions(config.questionsPath)
   validateQuestions(questions)
-  if (config.limit) questions = questions.slice(0, config.limit)
+  questions = filterQuestionsForAgenticEval(questions, config)
 
   const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
   shutdownGuard.setShutdown(shutdown)
@@ -434,8 +469,17 @@ async function main() {
   await shutdownGuard.shutdownOnce()
 }
 
-main().catch(async (err) => {
-  await shutdownGuard.shutdownOnce()
-  console.error('Agentic eval failed:', err.stack || err.message || err)
-  process.exit(1)
-})
+if (require.main === module) {
+  main().catch(async (err) => {
+    await shutdownGuard.shutdownOnce()
+    console.error('Agentic eval failed:', err.stack || err.message || err)
+    process.exit(1)
+  })
+}
+
+module.exports = {
+  buildChatProfile,
+  buildJudgeProfile,
+  resolveAgenticConfig,
+  redactAgenticConfig,
+}
