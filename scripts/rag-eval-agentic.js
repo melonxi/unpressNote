@@ -365,6 +365,67 @@ function pctStr(value) {
   return value == null ? 'n/a' : `${(value * 100).toFixed(1)}%`
 }
 
+function buildJudgeEvidencePreview(evidence = []) {
+  if (!Array.isArray(evidence)) return []
+  return evidence.slice(0, 8).map((item) => {
+    const preview = item?.preview
+      ? String(item.preview)
+      : String(item?.content ?? '').slice(0, 240)
+    return {
+      citationId: item?.citationId ?? null,
+      noteId: item?.noteId ?? null,
+      chunkId: item?.chunkId ?? null,
+      preview,
+    }
+  })
+}
+
+async function runLlmJudge({ question, modeResult, chatProfile }) {
+  if (!question?.answerJudge) return null
+
+  try {
+    const judge = question.answerJudge
+    const response = await generateChatCompletion({
+      profile: chatProfile,
+      messages: [
+        {
+          role: 'system',
+          content: [
+            'You are a strict RAG evaluation judge.',
+            'Return JSON only, with no markdown, prose, or code fences.',
+            'Score correctness, faithfulness, and citationSupport from 0 to 1.',
+            'Set passes to true only when the answer satisfies all required assertions, avoids forbidden assertions, and uses citations as expected.',
+            'The JSON schema is: {"correctness":number,"faithfulness":number,"citationSupport":number,"passes":boolean,"reason":string}.',
+          ].join('\n'),
+        },
+        {
+          role: 'user',
+          content: JSON.stringify({
+            question: question.question,
+            referenceAnswer: judge.referenceAnswer,
+            requiredAssertions: judge.requiredAssertions || [],
+            forbiddenAssertions: judge.forbiddenAssertions || [],
+            expectedCitationSupport: judge.citationSupport,
+            evidence: buildJudgeEvidencePreview(modeResult?.evidence),
+            answer: modeResult?.answer || '',
+            citationValidation: modeResult?.citationValidation || null,
+          }),
+        },
+      ],
+    })
+    const parsed = JSON.parse(response.text)
+    return {
+      correctness: Number(parsed.correctness),
+      faithfulness: Number(parsed.faithfulness),
+      citationSupport: Number(parsed.citationSupport),
+      passes: Boolean(parsed.passes),
+      reason: String(parsed.reason || ''),
+    }
+  } catch (error) {
+    return { judgeError: error?.message || String(error) }
+  }
+}
+
 async function main() {
   const config = resolveAgenticConfig(process.env)
   let questions = readQuestions(config.questionsPath)
@@ -418,7 +479,18 @@ async function main() {
     if (runForced) {
       try {
         const result = await runForcedRag({ question, chatProfile: config.chatProfile, ragVectorAdapter, deps })
-        entry.modes['forced-rag'] = evaluateQuestionResult({ question, modeResult: result })
+        const llmJudge = ['llm', 'both'].includes(config.judgeMode)
+          ? await runLlmJudge({
+            question,
+            modeResult: result,
+            chatProfile: config.judgeProfile || config.chatProfile,
+          })
+          : null
+        entry.modes['forced-rag'] = evaluateQuestionResult({
+          question,
+          modeResult: result,
+          ...(llmJudge ? { llmJudge } : {}),
+        })
         entry.modes['forced-rag'].rewrittenQuery = result.rewrittenQuery
       } catch (error) {
         console.error(`  forced-rag failed for ${question.id}:`, error.message)
@@ -431,7 +503,18 @@ async function main() {
         const result = await runAgentic({
           question, chatProfile: config.chatProfile, ragVectorAdapter, deps, maxSteps: config.maxSteps,
         })
-        entry.modes.agentic = evaluateQuestionResult({ question, modeResult: result })
+        const llmJudge = ['llm', 'both'].includes(config.judgeMode)
+          ? await runLlmJudge({
+            question,
+            modeResult: result,
+            chatProfile: config.judgeProfile || config.chatProfile,
+          })
+          : null
+        entry.modes.agentic = evaluateQuestionResult({
+          question,
+          modeResult: result,
+          ...(llmJudge ? { llmJudge } : {}),
+        })
         entry.modes.agentic.toolCalls = (result.toolCalls || []).map((c) => ({
           toolName: c.toolName,
           query: c.args?.query,
