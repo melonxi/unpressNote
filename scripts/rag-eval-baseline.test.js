@@ -45,3 +45,39 @@ test('baseline golden set includes a hard coverage slice', () => {
   assert.ok(judged.length >= 16, `expected at least 16 questions with relevanceJudgments, got ${judged.length}`)
   assert.ok(withHardNegative.length >= 12, `expected at least 12 questions with hard negatives, got ${withHardNegative.length}`)
 })
+
+test('baseline golden set includes industrial validation slices', () => {
+  const questions = readBaselineQuestions()
+  validateQuestions(questions)
+
+  const ids = new Set()
+  for (const question of questions) {
+    assert.equal(ids.has(question.id), false, `duplicate question id ${question.id}`)
+    ids.add(question.id)
+  }
+
+  const holdout = questions.filter((question) => question.evalSplit === 'holdout')
+  const router = questions.filter((question) => question.routerExpectation)
+  const abstention = questions.filter((question) => question.routerExpectation?.decision === 'abstain-after-search')
+  const answerJudge = questions.filter((question) => question.answerJudge)
+  const objectives = new Set(questions.flatMap((question) => question.evalObjectives || []))
+
+  assert.ok(questions.length >= 72, `expected at least 72 questions, got ${questions.length}`)
+  assert.ok(holdout.length >= 20, `expected at least 20 holdout questions, got ${holdout.length}`)
+  assert.ok(router.length >= 16, `expected at least 16 router questions, got ${router.length}`)
+  assert.ok(abstention.length >= 2, `expected at least 2 abstention questions, got ${abstention.length}`)
+  assert.ok(answerJudge.length >= 16, `expected at least 16 answerJudge questions, got ${answerJudge.length}`)
+  for (const objective of [
+    'retrieval-recall',
+    'noise-ranking',
+    'query-rewrite',
+    'query-expansion',
+    'context-expansion',
+    'router',
+    'abstention',
+    'answer-quality',
+    'citation-support',
+  ]) {
+    assert.equal(objectives.has(objective), true, `missing eval objective ${objective}`)
+  }
+})

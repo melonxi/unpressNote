@@ -1,10 +1,10 @@
 # RAG 黄金题集编写指南
 
-> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 52 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），并包含一批带 graded relevance / hard negatives 的 P0-C hard slice，让 10 条 retriever（含 `*+expand` 邻块回填路线）的对比报告能跑出有意义的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness 数字，并自动生成 `docs/rag/eval/latest-summary.md` 给 README / 简历用。
+> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 72 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），并包含带 graded relevance / hard negatives 的 hard slice，以及 20 道 `holdout` 验收题。新增题可标注 `routerExpectation` 和 `answerJudge`，为后续 router / abstention / 端到端答案质量 gate 做数据准备。
 
 ## 为什么要写题集
 
-`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 52 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness / by-category 数字上。
+`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 72 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness / by-category 数字上；同时让 router / abstention / answer judge 有稳定验收数据。
 
 写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，topK 证据的答案要点覆盖率是 Y.YY"。
 
@@ -14,16 +14,16 @@
 |---|---|---|
 | **A. 精确术语命中** | 当前 3 条 | hybrid 的 keyword 路是否真的在补救 vector 漏召（"bge-m3 默认维度"、"LanceDB 表名是什么"、"项目用的 embedding 接口"）|
 | **B. 语义类长查询** | 当前 6 条 | vector 是否仍是主力（"如何配置本地 embedding"、"我之前总结的 RAG 改进路线"）|
-| **C. 跨笔记场景** | 当前 6 条 | 召回是否能跨多个 note 找到相关 chunk，并能区分相似但无关的 distractor |
+| **C. 跨笔记场景** | 当前 10 条 | 召回是否能跨多个 note 找到相关 chunk，并能区分相似但无关的 distractor |
 | **D. 反例（双 miss 预期）** | 当前 1 条 | 验证当问题在知识库外时，系统是否如预期 miss（用作 sanity check）|
 | **E. 多子句长查询** | 当前 3 条 | 单 query embedding 命中不全；A3 multi-query 主战场（"既要…又要…还要…"）|
-| **F. 词汇错配 / 同义术语** | 当前 8 条 | 用户用近义词与笔记术语不匹配；A1 cross-encoder + A3 协作场景（"怎么让 AI 答得靠谱" vs 笔记说"降低幻觉"）|
-| **G. 多轮指代** | 当前 7 条 | A2 standalone query 唯一战场；带 `dialogHistory` 与 `rewrittenQuery` 字段，eval CLI 跑两遍对比 |
+| **F. 词汇错配 / 同义术语** | 当前 12 条 | 用户用近义词与笔记术语不匹配；A1 cross-encoder + A3 协作场景（"怎么让 AI 答得靠谱" vs 笔记说"降低幻觉"）|
+| **G. 多轮指代** | 当前 11 条 | A2 standalone query 唯一战场；带 `dialogHistory` 与 `rewrittenQuery` 字段，eval CLI 跑两遍对比 |
 | **H. 已独立单 query** | 当前 1 条 | sanity 防错改：A2/A3 不该把简单题改坏（不填 expandedQueries 会让 multi-query 短路到 hybrid-rerank）|
-| **I. 跨块上下文 / small-to-big** | 当前 5 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
-| **X. 非知识库请求** | 当前 12 条 | 不应触发知识库引用的通用问题；作为 should-not-search 负例 sanity check |
+| **I. 跨块上下文 / small-to-big** | 当前 9 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
+| **X. 非知识库请求** | 当前 16 条 | 不应触发知识库引用的通用问题；其中 2 条是应先搜再拒答的 abstention 验收题 |
 
-当前 52 条已经足够让 `summary.byCategory` 与 `summary.expectations` 出现可解释差异。继续扩题时优先补薄弱类别和真实失败案例，而不是重复同类 query；每次扩 hard slice 后运行 `node --test scripts/rag-eval-baseline.test.js`，确保 C/F/G/I、graded judgments 和 hard negatives 不倒退。
+当前 72 条已经足够让 `summary.byCategory` 与 `summary.expectations` 出现可解释差异。继续扩题时优先补薄弱类别和真实失败案例，而不是重复同类 query；每次扩 hard slice 后运行 `node --test scripts/rag-eval-baseline.test.js`，确保 C/F/G/I、graded judgments、hard negatives、holdout、routerExpectation 和 answerJudge 不倒退。
 
 ## 字段速查
 
@@ -42,6 +42,13 @@
   "expectedAnswerPoints": [...],          // 答案要点，用于 answer readiness
   "tags": ["coreference", "embedding"],   // 分类标签
   "category": "G",                        // 显式 A..I / X；缺省时按 tags legacy mapping (exact→A / semantic→B / cross-note→C / negative→D)
+  "evalSplit": "holdout",                 // 可选：dev / holdout；holdout 用作验收集，避免只调 dev set
+  "evalObjectives": [                     // 可选：这题服务哪些 gate / 切片
+    "retrieval-recall",
+    "noise-ranking",
+    "answer-quality",
+    "citation-support"
+  ],
   "dialogHistory": [                      // 仅 G class；模拟 RAG 调用前的对话上下文
     { "role": "user",      "content": "..." },
     { "role": "assistant", "content": "..." }
@@ -57,7 +64,19 @@
     { "noteId": "confusable-note-id", "grade": 0, "label": "hard-negative" }
   ],
   "hardNegativeNoteIds": ["confusable-note-id"],
-  "hardNegativeChunkIds": ["confusable-note-id:0000:hash"]
+  "hardNegativeChunkIds": ["confusable-note-id:0000:hash"],
+  "routerExpectation": {                  // 可选：后续 router / abstention eval 使用
+    "decision": "search",                 // search / answer-without-search / abstain-after-search
+    "shouldSearch": true,
+    "shouldAnswerFromNotes": true,
+    "rationale": "question asks about local notes and has expected evidence"
+  },
+  "answerJudge": {                        // 可选：后续 LLM-as-judge / 人工 judge 使用
+    "referenceAnswer": "简短参考答案，描述应答方向。",
+    "requiredAssertions": ["必须覆盖的事实点"],
+    "forbiddenAssertions": ["不能编造或误判的说法"],
+    "citationSupport": "required"         // required / optional / forbidden
+  }
 }
 ```
 
@@ -68,6 +87,10 @@
 - `expandedQueries` 出现时所有元素必须为非空字符串。
 - `relevanceJudgments` 出现时，每条 judgment 必须包含 `noteId` 或 `chunkId`，且 `grade` 是 0-3 的整数。
 - `hardNegativeNoteIds` / `hardNegativeChunkIds` 出现时，必须是非空字符串数组。
+- `evalSplit` 出现时必须是 `dev` 或 `holdout`。
+- `evalObjectives` 出现时必须是非空数组，元素必须来自已知 objective。
+- `routerExpectation.decision` 与布尔值必须一致：`search` 表示应搜索并基于笔记回答，`answer-without-search` 表示不搜直接答，`abstain-after-search` 表示应搜索但找不到证据时拒答。
+- `answerJudge` 出现时必须包含非空 `referenceAnswer`、非空 `requiredAssertions`，以及 `required` / `optional` / `forbidden` 之一的 `citationSupport`。
 
 ### P0-C hard 题写法
 
@@ -83,6 +106,20 @@ P0-C hard slice 的目标是打破 easy fixture 对 `hybrid-rerank` 的满分天
 | 0 | hard negative，语义接近但不应该被当作答案证据 | 问 cache-ui 时 citation note 只是前文干扰 |
 
 注意：同一个候选同时有 note 级和 chunk 级正相关 judgment 时，当前 evaluator 只按最高相关 key 计一次命中。为了避免把 Recall 分母写成不可达，除非你确实要测多个 chunk，否则同一道题不要同时给同一来源写 note 正例和 chunk 正例。
+
+### Holdout / Router / Answer Judge 写法
+
+新增验收题优先标 `evalSplit: "holdout"`，并配合 `evalObjectives` 说明它服务哪个 gate。`holdout` 题默认仍会参与 retrieval eval，但调参时不要围着单题改规则；它的主要价值是观察整体指标是否随改动漂移。
+
+`routerExpectation` 用来把 X 类拆开：
+
+| decision | 期望 |
+|---|---|
+| `search` | 应该搜索知识库，并基于笔记回答 |
+| `answer-without-search` | 通用写作、翻译、代码解释等问题，不应搜索 |
+| `abstain-after-search` | 用户问“我的笔记里有没有”，应该搜索；搜不到证据时应拒答，不能编造 |
+
+`answerJudge` 先作为数据标注落地，后续 agentic judge 会读取它来评 correctness / faithfulness / citation support。写法保持短事实点：`requiredAssertions` 放必须覆盖的事实，`forbiddenAssertions` 放常见幻觉或错误归因。
 
 ### 关键决策：用 noteId 还是 chunkId？
 
