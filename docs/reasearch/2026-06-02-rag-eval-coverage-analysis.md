@@ -1,7 +1,7 @@
 # RAG 测评体系覆盖度分析
 
 > 日期：2026-06-02
-> 最新质量复测：2026-06-02 06:49:12 CST（`2026-06-01T22:49:12.452Z`）
+> 最新质量复测：2026-06-02 08:10:45 CST（`2026-06-02T00:10:45.177Z`）
 > 最新可运维性复测：2026-06-02 07:15 CST（LanceDB native 日志静音与 eval shutdown 修复后）
 > 背景：当前项目已有 6 个 `eval:*` npm 入口、52 道 RAG golden questions、10 种 retriever 对比能力。本文基于 P0-A/B/C 后的最新 hard-set 复测，分析测评怎么做、覆盖了什么、缺少什么。
 
@@ -24,7 +24,7 @@ npm run eval:rag:retrieval
 - `docs/rag/eval/latest-report.json`
 - `docs/rag/eval/latest-summary.md`
 
-随后补做了 eval runner 可运维性修复：`scripts/rag-eval-retrieval.js` 和 `scripts/rag-eval-agentic.js` 在加载 `@lancedb/lancedb` 之前默认设置 `LANCEDB_LOG=warn`、`LANCEDB_LOG_STYLE=never`，并用显式 shutdown guard 关闭 inference worker。修复后同一 fast eval 写到 `/tmp` 的验证结果：11 秒自然退出，日志 18 行 / 1.1KB，未检出 `TRACE` / `DEBUG` / `lance_encoding` / `datafusion`。
+随后补做了 eval runner 可运维性修复：`scripts/rag-eval-retrieval.js` 和 `scripts/rag-eval-agentic.js` 在加载 `@lancedb/lancedb` 之前默认设置 `LANCEDB_LOG=warn`、`LANCEDB_LOG_STYLE=never`，并用显式 shutdown guard 关闭 inference worker。再之后把 keyword 路从 FlexSearch strict query 换成 BM25 sidecar + CJK bigram + stopwords。BM25 后同一 fast eval 约 5.2 秒自然退出，日志 18 行 / 1.1KB，未检出 `TRACE` / `DEBUG` / `lance_encoding` / `datafusion`。
 
 复测题集：52 题，其中 39 道 scored、13 道 unscored。
 
@@ -32,19 +32,19 @@ npm run eval:rag:retrieval
 
 | retriever | Hit@5 | Recall@5 | Precision@5 | nDCG@5 | MAP@5 | MRR | AnsReady | PointCov | p50/p95 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| vector | 0.90 | 0.83 | 0.29 | 0.78 | 0.72 | 0.81 | 0.85 | 0.88 | 10 / 14ms |
-| hybrid | 0.90 | 0.83 | 0.29 | 0.78 | 0.72 | 0.81 | 0.85 | 0.88 | 10 / 13ms |
-| hybrid-rerank | 1.00 | 0.98 | 0.34 | 0.91 | 0.87 | 0.94 | 0.97 | 0.99 | 11 / 13ms |
-| multi-query | 1.00 | 0.97 | 0.34 | 0.92 | 0.89 | 0.95 | 0.97 | 0.99 | 15 / 74ms |
+| vector | 0.90 | 0.83 | 0.29 | 0.78 | 0.72 | 0.81 | 0.85 | 0.88 | 3 / 4ms |
+| hybrid | 1.00 | 0.97 | 0.34 | 0.89 | 0.85 | 0.91 | 0.97 | 0.99 | 3 / 4ms |
+| hybrid-rerank | 1.00 | 0.98 | 0.34 | 0.91 | 0.89 | 0.94 | 0.97 | 0.99 | 3 / 5ms |
+| multi-query | 1.00 | 0.98 | 0.34 | 0.94 | 0.92 | 0.96 | 0.97 | 0.99 | 5 / 47ms |
 
 ### 0.2 直接结论
 
 1. **P0-C 已经打破 easy-set 满分天花板。** 旧 32 题里 `hybrid-rerank` MRR/Recall/AnsReady 都是 1.00；52 题 hard set 后，`hybrid-rerank` MRR=0.94、Recall=0.98、nDCG=0.91、MAP=0.87，不再是满分健康检查。
-2. **当前最大质量收益来自 heuristic rerank。** `hybrid -> hybrid-rerank` 带来 Hit +0.10、Recall +0.15、MRR +0.13、nDCG +0.13、MAP +0.15。I 类最明显：MRR 从 0.10 提到 0.90，PointCov 从 0.17 提到 1.00。
-3. **F 类词汇错配成为主要瓶颈。** `hybrid-rerank` 在 F 类 MRR=0.81，是除 I 类外最低的 scored 类别；`rag-038`、`rag-039`、`rag-040` 显示 heuristic rerank 会把 confusable evidence 排到主证据前面。
+2. **BM25 keyword 路已经让 hybrid 真正有贡献。** `vector -> hybrid` 带来 Hit +0.10、Recall +0.14、MRR +0.10、nDCG +0.11、MAP +0.14；wins 从 0 变成 9，both-miss 从 4 变成 0。
+3. **heuristic rerank 现在是二阶段小幅排序收益，而不是主要召回修复。** `hybrid -> hybrid-rerank` 仍带来 MRR +0.02、nDCG +0.02、MAP +0.04，但 F 类上 heuristic 会回退（hybrid F MRR=0.94，hybrid-rerank F MRR=0.81）。
 4. **G 类 query rewrite 现在有真实信号。** `hybrid-rerank` 的 G original MRR=0.93，rewritten MRR=1.00，A2 从旧题集的 0 增益变成 +0.07。
-5. **multi-query 不是普遍收益。** overall 相比 `hybrid-rerank` 只小幅提升 nDCG/MAP/MRR（+0.01/+0.02/+0.01），但 Recall 从 0.98 降到 0.97；A3（E∪F）MRR 与 hybrid 持平，仍需要更好的 query expansion 或题集扩展策略。
-6. **vector 与 hybrid 在当前 seed index 上几乎等价。** 这批 seed note 很少，且 hard 题多为语义改写，keyword 路没有独立优势；后续要测 hybrid 的 keyword 价值，需要更多真实代码 token、表名、配置项、相似标题干扰。
+5. **multi-query 仍不是普遍收益，但排序收益比 BM25 前更清楚。** overall 相比 `hybrid-rerank` 提升 nDCG/MAP/MRR（+0.03/+0.03/+0.03），Recall 持平；A3（E∪F）MRR 与 hybrid 持平，仍需要更好的 query expansion 或题集扩展策略。
+6. **vector 与 hybrid 不再等价。** 之前等价的根因是 keyword retriever 对长自然语言 query 52/52 空召回；BM25 sidecar 修复后，keyword 路开始稳定改写 top-k 排序，尤其 I/G/C 类收益明显。
 7. **eval runner 的 LanceDB trace 与进程不退出已修复。** 之前默认 runner 会被 native trace 洪水拖到几十 MB 日志，并在 report 写完后挂住；现在 fast hard-set run 可安静完成并自然退出。full 10 retriever gate 仍需单独复测 cross-encoder 权重与延迟预算。
 
 ---
@@ -153,8 +153,8 @@ npm run eval:rag:retrieval
 
 | RAG 评测维度 | 覆盖情况 | 具体体现 |
 |---|---|---|
-| **检索召回质量** | ✅ 良好 | Hit@k / Recall@k / MRR，真实 LanceDB index，支持多 retriever 横向对比 |
-| **噪声与排序质量** | ✅ 已补齐 | Precision@5 / nDCG@5 / MAP@5 已加入，P0-C hard 题开始使用 graded relevance 和 hard negatives |
+| **检索召回质量** | ✅ 良好 | Hit@k / Recall@k / MRR，真实 LanceDB index，支持 BM25 keyword + vector 多 retriever 横向对比 |
+| **噪声与排序质量** | ✅ 已补齐 | Precision@5 / nDCG@5 / MAP@5 已加入，P0-C hard 题开始使用 graded relevance 和 hard negatives；BM25 后能观察 keyword 排序收益与回退 |
 | **分场景切片** | ✅ 良好 | A-I / X 类题目，C/F/G/I 已扩 hard set |
 | **证据就绪度** | ✅ 良好 | AnsReady + PointCov，不只看“找到没”，还看 top-k 证据是否覆盖答案点 |
 | **per-question 归因** | ✅ 已补齐 | latest-summary 有 top wins/losses，可直接定位 `rag-038` 这类排序回退 |
@@ -189,20 +189,19 @@ npm run eval:rag:retrieval
 
 | 切片 | 现象 | 判断 |
 |---|---|---|
-| F 词汇错配 | `hybrid-rerank` MRR=0.81，`multi-query` MRR=0.88 | 当前最值得继续加 hard negatives 与 query expansion 的区域 |
+| F 词汇错配 | `hybrid` MRR=0.94，`hybrid-rerank` MRR=0.81，`multi-query` MRR=0.94 | BM25 keyword 能救词汇错配；heuristic rerank 是当前 F 类主要回退来源 |
 | G 多轮指代 | original MRR=0.93，rewritten MRR=1.00 | query rewrite 有效，但还需要端到端多轮答案 judge |
-| I 跨块上下文 | vector/hybrid MRR=0.10，hybrid-rerank MRR=0.90 | rerank 能找回正确 chunk；full expansion 收益尚未在 hard-set full run 中稳定复测 |
-| C 跨笔记 | hybrid-rerank Recall=0.94，AnsReady=0.83 | 能找到主证据，但跨 note 证据完整性还不稳 |
+| I 跨块上下文 | vector MRR=0.10，hybrid MRR=0.53，hybrid-rerank MRR=0.90 | BM25 先把相关 parent-child chunk 拉进 top5，rerank 再做排序修正 |
+| C 跨笔记 | `hybrid` / `hybrid-rerank` MRR=1.00 | BM25 后 C 类主证据稳定；后续瓶颈转向端到端合成质量 |
 | E 多子句 | 全部 1.00 | 当前 E 类仍偏简单，multi-query 的价值被低估或题目不够硬 |
 
 具体失败例子：
 
+- `rag-031` / `rag-032` / `rag-046` / `rag-047` / `rag-048`：BM25 hybrid 在 I 类把 parent-child / 邻块证据拉进 top5，是本轮 `vector -> hybrid` 最大收益来源。
+- `rag-020`：G 类 original query 从 vector 到 hybrid 有明显 MRR 提升，说明 keyword 能补多轮指代里残留的术语信号。
 - `rag-038`：问“搜索不是只靠语义猜，还要照顾代码词和配置词”，`hybrid-rerank` MRR 从 hybrid 的 1.00 降到 0.50，说明 heuristic rerank 会把相似配置/模型证据排到 hybrid 证据前。
-- `rag-039`：问“回答要能落回原文”，`hybrid-rerank` 同样 MRR=0.50，multi-query 能恢复到 1.00。
-- `rag-040`：问“别反复干同一份活”，`hybrid-rerank` 和 multi-query 都只有 MRR=0.50，cache vs rebuild/profile 的干扰仍然存在。
-- `rag-036`：跨 hybrid + small-to-big，`hybrid-rerank` Recall=0.67、AnsReady=false，说明跨 note 合成时仍会漏掉回答要点。
 
-这意味着：当前 RAG 不是“召回彻底不行”，而是 **hard negative 排序、跨证据完整性、以及 query expansion 的稳定收益** 还不够。
+这意味着：当前 RAG 的第一阶段混合召回已经明显改善，下一层瓶颈转向 **heuristic rerank 的 hard negative 排序、端到端答案质量、以及 query expansion 的稳定收益**。
 
 ---
 
@@ -216,6 +215,7 @@ npm run eval:rag:retrieval
 | P0-B | summary 增加 per-question wins/losses | ✅ 完成 |
 | P0-C | 扩 hard golden set，重点 F/G/I/C 和 distractors | ✅ 完成，52 题 hard set 已打破满分天花板 |
 | P1-C | 修 full eval 的 LanceDB trace、进程不退出、report 写完后 shutdown | ✅ 完成 runner 修复；fast hard-set run 已验证日志 18 行 / 1.1KB、自然退出 |
+| P1-D | BM25 keyword sidecar + CJK bigram stopwords | ✅ 完成；fast hard-set `vector -> hybrid` Recall +0.14、MRR +0.10 |
 
 下一步按 ROI 排序：
 
@@ -223,7 +223,7 @@ npm run eval:rag:retrieval
 |---|---|---|
 | 🔴 P1-A | 把 X 类拆成 router / abstention eval | 单独衡量“该不该搜”“搜不到该不该拒答”，不再混在 retrieval recall 里 |
 | 🔴 P1-B | 在 agentic eval 上加答案质量 judge | 补齐 correctness / faithfulness / citation support，真正测端到端 RAG |
-| 🟡 P1-D | full 10 retriever hard-set 复测 cross-rerank 与 expand | 在 runner 稳定后重新判断 `cross-rerank` / `+expand` 是否值得进入默认路线 |
+| 🟡 P1-E | full 10 retriever hard-set 复测 cross-rerank 与 expand | 在 BM25 hybrid 基础上重新判断 `cross-rerank` / `+expand` 是否值得进入默认路线 |
 | 🟡 P2 | CI/nightly gate、趋势报告、模型/chunking 横向对比 | 把 eval 从脚本变成上线门禁 |
 | 🟢 P2 | 继续扩真实用户 hard negatives | 提升 F/C/G/I 的统计稳定性，降低 seed-note 小样本偏差 |
 
@@ -233,6 +233,6 @@ npm run eval:rag:retrieval
 
 - 它能跑真实索引、横向比较 retriever、按类别切片、输出延迟和答案点覆盖。
 - P0-A/B/C 后，它也能惩罚噪声证据、看 graded ranking，并定位具体失败题。
-- 最新 52 题复测已经证明 `hybrid-rerank` 不再满分，瓶颈集中在 F 类 hard negatives、C 类跨证据完整性、G 类 rewrite 端到端质量、I 类 expansion full-run 稳定复测。
+- 最新 52 题复测已经证明 `hybrid-rerank` 不再满分，BM25 keyword 已经让 `hybrid` 摆脱 vector 等价问题；后续瓶颈集中在 F 类 heuristic rerank hard negatives、G 类 rewrite 端到端质量、I 类 expansion full-run 稳定复测。
 
 但它还不是工业级上线门禁。要到工业级，至少还需要 router/abstention、端到端答案 judge、full 10 hard-set 复测、趋势报告和模型/chunking 矩阵。当前最可靠的产品判断是：`hybrid-rerank` 仍是质量/延迟性价比最高的默认路线；`multi-query` 有小幅排序收益但不稳定；`cross-rerank` 和 `+expand` 必须在 runner 稳定后重新跑 full hard-set，不能只凭理论切默认。

@@ -218,7 +218,7 @@ Category I requires a local seed note with noteId `seed-rag-parent-child-context
 CLI 通过 `AIDOC_RAG_EVAL_RETRIEVERS=name1,name2,...` 选择要跑的 retriever。**默认 10 条全跑**：
 
 - `vector`：纯向量检索（LanceDB cosine）。基线参照。
-- `hybrid`：vector + keyword（FlexSearch + CJK bigram）并行检索 + RRF 融合。
+- `hybrid`：vector + keyword（BM25 sidecar + CJK bigram + stopwords）并行检索 + RRF 融合。
 - `hybrid-rerank`：在 `hybrid` 的 RRF top 20 候选上跑 deterministic-v1 启发式 rerank（rrf score + vector 相似度 + token / heading overlap + exact phrase）到 top 5。
 - `hybrid-cross-rerank`：在 `hybrid` 的 RRF top 20 候选上跑 cross-encoder 语义 rerank 到 top 5。
   - 模型：`Xenova/bge-reranker-base`（int8 ONNX，约 70-90MB 推理权重）
