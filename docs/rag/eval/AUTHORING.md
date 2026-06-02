@@ -1,6 +1,6 @@
 # RAG 黄金题集编写指南
 
-> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 72 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），并包含带 graded relevance / hard negatives 的 hard slice，以及 20 道 `holdout` 验收题。新增题可标注 `routerExpectation` 和 `answerJudge`，为后续 router / abstention / 端到端答案质量 gate 做数据准备。
+> 给 `docs/rag/eval/baseline-questions.json` 添加真实问题的 step-by-step 指南。当前题集 72 条、覆盖 A-H / I / X 类典型查询（A 精确 / B 语义 / C 跨笔记 / D 反例 / E 多子句长查询 / F 词汇错配 / G 多轮指代 / H 已独立单 query / I 跨块上下文 / X 非知识库请求），并包含带 graded relevance / hard negatives 的 hard slice，以及 20 道 `holdout` 验收题。新增题可标注 `routerExpectation` 和 `answerJudge`，`npm run eval:rag:agentic` 现在会读取这些字段，生成 router / abstention / answer-quality / citation-support gates。
 
 ## 为什么要写题集
 
@@ -65,13 +65,13 @@
   ],
   "hardNegativeNoteIds": ["confusable-note-id"],
   "hardNegativeChunkIds": ["confusable-note-id:0000:hash"],
-  "routerExpectation": {                  // 可选：后续 router / abstention eval 使用
+  "routerExpectation": {                  // 可选：agentic eval 的 router / abstention gate 使用
     "decision": "search",                 // search / answer-without-search / abstain-after-search
     "shouldSearch": true,
     "shouldAnswerFromNotes": true,
     "rationale": "question asks about local notes and has expected evidence"
   },
-  "answerJudge": {                        // 可选：后续 LLM-as-judge / 人工 judge 使用
+  "answerJudge": {                        // 可选：agentic eval 的 answer-quality / citation-support gate 使用
     "referenceAnswer": "简短参考答案，描述应答方向。",
     "requiredAssertions": ["必须覆盖的事实点"],
     "forbiddenAssertions": ["不能编造或误判的说法"],
@@ -119,7 +119,19 @@ P0-C hard slice 的目标是打破 easy fixture 对 `hybrid-rerank` 的满分天
 | `answer-without-search` | 通用写作、翻译、代码解释等问题，不应搜索 |
 | `abstain-after-search` | 用户问“我的笔记里有没有”，应该搜索；搜不到证据时应拒答，不能编造 |
 
-`answerJudge` 先作为数据标注落地，后续 agentic judge 会读取它来评 correctness / faithfulness / citation support。写法保持短事实点：`requiredAssertions` 放必须覆盖的事实，`forbiddenAssertions` 放常见幻觉或错误归因。
+小规模 agentic gate run 示例：
+
+```bash
+AIDOC_RAG_VECTOR_STORE="$HOME/Library/Application Support/unpressnote/LanceDB/ragVectorStore" \
+AIDOC_AGENTIC_EVAL_SPLIT=holdout \
+AIDOC_AGENTIC_EVAL_OBJECTIVES=router,abstention \
+AIDOC_AGENTIC_LIMIT=8 \
+npm run eval:rag:agentic
+```
+
+默认 judge mode 是 deterministic，不需要额外 judge model。可选设置 `AIDOC_AGENTIC_JUDGE_MODE=llm` 或 `both`，额外记录 `answerQuality.llmJudge` 分数来捕捉语义细微差异；模型不可用或判分失败时记录 `judgeError`。
+
+`answerJudge` 现在会被 deterministic agentic eval 读取：`requiredAssertions` 必须以字面形式出现在答案里，`forbiddenAssertions` 不能出现，`citationSupport` 控制本地 citation 是 `required` / `optional` / `forbidden`。写法保持短事实点：`requiredAssertions` 放必须覆盖的事实，`forbiddenAssertions` 放常见幻觉或错误归因。
 
 ### 关键决策：用 noteId 还是 chunkId？
 
