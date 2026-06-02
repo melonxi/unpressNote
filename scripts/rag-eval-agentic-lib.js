@@ -640,7 +640,19 @@ function topFailures(perQuestion) {
       if (forbidden.length) parts.push(`forbidden violations: ${forbidden.join(', ')}`)
       if (invalid.length) parts.push(`invalid citations: ${invalid.join(', ')}`)
       if (citationFailed && invalid.length === 0) parts.push('citation support failed')
-      if (routerFailed) parts.push('router gate failed')
+      if (routerFailed) {
+        if (modeEval.routerEval?.expectedDecision) {
+          parts.push(`expected decision: ${modeEval.routerEval.expectedDecision}`)
+        }
+        if (Number.isFinite(modeEval.toolCallCount)) {
+          parts.push(`actual tool calls: ${modeEval.toolCallCount}`)
+        } else if (typeof modeEval.routerEval?.actualToolCalled === 'boolean') {
+          parts.push(`actual tool calls: ${modeEval.routerEval.actualToolCalled ? '>=1' : '0'}`)
+        } else if (typeof modeEval.toolCalled === 'boolean') {
+          parts.push(`actual tool calls: ${modeEval.toolCalled ? '>=1' : '0'}`)
+        }
+        parts.push('router gate failed')
+      }
 
       failures.push(`- ${entry.id} (${mode}): ${parts.join('; ')}`)
     }

@@ -554,7 +554,15 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
       category: 'A',
       modes: {
         agentic: {
-          routerEval: { scored: true, searchDecisionCorrect: false, noteAnswerDecisionCorrect: false, abstentionCorrect: null },
+          toolCallCount: 0,
+          routerEval: {
+            scored: true,
+            expectedDecision: 'search',
+            actualToolCalled: false,
+            searchDecisionCorrect: false,
+            noteAnswerDecisionCorrect: false,
+            abstentionCorrect: null,
+          },
           answerQuality: {
             scored: true,
             deterministicPass: false,
@@ -598,6 +606,8 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /missing assertions: alpha/)
   assert.match(md, /forbidden violations: beta/)
   assert.match(md, /invalid citations: 9/)
+  assert.match(md, /expected decision: search/)
+  assert.match(md, /actual tool calls: 0/)
   assert.match(md, /q-citation-support/)
   assert.match(md, /citation support failed/)
 })
