@@ -31,7 +31,10 @@ function unique(values) {
 
 function toStringArray(value) {
   if (!Array.isArray(value)) return []
-  return value.map((item) => String(item)).filter(Boolean)
+  return value
+    .filter((item) => item !== null && item !== undefined)
+    .map((item) => String(item))
+    .filter(Boolean)
 }
 
 function extractCitationIds(answer) {
@@ -140,19 +143,19 @@ function evaluateAnswerQuality({
   const allCitationIds = collectCitationIds({ answer, citationIds, invalidCitationIds })
   const invalidIds = toStringArray(invalidCitationIds)
   const hasCitation = allCitationIds.length > 0
-  const policy = judge.citationSupport
+  const expected = judge.citationSupport
 
-  let citationPassed = true
-  if (policy === 'required') {
-    citationPassed = hasCitation && invalidIds.length === 0 && evidenceHit === true
-  } else if (policy === 'optional') {
-    citationPassed = invalidIds.length === 0
-  } else if (policy === 'forbidden') {
-    citationPassed = !hasCitation
+  let citationValid = true
+  if (expected === 'required') {
+    citationValid = hasCitation && invalidIds.length === 0 && evidenceHit === true
+  } else if (expected === 'optional') {
+    citationValid = invalidIds.length === 0
+  } else if (expected === 'forbidden') {
+    citationValid = !hasCitation
   }
 
   const coverage = required.length === 0 ? 1 : found.length / required.length
-  const deterministicPass = coverage === 1 && violated.length === 0 && citationPassed
+  const deterministicPass = coverage === 1 && violated.length === 0 && citationValid
 
   return {
     scored: true,
@@ -167,12 +170,12 @@ function evaluateAnswerQuality({
       total: forbidden.length,
     },
     citationSupport: {
-      policy,
-      passed: citationPassed,
-      hasCitation,
+      expected,
+      valid: citationValid,
       citationIds: allCitationIds,
       invalidCitationIds: invalidIds,
       evidenceHit,
+      hasCitation,
     },
     deterministicPass,
   }
@@ -190,7 +193,11 @@ function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
   const expectedChunkIds = new Set(toStringArray(question?.expectedChunkIds))
   const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0
   const evidence = Array.isArray(modeResult.evidence) ? modeResult.evidence : []
-  const toolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
+  const rawToolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
+  const toolCalls = rawToolCalls.filter((call) => {
+    const name = call?.toolName ?? call?.name
+    return name === undefined || name === null || name === 'searchNotes'
+  })
   const answer = String(modeResult.answer ?? '')
   const { citationIds, invalidCitationIds } = getCitationValidation(modeResult)
 
@@ -295,24 +302,21 @@ function routerGatePassed(routerEval) {
 
 function summarizeRouterGates(modeEvals) {
   const scored = modeEvals.map((modeEval) => modeEval?.routerEval).filter((routerEval) => routerEval?.scored)
-  const passed = scored.filter((routerEval) => routerGatePassed(routerEval)).length
   const searchScored = scored.filter((routerEval) => routerEval.searchDecisionCorrect !== null && routerEval.searchDecisionCorrect !== undefined)
   const noteScored = scored.filter((routerEval) => routerEval.noteAnswerDecisionCorrect !== null && routerEval.noteAnswerDecisionCorrect !== undefined)
   const abstentionScored = scored.filter((routerEval) => routerEval.abstentionCorrect !== null && routerEval.abstentionCorrect !== undefined)
 
   return {
     scored: scored.length,
-    passed,
-    passRate: rate(passed, scored.length),
-    searchDecisionPassRate: rate(searchScored.filter((routerEval) => routerEval.searchDecisionCorrect).length, searchScored.length),
-    noteAnswerPassRate: rate(noteScored.filter((routerEval) => routerEval.noteAnswerDecisionCorrect).length, noteScored.length),
-    abstentionPassRate: rate(abstentionScored.filter((routerEval) => routerEval.abstentionCorrect).length, abstentionScored.length),
+    searchDecisionAccuracy: rate(searchScored.filter((routerEval) => routerEval.searchDecisionCorrect).length, searchScored.length),
+    noteAnswerDecisionAccuracy: rate(noteScored.filter((routerEval) => routerEval.noteAnswerDecisionCorrect).length, noteScored.length),
+    abstentionAccuracy: rate(abstentionScored.filter((routerEval) => routerEval.abstentionCorrect).length, abstentionScored.length),
   }
 }
 
 function summarizeAnswerQuality(modeEvals) {
   const scored = modeEvals.map((modeEval) => modeEval?.answerQuality).filter((answerQuality) => answerQuality?.scored)
-  const passed = scored.filter((answerQuality) => answerQuality.deterministicPass).length
+  const deterministicPasses = scored.filter((answerQuality) => answerQuality.deterministicPass).length
   const coverages = scored
     .map((answerQuality) => answerQuality.requiredAssertions?.coverage)
     .filter((coverage) => Number.isFinite(coverage))
@@ -324,13 +328,12 @@ function summarizeAnswerQuality(modeEvals) {
 
   return {
     scored: scored.length,
-    passed,
-    passRate: rate(passed, scored.length),
-    averageCoverage: coverages.length === 0
+    deterministicPassRate: rate(deterministicPasses, scored.length),
+    assertionCoverage: coverages.length === 0
       ? null
       : coverages.reduce((sum, coverage) => sum + coverage, 0) / coverages.length,
     citationSupportPassRate: rate(
-      citationScored.filter((answerQuality) => answerQuality.citationSupport?.passed).length,
+      citationScored.filter((answerQuality) => answerQuality.citationSupport?.valid).length,
       citationScored.length,
     ),
     forbiddenViolationRate: rate(forbiddenViolations, forbiddenScored.length),
@@ -455,7 +458,14 @@ function filterQuestionsForAgenticEval(questions, options = {}) {
     throw new Error('AIDOC agentic eval filters filtered out all questions')
   }
   if (options.limit !== undefined && options.limit !== null) {
-    return filtered.slice(0, Number(options.limit))
+    const limit = options.limit
+    if (typeof limit !== 'number' || !Number.isFinite(limit) || limit <= 0) {
+      throw new Error(`AIDOC_AGENTIC_LIMIT must be a positive finite number, got ${String(limit)}`)
+    }
+    filtered = filtered.slice(0, limit)
+    if (filtered.length === 0) {
+      throw new Error('AIDOC agentic eval filters filtered out all questions')
+    }
   }
   return filtered
 }
@@ -478,17 +488,31 @@ function modeNames(summary) {
 
 function renderGateTable(summary, gateName) {
   const lines = []
-  lines.push(tableRow(['mode', 'scored', 'passed', 'pass rate', gateName === 'router' ? 'abstention pass' : 'coverage']))
+  if (gateName === 'router') {
+    lines.push(tableRow(['mode', 'scored', 'search decision', 'note answer', 'abstention']))
+  } else {
+    lines.push(tableRow(['mode', 'scored', 'deterministic pass', 'assertion coverage', 'citation support']))
+  }
   lines.push(tableRow(['---', '---', '---', '---', '---']))
   for (const mode of modeNames(summary)) {
     const gate = summary.byMode[mode][gateName] || {}
-    lines.push(tableRow([
-      mode,
-      fmtNumber(gate.scored),
-      fmtNumber(gate.passed),
-      fmtRate(gate.passRate),
-      gateName === 'router' ? fmtRate(gate.abstentionPassRate) : fmtNumber(gate.averageCoverage),
-    ]))
+    if (gateName === 'router') {
+      lines.push(tableRow([
+        mode,
+        fmtNumber(gate.scored),
+        fmtRate(gate.searchDecisionAccuracy),
+        fmtRate(gate.noteAnswerDecisionAccuracy),
+        fmtRate(gate.abstentionAccuracy),
+      ]))
+    } else {
+      lines.push(tableRow([
+        mode,
+        fmtNumber(gate.scored),
+        fmtRate(gate.deterministicPassRate),
+        fmtNumber(gate.assertionCoverage),
+        fmtRate(gate.citationSupportPassRate),
+      ]))
+    }
   }
   return lines
 }
@@ -499,14 +523,14 @@ function renderHoldoutGateTable(summary) {
   const lines = []
   lines.push('## Holdout gates')
   lines.push('')
-  lines.push(tableRow(['mode', 'router pass', 'answer pass', 'answer coverage']))
+  lines.push(tableRow(['mode', 'search decision', 'deterministic pass', 'assertion coverage']))
   lines.push(tableRow(['---', '---', '---', '---']))
   for (const [mode, modeSummary] of Object.entries(holdout)) {
     lines.push(tableRow([
       mode,
-      fmtRate(modeSummary.router?.passRate),
-      fmtRate(modeSummary.answerQuality?.passRate),
-      fmtNumber(modeSummary.answerQuality?.averageCoverage),
+      fmtRate(modeSummary.router?.searchDecisionAccuracy),
+      fmtRate(modeSummary.answerQuality?.deterministicPassRate),
+      fmtNumber(modeSummary.answerQuality?.assertionCoverage),
     ]))
   }
   lines.push('')
@@ -527,10 +551,12 @@ function topFailures(perQuestion) {
         || modeEval.answerQuality?.invalidCitationIds
         || modeEval.invalidCitationIds
         || []
+      const citationFailed = modeEval.answerQuality?.citationSupport?.valid === false
       const parts = []
       if (missing.length) parts.push(`missing assertions: ${missing.join(', ')}`)
       if (forbidden.length) parts.push(`forbidden violations: ${forbidden.join(', ')}`)
       if (invalid.length) parts.push(`invalid citations: ${invalid.join(', ')}`)
+      if (citationFailed && invalid.length === 0) parts.push('citation support failed')
       if (routerFailed) parts.push('router gate failed')
 
       failures.push(`- ${entry.id} (${mode}): ${parts.join('; ')}`)

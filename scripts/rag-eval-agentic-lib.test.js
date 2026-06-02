@@ -280,9 +280,11 @@ test('evaluateAnswerQuality citationSupport required fails on invalid citation I
     evidenceHit: true,
   })
 
-  assert.equal(invalid.citationSupport.passed, false)
+  assert.equal(invalid.citationSupport.expected, 'required')
+  assert.equal(invalid.citationSupport.valid, false)
   assert.equal(invalid.deterministicPass, false)
-  assert.equal(missing.citationSupport.passed, false)
+  assert.equal(missing.citationSupport.expected, 'required')
+  assert.equal(missing.citationSupport.valid, false)
   assert.equal(missing.deterministicPass, false)
 })
 
@@ -303,7 +305,8 @@ test('evaluateAnswerQuality citationSupport required fails when evidenceHit is f
   })
 
   assert.equal(result.citationSupport.hasCitation, true)
-  assert.equal(result.citationSupport.passed, false)
+  assert.equal(result.citationSupport.expected, 'required')
+  assert.equal(result.citationSupport.valid, false)
   assert.equal(result.deterministicPass, false)
 })
 
@@ -323,7 +326,8 @@ test('evaluateAnswerQuality citationSupport optional fails with invalid citation
     evidenceHit: true,
   })
 
-  assert.equal(result.citationSupport.passed, false)
+  assert.equal(result.citationSupport.expected, 'optional')
+  assert.equal(result.citationSupport.valid, false)
   assert.equal(result.deterministicPass, false)
 })
 
@@ -343,8 +347,29 @@ test('evaluateAnswerQuality citationSupport forbidden fails when answer cites ev
     evidenceHit: true,
   })
 
-  assert.equal(result.citationSupport.passed, false)
+  assert.equal(result.citationSupport.expected, 'forbidden')
+  assert.equal(result.citationSupport.valid, false)
   assert.equal(result.deterministicPass, false)
+})
+
+test('evaluateAnswerQuality drops nullish citation IDs from public citation support fields', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'reference',
+        requiredAssertions: ['alpha'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: 'alpha',
+    citationIds: ['1', null, undefined, '2'],
+    invalidCitationIds: [null, '9', undefined],
+    evidenceHit: true,
+  })
+
+  assert.deepEqual(result.citationSupport.citationIds, ['1', '2', '9'])
+  assert.deepEqual(result.citationSupport.invalidCitationIds, ['9'])
 })
 
 test('aggregateAgenticGates averages over scored questions only and separates byMode, gates, bySplit, byObjective, byCategory', () => {
@@ -361,7 +386,13 @@ test('aggregateAgenticGates averages over scored questions only and separates by
           evidenceHit: true,
           latencyMs: 10,
           routerEval: { scored: true, searchDecisionCorrect: true, noteAnswerDecisionCorrect: true, abstentionCorrect: null },
-          answerQuality: { scored: true, deterministicPass: true, requiredAssertions: { coverage: 1 } },
+          answerQuality: {
+            scored: true,
+            deterministicPass: true,
+            requiredAssertions: { coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true },
+          },
         },
         'forced-rag': {
           isPositive: true,
@@ -369,7 +400,13 @@ test('aggregateAgenticGates averages over scored questions only and separates by
           evidenceHit: true,
           latencyMs: 20,
           routerEval: { scored: false },
-          answerQuality: { scored: true, deterministicPass: false, requiredAssertions: { coverage: 0.5 } },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { coverage: 0.5 },
+            forbiddenAssertions: { violated: ['bad'] },
+            citationSupport: { valid: false },
+          },
         },
       },
     },
@@ -401,7 +438,13 @@ test('aggregateAgenticGates averages over scored questions only and separates by
           evidenceHit: false,
           latencyMs: 50,
           routerEval: { scored: false },
-          answerQuality: { scored: true, deterministicPass: false, requiredAssertions: { coverage: 0 } },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { coverage: 0 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: false },
+          },
         },
       },
     },
@@ -415,14 +458,17 @@ test('aggregateAgenticGates averages over scored questions only and separates by
   assert.equal(summary.byMode.agentic.positive.latencyP50, 10)
   assert.equal(summary.byMode.agentic.positive.latencyP95, 50)
   assert.equal(summary.byMode.agentic.router.scored, 2)
-  assert.equal(summary.byMode.agentic.router.passRate, 1)
+  assert.equal(summary.byMode.agentic.router.searchDecisionAccuracy, 1)
+  assert.equal(summary.byMode.agentic.router.noteAnswerDecisionAccuracy, 1)
+  assert.equal(summary.byMode.agentic.router.abstentionAccuracy, 1)
   assert.equal(summary.byMode.agentic.answerQuality.scored, 2)
-  assert.equal(summary.byMode.agentic.answerQuality.passRate, 0.5)
-  assert.equal(summary.byMode.agentic.answerQuality.averageCoverage, 0.5)
-  assert.equal(summary.gates.agentic.answerQuality.passRate, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.assertionCoverage, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.citationSupportPassRate, 0.5)
+  assert.equal(summary.gates.agentic.answerQuality.deterministicPassRate, 0.5)
   assert.equal(summary.bySplit.holdout.agentic.answerQuality.scored, 2)
   assert.equal(summary.byObjective.router.agentic.router.scored, 1)
-  assert.equal(summary.byObjective.abstention.agentic.router.abstentionPassRate, 1)
+  assert.equal(summary.byObjective.abstention.agentic.router.abstentionAccuracy, 1)
   assert.equal(summary.byCategory.A.agentic.positive.count, 2)
 })
 
@@ -440,6 +486,29 @@ test('filterQuestionsForAgenticEval applies split/objective filters before limit
   })
 
   assert.deepEqual(filtered.map((q) => q.id), ['holdout-router'])
+})
+
+test('filterQuestionsForAgenticEval rejects invalid limits and applies valid limit after filters', () => {
+  const questions = [
+    { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
+    { id: 'holdout-router-1', evalSplit: 'holdout', evalObjectives: ['router'] },
+    { id: 'holdout-router-2', evalSplit: 'holdout', evalObjectives: ['router'] },
+    { id: 'holdout-quality', evalSplit: 'holdout', evalObjectives: ['answer-quality'] },
+  ]
+
+  for (const limit of ['', 'abc', 0, -1, NaN]) {
+    assert.throws(
+      () => filterQuestionsForAgenticEval(questions, { split: 'holdout', objectives: ['router'], limit }),
+      /AIDOC_AGENTIC_LIMIT/,
+    )
+  }
+
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'holdout',
+    objectives: ['router'],
+    limit: 2,
+  })
+  assert.deepEqual(filtered.map((q) => q.id), ['holdout-router-1', 'holdout-router-2'])
 })
 
 test('filterQuestionsForAgenticEval fails fast when all questions are filtered out', () => {
@@ -465,9 +534,27 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
             deterministicPass: false,
             requiredAssertions: { missing: ['alpha'], coverage: 0 },
             forbiddenAssertions: { violated: ['beta'] },
-            citationSupport: { invalidCitationIds: ['9'] },
+            citationSupport: { valid: false, invalidCitationIds: ['9'] },
           },
           invalidCitationIds: ['9'],
+        },
+      },
+    },
+    {
+      id: 'q-citation-support',
+      evalSplit: 'holdout',
+      category: 'D',
+      modes: {
+        agentic: {
+          routerEval: { scored: false },
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: [], coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: false, invalidCitationIds: [] },
+          },
+          invalidCitationIds: [],
         },
       },
     },
@@ -485,6 +572,8 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /missing assertions: alpha/)
   assert.match(md, /forbidden violations: beta/)
   assert.match(md, /invalid citations: 9/)
+  assert.match(md, /q-citation-support/)
+  assert.match(md, /citation support failed/)
 })
 
 test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge without changing deterministic pass', () => {
@@ -504,6 +593,52 @@ test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge witho
 
   assert.equal(result.answerQuality.deterministicPass, true)
   assert.deepEqual(result.answerQuality.llmJudge, { pass: false, reason: 'model disagrees' })
+})
+
+test('evaluateQuestionResult counts only named searchNotes tool calls while preserving unnamed call behavior', () => {
+  const otherOnly = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ toolName: 'otherTool' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  const namedSearch = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ name: 'otherTool' }, { toolName: 'searchNotes' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  const unnamed = evaluateQuestionResult({
+    question: routerQuestion('search', {
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+    }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{}],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+
+  assert.equal(otherOnly.toolCalled, false)
+  assert.equal(otherOnly.toolCallCount, 0)
+  assert.equal(namedSearch.toolCalled, true)
+  assert.equal(namedSearch.toolCallCount, 1)
+  assert.equal(unnamed.toolCalled, true)
+  assert.equal(unnamed.toolCallCount, 1)
 })
 
 test('aggregateAgenticGates preserves summary.agentic and summary[\'forced-rag\'] aliases beside byMode', () => {
