@@ -8,8 +8,8 @@
  *
  * 前置：需要 ensureReady 已下载好当前 manifest 的模型权重（用 scripts/eval-inference-helper.js 同款流程）。
  *
- * Note: 当前 setupEvalInferenceClient() 不接受 devicePreference 参数；EP 选择在本期作为未来基础设施保留，
- * 未启用（CoreML 在本工作负载下比 CPU 慢约 10×，见 spec 2026-05-28 Scope Update）。
+ * Note: reranker execution is CPU-only; CoreML is disabled for the current ONNX reranker.
+ * This script should normally run on CPU to refresh the CPU reference constants.
  */
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const {

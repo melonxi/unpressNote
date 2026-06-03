@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
- * 性能基线（M 系列 Mac, CPU EP；reranker = onnx-community/bge-reranker-v2-m3-ONNX q8）：
+ * 性能基线（M 系列 Mac, CPU-only；reranker = onnx-community/bge-reranker-base-ONNX q8）：
  *   - 单条 query embed         < 50ms   （Apple M5 实测 ~11ms）
  *   - 32 条批量 embed          < 800ms  （Apple M5 实测 ~363ms）
  *   - 单次 rerank（query + 1）  < 50ms   （Apple M5 实测 ~12ms）
- *   - 批量 rerank（query + 20） < 400ms  （Apple M5 实测 ~229ms；v2-m3 模型体积约 2× base，阈值相应放宽）
+ *   - 批量 rerank（query + 20） < 400ms
  *   - cold start ready         < 3000ms（已下载情况下；Apple M5 实测 ~877ms）
  *
- * 基线对齐于 2026-05-28 Task 10 校准（reranker v2-m3 升级）。embedding 模型未变（bge-m3 q8），
- * 数值与旧基线相比基本持平；rerank 因为模型变大，单次和 20 条都比旧 base 慢 ~2×。
+ * Reranker 已回退到 BGE base ONNX；embedding 模型未变（bge-m3 q8）。
  *
  * Group B 新基线（2026-05-28 写入，Apple M5 实测）：
  *   - 4-way concurrent embed (batch on)  实测 ~37ms

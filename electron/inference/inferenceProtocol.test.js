@@ -62,8 +62,34 @@ test('validateResponse: error payload 必须有 message', () => {
   )
 })
 
-test('init: 接受 devicePreference = coreml-auto', () => {
+test('init: 接受 devicePreference = cpu', () => {
   validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: { repo: 'a/b', revision: '0', files: [], totalBytes: 0 },
+      rerankManifest: { repo: 'a/c', revision: '0', files: [], totalBytes: 0 },
+      devicePreference: 'cpu',
+    },
+  })
+})
+
+test('init: coreml devicePreference 抛错', () => {
+  assert.throws(() => validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: { repo: 'a/b', revision: '0', files: [], totalBytes: 0 },
+      rerankManifest: { repo: 'a/c', revision: '0', files: [], totalBytes: 0 },
+      devicePreference: 'coreml',
+    },
+  }), /devicePreference/)
+})
+
+test('init: coreml-auto devicePreference 抛错', () => {
+  assert.throws(() => validateRequest({
     requestId: 'r1',
     type: 'init',
     payload: {
@@ -72,7 +98,33 @@ test('init: 接受 devicePreference = coreml-auto', () => {
       rerankManifest: { repo: 'a/c', revision: '0', files: [], totalBytes: 0 },
       devicePreference: 'coreml-auto',
     },
+  }), /devicePreference/)
+})
+
+test('init: 接受 rerankMaxLength 正整数', () => {
+  validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: { repo: 'a/b', revision: '0', files: [], totalBytes: 0 },
+      rerankManifest: { repo: 'a/c', revision: '0', files: [], totalBytes: 0 },
+      rerankMaxLength: 512,
+    },
   })
+})
+
+test('init: rerankMaxLength 非正整数抛错', () => {
+  assert.throws(() => validateRequest({
+    requestId: 'r1',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp',
+      embedManifest: {},
+      rerankManifest: {},
+      rerankMaxLength: 0,
+    },
+  }), /rerankMaxLength/)
 })
 
 test('init: 不认识的 devicePreference 抛错', () => {

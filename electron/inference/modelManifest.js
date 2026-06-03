@@ -40,36 +40,36 @@ module.exports = {
     "totalBytes": 586780258
   },
   "rerank": {
-    "repo": "onnx-community/bge-reranker-v2-m3-ONNX",
-    "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+    "repo": "onnx-community/bge-reranker-base-ONNX",
+    "revision": "f131ae72114cb18333648a2ee6b0942849e8ab95",
     "dtype": "q8",
     "files": [
       {
         "name": "tokenizer.json",
-        "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
-        "bytes": 17082900
+        "sha256": "14917dd757b81bc44d4af6b028367351702656670c1954e055dabdfcf21593cf",
+        "bytes": 17082798
       },
       {
         "name": "tokenizer_config.json",
-        "sha256": "b87c8703482b0300d3da30e201519aa641f6a450f5eb5bf1e624afbf70c74d80",
-        "bytes": 1203
+        "sha256": "8f0e65f245d8e127fb2796272e044e0764601b02237f2089b03b24ea317398c4",
+        "bytes": 1201
       },
       {
         "name": "config.json",
-        "sha256": "122e922dcfed6503c8721e6fe1daf090340c3d95ca7f3aa3a72730b321a51cfd",
-        "bytes": 848
+        "sha256": "e019267cbd01ffff9e3994d735b8b7784b95610c5696e66fe4debab9e3b5ff27",
+        "bytes": 845
       },
       {
         "name": "special_tokens_map.json",
-        "sha256": "8c785abebea9ae3257b61681b4e6fd8365ceafde980c21970d001e834cf10835",
-        "bytes": 964
+        "sha256": "66e573bfc6c3b062381e41274f7fd4143daaf01926888ffbd880c87aa6368443",
+        "bytes": 963
       },
       {
         "name": "onnx/model_quantized.onnx",
-        "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
-        "bytes": 570727094
+        "sha256": "46a1bb4cf46ff1e300d27589d620141fbf04fc0eaf8e7bb6dea5e044475ff387",
+        "bytes": 279252659
       }
     ],
-    "totalBytes": 587813009
+    "totalBytes": 296338466
   }
 }

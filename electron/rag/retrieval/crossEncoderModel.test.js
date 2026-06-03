@@ -1,13 +1,17 @@
 const { test } = require('node:test')
 const assert = require('node:assert')
 
-const { createCrossEncoderScoreFn } = require('./crossEncoderModel')
+const { DEFAULT_MODEL_ID, createCrossEncoderScoreFn } = require('./crossEncoderModel')
 
 function mockClient(scores) {
   return {
     rerank: async ({ query, passages }) => ({ scores: scores ?? passages.map(() => 0.42), ms: 1 }),
   }
 }
+
+test('DEFAULT_MODEL_ID points to the smaller BGE base reranker', () => {
+  assert.strictEqual(DEFAULT_MODEL_ID, 'onnx-community/bge-reranker-base-ONNX')
+})
 
 test('单条 passage：返回单个 number', async () => {
   const fn = createCrossEncoderScoreFn({ inferenceClient: mockClient([0.9]) })

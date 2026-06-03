@@ -1,4 +1,8 @@
 const { validateRequest } = require('./inferenceProtocol')
+const {
+  normalizeRerankDevicePreference,
+  normalizeRerankMaxLength,
+} = require('./devicePreference')
 
 function createInferenceCore({ transformersLoader }) {
   let initialized = false
@@ -9,6 +13,8 @@ function createInferenceCore({ transformersLoader }) {
   let rerankTokenizer = null
   let rerankModel = null
   let transformers = null
+  let rerankDevice = 'cpu'
+  let rerankMaxLength = null
 
   async function ensureTransformers() {
     if (!transformers) {
@@ -36,11 +42,13 @@ function createInferenceCore({ transformersLoader }) {
       local_files_only: true,
       revision: rerankRepo.revision,
     })
-    rerankModel = await transformers.AutoModelForSequenceClassification.from_pretrained(rerankRepo.repo, {
+    const modelOptions = {
       local_files_only: true,
       revision: rerankRepo.revision,
       dtype: rerankRepo.dtype || 'q8',
-    })
+      device: rerankDevice,
+    }
+    rerankModel = await transformers.AutoModelForSequenceClassification.from_pretrained(rerankRepo.repo, modelOptions)
     return { tokenizer: rerankTokenizer, model: rerankModel }
   }
 
@@ -61,8 +69,10 @@ function createInferenceCore({ transformersLoader }) {
     }
     embedRepo = payload.embedManifest
     rerankRepo = payload.rerankManifest
+    rerankDevice = normalizeRerankDevicePreference(payload.devicePreference)
+    rerankMaxLength = normalizeRerankMaxLength(payload.rerankMaxLength)
     initialized = true
-    return result(requestId, { ready: true })
+    return result(requestId, { ready: true, rerankDevice, rerankMaxLength })
   }
 
   async function handleEmbed(requestId, payload) {
@@ -88,6 +98,7 @@ function createInferenceCore({ transformersLoader }) {
       text_pair: payload.passages,
       padding: true,
       truncation: true,
+      ...(rerankMaxLength ? { max_length: rerankMaxLength } : {}),
     })
     const output = await model(inputs)
     const raw = output?.logits?.data

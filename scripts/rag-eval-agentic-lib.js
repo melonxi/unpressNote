@@ -1,6 +1,8 @@
 const ABSTENTION_PATTERNS = [
   /没有找到/i,
+  /没有[^。！？\n]{0,40}找到/i,
   /未找到/i,
+  /未[^。！？\n]{0,40}找到/i,
   /没有记录/i,
   /无法从笔记/i,
   /没有足够证据/i,
@@ -416,6 +418,37 @@ function summarizeAnswerQuality(modeEvals) {
       citationScored.length,
     ),
     forbiddenViolationRate: rate(forbiddenViolations, forbiddenScored.length),
+    llmJudge: summarizeLlmJudge(scored),
+  }
+}
+
+function judgePassValue(judge) {
+  if (typeof judge?.passes === 'boolean') return judge.passes
+  if (typeof judge?.pass === 'boolean') return judge.pass
+  return null
+}
+
+function averageJudgeField(judges, field) {
+  const values = judges
+    .map((judge) => judge?.[field])
+    .filter((value) => Number.isFinite(value))
+  return values.length === 0
+    ? null
+    : values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+function summarizeLlmJudge(answerQualities) {
+  const judges = answerQualities
+    .map((answerQuality) => answerQuality?.llmJudge)
+    .filter((judge) => judge && typeof judge === 'object')
+  const passScored = judges.filter((judge) => judgePassValue(judge) !== null)
+
+  return {
+    scored: judges.length,
+    passRate: rate(passScored.filter((judge) => judgePassValue(judge)).length, passScored.length),
+    correctness: averageJudgeField(judges, 'correctness'),
+    faithfulness: averageJudgeField(judges, 'faithfulness'),
+    citationSupport: averageJudgeField(judges, 'citationSupport'),
   }
 }
 
@@ -599,6 +632,54 @@ function renderGateTable(summary, gateName) {
   return lines
 }
 
+function renderLlmJudgeTable(summary) {
+  const lines = []
+  lines.push(tableRow(['mode', 'scored', 'judge pass', 'correctness', 'faithfulness', 'citation support']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const judge = summary.byMode[mode]?.answerQuality?.llmJudge || {}
+    lines.push(tableRow([
+      mode,
+      fmtNumber(judge.scored),
+      fmtRate(judge.passRate),
+      fmtNumber(judge.correctness),
+      fmtNumber(judge.faithfulness),
+      fmtNumber(judge.citationSupport),
+    ]))
+  }
+  return lines
+}
+
+function renderLlmJudgeSummarySection(summary) {
+  const lines = []
+  const hasAnyJudge = modeNames(summary).some((mode) => {
+    const judge = summary.byMode[mode]?.answerQuality?.llmJudge
+    return judge && judge.scored > 0
+  })
+
+  lines.push('## LLM judge gates')
+  lines.push('')
+  lines.push(...renderLlmJudgeTable(summary))
+  lines.push('')
+
+  if (!hasAnyJudge) {
+    lines.push('_No LLM judge data for this run. Set `AIDOC_AGENTIC_JUDGE_MODE=both` and provide judge profile env vars to enable LLM judging._')
+    lines.push('')
+  } else {
+    lines.push('### LLM judge summary')
+    lines.push('')
+    for (const mode of modeNames(summary)) {
+      const judge = summary.byMode[mode]?.answerQuality?.llmJudge || {}
+      if (judge.scored > 0) {
+        lines.push(`- **${mode}**: ${judge.scored} scored, pass rate ${fmtRate(judge.passRate)}, avg correctness ${fmtNumber(judge.correctness)}, avg faithfulness ${fmtNumber(judge.faithfulness)}, avg citation support ${fmtNumber(judge.citationSupport)}`)
+      }
+    }
+    lines.push('')
+  }
+
+  return lines
+}
+
 function renderHoldoutGateTable(summary) {
   const holdout = summary?.bySplit?.holdout
   if (!holdout) return []
@@ -662,6 +743,25 @@ function topFailures(perQuestion) {
   return failures.slice(0, 10)
 }
 
+function topLlmJudgeFailures(perQuestion) {
+  const failures = []
+  for (const entry of perQuestion || []) {
+    for (const [mode, modeEval] of Object.entries(entry.modes || {})) {
+      const judge = modeEval.answerQuality?.llmJudge
+      if (!judge || judgePassValue(judge) !== false) continue
+
+      const parts = []
+      if (Number.isFinite(judge.correctness)) parts.push(`correctness ${judge.correctness}`)
+      if (Number.isFinite(judge.faithfulness)) parts.push(`faithfulness ${judge.faithfulness}`)
+      if (Number.isFinite(judge.citationSupport)) parts.push(`citation support ${judge.citationSupport}`)
+      if (judge.reason) parts.push(String(judge.reason).slice(0, 240))
+
+      failures.push(`- ${entry.id} (${mode}): ${parts.join('; ')}`)
+    }
+  }
+  return failures.slice(0, 10)
+}
+
 function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {}) {
   const lines = []
   lines.push('# RAG Agentic Eval')
@@ -694,6 +794,8 @@ function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {})
   lines.push('')
   lines.push(...renderGateTable(summary, 'answerQuality'))
   lines.push('')
+  lines.push(...renderLlmJudgeSummarySection(summary))
+  lines.push('')
   lines.push(...renderHoldoutGateTable(summary))
   lines.push('## Top failures')
   lines.push('')
@@ -702,6 +804,15 @@ function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {})
     lines.push(...failures)
   } else {
     lines.push('_No deterministic gate failures._')
+  }
+  lines.push('')
+  lines.push('## Top LLM judge failures')
+  lines.push('')
+  const llmJudgeFailures = topLlmJudgeFailures(perQuestion)
+  if (llmJudgeFailures.length) {
+    lines.push(...llmJudgeFailures)
+  } else {
+    lines.push('_No LLM judge failures._')
   }
   lines.push('')
   return lines.join('\n')

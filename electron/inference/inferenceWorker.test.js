@@ -40,7 +40,11 @@ test('init 设置 modelDir 后 ready', async () => {
     requestId: 'r1', type: 'init',
     payload: { modelDir: '/tmp/x', embedManifest: { repo: 'a', revision: '0' }, rerankManifest: { repo: 'b', revision: '0' } },
   })
-  assert.deepStrictEqual(res, { requestId: 'r1', type: 'result', payload: { ready: true } })
+  assert.deepStrictEqual(res, {
+    requestId: 'r1',
+    type: 'result',
+    payload: { ready: true, rerankDevice: 'cpu', rerankMaxLength: null },
+  })
 })
 
 test('embed: 首次调用触发 pipeline 加载，第二次复用', async () => {
@@ -63,6 +67,64 @@ test('rerank: 返回 passages 长度的 scores', async () => {
   const r = await core.handle({ requestId: 'r1', type: 'rerank', payload: { query: 'q', passages: ['p1', 'p2', 'p3'] } })
   assert.strictEqual(r.payload.scores.length, 3)
   assert.ok(r.payload.scores.every((s) => typeof s === 'number'))
+})
+
+test('rerank: init cpu devicePreference 传给 sequence classification model', async () => {
+  const observed = { modelOptions: null, tokenizerOptions: null }
+  const loader = async () => ({
+    pipeline: async () => async (texts) => ({ tolist: () => texts.map(() => [0.1]) }),
+    AutoTokenizer: {
+      from_pretrained: async () => (query, opts) => {
+        observed.tokenizerOptions = opts
+        return { batch: opts.text_pair.length }
+      },
+    },
+    AutoModelForSequenceClassification: {
+      from_pretrained: async (repo, opts) => {
+        observed.modelOptions = opts
+        return async (inputs) => ({ logits: { data: new Float32Array(inputs.batch).fill(0.5) } })
+      },
+    },
+    env: {},
+  })
+  const core = createInferenceCore({ transformersLoader: loader })
+  await core.handle({
+    requestId: 'init',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp/x',
+      embedManifest: { repo: 'a', revision: '0' },
+      rerankManifest: { repo: 'b', revision: '0' },
+      devicePreference: 'cpu',
+      rerankMaxLength: 512,
+    },
+  })
+  const r = await core.handle({
+    requestId: 'r1',
+    type: 'rerank',
+    payload: { query: 'q', passages: ['p1', 'p2'] },
+  })
+  assert.strictEqual(r.type, 'result')
+  assert.strictEqual(observed.modelOptions.device, 'cpu')
+  assert.strictEqual(observed.modelOptions.session_options, undefined)
+  assert.strictEqual(observed.tokenizerOptions.max_length, 512)
+})
+
+test('init rejects coreml devicePreference', async () => {
+  const { loader } = mockTransformers()
+  const core = createInferenceCore({ transformersLoader: loader })
+  const r = await core.handle({
+    requestId: 'init',
+    type: 'init',
+    payload: {
+      modelDir: '/tmp/x',
+      embedManifest: { repo: 'a', revision: '0' },
+      rerankManifest: { repo: 'b', revision: '0' },
+      devicePreference: 'coreml',
+    },
+  })
+  assert.strictEqual(r.type, 'error')
+  assert.match(r.payload.message, /devicePreference/)
 })
 
 test('unknown type → error 响应', async () => {

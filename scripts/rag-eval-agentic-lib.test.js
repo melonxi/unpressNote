@@ -150,6 +150,20 @@ test('evaluateRouterDecision abstain-after-search passes with conservative abste
   assert.equal(result.abstentionCorrect, true)
 })
 
+test('evaluateRouterDecision abstain-after-search recognizes note-scoped no-record language', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: false,
+    answer: '我没有在你的笔记里找到关于 Postgres VACUUM 参数调优的相关记录。',
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.abstentionDetected, true)
+  assert.equal(result.abstentionCorrect, true)
+})
+
 test('evaluateRouterDecision abstain-after-search fails with citation or missing abstention language', () => {
   const cited = evaluateRouterDecision({
     question: routerQuestion('abstain-after-search'),
@@ -474,6 +488,59 @@ test('aggregateAgenticGates averages over scored questions only and separates by
   assert.equal(summary.byCategory.A.agentic.positive.count, 2)
 })
 
+test('aggregateAgenticGates summarizes llm judge metrics under answer quality', () => {
+  const summary = aggregateAgenticGates([
+    {
+      id: 'q-pass',
+      modes: {
+        agentic: {
+          answerQuality: {
+            scored: true,
+            deterministicPass: true,
+            requiredAssertions: { coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true },
+            llmJudge: {
+              passes: true,
+              correctness: 1,
+              faithfulness: 0.9,
+              citationSupport: 0.8,
+              reason: 'good',
+            },
+          },
+        },
+      },
+    },
+    {
+      id: 'q-fail',
+      modes: {
+        agentic: {
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { coverage: 0.5 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: false },
+            llmJudge: {
+              passes: false,
+              correctness: 0.4,
+              faithfulness: 0.6,
+              citationSupport: 0.2,
+              reason: 'missing exact term',
+            },
+          },
+        },
+      },
+    },
+  ])
+
+  assert.equal(summary.byMode.agentic.answerQuality.llmJudge.scored, 2)
+  assert.equal(summary.byMode.agentic.answerQuality.llmJudge.passRate, 0.5)
+  assert.equal(summary.byMode.agentic.answerQuality.llmJudge.correctness, 0.7)
+  assert.equal(summary.byMode.agentic.answerQuality.llmJudge.faithfulness, 0.75)
+  assert.equal(summary.byMode.agentic.answerQuality.llmJudge.citationSupport, 0.5)
+})
+
 test('filterQuestionsForAgenticEval applies split/objective filters before limit', () => {
   const questions = [
     { id: 'dev-router', evalSplit: 'dev', evalObjectives: ['router'] },
@@ -639,6 +706,60 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /q-quality-only/)
   assert.match(md, /q-quality-only \(agentic\): .*expected decision: search/)
   assert.match(md, /q-quality-only \(agentic\): .*actual tool calls: 1/)
+})
+
+test('renderAgenticSummaryMd includes llm judge metrics and top judge failures', () => {
+  const perQuestion = [
+    {
+      id: 'q-pass',
+      modes: {
+        agentic: {
+          answerQuality: {
+            scored: true,
+            deterministicPass: true,
+            requiredAssertions: { missing: [], coverage: 1 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true },
+            llmJudge: {
+              passes: true,
+              correctness: 1,
+              faithfulness: 1,
+              citationSupport: 1,
+              reason: 'ok',
+            },
+          },
+        },
+      },
+    },
+    {
+      id: 'q-fail',
+      modes: {
+        agentic: {
+          answerQuality: {
+            scored: true,
+            deterministicPass: false,
+            requiredAssertions: { missing: ['alpha'], coverage: 0.5 },
+            forbiddenAssertions: { violated: [] },
+            citationSupport: { valid: true },
+            llmJudge: {
+              passes: false,
+              correctness: 0.4,
+              faithfulness: 0.6,
+              citationSupport: 0.8,
+              reason: 'missing exact term from evidence',
+            },
+          },
+        },
+      },
+    },
+  ]
+  const summary = aggregateAgenticGates(perQuestion)
+  const md = renderAgenticSummaryMd({ perQuestion, summary })
+
+  assert.match(md, /^## LLM judge gates/m)
+  assert.match(md, /agentic \| 2 \| 50\.0% \| 0\.7 \| 0\.8 \| 0\.9/)
+  assert.match(md, /^## Top LLM judge failures/m)
+  assert.match(md, /q-fail \(agentic\): correctness 0\.4; faithfulness 0\.6; citation support 0\.8; missing exact term from evidence/)
 })
 
 test('evaluateQuestionResult records llmJudge under answerQuality.llmJudge without changing deterministic pass', () => {

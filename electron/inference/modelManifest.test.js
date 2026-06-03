@@ -8,6 +8,10 @@ test('manifest 包含 embed 和 rerank 两个 entry', () => {
   assert.ok(manifest.rerank, 'missing rerank')
 })
 
+test('rerank manifest uses smaller BGE base ONNX model', () => {
+  assert.strictEqual(manifest.rerank.repo, 'onnx-community/bge-reranker-base-ONNX')
+})
+
 test('每个 entry 的字段齐全', () => {
   for (const key of ['embed', 'rerank']) {
     const m = manifest[key]

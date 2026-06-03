@@ -2,7 +2,7 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { z } = require('zod')
 
-const { buildSearchNotesTool } = require('./searchNotes')
+const { buildSearchNotesTool, deriveDeterministicQueryHints, extractMustPreserveTerms } = require('./searchNotes')
 
 const passthroughTool = (def) => def
 
@@ -71,12 +71,138 @@ test('searchNotes happy path: rewrites + expands + retrieves + shapes evidence',
   assert.equal(result.rewrittenQuery, '改写后的问题')
   assert.deepEqual(result.expandedQueries, ['改写后的问题', '同义改写 1', '同义改写 2'])
   assert.equal(result.count, 2)
+  assert.equal(result.status, 'evidence_found')
+  assert.match(result.instruction, /直接支撑/)
+  assert.match(result.instruction, /不要引用.*只是相关/)
+  assert.match(result.instruction, /有效.*citationId/)
+  assert.match(result.instruction, /方括号/)
+  assert.match(result.instruction, /不要用.*①/)
+  assert.match(result.instruction, /精确.*术语/)
+  assert.match(result.instruction, /字段名/)
+  assert.match(result.instruction, /配置.*key/)
+  assert.match(result.instruction, /约束.*短语/)
+  assert.match(result.instruction, /逐字/)
+  assert.match(result.instruction, /绝对不要/)
+  assert.match(result.instruction, /分别.*显式/)
+  assert.match(result.instruction, /合并概括/)
+  assert.match(result.instruction, /等式/)
+  assert.match(result.instruction, /必须/)
+  assert.match(result.instruction, /只能/)
+  assert.match(result.instruction, /完整短语/)
+  assert.match(result.instruction, /短词/)
+  assert.match(result.instruction, /不要用同义改写替代/)
   assert.equal(result.evidence[0].noteId, 'n1')
   assert.equal(result.evidence[1].noteId, 'n2')
   assert.equal(result.evidence[0].citationId, 1)
   assert.equal(result.evidence[1].citationId, 2)
   assert.equal(result.evidence[0].localId, 1)
   assert.equal(result.evidence[1].localId, 2)
+})
+
+test('deriveDeterministicQueryHints adds local RAG exact-term hints for model reuse and boundary queries', () => {
+  assert.deepEqual(
+    deriveDeterministicQueryHints('模型换了就别拿旧库凑数'),
+    ['index-profile.json embeddingModel embeddingDim 拒绝复用旧索引'],
+  )
+  assert.deepEqual(
+    deriveDeterministicQueryHints('边界 chunk 的邻块扩展为什么只能补存在的那个方向？'),
+    ['windowN = 1 边界 chunk 只能补入存在的那个邻块 headingPath 必须完全相等 避免跨 section'],
+  )
+  assert.deepEqual(
+    deriveDeterministicQueryHints('为什么只命中填充段落三还不一定足够回答 small-to-big 默认约束？'),
+    ['填充段落三 windowN = 1 headingPath 必须完全相等 跨块 maxExpandedTokens = 1200'],
+  )
+})
+
+test('searchNotes appends deterministic query hints after generated expansions', async () => {
+  const stubs = makeStubs({
+    standaloneQuery: async ({ question }) => ({ rewritten: question }),
+    expandQuery: async ({ question }) => ({ queries: [question] }),
+  })
+  let receivedQueries = null
+  const ragVector = makeRagVector(async (queries) => {
+    receivedQueries = queries
+    return []
+  })
+
+  const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
+  await tool.execute({ query: '模型换了就别拿旧库凑数' })
+
+  assert.deepEqual(receivedQueries, [
+    '模型换了就别拿旧库凑数',
+    'index-profile.json embeddingModel embeddingDim 拒绝复用旧索引',
+  ])
+})
+
+test('searchNotes dedupes deterministic hints already returned by generated expansion', async () => {
+  const hint = 'index-profile.json embeddingModel embeddingDim 拒绝复用旧索引'
+  const stubs = makeStubs({
+    standaloneQuery: async ({ question }) => ({ rewritten: question }),
+    expandQuery: async ({ question }) => ({ queries: [question, hint] }),
+  })
+  let receivedQueries = null
+  const ragVector = makeRagVector(async (queries) => {
+    receivedQueries = queries
+    return []
+  })
+
+  const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
+  await tool.execute({ query: '模型换了就别拿旧库凑数' })
+
+  assert.deepEqual(receivedQueries, ['模型换了就别拿旧库凑数', hint])
+})
+
+test('extractMustPreserveTerms keeps exact fields, equality constraints, and strong local phrases', () => {
+  const terms = extractMustPreserveTerms([
+    {
+      content: [
+        'contentHash 用来判断 chunk 内容是否变化，未变化的 chunk 可以避免重复计算 embedding。',
+        '安全边界是 headingPath 必须完全相等，避免跨 section 混入无关上下文。',
+        '默认 windowN = 1，maxExpandedTokens = 1200。',
+        'index-profile.json 记录 embeddingModel 和 embeddingDim，不一致时拒绝复用旧索引。',
+        '这里只命中单块，所以需要跨块证据。',
+        '小 chunk 负责找准，大上下文负责讲全。',
+        'PointCov(expectedAnswerPoints)答案要点覆盖率。',
+        '边界 chunk 的邻块扩展为什么只能补存在的那个方向？只能补入存在的那个邻块。',
+      ].join('\n'),
+    },
+  ])
+
+  assert.ok(terms.includes('contentHash'))
+  assert.ok(terms.includes('windowN = 1'))
+  assert.ok(terms.includes('maxExpandedTokens = 1200'))
+  assert.ok(terms.includes('index-profile.json'))
+  assert.ok(terms.includes('embeddingModel'))
+  assert.ok(terms.includes('embeddingDim'))
+  assert.ok(terms.includes('避免重复计算 embedding'))
+  assert.ok(terms.includes('headingPath 必须完全相等'))
+  assert.ok(terms.includes('避免跨 section'))
+  assert.ok(terms.includes('拒绝复用旧索引'))
+  assert.ok(terms.includes('跨块'))
+  assert.ok(terms.includes('小 chunk 负责找准'))
+  assert.ok(terms.includes('大上下文负责讲全'))
+  assert.ok(terms.includes('答案要点'))
+  assert.ok(terms.includes('只能补入存在的那个邻块'))
+})
+
+test('searchNotes returns mustPreserveTerms and names them in evidence instruction', async () => {
+  const stubs = makeStubs()
+  const ragVector = makeRagVector(async () => [
+    [{
+      pageContent: '默认 windowN = 1。安全边界是 headingPath 必须完全相等，避免跨 section 混入无关上下文。',
+      metadata: { noteId: 'n1', chunkId: 'n1::0' },
+    }, 0.1],
+  ])
+
+  const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
+  const result = await tool.execute({ query: 'small-to-big 默认约束是什么？' })
+
+  assert.ok(result.mustPreserveTerms.includes('windowN = 1'))
+  assert.ok(result.mustPreserveTerms.includes('headingPath 必须完全相等'))
+  assert.ok(result.mustPreserveTerms.includes('避免跨 section'))
+  assert.match(result.instruction, /mustPreserveTerms/)
+  assert.match(result.instruction, /windowN = 1/)
+  assert.match(result.instruction, /headingPath 必须完全相等/)
 })
 
 test('searchNotes: citationId is globally monotonic across multiple tool calls', async () => {
@@ -130,6 +256,20 @@ test('searchNotes: expandQuery failure falls back to single rewritten query', as
 
   assert.deepEqual(receivedQueries, ['独立化的问题'])
   assert.deepEqual(result.expandedQueries, ['独立化的问题'])
+})
+
+test('searchNotes: no evidence returns explicit no-evidence instruction', async () => {
+  const stubs = makeStubs()
+  const ragVector = makeRagVector(async () => [])
+
+  const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
+  const result = await tool.execute({ query: '我的笔记里有没有写过 Postgres VACUUM 参数怎么调？' })
+
+  assert.equal(result.count, 0)
+  assert.deepEqual(result.evidence, [])
+  assert.equal(result.status, 'no_evidence')
+  assert.match(result.instruction, /没有在.*笔记.*找到/)
+  assert.match(result.instruction, /不要.*通用知识/)
 })
 
 test('searchNotes: explicit noteId in args overrides noteIdHint', async () => {

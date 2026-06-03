@@ -57,6 +57,46 @@ test('ensureReady: 调 modelManager.ensureReady + spawn worker + init', async ()
   assert.strictEqual(mm._calls(), 1)
 })
 
+test('ensureReady: 透传 cpu devicePreference 到 worker init', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+    devicePreference: 'cpu',
+  })
+  await client.ensureReady()
+  const initCall = workerRef._calls.find((c) => c.type === 'init')
+  assert.strictEqual(initCall.payload.devicePreference, 'cpu')
+  assert.strictEqual(initCall.payload.rerankMaxLength, 256)
+  assert.strictEqual(client.getDiagnostics().rerankDevice, 'cpu')
+  assert.strictEqual(client.getDiagnostics().rerankMaxLength, 256)
+})
+
+test('createInferenceClient: coreml devicePreference is rejected', () => {
+  assert.throws(() => createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => fakeWorker(),
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+    devicePreference: 'coreml',
+  }), /devicePreference/)
+})
+
+test('ensureReady: rerankMaxLength 显式覆盖默认值', async () => {
+  let workerRef
+  const client = createInferenceClient({
+    modelManager: fakeModelManager(),
+    spawnWorker: () => { workerRef = countingFakeWorker(); return workerRef },
+    manifest: { embed: { repo: 'a', revision: '0' }, rerank: { repo: 'b', revision: '0' } },
+    devicePreference: 'cpu',
+    rerankMaxLength: 384,
+  })
+  await client.ensureReady()
+  const initCall = workerRef._calls.find((c) => c.type === 'init')
+  assert.strictEqual(initCall.payload.rerankMaxLength, 384)
+  assert.strictEqual(client.getDiagnostics().rerankMaxLength, 384)
+})
+
 test('embed: 返回 vectors', async () => {
   const client = createInferenceClient({
     modelManager: fakeModelManager(),

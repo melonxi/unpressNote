@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 拉取 Xenova/bge-m3 和 onnx-community/bge-reranker-v2-m3-ONNX 的 q8 ONNX + tokenizer 文件，
+ * 拉取 Xenova/bge-m3 和 onnx-community/bge-reranker-base-ONNX 的 q8 ONNX + tokenizer 文件，
  * 流式计算 sha256 + 累计 bytes，输出可粘贴进 modelManifest.js 的 JS 对象字面量。
  *
  * 用法: node scripts/probe-model-manifest.js [--mirror=hf-mirror.com]
@@ -28,7 +28,7 @@ const REPOS = [
   },
   {
     key: 'rerank',
-    repo: 'onnx-community/bge-reranker-v2-m3-ONNX',
+    repo: 'onnx-community/bge-reranker-base-ONNX',
     files: [
       'tokenizer.json',
       'tokenizer_config.json',

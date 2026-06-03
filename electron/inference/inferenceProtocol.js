@@ -28,12 +28,15 @@ function validateRequest(msg) {
       if (!p.embedManifest || !p.rerankManifest) {
         throw new Error('init.payload.embedManifest / rerankManifest required')
       }
-      // devicePreference 字段保留作为未来 EP 验证基础设施；当前 inferenceClient 不发送该字段，
-      // 仅在测试与 regen 脚本走到此分支。详见 spec 2026-05-28 Scope Update。
+      // Controls the reranker execution provider. Embedding stays on the default CPU path
+      // so existing vector indexes remain comparable across runs.
       if (p.devicePreference !== undefined &&
-          p.devicePreference !== 'cpu' &&
-          p.devicePreference !== 'coreml-auto') {
-        throw new Error(`init.payload.devicePreference must be 'cpu' | 'coreml-auto', got: ${p.devicePreference}`)
+          p.devicePreference !== 'cpu') {
+        throw new Error(`init.payload.devicePreference must be 'cpu'; CoreML reranking is disabled, got: ${p.devicePreference}`)
+      }
+      if (p.rerankMaxLength !== undefined &&
+          (!Number.isInteger(p.rerankMaxLength) || p.rerankMaxLength <= 0)) {
+        throw new Error(`init.payload.rerankMaxLength must be a positive integer, got: ${p.rerankMaxLength}`)
       }
       break
     case 'embed':

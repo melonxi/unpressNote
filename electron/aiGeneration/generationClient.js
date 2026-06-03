@@ -34,6 +34,7 @@ async function generateChatCompletion({
     model,
     messages,
     abortSignal: signal,
+    allowSystemInMessages: true,
     ...mapModelOptions(profile.modelOptions, options),
   })
 
@@ -73,6 +74,7 @@ async function streamChatCompletion({
     tools: hasTools ? tools : undefined,
     stopWhen: resolvedStopWhen,
     abortSignal: signal,
+    allowSystemInMessages: true,
     onStepFinish: hasTools
       ? async ({ toolCalls = [], toolResults = [] }) => {
         for (const call of toolCalls) {

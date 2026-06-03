@@ -83,6 +83,11 @@ test('buildGroundedMessages includes numbered evidence and citation instructions
   assert.match(messages.at(-2).content, /\[1\] note-embedding/)
   assert.match(messages.at(-2).content, /\[2\] note-hybrid/)
   assert.match(messages.at(-2).content, /必须在关键结论后使用引用编号/)
+  assert.match(messages.at(-2).content, /直接支撑/)
+  assert.match(messages.at(-2).content, /只.*相关.*不.*支撑/)
+  assert.match(messages.at(-2).content, /有效.*citationId/)
+  assert.match(messages.at(-2).content, /方括号/)
+  assert.match(messages.at(-2).content, /不要用.*①/)
   assert.match(messages.at(-2).content, /如果证据不足/)
 })
 

@@ -1,7 +1,23 @@
 const EventEmitter = require('node:events')
+const {
+  normalizeRerankDevicePreference,
+  normalizeRerankMaxLength,
+  resolveRerankDevicePreference,
+  resolveRerankMaxLength,
+} = require('./devicePreference')
 
-function createInferenceClient({ modelManager, spawnWorker, manifest }) {
+function createInferenceClient({
+  modelManager,
+  spawnWorker,
+  manifest,
+  devicePreference = resolveRerankDevicePreference(),
+  rerankMaxLength,
+}) {
   const emitter = new EventEmitter()
+  const rerankDevice = normalizeRerankDevicePreference(devicePreference)
+  const resolvedRerankMaxLength = normalizeRerankMaxLength(
+    rerankMaxLength ?? resolveRerankMaxLength({ rerankDevice }),
+  )
   let worker = null
   let initialized = false
   let shutdownFlag = false
@@ -68,6 +84,8 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
         modelDir: modelManager.rootDir(),
         embedManifest: manifest.embed,
         rerankManifest: manifest.rerank,
+        devicePreference: rerankDevice,
+        rerankMaxLength: resolvedRerankMaxLength || undefined,
       })
       initialized = true
     }
@@ -156,6 +174,8 @@ function createInferenceClient({ modelManager, spawnWorker, manifest }) {
     shutdown,
     getDiagnostics() {
       return {
+        rerankDevice,
+        rerankMaxLength: resolvedRerankMaxLength,
         batch: {
           enabled: process.env.INFERENCE_BATCH_DISABLE !== '1',
           windowMs: BATCH_WINDOW_MS,
