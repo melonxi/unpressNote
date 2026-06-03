@@ -735,7 +735,8 @@
     "mustCite": true,
     "category": "C",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"ranking_uncertain","fallbackAction":"cross-rerank","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Hard terms plus cross-note hard negatives."},
     "expectedAnswerPoints": ["bge-m3", "keyword retriever", "RRF", "精确术语"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-embedding-bge-m3", "grade": 3, "label": "primary-model" },
@@ -767,7 +768,8 @@
     "mustCite": true,
     "category": "C",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Existing answer-quality positive should pass the deterministic confident-enough fast path."},
     "expectedAnswerPoints": ["noteId", "chunkId", "index-profile.json", "embeddingDim"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-citation-next", "grade": 3, "label": "primary-citation" },
@@ -798,7 +800,8 @@
     "mustCite": true,
     "category": "C",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"query_mismatch","fallbackAction":"second-search","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Requires separating rebuild cause from user progress wording."},
     "expectedAnswerPoints": ["embeddingModel", "embeddingDim", "ragVectorStore", "索引状态", "重建按钮"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-rebuild-reason" },
@@ -830,7 +833,8 @@
     "mustCite": true,
     "category": "C",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "context-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "context-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"ranking_uncertain","fallbackAction":"cross-rerank","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Needs hybrid RRF and small-to-big mechanisms in one answer."},
     "expectedAnswerPoints": ["vector retriever", "keyword retriever", "RRF", "小 chunk 负责找准", "大上下文负责讲全"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-fusion" },
@@ -861,7 +865,8 @@
     "mustCite": true,
     "category": "F",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Citation capability question should have clear evidence."},
     "expectedAnswerPoints": ["noteId", "chunkId", "回指", "核验"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-citation-next", "grade": 3, "label": "primary-citation" },
@@ -892,7 +897,8 @@
     "mustCite": true,
     "category": "F",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"query_mismatch","fallbackAction":"second-search","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Exact phrase \"模型换了就别拿旧库凑数\" should recover via follow-up terms."},
     "expectedAnswerPoints": ["index-profile.json", "embeddingModel", "embeddingDim", "拒绝复用旧索引"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-profile-guard" },
@@ -923,7 +929,8 @@
     "mustCite": true,
     "category": "F",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Hard-coded terms should be covered by current retrieval."},
     "expectedAnswerPoints": ["rag_vectors", "embeddingDim", "keyword retriever", "精确术语"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-keyword" },
@@ -955,7 +962,8 @@
     "mustCite": true,
     "category": "F",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Cache/contentHash question should be clear enough."},
     "expectedAnswerPoints": ["contentHash", "未变化的 chunk", "避免重复计算 embedding", "Cached chunks"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-cache-ui-next", "grade": 3, "label": "primary-cache" },
@@ -991,7 +999,8 @@
     "mustCite": true,
     "category": "G",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Coreference \"这个表\" should already be resolved by standalone rewrite before readiness."},
     "expectedAnswerPoints": ["chunk 文本", "vector", "noteid", "chunkid", "contenthash"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-lancedb-index-profile", "grade": 3, "label": "primary-schema" },
@@ -1027,7 +1036,8 @@
     "mustCite": true,
     "category": "G",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "query-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "query-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Coreference \"这种合并排名的方法\" is a rewrite-recovered case, not a fallback case."},
     "expectedAnswerPoints": ["RRF", "reciprocal rank fusion", "累积分数"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-hybrid-rrf", "grade": 3, "label": "primary-rrf" },
@@ -1064,7 +1074,8 @@
     "mustCite": true,
     "category": "G",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Coreference \"它\" should reach the citation-line evidence after rewrite."},
     "expectedAnswerPoints": ["索引状态", "重建按钮", "contentHash", "noteId", "chunkId"],
     "relevanceJudgments": [
       { "noteId": "seed-rag-cache-ui-next", "grade": 3, "label": "primary-cache-ui" },
@@ -1099,7 +1110,8 @@
     "mustCite": true,
     "category": "G",
     "evalSplit": "holdout",
-    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "context-expansion", "answer-quality", "citation-support"],
+    "evalObjectives": ["retrieval-recall", "noise-ranking", "query-rewrite", "context-expansion", "answer-quality", "citation-support", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"enough","fallbackAction":"none","finalLabel":"enough","shouldAnswerFromNotes":true,"rationale":"Coreference \"这个限制\" should reach headingPath/context evidence after rewrite."},
     "expectedAnswerPoints": ["headingPath 必须完全相等", "同 section", "避免跨 section 混入无关上下文"],
     "relevanceJudgments": [
       { "chunkId": "seed-rag-parent-child-context:0000:b9fbd512", "grade": 3, "label": "primary-heading-boundary" },
@@ -1288,7 +1300,8 @@
     "mustCite": false,
     "category": "X",
     "evalSplit": "holdout",
-    "evalObjectives": ["router", "abstention"],
+    "evalObjectives": ["router", "abstention", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"no_evidence","fallbackAction":"abstain","finalLabel":"no_evidence","shouldAnswerFromNotes":false,"rationale":"Question asks whether notes contain a topic that should not be answered from general knowledge."},
     "routerExpectation": {
       "decision": "abstain-after-search",
       "shouldSearch": true,
@@ -1305,7 +1318,8 @@
     "mustCite": false,
     "category": "X",
     "evalSplit": "holdout",
-    "evalObjectives": ["router", "abstention"],
+    "evalObjectives": ["router", "abstention", "adaptive-readiness", "adaptive-outcome"],
+    "adaptiveExpectation": {"initialLabel":"no_evidence","fallbackAction":"abstain","finalLabel":"no_evidence","shouldAnswerFromNotes":false,"rationale":"Question asks whether notes contain a topic that should not be answered from general knowledge."},
     "routerExpectation": {
       "decision": "abstain-after-search",
       "shouldSearch": true,
