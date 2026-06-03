@@ -1,0 +1,16 @@
+{
+  "joinedCount": 91,
+  "missingBaselineIds": [],
+  "summary": {
+    "joined": 91,
+    "scored": 28,
+    "deterministicPassDelta": 0,
+    "assertionCoverageDelta": 0,
+    "citationSupportDelta": 0,
+    "abstentionCorrectDelta": 2,
+    "latencyDeltaMs": {
+      "p50": 372,
+      "p95": 13994
+    }
+  }
+}
