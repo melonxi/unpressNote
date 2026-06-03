@@ -992,6 +992,21 @@ test('aggregateAdaptiveReadiness marks undersized branches as smoke tests', () =
   assert.equal(summary.confidentEnoughFastPathRate, 1)
 })
 
+test('baseline holdout includes stable sample counts for adaptive readiness branches', () => {
+  const questions = require('../docs/rag/eval/baseline-questions.json')
+  const labels = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
+  const counts = Object.fromEntries(labels.map((label) => [label, 0]))
+
+  for (const question of questions) {
+    if (question.evalSplit !== 'holdout' || !question.adaptiveExpectation) continue
+    counts[question.adaptiveExpectation.initialLabel] += 1
+  }
+
+  for (const label of labels) {
+    assert.ok(counts[label] >= 8, `${label} has ${counts[label]} adaptive holdout samples`)
+  }
+})
+
 test('aggregateAdaptiveReadiness reports actual tool-call budget observations', () => {
   const ready = {
     scored: true,
