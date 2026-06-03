@@ -154,6 +154,15 @@ function combinedTermSignal(candidate) {
     + Number(signals.exactPhrase || 0)
 }
 
+function countDistinctNotes(evidence) {
+  const ids = new Set()
+  for (const item of (Array.isArray(evidence) ? evidence : []).slice(0, 3)) {
+    const id = item?.noteId
+    if (id != null && String(id).trim()) ids.add(String(id))
+  }
+  return ids.size
+}
+
 function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace }) {
   const t = READINESS_THRESHOLDS
   if (!Array.isArray(evidence) || evidence.length < t.MIN_EVIDENCE_COUNT) return false
@@ -169,6 +178,13 @@ function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace }) {
   const terms = extractStrongQueryTerms(rewrittenQuery)
   const coverage = computeTopEvidenceCoverage({ terms, evidence })
   const termSignal = combinedTermSignal(top)
+
+  // Multi-note evidence with a narrow rerank margin is a ranking problem, not a
+  // confident answer: several notes look comparably relevant and need cross-rerank
+  // confirmation. Don't let the enough fast-path swallow these — they were the bulk
+  // of the ranking_uncertain/query_mismatch -> enough misses in the adaptive eval.
+  const distinctNotes = countDistinctNotes(evidence)
+  if (distinctNotes >= 2 && margin <= t.UNCERTAIN_MARGIN_THRESHOLD) return false
 
   return top.rerankScore >= t.CONFIDENT_SCORE_THRESHOLD
     && margin >= t.CONFIDENT_MARGIN_THRESHOLD
@@ -341,6 +357,7 @@ module.exports = {
   parseEvidenceReadiness,
   classifyEvidenceDeterministically,
   hasConfidentEnoughEvidence,
+  countDistinctNotes,
   buildEvidenceReadinessPrompt,
   evaluateEvidenceReadiness,
 }

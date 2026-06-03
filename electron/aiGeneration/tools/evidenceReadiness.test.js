@@ -8,6 +8,7 @@ const {
   classifyEvidenceDeterministically,
   hasConfidentEnoughEvidence,
   buildEvidenceReadinessPrompt,
+  countDistinctNotes,
 } = require('./evidenceReadiness')
 
 function traceWithScores(scores) {
@@ -194,4 +195,48 @@ test('buildEvidenceReadinessPrompt includes labels, deterministic hint, evidence
   assert.match(prompt, /no_evidence/)
   assert.match(prompt, /preview text/)
   assert.match(prompt, /JSON only/)
+})
+
+test('countDistinctNotes counts unique noteIds across the top evidence', () => {
+  assert.equal(countDistinctNotes([{ noteId: 'n1' }, { noteId: 'n2' }, { noteId: 'n1' }]), 2)
+  assert.equal(countDistinctNotes([{ noteId: 'n1' }, { content: 'no id' }]), 1)
+  assert.equal(countDistinctNotes([]), 0)
+})
+
+test('hasConfidentEnoughEvidence rejects narrow-margin multi-note evidence', () => {
+  const result = hasConfidentEnoughEvidence({
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [
+      { noteId: 'n1', content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。' },
+      { noteId: 'n2', content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。' },
+    ],
+    trace: traceWithScores([6, 5.9]),
+  })
+  assert.equal(result, false)
+})
+
+test('hasConfidentEnoughEvidence keeps single-note narrow-margin evidence eligible', () => {
+  const result = hasConfidentEnoughEvidence({
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [
+      { noteId: 'n1', content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。' },
+      { noteId: 'n1', content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。' },
+    ],
+    trace: traceWithScores([6, 5.9]),
+  })
+  assert.equal(result, true)
+})
+
+test('classifyEvidenceDeterministically routes narrow-margin multi-note evidence to ranking_uncertain', () => {
+  const result = classifyEvidenceDeterministically({
+    question: 'embeddingModel 和 embeddingDim 在哪些笔记里？',
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [
+      { noteId: 'n1', content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。' },
+      { noteId: 'n2', content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。' },
+    ],
+    trace: traceWithScores([6, 5.9]),
+  })
+  assert.equal(result.label, 'ranking_uncertain')
+  assert.equal(result.final, false)
 })
