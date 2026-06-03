@@ -58,6 +58,7 @@ test('searchNotes happy path: rewrites + expands + retrieves + shapes evidence',
     ragVector,
     ...stubs,
     noteIdHint: null,
+    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
   })
 
   const result = await tool.execute({ query: '原始问题', k: 5 })
@@ -336,4 +337,83 @@ test('searchNotes: throws on missing required deps', () => {
     () => buildSearchNotesTool({ tool: passthroughTool, z }),
     /requires a ragVector/,
   )
+})
+
+test('searchNotes adaptive path returns readiness and adaptiveTrace', async () => {
+  const stubs = makeStubs({
+    standaloneQuery: async ({ question }) => ({ rewritten: question }),
+    expandQuery: async ({ question }) => ({ queries: [question] }),
+  })
+  const ragVector = {
+    lastRetrievalTrace: {
+      retriever: 'multi-query',
+      candidates: [
+        { rank: 1, rerankScore: 9, rerankSignals: { tokenOverlap: 0.5, headingOverlap: 0.3, exactPhrase: 1 } },
+        { rank: 2, rerankScore: 3, rerankSignals: { tokenOverlap: 0.1, headingOverlap: 0.1, exactPhrase: 0 } },
+      ],
+    },
+    async performRAG(queries, k, noteId, options) {
+      assert.equal(Object.prototype.hasOwnProperty.call(options || {}, 'expandContext'), false)
+      return [
+        [{ pageContent: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。', metadata: { noteId: 'n1', chunkId: 'c1' } }, 0.1],
+        [{ pageContent: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。', metadata: { noteId: 'n1', chunkId: 'c2' } }, 0.2],
+      ]
+    },
+  }
+
+  const tool = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector,
+    ...stubs,
+    getLastTrace: () => ragVector.lastRetrievalTrace,
+    env: {},
+  })
+
+  const result = await tool.execute({ query: 'RAG embeddingModel embeddingDim' })
+
+  assert.equal(result.readiness.finalLabel, 'enough')
+  assert.equal(result.readiness.answerPolicy, 'answer_from_evidence')
+  assert.equal(result.readiness.judgeCalls, 0)
+  assert.equal(result.adaptiveTrace.policy, 'evidence-gated-v1')
+  assert.equal(result.status, 'evidence_found')
+})
+
+test('searchNotes kill switch uses pre-adaptive baseline path without readiness fields', async () => {
+  const stubs = makeStubs()
+  let callCount = 0
+  const ragVector = makeRagVector(async () => {
+    callCount += 1
+    return [[{ pageContent: 'baseline evidence', metadata: { noteId: 'n1', chunkId: 'c1' } }, 0.1]]
+  })
+
+  const tool = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector,
+    ...stubs,
+    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
+  })
+
+  const result = await tool.execute({ query: 'q' })
+
+  assert.equal(callCount, 1)
+  assert.equal(Object.prototype.hasOwnProperty.call(result, 'readiness'), false)
+  assert.equal(Object.prototype.hasOwnProperty.call(result, 'adaptiveTrace'), false)
+})
+
+test('searchNotes conservative readiness prepends supported-parts instruction', async () => {
+  const stubs = makeStubs({
+    generate: async () => ({ text: JSON.stringify({ label: 'query_mismatch', confidence: 0.7, reason: 'missing', missingAspects: ['x'], followUpQueries: [] }) }),
+  })
+  const ragVector = makeRagVector(async () => [
+    [{ pageContent: 'partial evidence', metadata: { noteId: 'n1', chunkId: 'c1' } }, 0.1],
+  ])
+
+  const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs, env: {} })
+  const result = await tool.execute({ query: 'needs unknown x' })
+
+  assert.equal(result.readiness.answerPolicy, 'answer_supported_parts_only')
+  assert.match(result.instruction, /当前证据未被判定为完全充分/)
+  assert.match(result.instruction, /只能回答证据直接支持的部分/)
 })
