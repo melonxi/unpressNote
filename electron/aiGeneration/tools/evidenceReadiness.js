@@ -1,0 +1,339 @@
+const READINESS_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
+const FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
+
+const READINESS_THRESHOLDS = {
+  MIN_EVIDENCE_COUNT: 2,
+  MIN_QUERY_TERM_COVERAGE: 0.65,
+  CONFIDENT_TERM_SIGNAL_THRESHOLD: 1.2,
+  TERM_SIGNAL_MARGIN_TOLERANCE: 0.35,
+  CONFIDENT_SCORE_THRESHOLD: 6.5,
+  CONFIDENT_MARGIN_THRESHOLD: 1.25,
+  UNCERTAIN_MARGIN_THRESHOLD: 0.35,
+  LOW_SCORE_THRESHOLD: 4,
+}
+
+const ANSWER_POLICIES = {
+  ANSWER_FROM_EVIDENCE: 'answer_from_evidence',
+  ANSWER_SUPPORTED_PARTS_ONLY: 'answer_supported_parts_only',
+  ABSTAIN_NO_EVIDENCE: 'abstain_no_evidence',
+}
+
+function deriveAnswerPolicy({ finalLabel, evidenceCount }) {
+  const count = Number(evidenceCount) || 0
+  if (count <= 0 || finalLabel === 'no_evidence') {
+    return ANSWER_POLICIES.ABSTAIN_NO_EVIDENCE
+  }
+  if (finalLabel === 'enough') {
+    return ANSWER_POLICIES.ANSWER_FROM_EVIDENCE
+  }
+  if (finalLabel === 'query_mismatch' || finalLabel === 'ranking_uncertain') {
+    return ANSWER_POLICIES.ANSWER_SUPPORTED_PARTS_ONLY
+  }
+  return ANSWER_POLICIES.ANSWER_SUPPORTED_PARTS_ONLY
+}
+
+function normalizeStringArray(value, { limit = Infinity } = {}) {
+  if (!Array.isArray(value)) return []
+  const out = []
+  for (const item of value) {
+    const str = String(item == null ? '' : item).trim()
+    if (!str) continue
+    out.push(str)
+    if (out.length >= limit) break
+  }
+  return out
+}
+
+function clampConfidence(value) {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return 0
+  if (num < 0) return 0
+  if (num > 1) return 1
+  return num
+}
+
+function buildParseFallback(deterministicFallback, parseError) {
+  const base = deterministicFallback && typeof deterministicFallback === 'object'
+    ? deterministicFallback
+    : { label: 'no_evidence', confidence: 0, missingAspects: [], followUpQueries: [] }
+  return {
+    label: READINESS_LABELS.includes(base.label) ? base.label : 'no_evidence',
+    confidence: clampConfidence(base.confidence),
+    reason: 'readiness judge parse failed',
+    missingAspects: normalizeStringArray(base.missingAspects),
+    followUpQueries: normalizeStringArray(base.followUpQueries, { limit: 3 }),
+    parseError: String(parseError || 'parse failed'),
+  }
+}
+
+function parseEvidenceReadiness(text, deterministicFallback) {
+  let parsed
+  try {
+    parsed = JSON.parse(String(text))
+  } catch (error) {
+    return buildParseFallback(deterministicFallback, `invalid JSON: ${error.message}`)
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return buildParseFallback(deterministicFallback, 'readiness payload is not an object')
+  }
+  if (!READINESS_LABELS.includes(parsed.label)) {
+    return buildParseFallback(deterministicFallback, `unknown label: ${String(parsed.label)}`)
+  }
+  return {
+    label: parsed.label,
+    confidence: clampConfidence(parsed.confidence),
+    reason: typeof parsed.reason === 'string' ? parsed.reason : '',
+    missingAspects: normalizeStringArray(parsed.missingAspects),
+    followUpQueries: normalizeStringArray(parsed.followUpQueries, { limit: 3 }),
+  }
+}
+
+function extractStrongQueryTerms(query) {
+  const text = String(query || '')
+  const terms = new Set()
+
+  // Exact quoted/code-ish terms inside quotes or backticks.
+  for (const match of text.matchAll(/[`"'“”「」『』]([^`"'“”「」『』]{2,40})[`"'“”「」『』]/g)) {
+    const inner = match[1].trim()
+    if (inner) terms.add(inner)
+  }
+  // File names with extension and field=value forms.
+  for (const match of text.matchAll(/\b[A-Za-z0-9_-]+\.[A-Za-z0-9]+\b/g)) {
+    terms.add(match[0])
+  }
+  for (const match of text.matchAll(/\b[A-Za-z][A-Za-z0-9_-]*\s*=\s*[A-Za-z0-9_.-]+\b/g)) {
+    terms.add(match[0].replace(/\s+/g, ''))
+  }
+  // camelCase identifiers and known suffixes.
+  for (const match of text.matchAll(/\b(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z]+(?:Id|ID|Dim|Model|Hash|Path|Tokens|Chunks))\b/g)) {
+    terms.add(match[0])
+  }
+  // ASCII words / identifiers (length >= 3) including snake/kebab.
+  for (const match of text.matchAll(/\b[A-Za-z][A-Za-z0-9_-]{2,}\b/g)) {
+    terms.add(match[0])
+  }
+  // Chinese alphanumeric runs (length >= 3) as candidate strong terms.
+  for (const match of text.matchAll(/[一-鿿][一-鿿0-9A-Za-z]{2,}/g)) {
+    terms.add(match[0])
+  }
+
+  return [...terms]
+}
+
+function evidenceText(item) {
+  return [
+    item?.content,
+    item?.preview,
+    item?.text,
+    item?.pageContent,
+  ].filter(Boolean).join('\n')
+}
+
+function computeTopEvidenceCoverage({ terms, evidence }) {
+  if (!terms.length) return 1
+  const top = (Array.isArray(evidence) ? evidence : []).slice(0, 3)
+  const haystack = top.map(evidenceText).join('\n').toLowerCase()
+  let covered = 0
+  for (const term of terms) {
+    if (haystack.includes(String(term).toLowerCase())) covered += 1
+  }
+  return covered / terms.length
+}
+
+function combinedTermSignal(candidate) {
+  const signals = candidate?.rerankSignals || {}
+  return Number(signals.tokenOverlap || 0)
+    + Number(signals.headingOverlap || 0)
+    + Number(signals.exactPhrase || 0)
+}
+
+function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace }) {
+  const t = READINESS_THRESHOLDS
+  if (!Array.isArray(evidence) || evidence.length < t.MIN_EVIDENCE_COUNT) return false
+  const candidates = trace && Array.isArray(trace.candidates) ? trace.candidates : null
+  if (!candidates || candidates.length === 0) return false
+  const top = candidates[0]
+  if (!top || !Number.isFinite(top.rerankScore)) return false
+  const secondScore = Number.isFinite(candidates[1]?.rerankScore)
+    ? candidates[1].rerankScore
+    : top.rerankScore
+  const margin = top.rerankScore - secondScore
+
+  const terms = extractStrongQueryTerms(rewrittenQuery)
+  const coverage = computeTopEvidenceCoverage({ terms, evidence })
+  const termSignal = combinedTermSignal(top)
+
+  return top.rerankScore >= t.CONFIDENT_SCORE_THRESHOLD
+    && margin >= t.CONFIDENT_MARGIN_THRESHOLD
+    && coverage >= t.MIN_QUERY_TERM_COVERAGE
+    && termSignal >= t.CONFIDENT_TERM_SIGNAL_THRESHOLD
+}
+
+function classifyEvidenceDeterministically(input) {
+  const { rewrittenQuery, question, evidence, trace } = input
+  const t = READINESS_THRESHOLDS
+
+  if (!Array.isArray(evidence) || evidence.length === 0) {
+    return { label: 'no_evidence', final: true, confidence: 1, reason: 'empty evidence' }
+  }
+
+  if (hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace })) {
+    return { label: 'enough', final: true, confidence: 0.9, reason: 'confident evidence' }
+  }
+
+  const query = rewrittenQuery || question
+  const terms = extractStrongQueryTerms(query)
+  const coverage = computeTopEvidenceCoverage({ terms, evidence })
+
+  if (terms.length > 0 && coverage < t.MIN_QUERY_TERM_COVERAGE) {
+    return {
+      label: 'query_mismatch',
+      final: false,
+      confidence: 0,
+      reason: 'strong query terms absent from evidence',
+    }
+  }
+
+  const candidates = trace && Array.isArray(trace.candidates) ? trace.candidates : []
+  const top = candidates[0]
+  if (top && Number.isFinite(top.rerankScore)) {
+    const secondScore = Number.isFinite(candidates[1]?.rerankScore)
+      ? candidates[1].rerankScore
+      : top.rerankScore
+    const margin = top.rerankScore - secondScore
+    if (margin <= t.UNCERTAIN_MARGIN_THRESHOLD || top.rerankScore <= t.LOW_SCORE_THRESHOLD) {
+      return {
+        label: 'ranking_uncertain',
+        final: false,
+        confidence: 0,
+        reason: 'close or low rerank scores',
+      }
+    }
+  }
+
+  return { label: null, final: false, confidence: 0, reason: 'ambiguous evidence' }
+}
+
+function buildEvidenceReadinessPrompt(input) {
+  const {
+    question,
+    rewrittenQuery,
+    expandedQueries = [],
+    evidence = [],
+    traceSummary = {},
+    deterministicCandidate = {},
+  } = input
+
+  const evidenceLines = (Array.isArray(evidence) ? evidence : []).map((item) => {
+    const preview = item?.preview || item?.content || ''
+    return `- [${item?.citationId ?? '?'}] note=${item?.noteId ?? '?'} chunk=${item?.chunkId ?? '?'}: ${preview}`
+  }).join('\n')
+
+  return [
+    '你是检索证据充分性裁判。只输出 JSON，不要任何额外文字。',
+    `允许的 label 只有四个：${READINESS_LABELS.join(', ')}。`,
+    '- enough: 证据足以直接回答问题。',
+    '- query_mismatch: 检索到的内容偏离问题中的关键实体/术语，需要换 query 再检索。',
+    '- ranking_uncertain: 证据相关但排序不确定，需要更强的重排。',
+    '- no_evidence: 笔记里没有相关记录。',
+    '',
+    `问题: ${question}`,
+    `改写后的查询: ${rewrittenQuery}`,
+    `扩展查询: ${JSON.stringify(expandedQueries)}`,
+    `检索 trace 摘要: ${JSON.stringify(traceSummary)}`,
+    `确定性预判: ${JSON.stringify(deterministicCandidate)}`,
+    '',
+    '证据 previews:',
+    evidenceLines || '(无)',
+    '',
+    'JSON only. 输出严格符合下面的 schema：',
+    '{"label":"enough|query_mismatch|ranking_uncertain|no_evidence","confidence":0..1,"reason":"string","missingAspects":["string"],"followUpQueries":["string"]}',
+  ].join('\n')
+}
+
+async function evaluateEvidenceReadiness(input) {
+  const {
+    question,
+    rewrittenQuery,
+    expandedQueries = [],
+    evidence = [],
+    trace = null,
+    generate = null,
+  } = input
+
+  const deterministic = classifyEvidenceDeterministically({
+    question,
+    rewrittenQuery,
+    evidence,
+    trace,
+  })
+
+  if (deterministic.final) {
+    return {
+      label: deterministic.label,
+      confidence: deterministic.confidence,
+      reason: deterministic.reason,
+      missingAspects: [],
+      followUpQueries: [],
+      judgeUsed: false,
+      fastPathReason: deterministic.reason,
+    }
+  }
+
+  const deterministicFallback = {
+    label: deterministic.label || 'ranking_uncertain',
+    confidence: 0,
+    reason: deterministic.reason,
+    missingAspects: [],
+    followUpQueries: [],
+  }
+
+  if (typeof generate !== 'function') {
+    return {
+      ...deterministicFallback,
+      judgeUsed: false,
+      fastPathReason: deterministic.reason,
+    }
+  }
+
+  const prompt = buildEvidenceReadinessPrompt({
+    question,
+    rewrittenQuery,
+    expandedQueries,
+    evidence,
+    traceSummary: {
+      retriever: trace?.retriever ?? null,
+      candidates: Array.isArray(trace?.candidates) ? trace.candidates.length : 0,
+    },
+    deterministicCandidate: { label: deterministic.label, reason: deterministic.reason },
+  })
+
+  try {
+    const result = await generate({ messages: [{ role: 'user', content: prompt }] })
+    const parsed = parseEvidenceReadiness(result?.text, deterministicFallback)
+    return {
+      ...parsed,
+      judgeUsed: true,
+      fastPathReason: null,
+    }
+  } catch (error) {
+    return {
+      ...deterministicFallback,
+      judgeUsed: false,
+      judgeError: String(error?.message || error),
+      fastPathReason: null,
+    }
+  }
+}
+
+module.exports = {
+  READINESS_LABELS,
+  FALLBACK_ACTIONS,
+  READINESS_THRESHOLDS,
+  deriveAnswerPolicy,
+  parseEvidenceReadiness,
+  classifyEvidenceDeterministically,
+  hasConfidentEnoughEvidence,
+  buildEvidenceReadinessPrompt,
+  evaluateEvidenceReadiness,
+}

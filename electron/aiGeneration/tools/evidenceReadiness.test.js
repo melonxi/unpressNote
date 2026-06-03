@@ -1,0 +1,165 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+
+const {
+  READINESS_LABELS,
+  deriveAnswerPolicy,
+  parseEvidenceReadiness,
+  classifyEvidenceDeterministically,
+  hasConfidentEnoughEvidence,
+  buildEvidenceReadinessPrompt,
+} = require('./evidenceReadiness')
+
+function traceWithScores(scores) {
+  return {
+    retriever: 'multi-query',
+    candidates: scores.map((score, index) => ({
+      rank: index + 1,
+      rerankScore: score,
+      rerankSignals: {
+        tokenOverlap: index === 0 ? 0.45 : 0.25,
+        headingOverlap: index === 0 ? 0.25 : 0.1,
+        exactPhrase: index === 0 ? 1 : 0,
+      },
+      sourceRanks: { vector: index + 1, keyword: index + 2 },
+      noteId: `n${index + 1}`,
+      chunkId: `c${index + 1}`,
+      headingPath: ['RAG'],
+    })),
+  }
+}
+
+test('READINESS_LABELS exposes exactly the four V1 labels', () => {
+  assert.deepEqual(READINESS_LABELS, ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence'])
+})
+
+test('deriveAnswerPolicy is deterministic from final label and evidence count', () => {
+  assert.equal(deriveAnswerPolicy({ finalLabel: 'enough', evidenceCount: 2 }), 'answer_from_evidence')
+  assert.equal(deriveAnswerPolicy({ finalLabel: 'query_mismatch', evidenceCount: 2 }), 'answer_supported_parts_only')
+  assert.equal(deriveAnswerPolicy({ finalLabel: 'ranking_uncertain', evidenceCount: 1 }), 'answer_supported_parts_only')
+  assert.equal(deriveAnswerPolicy({ finalLabel: 'no_evidence', evidenceCount: 4 }), 'abstain_no_evidence')
+  assert.equal(deriveAnswerPolicy({ finalLabel: 'enough', evidenceCount: 0 }), 'abstain_no_evidence')
+})
+
+test('parseEvidenceReadiness accepts valid JSON and ignores model-provided answerPolicy', () => {
+  const parsed = parseEvidenceReadiness(JSON.stringify({
+    label: 'query_mismatch',
+    confidence: 2,
+    reason: 'missing exact entity',
+    missingAspects: ['embeddingDim'],
+    followUpQueries: ['embeddingDim rag_vectors', '', 'index profile', 'extra query'],
+    answerPolicy: 'answer_from_evidence',
+  }))
+
+  assert.equal(parsed.label, 'query_mismatch')
+  assert.equal(parsed.confidence, 1)
+  assert.equal(parsed.reason, 'missing exact entity')
+  assert.deepEqual(parsed.missingAspects, ['embeddingDim'])
+  assert.deepEqual(parsed.followUpQueries, ['embeddingDim rag_vectors', 'index profile', 'extra query'])
+  assert.equal(Object.prototype.hasOwnProperty.call(parsed, 'answerPolicy'), false)
+})
+
+test('parseEvidenceReadiness rejects unknown labels including deferred local_context_missing', () => {
+  const fallback = { label: 'no_evidence', confidence: 0, reason: 'fallback', missingAspects: [], followUpQueries: [] }
+  const parsed = parseEvidenceReadiness('{"label":"local_context_missing"}', fallback)
+
+  assert.equal(parsed.label, 'no_evidence')
+  assert.equal(parsed.reason, 'readiness judge parse failed')
+  assert.match(parsed.parseError, /label/)
+})
+
+test('classifyEvidenceDeterministically returns final no_evidence for empty evidence', () => {
+  const result = classifyEvidenceDeterministically({
+    question: '我的笔记里有没有 X?',
+    rewrittenQuery: '我的笔记里有没有 X?',
+    evidence: [],
+    trace: null,
+  })
+
+  assert.equal(result.label, 'no_evidence')
+  assert.equal(result.final, true)
+  assert.equal(result.reason, 'empty evidence')
+})
+
+test('hasConfidentEnoughEvidence passes only when evidence and trace thresholds are strong', () => {
+  const strong = hasConfidentEnoughEvidence({
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [
+      { content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。' },
+      { content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。' },
+    ],
+    trace: traceWithScores([9, 3]),
+  })
+  const weak = hasConfidentEnoughEvidence({
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [{ content: 'RAG 这里有一些相关内容。' }],
+    trace: traceWithScores([3.1, 3.0]),
+  })
+
+  assert.equal(strong, true)
+  assert.equal(weak, false)
+})
+
+test('classifyEvidenceDeterministically returns final enough for confident evidence', () => {
+  const result = classifyEvidenceDeterministically({
+    question: 'RAG embeddingModel 和 embeddingDim 是什么？',
+    rewrittenQuery: 'RAG embeddingModel embeddingDim',
+    evidence: [
+      { content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。' },
+      { content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。' },
+    ],
+    trace: traceWithScores([9, 3]),
+  })
+
+  assert.equal(result.label, 'enough')
+  assert.equal(result.final, true)
+  assert.equal(result.reason, 'confident evidence')
+})
+
+test('classifyEvidenceDeterministically suggests query_mismatch when strong query terms are absent', () => {
+  const result = classifyEvidenceDeterministically({
+    question: 'embeddingDim 是多少？',
+    rewrittenQuery: 'embeddingDim rag_vectors',
+    evidence: [
+      { content: '这段只讨论 citation 格式。' },
+      { content: '这段只讨论答案引用。' },
+    ],
+    trace: traceWithScores([4, 3]),
+  })
+
+  assert.equal(result.label, 'query_mismatch')
+  assert.equal(result.final, false)
+})
+
+test('classifyEvidenceDeterministically suggests ranking_uncertain for close heuristic scores', () => {
+  const result = classifyEvidenceDeterministically({
+    question: '哪条机制防止复用旧索引？',
+    rewrittenQuery: '拒绝复用旧索引 index-profile.json',
+    evidence: [
+      { content: 'index-profile.json 记录 embeddingModel。' },
+      { content: '旧索引不能混用。' },
+    ],
+    trace: traceWithScores([4.1, 4.0]),
+  })
+
+  assert.equal(result.label, 'ranking_uncertain')
+  assert.equal(result.final, false)
+})
+
+test('buildEvidenceReadinessPrompt includes labels, deterministic hint, evidence, and JSON contract', () => {
+  const prompt = buildEvidenceReadinessPrompt({
+    question: 'q',
+    rewrittenQuery: 'rq',
+    expandedQueries: ['rq'],
+    evidence: [{ citationId: 1, noteId: 'n1', chunkId: 'c1', preview: 'preview text' }],
+    traceSummary: { retriever: 'multi-query', candidates: 1 },
+    deterministicCandidate: { label: 'ranking_uncertain', reason: 'close score' },
+  })
+
+  assert.match(prompt, /enough/)
+  assert.match(prompt, /query_mismatch/)
+  assert.match(prompt, /ranking_uncertain/)
+  assert.match(prompt, /no_evidence/)
+  assert.match(prompt, /preview text/)
+  assert.match(prompt, /JSON only/)
+})
