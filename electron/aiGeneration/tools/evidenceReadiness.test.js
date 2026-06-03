@@ -240,3 +240,17 @@ test('classifyEvidenceDeterministically routes narrow-margin multi-note evidence
   assert.equal(result.label, 'ranking_uncertain')
   assert.equal(result.final, false)
 })
+
+test('buildEvidenceReadinessPrompt instructs no_evidence over query_mismatch when subject is absent', () => {
+  const prompt = buildEvidenceReadinessPrompt({
+    question: 'q',
+    rewrittenQuery: 'rq',
+    expandedQueries: ['rq'],
+    evidence: [{ citationId: 1, noteId: 'n1', chunkId: 'c1', preview: 'preview text' }],
+    traceSummary: { retriever: 'multi-query', candidates: 1 },
+    deterministicCandidate: { label: 'query_mismatch', reason: 'x' },
+  })
+
+  assert.match(prompt, /核心实体\/主题完全缺席/)
+  assert.match(prompt, /这个主题到底在不在笔记里/)
+})
