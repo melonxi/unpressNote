@@ -1,16 +1,16 @@
 {
-  "joinedCount": 18,
+  "joinedCount": 37,
   "missingBaselineIds": [],
   "summary": {
-    "joined": 18,
-    "scored": 16,
+    "joined": 37,
+    "scored": 28,
     "deterministicPassDelta": 2,
-    "assertionCoverageDelta": 0.6666666666666667,
+    "assertionCoverageDelta": 0.33333333333333337,
     "citationSupportDelta": 0,
-    "abstentionCorrectDelta": 0,
+    "abstentionCorrectDelta": -2,
     "latencyDeltaMs": {
-      "p50": 1251,
-      "p95": 14656
+      "p50": 1599,
+      "p95": 10533
     }
   }
 }
