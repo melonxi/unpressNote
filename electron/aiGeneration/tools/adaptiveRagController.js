@@ -226,6 +226,13 @@ async function runEvidenceGatedSearch(input) {
       if (fallbackReadiness.judgeUsed) judgeCalls += 1
       finalLabel = fallbackReadiness.label
       finalConfidence = fallbackReadiness.confidence
+      // A second search that still reads as query_mismatch means the subject is
+      // absent from the notes, not a fixable phrasing gap. Demote to no_evidence
+      // so deriveAnswerPolicy abstains instead of answering supported-parts-only
+      // on off-topic evidence (closes the no_evidence -> query_mismatch leak).
+      if (fallbackAction === 'second-search' && finalLabel === 'query_mismatch') {
+        finalLabel = 'no_evidence'
+      }
       if (Array.isArray(fallbackReadiness.missingAspects) && fallbackReadiness.missingAspects.length) {
         missingAspects = fallbackReadiness.missingAspects
       }

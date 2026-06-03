@@ -150,6 +150,32 @@ test('ranking_uncertain runs one cross-rerank fallback', async () => {
   assert.equal(Object.prototype.hasOwnProperty.call(deps.calls.performRAG[1].options, 'expandContext'), false)
 })
 
+test('second search still query_mismatch demotes to no_evidence and abstains', async () => {
+  const deps = makeDeps({
+    results: [
+      [doc('citation 相关内容', { chunkId: 'wrong' })],
+      [doc('依然离题的内容', { chunkId: 'still-wrong' })],
+    ],
+    generateResult: {
+      text: JSON.stringify({
+        label: 'query_mismatch',
+        confidence: 0.6,
+        reason: 'subject absent after retry',
+        missingAspects: ['embeddingDim'],
+        followUpQueries: ['embeddingDim rag_vectors'],
+      }),
+    },
+  })
+
+  const result = await runEvidenceGatedSearch(deps.input)
+
+  assert.equal(result.readiness.initialLabel, 'query_mismatch')
+  assert.equal(result.readiness.fallbackAction, 'second-search')
+  assert.equal(result.readiness.finalLabel, 'no_evidence')
+  assert.equal(result.readiness.answerPolicy, 'abstain_no_evidence')
+  assert.equal(deps.calls.performRAG.length, 2)
+})
+
 test('fallback retrieval failure returns conservative evidence when initial evidence exists', async () => {
   const deps = makeDeps({
     results: [[doc('初始证据存在。', { chunkId: 'c1' })]],
