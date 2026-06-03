@@ -2,7 +2,12 @@ const test = require('node:test')
 const assert = require('node:assert/strict')
 const { z } = require('zod')
 
-const { buildSearchNotesTool, deriveDeterministicQueryHints, extractMustPreserveTerms } = require('./searchNotes')
+const {
+  buildSearchNotesTool,
+  deriveDeterministicQueryHints,
+  extractMustPreserveTerms,
+  TOOL_DESCRIPTION,
+} = require('./searchNotes')
 
 const passthroughTool = (def) => def
 
@@ -113,6 +118,15 @@ test('deriveDeterministicQueryHints adds local RAG exact-term hints for model re
     deriveDeterministicQueryHints('为什么只命中填充段落三还不一定足够回答 small-to-big 默认约束？'),
     ['填充段落三 windowN = 1 headingPath 必须完全相等 跨块 maxExpandedTokens = 1200'],
   )
+})
+
+test('searchNotes tool description does not encourage same-question repair loops', () => {
+  assert.match(TOOL_DESCRIPTION, /readiness/)
+  assert.match(TOOL_DESCRIPTION, /新的子问题/)
+  assert.match(TOOL_DESCRIPTION, /多部分/)
+  assert.match(TOOL_DESCRIPTION, /one `searchNotes` call/)
+  assert.doesNotMatch(TOOL_DESCRIPTION, /multiple times/)
+  assert.doesNotMatch(TOOL_DESCRIPTION, /first call returns insufficient/)
 })
 
 test('searchNotes appends deterministic query hints after generated expansions', async () => {

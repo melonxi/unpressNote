@@ -7,8 +7,10 @@ const TOOL_DESCRIPTION = [
   '"我对 X 的总结", "上次记录的", or any concrete topic the user is likely to have notes on.',
   'Do NOT call this tool for chit-chat, generic programming questions, or general world knowledge',
   'unrelated to the user’s notes.',
-  'You may call this tool multiple times with different queries when the first call returns',
-  'insufficient or off-topic evidence.',
+  'The tool returns readiness fields after internal evidence diagnosis and at most one repair attempt.',
+  'For multi-part / 多部分 questions in the same user message, cover all parts with one `searchNotes` call.',
+  'Do not call it again to fix the same insufficient or off-topic result; only call again for a genuine',
+  '新的子问题 from a later user request that was not covered by the previous tool output.',
 ].join(' ')
 
 function uniquePush(items, value) {

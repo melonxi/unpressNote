@@ -117,9 +117,11 @@ function extractStrongQueryTerms(query) {
   for (const match of text.matchAll(/\b[A-Za-z][A-Za-z0-9_-]{2,}\b/g)) {
     terms.add(match[0])
   }
-  // Chinese alphanumeric runs (length >= 3) as candidate strong terms.
+  // Chinese alphanumeric technical runs (length >= 3) as candidate strong terms.
+  // Pure Chinese natural-language paraphrases are too broad for verbatim coverage
+  // checks; quoted Chinese phrases are already handled above as exact terms.
   for (const match of text.matchAll(/[一-鿿][一-鿿0-9A-Za-z]{2,}/g)) {
-    terms.add(match[0])
+    if (/[A-Za-z0-9]/.test(match[0])) terms.add(match[0])
   }
 
   return [...terms]

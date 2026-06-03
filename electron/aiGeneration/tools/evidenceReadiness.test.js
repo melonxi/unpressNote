@@ -116,6 +116,38 @@ test('classifyEvidenceDeterministically returns final enough for confident evide
   assert.equal(result.reason, 'confident evidence')
 })
 
+test('classifyEvidenceDeterministically does not require natural Chinese paraphrases to match verbatim', () => {
+  const result = classifyEvidenceDeterministically({
+    question: '这种合并排名的方法叫什么？',
+    rewrittenQuery: '合并排名 方法 融合排名',
+    evidence: [
+      { content: 'hybrid retrieval 的两个候选列表通过 RRF，也就是 reciprocal rank fusion 合并。RRF 会把来自多路检索的排名融合。' },
+      { content: 'keyword retriever 负责表名、模型名、配置项、代码 token 等精确术语。' },
+    ],
+    trace: {
+      retriever: 'multi-query',
+      candidates: [
+        {
+          rank: 1,
+          rerankScore: 7,
+          rerankSignals: { tokenOverlap: 0.25, headingOverlap: 0.08, exactPhrase: 0 },
+          sourceRanks: { q0: 1, q1: 2 },
+        },
+        {
+          rank: 2,
+          rerankScore: 5.9,
+          rerankSignals: { tokenOverlap: 0.1, headingOverlap: 0, exactPhrase: 0 },
+          sourceRanks: { q0: 2 },
+        },
+      ],
+    },
+  })
+
+  assert.equal(result.label, 'enough')
+  assert.equal(result.final, true)
+  assert.equal(result.reason, 'confident evidence')
+})
+
 test('classifyEvidenceDeterministically suggests query_mismatch when strong query terms are absent', () => {
   const result = classifyEvidenceDeterministically({
     question: 'embeddingDim 是多少？',

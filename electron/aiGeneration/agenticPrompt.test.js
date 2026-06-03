@@ -34,7 +34,7 @@ test('agentic prompt requires exact local terms and multi-part answers to be pre
   assert.match(AGENTIC_SYSTEM_PROMPT, /不能合并概括/)
 })
 
-test('agentic prompt requires exact constraint phrases and follow-up searches for mechanism names', () => {
+test('agentic prompt preserves exact constraint and mechanism naming requirements', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /等式/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /必须/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /只能/)
@@ -42,7 +42,8 @@ test('agentic prompt requires exact constraint phrases and follow-up searches fo
   assert.match(AGENTIC_SYSTEM_PROMPT, /对应什么防护/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /机制名/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /配置名/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /再检索/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /readiness/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /一次检索预算/)
 })
 
 test('agentic prompt requires short must-preserve terms to be copied even when paraphrase is natural', () => {
@@ -62,10 +63,18 @@ test('agentic prompt tells model to trust searchNotes readiness fields', () => {
 
 test('agentic prompt does not keep generic three-search repair loop', () => {
   assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /最多累计 3 次/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /累计 3 次/)
   assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /第一次检索证据不充分时，可以用不同 query 再次调用/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /再检索一次/)
 })
 
 test('agentic prompt only allows another tool call for explicit new sub-question', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /新的子问题/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /不要为了修复同一个检索结果反复调用/)
+})
+
+test('agentic prompt treats multi-part user questions as one searchNotes budget', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /同一次用户提问/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /多部分/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /一次 `searchNotes`/)
 })
