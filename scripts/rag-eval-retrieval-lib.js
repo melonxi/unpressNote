@@ -14,9 +14,13 @@ const ALLOWED_EVAL_OBJECTIVES = [
   'abstention',
   'answer-quality',
   'citation-support',
+  'adaptive-readiness',
+  'adaptive-outcome',
 ]
 const ALLOWED_ROUTER_DECISIONS = ['search', 'answer-without-search', 'abstain-after-search']
 const ALLOWED_CITATION_SUPPORT = ['required', 'optional', 'forbidden']
+const ALLOWED_ADAPTIVE_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
+const ALLOWED_ADAPTIVE_FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
 
 function isPlainObject(value) {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -209,6 +213,28 @@ function validateQuestion(question, index) {
   if (question.category === 'G') {
     if (question.dialogHistory === undefined || question.rewrittenQuery === undefined) {
       throw new Error(`${prefix} category G requires dialogHistory and rewrittenQuery`)
+    }
+  }
+
+  if (question.adaptiveExpectation !== undefined) {
+    const adaptive = question.adaptiveExpectation
+    if (!isPlainObject(adaptive)) {
+      throw new Error(`${prefix} adaptiveExpectation must be an object`)
+    }
+    if (!ALLOWED_ADAPTIVE_LABELS.includes(adaptive.initialLabel)) {
+      throw new Error(`${prefix} adaptiveExpectation.initialLabel must be one of ${ALLOWED_ADAPTIVE_LABELS.join(',')}`)
+    }
+    if (!ALLOWED_ADAPTIVE_FALLBACK_ACTIONS.includes(adaptive.fallbackAction)) {
+      throw new Error(`${prefix} adaptiveExpectation.fallbackAction must be one of ${ALLOWED_ADAPTIVE_FALLBACK_ACTIONS.join(',')}`)
+    }
+    if (!ALLOWED_ADAPTIVE_LABELS.includes(adaptive.finalLabel)) {
+      throw new Error(`${prefix} adaptiveExpectation.finalLabel must be one of ${ALLOWED_ADAPTIVE_LABELS.join(',')}`)
+    }
+    if (typeof adaptive.shouldAnswerFromNotes !== 'boolean') {
+      throw new Error(`${prefix} adaptiveExpectation.shouldAnswerFromNotes must be a boolean`)
+    }
+    if (!isNonEmptyString(adaptive.rationale)) {
+      throw new Error(`${prefix} adaptiveExpectation.rationale must be a non-empty string`)
     }
   }
 }

@@ -21,6 +21,8 @@ const ALLOWED_EVAL_OBJECTIVES = [
   'abstention',
   'answer-quality',
   'citation-support',
+  'adaptive-readiness',
+  'adaptive-outcome',
 ]
 
 function normalizeText(value) {
@@ -253,6 +255,185 @@ function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
     invalidCitationIds,
     routerEval,
     answerQuality,
+    toolCalls: rawToolCalls,
+    readiness: modeResult.readiness ?? null,
+    adaptiveTrace: modeResult.adaptiveTrace ?? null,
+    adaptiveReadiness: evaluateAdaptiveReadiness({ question, modeResult }),
+  }
+}
+
+function evaluateAdaptiveReadiness({ question, modeResult = {} } = {}) {
+  const expectation = question?.adaptiveExpectation
+  if (!expectation) return { scored: false }
+
+  const readiness = modeResult.readiness || {}
+  const expectedInitialLabel = expectation.initialLabel ?? null
+  const expectedFallbackAction = expectation.fallbackAction ?? null
+  const expectedFinalLabel = expectation.finalLabel ?? null
+  const actualInitialLabel = readiness.initialLabel ?? null
+  const actualFallbackAction = readiness.fallbackAction ?? null
+  const actualFinalLabel = readiness.finalLabel ?? null
+
+  const hasFallback = actualFallbackAction !== null
+    && actualFallbackAction !== 'none'
+    && actualFallbackAction !== 'abstain'
+
+  return {
+    scored: true,
+    expectedInitialLabel,
+    actualInitialLabel,
+    initialLabelCorrect: actualInitialLabel === expectedInitialLabel,
+    expectedFallbackAction,
+    actualFallbackAction,
+    fallbackActionCorrect: actualFallbackAction === expectedFallbackAction,
+    expectedFinalLabel,
+    actualFinalLabel,
+    finalLabelCorrect: actualFinalLabel === expectedFinalLabel,
+    judgeCalls: Number.isFinite(readiness.judgeCalls) ? readiness.judgeCalls : 0,
+    fastPathReason: readiness.fastPathReason ?? null,
+    fallbackSucceeded: hasFallback ? actualFinalLabel === 'enough' : null,
+  }
+}
+
+function aggregateAdaptiveReadiness(perQuestion = [], { minBranchExamples = 8 } = {}) {
+  const readinessList = []
+  const toolCallLengths = []
+  const searchNotesCounts = []
+
+  for (const entry of perQuestion) {
+    const agentic = entry?.modes?.agentic
+    const ready = (agentic && agentic.adaptiveReadiness) || entry?.adaptiveReadiness
+    if (ready && ready.scored) readinessList.push(ready)
+
+    const toolCalls = agentic?.toolCalls
+    if (Array.isArray(toolCalls)) {
+      toolCallLengths.push(toolCalls.length)
+      searchNotesCounts.push(
+        toolCalls.filter((call) => (call?.toolName ?? call?.name) === 'searchNotes').length,
+      )
+    }
+  }
+
+  const scored = readinessList.length
+  const countCorrect = (key) => readinessList.filter((r) => r[key]).length
+  const avg = (arr) => (arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0)
+  const max = (arr) => (arr.length ? Math.max(...arr) : 0)
+
+  const byExpectedInitialLabel = {}
+  for (const r of readinessList) {
+    const label = r.expectedInitialLabel
+    if (!label) continue
+    const bucket = byExpectedInitialLabel[label]
+      || (byExpectedInitialLabel[label] = { scored: 0, initialLabelCorrect: 0, fallbackActionCorrect: 0, finalLabelCorrect: 0 })
+    bucket.scored += 1
+    if (r.initialLabelCorrect) bucket.initialLabelCorrect += 1
+    if (r.fallbackActionCorrect) bucket.fallbackActionCorrect += 1
+    if (r.finalLabelCorrect) bucket.finalLabelCorrect += 1
+  }
+  for (const bucket of Object.values(byExpectedInitialLabel)) {
+    bucket.initialLabelAccuracy = bucket.scored ? bucket.initialLabelCorrect / bucket.scored : null
+    bucket.metricStatus = bucket.scored >= minBranchExamples ? 'stable' : 'smoke-test'
+  }
+
+  const expectedEnough = readinessList.filter((r) => r.expectedInitialLabel === 'enough')
+  const fastPathHits = expectedEnough.filter((r) => (r.judgeCalls ?? 0) === 0).length
+  const judgeCallsValues = readinessList.map((r) => (Number.isFinite(r.judgeCalls) ? r.judgeCalls : 0))
+
+  return {
+    scored,
+    initialLabelAccuracy: scored ? countCorrect('initialLabelCorrect') / scored : null,
+    fallbackActionAccuracy: scored ? countCorrect('fallbackActionCorrect') / scored : null,
+    finalLabelAccuracy: scored ? countCorrect('finalLabelCorrect') / scored : null,
+    byExpectedInitialLabel,
+    confidentEnoughFastPathRate: expectedEnough.length ? fastPathHits / expectedEnough.length : null,
+    judgeCallsPerQuestion: { avg: avg(judgeCallsValues), max: max(judgeCallsValues) },
+    toolCallsPerQuestion: { avg: avg(toolCallLengths), max: max(toolCallLengths) },
+    searchNotesCallsPerQuestion: { avg: avg(searchNotesCounts), max: max(searchNotesCounts) },
+    repeatedSearchRate: searchNotesCounts.length
+      ? searchNotesCounts.filter((n) => n > 1).length / searchNotesCounts.length
+      : 0,
+  }
+}
+
+function evaluateAdaptiveOutcomeDelta({ adaptiveEval, baselineEval } = {}) {
+  const aQ = adaptiveEval?.answerQuality
+  const bQ = baselineEval?.answerQuality
+  const scored = Boolean(aQ?.scored && bQ?.scored)
+  const passInt = (q) => (q?.deterministicPass ? 1 : 0)
+  const coverageOf = (q) => Number(q?.requiredAssertions?.coverage ?? 0)
+  const citeInt = (q) => (q?.citationSupport?.valid ? 1 : 0)
+
+  const aR = adaptiveEval?.routerEval
+  const bR = baselineEval?.routerEval
+  let abstentionCorrectDelta = null
+  if (aR?.scored && bR?.scored && aR.abstentionCorrect != null && bR.abstentionCorrect != null) {
+    abstentionCorrectDelta = (aR.abstentionCorrect ? 1 : 0) - (bR.abstentionCorrect ? 1 : 0)
+  }
+
+  const latencyDeltaMs = Number.isFinite(adaptiveEval?.latencyMs) && Number.isFinite(baselineEval?.latencyMs)
+    ? adaptiveEval.latencyMs - baselineEval.latencyMs
+    : null
+
+  return {
+    scored,
+    deterministicPassDelta: scored ? passInt(aQ) - passInt(bQ) : null,
+    assertionCoverageDelta: scored ? coverageOf(aQ) - coverageOf(bQ) : null,
+    citationSupportDelta: scored ? citeInt(aQ) - citeInt(bQ) : null,
+    abstentionCorrectDelta,
+    latencyDeltaMs,
+  }
+}
+
+function aggregateAdaptiveOutcomeDelta(perQuestion = []) {
+  const deltas = []
+  for (const entry of perQuestion) {
+    const adaptiveEval = entry?.modes?.agentic
+    const baselineEval = entry?.modes?.['agentic-baseline']
+    if (!adaptiveEval || !baselineEval) continue
+    deltas.push(evaluateAdaptiveOutcomeDelta({ adaptiveEval, baselineEval }))
+  }
+  const scoredDeltas = deltas.filter((d) => d.scored)
+  const sum = (key) => scoredDeltas.reduce((acc, d) => acc + (Number.isFinite(d[key]) ? d[key] : 0), 0)
+  const abstentionDeltas = deltas.map((d) => d.abstentionCorrectDelta).filter((v) => v != null)
+  const latencyValues = deltas.map((d) => d.latencyDeltaMs).filter((v) => Number.isFinite(v))
+
+  return {
+    joined: deltas.length,
+    scored: scoredDeltas.length,
+    deterministicPassDelta: sum('deterministicPassDelta'),
+    assertionCoverageDelta: sum('assertionCoverageDelta'),
+    citationSupportDelta: sum('citationSupportDelta'),
+    abstentionCorrectDelta: abstentionDeltas.length ? abstentionDeltas.reduce((a, b) => a + b, 0) : null,
+    latencyDeltaMs: {
+      p50: latencyValues.length ? percentile(latencyValues, 0.5) : null,
+      p95: latencyValues.length ? percentile(latencyValues, 0.95) : null,
+    },
+  }
+}
+
+function buildAdaptiveOutcomeComparison({ adaptiveReport, baselineReport } = {}) {
+  const baselineById = new Map()
+  for (const entry of baselineReport?.perQuestion || []) {
+    if (entry && entry.id != null) baselineById.set(entry.id, entry)
+  }
+
+  const joinedEntries = []
+  const missingBaselineIds = []
+  for (const entry of adaptiveReport?.perQuestion || []) {
+    const adaptiveMode = entry?.modes?.agentic
+    if (!adaptiveMode) continue
+    const baselineMode = baselineById.get(entry.id)?.modes?.['agentic-baseline']
+    if (!baselineMode) {
+      missingBaselineIds.push(entry.id)
+      continue
+    }
+    joinedEntries.push({ id: entry.id, modes: { agentic: adaptiveMode, 'agentic-baseline': baselineMode } })
+  }
+
+  return {
+    joinedCount: joinedEntries.length,
+    missingBaselineIds,
+    summary: aggregateAdaptiveOutcomeDelta(joinedEntries),
   }
 }
 
@@ -527,6 +708,9 @@ function aggregateAgenticGates(perQuestion = []) {
     }
   }
 
+  summary.adaptiveReadiness = aggregateAdaptiveReadiness(perQuestion)
+  summary.adaptiveOutcome = aggregateAdaptiveOutcomeDelta(perQuestion)
+
   summary.agentic = summary.byMode.agentic
   summary['forced-rag'] = summary.byMode['forced-rag']
   return summary
@@ -762,6 +946,52 @@ function topLlmJudgeFailures(perQuestion) {
   return failures.slice(0, 10)
 }
 
+function renderAdaptiveSections(summary) {
+  const lines = []
+  const ready = summary?.adaptiveReadiness
+  if (ready && ready.scored > 0) {
+    lines.push('## Adaptive readiness gates')
+    lines.push('')
+    lines.push(tableRow(['metric', 'value']))
+    lines.push(tableRow(['---', '---']))
+    lines.push(tableRow(['scored', fmtNumber(ready.scored)]))
+    lines.push(tableRow(['initial label accuracy', fmtRate(ready.initialLabelAccuracy)]))
+    lines.push(tableRow(['fallback action accuracy', fmtRate(ready.fallbackActionAccuracy)]))
+    lines.push(tableRow(['final label accuracy', fmtRate(ready.finalLabelAccuracy)]))
+    lines.push(tableRow(['confident-enough fast-path rate', fmtRate(ready.confidentEnoughFastPathRate)]))
+    lines.push(tableRow(['judge calls / q (avg/max)', `${fmtNumber(ready.judgeCallsPerQuestion?.avg)} / ${fmtNumber(ready.judgeCallsPerQuestion?.max)}`]))
+    lines.push(tableRow(['tool calls / q (avg/max)', `${fmtNumber(ready.toolCallsPerQuestion?.avg)} / ${fmtNumber(ready.toolCallsPerQuestion?.max)}`]))
+    lines.push(tableRow(['searchNotes / q (avg/max)', `${fmtNumber(ready.searchNotesCallsPerQuestion?.avg)} / ${fmtNumber(ready.searchNotesCallsPerQuestion?.max)}`]))
+    lines.push(tableRow(['repeated-search rate', fmtRate(ready.repeatedSearchRate)]))
+    lines.push('')
+    const buckets = ready.byExpectedInitialLabel || {}
+    if (Object.keys(buckets).length) {
+      lines.push(tableRow(['expected initial label', 'scored', 'initial acc', 'metric status']))
+      lines.push(tableRow(['---', '---', '---', '---']))
+      for (const [label, bucket] of Object.entries(buckets)) {
+        lines.push(tableRow([label, fmtNumber(bucket.scored), fmtRate(bucket.initialLabelAccuracy), bucket.metricStatus]))
+      }
+      lines.push('')
+    }
+  }
+  const outcome = summary?.adaptiveOutcome
+  if (outcome && (outcome.joined > 0 || outcome.scored > 0)) {
+    lines.push('## Adaptive outcome delta')
+    lines.push('')
+    lines.push(tableRow(['metric', 'value']))
+    lines.push(tableRow(['---', '---']))
+    lines.push(tableRow(['joined pairs', fmtNumber(outcome.joined)]))
+    lines.push(tableRow(['scored pairs', fmtNumber(outcome.scored)]))
+    lines.push(tableRow(['deterministic pass delta', fmtNumber(outcome.deterministicPassDelta)]))
+    lines.push(tableRow(['assertion coverage delta', fmtNumber(outcome.assertionCoverageDelta)]))
+    lines.push(tableRow(['citation support delta', fmtNumber(outcome.citationSupportDelta)]))
+    lines.push(tableRow(['abstention correct delta', fmtNumber(outcome.abstentionCorrectDelta)]))
+    lines.push(tableRow(['latency delta p50/p95 ms', `${fmtNumber(outcome.latencyDeltaMs?.p50)} / ${fmtNumber(outcome.latencyDeltaMs?.p95)}`]))
+    lines.push('')
+  }
+  return lines
+}
+
 function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {}) {
   const lines = []
   lines.push('# RAG Agentic Eval')
@@ -797,6 +1027,7 @@ function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {})
   lines.push(...renderLlmJudgeSummarySection(summary))
   lines.push('')
   lines.push(...renderHoldoutGateTable(summary))
+  lines.push(...renderAdaptiveSections(summary))
   lines.push('## Top failures')
   lines.push('')
   const failures = topFailures(perQuestion)
@@ -831,4 +1062,9 @@ module.exports = {
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
+  evaluateAdaptiveReadiness,
+  aggregateAdaptiveReadiness,
+  evaluateAdaptiveOutcomeDelta,
+  aggregateAdaptiveOutcomeDelta,
+  buildAdaptiveOutcomeComparison,
 }

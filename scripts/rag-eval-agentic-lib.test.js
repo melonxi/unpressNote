@@ -12,7 +12,14 @@ const {
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
+  evaluateAdaptiveReadiness,
+  aggregateAdaptiveReadiness,
+  evaluateAdaptiveOutcomeDelta,
+  aggregateAdaptiveOutcomeDelta,
+  buildAdaptiveOutcomeComparison,
 } = require('./rag-eval-agentic-lib')
+
+const { validateQuestion } = require('./rag-eval-retrieval-lib')
 
 function routerQuestion(decision, overrides = {}) {
   const defaults = {
@@ -940,4 +947,182 @@ test('parse filters reject unknown split/objective', () => {
   assert.equal(parseSplitFilter('holdout'), 'holdout')
   assert.throws(() => parseObjectiveFilter('router,bogus'), /Unsupported AIDOC_AGENTIC_EVAL_OBJECTIVES/)
   assert.throws(() => parseSplitFilter('bogus'), /Unsupported AIDOC_AGENTIC_EVAL_SPLIT/)
+})
+
+test('evaluateAdaptiveReadiness scores expected labels and fallback action', () => {
+  const result = evaluateAdaptiveReadiness({
+    question: {
+      adaptiveExpectation: {
+        initialLabel: 'query_mismatch',
+        fallbackAction: 'second-search',
+        finalLabel: 'enough',
+        shouldAnswerFromNotes: true,
+        rationale: 'query needs rewrite',
+      },
+    },
+    modeResult: {
+      readiness: {
+        initialLabel: 'query_mismatch',
+        fallbackAction: 'second-search',
+        finalLabel: 'enough',
+        judgeCalls: 1,
+        fastPathReason: null,
+      },
+    },
+  })
+
+  assert.equal(result.scored, true)
+  assert.equal(result.initialLabelCorrect, true)
+  assert.equal(result.fallbackActionCorrect, true)
+  assert.equal(result.finalLabelCorrect, true)
+  assert.equal(result.judgeCalls, 1)
+})
+
+test('aggregateAdaptiveReadiness marks undersized branches as smoke tests', () => {
+  const perQuestion = [
+    { adaptiveReadiness: { scored: true, expectedInitialLabel: 'enough', actualInitialLabel: 'enough', initialLabelCorrect: true, expectedFallbackAction: 'none', actualFallbackAction: 'none', fallbackActionCorrect: true, expectedFinalLabel: 'enough', actualFinalLabel: 'enough', finalLabelCorrect: true, judgeCalls: 0, fastPathReason: 'confident evidence' } },
+    { adaptiveReadiness: { scored: true, expectedInitialLabel: 'enough', actualInitialLabel: 'enough', initialLabelCorrect: true, expectedFallbackAction: 'none', actualFallbackAction: 'none', fallbackActionCorrect: true, expectedFinalLabel: 'enough', actualFinalLabel: 'enough', finalLabelCorrect: true, judgeCalls: 0, fastPathReason: 'confident evidence' } },
+  ]
+  const summary = aggregateAdaptiveReadiness(perQuestion, { minBranchExamples: 8 })
+
+  assert.equal(summary.scored, 2)
+  assert.equal(summary.initialLabelAccuracy, 1)
+  assert.equal(summary.byExpectedInitialLabel.enough.scored, 2)
+  assert.equal(summary.byExpectedInitialLabel.enough.metricStatus, 'smoke-test')
+  assert.equal(summary.confidentEnoughFastPathRate, 1)
+})
+
+test('aggregateAdaptiveReadiness reports actual tool-call budget observations', () => {
+  const ready = {
+    scored: true,
+    expectedInitialLabel: 'enough',
+    actualInitialLabel: 'enough',
+    initialLabelCorrect: true,
+    expectedFallbackAction: 'none',
+    actualFallbackAction: 'none',
+    fallbackActionCorrect: true,
+    expectedFinalLabel: 'enough',
+    actualFinalLabel: 'enough',
+    finalLabelCorrect: true,
+    judgeCalls: 0,
+    fastPathReason: 'confident evidence',
+  }
+  const perQuestion = [
+    {
+      modes: {
+        agentic: {
+          toolCalls: [{ toolName: 'searchNotes' }],
+          adaptiveReadiness: ready,
+        },
+      },
+    },
+    {
+      modes: {
+        agentic: {
+          toolCalls: [{ toolName: 'searchNotes' }, { toolName: 'searchNotes' }],
+          adaptiveReadiness: ready,
+        },
+      },
+    },
+  ]
+  const summary = aggregateAdaptiveReadiness(perQuestion, { minBranchExamples: 1 })
+
+  assert.equal(summary.toolCallsPerQuestion.avg, 1.5)
+  assert.equal(summary.toolCallsPerQuestion.max, 2)
+  assert.equal(summary.searchNotesCallsPerQuestion.avg, 1.5)
+  assert.equal(summary.repeatedSearchRate, 0.5)
+})
+
+test('evaluateAdaptiveOutcomeDelta compares adaptive and baseline answer outcomes', () => {
+  const delta = evaluateAdaptiveOutcomeDelta({
+    adaptiveEval: {
+      answerQuality: { scored: true, deterministicPass: true, requiredAssertions: { coverage: 1 }, citationSupport: { valid: true } },
+      routerEval: { scored: true, abstentionCorrect: null },
+      latencyMs: 110,
+    },
+    baselineEval: {
+      answerQuality: { scored: true, deterministicPass: false, requiredAssertions: { coverage: 0.5 }, citationSupport: { valid: true } },
+      routerEval: { scored: true, abstentionCorrect: null },
+      latencyMs: 100,
+    },
+  })
+
+  assert.equal(delta.scored, true)
+  assert.equal(delta.deterministicPassDelta, 1)
+  assert.equal(delta.assertionCoverageDelta, 0.5)
+  assert.equal(delta.citationSupportDelta, 0)
+  assert.equal(delta.latencyDeltaMs, 10)
+})
+
+test('buildAdaptiveOutcomeComparison joins adaptive and baseline reports by question id', () => {
+  const adaptiveReport = {
+    perQuestion: [
+      {
+        id: 'q1',
+        modes: {
+          agentic: {
+            answerQuality: { scored: true, deterministicPass: true, requiredAssertions: { coverage: 1 }, citationSupport: { valid: true } },
+            routerEval: { scored: true, abstentionCorrect: null },
+            latencyMs: 120,
+          },
+        },
+      },
+    ],
+  }
+  const baselineReport = {
+    perQuestion: [
+      {
+        id: 'q1',
+        modes: {
+          'agentic-baseline': {
+            answerQuality: { scored: true, deterministicPass: false, requiredAssertions: { coverage: 0.5 }, citationSupport: { valid: true } },
+            routerEval: { scored: true, abstentionCorrect: null },
+            latencyMs: 100,
+          },
+        },
+      },
+    ],
+  }
+
+  const comparison = buildAdaptiveOutcomeComparison({ adaptiveReport, baselineReport })
+
+  assert.equal(comparison.joinedCount, 1)
+  assert.equal(comparison.summary.scored, 1)
+  assert.equal(comparison.summary.deterministicPassDelta, 1)
+  assert.equal(comparison.summary.assertionCoverageDelta, 0.5)
+})
+
+test('validateQuestion accepts adaptiveExpectation and adaptive objectives', () => {
+  assert.doesNotThrow(() => validateQuestion({
+    id: 'adaptive-q',
+    question: 'q',
+    expectedNoteIds: ['n1'],
+    expectedChunkIds: [],
+    mustCite: true,
+    evalObjectives: ['adaptive-readiness', 'adaptive-outcome'],
+    adaptiveExpectation: {
+      initialLabel: 'ranking_uncertain',
+      fallbackAction: 'cross-rerank',
+      finalLabel: 'enough',
+      shouldAnswerFromNotes: true,
+      rationale: 'hard negative ranking',
+    },
+  }, 0))
+})
+
+test('validateQuestion rejects deferred local_context_missing adaptive label', () => {
+  assert.throws(() => validateQuestion({
+    id: 'adaptive-bad',
+    question: 'q',
+    expectedNoteIds: ['n1'],
+    expectedChunkIds: [],
+    mustCite: true,
+    adaptiveExpectation: {
+      initialLabel: 'local_context_missing',
+      fallbackAction: 'context-expansion',
+      finalLabel: 'enough',
+      shouldAnswerFromNotes: true,
+      rationale: 'deferred branch',
+    },
+  }, 0), /adaptiveExpectation/)
 })
