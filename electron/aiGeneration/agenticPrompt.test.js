@@ -1,0 +1,71 @@
+const test = require('node:test')
+const assert = require('node:assert/strict')
+
+const { AGENTIC_SYSTEM_PROMPT } = require('./agenticPrompt')
+
+test('agentic prompt requires abstention when note-existence search has no evidence', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /我的笔记里有没有/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /没有在.*笔记.*找到/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不要.*通用知识/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不能.*猜/)
+})
+
+test('agentic prompt requires citations to directly support the cited claim', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /直接支撑/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /同一句/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /只.*相关.*不.*支撑/)
+})
+
+test('agentic prompt requires valid bracket citation ids instead of list numbers', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /有效.*citationId/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /方括号/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不要用.*①/)
+})
+
+test('agentic prompt requires exact local terms and multi-part answers to be preserved', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /精确.*术语/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /字段名/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /配置.*key/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /约束.*短语/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /逐字/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /绝对不要/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /多.*部分/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /分别.*显式/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不能合并概括/)
+})
+
+test('agentic prompt requires exact constraint phrases and follow-up searches for mechanism names', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /等式/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /必须/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /只能/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /完整短语/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /对应什么防护/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /机制名/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /配置名/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /再检索/)
+})
+
+test('agentic prompt requires short must-preserve terms to be copied even when paraphrase is natural', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /短词/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不要用同义改写替代/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /小 chunk 负责找准/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /避免重复计算 embedding/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /答案要点/)
+})
+
+test('agentic prompt tells model to trust searchNotes readiness fields', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /readiness\.finalLabel/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /answer_from_evidence/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /answer_supported_parts_only/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /abstain_no_evidence/)
+})
+
+test('agentic prompt does not keep generic three-search repair loop', () => {
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /最多累计 3 次/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /第一次检索证据不充分时，可以用不同 query 再次调用/)
+})
+
+test('agentic prompt only allows another tool call for explicit new sub-question', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /新的子问题/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不要为了修复同一个检索结果反复调用/)
+})
