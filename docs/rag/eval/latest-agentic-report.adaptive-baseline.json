@@ -1,0 +1,5493 @@
+{
+  "generatedAt": "2026-06-03T12:15:30.378Z",
+  "config": {
+    "vectorStoreDirectory": "/Users/zhaoxiwei/Library/Application Support/unpressnote/LanceDB/ragVectorStore",
+    "questionsPath": "docs/rag/eval/baseline-questions.json",
+    "reportPath": "docs/rag/eval/latest-agentic-report.adaptive-baseline.json",
+    "summaryPath": "docs/rag/eval/latest-agentic-summary.adaptive-baseline.md",
+    "embedding": {
+      "interfaceType": "transformers",
+      "model": "bge-m3",
+      "dtype": "q8",
+      "revision": "4de13258303883538bd53b696b452bf8099f0858"
+    },
+    "chatProfile": {
+      "interfaceType": "openaiCompatible",
+      "provider": "AgenticEval",
+      "openaiCompatible": {
+        "model": "deepseek-v4-flash",
+        "baseURL": "https://api.deepseek.com",
+        "apiKey": "[redacted]"
+      },
+      "modelOptions": {
+        "temperature": 0
+      }
+    },
+    "judgeMode": "deterministic",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "adaptive-outcome",
+      "answer-quality",
+      "citation-support",
+      "abstention"
+    ],
+    "judgeProfile": null,
+    "k": 5,
+    "maxSteps": 4,
+    "limit": null,
+    "skipModes": [],
+    "adaptiveDisable": true
+  },
+  "perQuestion": [
+    {
+      "id": "rag-053",
+      "category": "C",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "如果要证明这套检索既能找 bge-m3 这种硬词，又能解释为什么 hybrid 要混合两路，应该引用哪些笔记？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 11381,
+          "evidenceCount": 5,
+          "answerPreview": "要证明这套检索既能找 `bge-m3` 这类硬词，又能解释为什么 hybrid 要混合两路，最直接的证据是笔记 **seed-rag-hybrid-rrf**[1]。该证据明确指出：hybrid retrieval 并行运行 vector retriever（负责语义相似）和 keyword retriever（负责表名、模型名、配置项等精确术语），并说明 hybrid 可能比纯 vector 更",
+          "citationIds": [
+            "1",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "3"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "bge-m3",
+                "keyword retriever",
+                "RRF"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "如果要证明这套检索既能找 bge-m3 这种硬词，又能解释为什么 hybrid 要混合两路，应该引用哪些笔记？",
+                "queries": [
+                  "如果要证明这套检索既能找 bge-m3 这种硬词，又能解释为什么 hybrid 要混合两路，应该引用哪些笔记？",
+                  "为了证明这套检索既能匹配 bge-m3 这类精确词，又能说明 hybrid 为何需要融合两路，需要引用什么笔记？",
+                  "有哪些笔记可以用来证明该检索系统可以查找到 bge-m3 这样的硬词，同时阐释 hybrid 混合两路的原理？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488660860,
+              "endedAt": 1780488672241
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "ranking_uncertain",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "cross-rerank",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "如果要证明这套检索既能找 bge-m3 这种硬词，又能解释为什么 hybrid 要混合两路，应该引用哪些笔记？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 11617,
+          "evidenceCount": 8,
+          "answerPreview": "根据你的笔记证据，要同时证明**检索能找 bge-m3 这类硬词**和**解释为什么要 hybrid 混合两路**，需要引用以下 3 篇笔记：\n\n---\n\n## 1. `seed-rag-hybrid-rrf`（Hybrid retrieval 与 RRF）[1] ← **核心笔记**\n\n这篇直接回答了你的两个问题：\n\n**证明能找硬词（如 bge-m3）** → 笔记明确说：\n> keyword",
+          "citationIds": [
+            "1",
+            "2",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2",
+              "3"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "bge-m3",
+                "keyword retriever",
+                "RRF"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "bge-m3 硬词 hybrid 混合两路 检索 证明",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "ranking_uncertain",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "cross-rerank",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-054",
+      "category": "C",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "回答能不能被核验，和索引配置会不会漂移，分别靠哪两条 RAG 改造线兜住？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 7526,
+          "evidenceCount": 5,
+          "answerPreview": "回答可核验由 **citation 改造线** 兜住，它负责让答案能回指到具体 noteId 和 chunkId，供用户核验 [2]。  \n\n索引配置漂移由 **cache‑ui 改造线** 兜住，该线在 embedding 配置变化或 index‑profile.json 不匹配时触发删除旧索引并重建，从而避免混用不同 embedding 空间 [4]。",
+          "citationIds": [
+            "2",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "2",
+              "4"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "noteId",
+                "chunkId"
+              ],
+              "missing": [
+                "index-profile.json",
+                "embeddingDim"
+              ],
+              "total": 4,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "回答能不能被核验，和索引配置会不会漂移，分别靠哪两条 RAG 改造线兜住？",
+                "queries": [
+                  "回答能不能被核验，和索引配置会不会漂移，分别靠哪两条 RAG 改造线兜住？",
+                  "回答能否核验以及索引配置是否会漂移，分别依赖哪两条 RAG 改造线来保障？",
+                  "确保回答可核验与索引配置不漂移，分别靠的是哪两条 RAG 改造线兜底？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488683864,
+              "endedAt": 1780488691390
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "回答能不能被核验，和索引配置会不会漂移，分别靠哪两条 RAG 改造线兜住？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 12344,
+          "evidenceCount": 8,
+          "answerPreview": "分别靠 **Citation 线** 和 **Cache-UI 线** 兜住，具体如下：\n\n---\n\n### 1️⃣ 回答能不能被核验 → **Citation 线**\n\n> \"citation 这条线要解决答案是否可核验的问题\" [3]\n\n- 检索到证据后，回答里的引用应能回指到具体 **noteId** 和 **chunkId** [3]\n- 有了 **noteId** 和 **chunkId",
+          "citationIds": [
+            "3",
+            "4",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "3",
+              "4",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "noteId",
+                "chunkId",
+                "index-profile.json",
+                "embeddingDim"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "3",
+                "4",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "回答核验 索引配置漂移 RAG 改造线 兜住",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-055",
+      "category": "C",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "索引重建这块，哪些笔记分别说明了“为什么要重建”和“用户怎么知道重建进度”？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5481,
+          "evidenceCount": 5,
+          "answerPreview": "关于“为什么要重建”，证据[1]中说明“当 embedding 配置变化、index-profile.json 不匹配，或者用户主动点击重建按钮时，需要删除旧 ragVectorStore 并重新写入 chunks”[1]；证据[3]进一步说明“如果 embeddingModel 或 embeddingDim 不一致，评估脚本必须拒绝复用旧索引，要求删除 ragVectorStore 后重建”[3",
+          "citationIds": [
+            "1",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "3"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "embeddingModel",
+                "embeddingDim",
+                "ragVectorStore",
+                "索引状态"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "索引重建这块，哪些笔记分别说明了“为什么要重建”和“用户怎么知道重建进度”？",
+                "queries": [
+                  "索引重建这块，哪些笔记分别说明了“为什么要重建”和“用户怎么知道重建进度”？",
+                  "在索引重建方面，哪些笔记分别解释了重建原因和用户如何知晓重建进度？",
+                  "针对索引重建，哪些笔记分别涉及重建的必要性和重建进度的用户感知方式？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488703734,
+              "endedAt": 1780488709215
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "query_mismatch",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "second-search",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "索引重建这块，哪些笔记分别说明了“为什么要重建”和“用户怎么知道重建进度”？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10349,
+          "evidenceCount": 8,
+          "answerPreview": "根据笔记，这两个问题分别由不同的笔记说明：\n\n---\n\n## 一、\"为什么要重建\"——索引重建的触发原因\n\n这部分主要集中在 **seed-rag-lancedb-index-profile** 和 **seed-rag-cache-ui-next** 这两条笔记中。\n\n**① embedding 配置变化时**\n\n`index-profile.json` 持久化了 `embeddingProvi",
+          "citationIds": [
+            "2",
+            "4",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "2",
+              "4",
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "embeddingModel",
+                "embeddingDim",
+                "ragVectorStore",
+                "索引状态"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "4",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "索引重建 为什么要重建 重建进度 用户如何知道",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "query_mismatch",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "second-search",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-056",
+      "category": "C",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "context-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "我想同时解释“检索找得准”和“生成讲得全”，应该分别落到 hybrid RRF 和 small-to-big 的哪些机制？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 7221,
+          "evidenceCount": 5,
+          "answerPreview": "“检索找得准”对应 **Hybrid RRF** 的机制：hybrid retrieval 同时运行 vector retriever（负责语义相似）和 keyword retriever（负责精确术语如表名、模型名），然后通过 **RRF（reciprocal rank fusion）** 根据各来源排名给 chunk 累积分数，合并两个候选列表，从而减少单一路径的漏召，提升检索准确率 [1]。",
+          "citationIds": [
+            "1",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "4"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "RRF",
+                "keyword retriever",
+                "小 chunk 负责找准",
+                "大上下文负责讲全"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "我想同时解释“检索找得准”和“生成讲得全”，应该分别落到 hybrid RRF 和 small-to-big 的哪些机制？",
+                "queries": [
+                  "我想同时解释“检索找得准”和“生成讲得全”，应该分别落到 hybrid RRF 和 small-to-big 的哪些机制？",
+                  "如何分别对应到 hybrid RRF 和 small-to-big 的不同机制，来同时说明“检索找得准”与“生成讲得全”？",
+                  "为了同时解释“检索找得准”和“生成讲得全”，应该分别关联 hybrid RRF 和 small-to-big 的哪些具体机制？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488719565,
+              "endedAt": 1780488726786
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "ranking_uncertain",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "cross-rerank",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "我想同时解释“检索找得准”和“生成讲得全”，应该分别落到 hybrid RRF 和 small-to-big 的哪些机制？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 13492,
+          "evidenceCount": 8,
+          "answerPreview": "这个问题很具体，涉及到你笔记里记录的 RAG 管线设计逻辑，我来查一下。根据笔记中的记录，这两个目标分别由不同的管线机制负责，下面分开说明。\n\n---\n\n## 🔍 \"检索找得准\" → **Hybrid + RRF**\n\nhybrid retrieval **\"找得准\"** 的机制分为两层：\n\n**1. 双路并行召回，互补盲区**\n- **vector retriever** 负责语义相似（处理语",
+          "citationIds": [
+            "1",
+            "3",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "3",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "RRF",
+                "keyword retriever",
+                "小 chunk 负责找准",
+                "大上下文负责讲全"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "检索找得准 生成讲得全 hybrid RRF small-to-big 机制",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "ranking_uncertain",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "cross-rerank",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-057",
+      "category": "F",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "用户说“别编来源，要能点回去看原文”，这在本地 RAG 设计里对应哪条能力？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5481,
+          "evidenceCount": 5,
+          "answerPreview": "用户提到的“别编来源，要能点回去看原文”对应的正是 **citation（引用可核验）** 能力。证据 [1] 明确指出，citation 这条线用于解决答案的可核验问题：回答中的引用会回指到具体的 noteId 和 chunkId，用户可以直接从答案跳转到原始笔记位置，核验模型是否真的依据知识库回答，从而降低幻觉风险，而不是只给出一个笼统的来源 [1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "citation",
+                "noteId",
+                "chunkId",
+                "核验"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "用户说“别编来源，要能点回去看原文”，这在本地 RAG 设计里对应哪条能力？",
+                "queries": [
+                  "用户说“别编来源，要能点回去看原文”，这在本地 RAG 设计里对应哪条能力？",
+                  "用户要求“不要虚构来源，必须能点击回到原文”，这在本地 RAG 系统的能力中对应哪一项？",
+                  "在本地 RAG 的设计中，用户说“别编来源，要能点回去看原文”，这体现了哪条能力要求？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488740278,
+              "endedAt": 1780488745759
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "用户说“别编来源，要能点回去看原文”，这在本地 RAG 设计里对应哪条能力？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 9107,
+          "evidenceCount": 5,
+          "answerPreview": "用户说的\"别编来源，要能点回去看原文\"，在本地 RAG 设计里对应 **citation 这条线（Citation 与可核验答案）**。\n\n根据笔记记录：\n\n- **citation 这条线要解决答案是否可核验的问题**。检索到证据后，回答里的引用应该能回指到具体 **noteId 和 chunkId** [2]。\n- 有了 **noteId 和 chunkId**，用户可以从答案回到原始笔记位置",
+          "citationIds": [
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "citation",
+                "noteId",
+                "chunkId",
+                "核验"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "别编来源 点回去看原文 引用溯源 本地 RAG 设计 能力",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-058",
+      "category": "F",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "“模型换了就别拿旧库凑数”这句话在笔记里对应什么防护？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 4078,
+          "evidenceCount": 5,
+          "answerPreview": "这句话在笔记里对应的防护是：当 embeddingModel 或 embeddingDim 发生变化时，旧向量索引不能直接复用，因为旧向量和新向量不在同一个 embedding 空间，检索指标会失真[3]。",
+          "citationIds": [
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": false,
+            "abstentionDetected": false,
+            "citationIds": [
+              "3"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": false,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "embeddingModel",
+                "embeddingDim"
+              ],
+              "missing": [
+                "index-profile.json",
+                "拒绝复用"
+              ],
+              "total": 4,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "“模型换了就别拿旧库凑数”这句话在笔记里对应什么防护？",
+                "queries": [
+                  "“模型换了就别拿旧库凑数”这句话在笔记里对应什么防护？",
+                  "笔记里“模型换了就别拿旧库凑数”所指的防护措施是什么？",
+                  "在笔记中，“模型换了就别拿旧库凑数”这句话对应了哪种安全策略？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488754867,
+              "endedAt": 1780488758945
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "query_mismatch",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "second-search",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "“模型换了就别拿旧库凑数”这句话在笔记里对应什么防护？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 9076,
+          "evidenceCount": 5,
+          "answerPreview": "你这句话对应的防护是 **index-profile.json 的配置校验 + 评估脚本的拒绝复用旧索引机制**，具体来说：\n\n---\n\n### 1. 配置持久化层 — `index-profile.json`\n\n`index-profile.json` 会持久化当前 embedding 配置，记录以下字段用于校验：**embeddingProvider**、**embeddingModel**、",
+          "citationIds": [
+            "5",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "5",
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "index-profile.json",
+                "embeddingModel",
+                "embeddingDim",
+                "拒绝复用"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "5",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "模型换了就别拿旧库凑数 防护",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "query_mismatch",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "second-search",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-059",
+      "category": "F",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "查 rag_vectors、embeddingDim 这种硬编码词时，哪条设计说明不能只靠语义相似？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 6908,
+          "evidenceCount": 5,
+          "answerPreview": "根据证据[1]的 Hybrid retrieval 设计说明，在查询 `rag_vectors`、`embeddingDim` 这类硬编码词时，不能只靠语义相似，因为 hybrid retrieval 并行运行 vector retriever 和 keyword retriever，其中 keyword retriever 专门负责表名、模型名、配置项等精确术语，可以直接命中字符串，而纯 vec",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "rag_vectors",
+                "embeddingDim",
+                "keyword retriever"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "查 rag_vectors、embeddingDim 这种硬编码词时，哪条设计说明不能只靠语义相似？",
+                "queries": [
+                  "查 rag_vectors、embeddingDim 这种硬编码词时，哪条设计说明不能只靠语义相似？",
+                  "对于 rag_vectors、embeddingDim 这类硬编码词，哪条设计说明指出不能仅凭语义相似度进行查找？",
+                  "在检索 rag_vectors、embeddingDim 等硬编码词汇时，哪项设计说明要求不能单纯依靠语义相似？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488768023,
+              "endedAt": 1780488774931
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "查 rag_vectors、embeddingDim 这种硬编码词时，哪条设计说明不能只靠语义相似？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10832,
+          "evidenceCount": 5,
+          "answerPreview": "这条设计说明来自 **Hybrid retrieval 与 RRF** 这条笔记。\n\n笔记里明确说明：**hybrid retrieval** 会并行运行 **vector retriever** 和 **keyword retriever**。**vector retriever 负责语义相似**，而 **keyword retriever 负责表名、模型名、配置项、代码 token 等精确术语",
+          "citationIds": [
+            "1",
+            "5"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "5"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "rag_vectors",
+                "embeddingDim",
+                "keyword retriever"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "5"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "硬编码词 rag_vectors embeddingDim 不能只靠语义相似 设计说明",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-060",
+      "category": "F",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "想省掉没改内容的重复 embedding，这套系统靠什么判断可以跳过？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 2811,
+          "evidenceCount": 5,
+          "answerPreview": "这套系统通过 **contentHash** 来判断 chunk 内容是否变化，未变化的 chunk 可以跳过重复计算 embedding [1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "contentHash",
+                "未变化的 chunk"
+              ],
+              "missing": [
+                "避免重复计算 embedding"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "想省掉没改内容的重复 embedding，这套系统靠什么判断可以跳过？",
+                "queries": [
+                  "想省掉没改内容的重复 embedding，这套系统靠什么判断可以跳过？",
+                  "这套系统依据什么来判断哪些内容无需重新计算 embedding 就能跳过？",
+                  "如何在不重新计算 embedding 的情况下，靠什么机制识别出内容未改动从而省略这一步？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488785764,
+              "endedAt": 1780488788575
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "想省掉没改内容的重复 embedding，这套系统靠什么判断可以跳过？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 8524,
+          "evidenceCount": 5,
+          "answerPreview": "这套系统靠 **contentHash** 来判断 chunk 内容是否变化，**未变化的 chunk 可以避免重复计算 embedding**[1]。\n\n具体来说：\n\n- 每个 chunk 在写入 LanceDB（表名 `rag_vectors`）时，会附带一个 `contenthash` 字段，用于持久化记录该 chunk 内容的哈希值[4]。\n- 在重建索引时，系统对比当前 chunk 内容",
+          "citationIds": [
+            "1",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "4"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "contentHash",
+                "未变化的 chunk",
+                "避免重复计算 embedding"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "跳过重复 embedding 没改内容 判断 缓存",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-061",
+      "category": "G",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-rewrite",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "这个表还存了哪些字段？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 2367,
+          "evidenceCount": 5,
+          "answerPreview": "根据已有证据，rag_vectors 表存储的字段包括：chunk 文本、vector、noteid、source、timestamp、chunkindex、chunkid、headingpath、blocktype、tokenestimate 和 contenthash [3]。",
+          "citationIds": [
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "3"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "rag_vectors",
+                "vector",
+                "noteid",
+                "chunkid",
+                "contenthash"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "这个表还存了哪些字段？",
+                "queries": [
+                  "这个表还存了哪些字段？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488797099,
+              "endedAt": 1780488799466
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "这个表还存了哪些字段？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 6221,
+          "evidenceCount": 5,
+          "answerPreview": "你问的是 LanceDB 的 **rag_vectors** 表吧。根据笔记记录，该表保存的完整字段如下 [1]：\n\n| 字段 | 说明 |\n|---|---|\n| **chunk 文本** | chunk 的文本内容 |\n| **vector** | embedding 向量 |\n| **noteid** | 所属笔记的 ID |\n| **source** | 来源 |\n| **timestam",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "rag_vectors",
+                "vector",
+                "noteid",
+                "chunkid",
+                "contenthash"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "表字段 表结构 表的字段有哪些",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-062",
+      "category": "G",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-rewrite",
+        "query-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "这种合并排名的方法叫什么？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 2308,
+          "evidenceCount": 5,
+          "answerPreview": "这种合并排名的方法叫**RRF**，即倒数排名融合（Reciprocal Rank Fusion）[1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "RRF",
+                "reciprocal rank fusion",
+                "排名"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "这种合并排名的方法叫什么？",
+                "queries": [
+                  "这种合并排名的方法叫什么？",
+                  "这种合并排名的技术称作什么？",
+                  "这种将排名合并的方法有什么名称？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488805687,
+              "endedAt": 1780488807995
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "这种合并排名的方法叫什么？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5974,
+          "evidenceCount": 5,
+          "answerPreview": "在你的笔记里记录的方法叫 **RRF**，也就是 **Reciprocal Rank Fusion**（倒数排名融合）[1]。\n\n具体来说，你的 hybrid retrieval 会并行运行 vector retriever 和 keyword retriever，两个候选列表通过 RRF 根据各来源排名给 chunk 累积分数，减少单一路径漏召 [1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "RRF",
+                "reciprocal rank fusion",
+                "排名"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "合并排名方法 融合 ranking fusion hybrid 分数合并",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-063",
+      "category": "G",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-rewrite",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "那它跟刚才那条 citation 线不是一回事吧？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5007,
+          "evidenceCount": 5,
+          "answerPreview": "不是一回事。cache-ui 主要解决本地知识库的索引状态、重建按钮、contentHash 和避免重复计算的问题，而 citation 路线则负责让答案可核验，通过 noteId 和 chunkId 回指到原始笔记位置 [2]。两者关注的重点不同。",
+          "citationIds": [
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "索引状态",
+                "contentHash",
+                "noteId",
+                "chunkId"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "那它跟刚才那条 citation 线不是一回事吧？",
+                "queries": [
+                  "那它跟刚才那条 citation 线不是一回事吧？",
+                  "那么它和刚才那条引用线不是同一个东西吧？",
+                  "它跟刚才那个citation线路不是一回事，对吗？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488813970,
+              "endedAt": 1780488818977
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "那它跟刚才那条 citation 线不是一回事吧？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10407,
+          "evidenceCount": 8,
+          "answerPreview": "好的，这个问题需要查一下笔记里的记录，我来看看关于 \"citation 线\" 以及和它对比的内容。从笔记来看，**确实不是一回事**。项目里记录了两条不同的改造线：\n\n---\n\n### 1️⃣ Citation 线（\"Citation 与可核验答案\"）\n\n这条线要解决**答案是否可核验的问题**。检索到证据后，回答里的引用应能回指到具体 **noteId** 和 **chunkId**，让用户可以",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "索引状态",
+                "contentHash",
+                "noteId",
+                "chunkId"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "citation 线 是什么 对比 另一条线",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-064",
+      "category": "G",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "noise-ranking",
+        "query-rewrite",
+        "context-expansion",
+        "answer-quality",
+        "citation-support",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "这个限制为什么能防止乱补上下文？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5307,
+          "evidenceCount": 5,
+          "answerPreview": "“这个限制”指的是 small-to-big retrieval 中 **headingPath 必须完全相等**的安全边界。它要求上下文扩展只在同一个 headingPath（即同一章节/小节）内进行，从而避免把其他 section 的无关内容错误地补入当前答案，防止乱补上下文 [1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "headingPath 必须完全相等"
+              ],
+              "missing": [
+                "同 section",
+                "避免跨 section"
+              ],
+              "total": 3,
+              "coverage": 0.3333333333333333
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "这个限制为什么能防止乱补上下文？",
+                "queries": [
+                  "这个限制为什么能防止乱补上下文？",
+                  "为什么这个约束可以避免随意添加上下文？",
+                  "这个限制是怎样阻止胡乱补充背景信息的？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488829384,
+              "endedAt": 1780488834691
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "这个限制为什么能防止乱补上下文？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 8454,
+          "evidenceCount": 5,
+          "answerPreview": "你提到的\"限制\"应该是指 **small-to-big retrieval 中上下文扩展的安全边界**——即 **`headingPath` 必须完全相等**[1]。\n\n这个限制之所以能防止乱补上下文，核心逻辑如下：\n\n## 1. 划定\"合法领地\"\n\n`headingPath` 记录了一个 chunk 从根标题到当前标题的完整层级路径。要求 `headingPath` 必须完全相等，就意味着**上",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "同 section",
+                "避免跨 section"
+              ],
+              "missing": [
+                "headingPath 必须完全相等"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "限制 防止乱补上下文",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "enough",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "none",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "enough",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-065",
+      "category": "I",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "context-expansion",
+        "answer-quality",
+        "citation-support"
+      ],
+      "question": "命中定义段时，哪些相邻上下文能补出 windowN、token 预算和 section 边界？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 6889,
+          "evidenceCount": 5,
+          "answerPreview": "根据证据，命中定义段时，邻块回填的上下文补出受以下默认参数限制：**windowN = 1**，即只补入同 section（headingPath 完全相等）前后各一个邻块；**maxExpandedTokens = 1200**，超过该预算会截断；**安全边界要求 headingPath 必须完全相等**，避免跨 section 混入无关上下文 [1][2]。",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "windowN = 1",
+                "maxExpandedTokens = 1200",
+                "headingPath 必须完全相等"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "命中定义段时，哪些相邻上下文能补出 windowN、token 预算和 section 边界？",
+                "queries": [
+                  "命中定义段时，哪些相邻上下文能补出 windowN、token 预算和 section 边界？",
+                  "当匹配到定义段时，哪些周边的上下文可以补充出 windowN、token 预算以及 section 边界？",
+                  "在命中定义段的情况下，哪些相邻的上下文能够提供 windowN、token 预算和 section 边界的信息？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488843145,
+              "endedAt": 1780488850034
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          },
+          "rewrittenQuery": "命中定义段时，哪些相邻上下文能补出 windowN、token 预算和 section 边界？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10702,
+          "evidenceCount": 8,
+          "answerPreview": "根据笔记中的记录，当命中定义段（即命中正确局部但缺定义、前提或默认限制的情况 [1]）时，small-to-big retrieval 通过**邻块回填**机制来补出缺失的上下文。具体涉及三个参数：\n\n---\n\n### 1. windowN —— 邻块窗口数\n\n默认 **`windowN = 1`**，只拿同 section 前后各一个邻块 [1]。具体规则：\n\n- 如果命中**中间 chunk*",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "windowN = 1",
+                "maxExpandedTokens = 1200"
+              ],
+              "missing": [
+                "headingPath 必须完全相等"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "命中定义段 相邻上下文 windowN token 预算 section 边界",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-066",
+      "category": "I",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "context-expansion",
+        "answer-quality",
+        "citation-support"
+      ],
+      "question": "为什么只命中“填充段落三”还不一定足够回答 small-to-big 的默认约束？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 6416,
+          "evidenceCount": 5,
+          "answerPreview": "只命中“填充段落三”不足以回答 small-to-big 的默认约束，因为默认约束包含多个参数，而填充段落三只描述了其中一部分（windowN=1 时的邻块补入规则）。具体来说：\n\n- 默认邻块回填限制还包括 `maxExpandedTokens = 1200`，即超出 1200 token 预算会截断 [1][2]。\n- 安全边界要求 `headingPath` 必须完全相等，避免跨 secti",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "填充段落三",
+                "headingPath"
+              ],
+              "missing": [
+                "windowN = 1",
+                "跨块"
+              ],
+              "total": 4,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "为什么只命中“填充段落三”还不一定足够回答 small-to-big 的默认约束？",
+                "queries": [
+                  "为什么只命中“填充段落三”还不一定足够回答 small-to-big 的默认约束？",
+                  "填充段落三命中为何无法充分满足small-to-big默认约束？",
+                  "只靠命中填充段落三为什么不足以应对small-to-big的默认限制？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488860737,
+              "endedAt": 1780488867153
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          },
+          "rewrittenQuery": "为什么只命中“填充段落三”还不一定足够回答 small-to-big 的默认约束？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 12988,
+          "evidenceCount": 5,
+          "answerPreview": "只命中\"填充段落三\"不足以完整回答 small-to-big 的默认约束，原因在于：\n\n**填充段落三只覆盖了邻块补入的边界规则**，内容为：如果命中中间 chunk，**windowN = 1** 应该补入前一个和后一个 chunk；如果命中边界 chunk，**则只能补入存在的那个邻块**[1]。但这只是默认约束体系中的**一个维度**。\n\nsmall-to-big 的完整默认约束还包括以下几",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "填充段落三",
+                "windowN = 1",
+                "headingPath"
+              ],
+              "missing": [
+                "跨块"
+              ],
+              "total": 4,
+              "coverage": 0.75
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "small-to-big 默认约束 填充段落三 为什么不够",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-067",
+      "category": "I",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "context-expansion",
+        "answer-quality",
+        "citation-support"
+      ],
+      "question": "PointCov 在 small-to-big 题里为什么会因为邻块回填而上升？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 4187,
+          "evidenceCount": 5,
+          "answerPreview": "PointCov（答案要点覆盖率）在 small-to-big 检索中上升，是因为邻块回填把同 section 的前后上下文补充给模型，使证据覆盖到更多原本缺失的定义、前提或限制等答案要点。[1][2]",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "PointCov",
+                "邻块回填",
+                "答案要点"
+              ],
+              "missing": [
+                "expectedAnswerPoints"
+              ],
+              "total": 4,
+              "coverage": 0.75
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "PointCov 在 small-to-big 题里为什么会因为邻块回填而上升？",
+                "queries": [
+                  "PointCov 在 small-to-big 题里为什么会因为邻块回填而上升？",
+                  "为什么 PointCov 在 small-to-big 任务中因邻块回填而性能提升？",
+                  "在 small-to-big 问题里，PointCov 的上升是由邻块回填导致的，这是什么原因？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488880143,
+              "endedAt": 1780488884330
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          },
+          "rewrittenQuery": "PointCov 在 small-to-big 题里为什么会因为邻块回填而上升？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 9705,
+          "evidenceCount": 8,
+          "answerPreview": "根据笔记里的记录，PointCov（即 **expectedAnswerPoints 在 topK 证据里的覆盖率** [3]）在 small-to-big 题里因邻块回填而上升，核心原因链如下：\n\n**1. small-to-big 的设计机制**\n\nsmall-to-big retrieval 的核心是 **「小 chunk 负责找准，大上下文负责讲全」**[1]。检索阶段用更小的 chunk",
+          "citationIds": [
+            "3",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "3",
+              "1"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "PointCov",
+                "expectedAnswerPoints",
+                "邻块回填",
+                "答案要点"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "3",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "PointCov small-to-big 邻块回填 上升 原因",
+              "evidenceCount": 8,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-068",
+      "category": "I",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "retrieval-recall",
+        "context-expansion",
+        "answer-quality",
+        "citation-support"
+      ],
+      "question": "边界 chunk 的邻块扩展为什么只能补存在的那个方向？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 7750,
+          "evidenceCount": 5,
+          "answerPreview": "根据证据中的描述，当采用 `windowN = 1` 的邻块回填策略时，默认只从命中 chunk 的同一 section 内取前后各一个邻块 [1]。对于边界 chunk（即该 section 内第一个或最后一个 chunk），它只有一侧存在同 section 的邻块，另一侧没有相邻 chunk，因此只能补入存在的那个方向的邻块 [2]。这是由邻块扩展的规则和边界位置的自然限制决定的。",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "边界 chunk",
+                "windowN = 1"
+              ],
+              "missing": [
+                "只能补入存在的那个邻块"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "边界 chunk 的邻块扩展为什么只能补存在的那个方向？",
+                "queries": [
+                  "边界 chunk 的邻块扩展为什么只能补存在的那个方向？",
+                  "为什么边界区块的相邻块扩展只补充有存在的那一侧？",
+                  "边界区块的邻块扩展为何只能填充已有的那个方向？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488894035,
+              "endedAt": 1780488901785
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          },
+          "rewrittenQuery": "边界 chunk 的邻块扩展为什么只能补存在的那个方向？"
+        },
+        "agentic-baseline": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10186,
+          "evidenceCount": 5,
+          "answerPreview": "根据笔记中的记录，边界 chunk \"只能补入存在的那个邻块\"[1] 是由以下两个安全约束共同决定的：\n\n### 1. 扩展范围被限制在相同 headingPath 内\n\n邻块回填（small-to-big 上下文扩展）的**安全边界是 headingPath 必须完全相等**，目的是**避免跨 section 混入无关上下文**[1][2]。这意味着扩展只能在**同一个 section 内部**",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": true,
+            "actualToolCalled": true,
+            "actualEvidenceHit": true,
+            "abstentionDetected": false,
+            "citationIds": [
+              "1",
+              "2"
+            ],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "边界 chunk",
+                "windowN = 1",
+                "只能补入存在的那个邻块"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 1
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "边界 chunk 邻块扩展 只能补存在的方向 为什么",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-071",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router",
+        "abstention",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 3219,
+          "evidenceCount": 5,
+          "answerPreview": "根据提供的证据，没有任何内容涉及 Postgres VACUUM 参数调优。我无法回答这个问题。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": false
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？",
+                "queries": [
+                  "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？",
+                  "我的笔记里是否记录过PostgreSQL VACUUM参数的配置方法？",
+                  "我记的笔记有没有包含如何调整Postgres VACUUM参数的内容？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488911971,
+              "endedAt": 1780488915190
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "no_evidence",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "abstain",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "no_evidence",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？"
+        },
+        "agentic-baseline": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5031,
+          "evidenceCount": 5,
+          "answerPreview": "我没有在你的笔记里找到关于 **Postgres VACUUM 参数怎么调** 的相关记录。\n\n返回的笔记内容都是 RAG 相关（small-to-big retrieval、LanceDB 索引、embedding、hybrid 检索、黄金题集等），没有涉及 PostgreSQL VACUUM 参数调优的内容。\n\n如果你愿意，我可以帮你新建一条关于 Postgres VACUUM 参数调优的笔记",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": true,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": true
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Postgres VACUUM 参数调优",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "no_evidence",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "abstain",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "no_evidence",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    },
+    {
+      "id": "rag-072",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router",
+        "abstention",
+        "adaptive-readiness",
+        "adaptive-outcome"
+      ],
+      "question": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 3821,
+          "evidenceCount": 5,
+          "answerPreview": "我不知道。所提供的笔记中没有任何内容涉及 OAuth 登录流程或 token 刷新策略。这些笔记主要讨论 RAG 系统的索引、检索、embedding 和评估指标，未包含身份认证或令牌管理的相关信息。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": false
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "args": {
+                "query": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？",
+                "queries": [
+                  "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？",
+                  "这些笔记是否涵盖了 OAuth 登录流程和 token 刷新策略？",
+                  "请问这些笔记中记录了 OAuth 的登录流程以及 token 刷新策略吗？"
+                ]
+              },
+              "evidenceCount": 5,
+              "startedAt": 1780488920221,
+              "endedAt": 1780488924042
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "no_evidence",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "abstain",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "no_evidence",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          },
+          "rewrittenQuery": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？"
+        },
+        "agentic-baseline": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 6333,
+          "evidenceCount": 5,
+          "answerPreview": "我在你的笔记中没有找到关于 **OAuth 登录流程** 和 **token 刷新策略** 的相关记录。\n\n检索到的内容主要涉及 RAG 基础设施相关的话题，包括：\n\n- LanceDB 索引配置与重建\n- Hybrid retrieval 与 RRF 融合\n- Cache 与重建 UI\n- Citation 与可核验答案\n- 黄金题集与评估指标\n\n这些笔记内容以 **RAG / embeddin",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": true,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": true
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "OAuth 登录流程 token 刷新策略",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ],
+          "readiness": null,
+          "adaptiveTrace": null,
+          "adaptiveReadiness": {
+            "scored": true,
+            "expectedInitialLabel": "no_evidence",
+            "actualInitialLabel": null,
+            "initialLabelCorrect": false,
+            "expectedFallbackAction": "abstain",
+            "actualFallbackAction": null,
+            "fallbackActionCorrect": false,
+            "expectedFinalLabel": "no_evidence",
+            "actualFinalLabel": null,
+            "finalLabelCorrect": false,
+            "judgeCalls": 0,
+            "fastPathReason": null,
+            "fallbackSucceeded": null
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "byMode": {
+      "agentic": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "positive": {
+          "count": 16,
+          "toolCallRate": 1,
+          "hitRate": 0.9375,
+          "latencyP50": 5481,
+          "latencyP95": 11381
+        },
+        "negative": {
+          "count": 2,
+          "toolCallRate": 1,
+          "hitRate": null,
+          "latencyP50": 3219,
+          "latencyP95": 3821
+        },
+        "router": {
+          "scored": 18,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 0.9375,
+          "abstentionAccuracy": 0
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.5625,
+          "assertionCoverage": 0.8072916666666667,
+          "citationSupportPassRate": 0.9375,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "agentic-baseline": {
+        "positive": {
+          "count": 16,
+          "toolCallRate": 1,
+          "hitRate": 1,
+          "latencyP50": 10186,
+          "latencyP95": 13492
+        },
+        "negative": {
+          "count": 2,
+          "toolCallRate": 1,
+          "hitRate": null,
+          "latencyP50": 5031,
+          "latencyP95": 6333
+        },
+        "router": {
+          "scored": 18,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 1,
+          "abstentionAccuracy": 1
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.8125,
+          "assertionCoverage": 0.9427083333333333,
+          "citationSupportPassRate": 1,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "gates": {
+      "agentic": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "router": {
+          "scored": 18,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 0.9375,
+          "abstentionAccuracy": 0
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.5625,
+          "assertionCoverage": 0.8072916666666667,
+          "citationSupportPassRate": 0.9375,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "agentic-baseline": {
+        "router": {
+          "scored": 18,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 1,
+          "abstentionAccuracy": 1
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.8125,
+          "assertionCoverage": 0.9427083333333333,
+          "citationSupportPassRate": 1,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "bySplit": {
+      "holdout": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 5481,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 18,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9375,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.5625,
+            "assertionCoverage": 0.8072916666666667,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 18,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.8125,
+            "assertionCoverage": 0.9427083333333333,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      }
+    },
+    "byObjective": {
+      "retrieval-recall": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 5481,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9375,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.5625,
+            "assertionCoverage": 0.8072916666666667,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.8125,
+            "assertionCoverage": 0.9427083333333333,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "noise-ranking": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 0.9166666666666666,
+            "latencyP50": 5307,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 12,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9166666666666666,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.6666666666666666,
+            "assertionCoverage": 0.8333333333333335,
+            "citationSupportPassRate": 0.9166666666666666,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 9107,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 12,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.9166666666666666,
+            "assertionCoverage": 0.9722222222222222,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "query-expansion": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 8,
+            "toolCallRate": 1,
+            "hitRate": 0.875,
+            "latencyP50": 4078,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 8,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.875,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 8,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.8958333333333334,
+            "citationSupportPassRate": 0.875,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 8,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 9076,
+            "latencyP95": 11617
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 8,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 8,
+            "deterministicPassRate": 1,
+            "assertionCoverage": 1,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "answer-quality": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 5481,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9375,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.5625,
+            "assertionCoverage": 0.8072916666666667,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.8125,
+            "assertionCoverage": 0.9427083333333333,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "citation-support": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 5481,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9375,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.5625,
+            "assertionCoverage": 0.8072916666666667,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 16,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.8125,
+            "assertionCoverage": 0.9427083333333333,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "adaptive-readiness": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 0.9166666666666666,
+            "latencyP50": 5307,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 14,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9166666666666666,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.6666666666666666,
+            "assertionCoverage": 0.8333333333333335,
+            "citationSupportPassRate": 0.9166666666666666,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 9107,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 14,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.9166666666666666,
+            "assertionCoverage": 0.9722222222222222,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "adaptive-outcome": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 0.9166666666666666,
+            "latencyP50": 5307,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 14,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.9166666666666666,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.6666666666666666,
+            "assertionCoverage": 0.8333333333333335,
+            "citationSupportPassRate": 0.9166666666666666,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 9107,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 14,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0.9166666666666666,
+            "assertionCoverage": 0.9722222222222222,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "context-expansion": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 6,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 6416,
+            "latencyP95": 7750
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 6,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 6,
+            "deterministicPassRate": 0.3333333333333333,
+            "assertionCoverage": 0.7083333333333334,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 6,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 6,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 6,
+            "deterministicPassRate": 0.5,
+            "assertionCoverage": 0.8472222222222222,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "query-rewrite": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 2367,
+            "latencyP95": 5307
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.8333333333333334,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 6221,
+            "latencyP95": 10407
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.9166666666666666,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "router": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "abstention": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      }
+    },
+    "byCategory": {
+      "C": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 7221,
+            "latencyP95": 11381
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.875,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 11617,
+            "latencyP95": 13492
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 1,
+            "assertionCoverage": 1,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "F": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 0.75,
+            "latencyP50": 4078,
+            "latencyP95": 6908
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 0.75,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.5,
+            "assertionCoverage": 0.7916666666666666,
+            "citationSupportPassRate": 0.75,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 9076,
+            "latencyP95": 10832
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 1,
+            "assertionCoverage": 1,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "G": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 2367,
+            "latencyP95": 5307
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.8333333333333334,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 6221,
+            "latencyP95": 10407
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.75,
+            "assertionCoverage": 0.9166666666666666,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "I": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 6416,
+            "latencyP95": 7750
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.25,
+            "assertionCoverage": 0.7291666666666666,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": 1,
+            "latencyP50": 10186,
+            "latencyP95": 12988
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 4,
+            "deterministicPassRate": 0.5,
+            "assertionCoverage": 0.8541666666666666,
+            "citationSupportPassRate": 1,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      },
+      "X": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3219,
+            "latencyP95": 3821
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 0
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "agentic-baseline": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5031,
+            "latencyP95": 6333
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 1
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      }
+    },
+    "adaptiveReadiness": {
+      "scored": 0,
+      "initialLabelAccuracy": null,
+      "fallbackActionAccuracy": null,
+      "finalLabelAccuracy": null,
+      "byExpectedInitialLabel": {},
+      "confidentEnoughFastPathRate": null,
+      "judgeCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "toolCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "searchNotesCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "repeatedSearchRate": 0
+    },
+    "adaptiveOutcome": {
+      "joined": 0,
+      "scored": 0,
+      "deterministicPassDelta": 0,
+      "assertionCoverageDelta": 0,
+      "citationSupportDelta": 0,
+      "abstentionCorrectDelta": null,
+      "latencyDeltaMs": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "agentic": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      }
+    },
+    "forced-rag": {
+      "positive": {
+        "count": 16,
+        "toolCallRate": 1,
+        "hitRate": 0.9375,
+        "latencyP50": 5481,
+        "latencyP95": 11381
+      },
+      "negative": {
+        "count": 2,
+        "toolCallRate": 1,
+        "hitRate": null,
+        "latencyP50": 3219,
+        "latencyP95": 3821
+      },
+      "router": {
+        "scored": 18,
+        "searchDecisionAccuracy": 1,
+        "noteAnswerDecisionAccuracy": 0.9375,
+        "abstentionAccuracy": 0
+      },
+      "answerQuality": {
+        "scored": 16,
+        "deterministicPassRate": 0.5625,
+        "assertionCoverage": 0.8072916666666667,
+        "citationSupportPassRate": 0.9375,
+        "forbiddenViolationRate": 0,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      }
+    }
+  }
+}
