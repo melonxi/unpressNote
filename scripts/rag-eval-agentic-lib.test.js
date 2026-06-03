@@ -1126,3 +1126,33 @@ test('validateQuestion rejects deferred local_context_missing adaptive label', (
     },
   }, 0), /adaptiveExpectation/)
 })
+
+test('evaluateQuestionResult preserves readiness and adaptiveTrace from mode result', () => {
+  const result = evaluateQuestionResult({
+    question: {
+      id: 'adaptive-q',
+      expectedNoteIds: ['n1'],
+      expectedChunkIds: [],
+      adaptiveExpectation: {
+        initialLabel: 'enough',
+        fallbackAction: 'none',
+        finalLabel: 'enough',
+        shouldAnswerFromNotes: true,
+        rationale: 'fast path',
+      },
+    },
+    modeResult: {
+      answer: 'alpha [1]',
+      toolCalls: [{ toolName: 'searchNotes' }],
+      evidence: [{ noteId: 'n1', chunkId: 'c1', citationId: 1 }],
+      citationValidation: { citationIds: [1], invalidCitationIds: [] },
+      readiness: { initialLabel: 'enough', finalLabel: 'enough', fallbackAction: 'none', judgeCalls: 0, fastPathReason: 'confident evidence' },
+      adaptiveTrace: { policy: 'evidence-gated-v1', stages: [{ name: 'initial' }] },
+    },
+  })
+
+  assert.equal(result.readiness.finalLabel, 'enough')
+  assert.equal(result.adaptiveTrace.policy, 'evidence-gated-v1')
+  assert.equal(result.adaptiveReadiness.scored, true)
+  assert.equal(result.adaptiveReadiness.finalLabelCorrect, true)
+})

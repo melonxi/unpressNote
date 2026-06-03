@@ -18,6 +18,9 @@ const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetrieve
 const { retrieveHybridCandidates } = require('../electron/rag/retrieval/hybridRetriever')
 const { retrieveMultiQuery } = require('../electron/rag/retrieval/multiQueryRetriever')
 const { createHeuristicStrategy } = require('../electron/rag/retrieval/rerankStrategy')
+const { createCrossEncoderStrategy } = require('../electron/rag/retrieval/crossEncoderReranker')
+const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEncoderModel')
+const { expandCandidates, normalizeRows } = require('../electron/rag/retrieval/contextExpander')
 
 const { generateChatCompletion, streamChatCompletion } = require('../electron/aiGeneration/generationClient')
 const { buildSearchNotesTool } = require('../electron/aiGeneration/tools/searchNotes')
@@ -111,6 +114,7 @@ function resolveAgenticConfig(env = process.env) {
       ? Number(env.AIDOC_AGENTIC_MAX_STEPS) : 4,
     limit: parseAgenticLimit(env.AIDOC_AGENTIC_LIMIT),
     skipModes: (env.AIDOC_AGENTIC_SKIP_MODES || '').split(',').map((s) => s.trim()).filter(Boolean),
+    adaptiveDisable: env.AIDOC_RAG_ADAPTIVE_DISABLE === '1',
   }
 }
 
@@ -169,12 +173,27 @@ function buildJudgeProfile(env = process.env) {
 
 function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
   const heuristicStrategy = createHeuristicStrategy()
-  return {
-    async performRAG(queryOrQueries, k, noteId = null) {
+  let crossEncoderStrategy = null
+  const getCrossEncoderStrategy = () => {
+    if (!crossEncoderStrategy) {
+      const scoreFn = createCrossEncoderScoreFn({ inferenceClient: null })
+      crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
+    }
+    return crossEncoderStrategy
+  }
+
+  const adapter = {
+    lastRetrievalTrace: null,
+    async performRAG(queryOrQueries, k, noteId = null, options = {}) {
       const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
+      const rerankStrategy = options.rerankStrategyName === 'cross-encoder'
+        ? getCrossEncoderStrategy()
+        : heuristicStrategy
+
       let candidates
+      let trace
       if (queries.length <= 1) {
-        ;({ candidates } = await retrieveHybridCandidates({
+        ;({ candidates, trace } = await retrieveHybridCandidates({
           query: queries[0],
           k,
           noteId,
@@ -182,25 +201,43 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
           embeddings,
           keywordIndex,
           rerank: true,
-          rerankStrategy: heuristicStrategy,
+          rerankStrategy,
         }))
       } else {
-        ;({ candidates } = await retrieveMultiQuery({
+        ;({ candidates, trace } = await retrieveMultiQuery({
           queries,
           k,
           noteId,
           table,
           embeddings,
           keywordIndex,
-          rerankStrategy: heuristicStrategy,
+          rerankStrategy,
         }))
       }
+
+      // Production RagVector applies context expansion by default; mirror it so the
+      // adaptive controller's fast-path/fallback behaviour matches the real app.
+      if (options.expandContext !== false) {
+        const { candidates: expanded, expansionTrace } = await expandCandidates({
+          candidates,
+          loadNoteChunks: async (candidateNoteId) => {
+            const rows = await table.query().limit(await table.countRows()).toArray()
+            return normalizeRows(rows).filter((row) => row.noteId === candidateNoteId)
+          },
+          options: { expandContext: options.expandContext },
+        })
+        candidates = expanded
+        trace = { ...trace, expansion: expansionTrace }
+      }
+
+      adapter.lastRetrievalTrace = trace
       return candidates.map((c) => [
         { pageContent: c.pageContent, metadata: c.metadata },
         c.distance,
       ])
     },
   }
+  return adapter
 }
 
 async function loadEsmDeps() {
@@ -300,11 +337,15 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     toEvidenceList: deps.toEvidenceList,
     noteIdHint: null,
     getNoteTitle: (id) => id,
+    getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
+    env: process.env,
   })
 
   const toolCalls = []
   const accumulatedEvidence = []
   let answer = ''
+  let latestReadiness = null
+  let latestAdaptiveTrace = null
 
   const stream = await streamChatCompletion({
     profile: chatProfile,
@@ -329,7 +370,11 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
       if (slot) {
         slot.endedAt = Date.now()
         slot.evidenceCount = Array.isArray(out?.evidence) ? out.evidence.length : 0
+        slot.readiness = out?.readiness || null
+        slot.adaptiveTrace = out?.adaptiveTrace || null
       }
+      if (out?.readiness) latestReadiness = out.readiness
+      if (out?.adaptiveTrace) latestAdaptiveTrace = out.adaptiveTrace
       if (Array.isArray(out?.evidence)) {
         accumulatedEvidence.push(...out.evidence)
       }
@@ -346,6 +391,8 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     evidence: accumulatedEvidence,
     answer: stream.text || answer,
     citationValidation,
+    readiness: latestReadiness,
+    adaptiveTrace: latestAdaptiveTrace,
   }
 }
 
@@ -530,6 +577,7 @@ async function main() {
     }
 
     if (runAgent) {
+      const agenticModeKey = config.adaptiveDisable ? 'agentic-baseline' : 'agentic'
       try {
         const result = await runAgentic({
           question, chatProfile: config.chatProfile, ragVectorAdapter, deps, maxSteps: config.maxSteps,
@@ -541,20 +589,20 @@ async function main() {
             chatProfile: config.judgeProfile || config.chatProfile,
           })
           : null
-        entry.modes.agentic = evaluateQuestionResult({
+        entry.modes[agenticModeKey] = evaluateQuestionResult({
           question,
           modeResult: result,
           ...(llmJudge ? { llmJudge } : {}),
         })
-        entry.modes.agentic.toolCalls = (result.toolCalls || []).map((c) => ({
+        entry.modes[agenticModeKey].toolCalls = (result.toolCalls || []).map((c) => ({
           toolName: c.toolName,
           query: c.args?.query,
           evidenceCount: c.evidenceCount,
           latencyMs: c.endedAt && c.startedAt ? c.endedAt - c.startedAt : null,
         }))
       } catch (error) {
-        console.error(`  agentic failed for ${question.id}:`, error.message)
-        entry.modes.agentic = evaluateQuestionErrorResult({ question, error })
+        console.error(`  ${agenticModeKey} failed for ${question.id}:`, error.message)
+        entry.modes[agenticModeKey] = evaluateQuestionErrorResult({ question, error })
       }
     }
 
