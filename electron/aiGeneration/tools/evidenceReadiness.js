@@ -1,13 +1,18 @@
 const READINESS_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
 const FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
 
+// Confident-enough thresholds calibrated from the P10 of the answer-ready
+// multi-query score distribution (54 rows) via rag-calibrate-readiness-thresholds.js.
+// See docs/rag/eval/latest-readiness-threshold-calibration.json. The bootstrap
+// values (6.5 / 1.25 / 1.2) sat above the answer-ready medians and would have
+// driven the confident-enough fast path to ~0, sending every query to the LLM judge.
 const READINESS_THRESHOLDS = {
   MIN_EVIDENCE_COUNT: 2,
   MIN_QUERY_TERM_COVERAGE: 0.65,
-  CONFIDENT_TERM_SIGNAL_THRESHOLD: 1.2,
+  CONFIDENT_TERM_SIGNAL_THRESHOLD: 0.1,
   TERM_SIGNAL_MARGIN_TOLERANCE: 0.35,
-  CONFIDENT_SCORE_THRESHOLD: 6.5,
-  CONFIDENT_MARGIN_THRESHOLD: 1.25,
+  CONFIDENT_SCORE_THRESHOLD: 5.0,
+  CONFIDENT_MARGIN_THRESHOLD: 0.05,
   UNCERTAIN_MARGIN_THRESHOLD: 0.35,
   LOW_SCORE_THRESHOLD: 4,
 }

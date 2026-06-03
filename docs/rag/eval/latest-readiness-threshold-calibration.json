@@ -1,0 +1,358 @@
+{
+  "config": {
+    "reportPath": "docs/rag/eval/latest-report.json",
+    "outputPath": "docs/rag/eval/latest-readiness-threshold-calibration.json",
+    "retriever": "multi-query"
+  },
+  "rows": [
+    {
+      "id": "rag-001",
+      "topScore": 6.653913742727269,
+      "scoreMargin": 1.8368015107035998,
+      "combinedTermSignal": 0.6666666666666666
+    },
+    {
+      "id": "rag-002",
+      "topScore": 6.039227903028841,
+      "scoreMargin": 1.3030653192326094,
+      "combinedTermSignal": 0.5
+    },
+    {
+      "id": "rag-003",
+      "topScore": 6.29599426487849,
+      "scoreMargin": 1.200796780637936,
+      "combinedTermSignal": 0.5714285714285714
+    },
+    {
+      "id": "rag-004",
+      "topScore": 6.358470154412635,
+      "scoreMargin": 2.1247506736635637,
+      "combinedTermSignal": 0.5909090909090908
+    },
+    {
+      "id": "rag-005",
+      "topScore": 6.026768123706392,
+      "scoreMargin": 0.03951190276579375,
+      "combinedTermSignal": 0.5
+    },
+    {
+      "id": "rag-006",
+      "topScore": 5.886559482018363,
+      "scoreMargin": 0.3704366087913513,
+      "combinedTermSignal": 0.4583333333333333
+    },
+    {
+      "id": "rag-007",
+      "topScore": 7.168811328966979,
+      "scoreMargin": 1.4755298820195604,
+      "combinedTermSignal": 0.7777777777777778
+    },
+    {
+      "id": "rag-008",
+      "topScore": 6.472775215333928,
+      "scoreMargin": 1.1643091547499473,
+      "combinedTermSignal": 0.6
+    },
+    {
+      "id": "rag-009",
+      "topScore": 6.09816463025507,
+      "scoreMargin": 1.7226626792089839,
+      "combinedTermSignal": 0.5263157894736842
+    },
+    {
+      "id": "rag-010",
+      "topScore": 5.846720891479027,
+      "scoreMargin": 0.9418818246132208,
+      "combinedTermSignal": 0.47619047619047616
+    },
+    {
+      "id": "rag-011",
+      "topScore": 6.196932323534849,
+      "scoreMargin": 1.5614860299415412,
+      "combinedTermSignal": 0.5555555555555556
+    },
+    {
+      "id": "rag-013",
+      "topScore": 8.292783104920492,
+      "scoreMargin": 0.535849840610922,
+      "combinedTermSignal": 0.25
+    },
+    {
+      "id": "rag-014",
+      "topScore": 8.32154304901801,
+      "scoreMargin": 0.12736254930496216,
+      "combinedTermSignal": 0.25
+    },
+    {
+      "id": "rag-015",
+      "topScore": 8.18987936509595,
+      "scoreMargin": 0.30702828243296665,
+      "combinedTermSignal": 0.22580645161290322
+    },
+    {
+      "id": "rag-016",
+      "topScore": 8.578245652782833,
+      "scoreMargin": 3.060767783924568,
+      "combinedTermSignal": 0.7142857142857143
+    },
+    {
+      "id": "rag-017",
+      "topScore": 7.0723414893142476,
+      "scoreMargin": 0.5738515310827248,
+      "combinedTermSignal": 0.35294117647058826
+    },
+    {
+      "id": "rag-018",
+      "topScore": 8.269104356539923,
+      "scoreMargin": 1.8687049528103596,
+      "combinedTermSignal": 0.6666666666666667
+    },
+    {
+      "id": "rag-019",
+      "topScore": 6.769378683606132,
+      "scoreMargin": 1.2523133414054515,
+      "combinedTermSignal": 0.25
+    },
+    {
+      "id": "rag-020",
+      "topScore": 6.05373559405494,
+      "scoreMargin": 0.5224456240901878,
+      "combinedTermSignal": 0.07692307692307693
+    },
+    {
+      "id": "rag-021",
+      "topScore": 8.06777564964029,
+      "scoreMargin": 1.2313539973776892,
+      "combinedTermSignal": 0.5833333333333334
+    },
+    {
+      "id": "rag-022",
+      "topScore": 6.961895255357464,
+      "scoreMargin": 2.349155153903453,
+      "combinedTermSignal": 0.7368421052631579
+    },
+    {
+      "id": "rag-031",
+      "topScore": 6.623685458747953,
+      "scoreMargin": 1.7192994568049604,
+      "combinedTermSignal": 0.75
+    },
+    {
+      "id": "rag-032",
+      "topScore": 5.9835495676510195,
+      "scoreMargin": 1.7493283083013678,
+      "combinedTermSignal": 0.5714285714285714
+    },
+    {
+      "id": "rag-033",
+      "topScore": 6.4032270564095395,
+      "scoreMargin": 0.06415644852449098,
+      "combinedTermSignal": 0.19444444444444445
+    },
+    {
+      "id": "rag-034",
+      "topScore": 6.808439712815381,
+      "scoreMargin": 0.06328606299684125,
+      "combinedTermSignal": 0.3055555555555556
+    },
+    {
+      "id": "rag-035",
+      "topScore": 6.797487179054148,
+      "scoreMargin": 0.6636714219798847,
+      "combinedTermSignal": 0.27999999999999997
+    },
+    {
+      "id": "rag-037",
+      "topScore": 5.94066205704044,
+      "scoreMargin": 0.1399282626052507,
+      "combinedTermSignal": 0.08333333333333333
+    },
+    {
+      "id": "rag-038",
+      "topScore": 6.213304032218111,
+      "scoreMargin": 0.07145040113069978,
+      "combinedTermSignal": 0.11538461538461539
+    },
+    {
+      "id": "rag-039",
+      "topScore": 6.242025992909416,
+      "scoreMargin": 0.16892547815398107,
+      "combinedTermSignal": 0.125
+    },
+    {
+      "id": "rag-040",
+      "topScore": 6.443303278887733,
+      "scoreMargin": 0.3031698472855915,
+      "combinedTermSignal": 0.23529411764705882
+    },
+    {
+      "id": "rag-041",
+      "topScore": 6.642936056524981,
+      "scoreMargin": 0.12494659761944504,
+      "combinedTermSignal": 0.25
+    },
+    {
+      "id": "rag-042",
+      "topScore": 6.919671926537498,
+      "scoreMargin": 1.0745814113373173,
+      "combinedTermSignal": 0.3
+    },
+    {
+      "id": "rag-043",
+      "topScore": 6.520309718520244,
+      "scoreMargin": 0.06587400724940728,
+      "combinedTermSignal": 0.23529411764705882
+    },
+    {
+      "id": "rag-044",
+      "topScore": 6.247166385128735,
+      "scoreMargin": 0.45778163646132075,
+      "combinedTermSignal": 0.11764705882352941
+    },
+    {
+      "id": "rag-045",
+      "topScore": 6.26174783301856,
+      "scoreMargin": 0.3430521914639666,
+      "combinedTermSignal": 0.14285714285714285
+    },
+    {
+      "id": "rag-046",
+      "topScore": 5.676089398751446,
+      "scoreMargin": 0.7145534726926739,
+      "combinedTermSignal": 0.4827586206896552
+    },
+    {
+      "id": "rag-047",
+      "topScore": 4.939589424798351,
+      "scoreMargin": 0.48711606321349343,
+      "combinedTermSignal": 0.3157894736842105
+    },
+    {
+      "id": "rag-048",
+      "topScore": 4.330843073924593,
+      "scoreMargin": 0.16021554326196874,
+      "combinedTermSignal": 0.08
+    },
+    {
+      "id": "rag-053",
+      "topScore": 6.271942653261602,
+      "scoreMargin": 0.20577956020603683,
+      "combinedTermSignal": 0.12121212121212122
+    },
+    {
+      "id": "rag-054",
+      "topScore": 5.044881994286083,
+      "scoreMargin": 0.27084285548581377,
+      "combinedTermSignal": 0.2692307692307693
+    },
+    {
+      "id": "rag-055",
+      "topScore": 6.88881348689674,
+      "scoreMargin": 0.628197375378412,
+      "combinedTermSignal": 0.3076923076923077
+    },
+    {
+      "id": "rag-056",
+      "topScore": 4.81943561232556,
+      "scoreMargin": 0.4070020769994924,
+      "combinedTermSignal": 0.19230769230769232
+    },
+    {
+      "id": "rag-057",
+      "topScore": 6.092764001726453,
+      "scoreMargin": 0.2918767168806973,
+      "combinedTermSignal": 0.08333333333333333
+    },
+    {
+      "id": "rag-058",
+      "topScore": 5.853610881777323,
+      "scoreMargin": 0.04511819130783312,
+      "combinedTermSignal": 0.09090909090909091
+    },
+    {
+      "id": "rag-059",
+      "topScore": 6.67693083918752,
+      "scoreMargin": 0.6421546500881226,
+      "combinedTermSignal": 0.22727272727272727
+    },
+    {
+      "id": "rag-060",
+      "topScore": 6.686905259258168,
+      "scoreMargin": 0.8898096191301201,
+      "combinedTermSignal": 0.22727272727272727
+    },
+    {
+      "id": "rag-061",
+      "topScore": 5.885560633644225,
+      "scoreMargin": 0.18682382413887488,
+      "combinedTermSignal": 0.1111111111111111
+    },
+    {
+      "id": "rag-062",
+      "topScore": 6.433937251390182,
+      "scoreMargin": 0.853997772654659,
+      "combinedTermSignal": 0.18181818181818182
+    },
+    {
+      "id": "rag-063",
+      "topScore": 4.92776646732833,
+      "scoreMargin": 0.6677987873154168,
+      "combinedTermSignal": 0.23076923076923078
+    },
+    {
+      "id": "rag-064",
+      "topScore": 4.534612245238801,
+      "scoreMargin": 2.054447268633712,
+      "combinedTermSignal": 0.21428571428571427
+    },
+    {
+      "id": "rag-065",
+      "topScore": 5.510710242836087,
+      "scoreMargin": 0.7318802264076627,
+      "combinedTermSignal": 0.45
+    },
+    {
+      "id": "rag-066",
+      "topScore": 5.217049483811828,
+      "scoreMargin": 0.053210873566222894,
+      "combinedTermSignal": 0.3333333333333333
+    },
+    {
+      "id": "rag-067",
+      "topScore": 6.026279661154219,
+      "scoreMargin": 1.5323300695192312,
+      "combinedTermSignal": 0.5882352941176471
+    },
+    {
+      "id": "rag-068",
+      "topScore": 5.871479741125986,
+      "scoreMargin": 1.1370645887275845,
+      "combinedTermSignal": 0.47368421052631576
+    }
+  ],
+  "recommendation": {
+    "count": 54,
+    "distributions": {
+      "topScore": {
+        "p10": 5.044881994286083,
+        "p25": 5.886559482018363,
+        "p50": 6.26174783301856
+      },
+      "scoreMargin": {
+        "p10": 0.06587400724940728,
+        "p25": 0.20577956020603683,
+        "p50": 0.628197375378412
+      },
+      "combinedTermSignal": {
+        "p10": 0.1111111111111111,
+        "p25": 0.19444444444444445,
+        "p50": 0.27999999999999997
+      }
+    },
+    "thresholds": {
+      "CONFIDENT_SCORE_THRESHOLD": 5.044881994286083,
+      "CONFIDENT_MARGIN_THRESHOLD": 0.06587400724940728,
+      "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1111111111111111
+    }
+  }
+}
