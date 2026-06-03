@@ -5,6 +5,26 @@ const {
   retrieveHybridCandidates,
 } = require('./hybridRetriever')
 const { applyRerankStrategy, createHeuristicStrategy } = require('./rerankStrategy')
+const { buildPreview } = require('./vectorRetriever')
+
+function composeRerankedCandidateTrace(candidate) {
+  return {
+    rank: candidate.rank,
+    originalRank: candidate.rerank?.originalRank ?? candidate.rank,
+    rerankScore: candidate.rerank?.score ?? null,
+    rerankSignals: candidate.rerank?.signals ?? {},
+    rrfScore: candidate.rrfScore,
+    sourceRanks: candidate.sourceRanks,
+    noteId: candidate.metadata?.noteId ?? null,
+    chunkId: candidate.metadata?.chunkId ?? null,
+    headingPath: candidate.metadata?.headingPath ?? [],
+    blockType: candidate.metadata?.blockType ?? null,
+    distance: candidate.distance,
+    displaySimilarity: candidate.displaySimilarity,
+    contentHash: candidate.metadata?.contentHash ?? null,
+    preview: buildPreview(candidate.pageContent),
+  }
+}
 
 async function retrieveMultiQuery({
   queries,
@@ -86,6 +106,7 @@ async function retrieveMultiQuery({
         totalMs: r.trace?.timings?.totalMs ?? null,
         candidates: r.trace?.candidates ?? [],
       })),
+      candidates: reranked.map(composeRerankedCandidateTrace),
       fusion: {
         numQueries: queries.length,
         fusedUniqueCount: fused.length,

@@ -258,3 +258,38 @@ test('multi-query trace perQueryTraces includes embed/search/fuse timings per qu
     assert.equal(Array.isArray(pt.candidates), true)
   }
 })
+
+test('multi-query trace exposes top-level reranked candidate scores for readiness gates', async () => {
+  const result = await retrieveMultiQuery({
+    queries: ['original q', 'paraphrase one'],
+    k: 2,
+    table: makeStubTable(
+      [
+        [row('a', 0.1), row('b', 0.2)],
+        [row('b', 0.15), row('c', 0.25)],
+      ],
+    ),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: makeStubKeywordIndex(),
+    now: makeNow(),
+  })
+
+  assert.equal(result.trace.retriever, 'multi-query')
+  assert.equal(result.trace.candidates.length, result.candidates.length)
+  for (const item of result.trace.candidates) {
+    assert.equal(typeof item.rank, 'number')
+    assert.equal(typeof item.originalRank, 'number')
+    assert.equal(typeof item.rerankScore, 'number')
+    assert.equal(typeof item.rerankSignals, 'object')
+    assert.equal(typeof item.rerankSignals.rrfScore, 'number')
+    assert.equal(typeof item.rerankSignals.vectorSimilarity, 'number')
+    assert.equal(typeof item.rerankSignals.tokenOverlap, 'number')
+    assert.equal(typeof item.rerankSignals.headingOverlap, 'number')
+    assert.equal(typeof item.rerankSignals.exactPhrase, 'number')
+    assert.equal(typeof item.sourceRanks, 'object')
+    assert.equal(typeof item.noteId, 'string')
+    assert.equal(typeof item.chunkId, 'string')
+    assert.equal(Array.isArray(item.headingPath), true)
+    assert.equal(typeof item.preview, 'string')
+  }
+})
