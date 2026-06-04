@@ -217,6 +217,20 @@ test('resolveFallbackConfig rejects invalid numeric env', () => {
   }), /AIDOC_RAG_FALLBACK_POOL_N/)
 })
 
+test('resolveFallbackConfig rejects poolN above the hybrid overfetch cap', () => {
+  assert.throws(() => resolveFallbackConfig({
+    AIDOC_RAG_VECTOR_STORE: '/tmp/rag-store',
+    AIDOC_AGENTIC_MODEL: 'm',
+    AIDOC_RAG_FALLBACK_POOL_N: '50',
+  }), /must be <= 20/)
+
+  assert.equal(resolveFallbackConfig({
+    AIDOC_RAG_VECTOR_STORE: '/tmp/rag-store',
+    AIDOC_AGENTIC_MODEL: 'm',
+    AIDOC_RAG_FALLBACK_POOL_N: '12',
+  }, { maxPoolN: 16 }).poolN, 12)
+})
+
 test('buildBaselineQuestion renders selected query_mismatch without oracle query leakage', () => {
   const candidate = {
     id: 'fallback-cand-qm-001',
@@ -243,6 +257,9 @@ test('buildBaselineQuestion renders selected query_mismatch without oracle query
   assert.equal(question.expandedQueries, undefined)
   assert.match(question.adaptiveExpectation.rationale, /cov_second_oracle=1.00/)
   assert.match(question.adaptiveExpectation.rationale, /cov_second_system=1.00/)
+  assert.deepEqual(question.answerJudge.requiredAssertions, ['embeddingDim'])
+  assert.deepEqual(question.answerJudge.forbiddenAssertions, [])
+  assert.equal(question.answerJudge.citationSupport, 'required')
 })
 
 test('buildBaselineQuestion returns null for capability gaps', () => {
@@ -450,7 +467,7 @@ function parsePositiveInt(env, key, fallback) {
   return value
 }
 
-function resolveFallbackConfig(env = process.env) {
+function resolveFallbackConfig(env = process.env, { maxPoolN = 20 } = {}) {
   if (!env.AIDOC_RAG_VECTOR_STORE) {
     throw new Error('AIDOC_RAG_VECTOR_STORE is required for fallback diagnosis')
   }
@@ -461,6 +478,9 @@ function resolveFallbackConfig(env = process.env) {
   const k = parsePositiveInt(env, 'AIDOC_RAG_FALLBACK_K', '5')
   const poolN = parsePositiveInt(env, 'AIDOC_RAG_FALLBACK_POOL_N', '20')
   if (poolN <= k) throw new Error('AIDOC_RAG_FALLBACK_POOL_N must be greater than AIDOC_RAG_FALLBACK_K')
+  if (poolN > maxPoolN) {
+    throw new Error(`AIDOC_RAG_FALLBACK_POOL_N must be <= ${maxPoolN} (hybrid retriever overfetch cap); larger values would make cov_initial_pool report a pool the retriever never actually returns`)
+  }
 
   return {
     vectorStoreDirectory: env.AIDOC_RAG_VECTOR_STORE,
@@ -527,6 +547,11 @@ function buildBaselineQuestion(candidate, diagnosis, opts = {}) {
         `cov_second_system=${formatCov(diagnosis.cov_second_system)}`,
         `cov_cross_system=${formatCov(diagnosis.cov_cross_system)}`,
       ].join('; '),
+    },
+    answerJudge: {
+      requiredAssertions: [...candidate.expectedAnswerPoints],
+      forbiddenAssertions: [],
+      citationSupport: 'required',
     },
   }
   return question
@@ -848,7 +873,7 @@ const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { assertEvalProfileMatchesIndex } = require('./rag-eval-retrieval-lib')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
-const { retrieveHybridCandidates } = require('../electron/rag/retrieval/hybridRetriever')
+const { retrieveHybridCandidates, HYBRID_OVERFETCH } = require('../electron/rag/retrieval/hybridRetriever')
 const { retrieveMultiQuery } = require('../electron/rag/retrieval/multiQueryRetriever')
 const { rerankCandidates } = require('../electron/rag/retrieval/reranker')
 const { createHeuristicStrategy } = require('../electron/rag/retrieval/rerankStrategy')
@@ -1063,7 +1088,7 @@ function countByClassification(diagnostics, classification) {
 }
 
 async function main() {
-  const config = resolveFallbackConfig(process.env)
+  const config = resolveFallbackConfig(process.env, { maxPoolN: HYBRID_OVERFETCH })
   const candidates = readJson(config.candidatesPath)
   validateFallbackCandidates(candidates)
 
@@ -1230,25 +1255,24 @@ node - <<'NODE'
 const fs = require('node:fs')
 const report = JSON.parse(fs.readFileSync('docs/rag/eval/latest-fallback-diagnosis.json', 'utf8'))
 const threshold = report.config.threshold
-for (const result of report.results) {
-  if (result.classification === 'enough' && result.cov_initial < threshold) {
-    throw new Error(`${result.id} enough without initial threshold`)
-  }
-  if (result.classification === 'system_recovered_query_mismatch') {
-    if (!(result.cov_initial < threshold && result.cov_second_oracle >= threshold && result.cov_second_system >= threshold)) {
-      throw new Error(`${result.id} invalid system_recovered_query_mismatch`)
-    }
-  }
-  if (result.classification === 'query_mismatch_capability_gap') {
-    if (!(result.cov_initial < threshold && result.cov_second_oracle >= threshold && result.cov_second_system < threshold)) {
-      throw new Error(`${result.id} invalid query_mismatch_capability_gap`)
-    }
-  }
-  if (result.classification === 'system_recovered_ranking_uncertain') {
-    if (!(result.cov_initial < threshold && result.cov_second_oracle < threshold && result.cov_initial_pool >= threshold && result.cov_cross_system >= threshold)) {
-      throw new Error(`${result.id} invalid system_recovered_ranking_uncertain`)
-    }
-  }
+const VALID = new Set([
+  'enough',
+  'system_recovered_query_mismatch',
+  'query_mismatch_capability_gap',
+  'system_recovered_ranking_uncertain',
+  'ranking_uncertain_capability_gap',
+  'retrieval_recall_gap',
+])
+const ok = (cond, id, label) => { if (!cond) throw new Error(`${id} invalid ${label}`) }
+for (const r of report.results) {
+  const c = r.classification
+  if (!VALID.has(c)) throw new Error(`${r.id} unknown classification ${c}`)
+  if (c === 'enough') ok(r.cov_initial >= threshold, r.id, c)
+  if (c === 'system_recovered_query_mismatch') ok(r.cov_initial < threshold && r.cov_second_oracle >= threshold && r.cov_second_system >= threshold, r.id, c)
+  if (c === 'query_mismatch_capability_gap') ok(r.cov_initial < threshold && r.cov_second_oracle >= threshold && r.cov_second_system < threshold, r.id, c)
+  if (c === 'system_recovered_ranking_uncertain') ok(r.cov_initial < threshold && r.cov_second_oracle < threshold && r.cov_initial_pool >= threshold && r.cov_cross_system >= threshold, r.id, c)
+  if (c === 'ranking_uncertain_capability_gap') ok(r.cov_initial < threshold && r.cov_second_oracle < threshold && r.cov_initial_pool >= threshold && r.cov_cross_system < threshold, r.id, c)
+  if (c === 'retrieval_recall_gap') ok(r.cov_initial < threshold && r.cov_second_oracle < threshold && r.cov_initial_pool < threshold, r.id, c)
 }
 console.log(report.summary)
 NODE
@@ -1482,3 +1506,6 @@ Expected: prints `no stale single-metric wording`.
 - Interface verification (2026-06-04): `crossEncoderStrategy.rerank({query,candidates,k})`, `retrieveHybridCandidates` (`questionId`/`rerank`), `retrieveMultiQuery` (`rerankStrategy`), `rerankCandidates`, `createHeuristicStrategy`, `manifest.embed.dtype/revision`, and the `buildChatProfile` export all match the current modules.
 - Answer-point preflight: Task 2 Step 3 rejects unfit candidates cheaply (table read + substring) before the expensive Task 4 diagnosis; `rowsToNoteIdMap` is shared by preflight and CLI.
 - ranking_uncertain expectation: with oracle-second evaluated before the pool/cross branch (per spec), candidates that any query rewrite can recover land in query_mismatch; genuine ranking_uncertain additions may be zero, which is acceptable best-effort.
+- answerJudge generation: `buildBaselineQuestion` emits an `answerJudge` (`requiredAssertions = expectedAnswerPoints`, `citationSupport = required`) so additions actually score under answer-quality / citation-support instead of silently returning `scored:false` (evaluator requires `answerJudge`).
+- POOL_N cap: `resolveFallbackConfig` rejects `poolN > maxPoolN`; the CLI injects `maxPoolN = HYBRID_OVERFETCH`, so `cov_initial_pool` never reports a pool the hybrid retriever (each leg fixed at `HYBRID_OVERFETCH`) never returns.
+- Task 4 invariant check validates all six classifications and throws on any unknown classification.
