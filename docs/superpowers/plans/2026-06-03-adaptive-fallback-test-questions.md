@@ -814,6 +814,8 @@ Run:
 AIDOC_RAG_VECTOR_STORE="$HOME/Library/Application Support/unpressnote/LanceDB/ragVectorStore" \
 node - <<'NODE'
 const fs = require('node:fs')
+const { configureQuietNativeLogging } = require('./scripts/rag-eval-native-logging')
+configureQuietNativeLogging(process.env)
 const lancedb = require('@lancedb/lancedb')
 const { RAG_TABLE_NAME } = require('./electron/embedding/ragVectorIndex')
 const { rowsToNoteIdMap, validateAnswerPointsExist } = require('./scripts/rag-diagnose-fallback-lib')

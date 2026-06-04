@@ -1,0 +1,142 @@
+[
+  {
+    "id": "fallback-cand-qm-001",
+    "intendedKind": "query_mismatch",
+    "question": "向量那块默认是多少维来着？",
+    "oracleExpandedQueries": ["bge-m3 默认 embedding 维度是多少？", "embeddingDim 向量维度"],
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile"],
+    "expectedAnswerPoints": ["bge-m3", "embeddingDim"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-002",
+    "intendedKind": "query_mismatch",
+    "question": "别拿旧库凑数这事，系统靠哪几个字段发现？",
+    "oracleExpandedQueries": ["index-profile.json 校验 embeddingModel embeddingDim", "embedding 配置漂移拒绝复用旧索引"],
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile"],
+    "expectedAnswerPoints": ["index-profile.json", "embeddingModel", "embeddingDim"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-003",
+    "intendedKind": "query_mismatch",
+    "question": "那张向量表到底叫啥，里面记了哪些定位信息？",
+    "oracleExpandedQueries": ["rag_vectors 保存 noteid chunkid", "LanceDB RAG 表 rag_vectors 字段"],
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile"],
+    "expectedAnswerPoints": ["rag_vectors", "noteid", "chunkid"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-004",
+    "intendedKind": "query_mismatch",
+    "question": "代码词和配置词不想被语义搜索漏掉，靠哪一路补？",
+    "oracleExpandedQueries": ["keyword retriever 处理表名 模型名 配置项", "RRF 合并 vector retriever 和 keyword retriever"],
+    "expectedNoteIds": ["seed-rag-hybrid-rrf"],
+    "expectedAnswerPoints": ["keyword retriever", "配置项", "RRF"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-005",
+    "intendedKind": "query_mismatch",
+    "question": "答案要能点回原文这件事，设计里是哪几个标识兜住？",
+    "oracleExpandedQueries": ["citation noteId chunkId 回指 核验", "答案引用 noteId chunkId"],
+    "expectedNoteIds": ["seed-rag-citation-next"],
+    "expectedAnswerPoints": ["noteId", "chunkId", "核验"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-006",
+    "intendedKind": "query_mismatch",
+    "question": "没改过的内容不要重复算，这个是用什么判断的？",
+    "oracleExpandedQueries": ["contentHash 判断 chunk 是否变化", "Cached chunks 避免重复计算 embedding"],
+    "expectedNoteIds": ["seed-rag-cache-ui-next"],
+    "expectedAnswerPoints": ["contentHash", "Cached chunks"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-007",
+    "intendedKind": "query_mismatch",
+    "question": "找小片段、讲大上下文，这句话在那篇里具体怎么拆工？",
+    "oracleExpandedQueries": ["small-to-big 小 chunk 负责找准 大上下文负责讲全", "邻块回填 大上下文"],
+    "expectedNoteIds": ["seed-rag-parent-child-context"],
+    "expectedAnswerPoints": ["小 chunk 负责找准", "大上下文负责讲全", "邻块"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-qm-008",
+    "intendedKind": "query_mismatch",
+    "question": "看检索有没有真的够答，除了命中来源还看哪个点覆盖数？",
+    "oracleExpandedQueries": ["PointCov expectedAnswerPoints answer readiness", "答案要点覆盖 expectedAnswerPoints"],
+    "expectedNoteIds": ["seed-rag-golden-questions"],
+    "expectedAnswerPoints": ["PointCov", "expectedAnswerPoints"],
+    "category": "F",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-001",
+    "intendedKind": "ranking_uncertain",
+    "question": "如果一段回答既要说明答案可信，又要说明评估指标可信，citation 和 golden set 各自给什么证据？",
+    "oracleExpandedQueries": ["citation noteId chunkId", "golden questions PointCov expectedAnswerPoints"],
+    "expectedNoteIds": ["seed-rag-citation-next", "seed-rag-golden-questions"],
+    "expectedAnswerPoints": ["noteId", "chunkId", "PointCov", "expectedAnswerPoints"],
+    "category": "C",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-002",
+    "intendedKind": "ranking_uncertain",
+    "question": "要同时讲向量模型配置、索引防漂移、以及配置词检索，哪几条证据容易被排错顺序？",
+    "oracleExpandedQueries": ["bge-m3 embedding 配置", "index-profile.json embeddingModel embeddingDim", "keyword retriever RRF 配置项"],
+    "expectedNoteIds": ["seed-rag-embedding-bge-m3", "seed-rag-lancedb-index-profile", "seed-rag-hybrid-rrf"],
+    "expectedAnswerPoints": ["bge-m3", "index-profile.json", "embeddingDim", "keyword retriever"],
+    "category": "C",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-003",
+    "intendedKind": "ranking_uncertain",
+    "question": "把重建为什么发生和用户怎么知道没卡住放一起讲，需要哪两类证据？",
+    "oracleExpandedQueries": ["embeddingModel embeddingDim ragVectorStore 重建", "索引状态 进度 重建按钮"],
+    "expectedNoteIds": ["seed-rag-lancedb-index-profile", "seed-rag-cache-ui-next"],
+    "expectedAnswerPoints": ["embeddingModel", "embeddingDim", "索引状态", "重建按钮"],
+    "category": "C",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-004",
+    "intendedKind": "ranking_uncertain",
+    "question": "检索先找准、生成再讲全，这个端到端说法分别落在 hybrid 和 small-to-big 的哪些机制？",
+    "oracleExpandedQueries": ["vector retriever keyword retriever RRF", "small-to-big 小 chunk 负责找准 大上下文负责讲全"],
+    "expectedNoteIds": ["seed-rag-hybrid-rrf", "seed-rag-parent-child-context"],
+    "expectedAnswerPoints": ["vector retriever", "keyword retriever", "RRF", "大上下文负责讲全"],
+    "category": "C",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-005",
+    "intendedKind": "ranking_uncertain",
+    "question": "如果问“证据覆盖不全时怎么办”，PointCov 和邻块回填分别说明哪一半？",
+    "oracleExpandedQueries": ["PointCov expectedAnswerPoints", "small-to-big 邻块回填 大上下文负责讲全"],
+    "expectedNoteIds": ["seed-rag-golden-questions", "seed-rag-parent-child-context"],
+    "expectedAnswerPoints": ["PointCov", "expectedAnswerPoints", "邻块回填", "大上下文负责讲全"],
+    "category": "C",
+    "evalSplit": "holdout"
+  },
+  {
+    "id": "fallback-cand-rank-006",
+    "intendedKind": "ranking_uncertain",
+    "question": "既要解释引用能核验，又要解释索引不会漂移，这两条可信度证据分别是什么？",
+    "oracleExpandedQueries": ["citation noteId chunkId 核验", "index-profile.json embeddingModel embeddingDim"],
+    "expectedNoteIds": ["seed-rag-citation-next", "seed-rag-lancedb-index-profile"],
+    "expectedAnswerPoints": ["noteId", "chunkId", "index-profile.json", "embeddingModel"],
+    "category": "C",
+    "evalSplit": "holdout"
+  }
+]
