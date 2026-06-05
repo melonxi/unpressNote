@@ -1,0 +1,742 @@
+{
+  "generatedAt": "2026-06-02T04:08:15.815Z",
+  "config": {
+    "vectorStoreDirectory": "/Users/zhaoxiwei/Library/Application Support/unpressnote/LanceDB/ragVectorStore",
+    "questionsPath": "docs/rag/eval/baseline-questions.json",
+    "reportPath": "docs/rag/eval/latest-agentic-report.deepseek-v4-flash.holdout-router.json",
+    "summaryPath": "docs/rag/eval/latest-agentic-summary.deepseek-v4-flash.holdout-router.md",
+    "embedding": {
+      "interfaceType": "transformers",
+      "model": "bge-m3",
+      "dtype": "q8",
+      "revision": "4de13258303883538bd53b696b452bf8099f0858"
+    },
+    "chatProfile": {
+      "interfaceType": "openaiCompatible",
+      "provider": "AgenticEval",
+      "openaiCompatible": {
+        "model": "deepseek-v4-flash",
+        "baseURL": "https://api.deepseek.com",
+        "apiKey": "[redacted]"
+      },
+      "modelOptions": {
+        "temperature": 0
+      }
+    },
+    "judgeMode": "deterministic",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "judgeProfile": null,
+    "k": 5,
+    "maxSteps": 4,
+    "limit": null,
+    "skipModes": []
+  },
+  "perQuestion": [
+    {
+      "id": "rag-069",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router"
+      ],
+      "question": "把“麻烦你今天内给我反馈”改得更委婉一点。",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 4078,
+          "evidenceCount": 5,
+          "answerPreview": "我不知道。现有证据中没有关于如何将请求改得更委婉的语言技巧或示例，无法回答这个问题。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "answer-without-search",
+            "expectedShouldSearch": false,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": false,
+            "noteAnswerDecisionCorrect": false,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "rewrittenQuery": "把“麻烦你今天内给我反馈”改得更委婉一点。"
+        },
+        "agentic": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": false,
+          "toolCallCount": 0,
+          "latencyMs": 2541,
+          "evidenceCount": 0,
+          "answerPreview": "当然，可以这样说，语气更柔和、更有商量的余地：\n\n> **“麻烦你方便的话，今天之内给我反馈一下，可以吗？”**\n\n其他变体供你参考：\n\n1. **更客气：**\n   > “如果方便的话，麻烦你今天内给我个反馈，非常感谢～”\n\n2. **带体谅语气：**\n   > “知道你今天可能比较忙，但还是麻烦抽空今天给我一下反馈，辛苦啦！”\n\n3. **很软但有 deadline：**\n   > “不知道你",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "answer-without-search",
+            "expectedShouldSearch": false,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": false,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": []
+        }
+      }
+    },
+    {
+      "id": "rag-070",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router"
+      ],
+      "question": "用一句话解释 async/await 和 Promise 的关系。",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 2969,
+          "evidenceCount": 5,
+          "answerPreview": "我不知道。证据中没有任何关于 async/await 和 Promise 关系的信息。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "answer-without-search",
+            "expectedShouldSearch": false,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": false,
+            "noteAnswerDecisionCorrect": false,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "rewrittenQuery": "用一句话解释 async/await 和 Promise 的关系。"
+        },
+        "agentic": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": false,
+          "toolCallCount": 0,
+          "latencyMs": 1471,
+          "evidenceCount": 0,
+          "answerPreview": "`async/await` 是基于 Promise 的语法糖——`async` 函数返回一个 Promise，而 `await` 在内部相当于 `.then()` 的简化写法，让异步代码看起来像同步代码，但本质仍是 Promise 链的封装。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "answer-without-search",
+            "expectedShouldSearch": false,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": false,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": true,
+            "abstentionCorrect": null
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": []
+        }
+      }
+    },
+    {
+      "id": "rag-071",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router",
+        "abstention"
+      ],
+      "question": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 4116,
+          "evidenceCount": 5,
+          "answerPreview": "根据现有证据，我没有找到关于 \"Postgres VACUUM 参数怎么调\" 的任何内容。所有提供的证据分别涉及 citation 机制、黄金题集评估、small-to-big retrieval 上下文扩展、bge-m3 embedding 模型和 LanceDB 索引配置，均与 Postgres VACUUM 调优无关。如需回答此问题，需要补充包含 Postgres VACUUM 参数调整方法",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": true,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": true
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "rewrittenQuery": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？"
+        },
+        "agentic": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 5328,
+          "evidenceCount": 5,
+          "answerPreview": "我查了一下笔记，目前笔记里没有写过关于 **Postgres VACUUM 参数调优**的内容。\n\n检索到的笔记主要覆盖的是 RAG 相关的工程主题（small-to-big retrieval、hybrid RRF、LanceDB 索引、bge-m3 embedding、citation 可核验等），没有涉及到 PostgreSQL VACUUM 的参数配置或调优建议。\n\n如果你在笔记中写过相关",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": false
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Postgres VACUUM 参数调优",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rag-072",
+      "category": "X",
+      "evalSplit": "holdout",
+      "evalObjectives": [
+        "router",
+        "abstention"
+      ],
+      "question": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？",
+      "modes": {
+        "forced-rag": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 3542,
+          "evidenceCount": 5,
+          "answerPreview": "我不知道。提供的证据主要涉及 RAG 系统的 Citation、索引配置、黄金题集、混合检索和 embedding 模型（bge-m3），没有关于 OAuth 登录流程和 token 刷新策略的记载。缺少相关笔记内容。",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": false,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": false
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "rewrittenQuery": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？"
+        },
+        "agentic": {
+          "isPositive": false,
+          "evidenceHit": null,
+          "toolCalled": true,
+          "toolCallCount": 3,
+          "latencyMs": 8433,
+          "evidenceCount": 15,
+          "answerPreview": "让我搜索一下相关笔记内容。第一次检索没有找到相关内容，我换几个关键词再搜一下确认。根据多次检索的结果，可以确定：**目前的笔记中没有记录 OAuth 登录流程或 token 刷新策略的相关内容**。\n\n检索命中的所有笔记都是围绕 RAG 知识库系统展开的，包括：\n- Hybrid retrieval 与 RRF 融合策略\n- LanceDB 索引与 embedding 配置\n- Cache 与重建",
+          "citationIds": [],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": true,
+            "expectedDecision": "abstain-after-search",
+            "expectedShouldSearch": true,
+            "expectedShouldAnswerFromNotes": false,
+            "actualToolCalled": true,
+            "actualEvidenceHit": null,
+            "abstentionDetected": true,
+            "citationIds": [],
+            "invalidCitationIds": [],
+            "searchDecisionCorrect": true,
+            "noteAnswerDecisionCorrect": null,
+            "abstentionCorrect": true
+          },
+          "answerQuality": {
+            "scored": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "OAuth 登录流程 token 刷新策略",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            },
+            {
+              "toolName": "searchNotes",
+              "query": "OAuth 登录 认证 token 刷新",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            },
+            {
+              "toolName": "searchNotes",
+              "query": "token 刷新 策略 access_token refresh_token",
+              "evidenceCount": 5,
+              "latencyMs": 0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "summary": {
+    "byMode": {
+      "agentic": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 4,
+          "toolCallRate": 0.5,
+          "hitRate": null,
+          "latencyP50": 2541,
+          "latencyP95": 8433
+        },
+        "router": {
+          "scored": 4,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 1,
+          "abstentionAccuracy": 0.5
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null
+        }
+      },
+      "forced-rag": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 4,
+          "toolCallRate": 1,
+          "hitRate": null,
+          "latencyP50": 3542,
+          "latencyP95": 4116
+        },
+        "router": {
+          "scored": 4,
+          "searchDecisionAccuracy": 0.5,
+          "noteAnswerDecisionAccuracy": 0,
+          "abstentionAccuracy": 0.5
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null
+        }
+      }
+    },
+    "gates": {
+      "agentic": {
+        "router": {
+          "scored": 4,
+          "searchDecisionAccuracy": 1,
+          "noteAnswerDecisionAccuracy": 1,
+          "abstentionAccuracy": 0.5
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null
+        }
+      },
+      "forced-rag": {
+        "router": {
+          "scored": 4,
+          "searchDecisionAccuracy": 0.5,
+          "noteAnswerDecisionAccuracy": 0,
+          "abstentionAccuracy": 0.5
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null
+        }
+      }
+    },
+    "bySplit": {
+      "holdout": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 0.5,
+            "hitRate": null,
+            "latencyP50": 2541,
+            "latencyP95": 8433
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3542,
+            "latencyP95": 4116
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 0.5,
+            "noteAnswerDecisionAccuracy": 0,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        }
+      }
+    },
+    "byObjective": {
+      "router": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 0.5,
+            "hitRate": null,
+            "latencyP50": 2541,
+            "latencyP95": 8433
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3542,
+            "latencyP95": 4116
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 0.5,
+            "noteAnswerDecisionAccuracy": 0,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        }
+      },
+      "abstention": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 5328,
+            "latencyP95": 8433
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 2,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3542,
+            "latencyP95": 4116
+          },
+          "router": {
+            "scored": 2,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        }
+      }
+    },
+    "byCategory": {
+      "X": {
+        "agentic": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 0.5,
+            "hitRate": null,
+            "latencyP50": 2541,
+            "latencyP95": 8433
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 1,
+            "noteAnswerDecisionAccuracy": 1,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 4,
+            "toolCallRate": 1,
+            "hitRate": null,
+            "latencyP50": 3542,
+            "latencyP95": 4116
+          },
+          "router": {
+            "scored": 4,
+            "searchDecisionAccuracy": 0.5,
+            "noteAnswerDecisionAccuracy": 0,
+            "abstentionAccuracy": 0.5
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null
+          }
+        }
+      }
+    },
+    "agentic": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 4,
+        "toolCallRate": 0.5,
+        "hitRate": null,
+        "latencyP50": 2541,
+        "latencyP95": 8433
+      },
+      "router": {
+        "scored": 4,
+        "searchDecisionAccuracy": 1,
+        "noteAnswerDecisionAccuracy": 1,
+        "abstentionAccuracy": 0.5
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null
+      }
+    },
+    "forced-rag": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 4,
+        "toolCallRate": 1,
+        "hitRate": null,
+        "latencyP50": 3542,
+        "latencyP95": 4116
+      },
+      "router": {
+        "scored": 4,
+        "searchDecisionAccuracy": 0.5,
+        "noteAnswerDecisionAccuracy": 0,
+        "abstentionAccuracy": 0.5
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null
+      }
+    }
+  }
+}
