@@ -43,6 +43,8 @@
     "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
     "eval:rag:agentic": "node scripts/rag-eval-agentic.js",
     "eval:rag:agentic-rollup": "node scripts/rag-eval-agentic-rollup.js",
+    "eval:rag:obbase-real": "node scripts/rag-eval-obbase-real.js",
+    "eval:rag:recall-probe": "node scripts/rag-recall-probe.js",
     "eval:rag:fallback": "node scripts/rag-diagnose-fallback.js",
     "eval:rerank-batch": "node scripts/eval-rerank-batch-vs-single.js",
     "eval:perf": "node scripts/eval-perf-baseline.js",

@@ -15,5 +15,7 @@ app.use(router)
 
 app.mount('#app')
 
-// 在应用挂载后，显式导航到根路由
-router.push('/')
+// 在应用挂载后，默认导航到根路由，但不要覆盖深链路由。
+if (!window.location.hash || window.location.hash === '#') {
+  router.push('/')
+}

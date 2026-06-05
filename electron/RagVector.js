@@ -1,5 +1,5 @@
 const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
-const { processDocumentsInline } = require('./workers/vectorWorker');
+const { normalizeDocumentMetadata, processDocumentsInline } = require('./workers/vectorWorker');
 const modelManifest = require('./inference/modelManifest');
 const { writeProfile, deleteProfile } = require('./embedding/indexProfile');
 const {
@@ -12,6 +12,7 @@ const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const { expandCandidates, normalizeRows } = require('./rag/retrieval/contextExpander');
 const { getRagIndexStatus } = require('./rag/indexStatus');
 const {
+  buildChangedChunkDeleteWhere,
   buildStaleChunkDeleteWhere,
   readRowsForNote,
   readRowsForNoteFiltered,
@@ -22,6 +23,33 @@ const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
 const arrow = require("apache-arrow");
 const EventEmitter = require('events');
+const DEFAULT_ADD_DOCUMENTS_BATCH_SIZE = 16;
+
+function getAddDocumentsBatchSize() {
+  const configured = Number(process.env.AIDOC_RAG_ADD_BATCH_SIZE);
+  if (Number.isInteger(configured) && configured > 0) {
+    return configured;
+  }
+  return DEFAULT_ADD_DOCUMENTS_BATCH_SIZE;
+}
+
+function logEvalIndex(message) {
+  if (process.env.AIDOC_EVAL_MODE === 'obbase-real') {
+    console.log(message);
+  }
+}
+
+function makeRecordFromCachedVector({ doc, existingRow }) {
+  return {
+    vector: existingRow.vector,
+    text: doc.pageContent,
+    ...normalizeDocumentMetadata(doc, 0),
+  };
+}
+
+function hasReusableVector(row) {
+  return Array.isArray(row?.vector) || ArrayBuffer.isView(row?.vector);
+}
 
 // 设置 LanceDB 的路径
 process.env.LANCEDB_LIBRARY_PATH = app.isPackaged
@@ -122,16 +150,31 @@ class RagVector extends EventEmitter {
     if (!docs || !docs.length) throw new Error('No documents provided');
     const noteId = docs[0].metadata.noteId;
     try {
-      const result = await processDocumentsInline({
-        docs,
-        embeddingConfig: this.embeddings.config,
-        table: this.table,
-        embeddings: this.embeddings,
-        onProgress: (p) => this.emit('vectorStatus', { type: 'progress', noteId, ...p }),
-      });
+      const batchSize = getAddDocumentsBatchSize();
+      logEvalIndex(`rag_vectors addDocuments start: noteId=${noteId}, docs=${docs.length}, batchSize=${batchSize}`);
+      let added = 0;
+      for (let i = 0; i < docs.length; i += batchSize) {
+        const batch = docs.slice(i, i + batchSize);
+        const result = await processDocumentsInline({
+          docs: batch,
+          embeddingConfig: this.embeddings.config,
+          table: this.table,
+          embeddings: this.embeddings,
+          onProgress: (p) => this.emit('vectorStatus', {
+            type: 'progress',
+            noteId,
+            batchStart: i,
+            batchSize: batch.length,
+            ...p,
+          }),
+        });
+        added += result.added;
+        logEvalIndex(`rag_vectors addDocuments wrote batch: noteId=${noteId}, added=${added}/${docs.length}`);
+      }
       this.table = await this.db.openTable(RAG_TABLE_NAME);
+      logEvalIndex(`rag_vectors addDocuments reopened table: noteId=${noteId}`);
       this.emit('vectorStatus', { type: 'success', noteId, message: 'Documents added successfully' });
-      return { type: 'success', noteId, added: result.added };
+      return { type: 'success', noteId, added };
     } catch (error) {
       this.emit('vectorStatus', { type: 'error', noteId, error: error.message });
       throw error;
@@ -145,7 +188,7 @@ class RagVector extends EventEmitter {
 
     const noteId = docs[0].metadata.noteId;
     const existingRows = await readRowsForNote(this.table, noteId);
-    const { cachedDocs, changedDocs } = splitCachedDocuments(docs, existingRows);
+    const { cachedDocs, metadataChangedDocs, changedDocs } = splitCachedDocuments(docs, existingRows);
     const incomingHashes = new Set(docs.map((doc) => doc.metadata.contentHash));
     const staleRows = existingRows.filter((row) => !incomingHashes.has(row.contenthash));
 
@@ -153,24 +196,49 @@ class RagVector extends EventEmitter {
       await this.table.delete(buildStaleChunkDeleteWhere(noteId, incomingHashes));
     }
 
-    if (changedDocs.length === 0) {
+    const metadataWithReusableVectors = metadataChangedDocs.filter((entry) => hasReusableVector(entry.existingRow));
+    const metadataNeedingEmbedding = metadataChangedDocs
+      .filter((entry) => !hasReusableVector(entry.existingRow))
+      .map((entry) => entry.doc);
+    const docsNeedingEmbedding = [...changedDocs, ...metadataNeedingEmbedding];
+
+    const changedHashes = new Set([
+      ...docsNeedingEmbedding.map((doc) => doc.metadata.contentHash),
+      ...metadataWithReusableVectors.map((entry) => entry.doc.metadata.contentHash),
+    ]);
+    if (changedHashes.size > 0) {
+      await this.table.delete(buildChangedChunkDeleteWhere(noteId, changedHashes));
+    }
+
+    if (metadataWithReusableVectors.length > 0) {
+      await this.table.add(metadataWithReusableVectors.map(makeRecordFromCachedVector));
+      this.table = await this.db.openTable(RAG_TABLE_NAME);
+    }
+
+    if (docsNeedingEmbedding.length === 0) {
       return {
         type: 'success',
         noteId,
         totalChunks: docs.length,
         cachedChunks: cachedDocs.length,
-        indexedChunks: 0,
+        indexedChunks: metadataWithReusableVectors.length,
+        embeddedChunks: 0,
+        metadataUpdatedChunks: metadataWithReusableVectors.length,
         deletedStaleChunks: staleRows.length,
-        message: 'All chunks already indexed',
+        message: metadataWithReusableVectors.length > 0
+          ? 'Chunk metadata updated without re-embedding'
+          : 'All chunks already indexed',
       };
     }
 
-    const result = await this.addDocuments(changedDocs);
+    const result = await this.addDocuments(docsNeedingEmbedding);
     return {
       ...result,
       totalChunks: docs.length,
       cachedChunks: cachedDocs.length,
-      indexedChunks: changedDocs.length,
+      indexedChunks: docsNeedingEmbedding.length + metadataWithReusableVectors.length,
+      embeddedChunks: docsNeedingEmbedding.length,
+      metadataUpdatedChunks: metadataWithReusableVectors.length,
       deletedStaleChunks: staleRows.length,
     };
   }
@@ -189,9 +257,9 @@ class RagVector extends EventEmitter {
     try {
       const rerankStrategy = await this.resolveRerankStrategy(strategyName)
 
-      let candidates, trace
+      let candidates, trace, stages
       if (queries.length <= 1) {
-        ({ candidates, trace } = await retrieveHybridCandidates({
+        ({ candidates, trace, stages } = await retrieveHybridCandidates({
           query: queries[0],
           k,
           noteId,
@@ -203,7 +271,7 @@ class RagVector extends EventEmitter {
         }));
       } else {
         const { retrieveMultiQuery } = require('./rag/retrieval/multiQueryRetriever')
-        ;({ candidates, trace } = await retrieveMultiQuery({
+        ;({ candidates, trace, stages } = await retrieveMultiQuery({
           queries,
           k,
           noteId,
@@ -224,7 +292,7 @@ class RagVector extends EventEmitter {
           loadNoteChunks: async (candidateNoteId) => normalizeRows(
             await readRowsForNoteFiltered(this.table, candidateNoteId),
           ),
-          options,
+          options: { ...options, query: queries.join(' ') },
         })
         const expansionMs = Date.now() - expansionStart
         candidates = expanded.candidates
@@ -243,13 +311,24 @@ class RagVector extends EventEmitter {
 
       console.log(`RAG搜索完成（${trace.retriever}，${candidates.length} 个结果）`);
 
-      return candidates.map((candidate) => [
+      const results = candidates.map((candidate) => [
         {
           pageContent: candidate.pageContent,
           metadata: candidate.metadata,
         },
         candidate.distance,
       ]);
+      if (options.returnTrace) {
+        return {
+          results,
+          trace,
+          stages: {
+            ...(stages || {}),
+            final: candidates,
+          },
+        };
+      }
+      return results;
     } catch (error) {
       console.error('执行RAG搜索时出错：', error);
       throw error;

@@ -224,7 +224,7 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
             const rows = await table.query().limit(await table.countRows()).toArray()
             return normalizeRows(rows).filter((row) => row.noteId === candidateNoteId)
           },
-          options: { expandContext: options.expandContext },
+          options: { ...options, query: queries.join(' ') },
         })
         candidates = expanded
         trace = { ...trace, expansion: expansionTrace }

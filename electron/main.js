@@ -2,6 +2,14 @@ const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
+const {
+  applyEvalUserDataOverride,
+  resolveObbaseRealEvalConfig,
+  scanObbaseCorpus,
+} = require('./eval/obbase-real-eval-lib');
+
+applyEvalUserDataOverride(app, process.env);
+
 const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
 const chatVectorStore = require('./chatVector');
@@ -30,6 +38,12 @@ function writeSettings(obj) {
   fs.writeFileSync(settingsPath(), JSON.stringify(obj, null, 2));
 }
 
+function requireObbaseRealEvalConfig() {
+  const config = resolveObbaseRealEvalConfig(process.env);
+  if (!config.enabled) throw new Error('obbase-real eval mode is not enabled');
+  return config;
+}
+
 // 单例：在 app.whenReady 阶段创建，整个进程共享
 let modelManager = null;
 let inferenceClient = null;
@@ -46,6 +60,7 @@ function markRetrievalSuccess() {
 }
 
 function createWindow () {
+  const evalConfig = resolveObbaseRealEvalConfig(process.env);
   const mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
@@ -58,8 +73,32 @@ function createWindow () {
     }
   });
 
+  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+    console.log(`[renderer:${level}] ${message} (${sourceId}:${line})`);
+  });
+
+  const startUrl = evalConfig.enabled
+    ? `${evalConfig.devServerUrl}#${evalConfig.routePath}`
+    : (process.env.ELECTRON_RENDERER_URL || 'http://localhost:5173');
+
+  if (evalConfig.enabled) {
+    console.log(`[obbase-real-eval] loading ${startUrl}`);
+    mainWindow.webContents.once('did-finish-load', async () => {
+      const pageState = await mainWindow.webContents.executeJavaScript(`
+        JSON.stringify({
+          href: window.location.href,
+          hash: window.location.hash,
+          bodyText: document.body.innerText.slice(0, 300),
+        })
+      `);
+      console.log(`[obbase-real-eval] page ${pageState}`);
+    });
+  }
+
   if (process.env.NODE_ENV === 'development') {
-    mainWindow.loadURL('http://localhost:5173');
+    mainWindow.loadURL(startUrl);
+  } else if (evalConfig.enabled) {
+    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: evalConfig.routePath });
   } else {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
@@ -390,6 +429,34 @@ app.whenReady().then(() => {
         for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rag:rebuildProgress', e);
       },
     });
+    return true;
+  });
+  ipcMain.handle('eval:getConfig', async () => {
+    return requireObbaseRealEvalConfig();
+  });
+
+  ipcMain.handle('eval:scanObbaseCorpus', async () => {
+    const config = requireObbaseRealEvalConfig();
+    return scanObbaseCorpus(config.obbaseDir, { maxCharsPerNote: config.maxCharsPerNote });
+  });
+
+  ipcMain.handle('eval:readTextFile', async (_event, targetPath) => {
+    requireObbaseRealEvalConfig();
+    return fs.readFileSync(path.resolve(targetPath), 'utf8');
+  });
+
+  ipcMain.handle('eval:writeTextFile', async (_event, targetPath, content) => {
+    requireObbaseRealEvalConfig();
+    const abs = path.resolve(targetPath);
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, String(content));
+    return abs;
+  });
+
+  ipcMain.handle('eval:finish', async (_event, payload) => {
+    requireObbaseRealEvalConfig();
+    console.log('[obbase-real-eval]', payload);
+    setTimeout(() => app.quit(), 50);
     return true;
   });
 

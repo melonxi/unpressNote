@@ -30,7 +30,7 @@ test('builds an index with one entry per chunk', async () => {
     makeRow({ chunkid: 'a', text: 'Ollama bge-m3' }),
     makeRow({ chunkid: 'b', text: '另一个 笔记 关于 LanceDB' }),
   ])
-  const ki = await buildKeywordIndex({ table })
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
   assert.equal(ki.chunkCount, 2)
   assert.equal(ki.idToRow.size, 2)
   assert.ok(ki.idToRow.has('a'))
@@ -44,7 +44,7 @@ test('skips rows missing chunkid', async () => {
     makeRow({ chunkid: undefined }),
     makeRow({ chunkid: '' }),
   ])
-  const ki = await buildKeywordIndex({ table })
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
   assert.equal(ki.chunkCount, 1)
   assert.equal(ki.idToRow.size, 1)
   assert.ok(ki.idToRow.has('a'))
@@ -55,7 +55,7 @@ test('keeps idToRow entry for empty-text rows but does not index them', async ()
     makeRow({ chunkid: 'with', text: '内容' }),
     makeRow({ chunkid: 'empty', text: '   ' }),
   ])
-  const ki = await buildKeywordIndex({ table })
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
   assert.equal(ki.idToRow.size, 2)
 })
 
@@ -77,7 +77,7 @@ test('retrieves keyword candidates with distance:null and trace retriever:keywor
     makeRow({ chunkid: 'b', text: '另一个 笔记 关于 LanceDB', noteid: 'note-2' }),
     makeRow({ chunkid: 'c', text: '随便 内容' }),
   ])
-  const ki = await buildKeywordIndex({ table })
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
   const { candidates, trace } = await retrieveKeywordCandidates({
     query: 'Ollama 接入',
     k: 5,
@@ -122,6 +122,32 @@ test('retrieves partial BM25 matches for long natural-language queries', async (
   assert.equal(candidates.length >= 1, true)
   assert.equal(candidates[0].metadata.chunkId, 'embedding')
   assert.equal(trace.tokenCount > 0, true)
+})
+
+test('retrieves keyword candidates from source title metadata when body misses the query', async () => {
+  const table = makeStubTable([
+    makeRow({
+      chunkid: 'source-title',
+      source: '02_Agent学习/LangChain/翻译器项目/09_意图分类.md',
+      headingpath: ['Fallback'],
+      text: '异常回退、超时回退和默认结果可以保证服务不中断。',
+    }),
+    makeRow({
+      chunkid: 'noise',
+      source: '02_Agent学习/LangChain/翻译器项目/01_python_basics.md',
+      text: 'Python async await 基础语法。',
+    }),
+  ])
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
+  const { candidates } = await retrieveKeywordCandidates({
+    query: '意图分类怎么设计',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+
+  assert.equal(candidates.length >= 1, true)
+  assert.equal(candidates[0].metadata.chunkId, 'source-title')
 })
 
 test('returns empty candidates for empty query tokens', async () => {

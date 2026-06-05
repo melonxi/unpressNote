@@ -100,6 +100,53 @@ test('expandCandidates fills same-section neighbors in chunk order', async () =>
   assert.equal(expansionTrace.perHit[0].expandFailed, false)
 })
 
+test('expandCandidates includes sibling subsections under the same parent heading', async () => {
+  const rows = [
+    row({
+      chunkIndex: 0,
+      headingPath: ['Guide', 'Key Decisions', '1. Visibility'],
+      text: '# Guide\n## Key Decisions\n### 1. Visibility\n\nfirst answer point',
+    }),
+    row({
+      chunkIndex: 1,
+      headingPath: ['Guide', 'Key Decisions', '2. Constraints'],
+      text: '# Guide\n## Key Decisions\n### 2. Constraints\n\nhit answer point',
+    }),
+    row({
+      chunkIndex: 2,
+      headingPath: ['Guide', 'Key Decisions', '3. Autonomy'],
+      text: '# Guide\n## Key Decisions\n### 3. Autonomy\n\nthird answer point',
+    }),
+    row({
+      chunkIndex: 3,
+      headingPath: ['Guide', 'Other Section'],
+      text: '# Guide\n## Other Section\n\nunrelated',
+    }),
+  ]
+  const hit = candidate({
+    chunkIndex: 1,
+    headingPath: ['Guide', 'Key Decisions', '2. Constraints'],
+    pageContent: '# Guide\n## Key Decisions\n### 2. Constraints\n\nhit answer point',
+  })
+
+  const { candidates, expansionTrace } = await expandCandidates({
+    candidates: [hit],
+    loadNoteChunks: async () => rows,
+    options: { maxExpandedTokens: 1200 },
+    env: {},
+  })
+
+  assert.match(candidates[0].pageContent, /### 1\. Visibility/)
+  assert.match(candidates[0].pageContent, /first answer point/)
+  assert.match(candidates[0].pageContent, /### 2\. Constraints/)
+  assert.match(candidates[0].pageContent, /hit answer point/)
+  assert.match(candidates[0].pageContent, /### 3\. Autonomy/)
+  assert.match(candidates[0].pageContent, /third answer point/)
+  assert.doesNotMatch(candidates[0].pageContent, /Other Section/)
+  assert.deepEqual(candidates[0].metadata.neighborChunkIds, ['c0', 'c2'])
+  assert.equal(expansionTrace.perHit[0].expansionMode, 'section')
+})
+
 test('expandCandidates stops at section boundaries', async () => {
   const rows = [
     row({ chunkIndex: 0, headingPath: ['Other'], text: '# Other\n\nother body' }),
@@ -200,6 +247,109 @@ test('expandCandidates does not keep farther neighbors after a nearer neighbor i
   assert.equal(candidates[0].pageContent.includes(tooLong), false)
   assert.equal(candidates[0].pageContent.includes('far'), false)
   assert.deepEqual(candidates[0].metadata.neighborChunkIds, [])
+})
+
+test('expandCandidates can append query-matching chunks from the same note when enabled', async () => {
+  const rows = [
+    row({
+      chunkIndex: 0,
+      headingPath: ['Runtime', 'AgentLoop', 'Overview'],
+      text: '# Runtime\n## AgentLoop\n### Overview\n\nAgentLoop.run 负责调度工具调用。',
+    }),
+    row({
+      chunkIndex: 1,
+      headingPath: ['Runtime', 'AgentLoop', 'Overview'],
+      text: '# Runtime\n## AgentLoop\n### Overview\n\n核心循环会读取消息并决定下一步动作。',
+    }),
+    row({
+      chunkIndex: 2,
+      headingPath: ['Runtime', 'Other'],
+      text: '# Runtime\n## Other\n\n这段只讨论无关的 UI 状态。',
+    }),
+    row({
+      chunkIndex: 7,
+      chunkId: 'overflow',
+      headingPath: ['Memory', 'Context Overflow'],
+      text: '# Memory\n## Context Overflow\n\n上下文溢出时会触发 compact，并把旧消息压缩成 summary。',
+    }),
+  ]
+  const hit = candidate({
+    chunkIndex: 0,
+    headingPath: ['Runtime', 'AgentLoop', 'Overview'],
+    pageContent: '# Runtime\n## AgentLoop\n### Overview\n\nAgentLoop.run 负责调度工具调用。',
+  })
+
+  const { candidates, expansionTrace } = await expandCandidates({
+    candidates: [hit],
+    loadNoteChunks: async () => rows,
+    options: {
+      query: 'AgentLoop.run 上下文溢出 怎么办 compact summary',
+      noteLocalExpansion: true,
+      noteLocalMaxRows: 2,
+      maxExpandedTokens: 1200,
+    },
+    env: {},
+  })
+
+  assert.match(candidates[0].pageContent, /核心循环会读取消息/)
+  assert.match(candidates[0].pageContent, /上下文溢出时会触发 compact/)
+  assert.doesNotMatch(candidates[0].pageContent, /无关的 UI 状态/)
+  assert.deepEqual(candidates[0].metadata.noteLocalChunkIds, ['overflow'])
+  assert.equal(candidates[0].metadata.noteLocalExpansion, true)
+  assert.deepEqual(expansionTrace.perHit[0].noteLocalChunkIds, ['overflow'])
+})
+
+test('expandCandidates skips note-local chunks with only generic query overlap', async () => {
+  const rows = [
+    row({ chunkIndex: 0, headingPath: ['A'], text: '# A\n\nhit' }),
+    row({
+      chunkIndex: 5,
+      chunkId: 'generic',
+      headingPath: ['B'],
+      text: '# B\n\n这个工具怎么使用，需要先了解入口。',
+    }),
+    row({
+      chunkIndex: 6,
+      chunkId: 'permission',
+      headingPath: ['C'],
+      text: '# C\n\n权限系统有 default、plan、auto 三种模式。',
+    }),
+  ]
+  const hit = candidate({ chunkIndex: 0, headingPath: ['A'], pageContent: '# A\n\nhit' })
+
+  const { candidates } = await expandCandidates({
+    candidates: [hit],
+    loadNoteChunks: async () => rows,
+    options: {
+      query: '这个工具的权限是怎么分级的？有哪些模式？',
+      noteLocalExpansion: true,
+      noteLocalMaxRows: 2,
+      maxExpandedTokens: 1200,
+    },
+    env: {},
+  })
+
+  assert.doesNotMatch(candidates[0].pageContent, /这个工具怎么使用/)
+  assert.match(candidates[0].pageContent, /权限系统有 default/)
+  assert.deepEqual(candidates[0].metadata.noteLocalChunkIds, ['permission'])
+})
+
+test('expandCandidates does not append distant note-local chunks by default', async () => {
+  const rows = [
+    row({ chunkIndex: 0, headingPath: ['A'], text: '# A\n\nhit' }),
+    row({ chunkIndex: 5, chunkId: 'distant', headingPath: ['B'], text: '# B\n\ncompact summary answer' }),
+  ]
+  const hit = candidate({ chunkIndex: 0, headingPath: ['A'], pageContent: '# A\n\nhit' })
+
+  const { candidates } = await expandCandidates({
+    candidates: [hit],
+    loadNoteChunks: async () => rows,
+    options: { query: 'compact summary answer', maxExpandedTokens: 1200 },
+    env: {},
+  })
+
+  assert.doesNotMatch(candidates[0].pageContent, /compact summary answer/)
+  assert.deepEqual(candidates[0].metadata.noteLocalChunkIds, [])
 })
 
 test('expandCandidates returns original candidates when disabled by option or env', async () => {

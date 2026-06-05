@@ -6,7 +6,7 @@ const DEFAULT_OPTIONS = {
   source: 'note',
 }
 
-const ATOMIC_BLOCK_TYPES = new Set(['code', 'table'])
+const ATOMIC_BLOCK_TYPES = new Set(['table'])
 
 const SPLIT_SEPARATORS = [
   '\n\n',
@@ -131,6 +131,14 @@ function splitTextWithOverlap(text, maxTokens, overlapTokens) {
   return segments.map(s => s.trim()).filter(Boolean)
 }
 
+function splitCodeTextWithOverlap(text, maxTokens, overlapTokens) {
+  const inner = String(text || '')
+    .replace(/^```\n?/, '')
+    .replace(/\n?```$/, '')
+  const segments = splitTextWithOverlap(inner, maxTokens, overlapTokens)
+  return segments.map(segment => `\`\`\`\n${segment}\n\`\`\``)
+}
+
 function splitOversizedUnits(units, maxTokens, overlapTokens) {
   const result = []
   for (const unit of units) {
@@ -143,7 +151,9 @@ function splitOversizedUnits(units, maxTokens, overlapTokens) {
       continue
     }
 
-    const segments = splitTextWithOverlap(unit.text, maxTokens, overlapTokens)
+    const segments = unit.blockType === 'code'
+      ? splitCodeTextWithOverlap(unit.text, maxTokens, overlapTokens)
+      : splitTextWithOverlap(unit.text, maxTokens, overlapTokens)
     if (!segments.length) {
       result.push(unit)
       continue

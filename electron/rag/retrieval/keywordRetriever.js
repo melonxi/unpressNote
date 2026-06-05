@@ -61,10 +61,30 @@ function computeBm25Score({ queryTokens, doc, docFrequency, docCount, avgDocLeng
   return { score, matchedTokenCount }
 }
 
+function normalizeHeadingText(value) {
+  if (Array.isArray(value)) return value.join(' ')
+  if (value && typeof value[Symbol.iterator] === 'function') return Array.from(value).join(' ')
+  return ''
+}
+
+function buildKeywordDocumentText(row, { includeSourceMetadata = false } = {}) {
+  const metadataParts = includeSourceMetadata ? [
+    row?.source,
+    normalizeHeadingText(row?.headingpath),
+  ] : [
+    normalizeHeadingText(row?.headingpath),
+  ]
+  return [
+    ...metadataParts,
+    row?.text,
+  ].filter(Boolean).join('\n')
+}
+
 async function buildKeywordIndex({
   table,
   tokenizer = defaultTokenize,
   tokenFilter = filterKeywordTokens,
+  includeSourceMetadata = process.env.RAG_SOURCE_METADATA_RETRIEVAL_ENABLE === '1',
   bm25 = {},
   now = () => Date.now(),
 }) {
@@ -83,7 +103,7 @@ async function buildKeywordIndex({
     const id = row?.chunkid
     if (typeof id !== 'string' || id.length === 0) continue
     idToRow.set(id, row)
-    const tokens = tokenFilter(tokenizer(row.text || ''))
+    const tokens = tokenFilter(tokenizer(buildKeywordDocumentText(row, { includeSourceMetadata })))
     if (tokens.length > 0) {
       const termFrequency = buildTermFrequency(tokens)
       documents.set(id, {
@@ -223,6 +243,7 @@ async function retrieveKeywordCandidates({
 
 module.exports = {
   buildKeywordIndex,
+  buildKeywordDocumentText,
   filterKeywordTokens,
   retrieveKeywordCandidates,
 }

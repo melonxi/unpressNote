@@ -268,6 +268,52 @@ test('retrieveHybridCandidates reranks fused candidates when enabled', async () 
   assert.equal(result.trace.candidates[0].originalRank, 2)
 })
 
+test('retrieveHybridCandidates returns stage candidates for diagnostics', async () => {
+  const result = await retrieveHybridCandidates({
+    query: 'citation 幻觉',
+    k: 1,
+    table: makeStubTable([
+      {
+        text: 'cache 重建 UI',
+        _distance: 0.1,
+        noteid: 'note-cache',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'cache',
+        headingpath: ['cache'],
+        blocktype: 'paragraph',
+        tokenestimate: 10,
+        contenthash: 'cache-hash',
+      },
+      {
+        text: 'citation 可以减少幻觉',
+        _distance: 0.2,
+        noteid: 'note-citation',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'citation',
+        headingpath: ['citation'],
+        blocktype: 'paragraph',
+        tokenestimate: 10,
+        contenthash: 'citation-hash',
+      },
+    ]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: makeStubKeywordIndex(),
+    rerank: true,
+    now: makeNow(),
+  })
+
+  assert.equal(result.stages.vector.length, 2)
+  assert.equal(result.stages.keyword.length, 0)
+  assert.equal(result.stages.hybrid.length, 2)
+  assert.equal(result.stages.rerank.length, 1)
+  assert.equal(result.stages.vector[0].pageContent, 'cache 重建 UI')
+  assert.equal(result.stages.rerank[0].metadata.chunkId, 'citation')
+})
+
 test('retrieveHybridCandidates accepts a rerankStrategy and uses it instead of the default heuristic', async () => {
   const calls = []
   const strategy = {

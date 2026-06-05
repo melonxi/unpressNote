@@ -1,6 +1,7 @@
 const {
   HYBRID_OVERFETCH,
   HYBRID_RRF_C,
+  cloneStageCandidates,
   rrfFuse,
   retrieveHybridCandidates,
 } = require('./hybridRetriever')
@@ -24,6 +25,12 @@ function composeRerankedCandidateTrace(candidate) {
     contentHash: candidate.metadata?.contentHash ?? null,
     preview: buildPreview(candidate.pageContent),
   }
+}
+
+function flattenStageCandidates(perQueryResults, stageName) {
+  return cloneStageCandidates(
+    perQueryResults.flatMap((result) => result.stages?.[stageName] || []),
+  )
 }
 
 async function retrieveMultiQuery({
@@ -92,6 +99,12 @@ async function retrieveMultiQuery({
 
   return {
     candidates: reranked,
+    stages: {
+      vector: flattenStageCandidates(perQueryResults, 'vector'),
+      keyword: flattenStageCandidates(perQueryResults, 'keyword'),
+      hybrid: cloneStageCandidates(fused),
+      rerank: cloneStageCandidates(reranked),
+    },
     trace: {
       retriever: composedRetriever,
       queries: [...queries],

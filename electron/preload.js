@@ -52,6 +52,13 @@ const electronAPI = {
       return () => ipcRenderer.removeListener('rag:rebuildProgress', listener)
     },
   },
+  eval: {
+    getConfig: () => ipcRenderer.invoke('eval:getConfig'),
+    scanObbaseCorpus: () => ipcRenderer.invoke('eval:scanObbaseCorpus'),
+    readTextFile: (targetPath) => ipcRenderer.invoke('eval:readTextFile', targetPath),
+    writeTextFile: (targetPath, content) => ipcRenderer.invoke('eval:writeTextFile', targetPath, content),
+    finish: (payload) => ipcRenderer.invoke('eval:finish', payload),
+  },
   aiGeneration: {
     generate: (payload) => ipcRenderer.invoke('aiGeneration:generate', payload),
     stream: (payload) => ipcRenderer.invoke('aiGeneration:stream', payload),

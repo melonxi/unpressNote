@@ -159,14 +159,14 @@ async function main() {
     }
   }
 
-  async function expandForEval({ candidates, trace, retrieverName }) {
+  async function expandForEval({ candidates, trace, retrieverName, query }) {
     const clonedCandidates = candidates.map(cloneCandidate)
     const expansionStart = Date.now()
     const expanded = await expandCandidates({
       candidates: clonedCandidates,
       loadNoteChunks: async (noteId) => normalizeRows(await readRowsForNoteFiltered(table, noteId)),
-      options: {},
-      env: {},
+      options: { query },
+      env: process.env,
     })
     const expansionMs = Date.now() - expansionStart
     const baseTotalMs = trace.timings?.totalMs ?? 0
@@ -319,6 +319,7 @@ async function main() {
           candidates: reranked,
           trace,
           retrieverName: 'hybrid-rerank+expand',
+          query: effectiveQuery,
         })
         recordRetriever({
           byRetriever,
@@ -385,6 +386,7 @@ async function main() {
           candidates: reranked,
           trace,
           retrieverName: 'hybrid-cross-rerank+expand',
+          query: effectiveQuery,
         })
         recordRetriever({
           byRetriever,
@@ -420,6 +422,7 @@ async function main() {
           candidates: result.candidates,
           trace: result.trace,
           retrieverName: 'multi-query+expand',
+          query: queries.join(' '),
         })
         recordRetriever({
           byRetriever,
@@ -455,6 +458,7 @@ async function main() {
           candidates: result.candidates,
           trace: result.trace,
           retrieverName: 'multi-query-cross-rerank+expand',
+          query: queries.join(' '),
         })
         recordRetriever({
           byRetriever,
