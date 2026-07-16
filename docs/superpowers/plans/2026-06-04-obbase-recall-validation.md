@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 在 ~115 篇真实 Obsidian 笔记上测量"第一次搜索"的答案点召回率,回答"adaptive fallback 在真实语料规模上是否还有用武之地"。
+**Goal:** 在 ~115 篇真实 Obsidian 笔记上先测量"第一次搜索"的答案点召回率下界,再用明确 gate 决定是否值得进入真实 app 索引/RAG 链路,回答"adaptive fallback 在真实语料规模上是否还有用武之地"。
 
-**Architecture:** 这是一个**纯向量召回下界检验**,不建 app 兼容的 LanceDB 库(那是耦合单例 `RagVector` 的大逆向工程)。理由:纯向量召回是 app 实际召回(hybrid + RRF + rerank)的**下界**——若连下界都显示召回够,app 实际更够,fallback 多余的结论直接成立。流程:只读扫描 ObBase → 清洗(剔客观垃圾) → 简单 markdown 切块 → bge-m3 批量 embed(内存,不落库) → deepseek 采样出题(query + 锚定原文的 answerPoints) → 每 query 纯向量 top-k → 用 `computePointCoverage` 测覆盖 → 输出 cov 分布与判定。生产向量库和 Obsidian 源全程只读、不改。
+**Architecture:** 这是一个**两阶段 gate 计划**,默认先做 Phase 1 的纯向量召回下界检验,不直接建 app 兼容的 LanceDB 库。理由:纯向量召回是 app 实际召回(hybrid + RRF + rerank)的**下界**——若连下界都显示召回够,app 实际更够,fallback 多余的结论直接成立。Phase 1 流程:只读扫描 ObBase → 清洗(剔客观垃圾) → 简单 markdown 切块 → bge-m3 批量 embed(内存,不落库) → deepseek 采样出题(query + 锚定原文的 answerPoints) → 每 query 纯向量 top-k → 用 `computePointCoverage` 测覆盖 → 输出 cov 分布与判定。只有当下界结果落在灰区(70%-90%)或业务上需要端到端证据时,才进入 Phase 2:把 ObBase 导入**隔离的测试笔记库**(TipTap JSON),重建真实 `rag_vectors`,再走真实 `performRAG()` 链路复核。生产向量库和 Obsidian 源在 Phase 1 全程只读、不改; Phase 2 也只允许写入隔离测试库,不碰日常工作库。
 
 **Tech Stack:** Node.js CommonJS, `node:test` + `node:assert/strict`, 复用 `scripts/eval-inference-helper.js`(本地 bge-m3 embeddings)、`scripts/rag-diagnose-fallback-lib.js`(`computePointCoverage`/`normalizeForCoverage`)、`scripts/rag-eval-agentic.js`(`buildChatProfile`)、`electron/aiGeneration/generationClient.js`(`generateChatCompletion`)。
 
@@ -17,6 +17,14 @@
 - Create: `scripts/rag-recall-probe.js` — CLI 编排:扫描→清洗→切块→embed→采样出题→纯向量召回→写报告。
 - Modify: `package.json` — 加 `eval:rag:recall-probe`。
 - Create after run: `docs/rag/eval/obbase-recall-report.md` + `docs/rag/eval/obbase-recall-report.json` — 召回分布与判定。
+- Optional follow-up only if gate opens: a **separate** Phase 2 implementation plan for ObBase → TipTap → isolated NotesDB → real RAG index/retrieval validation. Do not silently expand this plan into that work.
+
+## Scope Gate
+
+- **Phase 1 (this plan):** 离线 lower-bound probe。目标是先回答"还有没有必要继续花工程量做真实链路验证"。
+- **Stop condition:** `summary.fullRate >= 0.9` 且不要求端到端 demo 证据时,本计划到此结束,不再做 TipTap 导入/测试库写入/真实索引。
+- **Escalation condition:** 只有 `0.7 <= summary.fullRate < 0.9` 或明确需要"真实 app 流程证据"时,才新开一份 Phase 2 plan。
+- **Phase 2 boundary:** Phase 2 必须写入隔离测试 NotesDB 和隔离 LanceDB 目录,然后调用现有 `chunkTipTapDocument()` / `rebuildRagIndex()` / `performRAG()` 复核;禁止复用用户日常工作库做实验。
 
 ---
 
@@ -585,14 +593,24 @@ EOF
 )"
 ```
 
-- [ ] **Step 4: Read the verdict and decide next step**
+- [ ] **Step 4: Read the verdict and decide whether Phase 2 is justified**
 
 Interpret `summary.fullRate` (vector-recall lower bound on real notes):
 - **≥ 90%** → even the lower bound covers ~all queries; hybrid+rerank only raises it. Conclusion: **adaptive fallback is over-engineered for this corpus scale** — safe to simplify readiness to `enough`/`no_evidence`. Stop here; this answers the original question.
-- **70–90%** → real miss tail exists. The lower bound can't tell whether hybrid/rerank closes it — this is the only case that justifies building the app-compatible LanceDB store next to test the full retrieval stack.
-- **< 70%** → substantial recall gap on real notes; fallback (or better base retrieval) has genuine value — worth investing in.
+- **70–90%** → real miss tail exists. The lower bound can't tell whether hybrid/rerank closes it. **Do not patch this plan in place.** Open a separate Phase 2 plan for ObBase → TipTap → isolated NotesDB/LanceDB → real `performRAG()` validation.
+- **< 70%** → substantial recall gap on real notes; fallback (or better base retrieval) has genuine value. You already have enough evidence for the product decision; only do Phase 2 if you specifically need end-to-end app proof for demo/interview material.
 
 This is the deliverable: a data-backed answer to "does fallback matter at real corpus scale", usable both for the product decision and as an interview talking point.
+
+## Phase 2 Preview (not part of this plan)
+
+If the gate opens, the follow-up plan should validate the real app pipeline with these invariants:
+
+- Convert ObBase markdown into TipTap JSON using the same conversion stack the app already uses for markdown/html import, instead of inventing a parallel content format.
+- Write imported notes into an isolated `NotesDB` fixture, not the user's everyday note database.
+- Mark the imported notes as `is_in_knowledge_base = true`, rebuild the real RAG index, and verify writes land in an isolated `rag_vectors` directory.
+- Run the real retrieval path via existing `performRAG()` entrypoints and compare answer-point coverage against the Phase 1 lower-bound report.
+- Tear down or clearly namespace all fixture data so the experiment is repeatable and cannot pollute normal app usage.
 
 ---
 
@@ -603,6 +621,7 @@ This is the deliverable: a data-backed answer to "does fallback matter at real c
 - Independent of production store / read-only Obsidian → CLI only reads files + embeds in memory; never writes LanceDB or Obsidian. ✓
 - LLM sampled question generation with answerPoints anchored to source → `buildQuestionPrompt` + `parseGeneratedQuestions` + `filterAnchoredQuestions`. ✓
 - Vector-recall lower bound + verdict → `recallForQuestion` + `summarizeRecall`. ✓
+- Phase gate is explicit → `Scope Gate` + Task 3 Step 4 define when to stop vs when to write a separate real-pipeline plan. ✓
 
 **2. Placeholder scan:** every step has complete code/commands and expected output; no TBD/placeholder.
 

@@ -1,0 +1,40 @@
+{"sourceRel":"02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md","questions":[],"generatedAt":"2026-06-04T08:47:49.490Z"}
+{"sourceRel":"05_小红书素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md","questions":[],"generatedAt":"2026-06-04T08:47:52.845Z"}
+{"sourceRel":"02_Agent学习/知识/Agent 工程心智模型.md","questions":[],"generatedAt":"2026-06-04T08:47:55.667Z"}
+{"sourceRel":"01_项目/旅行Agent/phase-update-mechanism.md","questions":[],"generatedAt":"2026-06-04T08:47:58.467Z"}
+{"sourceRel":"00_收件箱/小红书变现实操总结：流量、起号、内容与标题.md","questions":[],"generatedAt":"2026-06-04T08:48:01.130Z"}
+{"sourceRel":"02_Agent学习/LangChain/翻译器项目/06_langchain_streaming.md","questions":[],"generatedAt":"2026-06-04T08:48:04.093Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md","questions":[],"generatedAt":"2026-06-04T08:48:07.053Z"}
+{"sourceRel":"04_剪藏/行业报告/腾讯Agent相关岗位JD完整收集与分析报告.md","questions":[],"generatedAt":"2026-06-04T08:48:10.410Z"}
+{"sourceRel":"01_项目/旅行Agent/agent-interview-answer-key.md","questions":[],"generatedAt":"2026-06-04T08:48:13.470Z"}
+{"sourceRel":"04_剪藏/Twitter书签/twitter书签分析_第二部分_Skills生态与工具链.md","questions":[],"generatedAt":"2026-06-04T08:48:16.679Z"}
+{"sourceRel":"01_项目/旅行Agent/2026-04-08-current-phase-prompts.md","questions":[],"generatedAt":"2026-06-04T08:48:19.404Z"}
+{"sourceRel":"03_笔记/技术/Claude_Skills_构建规范详解.md","questions":[],"generatedAt":"2026-06-04T08:48:22.502Z"}
+{"sourceRel":"00_收件箱/关于 Skills 的一些想法.md","questions":[{"query":"Skills 开源到底能带来什么好处？我看你说能提升认知，具体咋实现的？","answerPoints":["先进生产力的显性化","从调用到内化的跨越","行业经验的平权"]},{"query":"怎么才能避免被AI牵着鼻子走，只得到那些正确但平庸的答案？","answerPoints":["认知与品位","判断力","正确却平庸的答案"]}],"generatedAt":"2026-06-04T08:48:24.871Z"}
+{"sourceRel":"01_项目/由我日记(BeMeNote)/03-app-walkthrough.md","questions":[],"generatedAt":"2026-06-04T08:48:28.359Z"}
+{"sourceRel":"03_笔记/Claude Architect 完整学习指南.md","questions":[{"query":"子代理运行出错时，怎么让协调器知道发生了什么并继续干？","answerPoints":["错误传播","结构化错误上下文","部分结果","PostToolUse hook"]}],"generatedAt":"2026-06-04T08:48:30.911Z"}
+{"sourceRel":"02_Agent学习/LangChain/翻译器项目/12_resume_agent_skills.md","questions":[],"generatedAt":"2026-06-04T08:48:34.029Z"}
+{"sourceRel":"02_Agent学习/LangChain/翻译器项目/11_agent_gap_analysis.md","questions":[],"generatedAt":"2026-06-04T08:48:36.719Z"}
+{"sourceRel":"02_Agent学习/知识/OpenAI 的 Agent 优先开发实践拆解.md","questions":[],"generatedAt":"2026-06-04T08:48:39.312Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md","questions":[],"generatedAt":"2026-06-04T08:48:42.207Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/03_memory.md","questions":[],"generatedAt":"2026-06-04T08:48:45.263Z"}
+{"sourceRel":"01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md","questions":[],"generatedAt":"2026-06-04T08:48:48.576Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md","questions":[],"generatedAt":"2026-06-04T08:48:51.421Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/state-json-mechanism-learning-guide.md","questions":[],"generatedAt":"2026-06-04T08:48:54.357Z"}
+{"sourceRel":"01_项目/织词AI(ZhiciAI)/3 步学词策略-抖音脚本.md","questions":[],"generatedAt":"2026-06-04T08:48:57.392Z"}
+{"sourceRel":"01_项目/旅行Agent/interview/memory-system.md","questions":[],"generatedAt":"2026-06-04T08:49:00.995Z"}
+{"sourceRel":"04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md","questions":[],"generatedAt":"2026-06-04T08:49:03.566Z"}
+{"sourceRel":"03_笔记/技术/Vibe Coding 奇技淫巧.md","questions":[],"generatedAt":"2026-06-04T08:49:06.472Z"}
+{"sourceRel":"03_笔记/阅读/Naval_Ravikant_访谈总结.md","questions":[{"query":"Naval觉得育儿最重要的是什么？要无条件爱孩子还是教他们规矩？","answerPoints":["无条件的爱","信任直觉","保持孩子的能动性"]},{"query":"Naval说的“产品化自己”和“特定知识”具体指什么？怎么才能找到自己独特的东西？","answerPoints":["产品化自己","特定知识","逃离竞争"]}],"generatedAt":"2026-06-04T08:49:08.942Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/05_subagent.md","questions":[],"generatedAt":"2026-06-04T08:49:11.864Z"}
+{"sourceRel":"01_项目/旅行Agent/travel-agent-proposal.md","questions":[],"generatedAt":"2026-06-04T08:49:14.790Z"}
+{"sourceRel":"02_Agent学习/LangChain/01-快速入门Agent/README.md","questions":[],"generatedAt":"2026-06-04T08:49:17.461Z"}
+{"sourceRel":"01_项目/旅行Agent/记忆提取与召回升级洞察.md","questions":[],"generatedAt":"2026-06-04T08:49:20.819Z"}
+{"sourceRel":"05_小红书素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md","questions":[],"generatedAt":"2026-06-04T08:49:23.578Z"}
+{"sourceRel":"01_项目/旅行Agent/copilot_research_phase.md","questions":[],"generatedAt":"2026-06-04T08:49:26.409Z"}
+{"sourceRel":"02_Agent学习/面试资产/Agent项目研究方法论.md","questions":[],"generatedAt":"2026-06-04T08:49:29.370Z"}
+{"sourceRel":"03_笔记/技术/Python函数最佳实践.md","questions":[],"generatedAt":"2026-06-04T08:49:32.422Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/agent-memory-design.md","questions":[],"generatedAt":"2026-06-04T08:49:35.371Z"}
+{"sourceRel":"01_项目/旅行Agent/ultimate-evolution-interview-guide.md","questions":[],"generatedAt":"2026-06-04T08:49:38.419Z"}
+{"sourceRel":"01_项目/旅行Agent/interview/llm-infrastructure.md","questions":[],"generatedAt":"2026-06-04T08:49:41.432Z"}
+{"sourceRel":"面试准备/2026.05.11.md","questions":[{"query":"你在京东零售的时候主要做什么工作？","answerPoints":["京东零售","前台机审","本分文本审核","谩骂检查"]},{"query":"你后来自己开发了哪些产品？","answerPoints":["unpressnote","织词","travel agent","BeMeAgent"]}],"generatedAt":"2026-06-04T08:49:43.721Z"}

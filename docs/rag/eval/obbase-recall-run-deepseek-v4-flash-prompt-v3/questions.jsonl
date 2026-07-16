@@ -1,0 +1,21 @@
+{"sourceRel":"01_项目/旅行Agent/interview/observability-evaluation-production.md","questions":[],"generatedAt":"2026-06-04T09:42:33.842Z"}
+{"sourceRel":"03_笔记/技术/Python函数最佳实践.md","questions":[],"generatedAt":"2026-06-04T09:42:37.540Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md","questions":[],"generatedAt":"2026-06-04T09:42:40.972Z"}
+{"sourceRel":"01_项目/旅行Agent/agent-interview-answer-key.md","questions":[],"generatedAt":"2026-06-04T09:42:44.860Z"}
+{"sourceRel":"01_项目/旅行Agent/interview/memory-system.md","questions":[],"generatedAt":"2026-06-04T09:42:48.708Z"}
+{"sourceRel":"01_项目/由我日记(BeMeNote)/03-app-walkthrough.md","questions":[],"generatedAt":"2026-06-04T09:42:52.435Z"}
+{"sourceRel":"01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md","questions":[],"generatedAt":"2026-06-04T09:42:56.386Z"}
+{"sourceRel":"01_项目/旅行Agent/agent-interview-question-bank.md","questions":[],"generatedAt":"2026-06-04T09:42:59.834Z"}
+{"sourceRel":"05_小红书素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md","questions":[],"generatedAt":"2026-06-04T09:43:03.391Z"}
+{"sourceRel":"01_项目/旅行Agent/interview/agent-interview-answer-key.md","questions":[],"generatedAt":"2026-06-04T09:43:07.257Z"}
+{"sourceRel":"00_收件箱/旅行规划的一些思考.md","questions":[],"generatedAt":"2026-06-04T09:43:11.170Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/02_context.md","questions":[],"generatedAt":"2026-06-04T09:43:15.012Z"}
+{"sourceRel":"02_Agent学习/面试资产/Ship-Learn-Next Plan - Agent Job Sprint.md","questions":[],"generatedAt":"2026-06-04T09:43:19.199Z"}
+{"sourceRel":"02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md","questions":[],"generatedAt":"2026-06-04T09:43:22.671Z"}
+{"sourceRel":"01_项目/旅行Agent/interview/prompt-engineering.md","questions":[],"generatedAt":"2026-06-04T09:43:26.390Z"}
+{"sourceRel":"00_收件箱/香港半天空闲可做的 3 件高性价比小事.md","questions":[],"generatedAt":"2026-06-04T09:43:30.042Z"}
+{"sourceRel":"02_Agent学习/知识/OpenAI 的 Agent 优先开发实践拆解.md","questions":[],"generatedAt":"2026-06-04T09:43:34.044Z"}
+{"sourceRel":"01_项目/织词AI(ZhiciAI)/拍图学词的使用方法.md","questions":[],"generatedAt":"2026-06-04T09:43:36.102Z"}
+{"sourceRel":"02_Agent学习/面试资产/agent_求职准备行动方案.md","questions":[],"generatedAt":"2026-06-04T09:43:39.699Z"}
+{"sourceRel":"01_项目/旅行Agent/2026-04-02 Travel Agent 工具注入与解耦对话总结.md","questions":[{"query":"Travel Agent Pro 里 Phase 1 到底暴露了哪些工具？","answerPoints":["Phase 1 实际只暴露了一个工具","`update_plan_state`","原因很简单","只有 `update_plan_state` 的 `phases` 包含 `1`"]},{"query":"工具是在什么时候真正传给模型的？","answerPoints":["调用链是","4. `AgentLoop.run()` 内部执行","tools = self.tool_engine.get_tools_for_phase(phase)"]}],"generatedAt":"2026-06-04T09:43:42.775Z"}
+{"sourceRel":"02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md","questions":[],"generatedAt":"2026-06-04T09:43:46.339Z"}

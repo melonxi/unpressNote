@@ -1,10 +1,15 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
-const { buildStaleChunkDeleteWhere, splitCachedDocuments } = require('./chunkCache')
+const {
+  buildChangedChunkDeleteWhere,
+  buildStaleChunkDeleteWhere,
+  readRowsForNote,
+  splitCachedDocuments,
+} = require('./chunkCache')
 
-function makeDoc(contentHash) {
-  return { metadata: { contentHash } }
+function makeDoc(contentHash, metadata = {}) {
+  return { metadata: { contentHash, ...metadata } }
 }
 
 test('splitCachedDocuments returns full cache hit', () => {
@@ -23,6 +28,16 @@ test('splitCachedDocuments returns partial cache hit', () => {
   assert.deepEqual(result.changedDocs.map((doc) => doc.metadata.contentHash), ['a', 'c'])
 })
 
+test('splitCachedDocuments treats changed source metadata as changed even with same content hash', () => {
+  const docs = [makeDoc('a', { source: 'Updated Note Title' })]
+  const result = splitCachedDocuments(docs, [{ contenthash: 'a', source: 'note' }])
+
+  assert.equal(result.cachedDocs.length, 0)
+  assert.deepEqual(result.changedDocs, [])
+  assert.deepEqual(result.metadataChangedDocs.map((entry) => entry.doc.metadata.contentHash), ['a'])
+  assert.equal(result.metadataChangedDocs[0].existingRow.source, 'note')
+})
+
 test('splitCachedDocuments returns empty cache hit', () => {
   const docs = [makeDoc('a')]
   const result = splitCachedDocuments(docs, [])
@@ -34,6 +49,49 @@ test('splitCachedDocuments returns empty cache hit', () => {
 test('buildStaleChunkDeleteWhere targets note rows outside incoming hashes', () => {
   const where = buildStaleChunkDeleteWhere("note-'1", new Set(['a', "b'"]))
   assert.equal(where, "noteid = 'note-''1' AND contenthash NOT IN ('a', 'b''')")
+})
+
+test('buildChangedChunkDeleteWhere targets same-note rows with changed hashes', () => {
+  const where = buildChangedChunkDeleteWhere("note-'1", new Set(['a', "b'"]))
+  assert.equal(where, "noteid = 'note-''1' AND contenthash IN ('a', 'b''')")
+})
+
+test('readRowsForNote prefers DB-side note filter over full-table scan', async () => {
+  const calls = []
+  const rows = [{ noteid: 'note-1', chunkid: 'a' }]
+  const chain = {
+    where(expr) {
+      calls.push(['where', expr])
+      return chain
+    },
+    limit(value) {
+      calls.push(['limit', value])
+      return chain
+    },
+    async toArray() {
+      calls.push(['toArray'])
+      return rows
+    },
+  }
+  const table = {
+    query() {
+      calls.push(['query'])
+      return chain
+    },
+    async countRows() {
+      calls.push(['countRows'])
+      return 999
+    },
+  }
+
+  const result = await readRowsForNote(table, 'note-1')
+
+  assert.deepEqual(result, rows)
+  assert.deepEqual(calls, [
+    ['query'],
+    ['where', 'noteid = "note-1"'],
+    ['toArray'],
+  ])
 })
 
 test('readRowsForNoteFiltered uses DB-side where and no full-table limit', async () => {

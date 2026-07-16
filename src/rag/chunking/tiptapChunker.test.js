@@ -108,7 +108,7 @@ test('chunkTipTapDocument keeps code blocks intact', () => {
   const chunks = chunkTipTapDocument(doc, {
     noteId: 'note-code',
     timestamp,
-    maxTokens: 2,
+    maxTokens: 50,
   })
 
   assert.equal(chunks.length, 1)
@@ -282,9 +282,7 @@ test('chunkTipTapDocument splits oversized paragraphs into multiple chunks', () 
   assert.equal(new Set(ids).size, ids.length, 'duplicate chunkIds across split sub-chunks')
 })
 
-test('chunkTipTapDocument leaves oversized code blocks atomic', () => {
-  // Code blocks are atomic per spec — even when they exceed maxTokens, they stay
-  // as a single chunk rather than being mid-split.
+test('chunkTipTapDocument splits oversized code blocks into fenced chunks', () => {
   const longCode = 'const x = 1\n'.repeat(80) // ~960 chars => ~240 tokens
   const doc = {
     type: 'doc',
@@ -298,12 +296,16 @@ test('chunkTipTapDocument leaves oversized code blocks atomic', () => {
     overlapTokens: 10,
   })
 
-  assert.equal(chunks.length, 1)
-  assert.equal(chunks[0].metadata.blockType, 'code')
-  assert.ok(
-    chunks[0].metadata.tokenEstimate > 50,
-    'oversized code block should stay atomic above maxTokens',
-  )
+  assert.ok(chunks.length > 1, `expected split code chunks, got ${chunks.length}`)
+  for (const chunk of chunks) {
+    assert.equal(chunk.metadata.blockType, 'code')
+    assert.match(chunk.pageContent, /^```\n/)
+    assert.match(chunk.pageContent, /\n```$/)
+    assert.ok(
+      chunk.metadata.tokenEstimate <= 70,
+      `chunk ${chunk.chunkIndex} tokenEstimate=${chunk.metadata.tokenEstimate} exceeded budget`,
+    )
+  }
 })
 
 test('chunkTipTapDocument leaves oversized tables atomic', () => {

@@ -40,6 +40,11 @@ async function processDocumentsInline({ docs, embeddingConfig, table, onProgress
   const allVectors = []
   for (let i = 0; i < batches.length; i++) {
     const batch = batches[i]
+    if (process.env.AIDOC_EVAL_MODE === 'obbase-real') {
+      console.log(
+        `rag_vectors embedding batch ${i + 1}/${batches.length}: firstChunk=${batch[0]?.metadata?.chunkId}, docs=${batch.length}`,
+      )
+    }
     const v = await embeddings.embedDocuments(batch.map((d) => d.pageContent))
     allVectors.push(...v)
     onProgress?.({ stage: 'embedding', progress: (i + 1) / batches.length })

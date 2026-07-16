@@ -1,4 +1,7 @@
 const { computePointCoverage } = require('./rag-diagnose-fallback-lib')
+const crypto = require('node:crypto')
+const fs = require('node:fs')
+const path = require('node:path')
 
 const JUNK_DIR_PREFIXES = ['.venv-tools/', '模板/', 'Excalidraw/']
 const JUNK_NAME_PATTERNS = [/首页导航/, /题库/, /\.excalidraw\.md$/i]
@@ -84,6 +87,35 @@ function parseGeneratedQuestions(text) {
   return out
 }
 
+function addCandidate(out, seen, value) {
+  const candidate = String(value || '').replace(/\s+/g, ' ').trim()
+  if (candidate.length < 2 || candidate.length > 80) return
+  const key = candidate.toLowerCase()
+  if (seen.has(key)) return
+  seen.add(key)
+  out.push(candidate)
+}
+
+function extractAnswerPointCandidates(text, { limit = 120 } = {}) {
+  const source = String(text || '')
+  const out = []
+  const seen = new Set()
+
+  for (const match of source.matchAll(/^#{1,6}\s+(.+)$/gm)) addCandidate(out, seen, match[1])
+  for (const match of source.matchAll(/\*\*([^*\n]{2,80})\*\*/g)) addCandidate(out, seen, match[1])
+  for (const match of source.matchAll(/`([^`\n]{2,80})`/g)) addCandidate(out, seen, match[1])
+  for (const match of source.matchAll(/(?:^|\n)\s*[-*]\s*([^:\n：]{2,40})[：:]/g)) addCandidate(out, seen, match[1])
+  for (const match of source.matchAll(/([^。\n，,；;：:]{4,40})[：:]/g)) addCandidate(out, seen, match[1])
+  for (const match of source.matchAll(/[：:]\s*([^。\n，,；;]{4,40})/g)) addCandidate(out, seen, match[1])
+
+  for (const match of source.matchAll(/\b[A-Za-z_][A-Za-z0-9_.:-]{2,80}\b/g)) {
+    const token = match[0]
+    if (/[A-Z0-9_.:-]/.test(token) || token.length >= 6) addCandidate(out, seen, token)
+  }
+
+  return out.slice(0, limit)
+}
+
 function normalizeForMatch(value) {
   return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase()
 }
@@ -124,6 +156,113 @@ function recallForQuestion(question, chunks, { k = 5 } = {}) {
   return { cov: score == null ? 0 : score, top }
 }
 
+function readJsonl(filePath) {
+  if (!fs.existsSync(filePath)) return []
+  return fs.readFileSync(filePath, 'utf8')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .flatMap((line) => {
+      try {
+        return [JSON.parse(line)]
+      } catch {
+        return []
+      }
+    })
+}
+
+function appendJsonl(filePath, record) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true })
+  fs.appendFileSync(filePath, `${JSON.stringify(record)}\n`)
+}
+
+function indexByKey(records, getKey) {
+  const index = new Map()
+  for (const record of Array.isArray(records) ? records : []) {
+    const key = getKey(record)
+    if (key) index.set(key, record)
+  }
+  return index
+}
+
+function createManifest({ config, corpus, sampled, chunksCount, generatedAt = new Date().toISOString() }) {
+  return {
+    generatedAt,
+    config: {
+      sampleN: config.sampleN,
+      k: config.k,
+      maxCharsPerNote: config.maxCharsPerNote,
+      genTimeoutMs: config.genTimeoutMs,
+      genMaxTokens: config.genMaxTokens,
+      model: config.chat?.model,
+      profileType: config.chat?.profileType,
+      promptVersion: config.promptVersion,
+    },
+    corpusNotes: corpus.length,
+    chunks: chunksCount,
+    corpusRels: corpus.map((note) => note.rel).sort(),
+    sampledRels: sampled.map((note) => note.rel),
+  }
+}
+
+function manifestMatchesConfig(manifest, config) {
+  const saved = manifest?.config || {}
+  const current = {
+    sampleN: config.sampleN,
+    k: config.k,
+    maxCharsPerNote: config.maxCharsPerNote,
+    model: config.chat?.model,
+    profileType: config.chat?.profileType,
+    promptVersion: config.promptVersion,
+  }
+  return Object.entries(current).every(([key, value]) => saved[key] === value)
+}
+
+function stableJson(value) {
+  return JSON.stringify(value)
+}
+
+function fingerprintChunks(chunks) {
+  const hash = crypto.createHash('sha256')
+  for (const chunk of chunks) {
+    hash.update(stableJson({
+      rel: chunk.rel,
+      headingPath: chunk.headingPath || '',
+      text: chunk.text,
+    }))
+    hash.update('\n')
+  }
+  return hash.digest('hex')
+}
+
+function embeddingCacheConfig(config) {
+  return {
+    maxCharsPerNote: config.maxCharsPerNote,
+    chunkMaxChars: config.chunkMaxChars,
+    chunkMinChars: config.chunkMinChars,
+    embedding: config.embedding,
+  }
+}
+
+function createEmbeddingCache({ config, chunks, vectors, generatedAt = new Date().toISOString() }) {
+  return {
+    version: 1,
+    generatedAt,
+    config: embeddingCacheConfig(config),
+    chunksCount: chunks.length,
+    chunksFingerprint: fingerprintChunks(chunks),
+    vectors,
+  }
+}
+
+function embeddingCacheMatches(cache, { config, chunks }) {
+  if (!cache || cache.version !== 1) return false
+  if (!Array.isArray(cache.vectors) || cache.vectors.length !== chunks.length) return false
+  if (cache.chunksCount !== chunks.length) return false
+  if (cache.chunksFingerprint !== fingerprintChunks(chunks)) return false
+  return stableJson(cache.config) === stableJson(embeddingCacheConfig(config))
+}
+
 module.exports = {
   isCorpusFile,
   stripObsidianSyntax,
@@ -131,7 +270,16 @@ module.exports = {
   cosineSimilarity,
   topKBySimilarity,
   parseGeneratedQuestions,
+  extractAnswerPointCandidates,
   filterAnchoredQuestions,
   summarizeRecall,
   recallForQuestion,
+  readJsonl,
+  appendJsonl,
+  indexByKey,
+  createManifest,
+  manifestMatchesConfig,
+  fingerprintChunks,
+  createEmbeddingCache,
+  embeddingCacheMatches,
 }

@@ -25,6 +25,10 @@ provide('openGlobalSettings', () => {
 })
 
 onMounted(async () => {
+  if (window.location.hash === '#/eval/obbase-real') {
+    return
+  }
+
   try {
     await Promise.all([
       noteStore.initializeNoteTree(),

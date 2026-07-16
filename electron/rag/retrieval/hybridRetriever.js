@@ -7,6 +7,30 @@ const HYBRID_OVERFETCH = 20
 const HYBRID_RRF_C = 60
 const DEFAULT_RRF_NAMES = ['vector', 'keyword']
 
+function cloneStageCandidate(candidate) {
+  if (!candidate) return candidate
+  return {
+    ...candidate,
+    metadata: {
+      ...(candidate.metadata || {}),
+      headingPath: Array.isArray(candidate.metadata?.headingPath)
+        ? [...candidate.metadata.headingPath]
+        : [],
+    },
+    sourceRanks: candidate.sourceRanks ? { ...candidate.sourceRanks } : candidate.sourceRanks,
+    rerank: candidate.rerank
+      ? {
+        ...candidate.rerank,
+        signals: candidate.rerank.signals ? { ...candidate.rerank.signals } : candidate.rerank.signals,
+      }
+      : candidate.rerank,
+  }
+}
+
+function cloneStageCandidates(candidates) {
+  return (Array.isArray(candidates) ? candidates : []).map(cloneStageCandidate)
+}
+
 function rrfFuse(rankedLists, { c = HYBRID_RRF_C, k, names = DEFAULT_RRF_NAMES } = {}) {
   const acc = new Map()
   const initialSourceRanks = () => {
@@ -150,12 +174,19 @@ async function retrieveHybridCandidates({
     fuseMs,
     now,
   })
+  const stages = {
+    vector: cloneStageCandidates(vectorResult.candidates),
+    keyword: cloneStageCandidates(keywordResult.candidates),
+    hybrid: cloneStageCandidates(fused),
+    rerank: [],
+  }
 
   if (rerank) {
     const strategy = rerankStrategy || createHeuristicStrategy()
     const rerankStart = now()
     const reranked = await applyRerankStrategy({ strategy, query, candidates: fused, k })
     const rerankMs = now() - rerankStart
+    stages.rerank = cloneStageCandidates(reranked)
     const rerankTrace = composeRerankTrace({
       query,
       k,
@@ -169,6 +200,7 @@ async function retrieveHybridCandidates({
       : `hybrid-${strategy.name}`
     return {
       candidates: reranked,
+      stages,
       trace: {
         ...rerankTrace,
         retriever: composedRetriever,
@@ -184,12 +216,14 @@ async function retrieveHybridCandidates({
     }
   }
 
-  return { candidates: fused, trace }
+  return { candidates: fused, stages, trace }
 }
 
 module.exports = {
   HYBRID_OVERFETCH,
   HYBRID_RRF_C,
+  cloneStageCandidate,
+  cloneStageCandidates,
   rrfFuse,
   composeHybridTrace,
   retrieveHybridCandidates,

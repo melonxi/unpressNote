@@ -6,10 +6,12 @@
 import { createRouter, createWebHashHistory } from 'vue-router' // 导入Vue Router的创建函数和哈希历史模式
 import NoteView from '../views/NoteView.vue' // 导入NoteView组件
 import SettingsView from '../views/SettingsView.vue' // 导入SettingsView组件
+import ObbaseRealEvalView from '../views/ObbaseRealEvalView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: NoteView }, // 定义根路径'/'，对应NoteView组件
-  { path: '/note/:id', name: 'note', component: NoteView, props: true } // 定义带有动态参数的路径'/note/:id'，对应NoteView组件，并传递参数作为props
+  { path: '/note/:id', name: 'note', component: NoteView, props: true }, // 定义带有动态参数的路径'/note/:id'，对应NoteView组件，并传递参数作为props
+  { path: '/eval/obbase-real', name: 'obbase-real-eval', component: ObbaseRealEvalView },
 ]
 
 const router = createRouter({

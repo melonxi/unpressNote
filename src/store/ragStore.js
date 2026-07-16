@@ -4,6 +4,7 @@ import { useNoteStore } from './noteStore'
 import { useSettingsStore } from './settingsStore'
 import { useGlobalStore } from './globalStore'
 import { chunkTipTapDocument } from '@/rag/chunking/tiptapChunker'
+import { formatRagResultForDisplay } from './ragResultFormatting'
 
 export const useRagStore = defineStore('rag', () => {
   const noteStore = useNoteStore()
@@ -21,9 +22,10 @@ export const useRagStore = defineStore('rag', () => {
       return;
     }
 
+    const noteTitle = noteStore.noteTreeMap?.[noteId]?.title || 'note'
     const chunks = chunkTipTapDocument(noteContent, {
       noteId,
-      source: 'note',
+      source: noteTitle,
       timestamp: Date.now(),
     });
 
@@ -52,9 +54,10 @@ export const useRagStore = defineStore('rag', () => {
 
   async function createDocsForNote(note, timestamp = Date.now()) {
     const noteContent = note.content || await noteStore.getNoteContent(note.id)
+    const noteTitle = note.title || 'note'
     const chunks = chunkTipTapDocument(noteContent, {
       noteId: note.id,
-      source: 'note',
+      source: noteTitle,
       timestamp,
     })
 
@@ -78,7 +81,7 @@ export const useRagStore = defineStore('rag', () => {
     return window.electronAPI.getRagIndexStatus()
   }
 
-  async function rebuildRagIndex({ clearFirst = false, onProgress = null } = {}) {
+  async function rebuildRagIndex({ clearFirst = false, onProgress = null, useCache = true } = {}) {
     if (!globalStore.isVectorStoreInitialized || clearFirst) {
       if (clearFirst) {
         await window.electronAPI.deleteSavedRagIndex()
@@ -107,7 +110,9 @@ export const useRagStore = defineStore('rag', () => {
       try {
         const docs = await createDocsForNote(note)
         if (docs.length > 0) {
-          const result = await window.electronAPI.addDocumentToVectorStoreCached(docs)
+          const result = useCache
+            ? await window.electronAPI.addDocumentToVectorStoreCached(docs)
+            : await window.electronAPI.addDocumentToVectorStore(docs)
           summary.indexedChunks += result.indexedChunks || docs.length
           summary.cachedChunks += result.cachedChunks || 0
         }
@@ -136,10 +141,11 @@ export const useRagStore = defineStore('rag', () => {
     console.log(`Performing RAG ${queryDescription} with k=${k}${noteId ? ` for noteId=${noteId}` : ''}`);
 
     console.time('similaritySearch');
-    const results = await window.electronAPI.performRAG(queryOrQueries, k, noteId, options);
+    const response = await window.electronAPI.performRAG(queryOrQueries, k, noteId, options);
+    const results = Array.isArray(response) ? response : response?.results;
     console.timeEnd('similaritySearch');
 
-    console.log('Raw results:', results);
+    console.log('Raw results:', options.returnTrace ? response : results);
 
     if (!Array.isArray(results)) {
       console.error('Expected results to be an array, but got:', typeof results);
@@ -152,14 +158,13 @@ export const useRagStore = defineStore('rag', () => {
         console.error(`Unexpected format for result ${index}:`, result);
         return `[Error: Invalid result format] Unable to process this result`;
       }
-      const [document, score] = result;
-      return `[Score: ${score.toFixed(4)}] ${document.pageContent}`;
+      return formatRagResultForDisplay(result);
     });
 
     const combinedResults = processedResults.join('\n\n');
 
     //console.log('Combined results:', combinedResults);
-    return results;
+    return options.returnTrace ? { ...response, results } : results;
     //return combinedResults;
   }
 

@@ -151,6 +151,30 @@ test('multi-query happy path: 3 queries fan out to 3 hybrid calls without rerank
   assert.equal(result.trace.rerank.outputCount, 2)
 })
 
+test('multi-query returns stage candidates for eval diagnostics', async () => {
+  const result = await retrieveMultiQuery({
+    queries: ['original q', 'paraphrase one'],
+    k: 2,
+    table: makeStubTable(
+      [
+        [row('a', 0.1), row('b', 0.2)],
+        [row('b', 0.15), row('c', 0.25)],
+      ],
+    ),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: makeStubKeywordIndex(),
+    now: makeNow(),
+  })
+
+  assert.equal(Array.isArray(result.stages.vector), true)
+  assert.equal(Array.isArray(result.stages.keyword), true)
+  assert.equal(Array.isArray(result.stages.hybrid), true)
+  assert.equal(Array.isArray(result.stages.rerank), true)
+  assert.equal(result.stages.vector.length, 4)
+  assert.equal(result.stages.hybrid.length >= result.stages.rerank.length, true)
+  assert.equal(result.stages.rerank.length, 2)
+})
+
 test('multi-query reranks with queries[0] as the rerank query', async () => {
   const calls = []
   const strategy = {
