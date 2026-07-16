@@ -19,11 +19,11 @@
       :editor="editor" 
       @update:selected-image="selectedImage = $event"
     />
-    <bubble-menu 
-      :editor="editor" 
-      v-if="editor" 
-      :tippyOptions="bubbleMenuTippyOptions"
-      :shouldShow="shouldShowBubbleMenu"
+    <bubble-menu
+      :editor="editor"
+      v-if="editor"
+      :options="bubbleMenuOptions"
+      :should-show="shouldShowBubbleMenu"
     >
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
@@ -66,27 +66,27 @@
 <script setup>
 import { useRouter } from 'vue-router';
 import { ref, watch, nextTick, onMounted, onUnmounted, computed, provide } from 'vue';
-import { useEditor, EditorContent, BubbleMenu } from '@tiptap/vue-3';
+import { useEditor, EditorContent } from '@tiptap/vue-3';
+import { BubbleMenu } from '@tiptap/vue-3/menus';
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import Color from '@tiptap/extension-color';
-import TextStyle from '@tiptap/extension-text-style';
+import { TextStyle } from '@tiptap/extension-text-style';
 import TextAlign from '@tiptap/extension-text-align';
 import Image from '@tiptap/extension-image';
 import EditorToolbar from './EditorToolbar.vue';
 import { Markdown } from 'tiptap-markdown';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
-import BubbleMenuExtension from '@tiptap/extension-bubble-menu';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import { SlashCommands } from './extensions/SlashCommands';
 import { AiWriter } from './extensions/AiWriter/AiWriter.js';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight } from 'lowlight'
-import Table from '@tiptap/extension-table'
+import { Table } from '@tiptap/extension-table'
 import TableRow from '@tiptap/extension-table-row'
 import TableHeader from '@tiptap/extension-table-header'
 import TableCell from '@tiptap/extension-table-cell'
@@ -179,6 +179,9 @@ const editor = useEditor({
   extensions: [
     StarterKit.configure({
       codeBlock: false,
+      // v3 StarterKit 默认已含 Link / Underline，此处禁用以让位下方的显式配置版本
+      link: false,
+      underline: false,
       bold: {
         HTMLAttributes: {
           class: 'font-bold',
@@ -231,9 +234,6 @@ const editor = useEditor({
     TaskList,
     TaskItem.configure({
       nested: true,
-    }),
-    BubbleMenuExtension.configure({
-      element: null,
     }),
     Typography,
     SlashCommands,
@@ -755,36 +755,11 @@ const selectImage = (event) => {
   }
 };
 
-// Add this near other computed/ref declarations
-const bubbleMenuTippyOptions = {
-  duration: 100,
+// v3 BubbleMenu 使用 Floating UI（替代 v2 的 tippy.js + popper）。
+// Floating UI 的配置模型：placement + offset(数字) + middleware(flip/shift 默认已内置)。
+const bubbleMenuOptions = {
   placement: 'top',
-  arrow: true,
-  animation: 'scale',
-  theme: 'light-border',
-  offset: [0, 8],
-  maxWidth: '100%',
-  // 移除 boundary
-  popperOptions: {
-    modifiers: [
-      {
-        name: 'preventOverflow',
-        options: {
-          // 使用 rootBoundary 替代 boundary
-          rootBoundary: 'viewport',
-          boundary: '.editor-core',  // 在 popper 配置中使用
-          padding: 8,
-        },
-      },
-      {
-        name: 'flip',
-        options: {
-          padding: 8,
-          fallbackPlacements: ['bottom', 'right', 'left'],
-        },
-      },
-    ],
-  },
+  offset: 8,
 }
 
 // Add after other methods
