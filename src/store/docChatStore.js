@@ -521,18 +521,25 @@ export const useDocChatStore = defineStore('docChat', () => {
     saveDocChatDebounced(docChatId)
   }
 
-  // 里程碑 3：接受 agent 的创建笔记提案 -> 渲染侧真正执行 noteStore.createNote。
-  // 提案在主进程只生成、不写入；写入发生在这里，用户确认后。
+  // 里程碑 3：agent 写入提案的执行层。提案在主进程只生成、不写入；
+  // 写入发生在这里，用户确认后。content 是 markdown，须转成 TipTap JSON 再落库。
+  const markdownToTipTapJson = async (markdown) => {
+    const { markdownToHtml, htmlToJson } = await import('@/utils/editor')
+    return htmlToJson(markdownToHtml(String(markdown ?? '')))
+  }
+
+  // 接受"创建笔记"提案 -> noteStore.createNote + 写入转换后的富文本内容
   const acceptCreateNoteProposal = async (messageId, toolCallId) => {
     const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
     const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
     if (!proposal || proposal.proposalStatus !== 'pending') return null
 
     try {
-      // 1. 创建笔记（根级），再写入正文
+      // 1. 创建笔记（根级），markdown 转 TipTap JSON 后写入正文
       const newNoteId = await noteStore.createNote(null, proposal.title || '新笔记')
       if (proposal.content) {
-        await noteStore.updateNoteInEditor(newNoteId, 'content', proposal.content)
+        const json = await markdownToTipTapJson(proposal.content)
+        await noteStore.updateNoteInEditor(newNoteId, 'content', json)
       }
       // 2. 回写提案状态
       await updateMessageById(messageId, (msg) => {
@@ -547,6 +554,56 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.error('接受创建笔记提案失败:', error)
       throw error
     }
+  }
+
+  // 接受"追加到已有笔记"提案 -> 读取现有 TipTap JSON，尾部拼接转换后的新内容
+  const acceptAppendToNoteProposal = async (messageId, toolCallId) => {
+    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
+    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
+    if (!proposal || proposal.proposalStatus !== 'pending') return null
+
+    const targetNoteId = proposal.targetNoteId
+    const targetNote = noteStore.noteTreeMap[targetNoteId]
+    if (!targetNote) {
+      throw new Error('目标笔记不存在（可能已被删除）')
+    }
+
+    try {
+      const existing = await noteStore.getNoteContent(targetNoteId)
+      const fragment = await markdownToTipTapJson(proposal.content)
+      const merged = {
+        ...(existing || { type: 'doc' }),
+        type: 'doc',
+        content: [
+          ...(existing?.content || []),
+          ...(fragment?.content || []),
+        ],
+      }
+      await noteStore.updateNoteInEditor(targetNoteId, 'content', merged)
+
+      await updateMessageById(messageId, (msg) => {
+        const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
+        if (p) {
+          p.proposalStatus = 'accepted'
+          p.createdNoteId = targetNoteId
+        }
+      })
+      return targetNoteId
+    } catch (error) {
+      console.error('接受追加笔记提案失败:', error)
+      throw error
+    }
+  }
+
+  // 统一入口：按提案 action 分发
+  const acceptNoteProposal = async (messageId, toolCallId) => {
+    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
+    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
+    if (!proposal) return null
+    if (proposal.action === 'appendToNote') {
+      return acceptAppendToNoteProposal(messageId, toolCallId)
+    }
+    return acceptCreateNoteProposal(messageId, toolCallId)
   }
 
   const rejectCreateNoteProposal = async (messageId, toolCallId) => {
@@ -1202,6 +1259,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     sendChatRequest,
     sendMessage,
     updateLastMessage,
+    acceptNoteProposal,
     acceptCreateNoteProposal,
     rejectCreateNoteProposal,
     summarizeAndUpdateDocChat,

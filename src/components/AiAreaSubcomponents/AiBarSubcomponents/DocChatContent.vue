@@ -240,16 +240,16 @@
                   :class="`is-${proposal.proposalStatus}`"
                 >
                   <div class="proposal-header">
-                    <span class="proposal-icon">📝</span>
+                    <span class="proposal-icon">{{ proposal.action === 'appendToNote' ? '➕' : '📝' }}</span>
                     <span class="proposal-title">{{ proposal.title }}</span>
-                    <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">已创建</span>
+                    <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">{{ proposal.action === 'appendToNote' ? '已追加' : '已创建' }}</span>
                     <span class="proposal-badge rejected" v-else-if="proposal.proposalStatus === 'rejected'">已放弃</span>
                     <span class="proposal-badge pending" v-else>待确认</span>
                   </div>
                   <div v-if="proposal.reason" class="proposal-reason">{{ proposal.reason }}</div>
                   <div class="proposal-content-preview">{{ proposal.content }}</div>
                   <div v-if="proposal.proposalStatus === 'pending'" class="proposal-actions">
-                    <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">创建笔记</button>
+                    <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">{{ proposal.action === 'appendToNote' ? '追加内容' : '创建笔记' }}</button>
                     <button class="proposal-btn reject" @click="rejectProposal(message, proposal)">放弃</button>
                   </div>
                   <div v-else-if="proposal.proposalStatus === 'accepted'" class="proposal-created">
@@ -1164,16 +1164,16 @@ const openAndNavigateToNote = async (noteId) => {
   }
 }
 
-// AI 创建笔记提案（里程碑 3）：接受 -> 真正执行创建；放弃 -> 仅标记状态
+// AI 写入提案（里程碑 3）：接受 -> 按 action 执行创建或追加；放弃 -> 仅标记状态
 const acceptProposal = async (message, proposal) => {
   try {
-    const newNoteId = await docChatStore.acceptCreateNoteProposal(message.id, proposal.toolCallId)
-    if (newNoteId) {
-      ElMessage.success(`笔记「${proposal.title}」已创建`)
+    const noteId = await docChatStore.acceptNoteProposal(message.id, proposal.toolCallId)
+    if (noteId) {
+      ElMessage.success(proposal.action === 'appendToNote' ? '内容已追加到笔记' : `笔记「${proposal.title}」已创建`)
     }
   } catch (error) {
-    console.error('创建提案笔记失败:', error)
-    ElMessage.error('创建笔记失败，请重试')
+    console.error('执行提案失败:', error)
+    ElMessage.error(error?.message || '执行失败，请重试')
   }
 }
 

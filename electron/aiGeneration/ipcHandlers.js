@@ -3,6 +3,7 @@ const { z } = require('zod')
 const { generateChatCompletion, streamChatCompletion } = require('./generationClient')
 const { buildSearchNotesTool } = require('./tools/searchNotes')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
+const { buildProposeAppendToNoteTool } = require('./tools/proposeAppendToNote')
 const { AGENTIC_SYSTEM_PROMPT } = require('./agenticPrompt')
 
 function serializeError(error) {
@@ -103,8 +104,9 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
 
         // 提案式写工具（里程碑 3）：只产出提案，不执行写入，由渲染侧确认后执行。
         const proposeCreateNote = buildProposeCreateNoteTool({ tool: deps.tool, z })
+        const proposeAppendToNote = buildProposeAppendToNoteTool({ tool: deps.tool, z })
 
-        toolsParam = { searchNotes, proposeCreateNote }
+        toolsParam = { searchNotes, proposeCreateNote, proposeAppendToNote }
         const stepCount = Number.isInteger(payload?.options?.maxSteps) && payload.options.maxSteps > 0
           ? payload.options.maxSteps
           : 4
