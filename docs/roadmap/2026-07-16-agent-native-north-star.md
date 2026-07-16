@@ -7,6 +7,8 @@
 生成于 2026-07-16。这是最高层的方向性文档，不是 task-by-task 的实现计划；每个里程碑落地时再各自开 plan。
 
 > **2026-07-16 更新（决策已定）**：立即升级 TipTap v2.9.1 → v3，作为里程碑 0 的前置「第 0 步」。理由、破坏性变更清单与待确认变量见 §4.1。全文提到的「TipTap」一律以 v3 为准。
+>
+> **2026-07-17 进展**：里程碑 0（AI 就地改写）与里程碑 3 切片 1+2（agent 提案式创建/追加笔记）已达成并合入 `main`。后续三条主线（更多写工具 / agentic RAG / 主动维护 agent，即里程碑 6/7/8）见接续文档 [`2026-07-17-three-tracks-tools-agenticrag-maintenance.md`](./2026-07-17-three-tracks-tools-agenticrag-maintenance.md)。
 
 ---
 
