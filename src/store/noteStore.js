@@ -374,16 +374,20 @@ export const useNoteStore = defineStore('notes', () => {
 
 
   async function openNote(note) {
-    if (note && note.id && !openNotes.value.some(n => n.id === note.id)) {
+    if (!note || !note.id) return
+
+    // 若该笔记尚未打开：加载内容并新建 tab
+    if (!openNotes.value.some(n => n.id === note.id)) {
       // 1. 首先加载笔记内容
       if (!noteContents.value[note.id]) {
         noteContents.value[note.id] = await getNoteContent(note.id)
       }
-      
-      // 2. 内容加载完成后，再更新 UI 关的状态
+      // 2. 内容加载完成后，再新增 tab
       openNotes.value.push({ ...note })
-      setCurrentNote(note.id)
     }
+
+    // 无论是新开还是已打开，都要切到该笔记的 tab（修复：已打开时点链接无法跳转）
+    setCurrentNote(note.id)
   }
 
   //打开笔记从id

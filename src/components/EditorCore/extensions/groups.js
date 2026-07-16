@@ -145,21 +145,25 @@ const rawGroups = [
         command: async ({ editor, range }) => {
           const noteStore = useNoteStore()
           const currentNoteId = noteStore.currentNoteId
-          
+
           if (currentNoteId) {
             try {
               const newNoteId = await noteStore.createNote(currentNoteId, '新子文档')
               const newNote = noteStore.noteTreeMap[newNoteId]
-              const start = editor.state.selection.from
+              // 删除 "/子文档" 后，标题从 range.from 开始插入。
+              // v3 的位置映射更严格，不能用删除前捕获的 selection.from 手算选区，
+              // 必须以删除起点 range.from 为锚：标题占据 [range.from, range.from + title.length]。
+              const anchor = range.from
+              const titleLen = newNote.title.length
               editor
                 .chain()
                 .focus()
                 .deleteRange(range)
-                .insertContent(newNote.title)
-                .setTextSelection({ from: start-1, to: start + newNote.title.length })
+                .insertContentAt(anchor, newNote.title)
+                .setTextSelection({ from: anchor, to: anchor + titleLen })
                 .setNoteLink({ noteId: newNote.id, title: newNote.title })
-                .setTextSelection(start + newNote.title.length)
-                .unsetAllMarks()
+                .setTextSelection(anchor + titleLen)
+                .unsetMark('noteLink')
                 .run()
             } catch (error) {
               console.error('Failed to create subdocument:', error)
