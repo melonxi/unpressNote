@@ -228,6 +228,37 @@
                   </div>
                 </div>
               </div>
+              <!-- AI 创建笔记提案卡片（里程碑 3）：写入默认是提案，用户确认才执行 -->
+              <div
+                v-if="message.role === 'assistant' && Array.isArray(message.proposals) && message.proposals.length"
+                class="note-proposals"
+              >
+                <div
+                  v-for="proposal in message.proposals"
+                  :key="proposal.toolCallId"
+                  class="note-proposal-card"
+                  :class="`is-${proposal.proposalStatus}`"
+                >
+                  <div class="proposal-header">
+                    <span class="proposal-icon">📝</span>
+                    <span class="proposal-title">{{ proposal.title }}</span>
+                    <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">已创建</span>
+                    <span class="proposal-badge rejected" v-else-if="proposal.proposalStatus === 'rejected'">已放弃</span>
+                    <span class="proposal-badge pending" v-else>待确认</span>
+                  </div>
+                  <div v-if="proposal.reason" class="proposal-reason">{{ proposal.reason }}</div>
+                  <div class="proposal-content-preview">{{ proposal.content }}</div>
+                  <div v-if="proposal.proposalStatus === 'pending'" class="proposal-actions">
+                    <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">创建笔记</button>
+                    <button class="proposal-btn reject" @click="rejectProposal(message, proposal)">放弃</button>
+                  </div>
+                  <div v-else-if="proposal.proposalStatus === 'accepted'" class="proposal-created">
+                    <button class="proposal-link" @click="openAndNavigateToNote(proposal.createdNoteId)">
+                      打开笔记 →
+                    </button>
+                  </div>
+                </div>
+              </div>
               <Text
                 :text="message.content"
                 :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
@@ -1133,6 +1164,23 @@ const openAndNavigateToNote = async (noteId) => {
   }
 }
 
+// AI 创建笔记提案（里程碑 3）：接受 -> 真正执行创建；放弃 -> 仅标记状态
+const acceptProposal = async (message, proposal) => {
+  try {
+    const newNoteId = await docChatStore.acceptCreateNoteProposal(message.id, proposal.toolCallId)
+    if (newNoteId) {
+      ElMessage.success(`笔记「${proposal.title}」已创建`)
+    }
+  } catch (error) {
+    console.error('创建提案笔记失败:', error)
+    ElMessage.error('创建笔记失败，请重试')
+  }
+}
+
+const rejectProposal = async (message, proposal) => {
+  await docChatStore.rejectCreateNoteProposal(message.id, proposal.toolCallId)
+}
+
 // 添加新的状态
 const selectedNoteForRag = ref(null)
 
@@ -1216,6 +1264,93 @@ const isMarkdown = (text) => {
 <style scoped>
 .chat-mode-segmented {
   font-size: 12px;
+}
+
+/* AI 创建笔记提案卡片（里程碑 3） */
+.note-proposals {
+  margin: 8px 0;
+}
+
+.note-proposal-card {
+  border: 1px solid #dcdfe6;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  background: #fafbfc;
+
+  &.is-accepted { border-color: #b3e19d; background: #f0f9eb; }
+  &.is-rejected { opacity: 0.55; }
+}
+
+.proposal-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.proposal-badge {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: normal;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #67c23a;
+  color: #fff;
+
+  &.pending { background: #e6a23c; }
+  &.rejected { background: #909399; }
+}
+
+.proposal-reason {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+}
+
+.proposal-content-preview {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #606266;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.proposal-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.proposal-btn {
+  border: none;
+  border-radius: 4px;
+  padding: 4px 14px;
+  font-size: 12px;
+  cursor: pointer;
+
+  &.accept { background: #409eff; color: #fff; }
+  &.accept:hover { opacity: 0.85; }
+  &.reject { background: #f0f2f5; color: #606266; }
+}
+
+.proposal-created {
+  margin-top: 6px;
+}
+
+.proposal-link {
+  border: none;
+  background: none;
+  color: #409eff;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
 }
 
 .tool-call-trace {

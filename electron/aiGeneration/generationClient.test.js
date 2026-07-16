@@ -102,3 +102,32 @@ test('streamChatCompletion returns partial text after abort', async () => {
   assert.equal(result.text, 'a')
   assert.equal(result.finishReason, 'abort')
 })
+
+test('streamChatCompletion 不让 options.tools 数组覆盖真正的 tools 对象（回归：toolName=0 bug）', async () => {
+  let captured = null
+  const realTools = { proposeCreateNote: { description: 'x' }, searchNotes: { description: 'y' } }
+  await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: 'hi' }],
+    tools: realTools,
+    // 渲染进程真实会传的 app 层 options —— tools 是名称数组，不是模型参数
+    options: { tools: ['searchNotes'], maxSteps: 4, noteId: 'note-123', temperature: 0.3 },
+    ai: {
+      stepCountIs: (n) => ({ __stop: n }),
+      streamText: (params) => {
+        captured = params
+        return { textStream: [], usage: Promise.resolve(null), finishReason: Promise.resolve('stop') }
+      },
+    },
+    providers,
+  })
+
+  // tools 必须是真正的工具对象，不能被 options.tools 数组覆盖
+  assert.deepEqual(captured.tools, realTools)
+  // app 层字段不能泄漏进 streamText 参数
+  assert.equal(captured.maxSteps, undefined)
+  assert.equal(captured.noteId, undefined)
+  assert.equal(Array.isArray(captured.tools), false)
+  // 合法模型参数（temperature）仍应透传
+  assert.equal(captured.temperature, 0.3)
+})

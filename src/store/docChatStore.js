@@ -272,6 +272,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 创建新的 assistant 消息
       const assistantMessage = {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         role: 'assistant',
         content: '',
         isRag: isRagMessage,
@@ -394,6 +395,19 @@ export const useDocChatStore = defineStore('docChat', () => {
                 slot.trace = result.trace || null
               }
 
+              // 提案式写工具（里程碑 3）：把提案挂到消息上，等用户在 UI 确认
+              if (result.status === 'proposed' && result.proposal) {
+                if (!Array.isArray(assistantMessage.proposals)) {
+                  assistantMessage.proposals = []
+                }
+                assistantMessage.proposals.push({
+                  toolCallId: payload.toolCallId,
+                  ...result.proposal,
+                  proposalStatus: 'pending', // pending | accepted | rejected
+                  createdNoteId: null,
+                })
+              }
+
               if (evidence.length) {
                 citations = [...citations, ...evidence]
                 assistantMessage.citations = citations
@@ -478,6 +492,70 @@ export const useDocChatStore = defineStore('docChat', () => {
       pendingUpdates.value.add(docChatId)
       saveDocChatDebounced(docChatId)
     }
+  }
+
+  // 通用：更新某条历史消息（按 id 定位），用于提案接受/放弃后回写状态。
+  const updateMessageById = async (messageId, mutate) => {
+    if (!currentDocChat.value) return
+    const docChatId = currentDocChat.value.id
+    const docChat = docChats.value.find((c) => c.id === docChatId)
+    if (!docChat) return
+    const idx = docChat.messages.findIndex((m) => m.id === messageId)
+    if (idx === -1) return
+
+    const updated = JSON.parse(JSON.stringify(docChat.messages[idx]))
+    mutate(updated)
+    docChat.messages = [
+      ...docChat.messages.slice(0, idx),
+      updated,
+      ...docChat.messages.slice(idx + 1),
+    ]
+    if (currentDocChat.value?.id === docChatId) {
+      currentDocChat.value = { ...docChat }
+    }
+    const dcIndex = docChats.value.findIndex((c) => c.id === docChatId)
+    if (dcIndex !== -1) {
+      docChats.value[dcIndex] = { ...docChat }
+    }
+    pendingUpdates.value.add(docChatId)
+    saveDocChatDebounced(docChatId)
+  }
+
+  // 里程碑 3：接受 agent 的创建笔记提案 -> 渲染侧真正执行 noteStore.createNote。
+  // 提案在主进程只生成、不写入；写入发生在这里，用户确认后。
+  const acceptCreateNoteProposal = async (messageId, toolCallId) => {
+    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
+    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
+    if (!proposal || proposal.proposalStatus !== 'pending') return null
+
+    try {
+      // 1. 创建笔记（根级），再写入正文
+      const newNoteId = await noteStore.createNote(null, proposal.title || '新笔记')
+      if (proposal.content) {
+        await noteStore.updateNoteInEditor(newNoteId, 'content', proposal.content)
+      }
+      // 2. 回写提案状态
+      await updateMessageById(messageId, (msg) => {
+        const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
+        if (p) {
+          p.proposalStatus = 'accepted'
+          p.createdNoteId = newNoteId
+        }
+      })
+      return newNoteId
+    } catch (error) {
+      console.error('接受创建笔记提案失败:', error)
+      throw error
+    }
+  }
+
+  const rejectCreateNoteProposal = async (messageId, toolCallId) => {
+    await updateMessageById(messageId, (msg) => {
+      const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
+      if (p && p.proposalStatus === 'pending') {
+        p.proposalStatus = 'rejected'
+      }
+    })
   }
 
   async function generateTitleFromSummary(summary) {
@@ -1124,6 +1202,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     sendChatRequest,
     sendMessage,
     updateLastMessage,
+    acceptCreateNoteProposal,
+    rejectCreateNoteProposal,
     summarizeAndUpdateDocChat,
     isGenerating,
     isInterrupted,

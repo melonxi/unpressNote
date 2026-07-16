@@ -68,6 +68,17 @@ async function streamChatCompletion({
     ? stopWhen ?? (typeof aiModule.stepCountIs === 'function' ? aiModule.stepCountIs(4) : undefined)
     : undefined
 
+  // 渲染进程传来的 options 混有 app 层字段（tools 名称数组 / maxSteps / noteId），
+  // 它们不是模型参数。尤其 options.tools（如 ['searchNotes']）若被 spread 进
+  // streamText，会覆盖上面真正的 tools 对象——数组的索引会被当成工具名（"0"/"1"），
+  // 模型收到无 schema、无 execute 的假工具，调用后永远等不到结果。必须剥离。
+  const {
+    tools: _appToolNames,
+    maxSteps: _appMaxSteps,
+    noteId: _appNoteId,
+    ...modelOptionOverrides
+  } = options
+
   const stream = streamText({
     model,
     messages,
@@ -93,7 +104,7 @@ async function streamChatCompletion({
         }
       }
       : undefined,
-    ...mapModelOptions(profile.modelOptions, options),
+    ...mapModelOptions(profile.modelOptions, modelOptionOverrides),
   })
 
   let text = ''
