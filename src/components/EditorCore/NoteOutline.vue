@@ -60,7 +60,9 @@ const emit = defineEmits(['close'])
 const outline = ref([]);
 
 const isEditorReady = computed(() => {
-  return props.editor != null;
+  // v3：editor 卸载时先被 destroy，此时实例非 null 但 state/view 已失效。
+  // 守卫必须同时排除已销毁实例，否则切换文章时 watch 回调会访问 null.state 崩溃。
+  return props.editor != null && !props.editor.isDestroyed;
 });
 
 const updateOutline = () => {

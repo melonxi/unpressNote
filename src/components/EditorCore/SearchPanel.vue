@@ -279,7 +279,9 @@ const close = () => {
 
 // 在组件卸载时清除高亮
 onUnmounted(() => {
-  if (props.editor) {
+  // v3 的 useEditor 在卸载时会先 destroy 编辑器实例，此时 props.editor 引用仍在
+  // 但内部 view/state 已为 null，直接访问 .commands 会抛错。用 isDestroyed 守卫。
+  if (props.editor && !props.editor.isDestroyed) {
     props.editor.commands.updateSearch('')
   }
 })

@@ -346,14 +346,21 @@ const editor = useEditor({
   },
   onCreate: ({ editor }) => {
     globalStore.updateCharacterCount(editor.storage.characterCount.characters())
-    
+
     nextTick(async () => {
+      // onCreate 后进入异步 tick，editor 可能已在快速切换文章时被销毁
+      if (!editor || editor.isDestroyed) return
       // 恢复光标位置并确保其可见
       const savedPosition = globalStore.getCursorPosition(props.noteId)
       if (savedPosition !== null) {
-        editor.commands.setTextSelection(savedPosition)
+        // v3 的 setTextSelection 对越界位置会抛 RangeError。历史文章内容变化后
+        // 旧的字符偏移可能超出当前文档大小，必须钳制到有效范围，否则切文章卡死。
+        const maxPos = editor.state.doc.content.size
+        const safePos = Math.min(Math.max(0, savedPosition), maxPos)
+        editor.commands.setTextSelection(safePos)
         // 等待DOM更新
         await nextTick()
+        if (editor.isDestroyed) return
         // 确保光标可见
         ensureCursorVisible()
         globalStore.removeCursorPosition(props.noteId)
@@ -368,7 +375,8 @@ const editor = useEditor({
     })
   },
   onDestroy: () => {
-    if (editor.value) {
+    // 销毁时 editor.value 可能已被 Vue 置空；用可选链避免在卸载路径上再抛错
+    if (editor.value && !editor.value.isDestroyed) {
       // 保存光标位置
       const { from } = editor.value.state.selection
       globalStore.saveCursorPosition(props.noteId, from)
