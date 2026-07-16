@@ -60,6 +60,23 @@
       :is-visible="showOutline"
       @close="closeOutline"
     />
+    <!-- AI 改写审阅浮层：reviewing 阶段浮出，Accept 应用 / Reject 放弃 -->
+    <div
+      v-if="editor && aiRewriteSession.status === 'reviewing'"
+      class="ai-rewrite-review-bar"
+    >
+      <span class="ai-rewrite-review-hint">AI 改写预览 · 红色删除 / 绿色新增</span>
+      <button class="ai-rewrite-btn ai-rewrite-btn--accept" @click="acceptAiRewrite">接受</button>
+      <button class="ai-rewrite-btn ai-rewrite-btn--reject" @click="rejectAiRewrite">放弃</button>
+    </div>
+    <!-- streaming 阶段的轻提示 -->
+    <div
+      v-else-if="editor && aiRewriteSession.status === 'streaming'"
+      class="ai-rewrite-review-bar"
+    >
+      <span class="ai-rewrite-review-hint">AI 改写生成中…</span>
+      <button class="ai-rewrite-btn ai-rewrite-btn--reject" @click="rejectAiRewrite">取消</button>
+    </div>
   </div>
 </template>
 
@@ -104,6 +121,7 @@ import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
 import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
 import { Autocomplete } from './extensions/Autocomplete'
+import { AiRewrite, getAiRewriteSession } from './extensions/AiRewrite/AiRewrite'
 import SearchPanel from './SearchPanel.vue'
 import { SearchHighlight } from './extensions/SearchHighlight'
 import NoteOutline from './NoteOutline.vue'
@@ -149,6 +167,9 @@ const emit = defineEmits(['update:modelValue']);
 
 const showImagePrompt = ref(false);
 const imageUrl = ref('');
+
+// AI 改写会话状态（由 AiRewrite 扩展的 onSessionChange 驱动），reviewing 时显示 Accept/Reject 浮层
+const aiRewriteSession = ref({ status: 'idle' });
 
 const showImageInput = () => {
   showImagePrompt.value = true;
@@ -270,6 +291,11 @@ const editor = useEditor({
       },
     }),
     Autocomplete,
+    AiRewrite.configure({
+      onSessionChange: (session) => {
+        aiRewriteSession.value = session
+      },
+    }),
     SearchHighlight.configure({
       query: '',
       className: 'search-highlight',
@@ -517,6 +543,19 @@ onUnmounted(() => {
 const setNoteLink = (noteId) => {
   if (editor.value) {
     editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
+  }
+};
+
+// AI 改写：接受（单事务替换，可 Ctrl+Z 撤销）/ 放弃（清除 diff，文档不变）
+const acceptAiRewrite = () => {
+  if (editor.value) {
+    editor.value.chain().focus().applyAiRewrite().run();
+  }
+};
+
+const rejectAiRewrite = () => {
+  if (editor.value) {
+    editor.value.chain().focus().cancelAiRewrite().run();
   }
 };
 
@@ -901,6 +940,49 @@ if (typeof window !== 'undefined') {
   height: 100%;
   background-color: #ffffff;
   position: relative;
+}
+
+// AI 改写审阅浮层：固定在编辑器底部中央
+.ai-rewrite-review-bar {
+  position: absolute;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #ffffff;
+  border: 1px solid #e0e0e0;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+
+  .ai-rewrite-review-hint {
+    font-size: 13px;
+    color: #666;
+  }
+
+  .ai-rewrite-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 5px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.15s;
+
+    &:hover { opacity: 0.85; }
+
+    &--accept {
+      background: #2ecc71;
+      color: #fff;
+    }
+
+    &--reject {
+      background: #f0f0f0;
+      color: #555;
+    }
+  }
 }
 
 .editor-content-wrapper {
@@ -1399,6 +1481,21 @@ ul[data-type="taskList"] {
 }
 
 .ProseMirror {
+  // AI 改写 diff 预览（reviewing 阶段）：红色删除线标将被删的原文，绿色高亮标新增
+  .ai-rewrite-del {
+    background-color: rgba(255, 76, 76, 0.14);
+    color: #c0392b;
+    text-decoration: line-through;
+    text-decoration-color: rgba(192, 57, 43, 0.7);
+  }
+
+  .ai-rewrite-ins {
+    background-color: rgba(46, 204, 113, 0.18);
+    color: #1e8449;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+
   .tiptap-completion-placeholder {
     display: inline-block;
     color: #666;

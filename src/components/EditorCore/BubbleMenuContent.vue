@@ -113,10 +113,21 @@
           </el-button>
           <template #dropdown>
             <el-dropdown-menu class="ai-dropdown-menu" :class="{ 'edit-mode': isEditMode }">
+              <!-- 就地改写（diff 预览，里程碑 0）：与下方追加式指令不同，直接在选区上改并可 Accept/Reject -->
+              <el-dropdown-item
+                command="__ai_rewrite_inline__"
+                class="command-item ai-rewrite-entry"
+                divided
+              >
+                <div class="ai-command-item">
+                  <span class="command-label">✨ 改写选中（预览改动）</span>
+                </div>
+              </el-dropdown-item>
+
               <!-- AI commands list -->
-              <el-dropdown-item 
-                v-for="(item, index) in aiCommands" 
-                :key="promptStore.getCommandIdentifier(item.label)" 
+              <el-dropdown-item
+                v-for="(item, index) in aiCommands"
+                :key="promptStore.getCommandIdentifier(item.label)"
                 :command="promptStore.getCommandIdentifier(item.label)"
                 class="command-item"
               >
@@ -228,6 +239,7 @@ import { usePromptStore } from '@/store/promptStore'
 import { ElMessage } from 'element-plus'
 import { ElTooltip } from 'element-plus'
 import emitter from '@/utils/eventBus'
+import { useAiRewrite } from './extensions/AiRewrite/useAiRewrite'
 import { Teleport } from 'vue'
 
 const props = defineProps({
@@ -237,6 +249,7 @@ const props = defineProps({
   },
 })
 const aiStore = useAIStore()
+const { runRewrite } = useAiRewrite()
 const showLinkInput = ref(false)
 const linkInputPosition = ref({ top: 0, left: 0 })
 
@@ -354,10 +367,23 @@ const resetAIContentBox = () => {
 };
 
 const handleAICommand = async (command) => {
+  // 就地改写（里程碑 0）：走 AiRewrite 扩展的 diff 预览流程，而非追加式插入
+  if (command === '__ai_rewrite_inline__') {
+    try {
+      const session = await runRewrite(props.editor, 'rewrite')
+      if (session?.noChange) {
+        ElMessage.info('AI 返回的内容与原文相同，无需修改')
+      }
+    } catch (error) {
+      ElMessage.error(error?.message || 'AI 改写失败')
+    }
+    return
+  }
+
   const { from, to } = props.editor.state.selection
   const selectedText = props.editor.state.doc.textBetween(from, to)
   selectedTo.value = to
-  
+
   if (!selectedText) {
     alert('请先选择文本')
     return
