@@ -1,3 +1,5 @@
+const crypto = require('node:crypto')
+
 const ABSTENTION_PATTERNS = [
   /没有找到/i,
   /没有[^。！？\n]{0,40}找到/i,
@@ -29,6 +31,17 @@ function normalizeText(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
+function normalizeAssertionText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[[^\]]*\]\([^)]*\)/g, (match) => match.replace(/\]\([^)]*\)$/, ''))
+    .replace(/[`*_~#>“”‘’'"：:；;，,。！？!?、（）()\[\]{}<>\/\\|—–\-→←≥≤=+]/g, '')
+    .replace(/\s+/g, '')
+    .trim()
+}
+
 function unique(values) {
   return [...new Set(values)]
 }
@@ -39,6 +52,89 @@ function toStringArray(value) {
     .filter((item) => item !== null && item !== undefined)
     .map((item) => String(item))
     .filter(Boolean)
+}
+
+function normalizeAgenticQuestionFixture(raw, { overrides = null, splitManifest = null } = {}) {
+  if (Array.isArray(raw)) return raw
+  if (!raw || !Array.isArray(raw.records)) {
+    throw new Error('Agentic questions fixture must be an array or a real-pipeline report with records[]')
+  }
+
+  const holdoutIds = new Set(toStringArray(splitManifest?.holdoutIds))
+  const developmentEvidenceIds = new Set(toStringArray(splitManifest?.developmentEvidenceIds))
+  const overlap = [...holdoutIds].filter((id) => developmentEvidenceIds.has(id))
+  if (overlap.length > 0) {
+    throw new Error(`Agentic split manifest has ids in both dev and holdout: ${overlap.join(', ')}`)
+  }
+  const knownIds = new Set(raw.records.map((_record, index) => `obbase-${String(index + 1).padStart(3, '0')}`))
+  const unknownIds = [...holdoutIds, ...developmentEvidenceIds].filter((id) => !knownIds.has(id))
+  if (unknownIds.length > 0) {
+    throw new Error(`Agentic split manifest references unknown ids: ${unique(unknownIds).join(', ')}`)
+  }
+  if (splitManifest?.developmentSelectionPolicy === 'cov<1') {
+    const expectedDevIds = raw.records
+      .map((record, index) => ({ id: `obbase-${String(index + 1).padStart(3, '0')}`, cov: Number(record?.cov) }))
+      .filter((item) => item.cov < 1)
+      .map((item) => item.id)
+    if (JSON.stringify([...developmentEvidenceIds]) !== JSON.stringify(expectedDevIds)) {
+      throw new Error('Agentic split manifest development ids do not match frozen cov<1 policy')
+    }
+  }
+  if (splitManifest?.holdoutSelection?.algorithm === 'sha256-id-query-sourceRel-v1') {
+    const size = Number(splitManifest.holdoutSelection.size)
+    if (!Number.isInteger(size) || size <= 0) {
+      throw new Error('Agentic split manifest holdout selection size must be a positive integer')
+    }
+    const expectedHoldoutIds = raw.records
+      .map((record, index) => {
+        const id = `obbase-${String(index + 1).padStart(3, '0')}`
+        const material = `${id}\n${String(record?.query || '')}\n${String(record?.sourceRel || '')}`
+        return { id, hash: crypto.createHash('sha256').update(material).digest('hex') }
+      })
+      .filter((item) => !developmentEvidenceIds.has(item.id))
+      .sort((left, right) => left.hash.localeCompare(right.hash))
+      .slice(0, size)
+      .map((item) => item.id)
+    if (JSON.stringify([...holdoutIds]) !== JSON.stringify(expectedHoldoutIds)) {
+      throw new Error('Agentic split manifest holdout ids do not match frozen hash selection policy')
+    }
+  }
+
+  return raw.records.map((record, index) => {
+    const id = `obbase-${String(index + 1).padStart(3, '0')}`
+    const sourceRel = String(record?.sourceRel || '').trim()
+    const originalQuestion = String(record?.query || '').trim()
+    const override = overrides?.questions?.[originalQuestion] || null
+    const question = String(override?.question || originalQuestion).trim()
+    const answerPoints = toStringArray(record?.answerPoints)
+    if (!question || !sourceRel) {
+      throw new Error(`Real-pipeline agentic fixture record ${index} must have query and sourceRel`)
+    }
+    return {
+      id,
+      question,
+      expectedNoteIds: [],
+      expectedChunkIds: [],
+      expectedSourceRels: unique([sourceRel, ...toStringArray(override?.equivalentSourceRels)]),
+      mustCite: true,
+      expectedAnswerPoints: answerPoints,
+      answerJudge: {
+        referenceAnswer: String(override?.referenceAnswer || answerPoints.join('\n')),
+        requiredAssertions: toStringArray(override?.requiredAssertions).length
+          ? toStringArray(override.requiredAssertions)
+          : answerPoints,
+        ...(Array.isArray(override?.requiredAssertionGroups)
+          ? { requiredAssertionGroups: override.requiredAssertionGroups }
+          : {}),
+        forbiddenAssertions: [],
+        citationSupport: 'required',
+      },
+      tags: ['obbase-real', ...(holdoutIds.has(id) ? ['regression-holdout'] : [])],
+      // A failed baseline record is not automatically unseen. Without an
+      // explicit frozen manifest every converted real-pipeline record is dev.
+      evalSplit: holdoutIds.has(id) ? 'holdout' : 'dev',
+    }
+  })
 }
 
 function extractCitationIds(answer) {
@@ -126,7 +222,36 @@ function evaluateRouterDecision({
 }
 
 function assertionIncluded(answer, assertion) {
-  return normalizeText(answer).includes(normalizeText(assertion))
+  const haystack = normalizeAssertionText(answer)
+  const needle = normalizeAssertionText(assertion)
+  if (Boolean(needle) && haystack.includes(needle)) return true
+  const clauses = String(assertion ?? '')
+    .split(/(?:→|←|—|–|=>|：|:)/)
+    .map(normalizeAssertionText)
+    .filter((clause) => clause.length >= 2)
+  return clauses.length >= 2 && clauses.every((clause) => haystack.includes(clause))
+}
+
+function normalizeRequiredAssertionGroups(judge) {
+  if (Array.isArray(judge?.requiredAssertionGroups) && judge.requiredAssertionGroups.length > 0) {
+    return judge.requiredAssertionGroups.map((group, index) => ({
+      label: String(group?.label || `assertion group ${index + 1}`),
+      allOf: toStringArray(group?.allOf),
+      anyOf: toStringArray(group?.anyOf),
+    }))
+  }
+  return (Array.isArray(judge?.requiredAssertions) ? judge.requiredAssertions : []).map((assertion) => ({
+    label: assertion,
+    allOf: [assertion],
+    anyOf: [],
+  }))
+}
+
+function assertionGroupIncluded(answer, group) {
+  const allMatch = group.allOf.every((assertion) => assertionIncluded(answer, assertion))
+  const anyMatch = group.anyOf.length === 0
+    || group.anyOf.some((assertion) => assertionIncluded(answer, assertion))
+  return allMatch && anyMatch && (group.allOf.length > 0 || group.anyOf.length > 0)
 }
 
 function evaluateAnswerQuality({
@@ -139,10 +264,10 @@ function evaluateAnswerQuality({
   const judge = question?.answerJudge
   if (!judge) return { scored: false }
 
-  const required = Array.isArray(judge.requiredAssertions) ? judge.requiredAssertions : []
+  const requiredGroups = normalizeRequiredAssertionGroups(judge)
   const forbidden = Array.isArray(judge.forbiddenAssertions) ? judge.forbiddenAssertions : []
-  const found = required.filter((assertion) => assertionIncluded(answer, assertion))
-  const missing = required.filter((assertion) => !assertionIncluded(answer, assertion))
+  const found = requiredGroups.filter((group) => assertionGroupIncluded(answer, group)).map((group) => group.label)
+  const missing = requiredGroups.filter((group) => !assertionGroupIncluded(answer, group)).map((group) => group.label)
   const violated = forbidden.filter((assertion) => assertionIncluded(answer, assertion))
   const allCitationIds = collectCitationIds({ answer, citationIds, invalidCitationIds })
   const invalidIds = toStringArray(invalidCitationIds)
@@ -158,7 +283,7 @@ function evaluateAnswerQuality({
     citationValid = !hasCitation
   }
 
-  const coverage = required.length === 0 ? 1 : found.length / required.length
+  const coverage = requiredGroups.length === 0 ? 1 : found.length / requiredGroups.length
   const deterministicPass = coverage === 1 && violated.length === 0 && citationValid
 
   return {
@@ -166,7 +291,7 @@ function evaluateAnswerQuality({
     requiredAssertions: {
       found,
       missing,
-      total: required.length,
+      total: requiredGroups.length,
       coverage,
     },
     forbiddenAssertions: {
@@ -196,22 +321,24 @@ function expectedEvidenceSets(question) {
   return {
     expectedNoteIds: new Set(toStringArray(question?.expectedNoteIds)),
     expectedChunkIds: new Set(toStringArray(question?.expectedChunkIds)),
+    expectedSourceRels: new Set(toStringArray(question?.expectedSourceRels)),
   }
 }
 
 function isPositiveQuestion(question) {
-  const { expectedNoteIds, expectedChunkIds } = expectedEvidenceSets(question)
-  return expectedNoteIds.size > 0 || expectedChunkIds.size > 0
+  const { expectedNoteIds, expectedChunkIds, expectedSourceRels } = expectedEvidenceSets(question)
+  return expectedNoteIds.size > 0 || expectedChunkIds.size > 0 || expectedSourceRels.size > 0
 }
 
 function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
-  const { expectedNoteIds, expectedChunkIds } = expectedEvidenceSets(question)
-  const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0
+  const { expectedNoteIds, expectedChunkIds, expectedSourceRels } = expectedEvidenceSets(question)
+  const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0 || expectedSourceRels.size > 0
   const evidence = Array.isArray(modeResult.evidence) ? modeResult.evidence : []
   const rawToolCalls = Array.isArray(modeResult.toolCalls) ? modeResult.toolCalls : []
+  const retrievalToolNames = new Set(['searchNotes', 'keywordSearchNotes'])
   const toolCalls = rawToolCalls.filter((call) => {
     const name = call?.toolName ?? call?.name
-    return name === undefined || name === null || name === 'searchNotes'
+    return name === undefined || name === null || retrievalToolNames.has(name)
   })
   const answer = String(modeResult.answer ?? '')
   const { citationIds, invalidCitationIds } = getCitationValidation(modeResult)
@@ -221,7 +348,14 @@ function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
     evidenceHit = evidence.some((item) => {
       const noteId = String(evidenceField(item, 'noteId') ?? '')
       const chunkId = String(evidenceField(item, 'chunkId') ?? '')
-      return (noteId && expectedNoteIds.has(noteId)) || (chunkId && expectedChunkIds.has(chunkId))
+      const source = String(
+        evidenceField(item, 'source')
+          ?? evidenceField(item, 'noteTitle')
+          ?? '',
+      ).replace(/^\[ObBase Eval\]\s*/, '')
+      return (noteId && expectedNoteIds.has(noteId))
+        || (chunkId && expectedChunkIds.has(chunkId))
+        || (source && expectedSourceRels.has(source))
     })
   }
 
@@ -249,6 +383,7 @@ function evaluateQuestionResult({ question, modeResult = {}, llmJudge } = {}) {
     toolCalled,
     toolCallCount: toolCalls.length,
     latencyMs: modeResult.latencyMs,
+    usage: modeResult.usage ?? null,
     evidenceCount: evidence.length,
     answerPreview: answer.slice(0, 200),
     citationIds,
@@ -603,6 +738,26 @@ function summarizeAnswerQuality(modeEvals) {
   }
 }
 
+function summarizeUsage(modeEvals) {
+  const usage = modeEvals.map((modeEval) => modeEval?.usage).filter((item) => item && typeof item === 'object')
+  const summarizeField = (field) => {
+    const values = usage.map((item) => item[field]).filter((value) => Number.isFinite(value))
+    return {
+      total: values.length ? values.reduce((sum, value) => sum + value, 0) : null,
+      avg: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null,
+      p50: percentile(values, 0.5),
+      p95: percentile(values, 0.95),
+    }
+  }
+  return {
+    scored: usage.length,
+    complete: usage.length > 0 && usage.every((item) => item.complete === true),
+    promptTokens: summarizeField('promptTokens'),
+    completionTokens: summarizeField('completionTokens'),
+    totalTokens: summarizeField('totalTokens'),
+  }
+}
+
 function judgePassValue(judge) {
   if (typeof judge?.passes === 'boolean') return judge.passes
   if (typeof judge?.pass === 'boolean') return judge.pass
@@ -660,6 +815,7 @@ function summarizeEntries(entries) {
       negative: summarizeBucket(buckets.negative),
       router: summarizeRouterGates(modeEvals),
       answerQuality: summarizeAnswerQuality(modeEvals),
+      usage: summarizeUsage(modeEvals),
     }
   }
 
@@ -739,6 +895,7 @@ function parseSplitFilter(value) {
 function filterQuestionsForAgenticEval(questions, options = {}) {
   const split = options.split ?? options.evalSplit ?? 'all'
   const objectives = options.objectives ?? options.evalObjectives ?? []
+  const ids = Array.isArray(options.ids) ? options.ids.filter(Boolean).map(String) : []
   let limit = null
   if (options.limit !== undefined && options.limit !== null) {
     limit = options.limit
@@ -756,6 +913,10 @@ function filterQuestionsForAgenticEval(questions, options = {}) {
       const questionObjectives = question.evalObjectives || []
       return objectives.some((objective) => questionObjectives.includes(objective))
     })
+  }
+  if (ids.length > 0) {
+    const allowedIds = new Set(ids)
+    filtered = filtered.filter((question) => allowedIds.has(String(question.id)))
   }
   if (filtered.length === 0) {
     throw new Error('AIDOC agentic eval filters filtered out all questions')
@@ -878,6 +1039,27 @@ function renderHoldoutGateTable(summary) {
       fmtRate(modeSummary.router?.searchDecisionAccuracy),
       fmtRate(modeSummary.answerQuality?.deterministicPassRate),
       fmtNumber(modeSummary.answerQuality?.assertionCoverage),
+    ]))
+  }
+  lines.push('')
+  return lines
+}
+
+function renderUsageTable(summary) {
+  const lines = []
+  lines.push('## Model token usage')
+  lines.push('')
+  lines.push(tableRow(['mode', 'scored', 'complete', 'prompt avg/p95', 'completion avg/p95', 'total avg/p95']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const usage = summary.byMode[mode]?.usage || {}
+    lines.push(tableRow([
+      mode,
+      fmtNumber(usage.scored),
+      usage.scored > 0 ? (usage.complete ? 'yes' : 'no') : 'n/a',
+      `${fmtNumber(usage.promptTokens?.avg)} / ${fmtNumber(usage.promptTokens?.p95)}`,
+      `${fmtNumber(usage.completionTokens?.avg)} / ${fmtNumber(usage.completionTokens?.p95)}`,
+      `${fmtNumber(usage.totalTokens?.avg)} / ${fmtNumber(usage.totalTokens?.p95)}`,
     ]))
   }
   lines.push('')
@@ -1027,6 +1209,7 @@ function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {})
   lines.push(...renderLlmJudgeSummarySection(summary))
   lines.push('')
   lines.push(...renderHoldoutGateTable(summary))
+  lines.push(...renderUsageTable(summary))
   lines.push(...renderAdaptiveSections(summary))
   lines.push('## Top failures')
   lines.push('')
@@ -1052,6 +1235,7 @@ function renderAgenticSummaryMd({ generatedAt, perQuestion = [], summary } = {})
 module.exports = {
   ABSTENTION_PATTERNS,
   normalizeText,
+  normalizeAssertionText,
   evaluateRouterDecision,
   evaluateAnswerQuality,
   evaluateQuestionErrorResult,
@@ -1067,4 +1251,5 @@ module.exports = {
   evaluateAdaptiveOutcomeDelta,
   aggregateAdaptiveOutcomeDelta,
   buildAdaptiveOutcomeComparison,
+  normalizeAgenticQuestionFixture,
 }

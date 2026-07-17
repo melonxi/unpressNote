@@ -1,0 +1,3998 @@
+{
+  "generatedAt": "2026-07-17T05:15:08.355Z",
+  "config": {
+    "baselinePath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/obbase-real-pipeline-report.normalized-baseline.json",
+    "vectorStoreDirectory": "/var/folders/5z/vxp171h57yb860m26k4lyzvh0000gn/T/unpressnote-obbase-real/LanceDB/ragVectorStore",
+    "maxChars": 6000,
+    "tocMaxChars": 2000,
+    "maxFollowUps": 2,
+    "llmProbesEnabled": false,
+    "model": null,
+    "cache": {
+      "hits": 0,
+      "misses": 0
+    }
+  },
+  "preflight": {
+    "complete": true,
+    "rowCount": 3096,
+    "sourceCount": 120,
+    "expectedCorpusNotes": 117,
+    "requiredSourceCount": 30,
+    "missingRequiredSources": []
+  },
+  "lengthDistribution": {
+    "noteCount": 120,
+    "notesOverLimit": 64,
+    "sectionsOverLimit": 1,
+    "tocsOverLimit": 89
+  },
+  "results": [
+    {
+      "question": "决策1到底要不要改成结构化入参？我看报告说好像不需要？",
+      "sourceRel": "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md",
+      "answerPoints": [
+        "交叉验证结论：原文判断需修正。",
+        "当前字符串方案可能更优，不急着改",
+        "更简单的工具接口往往比更精确的 schema 效果更好。"
+      ],
+      "baselineCoverage": 0.6666666666666666,
+      "sourceHitAt5": true,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "交叉验证结论：原文判断需修正。",
+          "当前字符串方案可能更优，不急着改",
+          "更简单的工具接口往往比更精确的 schema 效果更好。"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "交叉验证结论：原文判断需修正。",
+          "当前字符串方案可能更优，不急着改",
+          "更简单的工具接口往往比更精确的 schema 效果更好。"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial",
+        "continue-note"
+      ],
+      "noteShape": {
+        "totalChunks": 10,
+        "totalChars": 6653,
+        "sectionCount": 10,
+        "tocChars": 2374
+      },
+      "readiness": {
+        "initialLabel": "query_mismatch",
+        "finalLabel": "no_evidence",
+        "finalConfidence": 0,
+        "answerPolicy": "abstain_no_evidence",
+        "fallbackAction": "second-search",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "strong query terms absent from evidence",
+        "label": "no_evidence"
+      },
+      "instruction": "没有在用户笔记里找到相关证据；不要用通用知识补答。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "决策1到底要不要改成结构化入参？我看报告说好像不需要？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "strong query terms absent from evidence"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "second-search",
+            "queries": [
+              "决策1到底要不要改成结构化入参？我看报告说好像不需要？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "no_evidence",
+        "fallbackAction": "second-search",
+        "warnings": [],
+        "totalMs": 332
+      },
+      "initialSearch": {
+        "queries": [
+          "决策1到底要不要改成结构化入参？我看报告说好像不需要？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md",
+          "01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md",
+          "01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md",
+          "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+          "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "草稿行程",
+          "信息充足",
+          "信息足够",
+          "未知",
+          "参数级结构化入参",
+          "错误消息即导航",
+          "该做什么",
+          "出了什么错",
+          "trip_id: 留空（由系统自动生成）",
+          "。\n2. Anthropic 官方减少幻觉三条指令（Reddit 2239 分） ： 第一条：",
+          "——如果 schema 全部 required 没有",
+          "出口，模型被迫编造 第二条：",
+          "——每个声明需要有来源支撑 第三条：",
+          "3. 小红书",
+          "帖 ：",
+          "研究和实现必须拆开——不要让同一个 Agent 一边调研方案一边直接落代码",
+          "不要忽视 sycophancy——Agent 太想满足你，prompt 一旦带倾向就可能硬往那个方向凑",
+          "每个环节加校验，拦截错误传播",
+          "上游 Agent 的幻觉输出会传播到下游放大影响",
+          "关键节点加审核 Agent，发现质量不合格给出具体改进建议",
+          "6 个月 agent 生产失败",
+          "信息足够后立即开始规划，不要过度提问",
+          "尽快跳到生成阶段",
+          "错误即导航",
+          "信息不足",
+          "缺少目的地和日期，请先调用 ask_user 工具获取",
+          "如果用户没有提供预算，不要猜测数字，标记为待确认并放入 unresolved",
+          "当 schema 把字段标为 required，模型感到必须填充它们，即使需要编造",
+          "不确定",
+          "判断值是否正确",
+          "允许说不知道",
+          "不知道",
+          "不确定费用",
+          "# 字段级",
+          "transport",
+          "attraction",
+          "restaurant",
+          "hotel",
+          "free_time",
+          "Google Maps",
+          "用户提供",
+          "预估",
+          "CNY",
+          "配合 SOUL.md 添加：\n\n>",
+          "简单接口 > 精确 schema",
+          "导航式",
+          "validate_itinerary",
+          "itinerary_json",
+          "str",
+          "tool",
+          "calling",
+          "schema",
+          "Itinerary",
+          "validate",
+          "trip_id",
+          "version",
+          "status",
+          "DraftItinerary",
+          "save_itinerary",
+          "gate",
+          "prompt",
+          "ask_user",
+          "value",
+          "hallucination",
+          "required",
+          "itinerary",
+          "dict",
+          "tool.run",
+          "Pydantic",
+          "session",
+          "string",
+          "Atomic",
+          "Agents",
+          "Reddit",
+          "Input",
+          "Output",
+          "WeatherTool",
+          "WeatherInput",
+          "WeatherOutput",
+          "Manus",
+          "agent",
+          "bug",
+          "Itinerary.trip_id",
+          "SOUL.md",
+          "budget.total",
+          "float",
+          "None",
+          "Twitter",
+          "function",
+          "without",
+          "rate",
+          "limiting",
+          "the",
+          "new",
+          "SQL",
+          "injection",
+          "vector",
+          "Anthropic",
+          "Claude",
+          "Agent",
+          "sycophancy",
+          "After",
+          "months",
+          "failures",
+          "production",
+          "stopped",
+          "blaming",
+          "model",
+          "loop.py",
+          "handler",
+          "loop",
+          "destination",
+          "travel_dates",
+          "travelers",
+          "budget",
+          "unresolved",
+          "debounce",
+          "Vellum",
+          "nullable",
+          "optional",
+          "GPT",
+          "GPT-4o",
+          "content",
+          "reason",
+          "confidence",
+          "source",
+          "NLT",
+          "ItineraryItem.cost_estimate",
+          "Budget.total",
+          "Itinerary.unresolved",
+          "list",
+          "class",
+          "ItineraryItem",
+          "BaseModel",
+          "time",
+          "TimeRange",
+          "type",
+          "Literal",
+          "name",
+          "cost_estimate",
+          "cost_source",
+          "Google",
+          "Maps",
+          "notes",
+          "Budget",
+          "total",
+          "currency",
+          "null",
+          "ACI",
+          "model_validate",
+          "input_schema",
+          "few-shot",
+          "Optional",
+          "save",
+          "1",
+          "2",
+          "3",
+          "4",
+          "9",
+          "122",
+          "47",
+          "12",
+          "2239",
+          "5",
+          "6",
+          "74",
+          "0",
+          "字段",
+          "评分"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "决策 1 到底 底要 要不 不要 要改 改成 成结 结构 构化 化入 入参 我看 看报 报告 告说 说好 好像 像不 不需",
+            "sourceRank": 4,
+            "topSources": [
+              "01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent 决策版 - validate_itinerary、结构化入参与幻觉.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+              "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+              "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md"
+            ]
+          },
+          {
+            "query": "1",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/旅行Agent/context-aware-compaction-implementation.md",
+              "01_项目/由我日记(BeMeNote)/应用开发文档.md",
+              "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md",
+              "04_剪藏/行业报告/字节跳动Agent相关岗位全面研究报告.md",
+              "04_剪藏/行业报告/字节跳动Agent相关岗位全面研究报告.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "02_Agent学习/知识/nanobot-guides/README.md",
+              "02_Agent学习/知识/Agno 框架 COT 推理系统完整学习指南.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 4
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "交叉验证结论：原文判断需修正。 当前字符串方案可能更优，不急着改 更简单的工具接口往往比更精确的 schema 效果更好。",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md",
+              "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md",
+              "00_收件箱/Agent 工程实践补强完整版.md",
+              "00_收件箱/Agent 工程实践补强完整版.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+              "02_Agent学习/LangChain/01-快速入门Agent/quickstart_agent 代码解析.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "项目中异步编程是怎么实现的？",
+      "sourceRel": "02_Agent学习/LangChain/翻译器项目/01_python_basics.md",
+      "answerPoints": [
+        "5. async / await",
+        "同步版本 — 阻塞当前线程",
+        "异步版本 — 不阻塞事件循环",
+        "为什么需要异步？"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "5. async / await",
+          "同步版本 — 阻塞当前线程",
+          "异步版本 — 不阻塞事件循环",
+          "为什么需要异步？"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "5. async / await",
+          "同步版本 — 阻塞当前线程",
+          "异步版本 — 不阻塞事件循环",
+          "为什么需要异步？"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 9,
+        "totalChars": 3945,
+        "sectionCount": 9,
+        "tocChars": 1843
+      },
+      "readiness": {
+        "initialLabel": "ranking_uncertain",
+        "finalLabel": "ranking_uncertain",
+        "finalConfidence": 0,
+        "answerPolicy": "answer_supported_parts_only",
+        "fallbackAction": "cross-rerank",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "close or low rerank scores",
+        "label": "ranking_uncertain"
+      },
+      "instruction": "当前证据未被判定为完全充分；只回答证据直接支持的部分并说明缺口。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "项目中异步编程是怎么实现的？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "close or low rerank scores"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "cross-rerank",
+            "queries": [
+              "项目中异步编程是怎么实现的？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "cross-encoder"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "ranking_uncertain",
+        "fallbackAction": "cross-rerank",
+        "warnings": [],
+        "totalMs": 1605
+      },
+      "initialSearch": {
+        "queries": [
+          "项目中异步编程是怎么实现的？"
+        ],
+        "sources": [
+          "02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md",
+          "01_项目/旅行Agent/记忆提取与召回升级洞察.md",
+          "02_Agent学习/冲刺执行/4周求职准备计划_v2.md",
+          "01_项目/旅行Agent/记忆提取与召回升级洞察.md",
+          "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "部分归档",
+          "提取",
+          "这里有几个关键设计：\n\n## 1. 先给不了解项目的人一个全景图\n### 1.6",
+          "判断这轮值不值得提取",
+          "这次五一去京都，预算 3 万",
+          "我不住青旅",
+          "继续吧",
+          "自上次消费后新增的消息窗口",
+          "问题→方案→结果→优化",
+          "经验不限",
+          "1-3年",
+          "证据清单",
+          "这个项目为什么需要记忆、记忆和别的模块怎么分工、数据存在哪里、一次对话里提取和召回分别怎么跑",
+          "记忆",
+          "这次去京都，预算 3 万，五一出发",
+          "我通常不想每天安排太满",
+          "上次带父母去黄山，连续爬坡太累了",
+          "把所有说过的话都存起来",
+          "按我以前的习惯来",
+          "这次带父母，所以每天别太赶",
+          "这句话里同时混着两层东西：\n\n-",
+          "是 当前 trip 的状态\n-",
+          "尽量多记",
+          "按职责分层记",
+          "这轮先别考虑迪士尼",
+          "当前对话的草稿纸",
+          "历史案例库",
+          "证据切片",
+          "v3 主链路 + v2 兼容资产并存",
+          "过去某次旅行里的一个可复用经验切片",
+          "上次雨天缺少室内备选，导致半天体验下降",
+          "## 1. 先给不了解项目的人一个全景图\n### 1.6",
+          "召回",
+          "这里要抓住一个大区别：\n\n- 提取 是",
+          "- 召回 是",
+          "raw_model = os.getenv(",
+          ",",
+          ")",
+          ", 1)\n...",
+          "last_consolidated",
+          "only",
+          "LLM",
+          "MEMORY.md",
+          "HISTORY.md",
+          "grep",
+          "Markdown",
+          "asyncio.Lock",
+          "backend",
+          "main.py",
+          "chat",
+          "append",
+          "messages",
+          "memory",
+          "snapshot",
+          "MemoryJobScheduler",
+          "gate",
+          "extraction",
+          "policy",
+          "drop",
+          "pending",
+          "active",
+          "profile",
+          "working",
+          "background",
+          "internal",
+          "task",
+          "latest-wins",
+          "coalescing",
+          "job",
+          "Agent",
+          "Python",
+          "Day",
+          "App",
+          "gap",
+          "README",
+          "Mermaid",
+          "clone",
+          "GitHub",
+          "LeetCode",
+          "Boss",
+          "RAG",
+          "Tool",
+          "Calling",
+          "review",
+          "FastAPI",
+          "structlog",
+          "pydantic-settings",
+          "Anthropic",
+          "OpenAI",
+          "asyncio",
+          "event",
+          "loop",
+          "coroutine",
+          "Task",
+          "gather",
+          "Semaphore",
+          "aiohttp",
+          "REST",
+          "API",
+          "POST",
+          "plan",
+          "GET",
+          "status",
+          "result",
+          "Redis",
+          "middleware",
+          "trace_id",
+          "token",
+          "Docker",
+          "Dockerfile",
+          "docker-compose",
+          "SQL",
+          "ORM",
+          "PostgreSQL",
+          "SQLAlchemy",
+          "async",
+          "docker-compose.yml",
+          "Travel",
+          "Pro",
+          "state",
+          "Memory",
+          "TravelPlanState",
+          "docs",
+          "mind",
+          "memory-system-upgrade-insight.md",
+          "TripEpisode",
+          "trip",
+          "Profile",
+          "v3_models.py",
+          "UserMemoryProfile",
+          "MemoryProfileItem",
+          "bucket",
+          "constraints",
+          "rejections",
+          "stable_preferences",
+          "preference_hypotheses",
+          "Working",
+          "session",
+          "SessionWorkingMemory",
+          "WorkingMemoryItem",
+          "EpisodeSlice",
+          "Episode",
+          "Slice",
+          "data",
+          "users",
+          "user_id",
+          "profile.json",
+          "episode_slices.jsonl",
+          "sessions",
+          "session_id",
+          "working_memory.json",
+          "memory.json",
+          "envelope",
+          "trip_episodes.jsonl",
+          "memory_events.jsonl",
+          "episode",
+          "slices",
+          "MemoryItem",
+          "domain",
+          "key",
+          "value",
+          "polarity",
+          "stability",
+          "confidence",
+          "applicability",
+          "hotel",
+          "avoid_hostel",
+          "true",
+          "avoid",
+          "explicit_declared",
+          "kind",
+          "domains",
+          "content",
+          "reason",
+          "expires",
+          "source_episode_id",
+          "slice_type",
+          "entities",
+          "memory_recall",
+          "MemoryManager.generate_context",
+          "memory_context",
+          "system",
+          "prompt",
+          "LangChain",
+          "Provider",
+          "model_builder.py",
+          "build_model",
+          "raw_model",
+          "os.getenv",
+          "LC_MODEL",
+          "openai",
+          "gpt-4o",
+          "provider",
+          "model_name",
+          "glm-5",
+          "model",
+          "name",
+          "def",
+          "model_spec",
+          "str",
+          "tuple",
+          "None",
+          "not",
+          "return",
+          "model_spec.split",
+          "Key",
+          "Base",
+          "URL",
+          "OPENAI_API_KEY",
+          "OPENAI_BASE_URL",
+          "ANTHROPIC_API_KEY",
+          "ANTHROPIC_BASE_URL",
+          "Ollama",
+          "OLLAMA_BASE_URL",
+          "localhost",
+          "Coding",
+          "Plan",
+          "base_url",
+          "coding.dashscope.aliyuncs.com",
+          "1",
+          "2",
+          "3",
+          "4",
+          "1.6",
+          "2022.07",
+          "2023.12",
+          "2024.01",
+          "10",
+          "300",
+          "30",
+          "5",
+          "6",
+          "2000",
+          "1.1",
+          "1.2",
+          "2026",
+          "04",
+          "19",
+          "1.3",
+          "1.4",
+          "1.5",
+          "1.7",
+          "1.8",
+          "02",
+          "11434",
+          "配置",
+          "模式",
+          "清单"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "项目 目中 中异 异步 步编 编程 程是",
+            "sourceRank": 7,
+            "topSources": [
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+              "02_Agent学习/冲刺执行/4周求职准备计划_v2.md",
+              "02_Agent学习/LangChain/翻译器项目/04_langchain_tools.md",
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md",
+              "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md",
+              "02_Agent学习/LangChain/翻译器项目/01_python_basics.md",
+              "01_项目/旅行Agent/phase-update-mechanism.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 7
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "5. async / await 同步版本 — 阻塞当前线程 异步版本 — 不阻塞事件循环 为什么需要异步？",
+            "sourceRank": 1,
+            "topSources": [
+              "02_Agent学习/LangChain/翻译器项目/01_python_basics.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md",
+              "01_项目/旅行Agent/travel-agent-architecture.md",
+              "02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md",
+              "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+              "02_Agent学习/LangChain/翻译器项目/05_langchain_structured_output.md",
+              "02_Agent学习/知识/nanobot-guides/01_loop.md",
+              "02_Agent学习/LangChain/翻译器项目/06_langchain_streaming.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "这个App的核心理念是什么？",
+      "sourceRel": "01_项目/织词AI(ZhiciAI)/1.8.5.md",
+      "answerPoints": [
+        "全新的识图学词体验",
+        "它的理念很简单",
+        "‘所见即所学’"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "全新的识图学词体验",
+          "它的理念很简单",
+          "‘所见即所学’"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "全新的识图学词体验",
+          "它的理念很简单",
+          "‘所见即所学’"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 1,
+        "totalChars": 1111,
+        "sectionCount": 1,
+        "tocChars": 132
+      },
+      "readiness": {
+        "initialLabel": "query_mismatch",
+        "finalLabel": "no_evidence",
+        "finalConfidence": 0,
+        "answerPolicy": "abstain_no_evidence",
+        "fallbackAction": "second-search",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "strong query terms absent from evidence",
+        "label": "no_evidence"
+      },
+      "instruction": "没有在用户笔记里找到相关证据；不要用通用知识补答。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "这个App的核心理念是什么？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "strong query terms absent from evidence"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "second-search",
+            "queries": [
+              "这个App的核心理念是什么？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "no_evidence",
+        "fallbackAction": "second-search",
+        "warnings": [],
+        "totalMs": 446
+      },
+      "initialSearch": {
+        "queries": [
+          "这个App的核心理念是什么？"
+        ],
+        "sources": [
+          "01_项目/由我日记(BeMeNote)/应用开发文档.md",
+          "05_自媒体素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md",
+          "01_项目/由我日记(BeMeNote)/应用开发文档.md",
+          "01_项目/旅行Agent/interview/orchestration.md",
+          "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "课题分离",
+          "讨好型人格",
+          "写下此刻的困扰或思绪。",
+          "这件事的最终结果，由谁承担？",
+          "这是 我的 课题。",
+          "我可以为此采取的第一个微小行动是？",
+          "这是 他人的 课题。",
+          "我的课题",
+          "他人的课题",
+          "放手",
+          "由我日记",
+          "规划先行 + 多 agent 并行 + 知识沉淀",
+          "GitHub 1.1 万 Star！这个 Claude Code 插件让 AI 编程效率起飞",
+          "这套编排最大的价值是什么",
+          "用了多 Agent",
+          "哪里还不够生产级",
+          "你上一轮做了什么改进？",
+          "让已有能力端到端可展示",
+          "Guardrail and Feedback",
+          "大概稳定",
+          "我有记忆系统",
+          "你可以看到、操作记忆",
+          "Harness 质量层具体做了什么？",
+          "pass@k 是什么？为什么做这个？",
+          "能不能过",
+          "稳不稳定",
+          "Memory Center 怎么设计的？",
+          "命中高亮",
+          "Agent 记住了我的偏好，而且在这次回复中用到了",
+          "Trace Viewer 能看到什么？",
+          "搜索东京 3 星酒店",
+          "找到 5 个选项，最低 ¥800/晚",
+          "App",
+          "BeMeNote",
+          "Project",
+          "Overview",
+          "Core",
+          "Concept",
+          "Design",
+          "Philosophy",
+          "Agency",
+          "Ownership",
+          "empowering",
+          "Task",
+          "Separation",
+          "Minimalism",
+          "Privacy-First",
+          "Target",
+          "Audience",
+          "Feature",
+          "Plan",
+          "Phase",
+          "MVP",
+          "V2.0",
+          "Pro",
+          "iCloud",
+          "PDF",
+          "Guide",
+          "Theme.swift",
+          "Color",
+          "Palette",
+          "primaryAction",
+          "background",
+          "secondaryBackground",
+          "textPrimary",
+          "textSecondary",
+          "accentNegative",
+          "Assets.xcassets",
+          "Light",
+          "Dark",
+          "Mode",
+          "Typography",
+          "largeTitle",
+          "Font.system",
+          "size",
+          "weight",
+          "bold",
+          "title",
+          "semibold",
+          "body",
+          "regular",
+          "caption",
+          "Spacing",
+          "Sizing",
+          "Spacing.small",
+          "Spacing.medium",
+          "Spacing.large",
+          "CornerRadius.medium",
+          "ViewModifiers",
+          "PrimaryButtonStyle",
+          "CardBackgroundStyle",
+          "ViewModifier",
+          "Tech",
+          "Stack",
+          "Architecture",
+          "iOS",
+          "iPadOS",
+          "Swift",
+          "SwiftUI",
+          "MVVM",
+          "Model-View-ViewModel",
+          "SwiftData",
+          "Data",
+          "CloudKit",
+          "Model",
+          "Modules",
+          "View",
+          "ViewModel",
+          "Shared",
+          "Extensions",
+          "Monetization",
+          "Strategy",
+          "Freemium",
+          "Development",
+          "Roadmap",
+          "Xcode",
+          "Figma",
+          "Bug",
+          "TestFlight",
+          "Store",
+          "Marketing",
+          "Launch",
+          "V2EX",
+          "Product",
+          "Hunt",
+          "AppSo",
+          "Compound",
+          "Engineering",
+          "GitHub",
+          "Star",
+          "Claude",
+          "Code",
+          "Every",
+          "Inc",
+          "agent",
+          "Fork",
+          "ideate",
+          "docs",
+          "ideation",
+          "brainstorm",
+          "brainstorms",
+          "plan",
+          "plans",
+          "work",
+          "plan.md",
+          "review",
+          "compound",
+          "solutions",
+          "lfg",
+          "TODO",
+          "slfg",
+          "swarm",
+          "Rails",
+          "git",
+          "issue",
+          "Cursor",
+          "Codex",
+          "Copilot",
+          "Windsurf",
+          "Gemini",
+          "CLI",
+          "Kiro",
+          "OpenCode",
+          "bunx",
+          "every-env",
+          "compound-plugin",
+          "install",
+          "compound-engineering",
+          "all",
+          "gemini-imagegen",
+          "API",
+          "agent-browser",
+          "dhh-rails-style",
+          "DHH",
+          "git-worktree",
+          "Git",
+          "worktree",
+          "frontend-design",
+          "plugin",
+          "marketplace",
+          "add",
+          "EveryInc",
+          "compound-engineering-plugin",
+          "Travel",
+          "Agent",
+          "worker",
+          "run-scoped",
+          "writer",
+          "path",
+          "fallback",
+          "re-dispatch",
+          "unresolved",
+          "error",
+          "Worker",
+          "timeout",
+          "generic",
+          "exception",
+          "shared",
+          "prefix",
+          "cache",
+          "cached",
+          "token",
+          "telemetry",
+          "harden",
+          "Phase5ParallelHandoff",
+          "candidate",
+          "artifact",
+          "status",
+          "global",
+          "validation",
+          "internal",
+          "task",
+          "standard",
+          "update_plan_state",
+          "schema",
+          "ToolSafe",
+          "ICLR",
+          "Guardrail",
+          "and",
+          "Feedback",
+          "OpenAI",
+          "Agents",
+          "SDK",
+          "rejectContent",
+          "Advisory",
+          "pass",
+          "golden",
+          "case",
+          "Memory",
+          "Center",
+          "Tab",
+          "Trace",
+          "Viewer",
+          "Jaeger",
+          "Harness",
+          "validate_incremental",
+          "validate_lock_budget",
+          "price_per_night",
+          "price",
+          "LLM",
+          "ToolCallRecord",
+          "lock",
+          "complete",
+          "Jaccard",
+          "easy",
+          "hard",
+          "portfolio",
+          "SSE",
+          "generate_context",
+          "context_text",
+          "recalled_ids",
+          "core_count",
+          "trip_count",
+          "phase_count",
+          "useMemory",
+          "Hook",
+          "recalledIds",
+          "state",
+          "lifting",
+          "MemoryCenter",
+          "parallel_group",
+          "Loop",
+          "Stats",
+          "build_trace",
+          "useTrace",
+          "TraceViewer",
+          "tracing",
+          "AgentTrace",
+          "observability",
+          "Phase 1",
+          "Phase 2",
+          "Phase5",
+          "Phase 3",
+          "Phase 7",
+          "Phase 5",
+          "1.0",
+          "2025",
+          "9",
+          "20",
+          "1",
+          "2",
+          "3",
+          "4",
+          "2.0",
+          "5",
+          "34",
+          "24",
+          "17",
+          "12",
+          "8",
+          "16",
+          "6",
+          "5.7",
+          "7",
+          "10",
+          "11",
+          "981",
+          "869",
+          "80%",
+          "20%",
+          "35",
+          "23",
+          "1.1",
+          "14",
+          "9.1",
+          "2026",
+          "9.2",
+          "219",
+          "561",
+          "30",
+          "9.3",
+          "100%",
+          "60%",
+          "9.4",
+          "9.5",
+          "800",
+          "版本",
+          "配置",
+          "模式",
+          "权限",
+          "评分",
+          "字段"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "app 的核 核心 心理 理念",
+            "sourceRank": null,
+            "topSources": [
+              "05_自媒体素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md",
+              "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md",
+              "03_笔记/技术/Claude_Skills_构建规范详解.md",
+              "03_笔记/技术/Claude_Skills_构建规范详解.md",
+              "01_项目/由我日记(BeMeNote)/应用开发文档.md",
+              "01_项目/由我日记(BeMeNote)/应用开发文档.md",
+              "03_笔记/阅读/Naval_Ravikant_访谈总结.md",
+              "04_剪藏/Twitter书签/twitter书签分析_第一部分_Claude与AI编程工作流.md"
+            ]
+          },
+          {
+            "query": "App",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/由我日记(BeMeNote)/01-journal-rag-design.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md",
+              "01_项目/旅行Agent/tool-calling-mechanism.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md",
+              "00_收件箱/香港半天空闲可做的 3 件高性价比小事.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "01_项目/由我日记(BeMeNote)/应用开发文档.md"
+            ]
+          }
+        ],
+        "bestSourceRank": null
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "全新的识图学词体验 它的理念很简单 ‘所见即所学’",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/织词AI(ZhiciAI)/1.8.5.md",
+              "01_项目/织词AI(ZhiciAI)/拍图学词的使用方法.md",
+              "04_剪藏/行业报告/字节跳动Agent相关岗位全面研究报告.md",
+              "02_Agent学习/知识/nanobot-guides/03_memory.md",
+              "01_项目/旅行Agent/2026-04-02 Travel Agent 工具注入与解耦对话总结.md",
+              "01_项目/织词AI(ZhiciAI)/3 步学词策略-抖音脚本.md",
+              "00_收件箱/小红书变现实操总结：流量、起号、内容与标题.md",
+              "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "项目整体竞争力评分从多少提升到多少？",
+      "sourceRel": "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+      "answerPoints": [
+        "8.5/10 跃升至 9.0/10",
+        "核心结论"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": true,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "8.5/10 跃升至 9.0/10",
+          "核心结论"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "8.5/10 跃升至 9.0/10",
+          "核心结论"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 66,
+        "totalChars": 34253,
+        "sectionCount": 60,
+        "tocChars": 14028
+      },
+      "readiness": {
+        "initialLabel": "ranking_uncertain",
+        "finalLabel": "ranking_uncertain",
+        "finalConfidence": 0,
+        "answerPolicy": "answer_supported_parts_only",
+        "fallbackAction": "cross-rerank",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "close or low rerank scores",
+        "label": "ranking_uncertain"
+      },
+      "instruction": "当前证据未被判定为完全充分；只回答证据直接支持的部分并说明缺口。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "项目整体竞争力评分从多少提升到多少？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "close or low rerank scores"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "cross-rerank",
+            "queries": [
+              "项目整体竞争力评分从多少提升到多少？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "cross-encoder"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "ranking_uncertain",
+        "fallbackAction": "cross-rerank",
+        "warnings": [],
+        "totalMs": 1162
+      },
+      "initialSearch": {
+        "queries": [
+          "项目整体竞争力评分从多少提升到多少？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+          "04_剪藏/Twitter书签/twitter书签分析_第二部分_Skills生态与工具链.md",
+          "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+          "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+          "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "有能力、有证据，但证据需要更硬、前端不可视",
+          "证据存在但不够硬",
+          "端到端可验证、可展示、可 demo",
+          "让证据更硬",
+          "用完整数据说话、补齐最后的闭环",
+          "让东西看起来和感觉昂贵",
+          "评估 → 优化 → 评估 → 优化",
+          "用 AI 替代团队",
+          "Memory Center 怎么设计的？",
+          "命中高亮",
+          "Agent 记住了我的偏好，而且在这次回复中用到了",
+          "Trace Viewer 能看到什么？",
+          "搜索东京 3 星酒店",
+          "找到 5 个选项，最低 ¥800/晚",
+          "证据需要更硬",
+          "有完整工程体系缺 live 数据",
+          "能力不足",
+          "需要运行",
+          "展示层",
+          "交互层",
+          "跑一次给我看看结果",
+          "这是报告数据",
+          "框架存在",
+          "运行一次即可",
+          "建能力",
+          "用能力",
+          "用户怎么控制记忆？",
+          "极强",
+          "升级为",
+          "## 11. 最终结论\n\nTravel Agent Pro 经过两轮密集升级后，已经从",
+          "有证据体系",
+          "） | Harness Engineering + 全栈可 demo + 学术引用支撑\n前端体验 | 强 （v3 为",
+          "有能力但无法证明",
+          "有能力、有证据、有叙事",
+          "我有完整框架",
+          "这是数据",
+          "我知道哪里会失败",
+          "修好了，这是对比",
+          "为什么选/不选框架？",
+          "工具调用失败怎么处理？",
+          "什么是 eval harness？",
+          "持久化记忆怎么设计？",
+          "怎么防提示注入？",
+          "怎么控制成本？",
+          "怎么建评估体系？",
+          "怎么测试与真实世界交互的 Agent？",
+          "跨会话状态一致性怎么保证？",
+          "工具调用 Agent 的主要失败模式？",
+          "the discipline that matters",
+          "Proactive Step-level Guardrail and Feedback",
+          "有证据",
+          "可交互展示",
+          "你怎么知道它好？",
+          "什么时候会失败？",
+          "一次规划花多少钱？",
+          "不可能的需求怎么办？",
+          "30 秒介绍项目",
+          "记忆怎么设计？",
+          "解释",
+          "展示",
+          "为什么不用框架？",
+          "失败怎么定位？",
+          "约束是什么时候检查的？",
+          "跑 5 次结果一样吗？",
+          "够用",
+          "端到端可 demo",
+          "事后检查",
+          "实时防御",
+          "中强",
+          "，v4 全部提升为",
+          "commit",
+          "Harness",
+          "pass",
+          "Memory",
+          "Center",
+          "Agent",
+          "Trace",
+          "Viewer",
+          "demo",
+          "Twitter",
+          "Skills",
+          "Top",
+          "shao__meng",
+          "Skill",
+          "frontend-skill",
+          "OpenAI",
+          "landing",
+          "page",
+          "frontend-design",
+          "Anthropic",
+          "figma-implement-design",
+          "web-design-guidelines",
+          "Vercel",
+          "react-best-practices",
+          "React",
+          "Next.js",
+          "playwright",
+          "webapp-testing",
+          "canvas-design",
+          "brand-guidelines",
+          "vercel-deploy-claimable",
+          "Design",
+          "dingyi",
+          "design",
+          "skills",
+          "Impeccable",
+          "polish",
+          "audit",
+          "distill",
+          "baseline-ui",
+          "fixing-accessibility",
+          "fixing-motion-performance",
+          "principles-of-animation",
+          "Taste",
+          "taste-skill",
+          "redesign-skill",
+          "output-skill",
+          "soft-skill",
+          "Better",
+          "Icons",
+          "MCP",
+          "server",
+          "skill",
+          "Brain",
+          "SaaS",
+          "kit",
+          "Motion",
+          "CSS",
+          "spring",
+          "autoresearch",
+          "Saccc_c",
+          "Karpathy",
+          "stars",
+          "Claude",
+          "Autoresearch",
+          "Codex",
+          "AutoResearchClaw",
+          "OpenClaw",
+          "aehyok",
+          "token",
+          "Agency",
+          "Agents",
+          "IndieDevHailey",
+          "GitHub",
+          "Star",
+          "Code",
+          "understand",
+          "understand-chat",
+          "understand-diff",
+          "understand-onboard",
+          "onboarding",
+          "clawfeed",
+          "FuSheng_0306",
+          "Tab",
+          "SSE",
+          "generate_context",
+          "context_text",
+          "recalled_ids",
+          "core_count",
+          "trip_count",
+          "phase_count",
+          "useMemory",
+          "Hook",
+          "App",
+          "recalledIds",
+          "state",
+          "lifting",
+          "MemoryCenter",
+          "LLM",
+          "parallel_group",
+          "Loop",
+          "Stats",
+          "build_trace",
+          "API",
+          "useTrace",
+          "TraceViewer",
+          "Jaeger",
+          "tracing",
+          "AgentTrace",
+          "observability",
+          "pipeline",
+          "live",
+          "Gate",
+          "schema",
+          "Hooks",
+          "CLI",
+          "eval",
+          "case",
+          "Travel",
+          "Pro",
+          "Context",
+          "Eval",
+          "cases",
+          "Engineering",
+          "ROI",
+          "Advisory",
+          "Feedback",
+          "README",
+          "golden",
+          "AgenticCareers",
+          "Portfolio",
+          "TAP",
+          "guardrail",
+          "harness",
+          "failure",
+          "report",
+          "global",
+          "trip",
+          "scope",
+          "PII",
+          "SessionStats",
+          "Q14",
+          "Q18",
+          "Playwright",
+          "mock",
+          "seed",
+          "data",
+          "Q20",
+          "trip_id",
+          "Q21",
+          "harness-engineering.ai",
+          "nxcode.io",
+          "Andrej",
+          "the",
+          "discipline",
+          "that",
+          "matters",
+          "ToolHalla",
+          "fp8.co",
+          "ToolSafe",
+          "ICLR",
+          "Proactive",
+          "Step-level",
+          "Guardrail",
+          "and",
+          "Analytics",
+          "Vidhya",
+          "Mem0.ai",
+          "Medium",
+          "LangChain",
+          "CrewAI",
+          "chat",
+          "history",
+          "simple",
+          "summary",
+          "console.log",
+          "OpenTelemetry",
+          "CRUD",
+          "Demo",
+          "portfolio",
+          "runner",
+          "Tracing",
+          "ToolCallRecord",
+          "MemoryHitRecord",
+          "3",
+          "1",
+          "47",
+          "4",
+          "5.1",
+          "10",
+          "782",
+          "5.2",
+          "2087",
+          "17",
+          "15",
+          "12",
+          "20",
+          "60",
+          "5",
+          "299",
+          "5.3",
+          "427",
+          "894",
+          "6",
+          "7",
+          "47.8",
+          "87.5",
+          "5.4",
+          "51",
+          "716",
+          "35",
+          "9",
+          "5.5",
+          "406",
+          "5.6",
+          "24",
+          "0306",
+          "518",
+          "9.4",
+          "9.5",
+          "800",
+          "2026",
+          "8.5/10",
+          "9.0/10",
+          "2.0",
+          "1.5",
+          "6.5/10",
+          "60%",
+          "8/10",
+          "2",
+          "929",
+          "7.5/10",
+          "9/10",
+          "62%",
+          "0",
+          "5%",
+          "3%",
+          "2/10",
+          "11",
+          "14",
+          "167",
+          "23",
+          "8",
+          "0.5",
+          "530",
+          "12.1",
+          "03",
+          "19",
+          "25",
+          "745",
+          "13",
+          "18",
+          "21",
+          "04",
+          "02",
+          "4.1",
+          "4.2",
+          "7/10",
+          "30",
+          "9.5/10",
+          "743",
+          "670",
+          "000",
+          "896",
+          "评分",
+          "版本",
+          "模式",
+          "字段"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "项目 目整 整体 体竞 竞争 争力 力评 评分 分从 从多 少提 提升 升到 到多",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "01_项目/旅行Agent/interview/prompt-engineering.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "04_剪藏/Twitter书签/twitter书签分析_第二部分_Skills生态与工具链.md",
+              "05_自媒体素材库/AI 编程新范式：不写代码只写计划.md",
+              "01_项目/旅行Agent/ultimate-evolution-interview-guide.md",
+              "04_剪藏/行业报告/字节跳动Agent相关岗位全面研究报告.md",
+              "04_剪藏/Twitter书签/twitter书签分析_第三部分_AI工程师转型与行动清单.md"
+            ]
+          },
+          {
+            "query": "评分",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "02_Agent学习/LangChain/翻译器项目/11_agent_gap_analysis.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md",
+              "01_项目/旅行Agent/interview/observability-evaluation-production.md",
+              "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 1
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "8.5/10 跃升至 9.0/10 核心结论",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+              "00_收件箱/小红书变现实操总结：流量、起号、内容与标题.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "01_项目/由我日记(BeMeNote)/03-app-walkthrough.md",
+              "00_收件箱/小红书变现实操总结：流量、起号、内容与标题.md",
+              "02_Agent学习/知识/nanobot-guides/agent-memory-design.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Phase 3有哪些子阶段？",
+      "sourceRel": "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md",
+      "answerPoints": [
+        "当前阶段采用 4 个子阶段",
+        "子阶段 1 — `brief`",
+        "子阶段 2 — `candidate`",
+        "子阶段 3 — `skeleton`",
+        "子阶段 4（仍属于 Phase 3）— `lock`"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "当前阶段采用 4 个子阶段",
+          "子阶段 1 — `brief`",
+          "子阶段 2 — `candidate`",
+          "子阶段 3 — `skeleton`",
+          "子阶段 4（仍属于 Phase 3）— `lock`"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "当前阶段采用 4 个子阶段",
+          "子阶段 1 — `brief`",
+          "子阶段 2 — `candidate`",
+          "子阶段 3 — `skeleton`",
+          "子阶段 4（仍属于 Phase 3）— `lock`"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial",
+        "continue-note"
+      ],
+      "noteShape": {
+        "totalChunks": 16,
+        "totalChars": 14384,
+        "sectionCount": 11,
+        "tocChars": 1955
+      },
+      "readiness": {
+        "initialLabel": "ranking_uncertain",
+        "finalLabel": "ranking_uncertain",
+        "finalConfidence": 0,
+        "answerPolicy": "answer_supported_parts_only",
+        "fallbackAction": "cross-rerank",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "close or low rerank scores",
+        "label": "ranking_uncertain"
+      },
+      "instruction": "当前证据未被判定为完全充分；只回答证据直接支持的部分并说明缺口。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "Phase 3有哪些子阶段？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "close or low rerank scores"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "cross-rerank",
+            "queries": [
+              "Phase 3有哪些子阶段？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "cross-encoder"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "ranking_uncertain",
+        "fallbackAction": "cross-rerank",
+        "warnings": [],
+        "totalMs": 1107
+      },
+      "initialSearch": {
+        "queries": [
+          "Phase 3有哪些子阶段？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/interview/agent-architecture-design.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md",
+          "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "我们进入下一步",
+          "旅行画像",
+          "可执行日任务合同",
+          "前瞻容错",
+          "当前已承诺的旅行事实",
+          "说已经确定",
+          "成的多套骨架写入",
+          "（传 list 整体替换，不要逐个追加）。\n- 用户明确选中某一套后，调用",
+          "selected_skeleton_id",
+          "...",
+          "，value 必须精确等于骨架的",
+          "字段。\n- 骨架选中后，系统会自动推进到",
+          "子阶段。\n- 不要只在正文里写",
+          "却不写",
+          "；右侧工作台依赖这些结构化字段展示。\n\n工具策略：\n-",
+          "：验证跨区域移动是否过于折腾。\n-",
+          "：只作为内部辅助，不是最终输出。\n-",
+          "：检查关键景点或活动是否在计划日期可行。\n\n# 子阶段 4（仍属于 Phase 3）—",
+          "transport_options",
+          "selected_transport",
+          "accommodation_options",
+          "accommodation",
+          "risks",
+          "alternatives",
+          "dates",
+          "search_flights",
+          "search_trains",
+          "budget",
+          "travelers",
+          "preferences",
+          "constraints",
+          "trip_brief",
+          "candidate_pool",
+          "shortlist",
+          "skeleton_plans",
+          "phase3_step",
+          "search_accommodations",
+          "lock",
+          "calculate_route",
+          "check_availability",
+          "assemble_day_plan",
+          "skeleton",
+          "这一步产出了什么、删掉了什么、下一步要确认什么",
+          "你直接推荐一版",
+          "# 当前版本 backend/phase/prompts.py 提示词汇总\n## Phase 3 Prompt",
+          "keleton",
+          "# 当前版本 backend/phase/prompts.py 提示词汇总\n## Phase 5 Prompt",
+          "已选骨架",
+          "daily_plans",
+          "看起来合理",
+          "最后一公里规划器",
+          "当前规划状态",
+          "update_plan_state(field=",
+          ", value={",
+          ": 3,",
+          ":",
+          "})",
+          "expand",
+          "assemble",
+          "validate",
+          "commit",
+          "区域 / 主题 / 核心体验",
+          "DayPlan",
+          "start_time",
+          "end_time",
+          "location",
+          "category",
+          "cost",
+          "transport_from_prev",
+          "transport_duration_min",
+          "notes",
+          ", value=...)",
+          "json\n{",
+          ": 1,",
+          ",",
+          ": [\n{",
+          ": {",
+          ": 35.6764,",
+          ": 139.6993},",
+          ": 0,",
+          ": 20,",
+          "}\n]\n}",
+          "业务含义",
+          "这是谁的计划",
+          "系统走到哪一步了",
+          "随便写的标签",
+          "就去东京吧",
+          "预算 2 万",
+          "我不想住太偏",
+          "东京可能更适合你",
+          "用户自己拍板",
+          "换个目的地",
+          "改日期",
+          "这家酒店不要了",
+          "Phase",
+          "Travel",
+          "Agent",
+          "Pro",
+          "gate",
+          "destination",
+          "brief",
+          "candidate",
+          "markdown",
+          "PhaseRouter.infer_phase",
+          "TravelPlanState",
+          "plan.dates.total_days",
+          "total_days",
+          "UGC",
+          "locked",
+          "POI",
+          "prompt",
+          "LLM",
+          "DateRange.total_days",
+          "inclusive",
+          "selected",
+          "days",
+          "worker",
+          "plan.dates",
+          "trip_brief.dates",
+          "stale",
+          "Backtrack",
+          "API",
+          "request_backtrack",
+          "to_phase",
+          "reason",
+          "BacktrackService",
+          "BacktrackEvent",
+          "plan.phase",
+          "runtime",
+          "message",
+          "rebuild",
+          "tool",
+          "result",
+          "deliverables",
+          "phase",
+          "checklist",
+          "daily",
+          "plans",
+          "backend",
+          "router.py",
+          "plan",
+          "writer",
+          "AgentLoop",
+          "tools",
+          "plan_tools",
+          "backtrack.py",
+          "state",
+          "models.py",
+          "TravelPlanState.clear_downstream",
+          "prepare_backtrack",
+          "system",
+          "ContextManager",
+          "context",
+          "handoff",
+          "note",
+          "memory",
+          "trip_brief.total_days",
+          "selected_skeleton",
+          "prompts.py",
+          "Prompt",
+          "list",
+          "update_plan_state",
+          "field",
+          "value",
+          "base",
+          "itinerary",
+          "backtrack",
+          "JSON",
+          "json",
+          "day",
+          "date",
+          "activities",
+          "name",
+          "lat",
+          "lng",
+          "shrine",
+          "session_id",
+          "created_at",
+          "last_updated",
+          "version",
+          "backtrack_history",
+          "Phase 3",
+          "Phase 1",
+          "Phase 5",
+          "Phase 7",
+          "phase3",
+          "阶段 4",
+          "phase 5",
+          "phase 7",
+          "phase 3",
+          "3",
+          "1/3",
+          "5/7",
+          "1/2",
+          "3/4",
+          "1",
+          "5",
+          "7",
+          "2",
+          "4",
+          "2026",
+          "05",
+          "01",
+          "35.6764",
+          "139.6993",
+          "09",
+          "00",
+          "11",
+          "0",
+          "20",
+          "2.1",
+          "2.2",
+          "2.3",
+          "2.4",
+          "2.5",
+          "子阶段",
+          "步骤",
+          "版本",
+          "字段",
+          "清单"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "phase 3 有哪 些子 子阶 阶段",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/旅行Agent/agent-interview-question-bank.md",
+              "01_项目/旅行Agent/interview/prompt-engineering.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+              "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+            ]
+          },
+          {
+            "query": "Phase Phase 3 3 子阶段",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/旅行Agent/interview/prompt-engineering.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+              "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md"
+            ]
+          }
+        ],
+        "bestSourceRank": null
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": null,
+        "probes": [
+          {
+            "query": "当前阶段采用 4 个子阶段 子阶段 1 — `brief` 子阶段 2 — `candidate` 子阶段 3 — `skeleton` 子阶段 4（仍属于 Phase 3）— `lock`",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/旅行Agent/agent-interview-question-bank.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/interview/prompt-engineering.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/interview/agent-architecture-design.md",
+              "01_项目/旅行Agent/interview/prompt-engineering.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "你们这个工具的权限是怎么分级的？有哪些模式？",
+      "sourceRel": "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "answerPoints": [
+        "权限系统：三种模式与两阶段分类器",
+        "default",
+        "auto",
+        "plan"
+      ],
+      "baselineCoverage": 0.25,
+      "sourceHitAt5": true,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "权限系统：三种模式与两阶段分类器",
+          "default",
+          "auto",
+          "plan"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "权限系统：三种模式与两阶段分类器",
+          "default",
+          "auto",
+          "plan"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial",
+        "continue-note"
+      ],
+      "noteShape": {
+        "totalChunks": 11,
+        "totalChars": 7675,
+        "sectionCount": 11,
+        "tocChars": 1798
+      },
+      "readiness": {
+        "initialLabel": "ranking_uncertain",
+        "finalLabel": "ranking_uncertain",
+        "finalConfidence": 0,
+        "answerPolicy": "answer_supported_parts_only",
+        "fallbackAction": "cross-rerank",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "close or low rerank scores",
+        "label": "ranking_uncertain"
+      },
+      "instruction": "当前证据未被判定为完全充分；只回答证据直接支持的部分并说明缺口。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "你们这个工具的权限是怎么分级的？有哪些模式？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "close or low rerank scores"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "cross-rerank",
+            "queries": [
+              "你们这个工具的权限是怎么分级的？有哪些模式？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "cross-encoder"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "ranking_uncertain",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "ranking_uncertain",
+        "fallbackAction": "cross-rerank",
+        "warnings": [],
+        "totalMs": 1153
+      },
+      "initialSearch": {
+        "queries": [
+          "你们这个工具的权限是怎么分级的？有哪些模式？"
+        ],
+        "sources": [
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "01_项目/旅行Agent/interview/orchestration.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "并行",
+          "在后台跑",
+          "从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层",
+          "https://x.com/IceBearMiner/status/2037888800341610684",
+          "[[Unknown]]",
+          "tags:\n-",
+          "ReAct: Synergizing Reasoning and Acting in Language Models",
+          "核心洞察： 把",
+          "实际行动",
+          "这套编排最大的价值是什么",
+          "用了多 Agent",
+          "哪里还不够生产级",
+          "Subagents",
+          "Claude",
+          "Subagent",
+          "Code",
+          "Explore",
+          "Haiku",
+          "Plan",
+          "General-purpose",
+          "tools",
+          "disallowedTools",
+          "model",
+          "Sonnet",
+          "Opus",
+          "maxTurns",
+          "isolation",
+          "worktree",
+          "bash",
+          "Ctrl",
+          "BashOutput",
+          "subagent",
+          "title",
+          "CLI",
+          "source",
+          "https",
+          "x.com",
+          "IceBearMiner",
+          "status",
+          "author",
+          "Unknown",
+          "published",
+          "created",
+          "description",
+          "Grok",
+          "xAI",
+          "tags",
+          "clippings",
+          "agentic",
+          "SSE",
+          "system",
+          "prompt",
+          "TypeScript",
+          "fast-glob",
+          "glob",
+          "Agent",
+          "Loop",
+          "ReAct",
+          "Yao",
+          "Synergizing",
+          "Reasoning",
+          "and",
+          "Acting",
+          "Language",
+          "Models",
+          "ICLR",
+          "while",
+          "has_tool_calls",
+          "Thought",
+          "Chain-of-Thought",
+          "Action",
+          "Observation",
+          "LLM",
+          "tool_calls",
+          "coding",
+          "grounding",
+          "signal",
+          "SWE-agent",
+          "CoPaw",
+          "nanobot",
+          "pi-agent",
+          "Plan-and-Execute",
+          "Phase",
+          "Planning",
+          "Execution",
+          "Executor",
+          "Re-plan",
+          "re-plan",
+          "Devin",
+          "LangChain",
+          "Event-Stream",
+          "Perception-Action",
+          "Actions",
+          "Environment",
+          "Web",
+          "Observations",
+          "Event",
+          "Log",
+          "replay",
+          "OpenHands",
+          "OpenDevin",
+          "action",
+          "observation",
+          "AgentDelegateAction",
+          "agent",
+          "Orchestrator",
+          "Cursor",
+          "Git",
+          "Worktree",
+          "outer",
+          "True",
+          "follow-up",
+          "inner",
+          "hasMoreToolCalls",
+          "pendingMessages",
+          "message",
+          "await",
+          "streamAssistantResponse",
+          "for",
+          "tool_call",
+          "toolCalls",
+          "result",
+          "tool.execute",
+          "Steering",
+          "steering",
+          "getSteeringMessages",
+          "skipRemainingTools",
+          "break",
+          "followUp",
+          "getFollowUpMessages",
+          "continue",
+          "else",
+          "Follow-up",
+          "Travel",
+          "Pro",
+          "worker",
+          "run-scoped",
+          "writer",
+          "path",
+          "fallback",
+          "re-dispatch",
+          "unresolved",
+          "error",
+          "Worker",
+          "timeout",
+          "generic",
+          "exception",
+          "shared",
+          "prefix",
+          "cache",
+          "cached",
+          "token",
+          "telemetry",
+          "harden",
+          "Phase5ParallelHandoff",
+          "candidate",
+          "artifact",
+          "global",
+          "validation",
+          "issue",
+          "internal",
+          "task",
+          "standard",
+          "Phase 1",
+          "Phase 2",
+          "Phase5",
+          "7",
+          "2037888800341610684",
+          "2026",
+          "03",
+          "15",
+          "29",
+          "46",
+          "1.1",
+          "2023",
+          "1.2",
+          "1",
+          "2",
+          "1.3",
+          "1.4",
+          "8",
+          "2.0",
+          "1.5",
+          "14",
+          "3",
+          "4",
+          "5",
+          "权限",
+          "模式",
+          "配置",
+          "步骤",
+          "版本"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "你们 们这 个工 工具 具的 的权 权限 限是 是怎 么分 分级 级的 有哪 些模 模式",
+            "sourceRank": 3,
+            "topSources": [
+              "02_Agent学习/LangChain/01-快速入门Agent/quickstart_agent 代码解析.md",
+              "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "01_项目/旅行Agent/tool-calling-mechanism.md",
+              "01_项目/旅行Agent/agent-interview-question-bank.md",
+              "03_笔记/AI-Engineer-6-Months-Roadmap-CN.md",
+              "01_项目/旅行Agent/2026-03-26 Travel Agent Session - validate_itinerary、结构化输出与幻觉.md",
+              "02_Agent学习/LangChain/翻译器项目/04_langchain_tools.md"
+            ]
+          },
+          {
+            "query": "权限 模式",
+            "sourceRank": null,
+            "topSources": [
+              "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+              "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md",
+              "00_收件箱/Agent 工程实践补强完整版.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md",
+              "02_Agent学习/知识/nanobot-guides/agent-core-architecture.md",
+              "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+              "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+              "04_剪藏/Twitter书签/twitter书签分析_第一部分_Claude与AI编程工作流.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 3
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 2,
+        "probes": [
+          {
+            "query": "权限系统：三种模式与两阶段分类器 default auto plan",
+            "sourceRank": 2,
+            "topSources": [
+              "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial.md",
+              "03_笔记/技术/Claude_Skills_构建规范详解.md",
+              "02_Agent学习/知识/Agno 框架 COT 推理系统完整学习指南.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md",
+              "03_笔记/技术/Claude_Skills_构建规范详解.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Agent循环是怎么处理的？上下文溢出怎么办？",
+      "sourceRel": "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "answerPoints": [
+        "Agent Loop：while 循环背后的状态机",
+        "工具执行管线",
+        "自动 compact 机制",
+        "Prompt Caching"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "Agent Loop：while 循环背后的状态机",
+          "工具执行管线",
+          "自动 compact 机制",
+          "Prompt Caching"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "Agent Loop：while 循环背后的状态机",
+          "工具执行管线",
+          "自动 compact 机制",
+          "Prompt Caching"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 11,
+        "totalChars": 7675,
+        "sectionCount": 11,
+        "tocChars": 1798
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "Agent循环是怎么处理的？上下文溢出怎么办？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 169
+      },
+      "initialSearch": {
+        "queries": [
+          "Agent循环是怎么处理的？上下文溢出怎么办？"
+        ],
+        "sources": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/agent-interview-question-bank.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "agent 循环 环是 是怎 么处 处理 理的 上下 下文 文溢 溢出",
+            "sourceRank": null,
+            "topSources": [
+              "01_项目/旅行Agent/agent-interview-question-bank.md",
+              "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md",
+              "01_项目/旅行Agent/interview/context-engineering.md",
+              "02_Agent学习/知识/nanobot-guides/01_loop.md",
+              "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+              "01_项目/旅行Agent/interview/context-engineering.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+            ]
+          },
+          {
+            "query": "Agent",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/LangChain/01-快速入门Agent/quickstart_agent 代码解析.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/LangChain/01-快速入门Agent/README.md",
+              "02_Agent学习/面试资产/Agent项目研究方法论.md",
+              "02_Agent学习/LangChain/翻译器项目/07_langgraph_state_graph.md",
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md"
+            ]
+          }
+        ],
+        "bestSourceRank": null
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 2,
+        "probes": [
+          {
+            "query": "Agent Loop：while 循环背后的状态机 工具执行管线 自动 compact 机制 Prompt Caching",
+            "sourceRank": 2,
+            "topSources": [
+              "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+              "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+              "01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md",
+              "01_项目/旅行Agent/tool-calling-mechanism.md",
+              "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+              "01_项目/旅行Agent/interview/agent-loop-design.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "老的 token 估算有啥问题？怎么修？",
+      "sourceRel": "01_项目/旅行Agent/context-aware-compaction-plan.md",
+      "answerPoints": [
+        "Token estimator is broken",
+        "len(m.content or \"\") // 3",
+        "new estimator that covers content + tool"
+      ],
+      "baselineCoverage": 0.3333333333333333,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "Token estimator is broken",
+          "len(m.content or \"\") // 3",
+          "new estimator that covers content + tool"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "Token estimator is broken",
+          "len(m.content or \"\") // 3",
+          "new estimator that covers content + tool"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 6,
+        "totalChars": 2100,
+        "sectionCount": 6,
+        "tocChars": 1739
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "老的 token 估算有啥问题？怎么修？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 185
+      },
+      "initialSearch": {
+        "queries": [
+          "老的 token 估算有啥问题？怎么修？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+          "01_项目/旅行Agent/interview/observability-evaluation-production.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "老的 token 估算 算有 有啥 啥问 问题 么修",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "01_项目/旅行Agent/agent-interview-question-bank.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+              "01_项目/旅行Agent/agent-interview-question-bank.md"
+            ]
+          },
+          {
+            "query": "token",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/context-aware-compaction-plan.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "01_项目/由我日记(BeMeNote)/02-orchestrator-triage-design.md",
+              "01_项目/旅行Agent/context-aware-compaction-plan.md",
+              "02_Agent学习/知识/nanobot-guides/README.md",
+              "03_笔记/技术/OpenClaw Session 管理分析与方案.md",
+              "02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md",
+              "01_项目/旅行Agent/interview/context-engineering.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 1
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "Token estimator is broken len(m.content or \"\") // 3 new estimator that covers content + tool",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/context-aware-compaction-plan.md",
+              "01_项目/旅行Agent/context-aware-compaction-implementation.md",
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+              "02_Agent学习/知识/nanobot-guides/01_loop.md",
+              "03_笔记/Claude Architect Full Course - Original English.md",
+              "01_项目/由我日记(BeMeNote)/02-orchestrator-triage-design.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "压缩策略的分档阈值是怎么定的？",
+      "sourceRel": "01_项目/旅行Agent/context-aware-compaction-plan.md",
+      "answerPoints": [
+        "**< 0.6** → FULL",
+        "**≥ 0.6** → COMPACT",
+        "usage_ratio = estimate_messages_tokens(messages) / prompt_budget"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "**< 0.6** → FULL",
+          "**≥ 0.6** → COMPACT",
+          "usage_ratio = estimate_messages_tokens(messages) / prompt_budget"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "**< 0.6** → FULL",
+          "**≥ 0.6** → COMPACT",
+          "usage_ratio = estimate_messages_tokens(messages) / prompt_budget"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 6,
+        "totalChars": 2100,
+        "sectionCount": 6,
+        "tocChars": 1739
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "压缩策略的分档阈值是怎么定的？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 170
+      },
+      "initialSearch": {
+        "queries": [
+          "压缩策略的分档阈值是怎么定的？"
+        ],
+        "sources": [
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "压缩 缩策 策略 略的 的分 分档 档阈 阈值",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md",
+              "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md"
+            ]
+          },
+          {
+            "query": "阈值",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+              "02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md",
+              "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md",
+              "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md"
+            ]
+          }
+        ],
+        "bestSourceRank": null
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "**< 0.6** → FULL **≥ 0.6** → COMPACT usage_ratio = estimate_messages_tokens(messages) / prompt_budget",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/context-aware-compaction-plan.md",
+              "01_项目/旅行Agent/interview/llm-infrastructure.md",
+              "01_项目/旅行Agent/context-aware-compaction-implementation.md",
+              "01_项目/旅行Agent/interview/context-engineering.md",
+              "01_项目/旅行Agent/context-aware-compaction-plan.md",
+              "03_笔记/Claude Architect Full Course - Original English.md",
+              "01_项目/旅行Agent/context-aware-compaction-implementation.md",
+              "01_项目/由我日记(BeMeNote)/02-orchestrator-triage-design.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "为啥不用LangChain啊？",
+      "sourceRel": "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+      "answerPoints": [
+        "边界",
+        "但要平衡讲"
+      ],
+      "baselineCoverage": 0.5,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "边界",
+          "但要平衡讲"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "边界",
+          "但要平衡讲"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial",
+        "continue-note"
+      ],
+      "noteShape": {
+        "totalChunks": 134,
+        "totalChars": 62045,
+        "sectionCount": 134,
+        "tocChars": 43783
+      },
+      "readiness": {
+        "initialLabel": "query_mismatch",
+        "finalLabel": "no_evidence",
+        "finalConfidence": 0,
+        "answerPolicy": "abstain_no_evidence",
+        "fallbackAction": "second-search",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "strong query terms absent from evidence",
+        "label": "no_evidence"
+      },
+      "instruction": "没有在用户笔记里找到相关证据；不要用通用知识补答。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "为啥不用LangChain啊？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false,
+              "fastPathReason": "strong query terms absent from evidence"
+            }
+          },
+          {
+            "name": "fallback",
+            "action": "second-search",
+            "queries": [
+              "为啥不用LangChain啊？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "query_mismatch",
+              "confidence": 0,
+              "judgeUsed": false
+            }
+          }
+        ],
+        "finalLabel": "no_evidence",
+        "fallbackAction": "second-search",
+        "warnings": [],
+        "totalMs": 322
+      },
+      "initialSearch": {
+        "queries": [
+          "为啥不用LangChain啊？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/interview/agent-loop-design.md",
+          "02_Agent学习/LangChain/翻译器项目/04_langchain_tools.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/agent-loop-design.md",
+          "01_项目/旅行Agent/interview/agent-loop-design.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": true,
+        "reason": "non-enough evidence with lexical anchor",
+        "anchors": [
+          "快速串几个工具",
+          "只说不写",
+          "用了新 API",
+          "调用函数",
+          "if any(",
+          "<= char <=",
+          "or",
+          "for char in text):\nreturn",
+          "elif any(",
+          "else:\nreturn",
+          "检测文本的语言",
+          "需要检测语言的文本",
+          "需要查询的单词或短语",
+          "源语言代码，如 'en', 'zh'",
+          "目标语言代码，如 'en', 'zh'",
+          "# 直接调用（传字典）\nresult = detect_language.invoke({",
+          ":",
+          "})\nprint(result)  #",
+          "# 词典查询\nresult = lookup_dictionary.invoke({",
+          ",",
+          ",\n})\nprint(result)  #",
+          "LLM 自主决定何时调用",
+          "代码显式控制路由",
+          "文本像状态但未写入",
+          "什么时候调用什么",
+          "具体怎么做",
+          "LangChain",
+          "Agent",
+          "Loop",
+          "Agents",
+          "SDK",
+          "LangGraph",
+          "LlamaIndex",
+          "tool_calls",
+          "Phase",
+          "writer",
+          "contract",
+          "validator",
+          "quality",
+          "gate",
+          "soft",
+          "judge",
+          "pending",
+          "system",
+          "notes",
+          "append-only",
+          "history",
+          "runtime",
+          "view",
+          "SSE",
+          "Orchestrator-Workers",
+          "handoff",
+          "trace",
+          "eval",
+          "loop",
+          "redundant",
+          "search",
+          "partial",
+          "tool",
+          "call",
+          "recovery",
+          "bug",
+          "control",
+          "plane",
+          "orchestration",
+          "plumbing",
+          "specialist",
+          "agent",
+          "worker",
+          "MCP",
+          "connectors",
+          "TravelPlanState",
+          "OpenAI",
+          "code-first",
+          "app",
+          "execution",
+          "approvals",
+          "state",
+          "primitives",
+          "running",
+          "agents",
+          "handoffs",
+          "guardrails",
+          "results",
+          "integrations",
+          "observability",
+          "workflows",
+          "Travel",
+          "Pro",
+          "tools",
+          "plan_writers",
+          "mutation",
+          "layer",
+          "PhaseRouter",
+          "backtrack",
+          "memory",
+          "recall",
+          "extraction",
+          "context",
+          "epoch",
+          "golden",
+          "schema",
+          "provider",
+          "transport",
+          "tracing",
+          "Responses",
+          "API",
+          "reasoning",
+          "models",
+          "built-in",
+          "remote",
+          "provider-native",
+          "statefulness",
+          "item",
+          "cache",
+          "Chat",
+          "Completions",
+          "message",
+          "function_call",
+          "function_call_output",
+          "agentic",
+          "ResponsesProvider",
+          "LLMProvider",
+          "Protocol",
+          "Message",
+          "input",
+          "items",
+          "ToolCall",
+          "ToolResult",
+          "previous_response_id",
+          "web",
+          "file",
+          "cases",
+          "phase",
+          "calls",
+          "deliverables",
+          "model",
+          "errors",
+          "latency",
+          "cost",
+          "Worker",
+          "policy",
+          "payload",
+          "streaming",
+          "registration",
+          "export",
+          "runner",
+          "plan",
+          "PII",
+          "LLM",
+          "tools.py",
+          "models.py",
+          "Tool",
+          "from",
+          "langchain.tools",
+          "import",
+          "args_schema",
+          "DetectLanguageInput",
+          "def",
+          "detect_language",
+          "text",
+          "str",
+          "Args",
+          "Returns",
+          "any",
+          "u3040",
+          "char",
+          "u309f",
+          "u30a0",
+          "u30ff",
+          "for",
+          "return",
+          "elif",
+          "uac00",
+          "ud7af",
+          "u4e00",
+          "u9fff",
+          "else",
+          "docstring",
+          "Pydantic",
+          "class",
+          "BaseModel",
+          "Field",
+          "description",
+          "LookupDictionaryInput",
+          "word",
+          "source_lang",
+          "target_lang",
+          "Schema",
+          "result",
+          "detect_language.invoke",
+          "Hello",
+          "world",
+          "print",
+          "lookup_dictionary.invoke",
+          "hello",
+          "invoke",
+          "Model",
+          "Chain",
+          "lookup_dictionary",
+          "CLI",
+          "Web",
+          "Calling",
+          "count_words",
+          "hint_lang",
+          "None",
+          "Orchestration",
+          "AgentLoop.run",
+          "think-act-observe",
+          "run_llm_turn",
+          "repair",
+          "hint",
+          "assistant",
+          "detect_phase_transition",
+          "phase3",
+          "step",
+          "max",
+          "iteration",
+          "backend",
+          "loop.py",
+          "set_skeleton_plans",
+          "AgentLoop",
+          "build_phase3_state_repair_message",
+          "SYSTEM",
+          "daily",
+          "repair_hints.py",
+          "demo",
+          "transition",
+          "write",
+          "chunk",
+          "hooks",
+          "stats",
+          "phase5",
+          "llm_turn.py",
+          "tool_invocation.py",
+          "phase_transition.py",
+          "orchestrator.py",
+          "day_worker.py",
+          "worker_prompt.py",
+          "prompt",
+          "candidate_store.py",
+          "artifact",
+          "parallel.py",
+          "hook",
+          "Phase 1",
+          "Phase 5",
+          "Phase 3",
+          "8",
+          "1/3",
+          "5/7",
+          "17",
+          "5",
+          "1",
+          "2",
+          "3",
+          "4",
+          "04",
+          "3040",
+          "309",
+          "30",
+          "0",
+          "00",
+          "7",
+          "9",
+          "6",
+          "字段",
+          "模式"
+        ]
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "为啥 啥不 不用 langchain",
+            "sourceRank": 6,
+            "topSources": [
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/interview/agent-loop-design.md",
+              "01_项目/旅行Agent/interview/agent-loop-design.md",
+              "01_项目/旅行Agent/ultimate-evolution-interview-guide.md",
+              "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md",
+              "05_自媒体素材库/Claude Code 必改的3个设置.md"
+            ]
+          },
+          {
+            "query": "LangChain",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md",
+              "02_Agent学习/LangChain/01-快速入门Agent/quickstart_agent 代码解析.md",
+              "02_Agent学习/LangChain/01-快速入门Agent/README.md",
+              "02_Agent学习/LangChain/翻译器项目/04_langchain_tools.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md",
+              "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+              "02_Agent学习/LangChain/翻译器项目/05_langchain_structured_output.md",
+              "02_Agent学习/LangChain/翻译器项目/10_web_integration.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 6
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "边界 但要平衡讲",
+            "sourceRank": 1,
+            "topSources": [
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/interview/observability-evaluation-production.md",
+              "02_Agent学习/知识/Agno 框架 COT 推理系统完整学习指南.md",
+              "01_项目/旅行Agent/interview/context-engineering.md",
+              "01_项目/旅行Agent/interview/agent-loop-design.md",
+              "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+              "03_笔记/阅读/Naval_Ravikant_访谈总结.md",
+              "00_收件箱/小红书变现实操总结：流量、起号、内容与标题.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "这个项目该怎么开始学？",
+      "sourceRel": "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+      "answerPoints": [
+        "先跑起来",
+        "配置 `.env`",
+        "python run_web.py"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "先跑起来",
+          "配置 `.env`",
+          "python run_web.py"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "先跑起来",
+          "配置 `.env`",
+          "python run_web.py"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 6,
+        "totalChars": 2205,
+        "sectionCount": 6,
+        "tocChars": 906
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "这个项目该怎么开始学？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 176
+      },
+      "initialSearch": {
+        "queries": [
+          "这个项目该怎么开始学？"
+        ],
+        "sources": [
+          "02_Agent学习/LangChain/01-快速入门Agent/README.md",
+          "01_项目/旅行Agent/记忆提取与召回升级洞察.md",
+          "02_Agent学习/面试资产/Agent项目研究方法论.md",
+          "02_Agent学习/面试资产/Agent项目研究方法论.md",
+          "02_Agent学习/LangChain/01-快速入门Agent/README.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "个项 项目 目该 该怎 么开 开始 始学",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/LangChain/01-快速入门Agent/README.md",
+              "03_笔记/AI-Engineer-6-Months-Roadmap-CN.md",
+              "02_Agent学习/冲刺执行/4周求职准备计划_v2.md",
+              "01_项目/旅行Agent/interview/observability-evaluation-production.md",
+              "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+              "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md"
+            ]
+          }
+        ],
+        "bestSourceRank": null
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "先跑起来 配置 `.env` python run_web.py",
+            "sourceRank": 1,
+            "topSources": [
+              "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+              "02_Agent学习/面试资产/agent_求职准备行动方案.md",
+              "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+              "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+              "02_Agent学习/知识/nanobot-guides/README.md",
+              "02_Agent学习/知识/nanobot-guides/04_skills.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "Agent上下文压缩有哪些策略？各自有什么优缺点？",
+      "sourceRel": "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+      "answerPoints": [
+        "Agent 上下文三种压缩策略深度解析",
+        "策略一：滑动窗口（Sliding Window）",
+        "策略二：LLM 摘要（LLM Summarization）",
+        "策略三：工具结果替换（Tool Result Replacement）",
+        "三策略横向对比",
+        "优势",
+        "劣势",
+        "适用场景"
+      ],
+      "baselineCoverage": 0.75,
+      "sourceHitAt5": true,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "Agent 上下文三种压缩策略深度解析",
+          "策略一：滑动窗口（Sliding Window）",
+          "策略二：LLM 摘要（LLM Summarization）",
+          "策略三：工具结果替换（Tool Result Replacement）",
+          "三策略横向对比",
+          "优势",
+          "劣势",
+          "适用场景"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "Agent 上下文三种压缩策略深度解析",
+          "策略一：滑动窗口（Sliding Window）",
+          "策略二：LLM 摘要（LLM Summarization）",
+          "策略三：工具结果替换（Tool Result Replacement）",
+          "三策略横向对比",
+          "优势",
+          "劣势",
+          "适用场景"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial",
+        "continue-note"
+      ],
+      "noteShape": {
+        "totalChunks": 24,
+        "totalChars": 8507,
+        "sectionCount": 24,
+        "tocChars": 5591
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "Agent上下文压缩有哪些策略？各自有什么优缺点？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 166
+      },
+      "initialSearch": {
+        "queries": [
+          "Agent上下文压缩有哪些策略？各自有什么优缺点？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+          "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "agent 上下 下文 文压 压缩 缩有 有哪 些策 策略 各自 自有 有什 么优 优缺 缺点",
+            "sourceRank": 5,
+            "topSources": [
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "01_项目/旅行Agent/interview/context-engineering.md",
+              "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+              "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+            ]
+          },
+          {
+            "query": "Agent",
+            "sourceRank": null,
+            "topSources": [
+              "02_Agent学习/LangChain/01-快速入门Agent/quickstart_agent 代码解析.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/知识/nanobot-guides/memory_usage_in_loop.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "02_Agent学习/LangChain/01-快速入门Agent/README.md",
+              "02_Agent学习/面试资产/Agent项目研究方法论.md",
+              "02_Agent学习/LangChain/翻译器项目/07_langgraph_state_graph.md",
+              "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 5
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "Agent 上下文三种压缩策略深度解析 策略一：滑动窗口（Sliding Window） 策略二：LLM 摘要（LLM Summarization） 策略三：工具结果替换（Tool Result Replacement） 三策略横向对比 优势 劣势 适用场景",
+            "sourceRank": 1,
+            "topSources": [
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md",
+              "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+              "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+              "02_Agent学习/知识/Agent 核心概念关系图谱.md",
+              "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+              "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+              "01_项目/旅行Agent/travel-agent-proposal.md"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "question": "系统崩溃了怎么办？",
+      "sourceRel": "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md",
+      "answerPoints": [
+        "容错设计",
+        "超时回退",
+        "异常回退",
+        "系统永远不会因为分类失败而整体崩溃"
+      ],
+      "baselineCoverage": 0,
+      "sourceHitAt5": false,
+      "oracleA0": {
+        "score": 1,
+        "found": [
+          "容错设计",
+          "超时回退",
+          "异常回退",
+          "系统永远不会因为分类失败而整体崩溃"
+        ],
+        "missing": []
+      },
+      "oracleA1": {
+        "score": 1,
+        "found": [
+          "容错设计",
+          "超时回退",
+          "异常回退",
+          "系统永远不会因为分类失败而整体崩溃"
+        ],
+        "missing": []
+      },
+      "readActions": [
+        "initial"
+      ],
+      "noteShape": {
+        "totalChunks": 9,
+        "totalChars": 2575,
+        "sectionCount": 9,
+        "tocChars": 1763
+      },
+      "readiness": {
+        "initialLabel": "enough",
+        "finalLabel": "enough",
+        "finalConfidence": 0.9,
+        "answerPolicy": "answer_from_evidence",
+        "fallbackAction": "none",
+        "missingAspects": [],
+        "judgeCalls": 0,
+        "fastPathReason": "confident evidence",
+        "label": "enough"
+      },
+      "instruction": "只基于返回证据回答，并使用有效 citationId 的方括号格式引用。",
+      "adaptiveTrace": {
+        "policy": "evidence-gated-v1",
+        "thresholds": {
+          "MIN_EVIDENCE_COUNT": 2,
+          "MIN_QUERY_TERM_COVERAGE": 0.65,
+          "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+          "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+          "CONFIDENT_SCORE_THRESHOLD": 5,
+          "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+          "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+          "LOW_SCORE_THRESHOLD": 4
+        },
+        "maxFallbacksPerQuestion": 1,
+        "stages": [
+          {
+            "name": "initial",
+            "queries": [
+              "系统崩溃了怎么办？"
+            ],
+            "retrievalOptions": {
+              "rerankStrategyName": "heuristic"
+            },
+            "evidenceCount": 5,
+            "readiness": {
+              "label": "enough",
+              "confidence": 0.9,
+              "judgeUsed": false,
+              "fastPathReason": "confident evidence"
+            }
+          }
+        ],
+        "finalLabel": "enough",
+        "fallbackAction": "none",
+        "warnings": [],
+        "totalMs": 169
+      },
+      "initialSearch": {
+        "queries": [
+          "系统崩溃了怎么办？"
+        ],
+        "sources": [
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "02_Agent学习/面试资产/Agent项目研究方法论.md",
+          "01_项目/旅行Agent/interview/memory-system.md",
+          "01_项目/旅行Agent/interview/observability-evaluation-production.md",
+          "01_项目/旅行Agent/interview/llm-infrastructure.md"
+        ]
+      },
+      "keywordDecision": {
+        "eligible": false,
+        "reason": "readiness enough"
+      },
+      "keywordB1a": {
+        "probes": [
+          {
+            "query": "系统 统崩 崩溃 溃了",
+            "sourceRank": 2,
+            "topSources": [
+              "02_Agent学习/知识/nanobot-guides/agent-short-term-memory-learning-and-practice-tutorial-expanded.md",
+              "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md",
+              "02_Agent学习/面试资产/Agent项目研究方法论.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "03_笔记/AI-Engineer-6-Months-Roadmap-CN.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "02_Agent学习/冲刺执行/4周求职准备计划_v2.md"
+            ]
+          }
+        ],
+        "bestSourceRank": 2
+      },
+      "keywordB1b": {
+        "status": "skipped_no_llm",
+        "probes": [],
+        "bestSourceRank": null
+      },
+      "keywordB2": {
+        "queryType": "oracle_answer_points_ceiling",
+        "sourceRank": 1,
+        "probes": [
+          {
+            "query": "容错设计 超时回退 异常回退 系统永远不会因为分类失败而整体崩溃",
+            "sourceRank": 1,
+            "topSources": [
+              "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md",
+              "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md",
+              "02_Agent学习/LangChain/翻译器项目/12_resume_agent_skills.md",
+              "03_笔记/AI-Engineer-6-Months-Roadmap-CN.md",
+              "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+              "01_项目/旅行Agent/agent-interview-answer-key.md",
+              "02_Agent学习/面试资产/Agent工程师技术面试.md",
+              "01_项目/旅行Agent/copilot_research_phase.md"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "nonFullQuestions": 13,
+    "oracleA0Full": 13,
+    "oracleA1Full": 13,
+    "oracleA1Eligible": 4,
+    "oracleA1EligiblePasses": 4,
+    "keywordDecisionEligible": 7,
+    "keywordReachablePasses": 2,
+    "keywordAnswerPointTop3": 13
+  },
+  "gates": {
+    "slice1": true,
+    "slice2": true
+  }
+}

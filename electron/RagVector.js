@@ -7,7 +7,7 @@ const {
   createRagIndexProfile,
   ensureRagIndexProfile,
 } = require('./embedding/ragVectorIndex');
-const { buildKeywordIndex } = require('./rag/retrieval/keywordRetriever');
+const { buildKeywordIndex, retrieveKeywordCandidates } = require('./rag/retrieval/keywordRetriever');
 const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const { expandCandidates, normalizeRows } = require('./rag/retrieval/contextExpander');
 const { getRagIndexStatus } = require('./rag/indexStatus');
@@ -92,6 +92,34 @@ class RagVector extends EventEmitter {
     this.table = null;
     this.lastRetrievalTrace = null;
     this.keywordIndex = null;
+    this.keywordIndexRefresh = Promise.resolve();
+  }
+
+  async refreshKeywordIndex() {
+    const rebuild = async () => {
+      const table = this.table;
+      if (!table) {
+        this.keywordIndex = null;
+        return null;
+      }
+
+      try {
+        const nextIndex = await buildKeywordIndex({ table });
+        if (this.table === table) {
+          this.keywordIndex = nextIndex;
+        }
+        return nextIndex;
+      } catch (error) {
+        if (this.table === table) {
+          this.keywordIndex = null;
+        }
+        throw error;
+      }
+    };
+
+    const pending = this.keywordIndexRefresh.then(rebuild, rebuild);
+    this.keywordIndexRefresh = pending.catch(() => null);
+    return pending;
   }
 
   async initialize(embeddingConfig) {
@@ -129,7 +157,7 @@ class RagVector extends EventEmitter {
           createRagIndexProfile(this.embeddings.config, embeddingDimension, now),
         );
       }
-      this.keywordIndex = await buildKeywordIndex({ table: this.table });
+      await this.refreshKeywordIndex();
       console.log(`rag_vectors keyword index built: ${this.keywordIndex.chunkCount} chunks`);
       console.log("rag_vectors表初始化完成");
     } catch (error) {
@@ -146,7 +174,7 @@ class RagVector extends EventEmitter {
     });
   }
 
-  async addDocuments(docs) {
+  async addDocuments(docs, { refreshKeywordIndex = true } = {}) {
     if (!docs || !docs.length) throw new Error('No documents provided');
     const noteId = docs[0].metadata.noteId;
     try {
@@ -172,6 +200,9 @@ class RagVector extends EventEmitter {
         logEvalIndex(`rag_vectors addDocuments wrote batch: noteId=${noteId}, added=${added}/${docs.length}`);
       }
       this.table = await this.db.openTable(RAG_TABLE_NAME);
+      if (refreshKeywordIndex) {
+        await this.refreshKeywordIndex();
+      }
       logEvalIndex(`rag_vectors addDocuments reopened table: noteId=${noteId}`);
       this.emit('vectorStatus', { type: 'success', noteId, message: 'Documents added successfully' });
       return { type: 'success', noteId, added };
@@ -216,6 +247,9 @@ class RagVector extends EventEmitter {
     }
 
     if (docsNeedingEmbedding.length === 0) {
+      if (staleRows.length > 0 || metadataWithReusableVectors.length > 0 || !this.keywordIndex) {
+        await this.refreshKeywordIndex();
+      }
       return {
         type: 'success',
         noteId,
@@ -231,7 +265,8 @@ class RagVector extends EventEmitter {
       };
     }
 
-    const result = await this.addDocuments(docsNeedingEmbedding);
+    const result = await this.addDocuments(docsNeedingEmbedding, { refreshKeywordIndex: false });
+    await this.refreshKeywordIndex();
     return {
       ...result,
       totalChunks: docs.length,
@@ -335,6 +370,28 @@ class RagVector extends EventEmitter {
     }
   }
 
+  async readNoteRows(noteId) {
+    if (!this.table) throw new Error('RAG vector store is not initialized')
+    return readRowsForNoteFiltered(this.table, noteId)
+  }
+
+  async performKeywordRAG(query, k = 8, noteId = null, options = {}) {
+    if (!this.table || !this.keywordIndex) throw new Error('RAG keyword index is not initialized')
+    const { candidates, trace } = await retrieveKeywordCandidates({
+      query,
+      k,
+      noteId,
+      pathPrefix: options.pathPrefix ?? null,
+      maxPerNote: options.maxPerNote ?? null,
+      keywordIndex: this.keywordIndex,
+    })
+    this.lastRetrievalTrace = trace
+    return candidates.map((candidate) => [
+      { pageContent: candidate.pageContent, metadata: candidate.metadata },
+      candidate.keywordScore,
+    ])
+  }
+
   async resolveRerankStrategy(name) {
     if (name === 'cross-encoder') {
       if (!this._crossEncoderStrategy) {
@@ -376,13 +433,7 @@ class RagVector extends EventEmitter {
       const finalCount = await this.table.countRows();
       console.log(`删除完成，实际删除的行数：${initialCount - finalCount}`);
 
-      if (this.keywordIndex) {
-        for (const [chunkId, row] of this.keywordIndex.idToRow) {
-          if (row && row.noteid === noteId) {
-            this.keywordIndex.idToRow.delete(chunkId);
-          }
-        }
-      }
+      await this.refreshKeywordIndex();
     } catch (error) {
       console.error('删除文档时出错：', error);
       throw error;
@@ -405,6 +456,7 @@ class RagVector extends EventEmitter {
   // 新增方法：更新文档
   async updateDocuments(condition, updates) {
     await this.table.update(condition, updates);
+    await this.refreshKeywordIndex();
   }
 
   // 新增方法：获取表的统计信息

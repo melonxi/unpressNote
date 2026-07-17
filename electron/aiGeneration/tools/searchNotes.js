@@ -1,4 +1,5 @@
 const { runEvidenceGatedSearch } = require('./adaptiveRagController')
+const { budgetExceededResult } = require('./corpusAccessSession')
 
 const TOOL_DESCRIPTION = [
   'Search the user’s personal notes (TipTap-stored).',
@@ -12,6 +13,8 @@ const TOOL_DESCRIPTION = [
   'Do not call it again to fix the same insufficient or off-topic result; only call again for a genuine',
   '新的子问题 from a later user request that was not covered by the previous tool output.',
 ].join(' ')
+
+const READ_NOTE_DESCRIPTION = 'If the result includes readHint.requiresRead=true, call the separate readNote tool with that noteId before answering.'
 
 function uniquePush(items, value) {
   const normalized = String(value || '').replace(/\s+/g, ' ').trim()
@@ -96,32 +99,52 @@ function appendUnique(items, additions) {
   return result
 }
 
+function mapPublicEvidenceItem(item, localId, citationId) {
+  const mapped = { ...item, citationId }
+  // Keep the host-only local id out of JSON sent back to the model. Otherwise
+  // models can cite it as if it were the public citationId.
+  Object.defineProperty(mapped, 'localId', {
+    value: localId ?? null,
+    enumerable: false,
+    configurable: true,
+  })
+  return mapped
+}
+
 function deriveDeterministicQueryHints(query) {
-  const text = String(query || '').toLowerCase()
-  const hints = []
+  const text = String(query || '').replace(/\s+/g, ' ').trim()
+  if (!text) return []
 
-  if (
-    /模型|embedding|嵌入/.test(text)
-    && /换|变化|旧库|旧索引|复用|凑数|混用/.test(text)
-  ) {
-    hints.push('index-profile.json embeddingModel embeddingDim 拒绝复用旧索引')
+  const anchors = []
+  const addAnchor = (value) => {
+    const normalized = String(value || '')
+      .replace(/^[`'"“”‘’《》]+|[`'"“”‘’《》]+$/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (normalized.length < 2 || normalized.length > 80) return
+    if (!anchors.some((item) => item.toLowerCase() === normalized.toLowerCase())) {
+      anchors.push(normalized)
+    }
   }
 
-  if (
-    /边界/.test(text)
-    && /chunk|邻块|方向|补/.test(text)
-  ) {
-    hints.push('windowN = 1 边界 chunk 只能补入存在的那个邻块 headingPath 必须完全相等 避免跨 section')
+  // Query hints may only copy literal anchors already visible in the query. They
+  // must never invent corpus filenames, configuration keys, values, or answers.
+  for (const match of text.matchAll(/`([^`]{2,80})`|“([^”]{2,80})”|《([^》]{2,80})》/g)) {
+    addAnchor(match[1] || match[2] || match[3])
+  }
+  for (const match of text.matchAll(/[A-Za-z0-9_./-]+\.(?:md|json|ya?ml|toml|env|js|ts|vue|py)\b/gi)) {
+    addAnchor(match[0])
+  }
+  for (const match of text.matchAll(/\b(?:[A-Za-z][A-Za-z0-9_]*[A-Z_][A-Za-z0-9_]*|[A-Za-z][A-Za-z0-9_-]*\.[A-Za-z0-9_.-]+|[A-Za-z_][A-Za-z0-9_]*\(\))\b/g)) {
+    addAnchor(match[0])
+  }
+  for (const match of text.matchAll(/(?:<=|>=|<|>|=)?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?|%|x)?/gi)) {
+    addAnchor(match[0])
   }
 
-  if (
-    /填充段落三|默认约束|small-to-big/.test(text)
-    && /只命中|不一定|不足|默认约束|填充段落三/.test(text)
-  ) {
-    hints.push('填充段落三 windowN = 1 headingPath 必须完全相等 跨块 maxExpandedTokens = 1200')
-  }
-
-  return hints
+  const hint = anchors.slice(0, 8).join(' ')
+  if (!hint || hint.toLowerCase() === text.toLowerCase()) return []
+  return [hint]
 }
 
 function buildEvidenceInstruction(mustPreserveTerms) {
@@ -134,6 +157,84 @@ function buildEvidenceInstruction(mustPreserveTerms) {
 function buildConservativeInstruction(mustPreserveTerms) {
   const base = buildEvidenceInstruction(mustPreserveTerms)
   return `当前证据未被判定为完全充分（可能查询不匹配或排序不确定）。你只能回答证据直接支持的部分，并明确说明缺少哪些证据；不要为了补全而引用不直接支撑的证据，也不要用通用知识补答。${base}`
+}
+
+function hintTerms(value) {
+  const text = String(value || '').toLowerCase()
+  const terms = text.match(/[a-z][a-z0-9_.-]{1,}|\d+(?:\.\d+)?(?:\/\d+|%)?|[\u3400-\u9fff]{2,}/g) || []
+  return [...new Set(terms.filter((term) => !/^(这个|那个|哪些|多少|怎么|如何|项目|系统|工具|笔记)$/.test(term)))]
+}
+
+function hintAlignmentScore(question, item) {
+  const haystack = [item?.noteTitle, item?.source, item?.headingLabel, ...(item?.headingPath || [])]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase()
+  return hintTerms(question).reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0)
+}
+
+function deriveReadHint(question, evidence, { readiness = null, noteIdHint = null } = {}) {
+  const text = String(question || '')
+  const specificsDemand = /多少|几个|哪些|从.{0,8}到|阈值|评分|清单|步骤|字段|分别|具体/.test(text)
+  if (!specificsDemand || !Array.isArray(evidence)) return null
+  if (
+    readiness?.finalLabel === 'no_evidence'
+    || readiness?.label === 'no_evidence'
+    || readiness?.answerPolicy === 'abstain_no_evidence'
+  ) return null
+
+  const stats = new Map()
+  for (const [index, item] of evidence.entries()) {
+    const noteId = String(item?.noteId || '')
+    if (!noteId) continue
+    const current = stats.get(noteId) || {
+      noteId,
+      count: 0,
+      firstRank: index,
+      alignment: 0,
+      item,
+    }
+    current.count += 1
+    const alignment = hintAlignmentScore(question, item)
+    if (alignment > current.alignment) {
+      current.alignment = alignment
+      current.item = item
+    }
+    stats.set(noteId, current)
+  }
+  const ranked = [...stats.values()].sort((a, b) => (
+    b.alignment - a.alignment
+    || b.count - a.count
+    || a.firstRank - b.firstRank
+    || a.noteId.localeCompare(b.noteId)
+  ))
+  const dominant = ranked[0]
+  const minimumCount = dominant?.alignment >= 2 ? 2 : 3
+  if (!dominant || dominant.count < minimumCount) return null
+  if (noteIdHint && dominant.noteId !== String(noteIdHint)) return null
+  if (ranked[1] && ranked[1].count === dominant.count && ranked[1].alignment === dominant.alignment) return null
+
+  const hit = dominant.item
+  return {
+    noteId: dominant.noteId,
+    noteTitle: hit?.noteTitle || hit?.source || 'Unknown Note',
+    headingHint: Array.isArray(hit?.headingPath) ? hit.headingPath : [],
+    requiresRead: true,
+    reason: 'dominant_note_with_specifics_demand',
+  }
+}
+
+function attachReadHint(result, parsed) {
+  const hint = deriveReadHint(parsed.query, result.evidence, {
+    readiness: result.readiness,
+    noteIdHint: result.noteIdHint,
+  })
+  if (!hint) return result
+  return {
+    ...result,
+    readHint: hint,
+    instruction: `${result.instruction}\n检测到问题要求具体数字、列表、阈值、判断或字段，且证据集中在《${hint.noteTitle}》。回答前必须先调用 readNote 读取 noteId=${hint.noteId}；不要仅凭当前片段猜测。`,
+  }
 }
 
 function buildSearchNotesTool({
@@ -149,6 +250,8 @@ function buildSearchNotesTool({
   getNoteTitle = () => 'Unknown Note',
   getLastTrace = null,
   env = process.env,
+  session = null,
+  readNoteAvailable = false,
 }) {
   if (typeof tool !== 'function') {
     throw new Error('buildSearchNotesTool requires a `tool` factory from the ai package')
@@ -179,6 +282,11 @@ function buildSearchNotesTool({
 
   const NO_EVIDENCE_INSTRUCTION = '没有在用户笔记里找到相关证据。若用户问"我的笔记里有没有/是否记录过/有没有写过"某个内容，请明确说明没有在笔记里找到相关记录，不要用通用知识补答，也不要猜测。'
 
+  function buildNoEvidenceInstruction(mustPreserveTerms = []) {
+    if (!mustPreserveTerms.length) return NO_EVIDENCE_INSTRUCTION
+    return `${NO_EVIDENCE_INSTRUCTION} 当前结果包含未验证的 mustPreserveTerms：${mustPreserveTerms.join('；')}；这些词不能作为已找到答案的依据。`
+  }
+
   function parseExecuteArgs(args) {
     return {
       query: args?.query,
@@ -198,10 +306,11 @@ function buildSearchNotesTool({
   }
 
   function mapToGlobalEvidence(localEvidence) {
+    if (session) return session.mapEvidence(localEvidence)
     return (localEvidence || []).map((item) => {
       const localId = item.citationId
       const globalId = ++globalCitationCounter
-      return { ...item, localId, citationId: globalId }
+      return mapPublicEvidenceItem(item, localId, globalId)
     })
   }
 
@@ -233,7 +342,7 @@ function buildSearchNotesTool({
     } catch (error) {
       console.warn('[searchNotes] expandQuery failed, falling back to single-query:', error?.message)
     }
-    expandedQueries = appendUnique(expandedQueries, deriveDeterministicQueryHints(rewrittenQuery))
+    expandedQueries = appendUnique(expandedQueries, deriveDeterministicQueryHints(query))
 
     const targetNoteId = explicitNoteId ?? noteIdHint ?? null
     const results = await ragVector.performRAG(expandedQueries, k, targetNoteId)
@@ -252,7 +361,7 @@ function buildSearchNotesTool({
       status: evidence.length > 0 ? 'evidence_found' : 'no_evidence',
       instruction: evidence.length > 0
         ? buildEvidenceInstruction(mustPreserveTerms)
-        : NO_EVIDENCE_INSTRUCTION,
+        : buildNoEvidenceInstruction(mustPreserveTerms),
       mustPreserveTerms,
       trace,
     }
@@ -283,7 +392,7 @@ function buildSearchNotesTool({
     let instruction
     if (answerPolicy === 'abstain_no_evidence') {
       status = 'no_evidence'
-      instruction = NO_EVIDENCE_INSTRUCTION
+      instruction = buildNoEvidenceInstruction(mustPreserveTerms)
     } else if (answerPolicy === 'answer_supported_parts_only') {
       status = 'evidence_found'
       instruction = buildConservativeInstruction(mustPreserveTerms)
@@ -291,7 +400,7 @@ function buildSearchNotesTool({
       status = evidence.length > 0 ? 'evidence_found' : 'no_evidence'
       instruction = evidence.length > 0
         ? buildEvidenceInstruction(mustPreserveTerms)
-        : NO_EVIDENCE_INSTRUCTION
+        : buildNoEvidenceInstruction(mustPreserveTerms)
     }
 
     return {
@@ -310,16 +419,28 @@ function buildSearchNotesTool({
   }
 
   return tool({
-    description: TOOL_DESCRIPTION,
+    description: [TOOL_DESCRIPTION, readNoteAvailable ? READ_NOTE_DESCRIPTION : ''].filter(Boolean).join(' '),
     inputSchema,
     async execute(args) {
       const parsed = parseExecuteArgs(args)
-
-      if (env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1') {
-        return await runBaselineSearch(parsed)
+      if (session) {
+        const access = session.consumeAccess()
+        if (!access.ok) return budgetExceededResult(session)
       }
 
-      return await runAdaptiveSearch(parsed)
+      if (env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1') {
+        const baseline = await runBaselineSearch(parsed)
+        const result = readNoteAvailable ? attachReadHint(baseline, parsed) : baseline
+        return session
+          ? { ...result, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
+          : result
+      }
+
+      const adaptive = await runAdaptiveSearch(parsed)
+      const result = readNoteAvailable ? attachReadHint(adaptive, parsed) : adaptive
+      return session
+        ? { ...result, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
+        : result
     },
   })
 }
@@ -328,5 +449,6 @@ module.exports = {
   buildSearchNotesTool,
   deriveDeterministicQueryHints,
   extractMustPreserveTerms,
+  deriveReadHint,
   TOOL_DESCRIPTION,
 }

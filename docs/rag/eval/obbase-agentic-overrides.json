@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "status": "frozen-dev-oracle",
+  "frozenAt": "2026-07-17",
+  "purpose": "Development-set calibration only. Results scored with these overrides must not be reported as unseen holdout evidence.",
+  "questions": {
+    "决策1到底要不要改成结构化入参？我看报告说好像不需要？": {
+      "question": "validate_itinerary 的决策 1 到底要不要改成结构化入参？交叉验证报告的最终结论是什么？",
+      "referenceAnswer": "交叉验证认为原判断需要修正；当前字符串方案可能更优，不急着改；更简单的工具接口可能比更精确的 schema 效果更好。",
+      "requiredAssertionGroups": [
+        { "label": "当前字符串方案可能更优，不急着改", "anyOf": ["当前字符串方案可能更优，不急着改", "字符串方案可能更优", "不急着改成结构化入参"] },
+        { "label": "更简单的工具接口可能更好", "anyOf": ["更简单的工具接口", "简单工具接口", "简单接口", "简单方案", "精确 schema", "精确的 schema", "结构化入参"] }
+      ]
+    },
+    "项目中异步编程是怎么实现的？": {
+      "question": "LangChain 翻译器项目中的异步编程是怎么实现的？同步和异步版本有什么区别？",
+      "referenceAnswer": "项目使用 async/await；同步版本阻塞当前线程，异步版本不阻塞事件循环。",
+      "requiredAssertionGroups": [
+        { "label": "async/await", "allOf": ["async", "await"] },
+        { "label": "同步版本阻塞", "allOf": ["同步", "阻塞"] },
+        { "label": "异步版本不阻塞事件循环", "allOf": ["异步", "不阻塞", "事件循环"] }
+      ]
+    },
+    "这个App的核心理念是什么？": {
+      "question": "织词 AI 这个 App 的核心理念是什么？",
+      "referenceAnswer": "提供全新的识图学词体验，理念是所见即所学。",
+      "requiredAssertionGroups": [
+        { "label": "识图学词体验", "anyOf": ["识图学词", "拍图学词", "真实生活场景", "拍下的画面"] },
+        { "label": "所见即所学", "allOf": ["所见即所学"] }
+      ]
+    },
+    "项目整体竞争力评分从多少提升到多少？": {
+      "question": "Travel Agent Pro 项目整体竞争力评分从多少提升到多少？",
+      "referenceAnswer": "项目在 portfolio 层面的竞争力从 8.5/10 跃升至 9.0/10。",
+      "requiredAssertionGroups": [
+        { "label": "8.5/10 跃升至 9.0/10", "allOf": ["8.5/10", "9.0/10"] }
+      ]
+    },
+    "Phase 3有哪些子阶段？": {
+      "question": "Travel Agent 的 Phase 3 有哪些子阶段？",
+      "equivalentSourceRels": [
+        "01_项目/旅行Agent/agent-interview-answer-key.md",
+        "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+        "01_项目/旅行Agent/interview/prompt-engineering.md"
+      ],
+      "referenceAnswer": "Phase 3 有四个子阶段：brief、candidate、skeleton、lock。",
+      "requiredAssertionGroups": [
+        { "label": "四个子阶段", "allOf": ["4", "子阶段"] },
+        { "label": "brief", "allOf": ["brief"] },
+        { "label": "candidate", "allOf": ["candidate"] },
+        { "label": "skeleton", "allOf": ["skeleton"] },
+        { "label": "lock", "allOf": ["lock"] }
+      ]
+    },
+    "你们这个工具的权限是怎么分级的？有哪些模式？": {
+      "question": "《从零开始两天构建一个 Claude Code》里的 AI CLI 权限系统怎么分级？有哪些模式？",
+      "equivalentSourceRels": [
+        "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+      ],
+      "referenceAnswer": "权限系统使用两阶段分类器，有 default、auto、plan 三种模式。",
+      "requiredAssertionGroups": [
+        { "label": "两阶段分类器", "allOf": ["两阶段", "分类"] },
+        { "label": "default 模式", "allOf": ["default"] },
+        { "label": "auto 模式", "allOf": ["auto"] },
+        { "label": "plan 模式", "allOf": ["plan"] }
+      ]
+    },
+    "Agent循环是怎么处理的？上下文溢出怎么办？": {
+      "question": "《从零开始两天构建一个 Claude Code》里的 Agent Loop 如何执行工具？上下文溢出时怎么处理？",
+      "equivalentSourceRels": [
+        "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+      ],
+      "referenceAnswer": "Agent Loop 是 while 状态机，包含工具执行管线；上下文溢出通过自动 compact 和 Prompt Caching 处理。",
+      "requiredAssertionGroups": [
+        { "label": "while 状态机", "allOf": ["while"], "anyOf": ["状态机", "循环"] },
+        { "label": "工具执行管线", "allOf": ["工具", "执行"] },
+        { "label": "自动 compact", "allOf": ["compact"] },
+        { "label": "Prompt Caching", "allOf": ["prompt", "caching"] }
+      ]
+    },
+    "老的 token 估算有啥问题？怎么修？": {
+      "question": "Travel Agent 的 context-aware compaction 方案里，老 token 估算器有什么问题，准备怎么修？",
+      "referenceAnswer": "旧公式 len(m.content or \"\") // 3 会漏算 tool_result.data；应改成覆盖 content 和 tool 数据的新估算器。",
+      "requiredAssertionGroups": [
+        { "label": "旧估算公式", "allOf": ["len(m.content or", "// 3"] },
+        { "label": "漏算 tool_result.data", "allOf": ["tool_result.data"] },
+        { "label": "新估算器覆盖 content 和 tool", "allOf": ["content", "tool"] }
+      ]
+    },
+    "压缩策略的分档阈值是怎么定的？": {
+      "question": "Travel Agent 的 context-aware compaction 分档阈值是怎么定的？",
+      "referenceAnswer": "usage_ratio = estimate_messages_tokens(messages) / prompt_budget；小于 0.6 使用 FULL，大于等于 0.6 使用 COMPACT。",
+      "requiredAssertionGroups": [
+        { "label": "小于 0.6 使用 FULL", "allOf": ["0.6", "FULL"] },
+        { "label": "大于等于 0.6 使用 COMPACT", "allOf": ["0.6", "COMPACT"] },
+        { "label": "usage_ratio 公式", "allOf": ["usage_ratio", "estimate_messages_tokens", "prompt_budget"] }
+      ]
+    },
+    "为啥不用LangChain啊？": {
+      "question": "Travel Agent Pro 为什么没有直接使用 LangChain？这个选型的边界和权衡是什么？",
+      "equivalentSourceRels": [
+        "01_项目/旅行Agent/agent-interview-answer-key.md"
+      ],
+      "referenceAnswer": "项目价值在控制 Agent 生命周期而不是快速搭 demo，但也要说明不用框架的边界和权衡。",
+      "requiredAssertionGroups": [
+        { "label": "控制 Agent 生命周期", "allOf": ["Agent", "生命周期"] },
+        { "label": "不是为了快速搭 demo", "allOf": ["demo"], "anyOf": ["不是", "而不是"] }
+      ]
+    },
+    "这个项目该怎么开始学？": {
+      "question": "LangChain 翻译器项目应该怎么开始学和运行？",
+      "referenceAnswer": "先配置 .env，再运行 python run_web.py 把项目跑起来。",
+      "requiredAssertionGroups": [
+        { "label": "配置 .env", "allOf": [".env"] },
+        { "label": "运行 python run_web.py", "allOf": ["python", "run_web.py"] }
+      ]
+    },
+    "Agent上下文压缩有哪些策略？各自有什么优缺点？": {
+      "question": "Agent 上下文压缩的三种主要策略是什么？各自有什么优缺点和适用场景？",
+      "referenceAnswer": "三种策略是滑动窗口、LLM 摘要、工具结果替换，并需要比较各自优劣势和适用场景。",
+      "requiredAssertionGroups": [
+        { "label": "滑动窗口", "allOf": ["滑动窗口"] },
+        { "label": "LLM 摘要", "allOf": ["LLM", "摘要"] },
+        { "label": "工具结果替换", "allOf": ["工具结果替换"] },
+        { "label": "有优点", "anyOf": ["优势", "优点", "长处"] },
+        { "label": "有缺点", "anyOf": ["劣势", "缺点", "局限", "不足"] },
+        { "label": "适用场景", "allOf": ["适用场景"] }
+      ]
+    },
+    "系统崩溃了怎么办？": {
+      "question": "LangChain 翻译器项目的意图分类遇到 API 超时、网络中断或异常时怎么容错？",
+      "referenceAnswer": "使用超时回退和异常回退，分类失败时回退到翻译，系统不会因此整体崩溃。",
+      "requiredAssertionGroups": [
+        { "label": "超时回退", "allOf": ["超时", "回退"] },
+        { "label": "异常回退", "allOf": ["异常", "回退"] },
+        { "label": "不会整体崩溃", "allOf": ["不会", "整体崩溃"] }
+      ]
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "status": "frozen-completed",
+  "kind": "repair",
+  "frozenAt": "2026-07-17",
+  "sourceFixture": {
+    "path": "docs/rag/eval/obbase-agentic-repair-holdout-source.json",
+    "sha256": "13762f48cab8b87efca7433de0c10912bd3ff95ef7262648e79703fce3217c74"
+  },
+  "developmentEvidenceIds": [],
+  "holdoutIds": [
+    "obbase-001",
+    "obbase-002",
+    "obbase-003",
+    "obbase-004",
+    "obbase-005",
+    "obbase-006",
+    "obbase-007",
+    "obbase-008",
+    "obbase-009",
+    "obbase-010",
+    "obbase-011",
+    "obbase-012",
+    "obbase-013",
+    "obbase-014",
+    "obbase-015",
+    "obbase-016"
+  ],
+  "selectionPolicy": "Independent candidate pool from 13 source notes not used by the original 59-question development fixture. This manifest freezes the questions before baseline/tool evaluation.",
+  "repairGate": {
+    "minimumBaselinePartialOrMiss": 4,
+    "minimumQuestions": 12,
+    "mustRunPairedModes": ["off", "readNote", "keyword", "both"]
+  },
+  "completedAt": "2026-07-17",
+  "result": {
+    "status": "gate-failed",
+    "reason": "readNote and keywordSearchNotes were never called in any enabled mode",
+    "report": "docs/rag/eval/agentic-corpus-access-repair-holdout-report.md"
+  }
+}

@@ -146,11 +146,12 @@
                   class="tool-call-block"
                 >
                   <div class="tool-call-row">
-                    <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : '🔍' }}</span>
-                    <span class="tool-call-name">{{ call.toolName }}</span>
-                    <span class="tool-call-query">"{{ call.args?.query }}"</span>
+                    <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : (call.toolName === 'readNote' ? '📖' : '🔍') }}</span>
+                    <span class="tool-call-name">{{ call.toolName === 'readNote' ? '阅读笔记' : call.toolName }}</span>
+                    <span v-if="call.toolName === 'readNote'" class="tool-call-query">《{{ call.noteTitle || call.args?.noteId }}》</span>
+                    <span v-else-if="call.args?.query" class="tool-call-query">"{{ call.args.query }}"</span>
                     <span v-if="call.status === 'done'" class="tool-call-meta">
-                      → {{ call.evidenceCount }} 条证据
+                      → {{ call.toolName === 'readNote' ? `已读取 ${call.evidenceCount} 条` : `${call.evidenceCount} 条证据` }}
                       <span v-if="call.startedAt && call.endedAt">
                         ({{ call.endedAt - call.startedAt }}ms)
                       </span>

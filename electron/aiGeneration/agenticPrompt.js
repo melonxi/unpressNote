@@ -16,13 +16,15 @@ const AGENTIC_SYSTEM_PROMPT = [
   '   - 通用编程语言/工具知识（不涉及用户项目的）："Python 快排怎么写"、"JS 的 == 和 ==="、"Linux 命令"',
   '',
   '3. **不确定时，倾向调用 `searchNotes`**。一次检索只花 1-2 秒；漏检索导致幻觉的代价更大。',
+  '   - 在笔记聊天中，用户说“这个 App / 这个项目 / 这个工具 / 这个系统”时，默认指当前笔记主题，必须调用 `searchNotes`；不要误解成在询问当前 AI 助手，除非用户明确说“你这个助手/Codex”。',
   '',
-  '4. `searchNotes` 会返回 `readiness.finalLabel` 和 `readiness.answerPolicy`，这些字段代表工具内部已经完成一次证据诊断和最多一次修复。',
-  '   - `readiness.finalLabel: "enough"` 或 `readiness.answerPolicy: "answer_from_evidence"` → 直接基于证据回答，不要为了同一个问题再次检索。',
-  '   - `readiness.answerPolicy: "answer_supported_parts_only"` → 只回答证据直接支持的部分，并明确说明缺少什么证据；不要为了修复同一个检索结果反复调用 `searchNotes`。',
-  '   - `readiness.finalLabel: "no_evidence"` 或 `readiness.answerPolicy: "abstain_no_evidence"` → 明确说明没有在笔记里找到相关记录，不要用通用知识补答。',
+  '4. `searchNotes` 返回后严格按 readiness 决策：',
+  '   - `readiness.finalLabel: "enough"` 或 `answerPolicy: "answer_from_evidence"` → 直接基于证据回答。',
+  '   - `answerPolicy: "answer_supported_parts_only"` → 只回答证据直接支持的部分，并明确说明缺少什么证据。',
+  '   - `readiness.finalLabel: "no_evidence"` 或 `answerPolicy: "abstain_no_evidence"` → 明确说明没有在笔记里找到相关记录，不要用通用知识补答。',
   '   - 同一次用户提问里的多部分、对比项或多个条件仍属于同一个问题，必须组织成一次 `searchNotes` query 覆盖，不要拆成多次工具调用。',
   '   - 只有当用户后续实际提出前一次工具调用没有覆盖的新的子问题时，才允许再调用一次 `searchNotes`。',
+  '   - 不要为了修复同一个检索结果反复调用 `searchNotes`。',
   '',
   '5. **用户问"我的笔记里有没有 / 是否记录过 / 有没有写过 X"时**：',
   '   - 如果 `searchNotes` 返回 `status: "no_evidence"`、`count: 0`，或证据明显无关，必须明确回答："我没有在你的笔记里找到关于 X 的相关记录。"',
@@ -58,6 +60,34 @@ const AGENTIC_SYSTEM_PROMPT = [
   '- 如果证据不足，请直接说"我不知道"，并简短说明缺什么证据。',
 ].join('\n')
 
+const READ_NOTE_PROMPT = [
+  '',
+  '8. `readNote` 是全文读取工具，只能读取 `searchNotes` 返回证据中的真实 noteId，或当前 noteIdHint。',
+  '   - 本节规则覆盖规则 4 的一般 readiness 决策：`readHint` 优先于 readiness。',
+  '   - 当 searchNotes 返回 `readHint.requiresRead: true` 时，必须调用一次 `readNote`，不能直接回答。',
+  '   - 即使 readiness 是 enough 也不能跳过；没有 readHint 且 no_evidence 时，不要读取主题相似但判定无证据的笔记。',
+  '   - 第一次调用不带 sectionId/cursor，会同时返回截断目录和首批正文；若目录中有明显匹配 readHint.headingHint 的 sectionId，优先读该 sectionId，否则才原样回传 nextCursor。',
+  '   - 同一用户问题的 searchNotes/readNote 合计最多两次跟进；收到 `budget_exceeded` 后停止调用工具，只基于已有证据回答。',
+  '   - readNote 返回的证据也必须使用有效 citationId 的 `[N]` 格式引用；不要把全文中未出现的内容当作事实。',
+].join('\n')
+
+const KEYWORD_SEARCH_PROMPT = [
+  '',
+  '9. `keywordSearchNotes` 是精确字面检索工具：只在 searchNotes 结果跑偏、问题包含明确数字/文件名/配置 key/短语，或 readiness 为 no_evidence 但存在字面锚点时调用。',
+  '   - terms 必须是从当前问题或已见证据中提取的判别性字面词，不要把整句问题原样重复，也不要用于模糊概念题。',
+  '   - 可选 `pathPrefix` 用于限定笔记路径；命中后如需全文再调用 `readNote`。它与 searchNotes/readNote 共享同一个最多两次跟进预算。',
+  '   - keywordSearchNotes 仍无证据时必须停止检索并明确说明没有找到，不能用通用知识补答。',
+].join('\n')
+
+function buildAgenticSystemPrompt({ readNoteAvailable = true, keywordSearchAvailable = false } = {}) {
+  let prompt = AGENTIC_SYSTEM_PROMPT
+  if (readNoteAvailable) prompt += READ_NOTE_PROMPT
+  if (keywordSearchAvailable) prompt += KEYWORD_SEARCH_PROMPT
+  return prompt
+}
+
 module.exports = {
   AGENTIC_SYSTEM_PROMPT,
+  KEYWORD_SEARCH_PROMPT,
+  buildAgenticSystemPrompt,
 }

@@ -55,6 +55,9 @@ function validateQuestion(question, index) {
   if (!Array.isArray(question.expectedChunkIds)) {
     throw new Error(`${prefix} must have expectedChunkIds array`)
   }
+  if (question.expectedSourceRels !== undefined) {
+    validateStringArray(question.expectedSourceRels, `${prefix} expectedSourceRels must be an array of strings`)
+  }
   if (typeof question.mustCite !== 'boolean') {
     throw new Error(`${prefix} must have boolean mustCite`)
   }
@@ -157,6 +160,23 @@ function validateQuestion(question, index) {
       `${prefix} answerJudge.requiredAssertions must be a non-empty array of non-empty strings`,
       { allowEmpty: false },
     )
+    if (judge.requiredAssertionGroups !== undefined) {
+      if (!Array.isArray(judge.requiredAssertionGroups) || judge.requiredAssertionGroups.length === 0) {
+        throw new Error(`${prefix} answerJudge.requiredAssertionGroups must be a non-empty array`)
+      }
+      judge.requiredAssertionGroups.forEach((group, groupIndex) => {
+        if (!isPlainObject(group) || !isNonEmptyString(group.label)) {
+          throw new Error(`${prefix} answerJudge.requiredAssertionGroups[${groupIndex}] must have a non-empty label`)
+        }
+        const allOf = group.allOf === undefined ? [] : group.allOf
+        const anyOf = group.anyOf === undefined ? [] : group.anyOf
+        validateStringArray(allOf, `${prefix} answerJudge.requiredAssertionGroups[${groupIndex}].allOf must be an array of non-empty strings`)
+        validateStringArray(anyOf, `${prefix} answerJudge.requiredAssertionGroups[${groupIndex}].anyOf must be an array of non-empty strings`)
+        if (allOf.length === 0 && anyOf.length === 0) {
+          throw new Error(`${prefix} answerJudge.requiredAssertionGroups[${groupIndex}] must define allOf or anyOf`)
+        }
+      })
+    }
     if (judge.forbiddenAssertions !== undefined) {
       validateStringArray(
         judge.forbiddenAssertions,

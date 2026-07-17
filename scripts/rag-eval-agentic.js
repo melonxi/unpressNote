@@ -4,6 +4,7 @@
 
 const fs = require('node:fs')
 const path = require('node:path')
+const crypto = require('node:crypto')
 const { z } = require('zod')
 
 const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
@@ -15,16 +16,21 @@ const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
+const { retrieveKeywordCandidates } = require('../electron/rag/retrieval/keywordRetriever')
 const { retrieveHybridCandidates } = require('../electron/rag/retrieval/hybridRetriever')
 const { retrieveMultiQuery } = require('../electron/rag/retrieval/multiQueryRetriever')
 const { createHeuristicStrategy } = require('../electron/rag/retrieval/rerankStrategy')
 const { createCrossEncoderStrategy } = require('../electron/rag/retrieval/crossEncoderReranker')
 const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEncoderModel')
 const { expandCandidates, normalizeRows } = require('../electron/rag/retrieval/contextExpander')
+const { readRowsForNoteFiltered } = require('../electron/rag/chunkCache')
 
 const { generateChatCompletion, streamChatCompletion } = require('../electron/aiGeneration/generationClient')
 const { buildSearchNotesTool } = require('../electron/aiGeneration/tools/searchNotes')
-const { AGENTIC_SYSTEM_PROMPT } = require('../electron/aiGeneration/agenticPrompt')
+const { buildKeywordSearchNotesTool } = require('../electron/aiGeneration/tools/keywordSearchNotes')
+const { buildReadNoteTool } = require('../electron/aiGeneration/tools/readNote')
+const { createCorpusAccessSession } = require('../electron/aiGeneration/tools/corpusAccessSession')
+const { buildAgenticSystemPrompt } = require('../electron/aiGeneration/agenticPrompt')
 
 const {
   validateQuestions,
@@ -37,6 +43,7 @@ const {
   aggregateAgenticGates,
   filterQuestionsForAgenticEval,
   makeForcedRagToolCalls,
+  normalizeAgenticQuestionFixture,
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
@@ -44,9 +51,90 @@ const {
 
 const shutdownGuard = createShutdownGuard()
 
-function readQuestions(questionsPath) {
+function sha256(content) {
+  return crypto.createHash('sha256').update(content).digest('hex')
+}
+
+function createUsageAccumulator() {
+  const totals = {
+    calls: 0,
+    reportedCalls: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+  }
+  return {
+    add(usage) {
+      totals.calls += 1
+      const isReportedTokenCount = (value) => (
+        value !== null
+        && value !== undefined
+        && value !== ''
+        && Number.isFinite(Number(value))
+        && Number(value) >= 0
+      )
+      const promptTokens = Number(usage?.promptTokens)
+      const completionTokens = Number(usage?.completionTokens)
+      const explicitTotalTokens = Number(usage?.totalTokens)
+      const hasPrompt = isReportedTokenCount(usage?.promptTokens)
+      const hasCompletion = isReportedTokenCount(usage?.completionTokens)
+      const hasTotal = isReportedTokenCount(usage?.totalTokens)
+      if (!hasPrompt && !hasCompletion && !hasTotal) return
+      totals.reportedCalls += 1
+      if (hasPrompt) totals.promptTokens += promptTokens
+      if (hasCompletion) totals.completionTokens += completionTokens
+      totals.totalTokens += hasTotal
+        ? explicitTotalTokens
+        : (hasPrompt ? promptTokens : 0) + (hasCompletion ? completionTokens : 0)
+    },
+    snapshot() {
+      return {
+        ...totals,
+        complete: totals.reportedCalls === totals.calls,
+      }
+    },
+  }
+}
+
+function resolveOptionalPath(targetPath) {
+  if (!targetPath) return null
+  return path.isAbsolute(targetPath) ? targetPath : path.join(process.cwd(), targetPath)
+}
+
+function readQuestions(questionsPath, overridesPath = null, splitManifestPath = null) {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
-  return JSON.parse(fs.readFileSync(absolute, 'utf8'))
+  const fixtureBuffer = fs.readFileSync(absolute)
+  const raw = JSON.parse(fixtureBuffer.toString('utf8'))
+  let overrides = null
+  let overridesBuffer = null
+  if (overridesPath) {
+    const overridesAbsolute = resolveOptionalPath(overridesPath)
+    if (fs.existsSync(overridesAbsolute)) {
+      overridesBuffer = fs.readFileSync(overridesAbsolute)
+      overrides = JSON.parse(overridesBuffer.toString('utf8'))
+    }
+  }
+  let splitManifest = null
+  const splitManifestAbsolute = resolveOptionalPath(splitManifestPath)
+  if (splitManifestAbsolute && fs.existsSync(splitManifestAbsolute)) {
+    splitManifest = JSON.parse(fs.readFileSync(splitManifestAbsolute, 'utf8'))
+  }
+
+  if (Array.isArray(raw.records) && splitManifest) {
+    const expectedFixtureSha = splitManifest?.sourceFixture?.sha256
+    if (expectedFixtureSha && sha256(fixtureBuffer) !== expectedFixtureSha) {
+      throw new Error('Frozen agentic source fixture hash mismatch; create a new split manifest instead of mutating the holdout')
+    }
+    const expectedOracleSha = splitManifest?.developmentOracle?.sha256
+    if (expectedOracleSha && (!overridesBuffer || sha256(overridesBuffer) !== expectedOracleSha)) {
+      throw new Error('Frozen agentic development oracle hash mismatch; existing results are no longer comparable')
+    }
+  }
+
+  return normalizeAgenticQuestionFixture(
+    raw,
+    { overrides, splitManifest },
+  )
 }
 
 function ensureReportDir(reportPath) {
@@ -94,9 +182,16 @@ function resolveAgenticConfig(env = process.env) {
     )
   }
 
+  const splitManifestPath = env.AIDOC_AGENTIC_SPLIT_MANIFEST === 'none'
+    ? null
+    : env.AIDOC_AGENTIC_SPLIT_MANIFEST || 'docs/rag/eval/obbase-agentic-split-manifest.json'
+
   return {
     vectorStoreDirectory,
     questionsPath: env.AIDOC_RAG_EVAL_QUESTIONS || 'docs/rag/eval/baseline-questions.json',
+    questionOverridesPath: env.AIDOC_AGENTIC_QUESTION_OVERRIDES
+      || 'docs/rag/eval/obbase-agentic-overrides.json',
+    splitManifestPath,
     reportPath: env.AIDOC_AGENTIC_REPORT || 'docs/rag/eval/latest-agentic-report.json',
     summaryPath: env.AIDOC_AGENTIC_SUMMARY || 'docs/rag/eval/latest-agentic-summary.md',
     embedding: {
@@ -111,8 +206,9 @@ function resolveAgenticConfig(env = process.env) {
     judgeProfile: buildJudgeProfile(env),
     k: 5,
     maxSteps: Number.isFinite(Number(env.AIDOC_AGENTIC_MAX_STEPS))
-      ? Number(env.AIDOC_AGENTIC_MAX_STEPS) : 4,
+      ? Number(env.AIDOC_AGENTIC_MAX_STEPS) : 6,
     limit: parseAgenticLimit(env.AIDOC_AGENTIC_LIMIT),
+    ids: (env.AIDOC_AGENTIC_IDS || '').split(',').map((value) => value.trim()).filter(Boolean),
     skipModes: (env.AIDOC_AGENTIC_SKIP_MODES || '').split(',').map((s) => s.trim()).filter(Boolean),
     adaptiveDisable: env.AIDOC_RAG_ADAPTIVE_DISABLE === '1',
   }
@@ -184,6 +280,24 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
 
   const adapter = {
     lastRetrievalTrace: null,
+    async readNoteRows(noteId) {
+      return readRowsForNoteFiltered(table, noteId)
+    },
+    async performKeywordRAG(query, k = 8, noteId = null, options = {}) {
+      const { candidates, trace } = await retrieveKeywordCandidates({
+        query,
+        k,
+        noteId,
+        pathPrefix: options.pathPrefix ?? null,
+        maxPerNote: options.maxPerNote ?? null,
+        keywordIndex,
+      })
+      adapter.lastRetrievalTrace = trace
+      return candidates.map((candidate) => [
+        { pageContent: candidate.pageContent, metadata: candidate.metadata },
+        candidate.keywordScore,
+      ])
+    },
     async performRAG(queryOrQueries, k, noteId = null, options = {}) {
       const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
       const rerankStrategy = options.rerankStrategyName === 'cross-encoder'
@@ -258,8 +372,10 @@ async function loadEsmDeps() {
 
 async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
   const t0 = Date.now()
+  const usage = createUsageAccumulator()
   const generate = async ({ messages }) => {
     const r = await generateChatCompletion({ profile: chatProfile, messages })
+    usage.add(r.usage)
     return { text: r.text || '' }
   }
 
@@ -284,7 +400,9 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
   }
 
   const results = await ragVectorAdapter.performRAG(queries, 5, null)
-  const evidence = deps.toEvidenceList(results, { getNoteTitle: (id) => id })
+  const evidence = deps.toEvidenceList(results, {
+    getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
+  })
 
   const messages = deps.buildGroundedMessages({
     history: [],
@@ -298,6 +416,7 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
     messages,
     onToken: (token) => { answer += token },
   })
+  usage.add(stream.usage)
 
   const t1 = Date.now()
   const citationValidation = deps.validateCitations(stream.text || answer, evidence)
@@ -309,6 +428,7 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
     expandedQueries: queries,
     evidence,
     answer: stream.text || answer,
+    usage: usage.snapshot(),
     toolCalls: makeForcedRagToolCalls({
       queries,
       evidence,
@@ -321,10 +441,18 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
 
 async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSteps }) {
   const t0 = Date.now()
+  const usage = createUsageAccumulator()
   const generate = async ({ messages }) => {
     const r = await generateChatCompletion({ profile: chatProfile, messages })
+    usage.add(r.usage)
     return { text: r.text || '' }
   }
+
+  const corpusSession = createCorpusAccessSession({ maxFollowUps: 2, noteIdHint: null })
+  const readNoteAvailable = process.env.AIDOC_READNOTE_ENABLE === '1'
+    && process.env.AIDOC_READNOTE_DISABLE !== '1'
+  const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
+    && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
 
   const searchNotes = buildSearchNotesTool({
     tool: deps.tool,
@@ -336,10 +464,34 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     expandQuery: deps.expandQuery,
     toEvidenceList: deps.toEvidenceList,
     noteIdHint: null,
-    getNoteTitle: (id) => id,
+    getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
     getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
     env: process.env,
+    session: corpusSession,
+    readNoteAvailable,
   })
+
+  const readNote = readNoteAvailable
+    ? buildReadNoteTool({
+        tool: deps.tool,
+        z,
+        ragVector: ragVectorAdapter,
+        session: corpusSession,
+        keywordToolAvailable: keywordSearchAvailable,
+      })
+    : null
+
+  const keywordSearchNotes = keywordSearchAvailable
+    ? buildKeywordSearchNotesTool({
+        tool: deps.tool,
+        z,
+        ragVector: ragVectorAdapter,
+        toEvidenceList: deps.toEvidenceList,
+        getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
+        getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
+        session: corpusSession,
+      })
+    : null
 
   const toolCalls = []
   const accumulatedEvidence = []
@@ -350,10 +502,10 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
   const stream = await streamChatCompletion({
     profile: chatProfile,
     messages: [
-      { role: 'system', content: AGENTIC_SYSTEM_PROMPT },
+      { role: 'system', content: buildAgenticSystemPrompt({ readNoteAvailable, keywordSearchAvailable }) },
       { role: 'user', content: question.question },
     ],
-    tools: { searchNotes },
+    tools: { searchNotes, ...(readNote ? { readNote } : {}), ...(keywordSearchNotes ? { keywordSearchNotes } : {}) },
     stopWhen: deps.stepCountIs(maxSteps),
     onToken: (token) => { answer += token },
     onToolCall: (call) => {
@@ -370,6 +522,10 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
       if (slot) {
         slot.endedAt = Date.now()
         slot.evidenceCount = Array.isArray(out?.evidence) ? out.evidence.length : 0
+        slot.citationIds = Array.isArray(out?.evidence)
+          ? out.evidence.map((item) => item?.citationId).filter((id) => id !== null && id !== undefined)
+          : []
+        slot.readHint = out?.readHint || null
         slot.readiness = out?.readiness || null
         slot.adaptiveTrace = out?.adaptiveTrace || null
       }
@@ -380,6 +536,7 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
       }
     },
   })
+  usage.add(stream.usage)
 
   const t1 = Date.now()
   const citationValidation = deps.validateCitations(stream.text || answer, accumulatedEvidence)
@@ -390,6 +547,7 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     toolCalls,
     evidence: accumulatedEvidence,
     answer: stream.text || answer,
+    usage: usage.snapshot(),
     citationValidation,
     readiness: latestReadiness,
     adaptiveTrace: latestAdaptiveTrace,
@@ -488,6 +646,7 @@ async function runLlmJudge({ question, modeResult, chatProfile }) {
             question: question.question,
             referenceAnswer: judge.referenceAnswer,
             requiredAssertions: judge.requiredAssertions || [],
+            requiredAssertionGroups: judge.requiredAssertionGroups || [],
             forbiddenAssertions: judge.forbiddenAssertions || [],
             expectedCitationSupport: judge.citationSupport,
             evidence: buildJudgeEvidencePreview(modeResult?.evidence),
@@ -506,7 +665,11 @@ async function runLlmJudge({ question, modeResult, chatProfile }) {
 
 async function main() {
   const config = resolveAgenticConfig(process.env)
-  let questions = readQuestions(config.questionsPath)
+  let questions = readQuestions(
+    config.questionsPath,
+    config.questionOverridesPath,
+    config.splitManifestPath,
+  )
   validateQuestions(questions)
   questions = filterQuestionsForAgenticEval(questions, config)
 
@@ -534,6 +697,12 @@ async function main() {
   const table = await db.openTable(RAG_TABLE_NAME)
   const keywordIndex = await buildKeywordIndex({ table })
   const ragVectorAdapter = makeRagVectorAdapter({ table, embeddings, keywordIndex })
+  ragVectorAdapter.noteTitleById = new Map()
+  for (const row of keywordIndex.idToRow.values()) {
+    const noteId = String(row?.noteid ?? '')
+    const source = String(row?.source ?? '').replace(/^\[ObBase Eval\]\s*/, '')
+    if (noteId && source) ragVectorAdapter.noteTitleById.set(noteId, source)
+  }
 
   const deps = await loadEsmDeps()
 
@@ -597,7 +766,12 @@ async function main() {
         entry.modes[agenticModeKey].toolCalls = (result.toolCalls || []).map((c) => ({
           toolName: c.toolName,
           query: c.args?.query,
+          noteId: c.args?.noteId,
+          sectionId: c.args?.sectionId,
+          usedCursor: Boolean(c.args?.cursor),
+          readHint: c.readHint || undefined,
           evidenceCount: c.evidenceCount,
+          citationIds: c.citationIds,
           latencyMs: c.endedAt && c.startedAt ? c.endedAt - c.startedAt : null,
         }))
       } catch (error) {
@@ -643,7 +817,9 @@ module.exports = {
   buildChatProfile,
   buildJudgeEvidencePreview,
   buildJudgeProfile,
+  createUsageAccumulator,
   normalizeLlmJudgeResult,
+  readQuestions,
   resolveAgenticConfig,
   redactAgenticConfig,
 }

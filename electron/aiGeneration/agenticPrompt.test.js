@@ -1,7 +1,7 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
-const { AGENTIC_SYSTEM_PROMPT } = require('./agenticPrompt')
+const { AGENTIC_SYSTEM_PROMPT, buildAgenticSystemPrompt } = require('./agenticPrompt')
 
 test('agentic prompt requires abstention when note-existence search has no evidence', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /我的笔记里有没有/)
@@ -61,6 +61,20 @@ test('agentic prompt tells model to trust searchNotes readiness fields', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /abstain_no_evidence/)
 })
 
+test('agentic prompt makes readHint override enough and blocks reading no-evidence guesses', () => {
+  const prompt = buildAgenticSystemPrompt({ readNoteAvailable: true })
+  assert.match(prompt, /readHint.*优先于.*readiness/)
+  assert.match(prompt, /readHint\.requiresRead: true.*必须调用一次 `readNote`/)
+  assert.match(prompt, /即使 readiness 是 enough 也不能跳过/)
+  assert.match(prompt, /不要读取主题相似但判定无证据的笔记/)
+})
+
+test('agentic prompt resolves deictic app and tool questions as current-note questions', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /这个 App/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /当前笔记主题/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /不要误解成.*当前 AI 助手/)
+})
+
 test('agentic prompt does not keep generic three-search repair loop', () => {
   assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /最多累计 3 次/)
   assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /累计 3 次/)
@@ -68,7 +82,7 @@ test('agentic prompt does not keep generic three-search repair loop', () => {
   assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /再检索一次/)
 })
 
-test('agentic prompt only allows another tool call for explicit new sub-question', () => {
+test('agentic prompt only repeats searchNotes for an explicit new sub-question', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /新的子问题/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /不要为了修复同一个检索结果反复调用/)
 })
@@ -77,4 +91,19 @@ test('agentic prompt treats multi-part user questions as one searchNotes budget'
   assert.match(AGENTIC_SYSTEM_PROMPT, /同一次用户提问/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /多部分/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /一次 `searchNotes`/)
+})
+
+test('readNote kill switch removes the readNote instructions from the prompt', () => {
+  const enabled = buildAgenticSystemPrompt({ readNoteAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ readNoteAvailable: false })
+  assert.match(enabled, /`readNote`/)
+  assert.doesNotMatch(disabled, /`readNote`/)
+})
+
+test('keywordSearchNotes instructions are injected only when the tool is registered', () => {
+  const enabled = buildAgenticSystemPrompt({ readNoteAvailable: false, keywordSearchAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ readNoteAvailable: false, keywordSearchAvailable: false })
+  assert.match(enabled, /`keywordSearchNotes`/)
+  assert.match(enabled, /判别性字面词/)
+  assert.doesNotMatch(disabled, /`keywordSearchNotes`/)
 })

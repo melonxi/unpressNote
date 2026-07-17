@@ -1,0 +1,96 @@
+const { budgetExceededResult } = require('./corpusAccessSession')
+
+const TOOL_DESCRIPTION = [
+  'Search the user’s notes by exact lexical terms using the local BM25 index.',
+  'Use this only for distinctive literal terms, numbers, filenames, config keys, or short phrases',
+  'when semantic search is off-target; use searchNotes for vague or conceptual questions.',
+  'Do not use it repeatedly for the same question. It shares the request follow-up budget with readNote.',
+].join(' ')
+
+function buildInstruction(evidence) {
+  if (!evidence.length) {
+    return '没有找到包含这些精确字面词的笔记证据。不要用通用知识补答，也不要猜测。'
+  }
+  return '只基于 keywordSearchNotes 返回的 evidence 回答；精确术语、文件名、数字、配置 key 和否定条件必须逐字保留。引用必须使用有效 citationId 的 [N] 格式；如果需要全文，再对已命中的 noteId 调用 readNote。'
+}
+
+function buildKeywordSearchNotesTool({
+  tool,
+  z,
+  ragVector,
+  toEvidenceList,
+  getNoteTitle = () => 'Unknown Note',
+  getLastTrace = null,
+  session,
+  maxPerNote = 2,
+}) {
+  if (typeof tool !== 'function' || !z || !ragVector || typeof ragVector.performKeywordRAG !== 'function') {
+    throw new Error('buildKeywordSearchNotesTool requires tool, zod and ragVector.performKeywordRAG()')
+  }
+  if (typeof toEvidenceList !== 'function') {
+    throw new Error('buildKeywordSearchNotesTool requires toEvidenceList()')
+  }
+  if (!session || typeof session.consumeAccess !== 'function' || typeof session.mapEvidence !== 'function') {
+    throw new Error('buildKeywordSearchNotesTool requires a shared corpus access session')
+  }
+
+  const inputSchema = z.object({
+    terms: z.string().min(1).describe('Distinctive exact terms, numbers, filenames, config keys, or short phrases.'),
+    k: z.number().int().min(1).max(10).optional().describe('How many evidence chunks to return. Default 8.'),
+    pathPrefix: z.string().min(1).optional().describe('Optional source path prefix, for example 01_项目/旅行Agent/.'),
+    noteId: z.string().min(1).optional().describe('Optional note id restriction, usually from prior evidence.'),
+  })
+
+  return tool({
+    description: TOOL_DESCRIPTION,
+    inputSchema,
+    async execute(args) {
+      const access = session.consumeAccess()
+      if (!access.ok) return budgetExceededResult(session)
+
+      const terms = String(args?.terms || '').trim()
+      const k = Number.isInteger(args?.k) && args.k > 0 ? args.k : 8
+      const noteId = typeof args?.noteId === 'string' && args.noteId ? args.noteId : null
+      const pathPrefix = typeof args?.pathPrefix === 'string' && args.pathPrefix ? args.pathPrefix : null
+      let rawResults = []
+      try {
+        rawResults = await ragVector.performKeywordRAG(terms, k, noteId, {
+          pathPrefix,
+          maxPerNote,
+        })
+      } catch (error) {
+        return {
+          status: 'error',
+          count: 0,
+          evidence: [],
+          terms,
+          instruction: `精确检索失败：${error?.message || 'unknown error'}。不要猜测答案。`,
+        }
+      }
+
+      const localEvidence = toEvidenceList(rawResults, { getNoteTitle })
+      const evidence = session.mapEvidence(localEvidence)
+      let trace = null
+      if (typeof getLastTrace === 'function') {
+        try { trace = getLastTrace() ?? null } catch { trace = null }
+      }
+      return {
+        status: evidence.length ? 'evidence_found' : 'no_evidence',
+        terms,
+        pathPrefix,
+        noteId,
+        count: evidence.length,
+        evidence,
+        trace,
+        instruction: buildInstruction(evidence),
+        followUpsUsed: session.followUpsUsed,
+        maxFollowUps: session.maxFollowUps,
+      }
+    },
+  })
+}
+
+module.exports = {
+  TOOL_DESCRIPTION,
+  buildKeywordSearchNotesTool,
+}

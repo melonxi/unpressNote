@@ -1,6 +1,8 @@
 # Agent-Native 三大主线推进计划（里程碑 6/7/8）
 
-> **接续说明**：本文档接续 [`2026-07-16-agent-native-north-star.md`](./2026-07-16-agent-native-north-star.md)。北极星、定位、护城河排序、里程碑 0–5 的依赖链均以那份文档为准，此处不重复，只引用。本计划新增三条主线：**里程碑 6（更多写工具）、里程碑 7（agentic RAG）、里程碑 8（主动维护 agent）**，它们是北极星路线图的延伸与细化，不是替代。
+> **接续说明**：本文档接续 [`2026-07-16-agent-native-north-star.md`](./2026-07-16-agent-native-north-star.md)。北极星、定位、护城河排序、里程碑 0–5 的依赖链均以那份文档为准，此处不重复，只引用。本计划新增三条主线：**里程碑 6（更多写工具）、里程碑 7（agentic 语料访问）、里程碑 8（主动维护 agent）**，它们是北极星路线图的延伸与细化，不是替代。
+>
+> **变更记录**：2026-07-17 —— 里程碑 7 依据 obbase 归一化基线失败题分类与业界调研**重定义**：原"模型自主多轮检索循环"方案取消，改为"agentic 语料访问（检索工具箱）"。实施计划见 [`2026-07-17-agentic-corpus-access-design.md`](../superpowers/specs/2026-07-17-agentic-corpus-access-design.md)。
 >
 > **已达成的前置**（截至 2026-07-17，均在 `main`）：
 > - 里程碑 0：AI 就地改写（AiRewrite 扩展，diff 预览 + 可撤销）✅
@@ -16,14 +18,14 @@
 | 本计划主线 | 对应北极星 | 性质 | 护城河定位 |
 |---|---|---|---|
 | **里程碑 6：更多写工具** | 深化里程碑 3 | **入场券**（追平即止） | 非护城河，做到"够用" |
-| **里程碑 7：agentic RAG** | 强化"问答线" | **能力升级** | 间接支撑护城河 3（语义召回质量） |
+| **里程碑 7：agentic 语料访问（重定义）** | 强化"问答线" | **能力升级** | 间接支撑护城河 3（语义召回质量） |
 | **里程碑 8：主动维护 agent** | 即北极星里程碑 5 | **护城河兑现** | ⭐ 头号护城河（本地零成本重计算） |
 
 **依赖顺序（不可跳）**：
 ```
 里程碑 6（写工具变多）──┐
                         ├──→ 里程碑 8（主动维护 agent）
-里程碑 7（agentic RAG）──┘        ↑ 依赖 6 的写工具 + 7 的自主检索
+里程碑 7（agentic 语料访问）──┘        ↑ 依赖 6 的写工具 + 7 的检索工具箱
 ```
 - **6 和 7 可并行**：一个加厚"写"，一个加厚"读/检索"，互不依赖。
 - **8 依赖 6 + 7**：主动维护 agent 要"自主检索发现问题（7）+ 提案修复（6）"，两者齐备才安全。这与北极星"里程碑 5 依赖全部前置"一致。
@@ -62,45 +64,55 @@
 
 ---
 
-## 里程碑 7 — agentic RAG（强化"问答线"的检索智能）
+## 里程碑 7 — agentic 语料访问（重定义于 2026-07-17）
 
-### 7.0 定位：升级，不是从零造
+> 实施细节以 [`2026-07-17-agentic-corpus-access-design.md`](../superpowers/specs/2026-07-17-agentic-corpus-access-design.md) 为准；本节只保留方向与结论。原"多轮检索循环"版本的定义已废弃，理由见 7.1。
 
-**关键认知（避免重复劳动）**：项目**已经有一层 adaptive RAG**——`electron/aiGeneration/tools/adaptiveRagController.js` 的 `runEvidenceGatedSearch` 做了：证据充分性诊断（`evidenceReadiness`）+ 最多一次固定 fallback（query_mismatch→二次搜索 / ranking_uncertain→cross-rerank / no_evidence→abstain）。
+### 7.0 重定义：检索工具箱，不是多轮循环
 
-所以里程碑 7 **不是"给 agent 加检索能力"**（那已有），而是把**"单轮 + 最多一次固定 fallback"升级成"模型自主决定的多轮检索"**。区别：
+原定义是把 evidence-gated v1 的"单轮 + 最多一次固定 fallback"升级为"模型自主决定的多轮检索"。这个定义被数据否定（见 7.1）。
 
-| 维度 | 现状（evidence-gated v1） | 里程碑 7（agentic RAG） |
+新定义：把检索从"`searchNotes` 一个固定 top-k 接口"升级为**三个可组合的只读工具**，模型在受限预算内决定组合：
+
+| 工具 | 职责 | 状态 |
 |---|---|---|
-| 轮次决策 | 代码固定：最多 1 次 fallback | 模型自主：需要就继续，不需要就停 |
-| fallback 动作 | 预定义映射（label→action） | 模型根据缺什么，自己决定改 query / 换策略 / 分解子问题 |
-| 多篇综合 | 单次检索的证据集 | 跨多轮、多子问题的证据聚合 |
-| 复杂问题 | 一次 query 覆盖 | 分解成子问题分别检索再综合 |
+| `searchNotes` | 语义定位：哪篇笔记/哪些块（hybrid+rerank+readiness，现状不动） | 已有 |
+| `readNote` | 笔记身份确定后读全文，跳出 chunk 粒度 | Slice 1 已接线，`AIDOC_READNOTE_ENABLE=1` |
+| `keywordSearchNotes` | 判别性字面词直查（BM25 不融合、不 rerank） | Slice 2 已接线，`AIDOC_KEYWORD_SEARCH_ENABLE=1`；Oracle B1 已通过 |
 
-### 7.1 先验证瓶颈，再动工（强制前置，来自实证纪律）
+业界同构先例：OpenAI Deep Research 对数据源强制 `search`+`fetch` MCP 双工具接口、Cursor 的语义检索+grep+read 三件套（官方实证：组合优于单用）、Claude Code 的 Grep/Read。**保留向量线**（站 Cursor 不站 Claude Code）：中文口语↔笔记措辞的语义鸿沟大、78% 是已验证资产、且承载护城河 3。
 
-> **来自 memory 的硬约束**：`[[adaptive-fallback-corpus-too-small]]` 已实证——当前 7 篇 RAG 语料上，`query_mismatch`/`ranking_uncertain` 真题稀有，fallback 基本用不上。**在这个语料规模上，agentic RAG 的多轮检索大概率也是过度工程。**
+### 7.1 Gate 状态：已回答，且改变了方向
 
-因此里程碑 7 有一个**不可跳过的 Gate**：
+原 Gate（"先扩充语料跑 eval，证明多轮检索被需要才开工"，硬约束来自 `[[adaptive-fallback-corpus-too-small]]`）**已执行完毕**：obbase 归一化基线（117 篇 / 59 题 / Full@5 78%，`docs/rag/eval/obbase-real-pipeline-report.normalized-baseline.json`）只剩 13 道非全中题，逐题分类：
 
-- **Gate 前置**：先扩充语料（obbase ~115 篇真实笔记，`[[metadata-router-spec-stale-baseline]]` 提到的真实语料），跑现有 eval，**找出真实存在的"单轮搜不全、需要多轮"的失败题**。
-- **开工条件**：只有当 eval 明确出现"一类问题单轮 RAG 覆盖不足、且多轮/分解能修复"时，才做里程碑 7。
-- **若 Gate 不开**：说明现有 evidence-gated v1 够用，里程碑 7 **暂缓**，把资源投给 6 和 8。这不是失败，是"用数据决定不做"——符合你一贯的节奏。
+- **4–5 题**：正确笔记已进 top5 甚至占满 top5，但 chunk 切片盖不住答案点——**多轮重搜无用，读全文才有用**（最大桶）；
+- **~4 题**：近邻笔记混淆 / 精确词题——判别性字面词直查是对症解；
+- **4 题**：指代/歧义——孤立 eval 的 artifact 居多，真实对话中 standaloneQuery 可解大半；
+- **真正"多轮向量重搜能救"的只有约 4 题**，且与精确词桶高度重叠。
 
-### 7.2 切片清单（Gate 开了才做，按增量排序）
+结论：Gate 的答案不是"开/不开"，而是"开，但开另一扇门"。多轮循环按原判据不达标，取消；工具箱按失败桶数据立项。剩余一个前置：**Slice 0 天花板诊断（Oracle A/B）先于任何产品代码**（spec §5）。
 
-- **切片 A：把固定 fallback 换成模型自决的多轮循环** — 最小改动。现有 `searchNotes` 已经能被模型多次调用（agenticPrompt 里"最多累计 3 次"），但被 `adaptiveRagController` 的固定逻辑框住了。松绑：让模型看到 readiness 后自己决定要不要换 query 再搜，而不是代码替它决定。
-- **切片 B：复杂问题分解（query decomposition）** — 中改动。对"X 和 Y 在我项目里分别怎么做、又怎么配合"这类多部分问题，agent 先分解成子问题，分别检索，再综合。**只对 eval 证明单 query 覆盖不足的问题类型做**。
-- **切片 C：检索策略自适应** — 让 agent 根据问题类型选检索策略（精确术语→keyword 权重高 / 语义模糊→向量+cross-rerank）。现有 `performRAG` 已支持 `rerankStrategyName` 参数，这里是让 agent 用它。
+### 7.2 切片清单（以 spec §5 为准）
+
+- **Slice 0：天花板与可达性诊断**——Oracle A(readNote 天花板)/ A′(语料长度)/ B1(keyword 运行时可达性,非上帝视角)/ B2(keyword 天花板归因)/ C(readiness 冲突量化),产出 `corpus-access-oracle-report`。⛔ 不可跳。
+- **Slice 1：`readNote` + 受限自主 v1**——含 `readHint`(searchNotes 侧确定性 soft signal,解 `enough` 与"缺细节"冲突)与长笔记 heading 按节续读(自闭环,不指向未注册工具);citation registry 跨工具共享;agenticPrompt 改"预算 2 次跟进内查表决策";stepCount 4→6。
+- **Slice 2：`keywordSearchNotes`**——仅当 Oracle B1（运行时可达性）≥2 题达标才做，否则砍掉。注意：基线管线已含 BM25 融合，此工具的增量假设（agent 自选判别词 + 结果不经融合稀释）未被证实，故必须前置验证。
+- **Slice 3：收口报告**——全量重跑、步数/延迟分布、指代桶带真实对话历史重测后定处置。
+- 原切片 A（松绑多轮）降级吸收进 Slice 1 的受限自主；原切片 B（query decomposition，失败题中多部分题 ≤2）与切片 C（rerank 策略自适应，其精神由显式选工具实现）取消，理由见 spec §8。
+
+**实施状态（2026-07-17，纠偏后）**：Slice 1/2 的执行器、共享预算、prompt、IPC/eval 接线、BM25 增删改后安全重建和单测已完成。另从旧 59 题未使用的 13 篇笔记中制作并预先冻结 16 题 repair holdout；DeepSeek v4 flash 的 off/readNote/keyword/both 四组中两个新工具实际调用均为 0，没有可归因修复，且部分质量/延迟指标退化。因此产品 Gate 失败，`readNote` 和 keyword 工具继续显式 flag-off；本批 holdout 不再用于调触发规则后复跑。
 
 ### 7.3 护城河关联
 
-agentic RAG 本身不是护城河（检索智能大家都能做），但它**间接强化护城河 3（中文语义召回质量）**：多轮 + 分解能榨出单轮榨不到的召回。而且它跑在**本地零成本推理**上——多轮检索意味着多次 embed/rerank，云方案每轮都烧钱，你不烧。这一点让"多轮"在你这里比在云竞品那里更可行。
+工具箱本身不是护城河，但间接强化护城河 3：readNote/keyword 榨出单轮 top-k 榨不到的覆盖，且都跑在本地零成本推理上。更重要的是它是**里程碑 8 的扫描原语**（找重复/矛盾 = 语义候选 → 全文精确比对），这层地基价值高于原多轮方案。
 
-### 7.4 风险
+### 7.4 风险（更新）
 
-- **过度工程是头号风险**（见 7.1 Gate）。多轮检索增加延迟和 token，若真题不需要，就是纯负担。
-- **收敛性**：模型自主多轮要有硬上限（如最多 3-4 轮）+ 无进展检测（连续两轮无新证据就停），否则会打转。现有 `stepCountIs` 已是基础，需加"无新证据"判据。
+- 头号风险从"过度工程"变为"**工具滥用与全文噪音**"：执行器侧硬预算（readNote 每请求 ≤3 次）+ prompt 查表条件（flash 级模型不留开放式判断）+ eval 盯触发率与 faithfulness。
+- **`enough` 与"缺细节"冲突**：桶 A 的题在 readiness 判官眼里常被标 enough，readNote 会在唯一该救的桶上不触发。解法是 searchNotes 侧确定性 `readHint`（dominantNote × specificsDemand，不加 LLM 判断），Slice 0 的 Oracle C 先量化冲突面积。
+- keyword 工具增量可能为零（BM25 已在管线内）——Oracle B1 前置（运行时可达性，严禁看答案标词），不达标即砍，损失仅半天诊断。
+- 收敛性风险随多轮循环的取消而消除；stepCount 提到 6 后用 eval P95 步数门槛盯延迟尾部。
 
 ---
 
@@ -112,7 +124,7 @@ agentic RAG 本身不是护城河（检索智能大家都能做），但它**间
 
 **与前两条线的依赖**：
 - 依赖里程碑 6 的写工具：agent 发现问题后要能**提案修复**（补链用 6-B、合并用 `proposeCreateNote`+软删除、更新用 `proposeEditNote`）。
-- 依赖里程碑 7 的自主检索：agent 要能**主动扫描发现问题**（找矛盾、找重复需要语义检索比对）。
+- 依赖里程碑 7 的检索工具箱：agent 要能**主动扫描发现问题**——找重复/矛盾靠"searchNotes 语义候选 → readNote 全文精确比对"，补链靠 keywordSearchNotes 字面共现 + 语义相似。
 - 依赖北极星里程碑 2（活的统一知识层）：**这是 8 的隐藏前置**。当前索引是手动 `is_in_knowledge_base` 子集 + 编辑后不自动同步。主动维护 agent 若基于陈旧索引扫描，会产出错误提案。**里程碑 8 开工前，里程碑 2 的"编辑即增量索引"必须先落地**，否则 agent 看到的是过时知识。
 
 ### 8.1 切片清单（按"提案安全度"排序，从最无害开始）
@@ -139,8 +151,8 @@ agentic RAG 本身不是护城河（检索智能大家都能做），但它**间
 
 ## 最短总结
 
-- **三条线**：6（更多写工具，入场券，克制）、7（agentic RAG，先验证瓶颈再做）、8（主动维护 agent，头号护城河兑现）。
+- **三条线**：6（更多写工具，入场券，克制）、7（agentic 语料访问，重定义为检索工具箱：searchNotes 定位 + readNote 全文 + keywordSearchNotes 字面直查）、8（主动维护 agent，头号护城河兑现）。
 - **依赖**：6 ∥ 7 → 8；且 8 隐含依赖北极星里程碑 2（活索引）。
-- **两个 Gate**：里程碑 7 开工前必须用扩充语料的 eval 证明"多轮检索真的被需要"（否则暂缓）；里程碑 8 开工前必须先落地"编辑即增量索引"（否则 agent 基于陈旧知识提案）。
+- **两个 Gate**：里程碑 7 的语料 Gate **已回答**（obbase 78% 基线失败题分类 → 取消多轮循环、立项工具箱；剩 Slice 0 天花板诊断前置，keyword 工具另有 Oracle B1 运行时可达性前置）；里程碑 8 开工前必须先落地"编辑即增量索引"（否则 agent 基于陈旧知识提案）。
 - **运行时**：全程默认 Vercel AI SDK，里程碑 8 是评估切 pi 的真正决策点。
 - **接续**：本文承接 `2026-07-16-agent-native-north-star.md` 的里程碑 0–5；6/7/8 是其延伸。里程碑 0 与 3 已在 `main` 达成。

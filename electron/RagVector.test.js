@@ -149,6 +149,9 @@ test('addDocumentsCached re-embeds metadata-changed chunks when existing rows do
     async add(records) {
       calls.add.push(records)
     },
+    async toArray() {
+      return []
+    },
   }
   ragVector.table = table
   ragVector.db = { async openTable() { return table } }
@@ -181,4 +184,108 @@ test('addDocumentsCached re-embeds metadata-changed chunks when existing rows do
   assert.equal(calls.add[0][0].source, 'Updated Note Title')
   assert.equal(result.embeddedChunks, 1)
   assert.equal(result.metadataUpdatedChunks, 0)
+})
+
+function makeDocument({
+  noteId = 'note-x',
+  chunkId = `${noteId}:0000:hash-a`,
+  contentHash = 'hash-a',
+  text = 'fresh keyword content',
+} = {}) {
+  return {
+    pageContent: text,
+    metadata: {
+      noteId,
+      source: `${noteId}.md`,
+      timestamp: 1,
+      chunkIndex: 0,
+      chunkId,
+      headingPath: [],
+      blockType: 'paragraph',
+      tokenEstimate: 4,
+      contentHash,
+    },
+  }
+}
+
+function makeMutableTable(initialRows = []) {
+  const rows = initialRows.map((item) => ({ ...item }))
+  return {
+    rows,
+    async add(records) {
+      rows.push(...records.map((item) => ({ ...item })))
+    },
+    async toArray() {
+      return rows.map((item) => ({ ...item }))
+    },
+    async countRows() {
+      return rows.length
+    },
+    async delete(where) {
+      const match = String(where).match(/noteid\s*=\s*["']([^"']+)["']/)
+      if (!match) return
+      for (let index = rows.length - 1; index >= 0; index -= 1) {
+        if (rows[index].noteid === match[1]) rows.splice(index, 1)
+      }
+    },
+    async update(_condition, updates) {
+      for (const row of rows) Object.assign(row, updates)
+    },
+  }
+}
+
+function configureMutableRagVector(ragVector, table) {
+  ragVector.table = table
+  ragVector.db = { async openTable() { return table } }
+  ragVector.embeddings = {
+    config: { interfaceType: 'test', model: 'stub', baseUrl: 'memory' },
+    async embedDocuments(texts) {
+      return texts.map(() => [0.1, 0.2])
+    },
+  }
+}
+
+test('addDocuments refreshes the keyword index with newly added chunks', async () => {
+  const ragVector = loadRagVectorWithStubs()
+  const table = makeMutableTable()
+  configureMutableRagVector(ragVector, table)
+
+  await ragVector.addDocuments([makeDocument({ text: 'newly-indexed-literal marker' })])
+
+  const results = await ragVector.performKeywordRAG('newly-indexed-literal', 5)
+  assert.equal(results.length, 1)
+  assert.equal(results[0][0].metadata.noteId, 'note-x')
+  assert.equal(ragVector.keywordIndex.chunkCount, 1)
+})
+
+test('removeDocuments rebuilds BM25 documents and frequencies', async () => {
+  const ragVector = loadRagVectorWithStubs()
+  const table = makeMutableTable([
+    row('remove-me', 0),
+    { ...row('keep-me', 0), noteid: 'note-y', text: 'sharedterm remaining' },
+  ])
+  table.rows[0].text = 'sharedterm removed'
+  configureMutableRagVector(ragVector, table)
+  await ragVector.refreshKeywordIndex()
+
+  await ragVector.removeDocuments('note-x')
+
+  assert.equal(ragVector.keywordIndex.idToRow.has('remove-me'), false)
+  assert.equal(ragVector.keywordIndex.bm25.documents.has('remove-me'), false)
+  assert.equal(ragVector.keywordIndex.bm25.documents.has('keep-me'), true)
+  assert.equal(ragVector.keywordIndex.bm25.docFrequency.get('sharedterm'), 1)
+})
+
+test('updateDocuments refreshes keyword-searchable text', async () => {
+  const ragVector = loadRagVectorWithStubs()
+  const table = makeMutableTable([{ ...row('update-me', 0), text: 'oldliteral' }])
+  configureMutableRagVector(ragVector, table)
+  await ragVector.refreshKeywordIndex()
+
+  await ragVector.updateDocuments('chunkid = "update-me"', { text: 'newliteral' })
+
+  const newResults = await ragVector.performKeywordRAG('newliteral', 5)
+  const oldResults = await ragVector.performKeywordRAG('oldliteral', 5)
+  assert.equal(newResults.length, 1)
+  assert.equal(oldResults.length, 0)
 })

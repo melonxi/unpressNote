@@ -1,0 +1,2012 @@
+{
+  "generatedAt": "2026-07-17T09:51:56.327Z",
+  "config": {
+    "vectorStoreDirectory": "/var/folders/5z/vxp171h57yb860m26k4lyzvh0000gn/T/unpressnote-obbase-real/LanceDB/ragVectorStore",
+    "questionsPath": "docs/rag/eval/obbase-real-pipeline-report.normalized-baseline.json",
+    "questionOverridesPath": "docs/rag/eval/obbase-agentic-overrides.json",
+    "splitManifestPath": "docs/rag/eval/obbase-agentic-split-manifest.json",
+    "reportPath": "docs/rag/eval/latest-agentic-report.ark-glm-5.2.regression-holdout-off.json",
+    "summaryPath": "docs/rag/eval/latest-agentic-summary.ark-glm-5.2.regression-holdout-off.md",
+    "embedding": {
+      "interfaceType": "transformers",
+      "model": "bge-m3",
+      "dtype": "q8",
+      "revision": "4de13258303883538bd53b696b452bf8099f0858"
+    },
+    "chatProfile": {
+      "interfaceType": "openaiCompatible",
+      "provider": "AgenticEval",
+      "openaiCompatible": {
+        "model": "glm-5.2",
+        "baseURL": "https://ark.cn-beijing.volces.com/api/coding/v3",
+        "apiKey": "[redacted]"
+      },
+      "modelOptions": {
+        "temperature": 0
+      }
+    },
+    "judgeMode": "deterministic",
+    "evalSplit": "holdout",
+    "evalObjectives": [],
+    "judgeProfile": null,
+    "k": 5,
+    "maxSteps": 6,
+    "limit": null,
+    "ids": [],
+    "skipModes": [
+      "forced-rag"
+    ],
+    "adaptiveDisable": false
+  },
+  "perQuestion": [
+    {
+      "id": "obbase-003",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Agent循环什么时候会结束？是正常结束还是强制结束？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 46339,
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记，`_run_agent_loop`（loop.py:230-319）的 `while` 循环有且只有**两种退出方式**——正常结束和强制结束，两者都可能出现 [1][2]。\n\n---\n\n## 1. 正常结束（由 LLM 自己决定）\n\n每轮循环的入口是 `while iteration < self.max_iterations:`，循环开始时先做初始化：`messages = in",
+          "citationIds": [
+            "1",
+            "2",
+            "4",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "正常结束",
+                "强制结束"
+              ],
+              "missing": [
+                "正常结束是由 LLM 自己决定的",
+                "强制结束是安全保护"
+              ],
+              "total": 4,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2",
+                "4",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent循环结束 正常结束 强制结束",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent循环结束 正常结束 强制结束",
+                  "Agent循环终止时的正常退出与强制中断",
+                  "智能体的循环如何实现正常结束和强制结束"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 15670
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-009",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Naval对幸福和成功有什么看法？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 70453,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中的两篇 Naval Ravikant 总结，以下是他关于幸福与成功的主要观点：\n\n---\n\n## 一、幸福的本质\n\nNaval 认为 **幸福 = 对现状的满足**，不需要外部改变就能感到完整；不是追求快乐，而是内心平静 [5]。他直言：\n\n> \"幸福就是对你所拥有的满意。成功来自不满意。\"\n\n## 二、幸福的悖论与修正\n\n传统观点认为幸福会让人失去进取心。Naval 对此提出质疑，但",
+          "citationIds": [
+            "5",
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "💡 第一部分：幸福与成功",
+                "核心观点",
+                "关键引用",
+                "实践建议"
+              ],
+              "total": 4,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "5",
+                "1",
+                "2",
+                "3",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Naval 幸福 成功 看法",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "ranking_uncertain",
+            "finalLabel": "enough",
+            "finalConfidence": 0.98,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "cross-rerank",
+            "missingAspects": [],
+            "judgeCalls": 2,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Naval 幸福 成功 看法",
+                  "Naval 对成功与幸福有什么见解？",
+                  "Naval 如何看待成功与幸福的关系？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "ranking_uncertain",
+                  "confidence": 0,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              },
+              {
+                "name": "fallback",
+                "action": "cross-rerank",
+                "queries": [
+                  "Naval 幸福 成功 看法",
+                  "Naval 对成功与幸福有什么见解？",
+                  "Naval 如何看待成功与幸福的关系？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "cross-encoder"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.98,
+                  "judgeUsed": true
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "cross-rerank",
+            "warnings": [],
+            "totalMs": 38472
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-019",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "它怎么做到让我无压力学英语？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 122064,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中关于织词AI的记录，它做到\"无压力学英语\"的核心逻辑可以拆成以下几个层面：\n\n---\n\n### 1. 核心理念：\"所见即所学\"\n\n它把日常生活中随手拍下的画面——比如桌上的一杯咖啡、窗外的街景、超市的货架——智能地转化成准确、地道、实用的英语表达 [1]。你不需要专门腾出大片时间坐下来学，而是利用碎片时间，通过生活中的真实场景来学习 [1]。\n\n### 2. 设计目标：就是为了\"去压力",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "无压力、少痛苦",
+                "渐进式的学习",
+                "强相关"
+              ],
+              "missing": [
+                "但最关键的是，你不必强迫自己一次性记住它们。"
+              ],
+              "total": 4,
+              "coverage": 0.75
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "无压力学英语 英语学习",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "query_mismatch",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "second-search",
+            "missingAspects": [
+              "无压力学英语的具体方法论",
+              "以'无压力学英语'为明确主题的笔记"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "无压力学英语 英语学习"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "query_mismatch",
+                  "confidence": 0.85,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              },
+              {
+                "name": "fallback",
+                "action": "second-search",
+                "queries": [
+                  "轻量学词体验",
+                  "语言学习 Agent 产品规划",
+                  "学英语 焦虑修复"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "second-search",
+            "warnings": [],
+            "totalMs": 99925
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-022",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Agent是怎么在不同phase之间传递信息的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 61109,
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记，Agent 在不同 phase 之间传递信息的机制核心如下：\n\n## 一句话核心\n\n> **phase 之间传递信息，靠的是共享的 plan，不是单纯依赖历史聊天文本** [1]\n\n`TravelPlanState` 是旅行规划的结构化状态模型，`plan` 是某个 session 当前正在使用的那份 `TravelPlanState` 实例。`update_plan_state` ",
+          "citationIds": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "TravelPlanState、plan 与 update_plan_state：当前 Agent 如何在不同 phase 之间共享信息",
+                "6. phase 之间的信息到底是怎么传递的",
+                "6.1 phase A 先把结果写进 plan"
+              ],
+              "total": 3,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2",
+                "3",
+                "4",
+                "5"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent 不同 phase 之间传递信息",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent 不同 phase 之间传递信息",
+                  "Agent在各个阶段之间如何进行信息传递？",
+                  "智能体不同阶段之间的信息共享机制"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 13242
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-031",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "工具是在什么时候注入的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 99420,
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记，工具注入发生在**每次请求进入 agent loop 时**，不是在定义 prompt 的时候 [1]。\n\n具体调用链如下：\n\n1. API 收到用户消息\n2. 根据 `plan.phase` 构建系统提示词\n3. 调用 `agent.run(messages, phase=plan.phase)`\n4. `AgentLoop.run()` 内部执行：\n   ```python\n  ",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "agent.run(messages, phase=plan.phase)",
+                "plan.phase"
+              ],
+              "missing": [
+                "2. 工具真正是在什么时机注入的"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "工具注入时机 tool injection",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "query_mismatch",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "second-search",
+            "missingAspects": [],
+            "judgeCalls": 2,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "工具注入时机 tool injection",
+                  "什么时候进行工具注入最合适？",
+                  "如何确定工具注入的最佳触发时机"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "query_mismatch",
+                  "confidence": 0,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              },
+              {
+                "name": "fallback",
+                "action": "second-search",
+                "queries": [
+                  "工具注入时机 tool injection"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "query_mismatch",
+                  "confidence": 0,
+                  "judgeUsed": true
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "second-search",
+            "warnings": [],
+            "totalMs": 66848
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-033",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Phase 1主要用哪些搜索工具？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 36850,
+          "evidenceCount": 5,
+          "answerPreview": "根据笔记记录，**Phase 1 实际上没有任何搜索工具**，它只暴露了一个工具：`update_plan_state`。\n\n具体原因和细节：\n\n1. **唯一可见的工具**：所有工具定义里只有 `update_plan_state` 的 phases 包含 1，即 `update_plan_state: phases=[1, 2, 3, 4, 5, 7]`。其他工具如 `search_desti",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "xiaohongshu_search",
+                "web_search",
+                "quick_travel_search"
+              ],
+              "total": 3,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Phase 1 搜索工具",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Phase 1 搜索工具",
+                  "Phase 1有哪些可用的检索工具？",
+                  "第一阶段使用的查询工具有哪些？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 23290
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-041",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "AgentLoop.run()的核心循环是怎么样的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 52929,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中的多份面试问答记录，`AgentLoop.run()` 的核心循环是 **think-act-observe** 模式，它不是简单的 `while True` 调模型，而是每个 iteration 固定走一条协议化路径 [1][3]。完整流程如下：\n\n---\n\n### 逐 iteration 步骤\n\n1. **构造当前 phase 可用工具**：根据 `plan.phase` 和 `p",
+          "citationIds": [
+            "1",
+            "3",
+            "4",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "run_llm_turn()",
+                "_execute_tool_batch()",
+                "detect_phase_transition()"
+              ],
+              "missing": [
+                "Q：`AgentLoop.run()` 的核心循环是什么？"
+              ],
+              "total": 4,
+              "coverage": 0.75
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3",
+                "4",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "AgentLoop.run() 核心循环",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.98,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "AgentLoop.run() 核心循环",
+                  "AgentLoop.run() 的主循环逻辑是什么",
+                  "如何理解 AgentLoop.run() 的主要循环机制",
+                  "AgentLoop"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.98,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 31047
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-043",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "这个项目的学习顺序是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 94639,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记里的记录，你的项目（语言学习 Agent / 翻译器项目）有一条明确的 **10 步学习顺序** [2]：\n\n| 序号 | 文档 | 你将学会 | 对应源码 |\n|------|------|----------|----------|\n| 01 | Python 基础 | 类型注解、枚举、dataclass、Pydantic、async/await、装饰器 | `models.py`,",
+          "citationIds": [
+            "2",
+            "4",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "学习顺序",
+                "| 序号 | 文档 | 你将学会 | 对应源码 |"
+              ],
+              "missing": [
+                "按以下顺序阅读文档和对应的源码文件"
+              ],
+              "total": 3,
+              "coverage": 0.6666666666666666
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "4",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "项目学习顺序",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "ranking_uncertain",
+            "finalLabel": "ranking_uncertain",
+            "finalConfidence": 0.8,
+            "answerPolicy": "answer_supported_parts_only",
+            "fallbackAction": "cross-rerank",
+            "missingAspects": [
+              "完整的学习步骤或顺序列表"
+            ],
+            "judgeCalls": 2,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "项目学习顺序"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "ranking_uncertain",
+                  "confidence": 0.85,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              },
+              {
+                "name": "fallback",
+                "action": "cross-rerank",
+                "queries": [
+                  "项目学习顺序"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "cross-encoder"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "ranking_uncertain",
+                  "confidence": 0.8,
+                  "judgeUsed": true
+                }
+              }
+            ],
+            "finalLabel": "ranking_uncertain",
+            "fallbackAction": "cross-rerank",
+            "warnings": [],
+            "totalMs": 60453
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-045",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Naval 说名声有什么代价？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 39842,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中的记录，Naval 对名声的代价有非常系统的论述。以下是你的两篇 Naval 笔记中的相关内容：\n\n---\n\n### 名声的隐性成本\n\nNaval 指出名声带来五个隐性代价 [1][2]：\n\n1. **没有隐私**\n2. **被迫表演**\n3. **必须与过去一致** — `A --> D[必须与过去一致]` [1]\n4. **吸引怪人**\n5. **被黑**\n\n另一篇笔记也列出了几乎",
+          "citationIds": [
+            "1",
+            "2",
+            "5",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "三、名声的代价",
+                "3.2 名声的隐性成本",
+                "3.3 Naval 的建议"
+              ],
+              "total": 3,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2",
+                "5",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Naval 名声 代价 fame",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Naval 名声 代价 fame",
+                  "Naval如何看待名声带来的代价？",
+                  "Naval认为获得fame需要付出什么代价？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 15026
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-051",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "节点函数返回什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 17982,
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记，节点函数返回的是**要更新的字段字典**，而不是整个 state。具体来说：\n\n### 返回值规则\n\n每个节点是一个异步函数，接受完整的 `AgentState`，返回一个字典，其中**只包含需要更新的字段** [1]。例如：\n\n```python\nasync def translate_node(state: AgentState) -> dict:\n    text = stat",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "只包含需要更新的字段"
+              ],
+              "missing": [
+                "返回**要更新的字段**（不是整个 state）"
+              ],
+              "total": 2,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "节点函数返回什么",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "节点函数返回什么"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 3959
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-056",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "你们系统是怎么把我说的内容变成记忆的？提取时会不会影响聊天速度？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 2,
+          "latencyMs": 59054,
+          "evidenceCount": 10,
+          "answerPreview": "根据你笔记中的记录，这个问题可以分成两部分来回答：\n\n---\n\n## 一、你说的内容是怎么变成记忆的？\n\n每轮用户消息进来后，系统会**同时做两件事**：继续当前聊天主流程，以及后台异步提交一次记忆提取任务 [2][3]。\n\n整条提取链路是 **gate → extraction → policy → store** 四段 [4][7]：\n\n1. **gate（门控）**：先判断\"这轮值不值得提取",
+          "citationIds": [
+            "2",
+            "3",
+            "4",
+            "7",
+            "5",
+            "8",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "1.6 “提取”是怎么发生的",
+                "A. 提取是异步后台任务，不阻塞回答",
+                "B. 提取前先过 gate",
+                "C. 提取只看一小段用户消息窗口"
+              ],
+              "total": 4,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "3",
+                "4",
+                "7",
+                "5",
+                "8",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "用户输入内容提取记忆 聊天速度 性能影响",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "searchNotes",
+              "query": "记忆系统架构 提取流程 异步处理",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "记忆系统架构 提取流程 异步处理",
+                  "记忆系统架构中数据提取流程的异步执行方式",
+                  "记忆系统架构里提取流程怎样实现异步处理"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 18138
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-057",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "你们觉得长期记忆应该记住什么？是具体的景点还是别的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 32541,
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记里的 Travel Agent Pro 记忆系统设计，长期记忆**不应该记具体的景点**。下面分别说明应该记什么、不应该记什么，以及为什么。\n\n---\n\n## 一、长期记忆应该记什么？\n\n你的 v3 memory 设计保留四类权威记忆 [5]：\n\n| 层级 | 文件 | 应该记住的内容 |\n|------|------|----------------|\n| **profile** | ",
+          "citationIds": [
+            "5",
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "4. 新判断：旅行长期记忆的主轴，应该是稳定旅行习惯",
+                "旅行是高变化、高探索意图的场景，长期记忆最该保留的不是“去过哪里、喜欢哪个具体景点”，而是“这个人通常怎么旅行、能接受什么、不能接受什么”。",
+                "3.1 什么是高价值长期记忆",
+                "3.2 什么不是长期记忆的核心"
+              ],
+              "total": 4,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "5",
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "长期记忆应该记住什么",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "长期记忆应该记住什么"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 5581
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "byMode": {
+      "agentic": {
+        "positive": {
+          "count": 12,
+          "toolCallRate": 1,
+          "hitRate": 0.9166666666666666,
+          "latencyP50": 52929,
+          "latencyP95": 122064
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 12,
+          "deterministicPassRate": 0,
+          "assertionCoverage": 0.3194444444444444,
+          "citationSupportPassRate": 0.9166666666666666,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "gates": {
+      "agentic": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 12,
+          "deterministicPassRate": 0,
+          "assertionCoverage": 0.3194444444444444,
+          "citationSupportPassRate": 0.9166666666666666,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "bySplit": {
+      "holdout": {
+        "agentic": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 0.9166666666666666,
+            "latencyP50": 52929,
+            "latencyP95": 122064
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0,
+            "assertionCoverage": 0.3194444444444444,
+            "citationSupportPassRate": 0.9166666666666666,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      }
+    },
+    "byObjective": {},
+    "byCategory": {
+      "?": {
+        "agentic": {
+          "positive": {
+            "count": 12,
+            "toolCallRate": 1,
+            "hitRate": 0.9166666666666666,
+            "latencyP50": 52929,
+            "latencyP95": 122064
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 12,
+            "deterministicPassRate": 0,
+            "assertionCoverage": 0.3194444444444444,
+            "citationSupportPassRate": 0.9166666666666666,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          }
+        }
+      }
+    },
+    "adaptiveReadiness": {
+      "scored": 0,
+      "initialLabelAccuracy": null,
+      "fallbackActionAccuracy": null,
+      "finalLabelAccuracy": null,
+      "byExpectedInitialLabel": {},
+      "confidentEnoughFastPathRate": null,
+      "judgeCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "toolCallsPerQuestion": {
+        "avg": 1.0833333333333333,
+        "max": 2
+      },
+      "searchNotesCallsPerQuestion": {
+        "avg": 1.0833333333333333,
+        "max": 2
+      },
+      "repeatedSearchRate": 0.08333333333333333
+    },
+    "adaptiveOutcome": {
+      "joined": 0,
+      "scored": 0,
+      "deterministicPassDelta": 0,
+      "assertionCoverageDelta": 0,
+      "citationSupportDelta": 0,
+      "abstentionCorrectDelta": null,
+      "latencyDeltaMs": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "agentic": {
+      "positive": {
+        "count": 12,
+        "toolCallRate": 1,
+        "hitRate": 0.9166666666666666,
+        "latencyP50": 52929,
+        "latencyP95": 122064
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 12,
+        "deterministicPassRate": 0,
+        "assertionCoverage": 0.3194444444444444,
+        "citationSupportPassRate": 0.9166666666666666,
+        "forbiddenViolationRate": 0,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      }
+    },
+    "forced-rag": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      }
+    }
+  }
+}

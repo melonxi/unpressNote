@@ -142,6 +142,8 @@ async function retrieveKeywordCandidates({
   query,
   k = 5,
   noteId = null,
+  pathPrefix = null,
+  maxPerNote = null,
   keywordIndex,
   tokenizer = defaultTokenize,
   questionId = null,
@@ -183,6 +185,9 @@ async function retrieveKeywordCandidates({
   const tSearch = now()
 
   const candidates = []
+  const noteCounts = new Map()
+  const normalizedPathPrefix = String(pathPrefix || '').trim()
+  const perNoteLimit = Number.isInteger(maxPerNote) && maxPerNote > 0 ? maxPerNote : null
   for (const entry of scored) {
     const { id, score, matchedTokenCount } = entry
     const row = keywordIndex.idToRow.get(id)
@@ -192,6 +197,15 @@ async function retrieveKeywordCandidates({
     }
     const [document] = mapRagSearchResultItem(row)
     if (noteId && document.metadata.noteId !== noteId) continue
+    if (normalizedPathPrefix) {
+      const source = String(document.metadata.source || '')
+      const sourceWithoutEvalPrefix = source.replace(/^\[ObBase Eval\]\s*/, '')
+      if (!source.startsWith(normalizedPathPrefix) && !sourceWithoutEvalPrefix.startsWith(normalizedPathPrefix)) continue
+    }
+    const candidateNoteId = String(document.metadata.noteId || '')
+    const noteCount = noteCounts.get(candidateNoteId) || 0
+    if (perNoteLimit && noteCount >= perNoteLimit) continue
+    noteCounts.set(candidateNoteId, noteCount + 1)
     candidates.push({
       rank: candidates.length + 1,
       distance: null,
@@ -216,6 +230,8 @@ async function retrieveKeywordCandidates({
     query,
     k,
     noteId,
+    pathPrefix: normalizedPathPrefix || null,
+    maxPerNote: perNoteLimit,
     tokenCount: tokens.length,
     staleIds,
     timings: {

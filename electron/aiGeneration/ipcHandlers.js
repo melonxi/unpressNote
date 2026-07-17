@@ -2,9 +2,12 @@ const { z } = require('zod')
 
 const { generateChatCompletion, streamChatCompletion } = require('./generationClient')
 const { buildSearchNotesTool } = require('./tools/searchNotes')
+const { buildKeywordSearchNotesTool } = require('./tools/keywordSearchNotes')
+const { buildReadNoteTool } = require('./tools/readNote')
+const { createCorpusAccessSession } = require('./tools/corpusAccessSession')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
 const { buildProposeAppendToNoteTool } = require('./tools/proposeAppendToNote')
-const { AGENTIC_SYSTEM_PROMPT } = require('./agenticPrompt')
+const { buildAgenticSystemPrompt } = require('./agenticPrompt')
 
 function serializeError(error) {
   return {
@@ -87,6 +90,11 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           ? payload.messages.filter((m) => m && (m.role === 'user' || m.role === 'assistant'))
           : []
         const noteIdHint = typeof payload?.options?.noteId === 'string' ? payload.options.noteId : null
+        const readNoteAvailable = process.env.AIDOC_READNOTE_ENABLE === '1'
+          && process.env.AIDOC_READNOTE_DISABLE !== '1'
+        const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
+          && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
+        const corpusSession = createCorpusAccessSession({ maxFollowUps: 2, noteIdHint })
 
         const searchNotes = buildSearchNotesTool({
           tool: deps.tool,
@@ -100,16 +108,45 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           noteIdHint,
           getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
           getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
+          session: corpusSession,
+          readNoteAvailable,
         })
+
+        const readNote = readNoteAvailable
+          ? buildReadNoteTool({
+              tool: deps.tool,
+              z,
+              ragVector,
+              session: corpusSession,
+              keywordToolAvailable: keywordSearchAvailable,
+            })
+          : null
+
+        const keywordSearchNotes = keywordSearchAvailable
+          ? buildKeywordSearchNotesTool({
+              tool: deps.tool,
+              z,
+              ragVector,
+              toEvidenceList: deps.toEvidenceList,
+              getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
+              getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
+              session: corpusSession,
+            })
+          : null
 
         // 提案式写工具（里程碑 3）：只产出提案，不执行写入，由渲染侧确认后执行。
         const proposeCreateNote = buildProposeCreateNoteTool({ tool: deps.tool, z })
         const proposeAppendToNote = buildProposeAppendToNoteTool({ tool: deps.tool, z })
-
-        toolsParam = { searchNotes, proposeCreateNote, proposeAppendToNote }
+        toolsParam = {
+          searchNotes,
+          ...(readNote ? { readNote } : {}),
+          ...(keywordSearchNotes ? { keywordSearchNotes } : {}),
+          proposeCreateNote,
+          proposeAppendToNote,
+        }
         const stepCount = Number.isInteger(payload?.options?.maxSteps) && payload.options.maxSteps > 0
           ? payload.options.maxSteps
-          : 4
+          : 6
         stopWhenParam = typeof deps.stepCountIs === 'function' ? deps.stepCountIs(stepCount) : undefined
       } catch (error) {
         event.sender.send('aiGeneration:error', { requestId, error: serializeError(error) })
@@ -119,7 +156,15 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
     }
 
     const messagesForStream = useAgentic
-      ? [{ role: 'system', content: AGENTIC_SYSTEM_PROMPT }, ...(payload.messages || [])]
+      ? [{
+          role: 'system',
+          content: buildAgenticSystemPrompt({
+            readNoteAvailable: process.env.AIDOC_READNOTE_ENABLE === '1'
+              && process.env.AIDOC_READNOTE_DISABLE !== '1',
+            keywordSearchAvailable: process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
+              && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1',
+          }),
+        }, ...(payload.messages || [])]
       : payload.messages
 
     streamChatCompletion({

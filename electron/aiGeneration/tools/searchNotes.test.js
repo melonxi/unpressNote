@@ -6,8 +6,10 @@ const {
   buildSearchNotesTool,
   deriveDeterministicQueryHints,
   extractMustPreserveTerms,
+  deriveReadHint,
   TOOL_DESCRIPTION,
 } = require('./searchNotes')
+const { createCorpusAccessSession } = require('./corpusAccessSession')
 
 const passthroughTool = (def) => def
 
@@ -103,21 +105,31 @@ test('searchNotes happy path: rewrites + expands + retrieves + shapes evidence',
   assert.equal(result.evidence[1].citationId, 2)
   assert.equal(result.evidence[0].localId, 1)
   assert.equal(result.evidence[1].localId, 2)
+  assert.equal(JSON.stringify(result.evidence).includes('localId'), false)
 })
 
-test('deriveDeterministicQueryHints adds local RAG exact-term hints for model reuse and boundary queries', () => {
+test('deriveDeterministicQueryHints only copies literal anchors from the query', () => {
   assert.deepEqual(
-    deriveDeterministicQueryHints('模型换了就别拿旧库凑数'),
-    ['index-profile.json embeddingModel embeddingDim 拒绝复用旧索引'],
+    deriveDeterministicQueryHints('请检查 `index-profile.json` 的 embeddingModel 和 embeddingDim'),
+    ['index-profile.json embeddingModel embeddingDim'],
   )
   assert.deepEqual(
-    deriveDeterministicQueryHints('边界 chunk 的邻块扩展为什么只能补存在的那个方向？'),
-    ['windowN = 1 边界 chunk 只能补入存在的那个邻块 headingPath 必须完全相等 避免跨 section'],
+    deriveDeterministicQueryHints('阈值从 0.6 调到 0.75x 会怎样？'),
+    ['0.6 0.75x'],
   )
-  assert.deepEqual(
-    deriveDeterministicQueryHints('为什么只命中填充段落三还不一定足够回答 small-to-big 默认约束？'),
-    ['填充段落三 windowN = 1 headingPath 必须完全相等 跨块 maxExpandedTokens = 1200'],
-  )
+  assert.deepEqual(deriveDeterministicQueryHints('模型换了就别拿旧库凑数'), [])
+})
+
+test('deriveDeterministicQueryHints does not leak known benchmark answers', () => {
+  const cases = [
+    'context-aware compaction 分档阈值',
+    'Agent Loop 上下文溢出怎么办',
+    '意图分类遇到超时异常怎么办',
+    'Travel Agent Pro 整体竞争力评分',
+    'Phase 3 有哪些子阶段',
+  ]
+  const hints = cases.flatMap(deriveDeterministicQueryHints).join('\n')
+  assert.doesNotMatch(hints, /usage_ratio|FULL|COMPACT|Prompt Caching|超时回退|8\.5\/10|9\.0\/10|brief|candidate|skeleton|lock/)
 })
 
 test('searchNotes tool description does not encourage same-question repair loops', () => {
@@ -129,7 +141,7 @@ test('searchNotes tool description does not encourage same-question repair loops
   assert.doesNotMatch(TOOL_DESCRIPTION, /first call returns insufficient/)
 })
 
-test('searchNotes appends deterministic query hints after generated expansions', async () => {
+test('searchNotes appends query-derived lexical hints after generated expansions', async () => {
   const stubs = makeStubs({
     standaloneQuery: async ({ question }) => ({ rewritten: question }),
     expandQuery: async ({ question }) => ({ queries: [question] }),
@@ -141,16 +153,16 @@ test('searchNotes appends deterministic query hints after generated expansions',
   })
 
   const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
-  await tool.execute({ query: '模型换了就别拿旧库凑数' })
+  await tool.execute({ query: '请检查 `index-profile.json` 的 embeddingModel 配置' })
 
   assert.deepEqual(receivedQueries, [
-    '模型换了就别拿旧库凑数',
-    'index-profile.json embeddingModel embeddingDim 拒绝复用旧索引',
+    '请检查 `index-profile.json` 的 embeddingModel 配置',
+    'index-profile.json embeddingModel',
   ])
 })
 
-test('searchNotes dedupes deterministic hints already returned by generated expansion', async () => {
-  const hint = 'index-profile.json embeddingModel embeddingDim 拒绝复用旧索引'
+test('searchNotes dedupes query-derived hints already returned by generated expansion', async () => {
+  const hint = 'index-profile.json embeddingModel'
   const stubs = makeStubs({
     standaloneQuery: async ({ question }) => ({ rewritten: question }),
     expandQuery: async ({ question }) => ({ queries: [question, hint] }),
@@ -162,9 +174,30 @@ test('searchNotes dedupes deterministic hints already returned by generated expa
   })
 
   const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs })
-  await tool.execute({ query: '模型换了就别拿旧库凑数' })
+  await tool.execute({ query: '请检查 `index-profile.json` 的 embeddingModel 配置' })
 
-  assert.deepEqual(receivedQueries, ['模型换了就别拿旧库凑数', hint])
+  assert.deepEqual(receivedQueries, ['请检查 `index-profile.json` 的 embeddingModel 配置', hint])
+})
+
+test('searchNotes never promotes model-invented rewrite terms into deterministic hints', async () => {
+  const rewritten = '改写后的问题 `invented-answer.json`'
+  const stubs = makeStubs({
+    standaloneQuery: async () => ({ rewritten }),
+    expandQuery: async ({ question }) => ({ queries: [question] }),
+  })
+  let receivedQueries = null
+  const tool = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector: makeRagVector(async (queries) => {
+      receivedQueries = queries
+      return []
+    }),
+    ...stubs,
+  })
+
+  await tool.execute({ query: '普通中文问题' })
+  assert.deepEqual(receivedQueries, [rewritten])
 })
 
 test('extractMustPreserveTerms keeps exact fields, equality constraints, and strong local phrases', () => {
@@ -416,7 +449,7 @@ test('searchNotes kill switch uses pre-adaptive baseline path without readiness 
   assert.equal(Object.prototype.hasOwnProperty.call(result, 'adaptiveTrace'), false)
 })
 
-test('searchNotes conservative readiness prepends supported-parts instruction', async () => {
+test('searchNotes demotes repeated query mismatch to explicit abstention', async () => {
   const stubs = makeStubs({
     generate: async () => ({ text: JSON.stringify({ label: 'query_mismatch', confidence: 0.7, reason: 'missing', missingAspects: ['x'], followUpQueries: [] }) }),
   })
@@ -427,7 +460,99 @@ test('searchNotes conservative readiness prepends supported-parts instruction', 
   const tool = buildSearchNotesTool({ tool: passthroughTool, z, ragVector, ...stubs, env: {} })
   const result = await tool.execute({ query: 'needs unknown x' })
 
-  assert.equal(result.readiness.answerPolicy, 'answer_supported_parts_only')
-  assert.match(result.instruction, /当前证据未被判定为完全充分/)
-  assert.match(result.instruction, /只能回答证据直接支持的部分/)
+  assert.equal(result.readiness.answerPolicy, 'abstain_no_evidence')
+  assert.match(result.instruction, /没有在用户笔记里找到相关证据/)
+  assert.match(result.instruction, /不要用通用知识补答/)
+})
+
+test('deriveReadHint is only emitted for a dominant note and a detail-demanding question', () => {
+  const evidence = [
+    { noteId: 'n1', noteTitle: 'note.md' },
+    { noteId: 'n1', noteTitle: 'note.md' },
+    { noteId: 'n1', noteTitle: 'note.md' },
+    { noteId: 'n2', noteTitle: 'other.md' },
+  ]
+  const hint = deriveReadHint('评分从多少提升到多少？', evidence)
+  assert.equal(hint.noteId, 'n1')
+  assert.equal(hint.requiresRead, true)
+  assert.equal(deriveReadHint('这个主题是什么？', evidence), null)
+})
+
+test('deriveReadHint rejects no-evidence results and tied dominant notes', () => {
+  const evidence = [
+    ...Array.from({ length: 3 }, () => ({ noteId: 'n1', noteTitle: '压缩策略.md' })),
+    ...Array.from({ length: 3 }, () => ({ noteId: 'n2', noteTitle: '压缩方案.md' })),
+  ]
+  assert.equal(deriveReadHint('压缩阈值是多少？', evidence), null)
+  assert.equal(deriveReadHint('压缩阈值是多少？', evidence.slice(0, 3), {
+    readiness: { finalLabel: 'no_evidence', answerPolicy: 'abstain_no_evidence' },
+  }), null)
+})
+
+test('searchNotes makes readHint a mandatory follow-up in the returned instruction', async () => {
+  const stubs = makeStubs()
+  const session = createCorpusAccessSession({ maxFollowUps: 2 })
+  const ragVector = makeRagVector(async () => Array.from({ length: 3 }, (_, index) => [{
+    pageContent: `评分证据 ${index}`,
+    metadata: { noteId: 'n1', chunkId: `c${index}`, headingPath: ['评分'] },
+  }, 0.1]))
+  const searchNotes = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector,
+    ...stubs,
+    session,
+    readNoteAvailable: true,
+    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
+  })
+
+  const result = await searchNotes.execute({ query: '评分从多少提升到多少？' })
+  assert.equal(result.readHint.noteId, 'n1')
+  assert.equal(result.readHint.requiresRead, true)
+  assert.match(result.instruction, /回答前必须先调用 readNote/)
+})
+
+test('searchNotes does not run a hidden keyword probe inside semantic search', async () => {
+  const stubs = makeStubs()
+  const session = createCorpusAccessSession({ maxFollowUps: 2 })
+  const ragVector = makeRagVector(async () => [[{
+    pageContent: 'semantic distractor',
+    metadata: { noteId: 'wrong', chunkId: 'wrong-1' },
+  }, 0.1]])
+  let keywordCalls = 0
+  ragVector.performKeywordRAG = async () => {
+    keywordCalls += 1
+    return []
+  }
+  const searchNotes = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector,
+    ...stubs,
+    session,
+    readNoteAvailable: true,
+    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
+  })
+  const result = await searchNotes.execute({ query: 'context-aware compaction 分档阈值' })
+  assert.equal(result.evidence[0].noteId, 'wrong')
+  assert.equal(keywordCalls, 0)
+  assert.equal(Object.prototype.hasOwnProperty.call(result.trace || {}, 'precisionKeywordProbe'), false)
+})
+
+test('searchNotes enforces shared follow-up budget when a session is supplied', async () => {
+  const stubs = makeStubs()
+  const session = createCorpusAccessSession({ maxFollowUps: 2 })
+  const tool = buildSearchNotesTool({
+    tool: passthroughTool,
+    z,
+    ragVector: makeRagVector(async () => [[{ pageContent: 'hit', metadata: { noteId: 'n1', chunkId: 'c1' } }, 0.1]]),
+    ...stubs,
+    session,
+    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
+  })
+  await tool.execute({ query: 'q1' })
+  await tool.execute({ query: 'q2' })
+  await tool.execute({ query: 'q3' })
+  const blocked = await tool.execute({ query: 'q4' })
+  assert.equal(blocked.status, 'budget_exceeded')
 })

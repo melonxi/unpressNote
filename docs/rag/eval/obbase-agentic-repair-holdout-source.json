@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "purpose": "Independent repair-holdout candidate pool. Created after the original 59-question corpus-access development set was frozen.",
+  "records": [
+    {
+      "query": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+      "sourceRel": "01_项目/旅行Agent/interview/agent-loop-design.md",
+      "answerPoints": [
+        "Think：before_llm_call hook 先 flush pending system notes、做 compaction、注入 reflection，然后 LLM 以 streaming 方式输出文本和 tool calls",
+        "Act：如果有 tool calls，loop 先把 assistant tool_calls message 写入 runtime messages，再执行工具；读工具可并行，写工具顺序执行",
+        "Observe：工具结果以 Role.TOOL 追加回消息历史，触发 validator、soft judge、state update、trace/stats，再把 tool result 通过 SSE 发给前端",
+        "Transition：写状态工具成功后统一检测 phase / Phase 3 step 是否变化；变化时先 flush 历史，再重建短 runtime context"
+      ]
+    },
+    {
+      "query": "Travel Agent Pro 的上下文工程由哪六层组成？",
+      "sourceRel": "01_项目/旅行Agent/interview/context-engineering.md",
+      "answerPoints": [
+        "authority layering",
+        "runtime view",
+        "append-only history",
+        "phase boundary",
+        "token budget",
+        "cache-aware context"
+      ]
+    },
+    {
+      "query": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+      "sourceRel": "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+      "answerPoints": [
+        "给模型看的部分：name、description、parameters",
+        "给运行时看的部分：phases、side_effect、human_label 和 _fn"
+      ]
+    },
+    {
+      "query": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/01_loop.md",
+      "answerPoints": [
+        "记忆整合（asyncio.create_task）：后台异步执行，不阻塞当前消息处理",
+        "工具调用（tools.execute）：串行执行，每个工具结果都追加到消息历史后再进行下一次 LLM 调用",
+        "进度推送（publish_outbound 进度消息）：在工具执行前发给用户，实现实时反馈"
+      ]
+    },
+    {
+      "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/02_context.md",
+      "answerPoints": [
+        "Core Identity",
+        "Bootstrap 文件",
+        "Memory",
+        "Active Skills",
+        "Skills Summary"
+      ]
+    },
+    {
+      "query": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/03_memory.md",
+      "answerPoints": [
+        "MEMORY.md：Markdown 自由格式，LLM 每次覆盖重写，始终是全量最新状态",
+        "HISTORY.md：段落日志，只追加，永久保留所有历史"
+      ]
+    },
+    {
+      "query": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/04_skills.md",
+      "answerPoints": [
+        "workspace 技能优先级最高，同名时覆盖内置",
+        "builtin 技能只在 workspace 没有同名技能时生效"
+      ]
+    },
+    {
+      "query": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/05_subagent.md",
+      "answerPoints": [
+        "子 Agent 只能使用 read_file、write_file、edit_file、list_dir、exec、web_search、web_fetch",
+        "message 和 spawn_agent 是主 Agent 工具，子 Agent 没有这两个工具"
+      ]
+    },
+    {
+      "query": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+      "answerPoints": [
+        "ReAct 把 Thought、Action、Observation 交织在循环中，直到 LLM 不再生成 tool_calls",
+        "Plan-and-Execute 先由 LLM 生成完整步骤列表，再由 Executor 逐步执行，并可在每步后 Re-plan"
+      ]
+    },
+    {
+      "query": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+      "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "answerPoints": [
+        "不是语义相似就能触发，是精确的 token 序列匹配",
+        "任何一个 token 不同都会从该位置断裂，后续全部需要重新计算",
+        "顺序敏感，同样的内容换了位置也无法命中",
+        "跨模型不共享，不同模型的 KV 结构不同，缓存不能复用"
+      ]
+    },
+    {
+      "query": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+      "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+      "answerPoints": [
+        "循环开始之前（输入侧）",
+        "工具列表（能力侧）",
+        "循环每轮之间（中间件）",
+        "循环结束之后（输出侧）"
+      ]
+    },
+    {
+      "query": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+      "sourceRel": "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+      "answerPoints": [
+        "SystemMessage、HumanMessage、AIMessage",
+        "translate、explain、practice、analyze"
+      ]
+    },
+    {
+      "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+      "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+      "answerPoints": [
+        "提示链 Prompt Chaining",
+        "路由 Routing",
+        "并行 Parallelization",
+        "评估器-优化器 Evaluator-Optimizer"
+      ]
+    },
+    {
+      "query": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+      "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+      "answerPoints": [
+        "常驻层：身份定义、项目约定、绝对禁止项",
+        "按需加载：Skills 和领域知识",
+        "运行时注入：当前时间、渠道 ID、用户偏好",
+        "记忆层：跨会话经验写入 MEMORY.md",
+        "系统层：Hooks 或代码规则处理确定性逻辑"
+      ]
+    },
+    {
+      "query": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+      "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "answerPoints": [
+        "系统提示",
+        "工具定义",
+        "长文档 / 知识库内容",
+        "会话历史",
+        "当前用户输入",
+        "动态信息"
+      ]
+    },
+    {
+      "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+      "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+      "answerPoints": [
+        "状态属于外部系统，不属于推理内核",
+        "主循环只负责把模型和外部系统连接起来，不承担业务状态编排"
+      ]
+    }
+  ]
+}

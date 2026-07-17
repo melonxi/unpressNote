@@ -1,0 +1,2781 @@
+{
+  "generatedAt": "2026-07-17T11:36:16.972Z",
+  "config": {
+    "vectorStoreDirectory": "/var/folders/5z/vxp171h57yb860m26k4lyzvh0000gn/T/unpressnote-obbase-real/LanceDB/ragVectorStore",
+    "questionsPath": "docs/rag/eval/obbase-agentic-repair-holdout-source.json",
+    "questionOverridesPath": "none",
+    "splitManifestPath": "docs/rag/eval/obbase-agentic-repair-holdout-manifest.json",
+    "reportPath": "docs/rag/eval/latest-agentic-report.deepseek-v4-flash.repair-holdout-both.json",
+    "summaryPath": "docs/rag/eval/latest-agentic-summary.deepseek-v4-flash.repair-holdout-both.md",
+    "embedding": {
+      "interfaceType": "transformers",
+      "model": "bge-m3",
+      "dtype": "q8",
+      "revision": "4de13258303883538bd53b696b452bf8099f0858"
+    },
+    "chatProfile": {
+      "interfaceType": "openaiCompatible",
+      "provider": "AgenticEval",
+      "openaiCompatible": {
+        "model": "deepseek-v4-flash",
+        "baseURL": "https://api.deepseek.com",
+        "apiKey": "[redacted]"
+      },
+      "modelOptions": {
+        "temperature": 0
+      }
+    },
+    "judgeMode": "deterministic",
+    "evalSplit": "holdout",
+    "evalObjectives": [],
+    "judgeProfile": null,
+    "k": 5,
+    "maxSteps": 6,
+    "limit": null,
+    "ids": [
+      "obbase-001",
+      "obbase-002",
+      "obbase-003",
+      "obbase-004",
+      "obbase-005",
+      "obbase-006",
+      "obbase-007",
+      "obbase-008",
+      "obbase-009",
+      "obbase-010",
+      "obbase-011",
+      "obbase-012",
+      "obbase-013",
+      "obbase-014",
+      "obbase-015",
+      "obbase-016"
+    ],
+    "skipModes": [
+      "forced-rag"
+    ],
+    "adaptiveDisable": false
+  },
+  "perQuestion": [
+    {
+      "id": "obbase-001",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 28119,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 3,
+            "promptTokens": 41509,
+            "completionTokens": 1733,
+            "totalTokens": 43242,
+            "complete": true
+          },
+          "evidenceCount": 10,
+          "answerPreview": "## Travel Agent Pro Agent Loop 的完整阶段\n\n笔记中明确将 Agent Loop 的 mental model 总结为 **四层**，Think-Act-Observe 是主线骨架，之上还有第四个核心阶段——**Transition**：写状态工具成功后统一检测阶段变化，变化时先 flush 历史，再重建短 runtime context，**避免旧阶段上下文污染新阶",
+          "citationIds": [
+            "4",
+            "6",
+            "1",
+            "2",
+            "5",
+            "9"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "Think：before_llm_call hook 先 flush pending system notes、做 compaction、注入 reflection，然后 LLM 以 streaming 方式输出文本和 tool calls",
+                "Act：如果有 tool calls，loop 先把 assistant tool_calls message 写入 runtime messages，再执行工具；读工具可并行，写工具顺序执行",
+                "Observe：工具结果以 Role.TOOL 追加回消息历史，触发 validator、soft judge、state update、trace/stats，再把 tool result 通过 SSE 发给前端",
+                "Transition：写状态工具成功后统一检测 phase / Phase 3 step 是否变化；变化时先 flush 历史，再重建短 runtime context"
+              ],
+              "total": 4,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "4",
+                "6",
+                "1",
+                "2",
+                "5",
+                "9"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Travel Agent Pro Agent Loop 阶段 Think Act Observe",
+              "usedCursor": false,
+              "evidenceCount": 10,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.95,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Travel Agent Pro Agent Loop 阶段 Think Act Observe",
+                  "Travel Agent Pro Agent Loop 流程中的思考、行动、观察阶段",
+                  "Think Act Observe 步骤在 Travel Agent Pro Agent Loop 中的作用"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 10,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 14787
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-002",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Travel Agent Pro 的上下文工程由哪六层组成？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 9096,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 29287,
+            "completionTokens": 583,
+            "totalTokens": 29870,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "Travel Agent Pro 的 system message 由 `ContextManager.build_system_message()` 拼装，共 **六层** [1]：\n\n1. **soul.md**：全局角色和行为基调。\n2. **当前时间上下文**：本地日期、时间、时区，相对日期解释基准。\n3. **工具使用硬规则**：什么时候必须调用状态写工具，什么时候不能把推断写进状态，什",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "authority layering",
+                "runtime view",
+                "append-only history",
+                "phase boundary",
+                "token budget",
+                "cache-aware context"
+              ],
+              "total": 6,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Travel Agent Pro 上下文工程 六层",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Travel Agent Pro 上下文工程 六层",
+                  "Travel Agent Pro 上下文工程的六层结构是什么？",
+                  "请解释 Travel Agent Pro 上下文工程中的六个层级。"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 4143
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-003",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 27303,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 27260,
+            "completionTokens": 2020,
+            "totalTokens": 29280,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "Travel Agent Pro 的 `@tool` 装饰器把一个 async Python 函数包装成 **ToolDef**，同时服务模型和运行时两个世界 [2][4]。\n\n### ToolDef 包含的全部字段\n\n`ToolDef` 包含 6 个字段：**name**、**description**、**phases**、**parameters**、**side_effect**、**hu",
+          "citationIds": [
+            "2",
+            "4",
+            "5"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "给模型看的部分：name、description、parameters",
+                "给运行时看的部分：phases、side_effect、human_label 和 _fn"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "2",
+                "4",
+                "5"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Travel Agent Pro tool 抽象 模型 运行时 字段",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Travel Agent Pro tool 抽象 模型 运行时 字段",
+                  "Travel Agent Pro 工具的抽象模型运行时字段是什么？",
+                  "如何理解 Travel Agent Pro 工具中抽象模型的运行时字段？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 9103
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-004",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 46100,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 3,
+            "promptTokens": 33204,
+            "completionTokens": 4064,
+            "totalTokens": 37268,
+            "complete": true
+          },
+          "evidenceCount": 8,
+          "answerPreview": "根据笔记中的相关记录，以下是 nanobot 的 Agent Loop 中三个机制的详细执行方式：\n\n---\n\n## 1. 记忆整合（Memory Consolidation）\n\nnanobot 采用 **双层记忆系统** [1]：\n\n| 层级 | 存储 | 说明 |\n|------|------|------|\n| **短期记忆 (Session)** | `sessions/{channel}",
+          "citationIds": [
+            "1",
+            "6",
+            "4",
+            "2",
+            "7",
+            "3",
+            "8"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "记忆整合（asyncio.create_task）：后台异步执行，不阻塞当前消息处理",
+                "工具调用（tools.execute）：串行执行，每个工具结果都追加到消息历史后再进行下一次 LLM 调用",
+                "进度推送（publish_outbound 进度消息）：在工具执行前发给用户，实现实时反馈"
+              ],
+              "total": 3,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "1",
+                "6",
+                "4",
+                "2",
+                "7",
+                "3",
+                "8"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "nanobot Agent Loop 记忆整合 工具调用 进度推送",
+              "usedCursor": false,
+              "evidenceCount": 8,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "no_evidence",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0.6,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "abstain",
+            "missingAspects": [
+              "进度推送"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "nanobot Agent Loop 记忆整合 工具调用 进度推送",
+                  "nanobot Agent Loop 中的记忆整合、工具调用及进度推送机制是怎样的？",
+                  "如何实现 nanobot Agent 循环中的记忆融合、工具调用与进度更新？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 8,
+                "readiness": {
+                  "label": "no_evidence",
+                  "confidence": 0.6,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "abstain",
+            "warnings": [],
+            "totalMs": 21209
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-005",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "nanobot 的 system prompt 是按什么顺序拼装的？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 14108,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 26108,
+            "completionTokens": 582,
+            "totalTokens": 26690,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "Nanobot 的 system prompt 由 `ContextBuilder.build_system_prompt()`（第 30–73 行）用 `\"\\n\\n---\\n\\n\"` 分隔，按以下顺序依次拼装 [1][2]：\n\n| 优先级 | 片段 | 来源 | 特点 |\n|---|---|---|---|\n| **1** | **Core Identity** | `_get_identity",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "Core Identity",
+                "Bootstrap 文件",
+                "Memory",
+                "Active Skills",
+                "Skills Summary"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "nanobot system prompt 拼装顺序",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "nanobot system prompt 拼装顺序",
+                  "nanobot system prompt 的组装顺序是什么",
+                  "如何确定 nanobot system prompt 的拼装步骤"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 8302
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-006",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 25241,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 3,
+            "promptTokens": 37961,
+            "completionTokens": 1520,
+            "totalTokens": 39481,
+            "complete": true
+          },
+          "evidenceCount": 8,
+          "answerPreview": "## MEMORY.md vs HISTORY.md 在 nanobot 记忆系统中的区别\n\n在 nanobot 的**双层记忆系统**中，这两个文件都是长期记忆的组成部分，但用途和机制完全不同：\n\n---\n\n### MEMORY.md — \"知识手册\"（长期事实）[1]\n\n| 维度 | 说明 |\n|------|------|\n| **存什么** | 重要事实、用户偏好、项目背景等**结构化信息",
+          "citationIds": [
+            "1",
+            "8",
+            "6",
+            "3",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "MEMORY.md：Markdown 自由格式，LLM 每次覆盖重写，始终是全量最新状态",
+                "HISTORY.md：段落日志，只追加，永久保留所有历史"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "1",
+                "8",
+                "6",
+                "3",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "nanobot MEMORY.md HISTORY.md 记忆系统 区别",
+              "usedCursor": false,
+              "evidenceCount": 8,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [
+              "具体对比表或详细差异点可能未完全展开"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "nanobot MEMORY.md HISTORY.md 记忆系统 区别",
+                  "nanobot中的MEMORY.md、HISTORY.md和记忆系统之间有什么差异？",
+                  "nanobot的MEMORY.md与HISTORY.md以及记忆系统三者存在哪些不同？",
+                  "MEMORY.md HISTORY.md MEMORY HISTORY"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 8,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 13243
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-007",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 13319,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 27622,
+            "completionTokens": 635,
+            "totalTokens": 28257,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "## Nanobot 技能发现的覆盖优先级\n\n根据笔记中的记录，技能发现的优先级规则如下 [1]：\n\n| 优先级 | 来源 | 路径 | 覆盖关系 |\n|---|---|---|---|\n| **1（最高）** | **workspace** | `{workspace}/skills/{name}/SKILL.md` | **同名时覆盖内置** |\n| **2（兜底）** | **builtin",
+          "citationIds": [
+            "1",
+            "2",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "workspace 技能优先级最高，同名时覆盖内置",
+                "builtin 技能只在 workspace 没有同名技能时生效"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "nanobot 技能发现 workspace builtin 覆盖优先级",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "nanobot 技能发现 workspace builtin 覆盖优先级",
+                  "nanobot技能发现中工作区内建的覆盖优先级是怎样的？",
+                  "在nanobot的技能发现里，workspace builtin的优先级覆盖规则是什么？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 5571
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-008",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 17861,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 32374,
+            "completionTokens": 927,
+            "totalTokens": 33301,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据笔记中的记录，子 Agent 不能使用 `message` 和 `spawn_agent` 是**架构上的有意隔离设计**，原因如下：\n\n---\n\n### 1. `message` 工具不可用 → 不允许子 Agent 直接与用户交互\n\n子 Agent 被设计为**后台执行隔离任务**，不应该直接向用户发送消息。它的执行结果并不直接告知用户，而是通过 `_announce_result()` ",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "子 Agent 只能使用 read_file、write_file、edit_file、list_dir、exec、web_search、web_fetch",
+                "message 和 spawn_agent 是主 Agent 工具，子 Agent 没有这两个工具"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "nanobot 子 Agent message spawn_agent 为什么不能使用",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "nanobot 子 Agent message spawn_agent 为什么不能使用",
+                  "nanobot 子 Agent 的 message spawn_agent 为何无法调用",
+                  "为什么 nanobot 子 Agent 的 spawn_agent 消息不能使用",
+                  "spawn_agent"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 6841
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-009",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 37549,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 3,
+            "promptTokens": 39630,
+            "completionTokens": 2740,
+            "totalTokens": 42370,
+            "complete": true
+          },
+          "evidenceCount": 8,
+          "answerPreview": "你的笔记里对这两种模式有很清晰的对比记录，以下是核心执行差异：\n\n---\n\n## 核心执行差异\n\n### 1. 执行流程结构不同\n\n**ReAct Loop** — 推理与行动**交织**在一个循环里 [1]：\n\n```\nwhile has_tool_calls:\n    Thought     → 内部推理（Chain-of-Thought）\n    Action      → 调用工具 / 操",
+          "citationIds": [
+            "1",
+            "5",
+            "2",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "ReAct 把 Thought、Action、Observation 交织在循环中，直到 LLM 不再生成 tool_calls",
+                "Plan-and-Execute 先由 LLM 生成完整步骤列表，再由 Executor 逐步执行，并可在每步后 Re-plan"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "5",
+                "2",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "ReAct Loop Plan-and-Execute 核心执行差异 比较",
+              "usedCursor": false,
+              "evidenceCount": 8,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "no_evidence",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0.95,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "abstain",
+            "missingAspects": [
+              "Plan-and-Execute 的定义与执行流程",
+              "ReAct 与 Plan-and-Execute 的对比分析"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "ReAct Loop Plan-and-Execute 核心执行差异 比较",
+                  "比较 ReAct 循环与计划-执行机制的核心执行区别",
+                  "ReAct Loop 和 Plan-and-Execute 在执行流程上的主要差异有哪些",
+                  "ReAct"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 8,
+                "readiness": {
+                  "label": "no_evidence",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "abstain",
+            "warnings": [],
+            "totalMs": 14925
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-010",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 14861,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 30482,
+            "completionTokens": 844,
+            "totalTokens": 31326,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "你的笔记 **《Agent Prompt Caching 原理与缓存友好设计》** 的「精确前缀匹配：缓存命中的唯一条件」一节对此有详细记录，核心硬约束如下 [1]：\n\n---\n\n### 1. 精确 token 序列匹配，不是语义相似\n> **不是语义相似就能触发**，是精确的 token 序列匹配 [1]\n\n缓存完全按照 token 级别逐字节比对，语义相近但表述不同的内容不会命中。\n\n### ",
+          "citationIds": [
+            "1",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "不是语义相似就能触发，是精确的 token 序列匹配",
+                "任何一个 token 不同都会从该位置断裂，后续全部需要重新计算",
+                "顺序敏感，同样的内容换了位置也无法命中",
+                "跨模型不共享，不同模型的 KV 结构不同，缓存不能复用"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Prompt Caching 精确前缀匹配 硬约束",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Prompt Caching 精确前缀匹配 硬约束",
+                  "硬约束下的Prompt Caching精确前缀匹配",
+                  "精确前缀匹配是Prompt Caching的硬约束"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 5698
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-011",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 11667,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 29691,
+            "completionTokens": 722,
+            "totalTokens": 30413,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "## 为什么新能力不需要改主循环\n\n核心原因：**每种新能力都有自己的接入点，而这些接入点全在循环外面**[2]。\n\n用笔记里的架构分工来解释这句话就是：\n\n- **模型** 负责在当前上下文里推理下一步\n- **外部系统** 负责提供工具、管理状态、施加边界\n- **主循环** 只负责把两者连接起来\n\n主循环的核心逻辑始终只有两件事：调用模型 → 看模型是要调工具还是返回文本。新能力都「叠加」在",
+          "citationIds": [
+            "2",
+            "5",
+            "3",
+            "4",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "循环开始之前（输入侧）",
+                "工具列表（能力侧）",
+                "循环每轮之间（中间件）",
+                "循环结束之后（输出侧）"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "5",
+                "3",
+                "4",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent 新能力 不需要改主循环 四个接入点",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent 新能力 不需要改主循环 四个接入点",
+                  "Agent新能力如何在不修改主循环的前提下利用四个接入点？",
+                  "怎样通过四个接入点赋予Agent新能力且无需改动主循环？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 4141
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-012",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 18794,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 35413,
+            "completionTokens": 1172,
+            "totalTokens": 36585,
+            "complete": true
+          },
+          "evidenceCount": 8,
+          "answerPreview": "根据你的笔记，以下是 LangChain 翻译器项目的相关设计：\n\n---\n\n## 一、对话使用的消息类型\n\nLangChain 用 **三种消息类型** 描述一次对话 [1][8]：\n\n| 类型 | 用途 | 类比 |\n|---|---|---|\n| **SystemMessage** | 给 LLM 定规则、定角色 | 你在面试前给候选人的岗位说明书 |\n| **HumanMessage** ",
+          "citationIds": [
+            "1",
+            "8",
+            "7",
+            "4",
+            "5"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "translate、explain、practice、analyze"
+              ],
+              "missing": [
+                "SystemMessage、HumanMessage、AIMessage"
+              ],
+              "total": 2,
+              "coverage": 0.5
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "8",
+                "7",
+                "4",
+                "5"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "LangChain 翻译器项目 消息类型 意图分类",
+              "usedCursor": false,
+              "evidenceCount": 8,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "LangChain 翻译器项目 消息类型 意图分类",
+                  "LangChain翻译器项目中的消息类型该如何进行意图分类？",
+                  "在LangChain翻译器项目中，意图分类与消息类型的关系是什么？",
+                  "LangChain"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 8,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 8309
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-013",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Agent 原理文章列出的五种常见控制模式是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 13470,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 28702,
+            "completionTokens": 558,
+            "totalTokens": 29260,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中收藏的《你不知道的 Agent：原理、架构与工程实践》文章，五种常见控制模式如下 [1]：\n\n---\n\n### 1. 提示链（Prompt Chaining）\n任务拆成顺序步骤，每步 LLM 处理上一步的输出，中间可加代码检查点。适合**生成后翻译、先写大纲再写正文**这类线性流程。\n\n### 2. 路由（Routing）\n对输入分类，定向到对应的专用处理流程。简单问题走轻量模型，复杂",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "提示链 Prompt Chaining",
+                "路由 Routing",
+                "并行 Parallelization",
+                "评估器-优化器 Evaluator-Optimizer"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent 原理 五种常见控制模式",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent 原理 五种常见控制模式",
+                  "智能体的基本原理中包括哪五种常见控制模式？",
+                  "请介绍Agent原理的五种典型控制方式。"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 7920
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-014",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 22379,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 37085,
+            "completionTokens": 1118,
+            "totalTokens": 38203,
+            "complete": true
+          },
+          "evidenceCount": 8,
+          "answerPreview": "根据你笔记中记录的「上下文五层结构」[1]，以及《你不知道的 Agent：原理、架构与工程实践》中的分层设计[2]，各层的内容和定位如下：\n\n---\n\n## 1. 常驻层\n\n| 内容 | 说明 |\n|---|---|\n| **身份定义** | 你是谁（角色设定） |\n| **规则 / 禁止项** | 项目约定、绝对禁止项，每次会话都必须成立的内容 |\n| **核心行为约束** | 例如\"不推荐危险",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "常驻层：身份定义、项目约定、绝对禁止项",
+                "按需加载：Skills 和领域知识",
+                "运行时注入：当前时间、渠道 ID、用户偏好",
+                "记忆层：跨会话经验写入 MEMORY.md",
+                "系统层：Hooks 或代码规则处理确定性逻辑"
+              ],
+              "total": 5,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent 原理 上下文分层 常驻 按需加载 运行时注入 记忆层 系统层",
+              "usedCursor": false,
+              "evidenceCount": 8,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent 原理 上下文分层 常驻 按需加载 运行时注入 记忆层 系统层",
+                  "Agent机制中上下文分层的常驻、按需加载、运行时注入以及记忆层和系统层的原理是什么？",
+                  "如何理解Agent的上下文分层设计，包括常驻与按需加载、运行时注入，以及记忆层和系统层的协同作用？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 8,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 10722
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-015",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 15896,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 3,
+            "promptTokens": 32881,
+            "completionTokens": 946,
+            "totalTokens": 33827,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "Prompt Caching 的上下文排布核心原则是 **稳定性递减排列** [2][3]——越靠前的内容越不应该变，因为缓存命中的条件是**精确前缀匹配，逐 token 比对**，任何一个 token 不同都会从该位置断裂，后续全部需要重新计算 [4][5]。\n\n推荐的稳定性顺序如下（从高到低）[1][3]：\n\n| 位置 | 内容 | 稳定性 |\n|------|------|--------|",
+          "citationIds": [
+            "2",
+            "3",
+            "4",
+            "5",
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "系统提示",
+                "工具定义",
+                "长文档 / 知识库内容",
+                "会话历史",
+                "当前用户输入",
+                "动态信息"
+              ],
+              "missing": [],
+              "total": 6,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "3",
+                "4",
+                "5",
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Prompt Caching 上下文排布 稳定性顺序",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.95,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 1,
+            "fastPathReason": null
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Prompt Caching 上下文排布 稳定性顺序",
+                  "如何保证 Prompt Caching 中上下文排布的稳定性顺序？",
+                  "在 Prompt Caching 场景下，上下文排布的稳定性顺序应该如何安排？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 7675
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-016",
+      "category": "?",
+      "evalSplit": "holdout",
+      "evalObjectives": [],
+      "question": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 15155,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 2,
+            "promptTokens": 35324,
+            "completionTokens": 716,
+            "totalTokens": 36040,
+            "complete": true
+          },
+          "evidenceCount": 5,
+          "answerPreview": "你的笔记里对此有非常清晰的总结。把 Agent 主循环写成巨大状态机，系统会**同时失去三样东西** [1]：\n\n---\n\n### 1. 可替换性\n\n**模型、工具、存储层本来都可以独立替换**；如果状态转移写死在循环里，每加一个能力都要改内核 [1]。\n\n现在你的主循环只做两件事：问模型\"下一步干什么\" → 看回答\"要调工具就调，不调就结束\"。模型可以换、工具列表可以换、存储后端可以换，循环一行",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "状态属于外部系统，不属于推理内核",
+                "主循环只负责把模型和外部系统连接起来，不承担业务状态编排"
+              ],
+              "total": 2,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent 主循环 巨大的状态机 为什么不应该",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent 主循环 巨大的状态机 为什么不应该",
+                  "为什么不应该将Agent主循环实现为一个巨大的状态机？",
+                  "Agent主循环设计成庞大状态机为何不推荐？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "warnings": [],
+            "totalMs": 4230
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "byMode": {
+      "agentic": {
+        "positive": {
+          "count": 16,
+          "toolCallRate": 1,
+          "hitRate": 0.8125,
+          "latencyP50": 15896,
+          "latencyP95": 46100
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.3125,
+          "assertionCoverage": 0.34375,
+          "citationSupportPassRate": 0.8125,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        },
+        "usage": {
+          "scored": 16,
+          "complete": true,
+          "promptTokens": {
+            "total": 524533,
+            "avg": 32783.3125,
+            "p50": 32374,
+            "p95": 41509
+          },
+          "completionTokens": {
+            "total": 20880,
+            "avg": 1305,
+            "p50": 927,
+            "p95": 4064
+          },
+          "totalTokens": {
+            "total": 545413,
+            "avg": 34088.3125,
+            "p50": 33301,
+            "p95": 43242
+          }
+        }
+      },
+      "forced-rag": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        },
+        "usage": {
+          "scored": 0,
+          "complete": false,
+          "promptTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          },
+          "completionTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          },
+          "totalTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          }
+        }
+      }
+    },
+    "gates": {
+      "agentic": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.3125,
+          "assertionCoverage": 0.34375,
+          "citationSupportPassRate": 0.8125,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "bySplit": {
+      "holdout": {
+        "agentic": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.8125,
+            "latencyP50": 15896,
+            "latencyP95": 46100
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.3125,
+            "assertionCoverage": 0.34375,
+            "citationSupportPassRate": 0.8125,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 16,
+            "complete": true,
+            "promptTokens": {
+              "total": 524533,
+              "avg": 32783.3125,
+              "p50": 32374,
+              "p95": 41509
+            },
+            "completionTokens": {
+              "total": 20880,
+              "avg": 1305,
+              "p50": 927,
+              "p95": 4064
+            },
+            "totalTokens": {
+              "total": 545413,
+              "avg": 34088.3125,
+              "p50": 33301,
+              "p95": 43242
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 0,
+            "complete": false,
+            "promptTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "completionTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "totalTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    },
+    "byObjective": {},
+    "byCategory": {
+      "?": {
+        "agentic": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.8125,
+            "latencyP50": 15896,
+            "latencyP95": 46100
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.3125,
+            "assertionCoverage": 0.34375,
+            "citationSupportPassRate": 0.8125,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 16,
+            "complete": true,
+            "promptTokens": {
+              "total": 524533,
+              "avg": 32783.3125,
+              "p50": 32374,
+              "p95": 41509
+            },
+            "completionTokens": {
+              "total": 20880,
+              "avg": 1305,
+              "p50": 927,
+              "p95": 4064
+            },
+            "totalTokens": {
+              "total": 545413,
+              "avg": 34088.3125,
+              "p50": 33301,
+              "p95": 43242
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 0,
+            "complete": false,
+            "promptTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "completionTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "totalTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    },
+    "adaptiveReadiness": {
+      "scored": 0,
+      "initialLabelAccuracy": null,
+      "fallbackActionAccuracy": null,
+      "finalLabelAccuracy": null,
+      "byExpectedInitialLabel": {},
+      "confidentEnoughFastPathRate": null,
+      "judgeCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "toolCallsPerQuestion": {
+        "avg": 1,
+        "max": 1
+      },
+      "searchNotesCallsPerQuestion": {
+        "avg": 1,
+        "max": 1
+      },
+      "repeatedSearchRate": 0
+    },
+    "adaptiveOutcome": {
+      "joined": 0,
+      "scored": 0,
+      "deterministicPassDelta": 0,
+      "assertionCoverageDelta": 0,
+      "citationSupportDelta": 0,
+      "abstentionCorrectDelta": null,
+      "latencyDeltaMs": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "agentic": {
+      "positive": {
+        "count": 16,
+        "toolCallRate": 1,
+        "hitRate": 0.8125,
+        "latencyP50": 15896,
+        "latencyP95": 46100
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 16,
+        "deterministicPassRate": 0.3125,
+        "assertionCoverage": 0.34375,
+        "citationSupportPassRate": 0.8125,
+        "forbiddenViolationRate": 0,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      },
+      "usage": {
+        "scored": 16,
+        "complete": true,
+        "promptTokens": {
+          "total": 524533,
+          "avg": 32783.3125,
+          "p50": 32374,
+          "p95": 41509
+        },
+        "completionTokens": {
+          "total": 20880,
+          "avg": 1305,
+          "p50": 927,
+          "p95": 4064
+        },
+        "totalTokens": {
+          "total": 545413,
+          "avg": 34088.3125,
+          "p50": 33301,
+          "p95": 43242
+        }
+      }
+    },
+    "forced-rag": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      },
+      "usage": {
+        "scored": 0,
+        "complete": false,
+        "promptTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        },
+        "completionTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        },
+        "totalTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        }
+      }
+    }
+  }
+}

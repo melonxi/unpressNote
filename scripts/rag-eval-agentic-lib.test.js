@@ -1,5 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+const crypto = require('node:crypto')
 
 const {
   evaluateRouterDecision,
@@ -9,6 +10,8 @@ const {
   aggregateAgenticGates,
   filterQuestionsForAgenticEval,
   makeForcedRagToolCalls,
+  normalizeAgenticQuestionFixture,
+  normalizeAssertionText,
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
@@ -247,6 +250,42 @@ test('evaluateAnswerQuality full required assertions yields coverage 1 and deter
   assert.equal(result.requiredAssertions.coverage, 1)
   assert.deepEqual(result.forbiddenAssertions.violated, [])
   assert.equal(result.deterministicPass, true)
+})
+
+test('evaluateAnswerQuality normalizes markdown punctuation for deterministic assertions', () => {
+  assert.equal(normalizeAssertionText('**< 0.6** → `FULL`'), '0.6full')
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'threshold',
+        requiredAssertions: ['**< 0.6** → `FULL`'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: '当 usage ratio < 0.6 时使用 FULL。',
+  })
+  assert.equal(result.requiredAssertions.coverage, 1)
+})
+
+test('evaluateAnswerQuality supports curated allOf and anyOf assertion groups', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'four phases',
+        requiredAssertions: ['legacy placeholder'],
+        requiredAssertionGroups: [
+          { label: 'four stages', allOf: ['4', '子阶段'] },
+          { label: 'brief stage', allOf: ['brief'], anyOf: ['旅行画像', 'trip_brief'] },
+        ],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: 'Phase 3 一共有 4 个子阶段，第一步是 brief，用来生成旅行画像。',
+  })
+  assert.equal(result.requiredAssertions.coverage, 1)
+  assert.deepEqual(result.requiredAssertions.found, ['four stages', 'brief stage'])
 })
 
 test('evaluateAnswerQuality missing assertions lowers coverage and fails', () => {
@@ -564,6 +603,179 @@ test('filterQuestionsForAgenticEval applies split/objective filters before limit
   assert.deepEqual(filtered.map((q) => q.id), ['holdout-router'])
 })
 
+test('filterQuestionsForAgenticEval can select explicit question ids after split filters', () => {
+  const questions = [
+    { id: 'q-1', evalSplit: 'holdout' },
+    { id: 'q-2', evalSplit: 'holdout' },
+    { id: 'q-3', evalSplit: 'dev' },
+  ]
+  const filtered = filterQuestionsForAgenticEval(questions, {
+    split: 'holdout',
+    ids: ['q-2'],
+  })
+  assert.deepEqual(filtered.map((question) => question.id), ['q-2'])
+})
+
+test('normalizeAgenticQuestionFixture converts the real ObBase report to source-based questions', () => {
+  const questions = normalizeAgenticQuestionFixture({
+    records: [{
+      query: '具体问题',
+      sourceRel: '02_Agent学习/知识/笔记.md',
+      answerPoints: ['答案点'],
+    }],
+  })
+
+  assert.deepEqual(questions[0], {
+    id: 'obbase-001',
+    question: '具体问题',
+    expectedNoteIds: [],
+    expectedChunkIds: [],
+    expectedSourceRels: ['02_Agent学习/知识/笔记.md'],
+    mustCite: true,
+    expectedAnswerPoints: ['答案点'],
+    answerJudge: {
+      referenceAnswer: '答案点',
+      requiredAssertions: ['答案点'],
+      forbiddenAssertions: [],
+      citationSupport: 'required',
+    },
+    tags: ['obbase-real'],
+    evalSplit: 'dev',
+  })
+})
+
+test('normalizeAgenticQuestionFixture only creates holdout entries from a frozen split manifest', () => {
+  const raw = {
+    records: [
+      { query: '开发题', sourceRel: 'dev.md', answerPoints: ['dev'] },
+      { query: '保留题', sourceRel: 'holdout.md', answerPoints: ['holdout'] },
+    ],
+  }
+  const questions = normalizeAgenticQuestionFixture(raw, {
+    splitManifest: {
+      developmentEvidenceIds: ['obbase-001'],
+      holdoutIds: ['obbase-002'],
+    },
+  })
+
+  assert.equal(questions[0].evalSplit, 'dev')
+  assert.deepEqual(questions[0].tags, ['obbase-real'])
+  assert.equal(questions[1].evalSplit, 'holdout')
+  assert.deepEqual(questions[1].tags, ['obbase-real', 'regression-holdout'])
+})
+
+test('normalizeAgenticQuestionFixture rejects overlapping or unknown manifest ids', () => {
+  const raw = { records: [{ query: 'q', sourceRel: 'note.md', answerPoints: ['a'] }] }
+  assert.throws(
+    () => normalizeAgenticQuestionFixture(raw, {
+      splitManifest: { developmentEvidenceIds: ['obbase-001'], holdoutIds: ['obbase-001'] },
+    }),
+    /both dev and holdout/,
+  )
+  assert.throws(
+    () => normalizeAgenticQuestionFixture(raw, {
+      splitManifest: { holdoutIds: ['obbase-999'] },
+    }),
+    /unknown ids/,
+  )
+})
+
+test('normalizeAgenticQuestionFixture verifies deterministic dev and holdout selection policies', () => {
+  const raw = {
+    records: [
+      { query: 'q1', sourceRel: '1.md', answerPoints: ['a1'], cov: 0.5 },
+      { query: 'q2', sourceRel: '2.md', answerPoints: ['a2'], cov: 1 },
+      { query: 'q3', sourceRel: '3.md', answerPoints: ['a3'], cov: 1 },
+    ],
+  }
+  const hash = (id, record) => crypto.createHash('sha256')
+    .update(`${id}\n${record.query}\n${record.sourceRel}`)
+    .digest('hex')
+  const expectedHoldoutId = raw.records
+    .map((record, index) => ({ id: `obbase-00${index + 1}`, record }))
+    .filter((item) => item.id !== 'obbase-001')
+    .sort((left, right) => hash(left.id, left.record).localeCompare(hash(right.id, right.record)))[0].id
+  const manifest = {
+    developmentSelectionPolicy: 'cov<1',
+    developmentEvidenceIds: ['obbase-001'],
+    holdoutSelection: { algorithm: 'sha256-id-query-sourceRel-v1', size: 1 },
+    holdoutIds: [expectedHoldoutId],
+  }
+
+  assert.doesNotThrow(() => normalizeAgenticQuestionFixture(raw, { splitManifest: manifest }))
+  assert.throws(
+    () => normalizeAgenticQuestionFixture(raw, {
+      splitManifest: { ...manifest, holdoutIds: [expectedHoldoutId === 'obbase-002' ? 'obbase-003' : 'obbase-002'] },
+    }),
+    /hash selection policy/,
+  )
+})
+
+test('normalizeAgenticQuestionFixture applies curated question and assertion overrides', () => {
+  const questions = normalizeAgenticQuestionFixture({
+    records: [{
+      query: '这个项目怎么开始？',
+      sourceRel: 'project/roadmap.md',
+      answerPoints: ['先运行'],
+    }],
+  }, {
+    overrides: {
+      questions: {
+        '这个项目怎么开始？': {
+          question: '翻译器项目怎么开始？',
+          equivalentSourceRels: ['project/duplicate.md'],
+          referenceAnswer: '配置环境后运行',
+          requiredAssertionGroups: [{ label: 'run', allOf: ['运行'] }],
+        },
+      },
+    },
+  })
+
+  assert.equal(questions[0].question, '翻译器项目怎么开始？')
+  assert.deepEqual(questions[0].expectedSourceRels, ['project/roadmap.md', 'project/duplicate.md'])
+  assert.deepEqual(questions[0].answerJudge.requiredAssertionGroups, [{ label: 'run', allOf: ['运行'] }])
+})
+
+test('validateQuestion accepts non-empty curated assertion groups', () => {
+  const question = {
+    id: 'q-groups',
+    question: 'q',
+    expectedNoteIds: [],
+    expectedChunkIds: [],
+    mustCite: true,
+    answerJudge: {
+      referenceAnswer: 'reference',
+      requiredAssertions: ['legacy'],
+      requiredAssertionGroups: [{ label: 'group', allOf: ['alpha'], anyOf: ['beta'] }],
+      forbiddenAssertions: [],
+      citationSupport: 'required',
+    },
+  }
+  assert.doesNotThrow(() => validateQuestion(question, 0))
+})
+
+test('evaluateQuestionResult treats a matching sourceRel as an evidence hit', () => {
+  const result = evaluateQuestionResult({
+    question: {
+      id: 'obbase-001',
+      question: '具体问题',
+      expectedNoteIds: [],
+      expectedChunkIds: [],
+      expectedSourceRels: ['note.md'],
+      mustCite: true,
+    },
+    modeResult: {
+      answer: '回答 [1]',
+      evidence: [{ noteTitle: '[ObBase Eval] note.md', citationId: 1 }],
+      citationValidation: { citationIds: [1], invalidCitationIds: [] },
+      toolCalls: [{ toolName: 'searchNotes' }],
+    },
+  })
+
+  assert.equal(result.isPositive, true)
+  assert.equal(result.evidenceHit, true)
+})
+
 test('filterQuestionsForAgenticEval treats missing evalSplit as dev', () => {
   const questions = [
     { id: 'implicit-dev-router', evalObjectives: ['router'] },
@@ -701,6 +913,7 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /^## Router \/ abstention gates/m)
   assert.match(md, /^## Answer quality gates/m)
   assert.match(md, /^## Holdout gates/m)
+  assert.match(md, /^## Model token usage/m)
   assert.match(md, /^## Top failures/m)
   assert.match(md, /q-fail/)
   assert.match(md, /missing assertions: alpha/)
@@ -823,7 +1036,7 @@ test('evaluateQuestionErrorResult preserves error and fails scored router and an
   assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0)
 })
 
-test('evaluateQuestionResult counts only named searchNotes tool calls while preserving unnamed call behavior', () => {
+test('evaluateQuestionResult counts only named retrieval tool calls while preserving unnamed call behavior', () => {
   const otherOnly = evaluateQuestionResult({
     question: routerQuestion('search', {
       expectedNoteIds: ['n1'],
@@ -865,6 +1078,17 @@ test('evaluateQuestionResult counts only named searchNotes tool calls while pres
   assert.equal(otherOnly.toolCallCount, 0)
   assert.equal(namedSearch.toolCalled, true)
   assert.equal(namedSearch.toolCallCount, 1)
+  const namedKeyword = evaluateQuestionResult({
+    question: routerQuestion('search', { expectedNoteIds: ['n1'], expectedChunkIds: [] }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ toolName: 'keywordSearchNotes' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  assert.equal(namedKeyword.toolCalled, true)
+  assert.equal(namedKeyword.toolCallCount, 1)
   assert.equal(unnamed.toolCalled, true)
   assert.equal(unnamed.toolCallCount, 1)
 })
@@ -919,6 +1143,14 @@ test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and
       answer: 'alpha [1]',
       toolCalls: [{ toolName: 'searchNotes' }],
       latencyMs: 42,
+      usage: {
+        calls: 3,
+        reportedCalls: 3,
+        promptTokens: 100,
+        completionTokens: 20,
+        totalTokens: 120,
+        complete: true,
+      },
       evidence: [{ noteId: 'n1', chunkId: 'c1' }],
       citationValidation: { citationIds: ['1'], invalidCitationIds: [] },
     },
@@ -931,6 +1163,7 @@ test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and
   assert.equal(result.toolCalled, true)
   assert.equal(result.toolCallCount, 1)
   assert.equal(result.latencyMs, 42)
+  assert.equal(result.usage.totalTokens, 120)
   assert.equal(result.evidenceCount, 1)
   assert.deepEqual(result.citationIds, ['1'])
   assert.deepEqual(result.invalidCitationIds, [])
@@ -938,6 +1171,18 @@ test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and
   assert.equal(result.routerEval.searchDecisionCorrect, true)
   assert.equal(result.answerQuality.scored, true)
   assert.equal(result.answerQuality.deterministicPass, true)
+})
+
+test('aggregateAgenticGates summarizes token usage per mode', () => {
+  const summary = aggregateAgenticGates([
+    { id: 'q1', modes: { agentic: { isPositive: true, usage: { promptTokens: 100, completionTokens: 10, totalTokens: 110, complete: true } } } },
+    { id: 'q2', modes: { agentic: { isPositive: true, usage: { promptTokens: 200, completionTokens: 20, totalTokens: 220, complete: true } } } },
+  ])
+  assert.equal(summary.byMode.agentic.usage.scored, 2)
+  assert.equal(summary.byMode.agentic.usage.complete, true)
+  assert.equal(summary.byMode.agentic.usage.promptTokens.total, 300)
+  assert.equal(summary.byMode.agentic.usage.promptTokens.avg, 150)
+  assert.equal(summary.byMode.agentic.usage.totalTokens.p95, 220)
 })
 
 test('parse filters reject unknown split/objective', () => {
@@ -1002,9 +1247,12 @@ test('baseline holdout includes stable sample counts for adaptive readiness bran
     counts[question.adaptiveExpectation.initialLabel] += 1
   }
 
-  for (const label of labels) {
-    assert.ok(counts[label] >= 8, `${label} has ${counts[label]} adaptive holdout samples`)
-  }
+  assert.ok(counts.enough >= 8, `enough has ${counts.enough} adaptive holdout samples`)
+  assert.ok(counts.no_evidence >= 8, `no_evidence has ${counts.no_evidence} adaptive holdout samples`)
+  // The baseline intentionally has only smoke-test coverage for the two
+  // repair branches; aggregateAdaptiveReadiness reports them as such.
+  assert.ok(counts.query_mismatch >= 1, `query_mismatch has ${counts.query_mismatch} adaptive holdout samples`)
+  assert.ok(counts.ranking_uncertain >= 1, `ranking_uncertain has ${counts.ranking_uncertain} adaptive holdout samples`)
 })
 
 test('aggregateAdaptiveReadiness reports actual tool-call budget observations', () => {

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "status": "frozen",
+  "frozenAt": "2026-07-17",
+  "sourceFixture": {
+    "path": "docs/rag/eval/obbase-real-pipeline-report.normalized-baseline.json",
+    "sha256": "8204042d36b3c6c0ab982339c27597bc6fbd3abd56ea31105d82de4a667a2779"
+  },
+  "developmentOracle": {
+    "path": "docs/rag/eval/obbase-agentic-overrides.json",
+    "sha256": "88627ac283701f71d2585ec680b86f554252f34307c79108d8a9d4a649b05525",
+    "scope": "dev-only"
+  },
+  "selectionPolicy": "Exclude the 13 repeatedly inspected repair questions, hash each remaining id/query/sourceRel with SHA-256, sort ascending, and take the first 12. This holdout measures regressions only; it does not prove repair efficacy.",
+  "developmentSelectionPolicy": "cov<1",
+  "holdoutSelection": {
+    "algorithm": "sha256-id-query-sourceRel-v1",
+    "size": 12
+  },
+  "developmentEvidenceIds": [
+    "obbase-005",
+    "obbase-017",
+    "obbase-018",
+    "obbase-020",
+    "obbase-032",
+    "obbase-034",
+    "obbase-035",
+    "obbase-038",
+    "obbase-039",
+    "obbase-040",
+    "obbase-042",
+    "obbase-046",
+    "obbase-049"
+  ],
+  "holdoutIds": [
+    "obbase-051",
+    "obbase-019",
+    "obbase-022",
+    "obbase-043",
+    "obbase-056",
+    "obbase-009",
+    "obbase-045",
+    "obbase-033",
+    "obbase-041",
+    "obbase-057",
+    "obbase-031",
+    "obbase-003"
+  ]
+}

@@ -4,9 +4,15 @@ const assert = require('node:assert/strict')
 const {
   buildJudgeEvidencePreview,
   buildJudgeProfile,
+  createUsageAccumulator,
   normalizeLlmJudgeResult,
+  readQuestions,
   resolveAgenticConfig,
 } = require('./rag-eval-agentic')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const crypto = require('node:crypto')
 
 function baseEnv(overrides = {}) {
   return {
@@ -26,6 +32,21 @@ test('requiring agentic module does not execute main', () => {
   )
 })
 
+test('createUsageAccumulator totals every model call and marks missing provider usage', () => {
+  const usage = createUsageAccumulator()
+  usage.add({ promptTokens: 10, completionTokens: 2, totalTokens: 12 })
+  usage.add({ promptTokens: 5, completionTokens: 1, totalTokens: null })
+  usage.add(null)
+  assert.deepEqual(usage.snapshot(), {
+    calls: 3,
+    reportedCalls: 2,
+    promptTokens: 15,
+    completionTokens: 3,
+    totalTokens: 18,
+    complete: false,
+  })
+})
+
 test('resolveAgenticConfig reads judge mode, split, objectives, and limit', () => {
   const config = resolveAgenticConfig(baseEnv({
     AIDOC_AGENTIC_JUDGE_MODE: 'both',
@@ -38,6 +59,35 @@ test('resolveAgenticConfig reads judge mode, split, objectives, and limit', () =
   assert.equal(config.evalSplit, 'holdout')
   assert.deepEqual(config.evalObjectives, ['router', 'abstention'])
   assert.equal(config.limit, 8)
+  assert.equal(config.splitManifestPath, 'docs/rag/eval/obbase-agentic-split-manifest.json')
+})
+
+test('resolveAgenticConfig allows explicitly disabling the split manifest for other fixtures', () => {
+  const config = resolveAgenticConfig(baseEnv({ AIDOC_AGENTIC_SPLIT_MANIFEST: 'none' }))
+  assert.equal(config.splitManifestPath, null)
+})
+
+test('readQuestions rejects mutations to frozen fixture or development oracle', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aidoc-agentic-freeze-'))
+  const fixturePath = path.join(dir, 'fixture.json')
+  const oraclePath = path.join(dir, 'oracle.json')
+  const manifestPath = path.join(dir, 'manifest.json')
+  const fixture = `${JSON.stringify({ records: [{ query: 'q', sourceRel: 'note.md', answerPoints: ['a'] }] })}\n`
+  const oracle = `${JSON.stringify({ questions: {} })}\n`
+  fs.writeFileSync(fixturePath, fixture)
+  fs.writeFileSync(oraclePath, oracle)
+  fs.writeFileSync(manifestPath, JSON.stringify({
+    sourceFixture: { sha256: crypto.createHash('sha256').update(fixture).digest('hex') },
+    developmentOracle: { sha256: crypto.createHash('sha256').update(oracle).digest('hex') },
+    holdoutIds: [],
+  }))
+
+  assert.equal(readQuestions(fixturePath, oraclePath, manifestPath)[0].evalSplit, 'dev')
+  fs.appendFileSync(oraclePath, ' ')
+  assert.throws(
+    () => readQuestions(fixturePath, oraclePath, manifestPath),
+    /development oracle hash mismatch/,
+  )
 })
 
 test('resolveAgenticConfig rejects unsupported judge mode', () => {

@@ -363,7 +363,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       const flushInterval = setInterval(flushBuffer, 100) // 每100ms刷新一次
 
       const requestOptions = useAgentic
-        ? { tools: ['searchNotes'], maxSteps: 4, noteId }
+        ? { tools: ['searchNotes', 'readNote'], noteId }
         : {}
 
       const requestHooks = useAgentic
@@ -390,6 +390,7 @@ export const useDocChatStore = defineStore('docChat', () => {
                 slot.endedAt = Date.now()
                 slot.evidenceCount = evidence.length
                 slot.evidence = evidence
+                slot.noteTitle = result.noteTitle || evidence[0]?.noteTitle || null
                 slot.rewrittenQuery = result.rewrittenQuery
                 slot.expandedQueries = result.expandedQueries
                 slot.trace = result.trace || null

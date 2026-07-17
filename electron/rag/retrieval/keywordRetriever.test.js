@@ -180,6 +180,26 @@ test('post-filters by noteId when supplied', async () => {
   assert.equal(candidates[0].metadata.noteId, 'note-2')
 })
 
+test('filters by pathPrefix and applies maxPerNote before k truncation', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'a1', noteid: 'note-1', source: '[ObBase Eval] 01_项目/旅行Agent/a.md', text: 'Phase 3 brief candidate skeleton lock' }),
+    makeRow({ chunkid: 'a2', noteid: 'note-1', source: '[ObBase Eval] 01_项目/旅行Agent/a.md', text: 'Phase 3 brief candidate skeleton lock' }),
+    makeRow({ chunkid: 'b1', noteid: 'note-2', source: '[ObBase Eval] 01_项目/旅行Agent/b.md', text: 'Phase 3 brief candidate skeleton lock' }),
+    makeRow({ chunkid: 'c1', noteid: 'note-3', source: '02_其他/c.md', text: 'Phase 3 brief candidate skeleton lock' }),
+  ])
+  const ki = await buildKeywordIndex({ table, includeSourceMetadata: true })
+  const { candidates, trace } = await retrieveKeywordCandidates({
+    query: 'Phase 3 brief candidate skeleton lock',
+    k: 3,
+    pathPrefix: '01_项目/旅行Agent/',
+    maxPerNote: 1,
+    keywordIndex: ki,
+  })
+  assert.deepEqual(candidates.map((item) => item.metadata.chunkId), ['a1', 'b1'])
+  assert.equal(trace.pathPrefix, '01_项目/旅行Agent/')
+  assert.equal(trace.maxPerNote, 1)
+})
+
 test('skips ids missing from idToRow and lists them in trace.staleIds', async () => {
   const table = makeStubTable([makeRow({ chunkid: 'a' }), makeRow({ chunkid: 'b' })])
   const ki = await buildKeywordIndex({ table })
