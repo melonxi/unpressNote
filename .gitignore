@@ -34,7 +34,19 @@ data/*.db
 # RAG eval generated artifacts
 docs/rag/eval/latest-report.json
 docs/rag/eval/latest-agentic-report.json
+docs/rag/eval/latest-agentic-summary.md
 docs/rag/eval/reports/
+
+# Large / regenerable local eval dumps (keep *.md summaries tracked if needed)
+docs/rag/eval/obbase-recall-embed-cache.json
+docs/rag/eval/obbase-real-pipeline-report.json
+docs/rag/eval/obbase-real-pipeline-report.*.json
+
+# Ephemeral intermediate repair / smoke runs
+docs/rag/eval/repair-*.json
+docs/rag/eval/repair-*.md
+docs/rag/eval/latest-agentic-report.*.json
+docs/rag/eval/latest-agentic-summary.*.md
 
 # Cross-encoder ONNX weights downloaded by scripts/download-reranker-model.js
 resources/transformers/Xenova/
