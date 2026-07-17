@@ -65,14 +65,14 @@ export function extractPlainText(node) {
   return ''
 }
 
-function normalizeWhitespace(text) {
+export function normalizeWhitespace(text) {
   return String(text || '')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
 
-function headingPrefix(level) {
+export function headingPrefix(level) {
   return '#'.repeat(Math.max(1, Math.min(Number(level) || 1, 6)))
 }
 
@@ -165,7 +165,7 @@ function splitOversizedUnits(units, maxTokens, overlapTokens) {
   return result
 }
 
-function renderList(node, ordered = false) {
+export function renderList(node, ordered = false) {
   const items = Array.isArray(node.content) ? node.content : []
   return items
     .map((item, index) => {
@@ -180,7 +180,7 @@ function renderList(node, ordered = false) {
     .join('\n')
 }
 
-function renderTable(node) {
+export function renderTable(node) {
   const rows = Array.isArray(node.content) ? node.content : []
   return rows
     .map(row => {

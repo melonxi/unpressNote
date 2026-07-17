@@ -7,6 +7,7 @@ const { buildReadNoteTool } = require('./tools/readNote')
 const { createCorpusAccessSession } = require('./tools/corpusAccessSession')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
 const { buildProposeAppendToNoteTool } = require('./tools/proposeAppendToNote')
+const { buildProposeEditNoteTool } = require('./tools/proposeEditNote')
 const { buildAgenticSystemPrompt } = require('./agenticPrompt')
 
 function serializeError(error) {
@@ -134,15 +135,18 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
             })
           : null
 
-        // 提案式写工具（里程碑 3）：只产出提案，不执行写入，由渲染侧确认后执行。
+        // 提案式写工具（里程碑 3 + 里程碑 6 切片 A）：只产出提案，不执行写入，由渲染侧确认后执行。
         const proposeCreateNote = buildProposeCreateNoteTool({ tool: deps.tool, z })
         const proposeAppendToNote = buildProposeAppendToNoteTool({ tool: deps.tool, z })
+        const proposeEditNote = buildProposeEditNoteTool({ tool: deps.tool, z })
+
         toolsParam = {
           searchNotes,
           ...(readNote ? { readNote } : {}),
           ...(keywordSearchNotes ? { keywordSearchNotes } : {}),
           proposeCreateNote,
           proposeAppendToNote,
+          proposeEditNote,
         }
         const stepCount = Number.isInteger(payload?.options?.maxSteps) && payload.options.maxSteps > 0
           ? payload.options.maxSteps

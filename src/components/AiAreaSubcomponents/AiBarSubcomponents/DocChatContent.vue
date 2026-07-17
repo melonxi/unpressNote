@@ -241,16 +241,30 @@
                   :class="`is-${proposal.proposalStatus}`"
                 >
                   <div class="proposal-header">
-                    <span class="proposal-icon">{{ proposal.action === 'appendToNote' ? '➕' : '📝' }}</span>
+                    <span class="proposal-icon">{{ proposal.action === 'appendToNote' ? '➕' : proposal.action === 'editNote' ? '✏️' : '📝' }}</span>
                     <span class="proposal-title">{{ proposal.title }}</span>
-                    <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">{{ proposal.action === 'appendToNote' ? '已追加' : '已创建' }}</span>
+                    <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">{{ proposal.action === 'appendToNote' ? '已追加' : proposal.action === 'editNote' ? '已修改' : '已创建' }}</span>
                     <span class="proposal-badge rejected" v-else-if="proposal.proposalStatus === 'rejected'">已放弃</span>
                     <span class="proposal-badge pending" v-else>待确认</span>
                   </div>
                   <div v-if="proposal.reason" class="proposal-reason">{{ proposal.reason }}</div>
-                  <div class="proposal-content-preview">{{ proposal.content }}</div>
+                  <!-- 编辑提案：展示前后 diff（复用里程碑 0 的 diffWords）；超长文本降级为前后分栏 -->
+                  <div v-if="proposal.action === 'editNote'" class="proposal-content-preview proposal-diff">
+                    <template v-if="getEditProposalDiff(proposal)">
+                      <span
+                        v-for="(seg, segIndex) in getEditProposalDiff(proposal)"
+                        :key="segIndex"
+                        :class="`diff-${seg.type}`"
+                      >{{ seg.text }}</span>
+                    </template>
+                    <template v-else>
+                      <div class="diff-block-old">{{ proposal.originalText }}</div>
+                      <div class="diff-block-new">{{ proposal.content }}</div>
+                    </template>
+                  </div>
+                  <div v-else class="proposal-content-preview">{{ proposal.content }}</div>
                   <div v-if="proposal.proposalStatus === 'pending'" class="proposal-actions">
-                    <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">{{ proposal.action === 'appendToNote' ? '追加内容' : '创建笔记' }}</button>
+                    <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">{{ proposal.action === 'appendToNote' ? '追加内容' : proposal.action === 'editNote' ? '应用修改' : '创建笔记' }}</button>
                     <button class="proposal-btn reject" @click="rejectProposal(message, proposal)">放弃</button>
                   </div>
                   <div v-else-if="proposal.proposalStatus === 'accepted'" class="proposal-created">
@@ -582,6 +596,7 @@ import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
+import { diffWords, tokenize } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
 
 const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
@@ -1170,12 +1185,41 @@ const acceptProposal = async (message, proposal) => {
   try {
     const noteId = await docChatStore.acceptNoteProposal(message.id, proposal.toolCallId)
     if (noteId) {
-      ElMessage.success(proposal.action === 'appendToNote' ? '内容已追加到笔记' : `笔记「${proposal.title}」已创建`)
+      ElMessage.success(
+        proposal.action === 'appendToNote' ? '内容已追加到笔记'
+          : proposal.action === 'editNote' ? '笔记已修改'
+            : `笔记「${proposal.title}」已创建`,
+      )
     }
   } catch (error) {
     console.error('执行提案失败:', error)
     ElMessage.error(error?.message || '执行失败，请重试')
   }
+}
+
+// 编辑提案的 diff 预览（里程碑 6 切片 A）：word-level diff 是 O(n²) LCS，
+// 超长文本不做 diff（返回 null，模板降级为前后分栏），并按 toolCallId 缓存避免重渲染重算。
+const MAX_DIFF_TOKEN_PRODUCT = 250000
+const editProposalDiffCache = new Map()
+const getEditProposalDiff = (proposal) => {
+  if (proposal.action !== 'editNote') return null
+  const cacheKey = proposal.toolCallId
+  if (editProposalDiffCache.has(cacheKey)) {
+    return editProposalDiffCache.get(cacheKey)
+  }
+  let segments = null
+  try {
+    const originalTokens = tokenize(proposal.originalText)
+    const newTokens = tokenize(proposal.content)
+    if (originalTokens.length * newTokens.length <= MAX_DIFF_TOKEN_PRODUCT) {
+      segments = diffWords(proposal.originalText, proposal.content)
+    }
+  } catch (error) {
+    console.error('计算编辑提案 diff 失败:', error)
+    segments = null
+  }
+  editProposalDiffCache.set(cacheKey, segments)
+  return segments
 }
 
 const rejectProposal = async (message, proposal) => {
@@ -1321,6 +1365,35 @@ const isMarkdown = (text) => {
   border: 1px solid #ebeef5;
   border-radius: 4px;
   padding: 6px 8px;
+}
+
+/* 编辑提案的前后 diff 预览（里程碑 6 切片 A） */
+.proposal-diff {
+  max-height: 180px;
+
+  .diff-del {
+    background: #fde2e2;
+    color: #c45656;
+    text-decoration: line-through;
+  }
+  .diff-ins {
+    background: #e1f3d8;
+    color: #529b2e;
+  }
+  .diff-block-old {
+    background: #fde2e2;
+    color: #c45656;
+    text-decoration: line-through;
+    border-radius: 3px;
+    padding: 2px 4px;
+    margin-bottom: 6px;
+  }
+  .diff-block-new {
+    background: #e1f3d8;
+    color: #529b2e;
+    border-radius: 3px;
+    padding: 2px 4px;
+  }
 }
 
 .proposal-actions {

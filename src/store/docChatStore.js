@@ -596,6 +596,58 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
+  // 接受"编辑笔记"提案（里程碑 6 切片 A）-> 用 originalText 在笔记顶层 block 上
+  // 定位唯一匹配范围，替换为转换后的新内容。定位失败/多处命中时明确报错，
+  // 不做模糊猜测（证据过时就不该盲改），由用户手动处理。
+  const acceptEditNoteProposal = async (messageId, toolCallId) => {
+    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
+    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
+    if (!proposal || proposal.proposalStatus !== 'pending') return null
+
+    const targetNoteId = proposal.targetNoteId
+    const targetNote = noteStore.noteTreeMap[targetNoteId]
+    if (!targetNote) {
+      throw new Error('目标笔记不存在（可能已被删除）')
+    }
+
+    try {
+      const existing = await noteStore.getNoteContent(targetNoteId)
+      const { findBlockRange } = await import('@/rag/editing/blockMatch')
+      const match = findBlockRange(existing, proposal.originalText)
+      if (match.status === 'not_found') {
+        throw new Error('未能在笔记中定位要修改的原文（内容可能已被编辑过），请手动修改')
+      }
+      if (match.status === 'ambiguous') {
+        throw new Error(`要修改的原文在笔记中出现 ${match.count} 处，无法确定目标位置，请手动修改`)
+      }
+
+      const fragment = await markdownToTipTapJson(proposal.content)
+      const blocks = existing?.content || []
+      const merged = {
+        ...(existing || { type: 'doc' }),
+        type: 'doc',
+        content: [
+          ...blocks.slice(0, match.start),
+          ...(fragment?.content || []),
+          ...blocks.slice(match.end + 1),
+        ],
+      }
+      await noteStore.updateNoteInEditor(targetNoteId, 'content', merged)
+
+      await updateMessageById(messageId, (msg) => {
+        const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
+        if (p) {
+          p.proposalStatus = 'accepted'
+          p.createdNoteId = targetNoteId
+        }
+      })
+      return targetNoteId
+    } catch (error) {
+      console.error('接受编辑笔记提案失败:', error)
+      throw error
+    }
+  }
+
   // 统一入口：按提案 action 分发
   const acceptNoteProposal = async (messageId, toolCallId) => {
     const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
@@ -603,6 +655,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     if (!proposal) return null
     if (proposal.action === 'appendToNote') {
       return acceptAppendToNoteProposal(messageId, toolCallId)
+    }
+    if (proposal.action === 'editNote') {
+      return acceptEditNoteProposal(messageId, toolCallId)
     }
     return acceptCreateNoteProposal(messageId, toolCallId)
   }
