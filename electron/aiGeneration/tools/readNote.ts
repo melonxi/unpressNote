@@ -1,38 +1,182 @@
-const crypto = require('node:crypto')
+import crypto from 'node:crypto'
 
-const {
+import {
   dedupeOverlap,
   headingPathEqual,
   renderHeadingContext,
   stripHeadingPrefix,
-} = require('../../rag/retrieval/contextExpander')
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { attachEvidenceState } = require('./assessmentEngine')
+} from '../../rag/retrieval/contextExpander'
+import { budgetExceededResult } from './corpusAccessSession'
+import { attachEvidenceState } from './assessmentEngine'
+import type { EvidenceLedger } from './evidenceLedger'
 
-const DEFAULT_MAX_CHARS = 6000
-const DEFAULT_TOC_CHARS = 2000
+export const DEFAULT_MAX_CHARS = 6000
+export const DEFAULT_TOC_CHARS = 2000
 const SOURCE_PREFIX = '[ObBase Eval] '
 
-function normalizeRows(rows) {
+type RecordValue = Record<string, unknown>
+
+export interface NormalizedNoteRow {
+  noteId: string
+  source: string
+  chunkIndex: number
+  chunkId: string
+  headingPath: string[]
+  blockType: string
+  contentHash: string
+  timestamp: number
+  text: string
+}
+
+interface RenderedNoteRow extends NormalizedNoteRow {
+  sectionId: string
+  content: string
+}
+
+export interface NoteSection {
+  sectionId: string
+  headingPath: string[]
+  headingLabel: string
+  firstChunkIndex: number
+  chunkCount: number
+  charCount: number
+  rows: RenderedNoteRow[]
+}
+
+export interface NoteReadModel {
+  noteId: string
+  noteTitle: string
+  totalChunks: number
+  totalChars: number
+  renderedRows: RenderedNoteRow[]
+  sections: NoteSection[]
+  tocItems: Array<Omit<NoteSection, 'rows'>>
+}
+
+export interface ReadCursorState {
+  startIndex: number
+  charOffset: number
+}
+
+export interface ReadCursor {
+  v: 1
+  noteId: string
+  mode: string
+  sectionId?: string | null
+  state?: ReadCursorState
+  tocIndex?: number
+  bodyState?: ReadCursorState
+}
+
+interface TocPage {
+  items: Array<Omit<NoteSection, 'rows'>>
+  usedChars: number
+  hasMore: boolean
+  nextIndex: number | null
+}
+
+interface RowEvidence {
+  noteId: string
+  source: string
+  chunkId: string
+  chunkIndex: number
+  headingPath: string[]
+  blockType: string
+  contentHash: string
+  sectionId: string
+  excerptStart: number
+  excerptEnd: number
+  content: string
+}
+
+interface RowPage {
+  evidence: RowEvidence[]
+  usedChars: number
+  hasMore: boolean
+  nextState: ReadCursorState | null
+}
+
+interface ReadNoteArgs {
+  noteId?: unknown
+  sectionId?: unknown
+  cursor?: unknown
+}
+
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+}
+
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+}
+
+interface ReadNoteRagVector {
+  readNoteRows(noteId: string): Promise<unknown>
+}
+
+interface ReadNoteToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: ReadNoteArgs): Promise<object>
+}
+
+type ToolFactory = (definition: ReadNoteToolDefinition) => ReadNoteToolDefinition
+
+interface ReadNoteResult extends RecordValue {
+  status: 'ok'
+  noteId: string
+  noteTitle: string
+  totalChunks: number
+  totalChars: number
+  truncated: boolean
+  evidence: unknown[]
+  count: number
+  hasMore: boolean
+  instruction: string
+  followUpsUsed: number
+  maxFollowUps: number
+  toc?: Array<Omit<NoteSection, 'rows'>>
+  tocTruncated?: boolean
+  nextCursor?: string
+}
+
+function asRecord(value: unknown): RecordValue {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as RecordValue
+    : {}
+}
+
+export function normalizeRows(rows: unknown): NormalizedNoteRow[] {
   return (Array.isArray(rows) ? rows : [])
-    .map((row) => ({
-      noteId: String(row?.noteId ?? row?.noteid ?? ''),
-      source: String(row?.source ?? ''),
-      chunkIndex: Number(row?.chunkIndex ?? row?.chunkindex),
-      chunkId: String(row?.chunkId ?? row?.chunkid ?? ''),
-      headingPath: Array.isArray(row?.headingPath ?? row?.headingpath)
-        ? [...(row.headingPath ?? row.headingpath)].map(String)
+    .map((row) => {
+      const source = asRecord(row)
+      const metadata = asRecord(source.metadata)
+      const headingPath = source.headingPath ?? source.headingpath
+      return {
+      noteId: String(source.noteId ?? source.noteid ?? ''),
+      source: String(source.source ?? ''),
+      chunkIndex: Number(source.chunkIndex ?? source.chunkindex),
+      chunkId: String(source.chunkId ?? source.chunkid ?? ''),
+      headingPath: Array.isArray(headingPath)
+        ? [...headingPath].map(String)
         : [],
-      blockType: String(row?.blockType ?? row?.blocktype ?? ''),
-      contentHash: String(row?.contentHash ?? row?.contenthash ?? ''),
-      timestamp: Number(row?.timestamp ?? row?.metadata?.timestamp),
-      text: String(row?.text ?? row?.pageContent ?? ''),
-    }))
+      blockType: String(source.blockType ?? source.blocktype ?? ''),
+      contentHash: String(source.contentHash ?? source.contenthash ?? ''),
+      timestamp: Number(source.timestamp ?? metadata.timestamp),
+      text: String(source.text ?? source.pageContent ?? ''),
+    }
+    })
     .filter((row) => row.noteId && Number.isFinite(row.chunkIndex) && row.chunkId && row.text)
     .sort((a, b) => a.chunkIndex - b.chunkIndex || a.chunkId.localeCompare(b.chunkId))
 }
 
-function sectionIdFor({ headingPath, firstChunkIndex, occurrence }) {
+export function sectionIdFor({ headingPath, firstChunkIndex, occurrence }: {
+  headingPath: string[]
+  firstChunkIndex: number
+  occurrence: number
+}): string {
   const digest = crypto.createHash('sha1')
     .update(JSON.stringify([headingPath, firstChunkIndex, occurrence]))
     .digest('hex')
@@ -40,11 +184,11 @@ function sectionIdFor({ headingPath, firstChunkIndex, occurrence }) {
   return `section-${firstChunkIndex}-${occurrence}-${digest}`
 }
 
-function prepareModel(rawRows) {
+export function prepareModel(rawRows: unknown): NoteReadModel {
   const rows = normalizeRows(rawRows)
-  const renderedRows = []
-  const sections = []
-  const occurrenceByPath = new Map()
+  const renderedRows: RenderedNoteRow[] = []
+  const sections: NoteSection[] = []
+  const occurrenceByPath = new Map<string, number>()
 
   for (let start = 0; start < rows.length;) {
     let end = start + 1
@@ -89,8 +233,8 @@ function prepareModel(rawRows) {
   }
 }
 
-function paginateToc(items, maxChars, startIndex = 0) {
-  const result = []
+export function paginateToc(items: Array<Omit<NoteSection, 'rows'>>, maxChars: number, startIndex = 0): TocPage {
+  const result: Array<Omit<NoteSection, 'rows'>> = []
   let usedChars = 2
   let index = Math.max(0, Number(startIndex) || 0)
   while (index < items.length) {
@@ -108,8 +252,12 @@ function paginateToc(items, maxChars, startIndex = 0) {
   }
 }
 
-function paginateRows(rows, { maxChars, startIndex = 0, charOffset = 0 } = {}) {
-  const evidence = []
+export function paginateRows(rows: RenderedNoteRow[], { maxChars, startIndex = 0, charOffset = 0 }: {
+  maxChars: number
+  startIndex?: number
+  charOffset?: number
+}): RowPage {
+  const evidence: RowEvidence[] = []
   const limit = Math.max(1, Number(maxChars) || DEFAULT_MAX_CHARS)
   let rowIndex = Math.max(0, Number(startIndex) || 0)
   let offset = Math.max(0, Number(charOffset) || 0)
@@ -150,21 +298,32 @@ function paginateRows(rows, { maxChars, startIndex = 0, charOffset = 0 } = {}) {
   }
 }
 
-function encodeCursor(value) {
+export function encodeCursor(value: ReadCursor): string {
   return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
 }
 
-function decodeCursor(value) {
+export function decodeCursor(value: unknown): ReadCursor | null {
   try {
-    const decoded = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'))
-    if (!decoded || decoded.v !== 1 || !decoded.noteId || !decoded.mode) throw new Error('bad cursor')
-    return decoded
+    const decoded: unknown = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'))
+    const cursor = asRecord(decoded)
+    if (cursor.v !== 1 || !cursor.noteId || !cursor.mode) throw new Error('bad cursor')
+    const state = asRecord(cursor.state)
+    return {
+      v: 1,
+      noteId: String(cursor.noteId),
+      mode: String(cursor.mode),
+      ...(cursor.sectionId ? { sectionId: String(cursor.sectionId) } : {}),
+      ...(Number.isFinite(Number(state.startIndex)) && Number.isFinite(Number(state.charOffset))
+        ? { state: { startIndex: Number(state.startIndex), charOffset: Number(state.charOffset) } }
+        : {}),
+      ...(Number.isFinite(Number(cursor.tocIndex)) ? { tocIndex: Number(cursor.tocIndex) } : {}),
+    }
   } catch (_) {
     return null
   }
 }
 
-function evidenceItem(item, model) {
+function evidenceItem(item: RowEvidence, model: NoteReadModel) {
   return {
     noteId: item.noteId,
     chunkId: item.chunkId,
@@ -189,7 +348,7 @@ function invalidCursorResult() {
   }
 }
 
-function buildReadNoteTool({
+export function buildReadNoteTool({
   tool,
   z,
   ragVector,
@@ -199,7 +358,17 @@ function buildReadNoteTool({
   keywordToolAvailable = false,
   toolName = 'readNote',
   toolDescription = 'Read an authorized note at full resolution. Start without sectionId/cursor to receive a table of contents and the first page; use sectionId or the opaque nextCursor to continue.',
-}) {
+}: {
+  tool: ToolFactory
+  z: ZodLike
+  ragVector: ReadNoteRagVector
+  session: EvidenceLedger
+  maxChars?: number
+  tocMaxChars?: number
+  keywordToolAvailable?: boolean
+  toolName?: string
+  toolDescription?: string
+}): ReadNoteToolDefinition {
   if (typeof tool !== 'function' || !z || !ragVector || typeof ragVector.readNoteRows !== 'function') {
     throw new Error('buildReadNoteTool requires tool, zod, session and ragVector.readNoteRows()')
   }
@@ -232,14 +401,15 @@ function buildReadNoteTool({
         return { status: 'not_found', noteId, count: 0, evidence: [], instruction: '没有找到这篇笔记的索引内容。' }
       }
 
+      const requestedSectionId = typeof args?.sectionId === 'string' ? args.sectionId : null
       let cursor = args?.cursor ? decodeCursor(args.cursor) : null
       if (args?.cursor && (!cursor || cursor.noteId !== noteId)) return invalidCursorResult()
-      if (cursor && args?.sectionId && cursor.sectionId !== args.sectionId) return invalidCursorResult()
+      if (cursor && requestedSectionId && cursor.sectionId !== requestedSectionId) return invalidCursorResult()
 
-      let toc = null
-      let page
-      let nextState = null
-      let sectionId = args?.sectionId || cursor?.sectionId || null
+      let toc: TocPage | null = null
+      let page: RowPage
+      let nextState: ReadCursorState | { mode: 'global'; state: ReadCursorState } | null = null
+      let sectionId = requestedSectionId || cursor?.sectionId || null
       if (sectionId) {
         const section = model.sections.find((item) => item.sectionId === sectionId)
         if (!section) return invalidCursorResult()
@@ -249,7 +419,7 @@ function buildReadNoteTool({
         })
         nextState = page.nextState
       } else if (cursor?.mode === 'global') {
-        page = paginateRows(model.renderedRows, { maxChars, ...cursor.state })
+        page = paginateRows(model.renderedRows, { maxChars, ...(cursor.state || { startIndex: 0, charOffset: 0 }) })
         nextState = page.nextState
       } else {
         toc = paginateToc(model.tocItems, Math.min(tocMaxChars, Math.floor(maxChars / 3)), 0)
@@ -273,7 +443,7 @@ function buildReadNoteTool({
         sourceTool: toolName,
         attemptId: attempt.attemptId,
       })
-      const result = {
+      const result: ReadNoteResult = {
         status: 'ok',
         noteId,
         noteTitle: model.noteTitle,
@@ -292,14 +462,18 @@ function buildReadNoteTool({
         result.tocTruncated = toc.hasMore
       }
       if (nextState) {
+        const cursorState = 'mode' in nextState ? nextState.state : nextState
+        const cursorMode = 'mode' in nextState
+          ? nextState.mode
+          : sectionId
+            ? 'section'
+            : 'global'
         result.nextCursor = encodeCursor({
           v: 1,
           noteId,
-          mode: nextState.mode || (sectionId ? 'section' : 'global'),
-          sectionId,
-          state: nextState.state || (sectionId ? nextState : undefined),
-          tocIndex: nextState.tocIndex,
-          bodyState: nextState.bodyState,
+          mode: cursorMode,
+          ...(sectionId ? { sectionId } : {}),
+          state: cursorState,
         })
       }
       return attachEvidenceState(result, {
@@ -313,17 +487,4 @@ function buildReadNoteTool({
       })
     },
   })
-}
-
-module.exports = {
-  DEFAULT_MAX_CHARS,
-  DEFAULT_TOC_CHARS,
-  buildReadNoteTool,
-  decodeCursor,
-  encodeCursor,
-  normalizeRows,
-  paginateRows,
-  paginateToc,
-  prepareModel,
-  sectionIdFor,
 }
