@@ -56,7 +56,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { Close, Connection, DataAnalysis } from '@element-plus/icons-vue'
 import { Book, MagicWand, DataFile } from '@icon-park/vue-next'
@@ -69,15 +69,15 @@ import DogfoodingMetrics from './SettingsComponents/DogfoodingMetrics.vue'
 const visible = ref(false)
 const activeMenu = ref('ai')
 
-const showDialog = () => {
+const showDialog = (): void => {
   visible.value = true
 }
 
-const closeDialog = () => {
+const closeDialog = (): void => {
   visible.value = false
 }
 
-const handleMenuSelect = (index) => {
+const handleMenuSelect = (index: string): void => {
   activeMenu.value = index
 }
 

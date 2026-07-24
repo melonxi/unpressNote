@@ -7,7 +7,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useGlobalStore, useNoteStore, useRagStore } from '@/store'
 import { runObbaseRealPipelineEval } from '@/eval/obbase-real-pipeline-runner'
@@ -26,14 +26,15 @@ onMounted(async () => {
       noteStore,
       ragStore,
       globalStore,
-      onStatus: (next) => { status.value = next },
+    onStatus: (next: string) => { status.value = next },
     })
     status.value = 'done'
     result.value = JSON.stringify(report.summary, null, 2)
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
     status.value = 'failed'
-    error.value = err.stack || err.message
-    await window.electronAPI.eval.finish({ ok: false, error: err.message || String(err) })
+    error.value = err instanceof Error && err.stack ? err.stack : message
+    await window.electronAPI.eval.finish({ ok: false, error: message })
   }
 })
 </script>
