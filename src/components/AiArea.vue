@@ -8,42 +8,33 @@
   </el-container>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import AiHistory from './AiAreaSubcomponents/AiHistory.vue'
 import AiBar from './AiAreaSubcomponents/AiBar.vue'
 import { useResizeObserver } from '@vueuse/core'
 
-const props = defineProps({
-  aiAreaWidth: {
-    type: Number,
-    required: true
-  },
-  aiHistoryWidth: {
-    type: Number,
-    required: true
-  },
-  showAiHistory: {
-    type: Boolean,
-    required: true
-  }
-})
+const props = defineProps<{
+  aiAreaWidth: number
+  aiHistoryWidth: number
+  showAiHistory: boolean
+}>()
 
-const emit = defineEmits(['updateAiHistoryWidth'])
+const emit = defineEmits<{ updateAiHistoryWidth: [width: number] }>()
 
 // 添加初始比例存储
-const initialRatio = ref(null)
+const initialRatio = ref<number | null>(null)
 
 // 添加常量
 const MIN_AI_BAR_WIDTH = 200
 const MIN_AI_HISTORY_WIDTH = 100
 
-const startResizing = (event) => {
+const startResizing = (event: MouseEvent): void => {
   event.preventDefault()
   const startX = event.clientX
   const startHistoryWidth = props.aiHistoryWidth
 
-  const resize = (mouseMoveEvent) => {
+  const resize = (mouseMoveEvent: MouseEvent): void => {
     const deltaX = mouseMoveEvent.clientX - startX
     const newHistoryWidth = Math.max(
       MIN_AI_HISTORY_WIDTH, 
@@ -52,7 +43,7 @@ const startResizing = (event) => {
     emit('updateAiHistoryWidth', newHistoryWidth)
   }
 
-  const stopResizing = () => {
+  const stopResizing = (): void => {
     window.removeEventListener('mousemove', resize)
     window.removeEventListener('mouseup', stopResizing)
     document.body.style.cursor = 'default'
@@ -69,7 +60,7 @@ const computedAiBarWidth = computed(() => {
   return props.showAiHistory ? props.aiAreaWidth - props.aiHistoryWidth : props.aiAreaWidth
 })
 
-const aiAreaRef = ref(null)
+const aiAreaRef = ref<HTMLElement | null>(null)
 
 // 修改 ResizeObserver 的处理逻辑
 useResizeObserver(aiAreaRef, (entries) => {
@@ -83,7 +74,7 @@ useResizeObserver(aiAreaRef, (entries) => {
     }
 
     // 按比例计算新的宽度
-    const newHistoryWidth = Math.round(width * initialRatio.value)
+    const newHistoryWidth = Math.round(width * (initialRatio.value ?? 0))
     
     // 确保最小和最大宽度限制
     const constrainedWidth = Math.max(

@@ -35,7 +35,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -43,28 +43,28 @@ import { useAgentProposalStore } from '@/store/agentProposalStore'
 
 const store = useAgentProposalStore()
 const open = ref(false)
-const busyId = ref(null)
+const busyId = ref<string | null>(null)
 
-const formatTime = (value) => value ? new Date(value).toLocaleString() : ''
+const formatTime = (value: string | null | undefined): string => value ? new Date(value).toLocaleString() : ''
 
-const accept = async (proposalId) => {
+const accept = async (proposalId: string): Promise<void> => {
   busyId.value = proposalId
   try {
     await store.accept(proposalId)
     ElMessage.success('笔记已创建')
   } catch (error) {
-    ElMessage.error(error.message || '提案执行失败')
+    ElMessage.error(error instanceof Error ? error.message : '提案执行失败')
   } finally {
     busyId.value = null
   }
 }
 
-const reject = async (proposalId) => {
+const reject = async (proposalId: string): Promise<void> => {
   busyId.value = proposalId
   try {
     await store.reject(proposalId)
   } catch (error) {
-    ElMessage.error(error.message || '提案拒绝失败')
+    ElMessage.error(error instanceof Error ? error.message : '提案拒绝失败')
   } finally {
     busyId.value = null
   }
