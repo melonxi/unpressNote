@@ -31,86 +31,83 @@
   </div>
 </template>
 
-<script setup>
-import { defineProps, defineEmits, computed } from 'vue';
+<script setup lang="ts">
+import { computed, type CSSProperties } from 'vue'
+import type { Editor } from '@tiptap/core'
 
-const props = defineProps({
-  editor: {
-    type: Object,
-    required: false,
-    default: null,
-  },
-  show: Boolean,
-  x: Number,
-  y: Number,
-});
+const props = defineProps<{
+  editor?: Editor | null
+  show?: boolean
+  x?: number
+  y?: number
+}>()
 
-const emit = defineEmits(['close']);
+const emit = defineEmits<{ close: [] }>()
 
-const insertTable = () => {
+const insertTable = (): void => {
   if (props.editor) {
     props.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    emit('close');
+    emit('close')
   }
 };
 
-const addColumnAfter = () => {
+const addColumnAfter = (): void => {
   if (props.editor) {
     props.editor.chain().focus().addColumnAfter().run();
     emit('close');
   }
 };
 
-const addRowAfter = () => {
+const addRowAfter = (): void => {
   if (props.editor) {
     props.editor.chain().focus().addRowAfter().run();
     emit('close');
   }
 };
 
-const deleteColumn = () => {
+const deleteColumn = (): void => {
   if (props.editor) {
     props.editor.chain().focus().deleteColumn().run();
     emit('close');
   }
 };
 
-const deleteRow = () => {
+const deleteRow = (): void => {
   if (props.editor) {
     props.editor.chain().focus().deleteRow().run();
     emit('close');
   }
 };
 
-const deleteTable = () => {
+const deleteTable = (): void => {
   if (props.editor) {
     props.editor.chain().focus().deleteTable().run();
     emit('close');
   }
 };
 
-const mergeCells = () => {
+const mergeCells = (): void => {
   if (props.editor) {
     props.editor.chain().focus().mergeCells().run();
     emit('close');
   }
 };
 
-const splitCell = () => {
+const splitCell = (): void => {
   if (props.editor) {
     props.editor.chain().focus().splitCell().run();
     emit('close');
   }
 };
 
-const toggleHeaderRow = () => {
+const toggleHeaderRow = (): void => {
   if (props.editor) {
     props.editor.chain().focus().toggleHeaderRow().run();
     emit('close');
   }
 };
 
-const toggleHeaderColumn = () => {
+const toggleHeaderColumn = (): void => {
   if (props.editor) {
     props.editor.chain().focus().toggleHeaderColumn().run();
     emit('close');
@@ -118,7 +115,7 @@ const toggleHeaderColumn = () => {
 };
 
 // Add computed property for menu positioning
-const menuPosition = computed(() => {
+const menuPosition = computed<CSSProperties>(() => {
   if (!props.show) return {};
   
   // Get editor container element
@@ -133,8 +130,8 @@ const menuPosition = computed(() => {
   const menuHeight = 300; // approximate max height
   
   // Calculate initial position relative to editor container
-  let left = props.x - editorRect.left;
-  let top = props.y - editorRect.top;
+  let left = (props.x ?? 0) - editorRect.left
+  let top = (props.y ?? 0) - editorRect.top
   
   // Adjust position if menu would overflow editor container
   if (left + menuWidth > editorRect.width) {

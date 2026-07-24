@@ -37,49 +37,47 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch, computed } from 'vue';
+<script setup lang="ts">
+import { ref, watch, computed } from 'vue'
+import type { Editor } from '@tiptap/core'
 import { Close, ListTwo } from '@icon-park/vue-next'
 
-const props = defineProps({
-  editor: {
-    type: Object,
-    required: true,
-    validator: (value) => {
-      return value !== null && typeof value === 'object';
-    }
-  },
-  isVisible: {
-    type: Boolean,
-    default: false
-  }
-});
+interface OutlineItem {
+  level: number
+  text: string
+  pos: number
+}
 
-const emit = defineEmits(['close'])
+const props = defineProps<{
+  editor: Editor | null
+  isVisible?: boolean
+}>()
 
-const outline = ref([]);
+defineEmits<{ close: [] }>()
+
+const outline = ref<OutlineItem[]>([])
 
 const isEditorReady = computed(() => {
   // v3：editor 卸载时先被 destroy，此时实例非 null 但 state/view 已失效。
   // 守卫必须同时排除已销毁实例，否则切换文章时 watch 回调会访问 null.state 崩溃。
-  return props.editor != null && !props.editor.isDestroyed;
-});
+  return props.editor != null && !props.editor.isDestroyed
+})
 
-const updateOutline = () => {
-  if (!isEditorReady.value) return;
-  
-  const editor = props.editor;
-  const items = [];
-  
+const updateOutline = (): void => {
+  if (!isEditorReady.value || !props.editor) return
+
+  const editor = props.editor
+  const items: OutlineItem[] = []
+
   editor.state.doc.descendants((node, pos) => {
     if (node.type.name === 'heading') {
-      const level = node.attrs.level;
+      const level = node.attrs.level
       
       if (typeof level !== 'number' || isNaN(level)) {
         console.warn('标题级别无效:', {
           originalNode: node,
           level: level
-        });
+        })
         return;
       }
       
@@ -87,35 +85,35 @@ const updateOutline = () => {
         level: level,
         text: node.textContent,
         pos
-      });
+      })
     }
-  });
-  
-  outline.value = items;
-};
+  })
 
-const scrollToHeading = (pos) => {
-  if (!isEditorReady.value) return;
-  
-  const editor = props.editor;
+  outline.value = items
+}
+
+const scrollToHeading = (pos: number): void => {
+  if (!isEditorReady.value || !props.editor) return
+
+  const editor = props.editor
   editor.chain()
     .focus()
     .setTextSelection(pos)
     .scrollIntoView()
-    .run();
-};
+    .run()
+}
 
 watch(() => props.editor?.state?.doc, () => {
   if (isEditorReady.value) {
     updateOutline();
   }
-}, { immediate: true });
+}, { immediate: true })
 
 watch(() => props.editor, (newEditor) => {
   if (newEditor) {
     updateOutline();
   }
-}, { immediate: true });
+}, { immediate: true })
 </script>
 
 <style>
@@ -235,4 +233,4 @@ watch(() => props.editor, (newEditor) => {
     height: 20px;
   }
 }
-</style> 
+</style>
