@@ -1,33 +1,103 @@
-const {
+import {
   READINESS_THRESHOLDS,
   buildReadinessConfigFingerprint,
   resolveReadinessThresholds,
   deriveAnswerPolicy,
   evaluateEvidenceReadiness,
-} = require('./evidenceReadiness')
-const { prepareQueries } = require('./prepareQueries')
+  type ReadinessLabel,
+  type RetrievalTrace,
+} from './evidenceReadiness'
+import {
+  prepareQueries,
+  type ExpandQuery,
+  type Generate,
+  type PreparedQueries,
+  type StandaloneQuery,
+} from './prepareQueries'
+import type { AnswerPolicy } from '../../../src/types/evidence'
 
 const MAX_FALLBACKS_PER_QUESTION = 1
 /** Default wall-clock budget for the whole adaptive tool path (ms). */
-const DEFAULT_ADAPTIVE_BUDGET_MS = 12_000
+export const DEFAULT_ADAPTIVE_BUDGET_MS = 12_000
 /** Skip fallback retrieval/judge when remaining budget is below this. */
-const MIN_FALLBACK_BUDGET_MS = 1_500
+export const MIN_FALLBACK_BUDGET_MS = 1_500
 /** Skip LLM readiness judge when remaining budget is below this. */
-const MIN_JUDGE_BUDGET_MS = 1_200
+export const MIN_JUDGE_BUDGET_MS = 1_200
 
-function finalReadinessStrategy(trace) {
+type Environment = Record<string, string | undefined>
+type FallbackAction = 'none' | 'second-search' | 'cross-rerank' | 'abstain'
+type AdaptiveWarning = { label: string; error: string }
+type StageTiming = Record<string, number | string>
+
+export interface RetrievalOptions extends Record<string, unknown> {
+  rerankStrategyName?: 'heuristic' | 'cross-encoder'
+  signal?: AbortSignal
+}
+
+export interface AdaptiveRagVector {
+  performRAG(
+    queries: string[],
+    k: number,
+    targetNoteId: string | null,
+    options: RetrievalOptions,
+  ): Promise<unknown>
+}
+
+export interface AdaptiveStage extends Record<string, unknown> {
+  name: string
+  action?: FallbackAction
+  queries: string[]
+  retrievalOptions: RetrievalOptions
+  evidenceCount?: number
+  readiness?: { label: ReadinessLabel; confidence: number; judgeUsed: boolean; fastPathReason?: string | null }
+  fallbackError?: string
+}
+
+export interface AdaptiveSearchInput {
+  question: string
+  k?: number
+  explicitNoteId?: string | null
+  noteIdHint?: string | null
+  ragVector: AdaptiveRagVector
+  getHistory?: () => unknown
+  generate?: Generate | null
+  standaloneQuery?: StandaloneQuery | null
+  expandQuery?: ExpandQuery | null
+  toEvidenceList: (results: unknown, options: { getNoteTitle: (noteId: unknown) => string }) => unknown[]
+  getNoteTitle?: (noteId: unknown) => string
+  getLastTrace?: (() => RetrievalTrace | null) | null
+  deterministicQueryHints?: unknown
+  budgetMs?: unknown
+  env?: Environment
+  now?: () => number
+  signal?: AbortSignal | null
+  allowFallback?: boolean
+}
+
+interface RetrievalStageResult {
+  stage: AdaptiveStage
+  evidence: unknown[]
+  results: unknown
+  trace: RetrievalTrace | null
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function finalReadinessStrategy(trace: RetrievalTrace | null | undefined): 'heuristic' | 'cross-encoder' {
   const retriever = String(trace?.retriever || '')
   if (retriever.includes('cross')) return 'cross-encoder'
   return 'heuristic'
 }
 
-function makeTimeoutError(budgetMs) {
+function makeTimeoutError(budgetMs: number): Error {
   const error = new Error(`adaptive RAG deadline exceeded (${budgetMs}ms)`)
   error.name = 'TimeoutError'
   return error
 }
 
-function createDeadlineSignal({ budgetMs, parentSignal = null }) {
+export function createDeadlineSignal({ budgetMs, parentSignal = null }: { budgetMs: number; parentSignal?: AbortSignal | null }) {
   const controller = new AbortController()
   const abortFromParent = () => controller.abort(parentSignal?.reason || new Error('request aborted'))
   if (parentSignal?.aborted) abortFromParent()
@@ -42,7 +112,7 @@ function createDeadlineSignal({ budgetMs, parentSignal = null }) {
   }
 }
 
-function raceWithSignal(value, signal) {
+export function raceWithSignal<T>(value: T | Promise<T>, signal?: AbortSignal | null): Promise<T> {
   if (!signal) return Promise.resolve(value)
   if (signal.aborted) return Promise.reject(signal.reason || new Error('operation aborted'))
   return new Promise((resolve, reject) => {
@@ -61,14 +131,14 @@ function raceWithSignal(value, signal) {
   })
 }
 
-function isAbortLike(error) {
-  return error?.name === 'AbortError' || error?.name === 'TimeoutError'
+function isAbortLike(error: unknown): boolean {
+  return error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')
 }
 
-function appendUnique(items, additions) {
+export function appendUnique(items: string[], additions: unknown): string[] {
   const seen = new Set(items.map((item) => String(item).trim()).filter(Boolean))
   const result = [...items]
-  for (const addition of additions) {
+  for (const addition of (Array.isArray(additions) ? additions : [])) {
     const value = String(addition || '').trim()
     if (!value || seen.has(value)) continue
     seen.add(value)
@@ -77,14 +147,15 @@ function appendUnique(items, additions) {
   return result
 }
 
-function resolveBudgetMs(inputBudget, env = process.env) {
-  if (Number.isFinite(inputBudget) && inputBudget > 0) return Number(inputBudget)
+export function resolveBudgetMs(inputBudget: unknown, env: Environment = process.env): number {
+  const normalizedInputBudget = Number(inputBudget)
+  if (Number.isFinite(normalizedInputBudget) && normalizedInputBudget > 0) return normalizedInputBudget
   const fromEnv = Number(env.AIDOC_RAG_ADAPTIVE_BUDGET_MS)
   if (Number.isFinite(fromEnv) && fromEnv > 0) return fromEnv
   return DEFAULT_ADAPTIVE_BUDGET_MS
 }
 
-function createBudgetClock({ budgetMs, now = Date.now, tStart = now() } = {}) {
+function createBudgetClock({ budgetMs, now = Date.now, tStart = now() }: { budgetMs: number; now?: () => number; tStart?: number }) {
   return {
     tStart,
     budgetMs,
@@ -101,19 +172,19 @@ function createBudgetClock({ budgetMs, now = Date.now, tStart = now() } = {}) {
   }
 }
 
-async function safeCall(label, fn, fallback, traceWarnings) {
+async function safeCall<T>(label: string, fn: () => Promise<T>, fallback: T, traceWarnings: AdaptiveWarning[]): Promise<T> {
   try {
     return await fn()
   } catch (error) {
     if (isAbortLike(error)) throw error
     if (Array.isArray(traceWarnings)) {
-      traceWarnings.push({ label, error: String(error?.message || error) })
+      traceWarnings.push({ label, error: errorMessage(error) })
     }
     return fallback
   }
 }
 
-function fallbackActionForLabel(label) {
+export function fallbackActionForLabel(label: ReadinessLabel): FallbackAction {
   switch (label) {
     case 'query_mismatch':
       return 'second-search'
@@ -127,7 +198,7 @@ function fallbackActionForLabel(label) {
   }
 }
 
-async function runRetrievalStage({
+export async function runRetrievalStage({
   name,
   ragVector,
   queries,
@@ -138,13 +209,24 @@ async function runRetrievalStage({
   getNoteTitle,
   getLastTrace,
   signal = null,
-}) {
+}: {
+  name: string
+  ragVector: AdaptiveRagVector
+  queries: string[]
+  k: number
+  targetNoteId: string | null
+  retrievalOptions: RetrievalOptions
+  toEvidenceList: AdaptiveSearchInput['toEvidenceList']
+  getNoteTitle: (noteId: unknown) => string
+  getLastTrace?: (() => RetrievalTrace | null) | null
+  signal?: AbortSignal | null
+}): Promise<RetrievalStageResult> {
   const results = await raceWithSignal(
-    ragVector.performRAG(queries, k, targetNoteId, { ...retrievalOptions, signal }),
+    ragVector.performRAG(queries, k, targetNoteId, { ...retrievalOptions, signal: signal ?? undefined }),
     signal,
   )
   const evidence = toEvidenceList(results, { getNoteTitle })
-  let trace = null
+  let trace: RetrievalTrace | null = null
   if (typeof getLastTrace === 'function') {
     try {
       trace = getLastTrace() ?? null
@@ -152,7 +234,7 @@ async function runRetrievalStage({
       trace = null
     }
   }
-  const stage = {
+  const stage: AdaptiveStage = {
     name,
     queries: [...queries],
     retrievalOptions: { ...retrievalOptions },
@@ -161,7 +243,7 @@ async function runRetrievalStage({
   return { stage, evidence, results, trace }
 }
 
-async function runEvidenceGatedSearch(input) {
+export async function runEvidenceGatedSearch(input: AdaptiveSearchInput) {
   const {
     question,
     k = 5,
@@ -197,15 +279,15 @@ async function runEvidenceGatedSearch(input) {
   const deadline = createDeadlineSignal({ budgetMs, parentSignal })
   const signal = deadline.signal
   const scopedGenerate = typeof generate === 'function'
-    ? (args) => generate({ ...args, signal })
+    ? (args: Parameters<Generate>[0]) => generate({ ...args, signal })
     : null
   const tStart = clock.tStart
-  const traceWarnings = []
-  const stageTimings = {}
+  const traceWarnings: AdaptiveWarning[] = []
+  const stageTimings: StageTiming = {}
 
   try {
   const history = typeof getHistory === 'function' ? getHistory() : []
-  const prepare = await safeCall(
+  const prepare = await safeCall<PreparedQueries>(
     'prepareQueries',
     () => prepareQueries({
       question,
@@ -258,7 +340,7 @@ async function runEvidenceGatedSearch(input) {
   })
   stageTimings.initialRetrievalMs = now() - tRetrieval0
 
-  const stages = [initial.stage]
+  const stages: AdaptiveStage[] = [initial.stage]
   let judgeCalls = 0
   let budgetAbortedFallback = false
 
@@ -283,17 +365,17 @@ async function runEvidenceGatedSearch(input) {
   stageTimings.initialReadinessMs = now() - tJudge0
   if (initialReadiness.judgeUsed) judgeCalls += 1
   initial.stage.readiness = {
-    label: initialReadiness.label,
+    label: initialReadiness.label ?? 'ranking_uncertain',
     confidence: initialReadiness.confidence,
     judgeUsed: initialReadiness.judgeUsed,
     fastPathReason: initialReadiness.fastPathReason ?? null,
   }
 
-  const initialLabel = initialReadiness.label
+  const initialLabel: ReadinessLabel = initialReadiness.label ?? 'ranking_uncertain'
   const fallbackAction = fallbackActionForLabel(initialLabel)
 
   let finalEvidence = initial.evidence
-  let finalTrace = initial.trace
+  let finalTrace: RetrievalTrace | null = initial.trace
   let finalLabel = initialLabel
   let finalConfidence = initialReadiness.confidence
   let missingAspects = Array.isArray(initialReadiness.missingAspects)
@@ -313,7 +395,7 @@ async function runEvidenceGatedSearch(input) {
       })
     } else {
       let fallbackQueries
-      let fallbackOptions
+      let fallbackOptions: RetrievalOptions
       if (fallbackAction === 'second-search') {
         const followUps = Array.isArray(initialReadiness.followUpQueries)
           ? initialReadiness.followUpQueries.filter((q) => String(q || '').trim()).slice(0, 3)
@@ -328,7 +410,7 @@ async function runEvidenceGatedSearch(input) {
         fallbackOptions = { rerankStrategyName: 'cross-encoder' }
       }
 
-      const fallbackStage = {
+      const fallbackStage: AdaptiveStage = {
         name: 'fallback',
         action: fallbackAction,
         queries: [...fallbackQueries],
@@ -371,7 +453,7 @@ async function runEvidenceGatedSearch(input) {
         })
         stageTimings.fallbackReadinessMs = now() - tFbJudge0
         if (fallbackReadiness.judgeUsed) judgeCalls += 1
-        finalLabel = fallbackReadiness.label
+        finalLabel = fallbackReadiness.label ?? 'ranking_uncertain'
         finalConfidence = fallbackReadiness.confidence
         // A second search that still reads as query_mismatch means the subject is
         // absent from the notes, not a fixable phrasing gap. Demote to no_evidence
@@ -384,13 +466,13 @@ async function runEvidenceGatedSearch(input) {
           missingAspects = fallbackReadiness.missingAspects
         }
         fallbackStage.readiness = {
-          label: fallbackReadiness.label,
+          label: fallbackReadiness.label ?? 'ranking_uncertain',
           confidence: fallbackReadiness.confidence,
           judgeUsed: fallbackReadiness.judgeUsed,
         }
       } catch (error) {
         // Conservative: keep initial evidence and the initial (non-final) label.
-        fallbackStage.fallbackError = String(error?.message || error)
+        fallbackStage.fallbackError = errorMessage(error)
         finalEvidence = initial.evidence
         finalTrace = initial.trace
         finalLabel = initialLabel
@@ -419,7 +501,18 @@ async function runEvidenceGatedSearch(input) {
   stageTimings.budgetMs = budgetMs
   stageTimings.remainingMsAtEnd = budgetMs - totalMs
 
-  const readiness = {
+  const readiness: {
+    initialLabel: ReadinessLabel
+    finalLabel: ReadinessLabel
+    finalConfidence: number
+    answerPolicy: AnswerPolicy
+    fallbackAction: FallbackAction
+    budgetAbortedFallback: boolean
+    missingAspects: string[]
+    judgeCalls: number
+    fastPathReason: string | null
+    strategy: 'heuristic' | 'cross-encoder'
+  } = {
     initialLabel,
     finalLabel,
     finalConfidence,
@@ -466,17 +559,4 @@ async function runEvidenceGatedSearch(input) {
   } finally {
     deadline.cleanup()
   }
-}
-
-module.exports = {
-  appendUnique,
-  fallbackActionForLabel,
-  runRetrievalStage,
-  runEvidenceGatedSearch,
-  resolveBudgetMs,
-  DEFAULT_ADAPTIVE_BUDGET_MS,
-  MIN_FALLBACK_BUDGET_MS,
-  MIN_JUDGE_BUDGET_MS,
-  createDeadlineSignal,
-  raceWithSignal,
 }

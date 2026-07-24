@@ -11,16 +11,16 @@ const DEFAULT_MAX_HISTORY_CHARS = 1500
 
 type DialogRole = 'user' | 'assistant'
 type DialogMessage = { role: DialogRole; content: string }
-type PromptMessage = { role: 'system' | DialogRole; content: string }
-type Generate = (input: { messages: PromptMessage[]; signal?: AbortSignal | null }) => Promise<{ text?: unknown }>
-type StandaloneQuery = (input: { question: string; history: unknown; generate: Generate | null; signal?: AbortSignal | null }) => Promise<{ rewritten?: unknown; skipped?: unknown } | null | undefined>
-type ExpandQuery = (input: { question: string; generate: Generate | null; count: number; minLength: number; signal?: AbortSignal | null }) => Promise<{ queries?: unknown; skipped?: unknown } | null | undefined>
+export type PromptMessage = { role: 'system' | DialogRole; content: string }
+export type Generate = (input: { messages: PromptMessage[]; signal?: AbortSignal | null }) => Promise<{ text?: unknown }>
+export type StandaloneQuery = (input: { question: string; history: unknown; generate: Generate | null; signal?: AbortSignal | null }) => Promise<{ rewritten?: unknown; skipped?: unknown } | null | undefined>
+export type ExpandQuery = (input: { question: string; generate: Generate | null; count: number; minLength: number; signal?: AbortSignal | null }) => Promise<{ queries?: unknown; skipped?: unknown } | null | undefined>
 type Timings = Record<string, number | string>
 
 export interface PreparedQueries {
   rewrittenQuery: string
   expandedQueries: string[]
-  mode: 'skip-all' | 'combined' | 'combined-degraded' | 'sequential' | 'expand-only' | 'rewrite-only'
+  mode: 'skip-all' | 'combined' | 'combined-degraded' | 'sequential' | 'expand-only' | 'rewrite-only' | 'fallback-original'
   generateCalls: number
   timings: Timings
   skipped: { rewrite: boolean; expand: boolean }
