@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { toPlainIpcData } from './ipcClient.js'
+import { toPlainIpcData } from './ipcClient'
 
 test('toPlainIpcData removes proxy-like wrappers before IPC payloads are cloned', () => {
   const profile = new Proxy({

@@ -1,8 +1,40 @@
-function createRequestId() {
+import type {
+  AiToolCallEvent,
+  AiToolResultEvent,
+  ChatGenerationResult,
+  ChatMessage,
+  ElectronAPI,
+  GenerateRequest,
+  TokenUsage,
+  Unsubscribe,
+} from '@/types/ipc'
+
+export interface UsageInfo {
+  prompt_tokens?: number
+  completion_tokens?: number
+  total_tokens?: number
+}
+
+export interface ChatCompletionResult extends ChatGenerationResult {
+  fullContent: string
+  usageInfo: UsageInfo | null
+}
+
+export interface StreamChatCompletionOptions {
+  profile?: unknown
+  messages: ChatMessage[]
+  options?: Record<string, unknown>
+  signal?: AbortSignal
+  onToken?: (token: string) => void
+  onToolCall?: (payload: AiToolCallEvent) => void
+  onToolResult?: (payload: AiToolResultEvent) => void
+}
+
+function createRequestId(): string {
   return `ai_${Date.now()}_${Math.random().toString(36).slice(2)}`
 }
 
-function ensureApi() {
+function ensureApi(): ElectronAPI['aiGeneration'] {
   if (!window.electronAPI?.aiGeneration) {
     throw new Error('AI generation IPC API is unavailable')
   }
@@ -10,15 +42,15 @@ function ensureApi() {
   return window.electronAPI.aiGeneration
 }
 
-export function toPlainIpcData(value) {
+export function toPlainIpcData<T>(value: T): T {
   if (value === undefined) {
-    return undefined
+    return value
   }
 
-  return JSON.parse(JSON.stringify(value))
+  return JSON.parse(JSON.stringify(value)) as T
 }
 
-function toUsageInfo(usage) {
+function toUsageInfo(usage: TokenUsage | null | undefined): UsageInfo | null {
   if (!usage) {
     return null
   }
@@ -30,15 +62,18 @@ function toUsageInfo(usage) {
   }
 }
 
-export async function generateChatCompletion(payload) {
-  const api = ensureApi()
-  const result = await api.generate(toPlainIpcData(payload))
-
+function toCompletionResult(result: ChatGenerationResult): ChatCompletionResult {
   return {
     ...result,
     fullContent: result.text,
     usageInfo: toUsageInfo(result.usage),
   }
+}
+
+export async function generateChatCompletion(payload: GenerateRequest): Promise<ChatCompletionResult> {
+  const api = ensureApi()
+  const result = await api.generate(toPlainIpcData(payload))
+  return toCompletionResult(result)
 }
 
 export async function streamChatCompletion({
@@ -49,14 +84,14 @@ export async function streamChatCompletion({
   onToken,
   onToolCall,
   onToolResult,
-}) {
+}: StreamChatCompletionOptions): Promise<ChatCompletionResult> {
   const api = ensureApi()
   const requestId = createRequestId()
 
-  return new Promise((resolve, reject) => {
-    const cleanupFns = []
+  return new Promise<ChatCompletionResult>((resolve, reject) => {
+    const cleanupFns: Unsubscribe[] = []
 
-    const cleanup = () => {
+    const cleanup = (): void => {
       cleanupFns.forEach((fn) => fn())
     }
 
@@ -69,11 +104,7 @@ export async function streamChatCompletion({
     cleanupFns.push(api.onDone((payload) => {
       if (payload.requestId !== requestId) return
       cleanup()
-      resolve({
-        ...payload.result,
-        fullContent: payload.result.text,
-        usageInfo: toUsageInfo(payload.result.usage),
-      })
+      resolve(toCompletionResult(payload.result))
     }))
 
     cleanupFns.push(api.onError((payload) => {
@@ -97,20 +128,21 @@ export async function streamChatCompletion({
     }
 
     if (signal) {
-      const abortHandler = () => {
-        api.abort(requestId)
+      const abortHandler = (): void => {
+        void api.abort(requestId)
       }
 
       signal.addEventListener('abort', abortHandler, { once: true })
       cleanupFns.push(() => signal.removeEventListener('abort', abortHandler))
     }
 
-    api.stream(toPlainIpcData({
+    const request: GenerateRequest & { requestId: string } = {
       requestId,
       profile,
       messages,
       options,
-    })).catch((error) => {
+    }
+    api.stream(toPlainIpcData(request)).catch((error: unknown) => {
       cleanup()
       reject(error)
     })
