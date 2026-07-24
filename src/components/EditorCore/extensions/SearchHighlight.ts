@@ -1,9 +1,32 @@
 import { Extension } from '@tiptap/core'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
+interface SearchHighlightOptions {
+  query: string
+  className: string
+  activeClassName: string
+}
+
+interface SearchMatch {
+  from: number
+  to: number
+  before: string
+  text: string
+  after: string
+}
+
+interface SearchHighlightState {
+  decorations: DecorationSet
+  matches: SearchMatch[]
+  query: string
+}
+
+type SearchDecorationResult = Pick<SearchHighlightState, 'decorations' | 'matches'>
+
 // Helper function to get context around a match
-const getMatchContext = (text, matchIndex, matchLength, contextLength = 30) => {
+const getMatchContext = (text: string, matchIndex: number, matchLength: number, contextLength = 30) => {
   const start = Math.max(0, matchIndex - contextLength)
   const end = Math.min(text.length, matchIndex + matchLength + contextLength)
   
@@ -15,20 +38,24 @@ const getMatchContext = (text, matchIndex, matchLength, contextLength = 30) => {
 }
 
 // Move createDecorations outside the extension
-const createDecorations = (doc, query, options) => {
+const createDecorations = (
+  doc: ProseMirrorNode,
+  query: string,
+  options: SearchHighlightOptions,
+): SearchDecorationResult => {
   if (!query) {
     return { decorations: DecorationSet.empty, matches: [] }
   }
 
-  const decorations = []
-  const matches = []
+  const decorations: Decoration[] = []
+  const matches: SearchMatch[] = []
   const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const regex = new RegExp(escapedQuery, 'gi')
 
   doc.descendants((node, pos) => {
     if (!node.isText) return
 
-    const text = node.text
+    const text = node.text ?? ''
     let match
     while ((match = regex.exec(text)) !== null) {
       const from = pos + match.index
@@ -55,7 +82,7 @@ const createDecorations = (doc, query, options) => {
   }
 }
 
-export const SearchHighlight = Extension.create({
+export const SearchHighlight = Extension.create<SearchHighlightOptions>({
   name: 'searchHighlight',
 
   addOptions() {
@@ -68,7 +95,7 @@ export const SearchHighlight = Extension.create({
 
   addCommands() {
     return {
-      updateSearch: (query) => ({ editor }) => {
+      updateSearch: (query: string) => ({ editor }) => {
         const { state, dispatch } = editor.view
         const { decorations, matches } = createDecorations(state.doc, query, this.options)
         
@@ -85,6 +112,7 @@ export const SearchHighlight = Extension.create({
 
   addProseMirrorPlugins() {
     const pluginKey = new PluginKey('search-highlight')
+    const options = this.options
 
     return [
       new Plugin({
@@ -99,7 +127,7 @@ export const SearchHighlight = Extension.create({
           },
           apply(tr, state) {
             if (tr.docChanged) {
-              const { decorations, matches } = createDecorations(tr.doc, state.query, this.spec.options)
+              const { decorations, matches } = createDecorations(tr.doc, state.query, options)
               return {
                 decorations,
                 matches,
@@ -121,10 +149,9 @@ export const SearchHighlight = Extension.create({
         },
         props: {
           decorations(state) {
-            return this.getState(state).decorations
+            return pluginKey.getState(state)?.decorations ?? DecorationSet.empty
           }
-        },
-        options: this.options
+        }
       })
     ]
   }

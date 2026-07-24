@@ -1,7 +1,15 @@
 import { Mark, mergeAttributes } from '@tiptap/core'
 import { Plugin, PluginKey } from 'prosemirror-state'
+import type { NoteLinkAttributes } from '@/types/tiptap'
 
-export const NoteLink = Mark.create({
+interface NoteLinkOptions {
+  HTMLAttributes: Record<string, string>
+  openNote: (noteId: string) => void
+  getSummary: () => void
+  getTitle: () => void
+}
+
+export const NoteLink = Mark.create<NoteLinkOptions>({
   name: 'noteLink',
   inclusive: false,  // 修改这里
 
@@ -56,7 +64,7 @@ export const NoteLink = Mark.create({
 
   addCommands() {
     return {
-      setNoteLink: attributes => ({ chain }) => {
+      setNoteLink: (attributes: NoteLinkAttributes) => ({ chain }) => {
         return chain().setMark(this.name, attributes).run()
       },
     }
@@ -67,9 +75,8 @@ export const NoteLink = Mark.create({
       new Plugin({
         key: new PluginKey('noteLink'),
         props: {
-          handleClick: (view, pos, event) => {
+          handleClick: view => {
             const { state } = view
-            const { schema } = state
             const attrs = this.editor.getAttributes('noteLink')
 
             if (attrs.noteId) {
