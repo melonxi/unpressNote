@@ -11,16 +11,29 @@ const ANSWER_POLICIES = new Set([
 
 const EVIDENCE_STATUSES = new Set(['sufficient', 'partial', 'no_evidence'])
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function normalizeString(value) {
   return String(value == null ? '' : value).replace(/\s+/g, ' ').trim()
 }
 
+/**
+ * @param {unknown} value
+ * @returns {unknown}
+ */
 function stableValue(value) {
   if (Array.isArray(value)) return value.map(stableValue)
   if (!value || typeof value !== 'object') return value
-  return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableValue(value[key])]))
+  const record = /** @type {Record<string, unknown>} */ (value)
+  return Object.fromEntries(Object.keys(record).sort().map((key) => [key, stableValue(record[key])]))
 }
 
+/**
+ * @param {unknown} value
+ * @returns {string}
+ */
 function hashStable(value) {
   return crypto.createHash('sha256')
     .update(JSON.stringify(stableValue(value)))
@@ -28,6 +41,10 @@ function hashStable(value) {
     .slice(0, 24)
 }
 
+/**
+ * @param {import('../../../src/types/evidence').NormalizeScopeOptions} [options]
+ * @returns {import('../../../src/types/evidence').NormalizedKnowledgeScope}
+ */
 function normalizeScope({ noteIdHint = null, scope = null } = {}) {
   const input = scope && typeof scope === 'object' ? scope : {}
   const documentIds = Array.isArray(input.documentIds)
@@ -39,6 +56,7 @@ function normalizeScope({ noteIdHint = null, scope = null } = {}) {
     : noteId
       ? 'note'
       : 'knowledge_base'
+  /** @type {Omit<import('../../../src/types/evidence').NormalizedKnowledgeScope, 'scopeHash'>} */
   const normalized = {
     schemaVersion: 1,
     kind,
@@ -51,6 +69,11 @@ function normalizeScope({ noteIdHint = null, scope = null } = {}) {
   return { ...normalized, scopeHash: hashStable(normalized) }
 }
 
+/**
+ * @param {import('../../../src/types/evidence').NormalizedKnowledgeScope | null | undefined} scope
+ * @param {unknown} noteId
+ * @returns {boolean}
+ */
 function scopeAllowsNote(scope, noteId) {
   const normalizedNoteId = normalizeString(noteId)
   if (!normalizedNoteId) return false
@@ -59,6 +82,10 @@ function scopeAllowsNote(scope, noteId) {
   return true
 }
 
+/**
+ * @param {import('../../../src/types/evidence').EvidenceKeyInput} [item]
+ * @returns {string}
+ */
 function evidenceKey(item = {}) {
   return hashStable({
     noteId: normalizeString(item.noteId),
@@ -71,6 +98,11 @@ function evidenceKey(item = {}) {
   })
 }
 
+/**
+ * @param {import('../../../src/types/evidence').EvidenceItemInput} [item]
+ * @param {import('../../../src/types/evidence').EvidenceItemNormalizationOptions} [options]
+ * @returns {import('../../../src/types/evidence').EvidenceItem}
+ */
 function normalizeEvidenceItem(item = {}, { citationId, sourceTool = null, attemptId = null, scopeHash = null } = {}) {
   const normalized = {
     ...item,
@@ -86,12 +118,38 @@ function normalizeEvidenceItem(item = {}, { citationId, sourceTool = null, attem
   return normalized
 }
 
-function normalizeAnswerPolicy(policy, fallback = 'answer_supported_parts_only') {
-  return ANSWER_POLICIES.has(policy) ? policy : fallback
+/**
+ * @param {unknown} value
+ * @returns {value is import('../../../src/types/evidence').AnswerPolicy}
+ */
+function isAnswerPolicy(value) {
+  return typeof value === 'string' && ANSWER_POLICIES.has(value)
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is import('../../../src/types/evidence').EvidenceStatus}
+ */
+function isEvidenceStatus(value) {
+  return typeof value === 'string' && EVIDENCE_STATUSES.has(value)
+}
+
+/**
+ * @param {unknown} policy
+ * @param {import('../../../src/types/evidence').AnswerPolicy} [fallback]
+ * @returns {import('../../../src/types/evidence').AnswerPolicy}
+ */
+function normalizeAnswerPolicy(policy, fallback = 'answer_supported_parts_only') {
+  return isAnswerPolicy(policy) ? policy : fallback
+}
+
+/**
+ * @param {unknown} status
+ * @param {import('../../../src/types/evidence').EvidenceStatus} [fallback]
+ * @returns {import('../../../src/types/evidence').EvidenceStatus}
+ */
 function normalizeEvidenceStatus(status, fallback = 'partial') {
-  return EVIDENCE_STATUSES.has(status) ? status : fallback
+  return isEvidenceStatus(status) ? status : fallback
 }
 
 module.exports = {

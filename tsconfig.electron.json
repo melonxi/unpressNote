@@ -8,6 +8,10 @@
     "checkJs": true,
     "noEmit": true
   },
-  "include": ["electron/preload.js", "electron/types/**/*.ts"],
+  "include": [
+    "electron/preload.js",
+    "electron/aiGeneration/tools/evidenceContracts.js",
+    "electron/types/**/*.ts"
+  ],
   "exclude": ["dist", "dist_electron", "node_modules"]
 }
