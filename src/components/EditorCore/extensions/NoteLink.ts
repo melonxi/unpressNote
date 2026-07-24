@@ -75,8 +75,7 @@ export const NoteLink = Mark.create<NoteLinkOptions>({
       new Plugin({
         key: new PluginKey('noteLink'),
         props: {
-          handleClick: view => {
-            const { state } = view
+          handleClick: () => {
             const attrs = this.editor.getAttributes('noteLink')
 
             if (attrs.noteId) {

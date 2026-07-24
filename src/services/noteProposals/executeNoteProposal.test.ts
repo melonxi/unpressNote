@@ -1,19 +1,41 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { executeNoteProposal } from './executeNoteProposal.js'
+import {
+  executeNoteProposal,
+  type MarkdownToTipTapJson,
+  type NoteDocument,
+  type ProposalNoteStore,
+} from './executeNoteProposal'
+
+type Write =
+  | { type: 'create'; parentId: string | null; title: string }
+  | { type: 'update'; noteId: string; field: 'content'; content: NoteDocument }
+
+function paragraphText(document: NoteDocument, blockIndex = 0): string | undefined {
+  const blocks = document.content
+  if (!Array.isArray(blocks)) return undefined
+  const block = blocks[blockIndex]
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return undefined
+  const content = (block as NoteDocument).content
+  if (!Array.isArray(content)) return undefined
+  const textNode = content[0]
+  return textNode && typeof textNode === 'object' && !Array.isArray(textNode)
+    ? (textNode as NoteDocument).text as string | undefined
+    : undefined
+}
 
 function fixture() {
-  const writes = []
-  const noteStore = {
+  const writes: Write[] = []
+  const noteStore: ProposalNoteStore = {
     noteTreeMap: { existing: { id: 'existing' } },
-    async createNote(parentId, title) { writes.push(['create', parentId, title]); return 'created' },
-    async updateNoteInEditor(noteId, field, value) { writes.push(['update', noteId, field, value]) },
+    async createNote(parentId, title) { writes.push({ type: 'create', parentId, title }); return 'created' },
+    async updateNoteInEditor(noteId, field, content) { writes.push({ type: 'update', noteId, field, content }) },
     async getNoteContent() {
       return { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'old' }] }] }
     },
   }
-  const markdownToTipTapJson = async (value) => ({
+  const markdownToTipTapJson: MarkdownToTipTapJson = async (value) => ({
     type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
   })
   return { markdownToTipTapJson, noteStore, writes }
@@ -27,7 +49,7 @@ test('create proposal writes only when the executor is explicitly called', async
     markdownToTipTapJson,
   })
   assert.equal(noteId, 'created')
-  assert.deepEqual(writes.map((item) => item[0]), ['create', 'update'])
+  assert.deepEqual(writes.map((item) => item.type), ['create', 'update'])
 })
 
 test('append proposal preserves existing blocks and appends converted content', async () => {
@@ -37,7 +59,8 @@ test('append proposal preserves existing blocks and appends converted content', 
     noteStore,
     markdownToTipTapJson,
   })
-  assert.equal(writes[0][3].content.length, 2)
+  const update = writes.find((item): item is Extract<Write, { type: 'update' }> => item.type === 'update')
+  assert.equal(Array.isArray(update?.content.content) ? update.content.content.length : 0, 2)
 })
 
 test('edit proposal replaces only a unique matched block range', async () => {
@@ -48,7 +71,8 @@ test('edit proposal replaces only a unique matched block range', async () => {
     markdownToTipTapJson,
     findBlockRange: () => ({ status: 'ok', start: 0, end: 0 }),
   })
-  assert.equal(writes[0][3].content[0].content[0].text, 'new')
+  const update = writes.find((item): item is Extract<Write, { type: 'update' }> => item.type === 'update')
+  assert.equal(update && paragraphText(update.content), 'new')
 })
 
 test('edit proposal fails closed on missing or ambiguous source text', async () => {

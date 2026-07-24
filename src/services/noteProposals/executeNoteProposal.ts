@@ -1,6 +1,41 @@
-async function defaultMarkdownToTipTapJson(markdown) {
+export type NoteDocument = Record<string, unknown>
+
+export interface NoteProposal {
+  action?: string
+  title?: string
+  content?: string
+  targetNoteId?: string
+  originalText?: string
+}
+
+export interface ProposalNoteStore {
+  noteTreeMap: Record<string, unknown>
+  createNote(parentId: string | null, title: string): Promise<string>
+  getNoteContent(noteId: string): Promise<NoteDocument | null | undefined>
+  updateNoteInEditor(noteId: string, field: 'content', content: NoteDocument): Promise<void>
+}
+
+export type MarkdownToTipTapJson = (markdown: string) => Promise<NoteDocument>
+
+export type ProposalBlockRange =
+  | { status: 'ok'; start: number; end: number }
+  | { status: 'not_found' }
+  | { status: 'ambiguous'; count: number }
+
+export interface ExecuteNoteProposalOptions {
+  proposal?: NoteProposal | null
+  noteStore?: ProposalNoteStore | null
+  markdownToTipTapJson?: MarkdownToTipTapJson
+  findBlockRange?: (document: unknown, originalText: unknown) => ProposalBlockRange
+}
+
+function contentBlocks(document: NoteDocument | null | undefined): unknown[] {
+  return Array.isArray(document?.content) ? document.content : []
+}
+
+async function defaultMarkdownToTipTapJson(markdown: string): Promise<NoteDocument> {
   const { markdownToHtml, htmlToJson } = await import('@/utils/editor')
-  return htmlToJson(markdownToHtml(String(markdown ?? '')))
+  return htmlToJson(markdownToHtml(String(markdown ?? ''))) as NoteDocument
 }
 
 export async function executeNoteProposal({
@@ -8,7 +43,7 @@ export async function executeNoteProposal({
   noteStore,
   markdownToTipTapJson = defaultMarkdownToTipTapJson,
   findBlockRange,
-} = {}) {
+}: ExecuteNoteProposalOptions = {}): Promise<string> {
   if (!proposal || !noteStore) throw new Error('proposal and noteStore are required')
 
   if (proposal.action === 'createNote') {
@@ -25,15 +60,15 @@ export async function executeNoteProposal({
     throw new Error('目标笔记不存在（可能已被删除）')
   }
   const existing = await noteStore.getNoteContent(targetNoteId)
-  const fragment = await markdownToTipTapJson(proposal.content)
+  const fragment = await markdownToTipTapJson(proposal.content ?? '')
 
   if (proposal.action === 'appendToNote') {
     await noteStore.updateNoteInEditor(targetNoteId, 'content', {
       ...(existing || { type: 'doc' }),
       type: 'doc',
       content: [
-        ...(existing?.content || []),
-        ...(fragment?.content || []),
+        ...contentBlocks(existing),
+        ...contentBlocks(fragment),
       ],
     })
     return targetNoteId
@@ -48,13 +83,13 @@ export async function executeNoteProposal({
     if (match.status === 'ambiguous') {
       throw new Error(`要修改的原文在笔记中出现 ${match.count} 处，无法确定目标位置，请手动修改`)
     }
-    const blocks = existing?.content || []
+    const blocks = contentBlocks(existing)
     await noteStore.updateNoteInEditor(targetNoteId, 'content', {
       ...(existing || { type: 'doc' }),
       type: 'doc',
       content: [
         ...blocks.slice(0, match.start),
-        ...(fragment?.content || []),
+        ...contentBlocks(fragment),
         ...blocks.slice(match.end + 1),
       ],
     })
