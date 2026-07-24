@@ -2,7 +2,7 @@ import { useAIStore } from '@/store/aiChatStore'
 
 import { getAiRewriteSession } from './AiRewrite.js'
 import { isReviewing } from './session'
-import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts.js'
+import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts'
 
 // 连接 aiStore（LLM 调用）与 AiRewrite 扩展命令的组合式函数。
 //

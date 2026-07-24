@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts.js'
+import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts'
 
 test('buildRewritePrompt 含指令、原文与硬约束', () => {
   const p = buildRewritePrompt('请改写这段话。', '本地知识库问答')

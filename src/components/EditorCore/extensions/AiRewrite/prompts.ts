@@ -8,8 +8,10 @@ export const REWRITE_INSTRUCTIONS = {
   formal: '请把下面这段文字改写得更正式书面，保持原意和语言不变。',
 }
 
+export type RewriteAction = keyof typeof REWRITE_INSTRUCTIONS
+
 // 组装改写 prompt：指令 + 原文，并强约束“只输出改写结果本身”。
-export function buildRewritePrompt(instruction, originalText) {
+export function buildRewritePrompt(instruction: string, originalText: string): string {
   return [
     instruction,
     '要求：',
@@ -23,6 +25,8 @@ export function buildRewritePrompt(instruction, originalText) {
 }
 
 // 按动作 key 取指令，未知 key 回退到默认改写。
-export function resolveInstruction(actionKey) {
-  return REWRITE_INSTRUCTIONS[actionKey] || REWRITE_INSTRUCTIONS.rewrite
+export function resolveInstruction(actionKey: unknown): string {
+  return typeof actionKey === 'string'
+    ? REWRITE_INSTRUCTIONS[actionKey as RewriteAction] || REWRITE_INSTRUCTIONS.rewrite
+    : REWRITE_INSTRUCTIONS.rewrite
 }
