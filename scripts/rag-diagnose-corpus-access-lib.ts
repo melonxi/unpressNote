@@ -18,7 +18,7 @@ interface CoverageResult {
   missing: string[]
 }
 
-interface IndexRow {
+export interface IndexRow {
   noteId: string
   source: string
   chunkIndex: number
@@ -29,7 +29,7 @@ interface IndexRow {
   text: string
 }
 
-interface RenderedRow extends IndexRow {
+export interface RenderedRow extends IndexRow {
   sectionId: string
   content: string
 }
@@ -46,7 +46,7 @@ interface ReadNoteSection {
 
 interface TocItem extends Omit<ReadNoteSection, 'rows'> {}
 
-interface ReadNoteModel {
+export interface ReadNoteModel {
   noteId: string
   source: string
   totalChunks: number
@@ -109,7 +109,7 @@ interface CorpusReportInput {
   records?: unknown
 }
 
-interface KeywordCandidate {
+export interface KeywordCandidate {
   metadata?: {
     noteId?: unknown
     source?: unknown
@@ -125,7 +125,7 @@ interface KeywordIndex {
   idToRow?: { size?: unknown }
 }
 
-interface CorpusAccessConfig {
+export interface CorpusAccessConfig {
   vectorStoreDirectory: string | null
   reportPath: string
   outputJsonPath: string
