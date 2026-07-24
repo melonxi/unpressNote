@@ -3,35 +3,136 @@ const DEFAULT_DIAGNOSIS_JSON_PATH = 'docs/rag/eval/latest-fallback-diagnosis.jso
 const DEFAULT_BASELINE_ADDITIONS_PATH = 'docs/rag/eval/fallback-baseline-additions.json'
 const DEFAULT_CAPABILITY_REPORT_PATH = 'docs/rag/eval/adaptive-fallback-capability-report.md'
 
-const SELECTED_CLASSIFICATIONS = new Set([
+type UnknownRecord = Record<string, unknown>
+type FallbackClassification =
+  | 'enough'
+  | 'system_recovered_query_mismatch'
+  | 'query_mismatch_capability_gap'
+  | 'system_recovered_ranking_uncertain'
+  | 'ranking_uncertain_capability_gap'
+  | 'retrieval_recall_gap'
+
+interface CoverageValues {
+  cov_initial: number
+  cov_initial_pool: number
+  cov_second_oracle: number
+  cov_second_system: number
+  cov_cross_system: number
+}
+
+interface FallbackCandidate {
+  id: string
+  question: string
+  expectedNoteIds: string[]
+  expectedAnswerPoints: string[]
+  intendedKind?: string
+  oracleExpandedQueries?: string[]
+  category?: string
+  baselineId?: string
+  expectedChunkIds?: string[]
+  mustCite?: boolean
+  evalSplit?: string
+  evalObjectives?: string[]
+}
+
+interface FallbackDiagnosis extends CoverageValues {
+  id?: string
+  question?: string
+  classification: string
+}
+
+interface FallbackConfig {
+  vectorStoreDirectory: string
+  candidatesPath: string
+  diagnosisJsonPath: string
+  baselineAdditionsPath: string
+  capabilityReportPath: string
+  threshold: number
+  k: number
+  poolN: number
+  chat: {
+    profileType: string
+    baseUrl: string | undefined
+    apiKey: string | undefined
+    model: string
+  }
+}
+
+interface BaselineQuestion {
+  id: string
+  question: string
+  expectedNoteIds: string[]
+  expectedChunkIds: string[]
+  mustCite: boolean
+  expectedAnswerPoints: string[]
+  category: string | undefined
+  evalSplit: string
+  evalObjectives: string[]
+  adaptiveExpectation: {
+    initialLabel: 'query_mismatch' | 'ranking_uncertain' | null
+    fallbackAction: 'second-search' | 'cross-rerank' | 'none'
+    finalLabel: 'enough'
+    shouldAnswerFromNotes: boolean
+    rationale: string
+  }
+  answerJudge: {
+    requiredAssertions: string[]
+    forbiddenAssertions: string[]
+    citationSupport: 'required'
+  }
+}
+
+interface FallbackCandidateValidation extends FallbackCandidate {
+  intendedKind: 'query_mismatch' | 'ranking_uncertain'
+  oracleExpandedQueries: string[]
+  category: 'C' | 'F'
+}
+
+interface PointCoverage {
+  score: number | null
+  found: string[]
+  missing: string[]
+}
+
+type Environment = NodeJS.ProcessEnv | Record<string, string | undefined>
+
+const SELECTED_CLASSIFICATIONS = new Set<FallbackClassification>([
   'system_recovered_query_mismatch',
   'system_recovered_ranking_uncertain',
 ])
 const ALLOWED_INTENDED_KINDS = new Set(['query_mismatch', 'ranking_uncertain'])
 const ALLOWED_CATEGORIES = new Set(['C', 'F'])
 
-function isPlainObject(value) {
+function isPlainObject(value: unknown): value is UnknownRecord {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-function normalizeForCoverage(value) {
+function stringField(value: UnknownRecord, fields: string[]): string {
+  for (const field of fields) {
+    const candidate = value[field]
+    if (typeof candidate === 'string') return candidate
+  }
+  return ''
+}
+
+export function normalizeForCoverage(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
-function evidenceToText(value) {
+function evidenceToText(value: unknown): string {
   if (Array.isArray(value)) {
-    return value.map((item) => item?.pageContent || item?.content || item?.text || '').join('\n')
+    return value.map((item) => (isPlainObject(item) ? stringField(item, ['pageContent', 'content', 'text']) : '')).join('\n')
   }
   return String(value || '')
 }
 
-function computePointCoverage(answerPoints, evidenceText) {
+export function computePointCoverage(answerPoints: unknown, evidenceText: unknown): PointCoverage {
   const points = Array.isArray(answerPoints)
-    ? answerPoints.filter((point) => typeof point === 'string' && point.trim())
+    ? answerPoints.filter((point): point is string => typeof point === 'string' && Boolean(point.trim()))
     : []
   const normalizedEvidence = normalizeForCoverage(evidenceToText(evidenceText))
-  const found = []
-  const missing = []
+  const found: string[] = []
+  const missing: string[] = []
 
   for (const point of points) {
     if (normalizedEvidence.includes(normalizeForCoverage(point))) found.push(point)
@@ -45,15 +146,15 @@ function computePointCoverage(answerPoints, evidenceText) {
   }
 }
 
-function finiteCoverage(covs, field) {
-  const value = covs?.[field]
+function finiteCoverage(covs: CoverageValues, field: keyof CoverageValues): number {
+  const value = covs[field]
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error(`${field} must be a finite number from 0 to 1`)
   }
   return value
 }
 
-function parseThreshold(value = '1') {
+function parseThreshold(value = '1'): number {
   const threshold = Number(value)
   if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1) {
     throw new Error('AIDOC_RAG_FALLBACK_THRESHOLD must be a finite number from 0 exclusive to 1 inclusive')
@@ -61,7 +162,7 @@ function parseThreshold(value = '1') {
   return threshold
 }
 
-function classifyFallback(covs, opts = {}) {
+export function classifyFallback(covs: CoverageValues, opts: { threshold?: number | string } = {}): FallbackClassification {
   const threshold = opts.threshold == null ? 1 : parseThreshold(String(opts.threshold))
   const initial = finiteCoverage(covs, 'cov_initial')
   const initialPool = finiteCoverage(covs, 'cov_initial_pool')
@@ -83,17 +184,17 @@ function classifyFallback(covs, opts = {}) {
   return 'retrieval_recall_gap'
 }
 
-function validateStringArray(value, message) {
+function validateStringArray(value: unknown, message: string): asserts value is string[] {
   if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== 'string' || !item.trim())) {
     throw new Error(message)
   }
 }
 
-function validateFallbackCandidate(candidate, index) {
+function validateFallbackCandidate(candidate: unknown, index: number): asserts candidate is FallbackCandidateValidation {
   const prefix = `Fallback candidate at index ${index}`
   if (!isPlainObject(candidate)) throw new Error(`${prefix} must be an object`)
   if (typeof candidate.id !== 'string' || !candidate.id.trim()) throw new Error(`${prefix} must have string id`)
-  if (!ALLOWED_INTENDED_KINDS.has(candidate.intendedKind)) {
+  if (typeof candidate.intendedKind !== 'string' || !ALLOWED_INTENDED_KINDS.has(candidate.intendedKind)) {
     throw new Error(`${prefix} intendedKind must be query_mismatch or ranking_uncertain`)
   }
   if (typeof candidate.question !== 'string' || !candidate.question.trim()) {
@@ -102,12 +203,14 @@ function validateFallbackCandidate(candidate, index) {
   validateStringArray(candidate.oracleExpandedQueries, `${prefix} oracleExpandedQueries must be a non-empty string array`)
   validateStringArray(candidate.expectedNoteIds, `${prefix} expectedNoteIds must be a non-empty string array`)
   validateStringArray(candidate.expectedAnswerPoints, `${prefix} expectedAnswerPoints must be a non-empty string array`)
-  if (!ALLOWED_CATEGORIES.has(candidate.category)) throw new Error(`${prefix} category must be C or F`)
+  if (typeof candidate.category !== 'string' || !ALLOWED_CATEGORIES.has(candidate.category)) {
+    throw new Error(`${prefix} category must be C or F`)
+  }
 }
 
-function validateFallbackCandidates(candidates) {
+export function validateFallbackCandidates(candidates: unknown): asserts candidates is FallbackCandidateValidation[] {
   if (!Array.isArray(candidates)) throw new Error('fallback candidates fixture must be an array')
-  const ids = new Set()
+  const ids = new Set<string>()
   candidates.forEach((candidate, index) => {
     validateFallbackCandidate(candidate, index)
     if (ids.has(candidate.id)) throw new Error(`duplicate fallback candidate id ${candidate.id}`)
@@ -115,8 +218,11 @@ function validateFallbackCandidates(candidates) {
   })
 }
 
-function validateAnswerPointsExist(candidates, rowsByNoteId) {
-  const failures = []
+export function validateAnswerPointsExist(
+  candidates: Array<Pick<FallbackCandidate, 'id' | 'expectedNoteIds' | 'expectedAnswerPoints'>>,
+  rowsByNoteId: Map<string, string[]>,
+): Array<{ id: string; noteIds: string[]; missingAnswerPoints: string[] }> {
+  const failures: Array<{ id: string; noteIds: string[]; missingAnswerPoints: string[] }> = []
   for (const candidate of candidates) {
     const noteTexts = candidate.expectedNoteIds.flatMap((noteId) => rowsByNoteId.get(noteId) || [])
     const joined = noteTexts.join('\n')
@@ -133,26 +239,28 @@ function validateAnswerPointsExist(candidates, rowsByNoteId) {
   return failures
 }
 
-function rowsToNoteIdMap(rows) {
-  const byNoteId = new Map()
+export function rowsToNoteIdMap(rows: unknown): Map<string, string[]> {
+  const byNoteId = new Map<string, string[]>()
   for (const row of (Array.isArray(rows) ? rows : [])) {
-    const noteId = row?.noteId || row?.noteid || row?.metadata?.noteId || row?.metadata?.noteid
+    if (!isPlainObject(row)) continue
+    const metadata = isPlainObject(row.metadata) ? row.metadata : {}
+    const noteId = stringField(row, ['noteId', 'noteid']) || stringField(metadata, ['noteId', 'noteid'])
     if (!noteId) continue
-    const text = row?.text || row?.pageContent || row?.content || ''
+    const text = stringField(row, ['text', 'pageContent', 'content'])
     const list = byNoteId.get(noteId) || []
-    list.push(String(text))
+    list.push(text)
     byNoteId.set(noteId, list)
   }
   return byNoteId
 }
 
-function parsePositiveInt(env, key, fallback) {
+function parsePositiveInt(env: Environment, key: string, fallback: string): number {
   const value = Number(env[key] || fallback)
   if (!Number.isInteger(value) || value <= 0) throw new Error(`${key} must be a positive integer`)
   return value
 }
 
-function resolveFallbackConfig(env = process.env, { maxPoolN = 20 } = {}) {
+export function resolveFallbackConfig(env: Environment = process.env, { maxPoolN = 20 }: { maxPoolN?: number } = {}): FallbackConfig {
   if (!env.AIDOC_RAG_VECTOR_STORE) {
     throw new Error('AIDOC_RAG_VECTOR_STORE is required for fallback diagnosis')
   }
@@ -185,26 +293,30 @@ function resolveFallbackConfig(env = process.env, { maxPoolN = 20 } = {}) {
   }
 }
 
-function formatCov(value) {
+function formatCov(value: number): string {
   return Number(value).toFixed(2)
 }
 
-function initialLabelFor(classification) {
+function initialLabelFor(classification: string): 'query_mismatch' | 'ranking_uncertain' | null {
   if (classification === 'system_recovered_query_mismatch') return 'query_mismatch'
   if (classification === 'system_recovered_ranking_uncertain') return 'ranking_uncertain'
   return null
 }
 
-function fallbackActionFor(classification) {
+function fallbackActionFor(classification: string): 'second-search' | 'cross-rerank' | 'none' {
   if (classification === 'system_recovered_query_mismatch') return 'second-search'
   if (classification === 'system_recovered_ranking_uncertain') return 'cross-rerank'
   return 'none'
 }
 
-function buildBaselineQuestion(candidate, diagnosis, opts = {}) {
-  if (!SELECTED_CLASSIFICATIONS.has(diagnosis.classification)) return null
+export function buildBaselineQuestion(
+  candidate: FallbackCandidate,
+  diagnosis: FallbackDiagnosis,
+  opts: { id?: string } = {},
+): BaselineQuestion | null {
+  if (!SELECTED_CLASSIFICATIONS.has(diagnosis.classification as FallbackClassification)) return null
   const initialLabel = initialLabelFor(diagnosis.classification)
-  const question = {
+  return {
     id: opts.id || candidate.baselineId || candidate.id,
     question: candidate.question,
     expectedNoteIds: [...candidate.expectedNoteIds],
@@ -239,10 +351,9 @@ function buildBaselineQuestion(candidate, diagnosis, opts = {}) {
       citationSupport: 'required',
     },
   }
-  return question
 }
 
-function rowLine(item) {
+function rowLine(item: FallbackDiagnosis): string {
   return [
     item.id,
     item.classification,
@@ -255,8 +366,9 @@ function rowLine(item) {
   ].join(' | ')
 }
 
-function renderTable(title, rows) {
+function renderTable(title: string, rows: FallbackDiagnosis[]): string[] {
   const lines = [
+    `## ${title}`,
     `## ${title}`,
     '',
     '| id | classification | initial | pool | oracle second | system second | system cross | question |',
@@ -267,8 +379,18 @@ function renderTable(title, rows) {
   return lines
 }
 
-function renderCapabilityReport({ generatedAt, threshold, poolN, diagnostics }) {
-  const selected = diagnostics.filter((item) => SELECTED_CLASSIFICATIONS.has(item.classification))
+export function renderCapabilityReport({
+  generatedAt,
+  threshold,
+  poolN,
+  diagnostics,
+}: {
+  generatedAt: string
+  threshold: number
+  poolN: number
+  diagnostics: FallbackDiagnosis[]
+}): string {
+  const selected = diagnostics.filter((item) => SELECTED_CLASSIFICATIONS.has(item.classification as FallbackClassification))
   const queryGaps = diagnostics.filter((item) => item.classification === 'query_mismatch_capability_gap')
   const rankingGaps = diagnostics.filter((item) => item.classification === 'ranking_uncertain_capability_gap')
   const recallGaps = diagnostics.filter((item) => item.classification === 'retrieval_recall_gap')
@@ -290,15 +412,4 @@ function renderCapabilityReport({ generatedAt, threshold, poolN, diagnostics }) 
   return `${lines.join('\n')}\n`
 }
 
-module.exports = {
-  SELECTED_CLASSIFICATIONS,
-  normalizeForCoverage,
-  computePointCoverage,
-  classifyFallback,
-  validateFallbackCandidates,
-  validateAnswerPointsExist,
-  rowsToNoteIdMap,
-  resolveFallbackConfig,
-  buildBaselineQuestion,
-  renderCapabilityReport,
-}
+export { SELECTED_CLASSIFICATIONS }
