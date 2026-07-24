@@ -5,7 +5,7 @@ import {
   renderList,
   renderTable,
 } from '../chunking/tiptapChunker.js'
-import { isStableBlockNode, normalizeNodeId } from './stableNodeIds.js'
+import { isStableBlockNode, normalizeNodeId } from './stableNodeIds'
 
 export const NODE_INDEX_SCHEMA_VERSION = 1
 

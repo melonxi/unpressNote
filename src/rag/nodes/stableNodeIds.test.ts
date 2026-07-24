@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applyStableNodeIdPlan, cloneWithFreshStableNodeIds, planStableNodeIds } from './stableNodeIds.js'
+import { applyStableNodeIdPlan, cloneWithFreshStableNodeIds, planStableNodeIds } from './stableNodeIds'
 
 test('stable node dry-run identifies missing and duplicate block ids without mutating source', () => {
   const source = {
@@ -19,8 +19,11 @@ test('stable node dry-run identifies missing and duplicate block ids without mut
   assert.equal(source.content[1].attrs.nodeId, undefined)
 
   const migrated = applyStableNodeIdPlan(source, plan)
-  assert.equal(migrated.content[1].attrs.nodeId, 'new-1')
-  assert.equal(migrated.content[2].attrs.nodeId, 'new-2')
+  // Fixture shape is authored above; asserting non-null keeps this test's
+  // focus on stable-id behavior rather than re-deriving JSONContent's
+  // optional fields.
+  assert.equal(migrated.content![1].attrs!.nodeId, 'new-1')
+  assert.equal(migrated.content![2].attrs!.nodeId, 'new-2')
   assert.equal(source.content[2].attrs.nodeId, 'same')
 })
 
@@ -32,7 +35,10 @@ test('copying a note assigns fresh ids while preserving its content', () => {
     ],
   }
   const copied = cloneWithFreshStableNodeIds(source, { idFactory: () => 'copy-id' })
-  assert.equal(copied.content[0].attrs.nodeId, 'copy-id')
-  assert.equal(copied.content[0].content[0].text, 'keep text')
+  // Fixture shape is authored above; asserting non-null keeps this test's
+  // focus on stable-id behavior rather than re-deriving JSONContent's
+  // optional fields.
+  assert.equal(copied.content![0].attrs!.nodeId, 'copy-id')
+  assert.equal(copied.content![0].content![0].text, 'keep text')
   assert.equal(source.content[0].attrs.nodeId, 'source-id')
 })
