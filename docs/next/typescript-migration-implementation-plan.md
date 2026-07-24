@@ -2,9 +2,11 @@
 
 版本：v0.1  
 日期：2026-07-24  
-状态：Implementation Plan，待按阶段实施  
+状态：P0–P4 已完成；P5 Vue SFC 分批迁移中（2026-07-24）
 适用范围：renderer、Electron main/preload/worker、共享业务模块、测试与评测脚本  
 相关架构：[Agentic RAG 分阶段施工文档](./agentic-rag-implementation-plan.md)
+
+当前已完成的 P4 范围包括 renderer IPC client、AI/RAG 服务、Pinia Store 与 Dexie 边界；`src/store/` 的业务 Store 已迁为 TypeScript。P5 已先完成应用壳层、AI 容器、状态/工具栏、主区域/侧边栏容器和轻量编辑器节点组件；大型编辑器、聊天与设置组件仍按本文的依赖顺序分批迁移。
 
 ---
 
