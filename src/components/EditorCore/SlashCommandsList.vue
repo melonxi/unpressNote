@@ -24,28 +24,32 @@
   </div>
 </template>
 
-<script>
-import { ref, watch } from 'vue'
+<script lang="ts">
+import { defineComponent, ref, type Component, type PropType } from 'vue'
 import { ElScrollbar, ElMenu, ElMenuItem, ElIcon } from 'element-plus'
 import { 
   H1, H2, H3, OrderedList, UnorderedList, FileCode, Quote, 
   Table, Pic, DividingLineOne, Robot, List, InsertTable, DocAdd
 } from '@icon-park/vue-next'
 
-// Add this utility function at the top of your script
-function debounce(func, wait) {
-  let timeout;
-  return function executedFunction(...args) {
-    const later = () => {
-      clearTimeout(timeout);
-      func(...args);
-    };
-    clearTimeout(timeout);
-    timeout = setTimeout(later, wait);
-  };
+interface SlashCommandItem {
+  name: string
+  title: string
 }
 
-export default {
+function debounce(func: () => void, wait: number): () => void {
+  let timeout: ReturnType<typeof setTimeout> | undefined
+  return () => {
+    const later = () => {
+      if (timeout) clearTimeout(timeout)
+      func()
+    }
+    if (timeout) clearTimeout(timeout)
+    timeout = setTimeout(later, wait)
+  }
+}
+
+export default defineComponent({
   components: {
     ElScrollbar,
     ElMenu,
@@ -55,11 +59,11 @@ export default {
   },
   props: {
     items: {
-      type: Array,
+      type: Array as PropType<SlashCommandItem[]>,
       required: true,
     },
     command: {
-      type: Function,
+      type: Function as PropType<(item: SlashCommandItem) => void>,
       required: true,
     },
   },
@@ -68,16 +72,16 @@ export default {
     const lastKeyPressTime = ref(0)  // Define lastKeyPressTime as a ref
     const keyPressDelay = 80 // Adjust this value to change the delay
 
-    const selectItem = (index) => {
+    const selectItem = (index: string | number): void => {
       const item = props.items[Number(index)]
       if (item) {
         props.command(item)
       }
     }
 
-    const onKeyDown = ({ event }) => {
-      const gridContainer = document.querySelector('.slash-commands-grid');
-      const totalItems = props.items.length;
+    const onKeyDown = ({ event }: { event: KeyboardEvent }): boolean => {
+      const gridContainer = document.querySelector<HTMLElement>('.slash-commands-grid')
+      const totalItems = props.items.length
 
       if (!gridContainer || !gridContainer.children.length) {
         // 如果网格容器或子元素不存在，返回 false
@@ -89,10 +93,7 @@ export default {
         return false;
       }
 
-      const firstItemStyle = window.getComputedStyle(firstItem);
-      if (!firstItemStyle) {
-        return false;
-      }
+      const firstItemStyle = window.getComputedStyle(firstItem)
 
       const itemWidth = firstItemStyle.width;
       const containerWidth = gridContainer.offsetWidth;
@@ -167,7 +168,7 @@ export default {
       return true;
     }
 
-    const getIcon = (name) => {
+    const getIcon = (name: string): Component | null => {
       switch (name) {
         case 'heading1': return H1
         case 'heading2': return H2
@@ -194,7 +195,7 @@ export default {
       getIcon,
     }
   },
-}
+})
 </script>
 
 <style scoped>
