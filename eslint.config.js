@@ -30,7 +30,7 @@ module.exports = [
   },
   {
     files: [
-      'electron/preload.js',
+      'electron/preload.ts',
       'electron/aiGeneration/**/*.js',
       'electron/embedding/**/*.js',
       'electron/knowledge/**/*.js',
@@ -46,7 +46,7 @@ module.exports = [
     rules: commonRules,
   },
   {
-    files: ['electron/preload.js'],
+    files: ['electron/preload.ts'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },

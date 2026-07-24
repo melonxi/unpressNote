@@ -9,7 +9,7 @@
     "noEmit": true
   },
   "include": [
-    "electron/preload.js",
+    "electron/preload.ts",
     "electron/aiGeneration/tools/evidenceContracts.js",
     "electron/types/**/*.ts"
   ],

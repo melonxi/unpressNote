@@ -1,17 +1,19 @@
-const { contextBridge, ipcRenderer } = require('electron');
+import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import type {
+  ElectronAPI,
+  EventContract,
+  LegacyIpcListener,
+  PayloadListener,
+  Unsubscribe,
+  VectorProcessingStatus,
+  WebClipProgress,
+} from '../src/types/ipc'
 
-/**
- * @template TPayload
- * @param {string} channel
- * @param {import('../src/types/ipc').PayloadListener<TPayload>} callback
- * @returns {import('../src/types/ipc').Unsubscribe}
- */
-function subscribe(channel, callback) {
-  /**
-   * @param {import('electron').IpcRendererEvent} _event
-   * @param {TPayload} payload
-   */
-  const listener = (_event, payload) => callback(payload)
+function subscribe<TChannel extends keyof EventContract>(
+  channel: TChannel,
+  callback: PayloadListener<EventContract[TChannel]>,
+): Unsubscribe {
+  const listener = (_event: IpcRendererEvent, payload: EventContract[TChannel]): void => callback(payload)
   ipcRenderer.on(channel, listener)
   return () => ipcRenderer.removeListener(channel, listener)
 }
@@ -20,15 +22,12 @@ function subscribe(channel, callback) {
  * The renderer currently exposes one lifecycle-bound subscriber for vector
  * processing status. Keep the Electron listener here so a later subscription
  * (or an explicit `null` during unmount) can safely replace it.
- *
- * @type {import('../src/types/ipc').LegacyIpcListener<import('../src/types/ipc').VectorProcessingStatus> | null}
  */
-let vectorProcessingStatusListener = null
+let vectorProcessingStatusListener: LegacyIpcListener<VectorProcessingStatus> | null = null
 
-/** @type {import('../src/types/ipc').ElectronAPI} */
-const electronAPI = {
+const electronAPI: ElectronAPI = {
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
-  
+
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
   addDocumentToVectorStoreCached: (docs) => ipcRenderer.invoke('addDocumentToVectorStoreCached', docs),
   removeDocumentsFromVectorStore: (noteId) => ipcRenderer.invoke('removeDocumentsFromVectorStore', noteId),
@@ -50,7 +49,6 @@ const electronAPI = {
   hasChatInVectorStore: (chatId) => ipcRenderer.invoke('hasChatInVectorStore', chatId),
   deleteSavedChatIndex: () => ipcRenderer.invoke('deleteSavedChatIndex'),
 
-
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
   onVectorProcessingStatus: (callback) => {
     if (vectorProcessingStatusListener) {
@@ -63,13 +61,12 @@ const electronAPI = {
       ipcRenderer.on('vectorProcessingStatus', vectorProcessingStatusListener)
     }
   },
-  onClipProgress: (callback) => {
+  onClipProgress: (callback: ((event: IpcRendererEvent, status: WebClipProgress) => void) | null) => {
     if (typeof callback === 'function') {
       ipcRenderer.on('clip-progress', callback)
     }
   },
 
-  // 推理运行时
   inference: {
     status: () => ipcRenderer.invoke('inference:status'),
     ensureReady: () => ipcRenderer.invoke('inference:ensureReady'),
@@ -78,7 +75,6 @@ const electronAPI = {
     onProgress: (callback) => subscribe('inference:progress', callback),
   },
 
-  // 索引重建
   rag: {
     needsRebuild: () => ipcRenderer.invoke('rag:needsRebuild'),
     rebuild: () => ipcRenderer.invoke('rag:rebuild'),
@@ -117,17 +113,12 @@ const electronAPI = {
     onStatus: (callback) => subscribe('mcp:status', callback),
     onProposal: (callback) => subscribe('mcp:proposal', callback),
   },
+}
 
-};
-
-contextBridge.exposeInMainWorld('electronAPI', electronAPI);
+contextBridge.exposeInMainWorld('electronAPI', electronAPI)
 
 window.addEventListener('DOMContentLoaded', () => {
-  /**
-   * @param {string} selector
-   * @param {string} text
-   */
-  const replaceText = (selector, text) => {
+  const replaceText = (selector: string, text: string): void => {
     const element = document.getElementById(selector)
     if (element) element.innerText = text
   }
@@ -135,4 +126,4 @@ window.addEventListener('DOMContentLoaded', () => {
   for (const dependency of ['chrome', 'node', 'electron']) {
     replaceText(`${dependency}-version`, process.versions[dependency] ?? '')
   }
-});
+})

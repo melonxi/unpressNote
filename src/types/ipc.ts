@@ -221,12 +221,16 @@ export interface InvokeContract {
 }
 
 export interface EventContract {
+  'inference:progress': InferenceProgressEvent
+  'rag:rebuildProgress': RagRebuildProgressEvent
   'aiGeneration:chunk': AiChunkEvent
   'aiGeneration:done': AiDoneEvent
   'aiGeneration:error': AiErrorEvent
   'aiGeneration:tool-call': AiToolCallEvent
   'aiGeneration:tool-result': AiToolResultEvent
   'knowledgeRetrieval:progress': KnowledgeRetrievalProgressEvent
+  'mcp:status': McpStatus
+  'mcp:proposal': McpProposalPayload
 }
 
 export type PayloadListener<TPayload> = (payload: TPayload) => void

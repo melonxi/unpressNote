@@ -2,6 +2,7 @@ const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const path = require('node:path')
 const test = require('node:test')
+const typescript = require('typescript')
 const vm = require('node:vm')
 
 function loadPreload() {
@@ -32,8 +33,14 @@ function loadPreload() {
     },
   }
 
-  const source = fs.readFileSync(path.join(__dirname, 'preload.js'), 'utf8')
-  vm.runInNewContext(source, {
+  const source = fs.readFileSync(path.join(__dirname, 'preload.ts'), 'utf8')
+  const compiled = typescript.transpileModule(source, {
+    compilerOptions: {
+      module: typescript.ModuleKind.CommonJS,
+      target: typescript.ScriptTarget.ES2022,
+    },
+  }).outputText
+  vm.runInNewContext(compiled, {
     console,
     contextBridge,
     document: {
@@ -42,6 +49,8 @@ function loadPreload() {
       },
     },
     process: { versions: { chrome: '1', node: '1', electron: '1' } },
+    exports: {},
+    module: { exports: {} },
     require(moduleName) {
       assert.equal(moduleName, 'electron')
       return { contextBridge, ipcRenderer }
@@ -49,7 +58,7 @@ function loadPreload() {
     window: {
       addEventListener() {},
     },
-  }, { filename: path.join(__dirname, 'preload.js') })
+  }, { filename: path.join(__dirname, 'preload.ts') })
 
   return { exposedApi, invocations, removedListeners, subscriptions }
 }
