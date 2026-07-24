@@ -35,8 +35,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed, inject, ref, onMounted, onUnmounted } from 'vue'
+<script setup lang="ts">
+import { computed, inject, ref, onMounted, onUnmounted, type Ref } from 'vue'
 import { useNoteStore, useGlobalStore } from '@/store'
 import { Info as InfoIcon, Save as SaveIcon, Edit as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
 import { ElTooltip } from 'element-plus'
@@ -44,40 +44,29 @@ import { ElTooltip } from 'element-plus'
 const noteStore = useNoteStore()
 const globalStore = useGlobalStore()
 
-const isInfoAreaVisible = inject('isInfoAreaVisible')
-const toggleInfoArea = inject('toggleInfoArea')
+const isInfoAreaVisible = inject<Ref<boolean>>('isInfoAreaVisible', ref(false))
+const toggleInfoArea = inject<() => void>('toggleInfoArea', () => {})
 
 const statusMessage = computed(() => {
   return noteStore.currentNote ? `${noteStore.currentNote.title}` : ''
 })
 
-const lastSaved = computed(() => {
-  if (noteStore.currentNote) {
-    const date = new Date(noteStore.currentNote.updated_at)
-    return date.toLocaleString('default', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).replace(/\//g, '.')
-  }
-  return 'N/A'
-})
-
 const autocompleteStatus = ref('')
 const isLoading = ref(false)
-let statusTimeout = null
+let statusTimeout: ReturnType<typeof setTimeout> | null = null
 
-const handleAutocompleteStatus = (event) => {
-  const { message, loading } = event.detail
-  autocompleteStatus.value = message
-  isLoading.value = loading ?? false
-  
+interface AutocompleteStatusDetail {
+  message?: string
+  loading?: boolean
+}
+
+const handleAutocompleteStatus = (event: Event): void => {
+  const detail = (event as CustomEvent<AutocompleteStatusDetail>).detail
+  autocompleteStatus.value = detail?.message || ''
+  isLoading.value = detail?.loading ?? false
+
   if (statusTimeout) clearTimeout(statusTimeout)
-  if (!loading) {
+  if (!detail?.loading) {
     statusTimeout = setTimeout(() => {
       autocompleteStatus.value = ''
       isLoading.value = false
