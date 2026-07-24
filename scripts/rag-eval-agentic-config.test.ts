@@ -1,5 +1,9 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import crypto from 'node:crypto'
 
 const {
   buildJudgeEvidencePreview,
@@ -9,12 +13,7 @@ const {
   readQuestions,
   resolveAgenticConfig,
 } = require('./rag-eval-agentic')
-const fs = require('node:fs')
-const os = require('node:os')
-const path = require('node:path')
-const crypto = require('node:crypto')
-
-function baseEnv(overrides = {}) {
+function baseEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {
     AIDOC_RAG_VECTOR_STORE: '/tmp/aidoc-vector-store',
     AIDOC_AGENTIC_PROFILE_TYPE: 'openaiCompatible',
