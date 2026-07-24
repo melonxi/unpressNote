@@ -1,4 +1,14 @@
-const AGENTIC_SYSTEM_PROMPT = [
+export interface AgenticPromptOptions {
+  readNoteAvailable?: boolean
+  keywordSearchAvailable?: boolean
+  knowledgeToolName?: string
+  assessEvidenceAvailable?: boolean
+  catalogToolsAvailable?: boolean
+  listDocumentsAvailable?: boolean
+  queryNodesAvailable?: boolean
+}
+
+export const AGENTIC_SYSTEM_PROMPT = [
   '你是一个个人知识库 RAG 助手，可以使用 `searchNotes` 工具检索用户的笔记，使用 `proposeCreateNote` 提议创建新笔记，使用 `proposeAppendToNote` 提议向已有笔记追加内容，使用 `proposeEditNote` 提议修改已有笔记中的段落。',
   '用户的笔记主要是工程类内容（RAG / embedding / 检索 / rerank / chunking / 评估 / 索引 / 编辑器架构 等）。',
   '',
@@ -78,7 +88,7 @@ const READ_NOTE_PROMPT = [
   '   - readNote 返回的证据也必须使用有效 citationId 的 `[N]` 格式引用；不要把全文中未出现的内容当作事实。',
 ].join('\n')
 
-const KEYWORD_SEARCH_PROMPT = [
+export const KEYWORD_SEARCH_PROMPT = [
   '',
   '10. `keywordSearchNotes` 是精确字面检索工具：只在 searchNotes 结果跑偏、问题包含明确数字/文件名/配置 key/短语，或 readiness 为 no_evidence 但存在字面锚点时调用。',
   '   - terms 必须是从当前问题或已见证据中提取的判别性字面词，不要把整句问题原样重复，也不要用于模糊概念题。',
@@ -86,7 +96,7 @@ const KEYWORD_SEARCH_PROMPT = [
   '   - keywordSearchNotes 仍无证据时必须停止检索并明确说明没有找到，不能用通用知识补答。',
 ].join('\n')
 
-function buildAgenticSystemPrompt({
+export function buildAgenticSystemPrompt({
   readNoteAvailable = true,
   keywordSearchAvailable = false,
   knowledgeToolName = 'searchNotes',
@@ -94,9 +104,9 @@ function buildAgenticSystemPrompt({
   catalogToolsAvailable = false,
   listDocumentsAvailable = false,
   queryNodesAvailable = false,
-} = {}) {
+}: AgenticPromptOptions = {}) {
   let prompt = AGENTIC_SYSTEM_PROMPT
-  const replaceKnowledgeToolName = (value) => (knowledgeToolName === 'searchNotes'
+  const replaceKnowledgeToolName = (value: string) => (knowledgeToolName === 'searchNotes'
     ? value
     : value.replace(/\bsearchNotes\b/g, knowledgeToolName))
   if (knowledgeToolName !== 'searchNotes') {
@@ -135,10 +145,4 @@ function buildAgenticSystemPrompt({
     ].join('\n')
   }
   return prompt
-}
-
-module.exports = {
-  AGENTIC_SYSTEM_PROMPT,
-  KEYWORD_SEARCH_PROMPT,
-  buildAgenticSystemPrompt,
 }
