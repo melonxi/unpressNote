@@ -1,12 +1,12 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
+import { configureQuietNativeLogging } from './rag-eval-native-logging'
 
 test('configureQuietNativeLogging defaults LanceDB native logs to warn without colors', () => {
-  const env = {}
+  const env: NodeJS.ProcessEnv = {}
 
   const result = configureQuietNativeLogging(env)
 
@@ -19,7 +19,7 @@ test('configureQuietNativeLogging defaults LanceDB native logs to warn without c
 })
 
 test('configureQuietNativeLogging keeps explicit LanceDB log settings', () => {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     LANCEDB_LOG: 'trace',
     LANCEDB_LOG_STYLE: 'always',
   }
@@ -32,7 +32,7 @@ test('configureQuietNativeLogging keeps explicit LanceDB log settings', () => {
 })
 
 test('configureQuietNativeLogging can be disabled for native log debugging', () => {
-  const env = {
+  const env: NodeJS.ProcessEnv = {
     AIDOC_RAG_EVAL_VERBOSE_NATIVE_LOGS: '1',
   }
 

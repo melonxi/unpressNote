@@ -14,6 +14,9 @@ const commonRules = {
 
 const typeScriptRules = {
   ...js.configs.recommended.rules,
+  // TypeScript resolves declaration namespaces such as NodeJS; ESLint's core
+  // no-undef rule does not understand type-only references.
+  'no-undef': 'off',
   'no-unused-vars': 'off',
   '@typescript-eslint/no-unused-vars': ['error', {
     argsIgnorePattern: '^_',

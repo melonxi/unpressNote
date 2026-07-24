@@ -1,9 +1,9 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const path = require('node:path')
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import path from 'node:path'
 
-const { createShutdownGuard } = require('./eval-shutdown-guard')
+import { createShutdownGuard } from './eval-shutdown-guard'
 
 test('shutdown guard is a no-op before shutdown is registered', async () => {
   const guard = createShutdownGuard()
@@ -24,7 +24,7 @@ test('shutdown guard calls the registered shutdown once', async () => {
 
 test('shutdown guard waits for async shutdown work', async () => {
   const guard = createShutdownGuard()
-  const events = []
+  const events: string[] = []
   guard.setShutdown(async () => {
     events.push('start')
     await Promise.resolve()
