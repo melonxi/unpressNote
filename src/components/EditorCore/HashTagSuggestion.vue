@@ -16,60 +16,55 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue';
-import { useTagStore } from '@/store/tagStore';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { useTagStore } from '@/store/tagStore'
 
-const props = defineProps({
-  items: {
-    type: Array,
-    required: true,
-  },
-  command: {
-    type: Function,
-    required: true,
-  },
-  query: {
-    type: String,
-    required: true,
-  },
-  range: {
-    type: Object,
-    required: true,
-  },
-});
+interface TagSuggestion {
+  id?: string | number
+  label: string
+}
 
-const tagStore = useTagStore();
-const selectedIndex = ref(0);
-const emit = defineEmits(['update:query']);
+const props = defineProps<{
+  items: TagSuggestion[]
+  command: (item: TagSuggestion) => void
+  query: string
+  range: unknown
+}>()
+
+const tagStore = useTagStore()
+const selectedIndex = ref(0)
+const emit = defineEmits<{ 'update:query': [label: string] }>()
 
 // 监听 items 的变化，重置 selectedIndex
 watch(() => props.items, () => {
-  selectedIndex.value = 0;
-});
+  selectedIndex.value = 0
+})
 
-const selectItem = (item) => {
+const selectItem = (item: TagSuggestion): void => {
   if (item) {
-    emit('update:query', item.label);
+    emit('update:query', item.label)
   }
-};
+}
 
-const upHandler = () => {
-  selectedIndex.value = (selectedIndex.value - 1 + props.items.length) % props.items.length;
+const upHandler = (): void => {
+  if (!props.items.length) return
+  selectedIndex.value = (selectedIndex.value - 1 + props.items.length) % props.items.length
   if (props.items[selectedIndex.value]) {
-    emit('update:query', props.items[selectedIndex.value].label);
+    emit('update:query', props.items[selectedIndex.value].label)
   }
-};
+}
 
-const downHandler = () => {
-  selectedIndex.value = (selectedIndex.value + 1) % props.items.length;
+const downHandler = (): void => {
+  if (!props.items.length) return
+  selectedIndex.value = (selectedIndex.value + 1) % props.items.length
   if (props.items[selectedIndex.value]) {
-    emit('update:query', props.items[selectedIndex.value].label);
+    emit('update:query', props.items[selectedIndex.value].label)
   }
-};
+}
 
-const enterHandler = async () => {
-  let selectedItem;
+const enterHandler = async (): Promise<void> => {
+  let selectedItem: TagSuggestion | undefined
   if (props.items.length > 0) {
     selectedItem = props.items[selectedIndex.value];
   } else if (props.query) {
@@ -80,23 +75,23 @@ const enterHandler = async () => {
   if (selectedItem) {
     props.command(selectedItem);
   }
-};
+}
 
-const onKeyDown = ({ event }) => {
+const onKeyDown = ({ event }: { event: KeyboardEvent }): boolean => {
   if (event.key === 'ArrowUp') {
-    upHandler();
+    upHandler()
     return true;
   }
   if (event.key === 'ArrowDown') {
-    downHandler();
+    downHandler()
     return true;
   }
   if (event.key === 'Enter') {
-    enterHandler();
+    void enterHandler()
     return true;
   }
   return false;
-};
+}
 
 defineExpose({
   onKeyDown,

@@ -16,8 +16,8 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, markRaw } from 'vue'
+<script setup lang="ts">
+import { ref, computed, markRaw, type Component } from 'vue'
 import { useNoteStore } from '@/store/noteStore'
 
 import SummarySection from './NoteInfAreaSubcomponents/SummarySection.vue'
@@ -26,21 +26,29 @@ import TagsSection from './NoteInfAreaSubcomponents/TagsSection.vue'
 
 const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
-const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNote = computed(() => (
+  currentNoteId.value ? noteStore.noteTreeMap[currentNoteId.value] : undefined
+))
 
-const sections = ref([
+interface NoteInfoSection {
+  name: 'summary' | 'tags' | 'relatedChats'
+  title: string
+  component: Component
+}
+
+const sections = ref<NoteInfoSection[]>([
   { name: 'summary', title: '总结', component: markRaw(SummarySection) },
   { name: 'tags', title: '标签', component: markRaw(TagsSection) },
   { name: 'relatedChats', title: '相关对话', component: markRaw(RelatedChatsSection) },
 ])
 
-const editingSection = ref(null)
+const editingSection = ref<NoteInfoSection | null>(null)
 
-function startEditing(section) {
+function startEditing(section: NoteInfoSection): void {
   editingSection.value = section
 }
 
-function finishEditing() {
+function finishEditing(): void {
   editingSection.value = null
 }
 </script>
