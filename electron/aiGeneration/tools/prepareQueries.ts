@@ -4,59 +4,81 @@
  */
 
 const DIALOG_ROLES = new Set(['user', 'assistant'])
-const DEFAULT_EXPAND_COUNT = 2
-const DEFAULT_MIN_EXPAND_LENGTH = 12
+export const DEFAULT_EXPAND_COUNT = 2
+export const DEFAULT_MIN_EXPAND_LENGTH = 12
 const DEFAULT_MAX_HISTORY_TURNS = 4
 const DEFAULT_MAX_HISTORY_CHARS = 1500
 
-function isDialogMessage(message) {
-  return message
-    && typeof message === 'object'
+type DialogRole = 'user' | 'assistant'
+type DialogMessage = { role: DialogRole; content: string }
+type PromptMessage = { role: 'system' | DialogRole; content: string }
+type Generate = (input: { messages: PromptMessage[]; signal?: AbortSignal | null }) => Promise<{ text?: unknown }>
+type StandaloneQuery = (input: { question: string; history: unknown; generate: Generate | null; signal?: AbortSignal | null }) => Promise<{ rewritten?: unknown; skipped?: unknown } | null | undefined>
+type ExpandQuery = (input: { question: string; generate: Generate | null; count: number; minLength: number; signal?: AbortSignal | null }) => Promise<{ queries?: unknown; skipped?: unknown } | null | undefined>
+type Timings = Record<string, number | string>
+
+export interface PreparedQueries {
+  rewrittenQuery: string
+  expandedQueries: string[]
+  mode: 'skip-all' | 'combined' | 'combined-degraded' | 'sequential' | 'expand-only' | 'rewrite-only'
+  generateCalls: number
+  timings: Timings
+  skipped: { rewrite: boolean; expand: boolean }
+  error?: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isDialogMessage(message: unknown): message is DialogMessage {
+  return isRecord(message)
+    && typeof message.role === 'string'
     && DIALOG_ROLES.has(message.role)
     && typeof message.content === 'string'
 }
 
-function needsRewrite(history) {
+export function needsRewrite(history: unknown): boolean {
   return Array.isArray(history) && history.some(isDialogMessage)
 }
 
-function needsExpand(question, minLength = DEFAULT_MIN_EXPAND_LENGTH) {
+export function needsExpand(question: unknown, minLength = DEFAULT_MIN_EXPAND_LENGTH): boolean {
   return String(question || '').trim().length >= minLength
 }
 
-function takeRecentTurns(history, maxHistoryTurns) {
+function takeRecentTurns(history: unknown, maxHistoryTurns: number): DialogMessage[] {
   const dialog = (Array.isArray(history) ? history : []).filter(isDialogMessage)
   return dialog.slice(-Math.max(0, maxHistoryTurns * 2))
 }
 
-function capByChars(lines, maxHistoryChars) {
+function capByChars(lines: string[], maxHistoryChars: number): string[] {
   if (!lines.length) return lines
   const out = [...lines]
   let total = out.reduce((sum, line) => sum + line.length + 1, -1)
   while (out.length > 0 && total > maxHistoryChars) {
     const dropped = out.shift()
-    total -= dropped.length + 1
+    total -= (dropped?.length ?? 0) + 1
   }
   return out
 }
 
-function renderHistoryMessage(message) {
+function renderHistoryMessage(message: DialogMessage): string {
   const speaker = message.role === 'user' ? '用户' : '助手'
   return `${speaker}：${message.content}`
 }
 
-function parseCombinedPrepareText(text, { original, expandCount }) {
+export function parseCombinedPrepareText(text: unknown, { original, expandCount }: { original: string; expandCount: number }) {
   const raw = String(text || '').trim()
   if (!raw) return null
 
-  let parsed = null
+  let parsed: unknown = null
   try {
     const jsonMatch = raw.match(/\{[\s\S]*\}/)
     parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw)
   } catch {
     return null
   }
-  if (!parsed || typeof parsed !== 'object') return null
+  if (!isRecord(parsed)) return null
 
   const rewritten = typeof parsed.rewritten === 'string' && parsed.rewritten.trim()
     ? parsed.rewritten.trim()
@@ -66,8 +88,8 @@ function parseCombinedPrepareText(text, { original, expandCount }) {
     : Array.isArray(parsed.queries)
       ? parsed.queries
       : []
-  const seen = new Set([rewritten.toLowerCase()])
-  const expansions = []
+  const seen = new Set<string>([rewritten.toLowerCase()])
+  const expansions: string[] = []
   for (const item of expansionsRaw) {
     const value = String(item || '').trim()
     if (!value) continue
@@ -84,7 +106,7 @@ function parseCombinedPrepareText(text, { original, expandCount }) {
   }
 }
 
-function buildCombinedMessages({ question, historyLines, expandCount }) {
+function buildCombinedMessages({ question, historyLines, expandCount }: { question: string; historyLines: string[]; expandCount: number }): PromptMessage[] {
   const system = [
     '你是检索查询准备助手。同时完成两件事：',
     '1) 把最新问题改写成脱离对话历史也能检索的独立问题（消解指代与省略）。',
@@ -119,7 +141,19 @@ async function runCombinedPrepare({
   maxHistoryChars,
   now,
   signal,
-}) {
+}: {
+  question: string
+  history: unknown
+  generate: Generate
+  expandCount: number
+  maxHistoryTurns: number
+  maxHistoryChars: number
+  now: () => number
+  signal?: AbortSignal | null
+}): Promise<
+  | { ok: true; ms: number; rewritten: string; queries: string[]; expansions: string[] }
+  | { ok: false; ms: number; error: string }
+> {
   const recent = takeRecentTurns(history, maxHistoryTurns)
   const historyLines = capByChars(recent.map(renderHistoryMessage), maxHistoryChars)
   const messages = buildCombinedMessages({
@@ -140,7 +174,7 @@ async function runCombinedPrepare({
 /**
  * Prepare rewritten + expanded queries with at most one LLM call when both are needed.
  */
-async function prepareQueries({
+export async function prepareQueries({
   question,
   history = [],
   generate = null,
@@ -154,12 +188,26 @@ async function prepareQueries({
   remainingMs = Infinity,
   minCombinedBudgetMs = 400,
   signal = null,
-} = {}) {
+}: {
+  question?: unknown
+  history?: unknown
+  generate?: Generate | null
+  standaloneQuery?: StandaloneQuery | null
+  expandQuery?: ExpandQuery | null
+  expandCount?: number
+  minExpandLength?: number
+  maxHistoryTurns?: number
+  maxHistoryChars?: number
+  now?: () => number
+  remainingMs?: number
+  minCombinedBudgetMs?: number
+  signal?: AbortSignal | null
+} = {}): Promise<PreparedQueries> {
   const original = typeof question === 'string' ? question : ''
   const trimmed = original.trim()
   const rewriteNeeded = needsRewrite(history)
   const expandNeeded = needsExpand(original, minExpandLength)
-  const timings = {}
+  const timings: Timings = {}
   const tStart = now()
 
   if (!trimmed) {
@@ -219,8 +267,9 @@ async function prepareQueries({
         error: combined.error || 'combined prepare parse failed',
       }
     } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error)
       timings.combinedMs = now() - tStart
-      timings.combinedError = String(error?.message || error)
+      timings.combinedError = detail
       timings.prepareMs = now() - tStart
       return {
         rewrittenQuery: original,
@@ -229,7 +278,7 @@ async function prepareQueries({
         generateCalls: 1,
         timings,
         skipped: { rewrite: true, expand: true },
-        error: String(error?.message || error),
+        error: detail,
       }
     }
   }
@@ -259,7 +308,7 @@ async function prepareQueries({
       if (standalone && standalone.skipped !== true) generateCalls += 1
     } catch (error) {
       timings.standaloneMs = now() - t0
-      timings.standaloneError = String(error?.message || error)
+      timings.standaloneError = error instanceof Error ? error.message : String(error)
       rewriteSkipped = true
     }
   }
@@ -283,7 +332,7 @@ async function prepareQueries({
       if (expansion && expansion.skipped !== true) generateCalls += 1
     } catch (error) {
       timings.expandMs = now() - t0
-      timings.expandError = String(error?.message || error)
+      timings.expandError = error instanceof Error ? error.message : String(error)
       expandSkipped = true
       // Keep rewrittenQuery as the sole expansion when expand fails.
       expandedQueries = [rewrittenQuery]
@@ -291,7 +340,7 @@ async function prepareQueries({
   }
 
   timings.prepareMs = now() - tStart
-  let mode = 'sequential'
+  let mode: PreparedQueries['mode'] = 'sequential'
   if (rewriteSkipped && expandSkipped) mode = 'skip-all'
   else if (rewriteSkipped && !expandSkipped) mode = 'expand-only'
   else if (!rewriteSkipped && expandSkipped) mode = 'rewrite-only'
@@ -304,13 +353,4 @@ async function prepareQueries({
     timings,
     skipped: { rewrite: rewriteSkipped, expand: expandSkipped },
   }
-}
-
-module.exports = {
-  DEFAULT_EXPAND_COUNT,
-  DEFAULT_MIN_EXPAND_LENGTH,
-  needsRewrite,
-  needsExpand,
-  parseCombinedPrepareText,
-  prepareQueries,
 }
