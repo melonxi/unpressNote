@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 
-const fs = require('node:fs')
-const os = require('node:os')
-const path = require('node:path')
-const { spawn } = require('node:child_process')
-const waitOn = require('wait-on')
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawn, type ChildProcess, type SpawnOptionsWithoutStdio } from 'node:child_process'
 
-const { resolveObbaseRealEvalConfig } = require('../electron/eval/obbase-real-eval-lib')
+import { resolveObbaseRealEvalConfig } from '../electron/eval/obbase-real-eval-lib'
 
-function shouldMirrorLine(line) {
+const waitOn = require('wait-on') as (options: { resources: string[]; timeout: number }) => Promise<void>
+
+function shouldMirrorLine(line: string): boolean {
   return /\[obbase-real-eval\]|report ready|failed|error|Error|SIGTRAP|exited with signal/i.test(line)
 }
 
-function pipeLogged(stream, logStream, writeConsole, rawLog = false) {
+function pipeLogged(
+  stream: NodeJS.ReadableStream,
+  logStream: fs.WriteStream,
+  writeConsole: (text: string) => void,
+  rawLog = false,
+): void {
   let buffer = ''
   stream.on('data', (chunk) => {
     const text = chunk.toString()
@@ -41,9 +47,14 @@ function pipeLogged(stream, logStream, writeConsole, rawLog = false) {
   })
 }
 
-function spawnLogged(cmd, args, opts = {}) {
+function spawnLogged(
+  command: string,
+  args: string[],
+  opts: SpawnOptionsWithoutStdio & { logStream?: fs.WriteStream } = {},
+): ChildProcess {
   const { logStream, ...spawnOpts } = opts
-  const child = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...spawnOpts })
+  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'], ...spawnOpts })
+  if (!child.stdout || !child.stderr) throw new Error('logged child process did not expose stdout/stderr')
   if (logStream) {
     const rawLog = process.env.AIDOC_OBBASE_REAL_RAW_LOG === '1'
     pipeLogged(child.stdout, logStream, (text) => process.stdout.write(text), rawLog)
@@ -52,22 +63,22 @@ function spawnLogged(cmd, args, opts = {}) {
     child.stdout.pipe(process.stdout)
     child.stderr.pipe(process.stderr)
   }
-  child.on('error', (err) => {
-    console.error(`[spawn] ${cmd} failed:`, err.message)
+  child.on('error', (error) => {
+    console.error(`[spawn] ${command} failed:`, error.message)
   })
   return child
 }
 
-async function waitForFile(targetPath, timeoutMs = 10 * 60 * 1000) {
+async function waitForFile(targetPath: string, timeoutMs = 10 * 60 * 1000): Promise<void> {
   const startedAt = Date.now()
   while (Date.now() - startedAt < timeoutMs) {
-    if (fs.existsSync(targetPath)) return true
-    await new Promise((resolve) => setTimeout(resolve, 1000))
+    if (fs.existsSync(targetPath)) return
+    await new Promise<void>((resolve) => setTimeout(resolve, 1000))
   }
   throw new Error(`Timed out waiting for report: ${targetPath}`)
 }
 
-async function main() {
+async function main(): Promise<void> {
   const waitTimeoutMs = Number(process.env.AIDOC_OBBASE_REAL_TIMEOUT_MS || 30 * 60 * 1000)
   const defaultUserDataDir = process.env.AIDOC_EVAL_USER_DATA_DIR
     || path.join(os.tmpdir(), 'unpressnote-obbase-real')
@@ -76,6 +87,7 @@ async function main() {
     AIDOC_EVAL_MODE: 'obbase-real',
     AIDOC_EVAL_USER_DATA_DIR: defaultUserDataDir,
   })
+  if (!baseConfig.enabled) throw new Error('obbase-real eval configuration is disabled')
   const reportJsonPath = path.resolve(baseConfig.reportJsonPath)
   const logPath = path.resolve(process.env.AIDOC_OBBASE_REAL_LOG || 'docs/rag/eval/obbase-real-pipeline-run.log')
   fs.mkdirSync(path.dirname(logPath), { recursive: true })
@@ -104,7 +116,7 @@ async function main() {
     logStream,
   })
 
-  let electron = null
+  let electron: ChildProcess | null = null
   try {
     await waitOn({ resources: ['http://127.0.0.1:4173'], timeout: 60_000 })
     electron = spawnLogged(runnerCmd, ['electron', '.'], {
@@ -122,7 +134,7 @@ async function main() {
   }
 }
 
-main().catch((error) => {
-  console.error(error.message)
-  process.exit(1)
+main().catch((error: unknown) => {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exitCode = 1
 })
