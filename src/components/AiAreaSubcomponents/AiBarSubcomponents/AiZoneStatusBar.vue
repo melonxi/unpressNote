@@ -34,10 +34,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
-import { useSettingsStore } from '@/store/settingsStore'
+import { useSettingsStore, type AiProfile } from '@/store/settingsStore'
 import { storeToRefs } from 'pinia'
 import { CircleCheckFilled } from '@element-plus/icons-vue'
 import { Save as SaveIcon } from '@icon-park/vue-next'
@@ -48,8 +48,8 @@ const { currentDocChat, isInVectorStore } = storeToRefs(docChatStore)
 const settingsStore = useSettingsStore()
 const { aiProfiles } = storeToRefs(settingsStore)
 
-const isCurrentChatInVector = computed(() => {
-  return currentDocChat.value && isInVectorStore.value(currentDocChat.value.id)
+const isCurrentChatInVector = computed((): boolean => {
+  return Boolean(currentDocChat.value && isInVectorStore.value(currentDocChat.value.id))
 })
 
 const vectorStatusText = computed(() => {
@@ -78,7 +78,8 @@ const chatProfiles = computed(() => {
 
 const currentProfileId = computed({
   get: () => settingsStore.currentChatProfileId,
-  set: (id) => {
+  set: (id: string | null) => {
+    if (!id) return
     const profile = chatProfiles.value.find(p => p.id === id)
     if (profile) {
       settingsStore.setCurrentChatProfile(id)
@@ -90,7 +91,7 @@ const currentProfileId = computed({
 
 const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
 
-function getProfileLabel(profile) {
+function getProfileLabel(profile: AiProfile): string {
   switch (profile.interfaceType) {
     case 'openaiCompatible':
       return profile.openaiCompatible?.model || '未设置'

@@ -47,35 +47,38 @@
   </div>
 </template>
 
-<script setup>
-import { ref, inject } from 'vue'
+<script setup lang="ts">
+import { ref, inject, type ComponentPublicInstance } from 'vue'
 import { AfferentThree, AllApplication, Setting, Delete, FolderFocus, TagOne, Close } from '@icon-park/vue-next'
 import ImportView from '@/components/ImportSubcomponents/ImportView.vue'
 
-const props = defineProps({
-  isManagementMode: Boolean,
-  currentManagementView: String,
-})
+defineProps<{
+  isManagementMode: boolean
+  currentManagementView: string
+}>()
 
-const emit = defineEmits(['toggle-management', 'change-management-view'])
+const emit = defineEmits<{
+  'toggle-management': []
+  'change-management-view': [view: string]
+}>()
 
-const openGlobalSettings = inject('openGlobalSettings')
+const openGlobalSettings = inject<() => void>('openGlobalSettings', () => {})
 
-const openSettings = () => {
+const openSettings = (): void => {
   openGlobalSettings()
 }
 
-const toggleManagement = () => {
+const toggleManagement = (): void => {
   emit('toggle-management')
 }
 
-const importView = ref(null)
+const importView = ref<(ComponentPublicInstance & { showDialog: () => void }) | null>(null)
 
-const showImportDialog = () => {
-  importView.value.showDialog()
+const showImportDialog = (): void => {
+  importView.value?.showDialog()
 }
 
-const changeManagementView = (view) => {
+const changeManagementView = (view: string): void => {
   emit('change-management-view', view)
 }
 </script>
