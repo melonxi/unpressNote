@@ -1,12 +1,79 @@
-const { computePointCoverage } = require('./rag-diagnose-fallback-lib')
-const crypto = require('node:crypto')
-const fs = require('node:fs')
-const path = require('node:path')
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { computePointCoverage } from './rag-diagnose-fallback-lib'
+
+type JsonRecord = Record<string, unknown>
+
+export interface RecallChunk {
+  text: string
+  headingPath?: string
+  rel?: string
+  vector?: number[]
+}
+
+export interface RecallQuestion {
+  query: string
+  answerPoints: string[]
+  queryVector?: number[]
+}
+
+interface RecallRecord {
+  cov: number
+}
+
+interface RecallConfig {
+  sampleN?: number
+  k?: number
+  maxCharsPerNote?: number
+  chunkMaxChars?: number
+  chunkMinChars?: number
+  genTimeoutMs?: number
+  genMaxTokens?: number
+  embedding?: unknown
+  promptVersion?: number
+  chat?: { model?: unknown; profileType?: unknown }
+}
+
+interface RecallNote {
+  rel: string
+  text?: string
+}
+
+interface RecallManifestConfig {
+  sampleN?: number
+  k?: number
+  maxCharsPerNote?: number
+  genTimeoutMs?: number
+  genMaxTokens?: number
+  model?: unknown
+  profileType?: unknown
+  promptVersion?: number
+}
+
+interface RecallManifest {
+  config: RecallManifestConfig
+  corpusNotes: number
+  chunks: number
+  corpusRels: string[]
+  sampledRels: string[]
+  generatedAt: string
+}
+
+interface EmbeddingCache {
+  version: number
+  generatedAt: string
+  config: Record<string, unknown>
+  chunksCount: number
+  chunksFingerprint: string
+  vectors: unknown[]
+}
 
 const JUNK_DIR_PREFIXES = ['.venv-tools/', '模板/', 'Excalidraw/']
 const JUNK_NAME_PATTERNS = [/首页导航/, /题库/, /\.excalidraw\.md$/i]
 
-function isCorpusFile(relPath) {
+export function isCorpusFile(relPath: unknown): boolean {
   const p = String(relPath || '')
   if (!p.endsWith('.md')) return false
   if (JUNK_DIR_PREFIXES.some((prefix) => p.startsWith(prefix) || p.includes('/' + prefix))) return false
@@ -14,7 +81,7 @@ function isCorpusFile(relPath) {
   return true
 }
 
-function stripObsidianSyntax(text) {
+export function stripObsidianSyntax(text: unknown): string {
   let out = String(text || '')
   // Remove YAML frontmatter at the very top.
   out = out.replace(/^---\n[\s\S]*?\n---\n?/, '')
@@ -26,11 +93,11 @@ function stripObsidianSyntax(text) {
   return out
 }
 
-function chunkMarkdown(text, { maxChars = 1200, minChars = 30 } = {}) {
+export function chunkMarkdown(text: unknown, { maxChars = 1200, minChars = 30 }: { maxChars?: number; minChars?: number } = {}): RecallChunk[] {
   const lines = String(text || '').split('\n')
-  const chunks = []
+  const chunks: RecallChunk[] = []
   let heading = ''
-  let buf = []
+  let buf: string[] = []
   const flush = () => {
     const body = buf.join('\n').trim()
     if (body) {
@@ -50,7 +117,7 @@ function chunkMarkdown(text, { maxChars = 1200, minChars = 30 } = {}) {
   return chunks
 }
 
-function cosineSimilarity(a, b) {
+export function cosineSimilarity(a: unknown, b: unknown): number {
   if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return 0
   let dot = 0
   let na = 0
@@ -64,7 +131,7 @@ function cosineSimilarity(a, b) {
   return dot / (Math.sqrt(na) * Math.sqrt(nb))
 }
 
-function topKBySimilarity(queryVector, chunks, k) {
+export function topKBySimilarity(queryVector: number[], chunks: RecallChunk[], k: number): RecallChunk[] {
   return (Array.isArray(chunks) ? chunks : [])
     .map((chunk) => ({ chunk, score: cosineSimilarity(queryVector, chunk.vector) }))
     .sort((x, y) => y.score - x.score)
@@ -72,22 +139,27 @@ function topKBySimilarity(queryVector, chunks, k) {
     .map(({ chunk }) => chunk)
 }
 
-function parseGeneratedQuestions(text) {
+export function parseGeneratedQuestions(text: unknown): RecallQuestion[] {
   let parsed
   try { parsed = JSON.parse(String(text)) } catch { return [] }
-  const list = Array.isArray(parsed?.questions) ? parsed.questions : []
-  const out = []
+  const list = isPlainObject(parsed) && Array.isArray(parsed.questions) ? parsed.questions : []
+  const out: RecallQuestion[] = []
   for (const item of list) {
-    const query = typeof item?.query === 'string' ? item.query.trim() : ''
-    const answerPoints = Array.isArray(item?.answerPoints)
-      ? item.answerPoints.filter((p) => typeof p === 'string' && p.trim()).map((p) => p.trim())
+    const itemRecord = isPlainObject(item) ? item : {}
+    const query = typeof itemRecord.query === 'string' ? itemRecord.query.trim() : ''
+    const answerPoints = Array.isArray(itemRecord.answerPoints)
+      ? itemRecord.answerPoints.filter((point): point is string => typeof point === 'string' && Boolean(point.trim())).map((point) => point.trim())
       : []
     if (query && answerPoints.length > 0) out.push({ query, answerPoints })
   }
   return out
 }
 
-function addCandidate(out, seen, value) {
+function isPlainObject(value: unknown): value is JsonRecord {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function addCandidate(out: string[], seen: Set<string>, value: unknown): void {
   const candidate = String(value || '').replace(/\s+/g, ' ').trim()
   if (candidate.length < 2 || candidate.length > 80) return
   const key = candidate.toLowerCase()
@@ -96,10 +168,10 @@ function addCandidate(out, seen, value) {
   out.push(candidate)
 }
 
-function extractAnswerPointCandidates(text, { limit = 120 } = {}) {
+export function extractAnswerPointCandidates(text: unknown, { limit = 120 }: { limit?: number } = {}): string[] {
   const source = String(text || '')
-  const out = []
-  const seen = new Set()
+  const out: string[] = []
+  const seen = new Set<string>()
 
   for (const match of source.matchAll(/^#{1,6}\s+(.+)$/gm)) addCandidate(out, seen, match[1])
   for (const match of source.matchAll(/\*\*([^*\n]{2,80})\*\*/g)) addCandidate(out, seen, match[1])
@@ -116,11 +188,11 @@ function extractAnswerPointCandidates(text, { limit = 120 } = {}) {
   return out.slice(0, limit)
 }
 
-function normalizeForMatch(value) {
+function normalizeForMatch(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
-function filterAnchoredQuestions(questions, noteText) {
+export function filterAnchoredQuestions(questions: RecallQuestion[], noteText: unknown): RecallQuestion[] {
   const hay = normalizeForMatch(noteText)
   const out = []
   for (const q of questions) {
@@ -130,7 +202,7 @@ function filterAnchoredQuestions(questions, noteText) {
   return out
 }
 
-function summarizeRecall(records) {
+export function summarizeRecall(records: RecallRecord[]): { count: number; full: number; partial: number; miss: number; mean: number; fullRate: number; verdict: string } {
   const covs = records.map((r) => Number(r.cov)).filter((v) => Number.isFinite(v))
   const count = covs.length
   const full = covs.filter((c) => c >= 1).length
@@ -138,7 +210,7 @@ function summarizeRecall(records) {
   const miss = covs.filter((c) => c === 0).length
   const mean = count ? covs.reduce((a, b) => a + b, 0) / count : 0
   const fullRate = count ? full / count : 0
-  let verdict
+  let verdict: string
   if (fullRate >= 0.9) {
     verdict = 'Vector-recall lower bound already covers ~all queries; hybrid+rerank only higher → fallback is over-engineered for this corpus.'
   } else if (fullRate >= 0.7) {
@@ -149,14 +221,14 @@ function summarizeRecall(records) {
   return { count, full, partial, miss, mean, fullRate, verdict }
 }
 
-function recallForQuestion(question, chunks, { k = 5 } = {}) {
+export function recallForQuestion(question: Required<RecallQuestion>, chunks: RecallChunk[], { k = 5 }: { k?: number } = {}): { cov: number; top: RecallChunk[] } {
   const top = topKBySimilarity(question.queryVector, chunks, k)
   const evidence = top.map((c) => c.text).join('\n')
   const { score } = computePointCoverage(question.answerPoints, evidence)
   return { cov: score == null ? 0 : score, top }
 }
 
-function readJsonl(filePath) {
+export function readJsonl(filePath: string): unknown[] {
   if (!fs.existsSync(filePath)) return []
   return fs.readFileSync(filePath, 'utf8')
     .split('\n')
@@ -171,13 +243,13 @@ function readJsonl(filePath) {
     })
 }
 
-function appendJsonl(filePath, record) {
+export function appendJsonl(filePath: string, record: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   fs.appendFileSync(filePath, `${JSON.stringify(record)}\n`)
 }
 
-function indexByKey(records, getKey) {
-  const index = new Map()
+export function indexByKey<T>(records: T[], getKey: (record: T) => string): Map<string, T> {
+  const index = new Map<string, T>()
   for (const record of Array.isArray(records) ? records : []) {
     const key = getKey(record)
     if (key) index.set(key, record)
@@ -185,7 +257,13 @@ function indexByKey(records, getKey) {
   return index
 }
 
-function createManifest({ config, corpus, sampled, chunksCount, generatedAt = new Date().toISOString() }) {
+export function createManifest({ config, corpus, sampled, chunksCount, generatedAt = new Date().toISOString() }: {
+  config: RecallConfig
+  corpus: RecallNote[]
+  sampled: RecallNote[]
+  chunksCount: number
+  generatedAt?: string
+}): RecallManifest {
   return {
     generatedAt,
     config: {
@@ -205,8 +283,8 @@ function createManifest({ config, corpus, sampled, chunksCount, generatedAt = ne
   }
 }
 
-function manifestMatchesConfig(manifest, config) {
-  const saved = manifest?.config || {}
+export function manifestMatchesConfig(manifest: Partial<RecallManifest> | null | undefined, config: RecallConfig): boolean {
+  const saved: RecallManifestConfig = manifest?.config || {}
   const current = {
     sampleN: config.sampleN,
     k: config.k,
@@ -215,14 +293,19 @@ function manifestMatchesConfig(manifest, config) {
     profileType: config.chat?.profileType,
     promptVersion: config.promptVersion,
   }
-  return Object.entries(current).every(([key, value]) => saved[key] === value)
+  return saved.sampleN === current.sampleN
+    && saved.k === current.k
+    && saved.maxCharsPerNote === current.maxCharsPerNote
+    && saved.model === current.model
+    && saved.profileType === current.profileType
+    && saved.promptVersion === current.promptVersion
 }
 
-function stableJson(value) {
+function stableJson(value: unknown): string {
   return JSON.stringify(value)
 }
 
-function fingerprintChunks(chunks) {
+export function fingerprintChunks(chunks: RecallChunk[]): string {
   const hash = crypto.createHash('sha256')
   for (const chunk of chunks) {
     hash.update(stableJson({
@@ -235,7 +318,7 @@ function fingerprintChunks(chunks) {
   return hash.digest('hex')
 }
 
-function embeddingCacheConfig(config) {
+function embeddingCacheConfig(config: RecallConfig): Record<string, unknown> {
   return {
     maxCharsPerNote: config.maxCharsPerNote,
     chunkMaxChars: config.chunkMaxChars,
@@ -244,7 +327,12 @@ function embeddingCacheConfig(config) {
   }
 }
 
-function createEmbeddingCache({ config, chunks, vectors, generatedAt = new Date().toISOString() }) {
+export function createEmbeddingCache({ config, chunks, vectors, generatedAt = new Date().toISOString() }: {
+  config: RecallConfig
+  chunks: RecallChunk[]
+  vectors: unknown[]
+  generatedAt?: string
+}): EmbeddingCache {
   return {
     version: 1,
     generatedAt,
@@ -255,31 +343,10 @@ function createEmbeddingCache({ config, chunks, vectors, generatedAt = new Date(
   }
 }
 
-function embeddingCacheMatches(cache, { config, chunks }) {
+export function embeddingCacheMatches(cache: Partial<EmbeddingCache> | null | undefined, { config, chunks }: { config: RecallConfig; chunks: RecallChunk[] }): boolean {
   if (!cache || cache.version !== 1) return false
   if (!Array.isArray(cache.vectors) || cache.vectors.length !== chunks.length) return false
   if (cache.chunksCount !== chunks.length) return false
   if (cache.chunksFingerprint !== fingerprintChunks(chunks)) return false
   return stableJson(cache.config) === stableJson(embeddingCacheConfig(config))
-}
-
-module.exports = {
-  isCorpusFile,
-  stripObsidianSyntax,
-  chunkMarkdown,
-  cosineSimilarity,
-  topKBySimilarity,
-  parseGeneratedQuestions,
-  extractAnswerPointCandidates,
-  filterAnchoredQuestions,
-  summarizeRecall,
-  recallForQuestion,
-  readJsonl,
-  appendJsonl,
-  indexByKey,
-  createManifest,
-  manifestMatchesConfig,
-  fingerprintChunks,
-  createEmbeddingCache,
-  embeddingCacheMatches,
 }

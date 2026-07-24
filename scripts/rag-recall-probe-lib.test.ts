@@ -1,10 +1,10 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
-const fs = require('node:fs')
-const os = require('node:os')
-const path = require('node:path')
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
-const {
+import {
   stripObsidianSyntax,
   chunkMarkdown,
   cosineSimilarity,
@@ -22,7 +22,7 @@ const {
   fingerprintChunks,
   createEmbeddingCache,
   embeddingCacheMatches,
-} = require('./rag-recall-probe-lib')
+} from './rag-recall-probe-lib'
 
 test('stripObsidianSyntax removes frontmatter and unwraps wikilinks', () => {
   const input = '---\ntitle: x\ntags: [a]\n---\n# H\n看 [[RAG 索引|索引]] 和 [[bge-m3]]。'
@@ -164,8 +164,12 @@ test('indexByKey keeps existing checkpoint records addressable for resume', () =
   const index = indexByKey(records, (record) => `${record.sourceRel}\n${record.query}`)
 
   assert.equal(index.size, 2)
-  assert.equal(index.get('a.md\nq1').value, 2)
-  assert.equal(index.get('b.md\nq2').value, 3)
+  const first = index.get('a.md\nq1')
+  const second = index.get('b.md\nq2')
+  assert.ok(first)
+  assert.ok(second)
+  assert.equal(first.value, 2)
+  assert.equal(second.value, 3)
 })
 
 test('createManifest fixes sampled note paths for resumable runs', () => {
