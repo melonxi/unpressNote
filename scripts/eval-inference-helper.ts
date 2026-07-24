@@ -3,7 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { Worker } from 'node:worker_threads'
 import type { TransformersEmbeddings } from '../electron/embedding/transformersEmbeddings'
-import type { InferenceClient, InferenceManifest } from '../electron/inference/inferenceClient'
+import type { InferenceClient } from '../electron/inference/inferenceClient'
 import type { ModelManager, ModelManifest } from '../electron/inference/modelManager'
 
 interface EvaluationModelManifest extends ModelManifest {
@@ -87,9 +87,9 @@ export async function setupEvalInferenceClient(): Promise<EvalInferenceResources
   const client = runtime.createInferenceClient({
     modelManager,
     spawnWorker: () => new Worker(path.join(electronDirectory, 'inference', 'inferenceWorker.js')),
-    // inferenceClient only requires the repo/revision subset; the model
-    // manifest includes additional files and byte-count metadata.
-    manifest: runtime.modelManifest as unknown as InferenceManifest,
+    // inferenceClient only requires the repo/revision subset; ModelManifest
+    // supplies that subset together with the download metadata it owns.
+    manifest: runtime.modelManifest,
   })
   runtime.setInferenceClientSingleton(client)
   await client.ensureReady()

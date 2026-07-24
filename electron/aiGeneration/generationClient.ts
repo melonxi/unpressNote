@@ -121,7 +121,7 @@ function asFinalGuard(value: unknown): FinalGuard | null {
 
 async function loadAi(ai: AiModule | null | undefined): Promise<AiModule> {
   if (ai) return ai
-  return await import('ai') as unknown as AiModule
+  return await import('ai') as AiModule
 }
 
 function buildResult({

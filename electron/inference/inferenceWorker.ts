@@ -1,12 +1,13 @@
 import { parentPort } from 'node:worker_threads'
-import { validateRequest, type InferenceRequest } from './inferenceProtocol'
+import {
+  parseInferenceRequest,
+  type InferenceEmbedPayload,
+  type InferenceInitPayload,
+  type InferenceModelEntry,
+  type InferenceRerankPayload,
+  type InferenceWarmupPayload,
+} from './inferenceProtocol'
 import { normalizeRerankDevicePreference, normalizeRerankMaxLength } from './devicePreference'
-
-interface ModelEntry {
-  repo: string
-  revision: string
-  dtype?: string
-}
 
 interface RuntimeEnvironment {
   localModelPath?: string
@@ -29,18 +30,6 @@ interface TransformersRuntime {
   AutoModelForSequenceClassification: { from_pretrained(repo: string, options: Record<string, unknown>): Promise<RerankModel> }
 }
 
-interface InitPayload {
-  modelDir: string
-  embedManifest: ModelEntry
-  rerankManifest: ModelEntry
-  devicePreference?: unknown
-  rerankMaxLength?: unknown
-}
-
-interface EmbedPayload { texts: string[] }
-interface RerankPayload { query: string; passages: string[] }
-interface WarmupPayload { kind: 'embed' | 'rerank' }
-
 type WorkerResult = { requestId: string; type: 'result'; payload: Record<string, unknown> }
 type WorkerError = { requestId: string; type: 'error'; payload: { message: string } }
 type WorkerResponse = WorkerResult | WorkerError
@@ -53,19 +42,23 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 }
 
-function asModelEntry(value: unknown): ModelEntry {
+function asModelEntry(value: unknown): InferenceModelEntry {
   const record = asRecord(value)
   if (typeof record.repo !== 'string' || typeof record.revision !== 'string') {
     throw new Error('model manifest is invalid')
   }
-  return { repo: record.repo, revision: record.revision, dtype: typeof record.dtype === 'string' ? record.dtype : undefined }
+  return {
+    repo: record.repo,
+    revision: record.revision,
+    dtype: typeof record.dtype === 'string' ? record.dtype : undefined,
+  }
 }
 
 function createInferenceCore({ transformersLoader }: { transformersLoader(): Promise<TransformersRuntime> }): { handle(message: unknown): Promise<WorkerResponse> } {
   let initialized = false
   let env: RuntimeEnvironment | null = null
-  let embedRepo: ModelEntry | null = null
-  let rerankRepo: ModelEntry | null = null
+  let embedRepo: InferenceModelEntry | null = null
+  let rerankRepo: InferenceModelEntry | null = null
   let embedPipe: EmbedPipeline | null = null
   let rerankTokenizer: RerankTokenizer | null = null
   let rerankModel: RerankModel | null = null
@@ -113,7 +106,7 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
   const result = (requestId: string, payload: Record<string, unknown>): WorkerResult => ({ requestId, type: 'result', payload })
   const error = (requestId: string, message: string): WorkerError => ({ requestId, type: 'error', payload: { message } })
 
-  async function handleInit(requestId: string, payload: InitPayload): Promise<WorkerResult> {
+  async function handleInit(requestId: string, payload: InferenceInitPayload): Promise<WorkerResult> {
     await ensureTransformers()
     if (env) {
       env.localModelPath = payload.modelDir
@@ -128,7 +121,7 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
     return result(requestId, { ready: true, rerankDevice, rerankMaxLength })
   }
 
-  async function handleEmbed(requestId: string, payload: EmbedPayload): Promise<WorkerResponse> {
+  async function handleEmbed(requestId: string, payload: InferenceEmbedPayload): Promise<WorkerResponse> {
     if (!initialized) return error(requestId, 'inference worker not initialized — call init first')
     const pipe = await loadEmbedPipe()
     const startedAt = Date.now()
@@ -138,7 +131,7 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
     return result(requestId, { vectors, dim: vectors[0]?.length || 0, ms: Date.now() - startedAt })
   }
 
-  async function handleRerank(requestId: string, payload: RerankPayload): Promise<WorkerResponse> {
+  async function handleRerank(requestId: string, payload: InferenceRerankPayload): Promise<WorkerResponse> {
     if (!initialized) return error(requestId, 'inference worker not initialized — call init first')
     const { tokenizer, model } = await loadRerank()
     const startedAt = Date.now()
@@ -154,7 +147,7 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
     return result(requestId, { scores, ms: Date.now() - startedAt })
   }
 
-  async function handleWarmup(requestId: string, payload: WarmupPayload): Promise<WorkerResponse> {
+  async function handleWarmup(requestId: string, payload: InferenceWarmupPayload): Promise<WorkerResponse> {
     if (!initialized) return error(requestId, 'inference worker not initialized — call init first')
     const startedAt = Date.now()
     if (payload.kind === 'embed') await loadEmbedPipe()
@@ -163,21 +156,19 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
   }
 
   async function handle(message: unknown): Promise<WorkerResponse> {
-    let request: InferenceRequest
+    let request
     try {
-      validateRequest(message)
-      request = message
+      request = parseInferenceRequest(message)
     } catch (caught) {
       const requestId = asRecord(message).requestId
       return error(typeof requestId === 'string' ? requestId : 'unknown', errorMessage(caught))
     }
     try {
-      const payload = asRecord(request.payload)
       switch (request.type) {
-        case 'init': return await handleInit(request.requestId, payload as unknown as InitPayload)
-        case 'embed': return await handleEmbed(request.requestId, payload as unknown as EmbedPayload)
-        case 'rerank': return await handleRerank(request.requestId, payload as unknown as RerankPayload)
-        case 'warmup': return await handleWarmup(request.requestId, payload as unknown as WarmupPayload)
+        case 'init': return await handleInit(request.requestId, request.payload)
+        case 'embed': return await handleEmbed(request.requestId, request.payload)
+        case 'rerank': return await handleRerank(request.requestId, request.payload)
+        case 'warmup': return await handleWarmup(request.requestId, request.payload)
         case 'shutdown': return result(request.requestId, { bye: true })
       }
     } catch (caught) {
@@ -190,7 +181,7 @@ function createInferenceCore({ transformersLoader }: { transformersLoader(): Pro
 
 if (require.main === module && parentPort) {
   const core = createInferenceCore({
-    transformersLoader: () => import('@huggingface/transformers') as unknown as Promise<TransformersRuntime>,
+    transformersLoader: () => import('@huggingface/transformers') as Promise<TransformersRuntime>,
   })
   parentPort.on('message', async (message) => {
     const response = await core.handle(message)

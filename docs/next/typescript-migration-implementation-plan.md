@@ -2,11 +2,20 @@
 
 版本：v0.1  
 日期：2026-07-24  
-状态：P0–P4 已完成；P5 Vue SFC 分批迁移中（2026-07-24）
+状态：P0–P8 已完成；迁移收口已验证（2026-07-25）
 适用范围：renderer、Electron main/preload/worker、共享业务模块、测试与评测脚本  
 相关架构：[Agentic RAG 分阶段施工文档](./agentic-rag-implementation-plan.md)
 
-当前已完成的 P4 范围包括 renderer IPC client、AI/RAG 服务、Pinia Store 与 Dexie 边界；`src/store/` 的业务 Store 已迁为 TypeScript。P5 已先完成应用壳层、AI 容器、状态/工具栏、主区域/侧边栏容器和轻量编辑器节点组件；大型编辑器、聊天与设置组件仍按本文的依赖顺序分批迁移。
+当前已完成范围覆盖 renderer IPC client、AI/RAG 服务、Pinia Store、Dexie 边界、全部 Vue SFC、Electron main/preload/worker、测试、评测与诊断脚本。运行源码已不再保留 `.js`；根目录仅保留 `vite.config.js`、`eslint.config.js` 两个构建配置，以及不可编辑的第三方 `public/pdf-worker/pdf.worker.min.mjs`。
+
+### 实施完成记录（2026-07-25）
+
+- **[已验证]** `src/`、`electron/`、`scripts/` 与 `slash/` 没有 JavaScript 源文件；全部含脚本的 Vue SFC 使用 `lang="ts"`。
+- **[已验证]** renderer、Electron 和 scripts 的专用 tsconfig 都在 `strict: true` 下设置 `allowJs: false`；测试命令只匹配 `.test.ts`，不会再静默接受新的 JavaScript 测试。
+- **[已验证]** Electron 从 `dist_electron/` CommonJS 编译产物启动；`electron:build` 已生成 macOS arm64 应用、DMG 与 ZIP。禁用本机签名自动发现后的验证包能在隔离用户数据目录中启动。
+- **[已验证]** `typecheck`、`lint:types`、`lint:core`、`test:ci`、renderer build 和 Electron build 均在收口阶段通过。
+- **[边界]** 需要真实语料、模型文件或 API 凭据的 RAG/Agent 质量评测仍应在发布前按产品评测流程运行；它们不属于语言迁移的编译、打包或兼容性验证。
+- **[外部阻断]** 本机自动选择的 Apple Development 证书被 macOS 评估为已撤销（`CSSMERR_TP_CERT_REVOKED`），因此正式签名分发需在 Apple 开发者账户中换用有效的 Developer ID / Development 证书；这不影响无签名验证包的迁移运行检查。
 
 ---
 

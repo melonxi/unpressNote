@@ -11,7 +11,7 @@ type RequestType = 'init' | 'embed' | 'rerank' | 'shutdown'
 interface ManifestEntry {
   repo: string
   revision: string
-  [field: string]: unknown
+  dtype?: string
 }
 
 export interface InferenceManifest {

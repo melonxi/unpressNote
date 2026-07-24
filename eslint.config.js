@@ -3,15 +3,6 @@ const globals = require('globals')
 const tseslint = require('typescript-eslint')
 const vueParser = require('vue-eslint-parser')
 
-const commonRules = {
-  ...js.configs.recommended.rules,
-  'no-unused-vars': ['error', {
-    argsIgnorePattern: '^_',
-    caughtErrorsIgnorePattern: '^_',
-    varsIgnorePattern: '^_',
-  }],
-}
-
 const typeScriptRules = {
   ...js.configs.recommended.rules,
   // TypeScript resolves declaration namespaces such as NodeJS; ESLint's core
@@ -32,42 +23,10 @@ module.exports = [
     ignores: ['dist/**', 'dist_electron/**', 'node_modules/**', 'resources/**'],
   },
   {
-    files: [
-      'electron/preload.ts',
-      'electron/aiGeneration/**/*.js',
-      'electron/embedding/**/*.js',
-      'electron/knowledge/**/*.js',
-      'electron/mcp/**/*.js',
-      'electron/rag/**/*.js',
-      'electron/security/**/*.js',
-    ],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'commonjs',
-      globals: globals.node,
-    },
-    rules: commonRules,
-  },
-  {
     files: ['electron/preload.ts'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
     },
-  },
-  {
-    files: [
-      'src/metrics/**/*.js',
-      'src/rag/**/*.js',
-      'src/services/aiGeneration/**/*.js',
-      'src/services/noteProposals/**/*.js',
-      'src/store/agentProposal*.js',
-    ],
-    languageOptions: {
-      ecmaVersion: 'latest',
-      sourceType: 'module',
-      globals: { ...globals.browser, ...globals.node },
-    },
-    rules: commonRules,
   },
   {
     files: ['**/*.{ts,tsx}'],

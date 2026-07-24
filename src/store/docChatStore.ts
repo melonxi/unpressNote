@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 
 import type { AiToolCallEvent, AiToolResultEvent, ChatMessage } from '@/types/ipc'
 import { useSettingsStore } from './settingsStore'
-import { useNoteStore, type NoteTreeItem } from './noteStore'
+import { useNoteStore, type NoteContent, type NoteTreeItem } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
@@ -19,7 +19,11 @@ import {
 } from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
-import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposal'
+import {
+  executeNoteProposal,
+  type MarkdownToTipTapJson,
+  type ProposalNoteStore,
+} from '@/services/noteProposals/executeNoteProposal'
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
@@ -202,13 +206,6 @@ interface SendChatResult {
   guardOutcome: unknown
 }
 
-interface ProposalNoteStore {
-  noteTreeMap: Record<string, unknown>
-  createNote(parentId?: string | null, title?: string): Promise<string>
-  getNoteContent(noteId: string): Promise<Record<string, unknown>>
-  updateNoteInEditor(noteId: string, field: 'content', content: Record<string, unknown>): Promise<void>
-}
-
 interface SimilarNoteMatch {
   pageContent?: unknown
   metadata?: { noteId?: unknown }
@@ -232,12 +229,6 @@ function getErrorMessage(error: unknown): string {
 const toEvidenceListWithTitles = toEvidenceList
 const buildGroundedChatMessages = buildGroundedMessages
 const validateChatCitations = validateCitations
-const executeStoredNoteProposal = executeNoteProposal as unknown as (options: {
-  proposal: Proposal
-  noteStore: ProposalNoteStore
-  markdownToTipTapJson: (markdown: string) => Promise<Record<string, unknown>>
-}) => Promise<string>
-
 const db = new Dexie('DocChatDB') as DocChatDatabase
 db.version(3).stores({
   docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary, isInVectorStore',
@@ -846,9 +837,16 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   // 里程碑 3：agent 写入提案的执行层。提案在主进程只生成、不写入；
   // 写入发生在这里，用户确认后。content 是 markdown，须转成 TipTap JSON 再落库。
-  const markdownToTipTapJson = async (markdown: string): Promise<Record<string, unknown>> => {
+  const markdownToTipTapJson: MarkdownToTipTapJson = async (markdown: string): Promise<NoteContent> => {
     const { markdownToHtml, htmlToJson } = await import('@/utils/editor')
-    return htmlToJson(markdownToHtml(String(markdown ?? ''))) as Record<string, unknown>
+    return htmlToJson(markdownToHtml(String(markdown ?? '')))
+  }
+
+  const proposalNoteStore: ProposalNoteStore = {
+    noteTreeMap: noteStore.noteTreeMap,
+    createNote: (parentId, title) => noteStore.createNote(parentId, title),
+    getNoteContent: (noteId) => noteStore.getNoteContent(noteId),
+    updateNoteInEditor: (noteId, field, content) => noteStore.updateNoteInEditor(noteId, field, content),
   }
 
   const acceptStoredProposal = async (messageId: string, toolCallId: string): Promise<string | null> => {
@@ -864,9 +862,9 @@ export const useDocChatStore = defineStore('docChat', () => {
           p.lastErrorCode = null
         }
       })
-      const affectedNoteId = await executeStoredNoteProposal({
+      const affectedNoteId = await executeNoteProposal({
         proposal,
-        noteStore: noteStore as unknown as ProposalNoteStore,
+        noteStore: proposalNoteStore,
         markdownToTipTapJson,
       })
       await updateMessageById(messageId, (msg: DocChatMessage) => {

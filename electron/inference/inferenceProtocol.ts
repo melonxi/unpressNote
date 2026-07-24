@@ -4,11 +4,43 @@ export const RESPONSE_TYPES = new Set(['result', 'error', 'progress'] as const)
 export type InferenceRequestType = typeof REQUEST_TYPES extends Set<infer Type> ? Type : never
 export type InferenceResponseType = typeof RESPONSE_TYPES extends Set<infer Type> ? Type : never
 
-export interface InferenceRequest {
-  requestId: string
-  type: InferenceRequestType
-  payload?: Record<string, unknown>
+export interface InferenceModelEntry {
+  repo: string
+  revision: string
+  dtype?: string
 }
+
+export interface InferenceInitPayload {
+  modelDir: string
+  embedManifest: unknown
+  rerankManifest: unknown
+  devicePreference?: 'cpu'
+  rerankMaxLength?: number
+}
+
+export interface InferenceEmbedPayload {
+  texts: string[]
+}
+
+export interface InferenceRerankPayload {
+  query: string
+  passages: string[]
+}
+
+export interface InferenceWarmupPayload {
+  kind: 'embed' | 'rerank'
+}
+
+interface InferenceRequestBase {
+  requestId: string
+}
+
+export type InferenceRequest =
+  | (InferenceRequestBase & { type: 'init'; payload: InferenceInitPayload })
+  | (InferenceRequestBase & { type: 'embed'; payload: InferenceEmbedPayload })
+  | (InferenceRequestBase & { type: 'rerank'; payload: InferenceRerankPayload })
+  | (InferenceRequestBase & { type: 'warmup'; payload: InferenceWarmupPayload })
+  | (InferenceRequestBase & { type: 'shutdown'; payload: Record<string, unknown> })
 
 export interface InferenceResponse {
   requestId: string
@@ -32,7 +64,7 @@ function asRecord(value: unknown, label: string): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
-function validateRequest(message: unknown): asserts message is InferenceRequest {
+export function parseInferenceRequest(message: unknown): InferenceRequest {
   const record = asRecord(message, 'request')
   assertString(record.requestId, 'requestId')
   if (typeof record.type !== 'string' || !REQUEST_TYPES.has(record.type as InferenceRequestType)) {
@@ -53,22 +85,41 @@ function validateRequest(message: unknown): asserts message is InferenceRequest 
         (!Number.isInteger(typedPayload.rerankMaxLength) || (typedPayload.rerankMaxLength as number) <= 0)) {
         throw new Error(`init.payload.rerankMaxLength must be a positive integer, got: ${typedPayload.rerankMaxLength}`)
       }
-      break
+      return {
+        requestId: record.requestId,
+        type: 'init',
+        payload: {
+          modelDir: typedPayload.modelDir,
+          embedManifest: typedPayload.embedManifest,
+          rerankManifest: typedPayload.rerankManifest,
+          devicePreference: typedPayload.devicePreference === 'cpu' ? 'cpu' : undefined,
+          rerankMaxLength: typeof typedPayload.rerankMaxLength === 'number' ? typedPayload.rerankMaxLength : undefined,
+        },
+      }
     case 'embed':
       assertArrayOfStrings(typedPayload.texts, 'embed.payload.texts')
-      break
+      return { requestId: record.requestId, type: 'embed', payload: { texts: typedPayload.texts } }
     case 'rerank':
       assertString(typedPayload.query, 'rerank.payload.query')
       assertArrayOfStrings(typedPayload.passages, 'rerank.payload.passages')
-      break
+      return {
+        requestId: record.requestId,
+        type: 'rerank',
+        payload: { query: typedPayload.query, passages: typedPayload.passages },
+      }
     case 'warmup':
       if (typedPayload.kind !== 'embed' && typedPayload.kind !== 'rerank') {
         throw new Error('warmup.payload.kind must be embed|rerank')
       }
-      break
+      return { requestId: record.requestId, type: 'warmup', payload: { kind: typedPayload.kind } }
     case 'shutdown':
-      break
+      return { requestId: record.requestId, type: 'shutdown', payload: typedPayload }
   }
+  throw new Error(`unknown type: ${record.type}`)
+}
+
+function validateRequest(message: unknown): void {
+  void parseInferenceRequest(message)
 }
 
 function validateResponse(message: unknown): asserts message is InferenceResponse {

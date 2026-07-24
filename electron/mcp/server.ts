@@ -96,7 +96,7 @@ export function createMcpHttpServer({
   }
   if (!token) throw new Error('MCP bearer token is required')
 
-  const app = createMcpExpressApp({ host, allowedHosts: ['127.0.0.1', 'localhost'] }) as unknown as LocalApp
+  const app = createMcpExpressApp({ host, allowedHosts: ['127.0.0.1', 'localhost'] }) as LocalApp
   const activeTransports = new Set<StreamableHTTPServerTransport>()
   let httpServer: HttpServer | null = null
   let boundPort: number | null = null

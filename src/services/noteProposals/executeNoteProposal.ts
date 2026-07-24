@@ -1,4 +1,6 @@
-export type NoteDocument = Record<string, unknown>
+import type { JSONContent } from '@tiptap/core'
+
+export type NoteDocument = JSONContent
 
 export interface NoteProposal {
   action?: string
@@ -29,13 +31,13 @@ export interface ExecuteNoteProposalOptions {
   findBlockRange?: (document: unknown, originalText: unknown) => ProposalBlockRange
 }
 
-function contentBlocks(document: NoteDocument | null | undefined): unknown[] {
+function contentBlocks(document: NoteDocument | null | undefined): NoteDocument[] {
   return Array.isArray(document?.content) ? document.content : []
 }
 
 async function defaultMarkdownToTipTapJson(markdown: string): Promise<NoteDocument> {
   const { markdownToHtml, htmlToJson } = await import('@/utils/editor')
-  return htmlToJson(markdownToHtml(String(markdown ?? ''))) as NoteDocument
+  return htmlToJson(markdownToHtml(String(markdown ?? '')))
 }
 
 export async function executeNoteProposal({

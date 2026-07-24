@@ -22,7 +22,7 @@ import {
 import type { StableNodeIdPlan } from '@/rag/nodes/stableNodeIds'
 
 type NoteId = string
-type NoteContent = JSONContent
+export type NoteContent = JSONContent
 type StoredNoteContent = NoteContent | string | null
 type NoteMigrationStatus = 'applied' | 'rolled_back' | 'reenabled'
 type NoteEditableField = 'title' | 'parent_id' | 'is_trash' | 'is_in_knowledge_base' | 'is_favorite' | 'content' | 'All'
