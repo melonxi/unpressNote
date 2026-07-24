@@ -45,25 +45,30 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { McpStatus, Unsubscribe } from '@/types/ipc'
 
-const status = ref({ enabled: false, running: false, hasToken: false, port: 19421, endpoint: null, lastError: null })
+function getErrorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
+}
+
+const status = ref<McpStatus>({ enabled: false, running: false, hasToken: false, port: 19421, endpoint: null, lastError: null })
 const enabled = ref(false)
 const port = ref(19421)
 const busy = ref(false)
-let unsubscribe = null
+let unsubscribe: Unsubscribe | null = null
 
-const applyStatus = (next) => {
-  status.value = { ...status.value, ...next }
+const applyStatus = (next: McpStatus): void => {
+  status.value = next
   enabled.value = status.value.enabled
   port.value = status.value.port || port.value
 }
 
-const refresh = async () => applyStatus(await window.electronAPI.mcp.getStatus())
+const refresh = async (): Promise<void> => applyStatus(await window.electronAPI.mcp.getStatus())
 
-const toggleServer = async (value) => {
+const toggleServer = async (value: boolean): Promise<void> => {
   busy.value = true
   try {
     applyStatus(value
@@ -71,23 +76,23 @@ const toggleServer = async (value) => {
       : await window.electronAPI.mcp.disable())
   } catch (error) {
     await refresh()
-    ElMessage.error(error.message || 'MCP 状态更新失败')
+    ElMessage.error(getErrorMessage(error, 'MCP 状态更新失败'))
   } finally {
     busy.value = false
   }
 }
 
-const copyClaudeConfig = async () => {
+const copyClaudeConfig = async (): Promise<void> => {
   try {
     const config = await window.electronAPI.mcp.getClaudeCodeConfig()
     await navigator.clipboard.writeText(JSON.stringify(config, null, 2))
     ElMessage.success('Claude Code MCP 配置已复制；其中包含本机访问 Token，请勿分享。')
   } catch (error) {
-    ElMessage.error(error.message || '复制配置失败')
+    ElMessage.error(getErrorMessage(error, '复制配置失败'))
   }
 }
 
-const rotateToken = async () => {
+const rotateToken = async (): Promise<void> => {
   try {
     await ElMessageBox.confirm('旧 Token 和现有连接会立即失效，是否继续？', '吊销 MCP Token', {
       confirmButtonText: '继续',
@@ -98,7 +103,7 @@ const rotateToken = async () => {
     applyStatus(await window.electronAPI.mcp.rotateToken())
     ElMessage.success('Token 已重发，请重新复制客户端配置。')
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error(error.message || 'Token 重发失败')
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(getErrorMessage(error, 'Token 重发失败'))
   } finally {
     busy.value = false
   }
@@ -106,7 +111,7 @@ const rotateToken = async () => {
 
 onMounted(async () => {
   unsubscribe = window.electronAPI.mcp.onStatus(applyStatus)
-  try { await refresh() } catch (error) { ElMessage.error(error.message || '读取 MCP 状态失败') }
+  try { await refresh() } catch (error) { ElMessage.error(getErrorMessage(error, '读取 MCP 状态失败')) }
 })
 
 onBeforeUnmount(() => unsubscribe?.())

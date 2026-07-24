@@ -142,6 +142,24 @@ export interface McpEnableOptions {
   port?: number
 }
 
+export interface McpStatus {
+  enabled: boolean
+  running: boolean
+  hasToken: boolean
+  port: number
+  endpoint: string | null
+  lastError: string | null
+  host?: string
+}
+
+export interface ClaudeCodeMcpConfig {
+  mcpServers: Record<string, {
+    type: 'http'
+    url: string
+    headers: Record<string, string>
+  }>
+}
+
 export type NoteProposalAction = 'createNote' | 'appendToNote' | 'editNote'
 
 /**
@@ -269,14 +287,14 @@ export interface ElectronAPI {
   }
 
   mcp: {
-    getStatus(): Promise<unknown>
-    enable(options?: McpEnableOptions): Promise<unknown>
-    disable(): Promise<unknown>
-    rotateToken(): Promise<unknown>
-    getClaudeCodeConfig(): Promise<unknown>
+    getStatus(): Promise<McpStatus>
+    enable(options?: McpEnableOptions): Promise<McpStatus>
+    disable(): Promise<McpStatus>
+    rotateToken(): Promise<McpStatus>
+    getClaudeCodeConfig(): Promise<ClaudeCodeMcpConfig>
     markProposalInboxReady(): Promise<unknown>
     ackProposal(proposalId: string, ok: boolean): Promise<McpProposalAcknowledgement>
-    onStatus(callback: PayloadListener<unknown>): Unsubscribe
+    onStatus(callback: PayloadListener<McpStatus>): Unsubscribe
     onProposal(callback: PayloadListener<McpProposalPayload>): Unsubscribe
   }
 }

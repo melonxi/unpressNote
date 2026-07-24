@@ -56,7 +56,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
@@ -79,7 +79,7 @@ const snapshot = computed(() => buildAnonymousDogfoodingSnapshot({
 }))
 const windowSummary = computed(() => snapshot.value.proposals.window.overall)
 
-const rateText = (value, numerator, denominator, label) => value == null
+const rateText = (value: number | null, numerator: number, denominator: number, label: string): string => value == null
   ? `${label}：样本不足（${numerator}/${denominator}）`
   : `${label}：${(value * 100).toFixed(1)}%（${numerator}/${denominator}）`
 
@@ -126,12 +126,12 @@ const groupRows = computed(() => {
   }))
 })
 
-const copySnapshot = async () => {
+const copySnapshot = async (): Promise<void> => {
   try {
     await navigator.clipboard.writeText(JSON.stringify(snapshot.value, null, 2))
     ElMessage.success('匿名指标 JSON 已复制，请人工审阅后再提交。')
   } catch (error) {
-    ElMessage.error(error.message || '复制失败')
+    ElMessage.error(error instanceof Error ? error.message : '复制失败')
   }
 }
 </script>
