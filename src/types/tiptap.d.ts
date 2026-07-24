@@ -22,5 +22,10 @@ declare module '@tiptap/core' {
       applyAiRewrite: () => ReturnType
       cancelAiRewrite: () => ReturnType
     }
+    aiWriter: {
+      setAiWriter: (attributes?: Record<string, unknown>) => ReturnType
+      updateAiWriterContent: (position: number, attributes: Record<string, unknown>) => ReturnType
+      deleteAiWriter: () => ReturnType
+    }
   }
 }
