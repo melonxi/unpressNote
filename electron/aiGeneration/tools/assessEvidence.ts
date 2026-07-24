@@ -1,12 +1,50 @@
-const { assessEvidenceState } = require('./assessmentEngine')
+import { assessEvidenceState, type EvidenceState } from './assessmentEngine'
+import type { EvidenceLedger } from './evidenceLedger'
 
-const TOOL_DESCRIPTION = [
+export const TOOL_DESCRIPTION = [
   'Reassess the evidence already collected in this request.',
   'This is read-only: it never searches notes, reads documents, changes scope, or creates citations.',
   'Use it only when the current evidenceState is unclear or the task goal has changed.',
 ].join(' ')
 
-function buildAssessEvidenceTool({ tool, z, session, generate = null, signal = null }) {
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+  describe(description: string): ZodStringSchema
+}
+
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+}
+
+interface AssessToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: { goal?: unknown }): Promise<{
+    status: 'ok' | 'invalid_goal'
+    evidenceCount?: number
+    evidenceState: EvidenceState | Record<string, unknown> | null
+    instruction: string
+  }>
+}
+
+type ToolFactory = (definition: AssessToolDefinition) => AssessToolDefinition
+type Generate = (input: { messages: Array<{ role: 'user'; content: string }>; signal?: AbortSignal | null }) => Promise<{ text?: unknown }>
+
+export function buildAssessEvidenceTool({
+  tool,
+  z,
+  session,
+  generate = null,
+  signal = null,
+}: {
+  tool: ToolFactory
+  z: ZodLike
+  session: EvidenceLedger
+  generate?: Generate | null
+  signal?: AbortSignal | null
+}): AssessToolDefinition {
   if (typeof tool !== 'function' || !z || !session || typeof session.getSnapshot !== 'function') {
     throw new Error('buildAssessEvidenceTool requires tool, zod and an Evidence Ledger session')
   }
@@ -42,9 +80,4 @@ function buildAssessEvidenceTool({ tool, z, session, generate = null, signal = n
       }
     },
   })
-}
-
-module.exports = {
-  TOOL_DESCRIPTION,
-  buildAssessEvidenceTool,
 }
