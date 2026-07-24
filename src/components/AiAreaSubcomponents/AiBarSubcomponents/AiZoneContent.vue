@@ -70,8 +70,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+<script setup lang="ts">
+import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, type Ref } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -79,9 +79,9 @@ import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import Text from './Text.vue'
 
-const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
-const showAiHistory = inject('showAiHistory', ref(true))
+const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
+const showAiHistory = inject<Ref<boolean>>('showAiHistory', ref(true))
 
 const aiStore = useAIStore()
 const docChatStore = useDocChatStore()
@@ -89,18 +89,18 @@ const currentChat = computed(() => aiStore.currentChat)
 const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
-const messagesContainer = ref(null)
+const messagesContainer = ref<HTMLElement | null>(null)
 const isGenerating = computed(() => aiStore.isGenerating)
 
-const editingIndex = ref(null)
+const editingIndex = ref<number | null>(null)
 const editingContent = ref('')
 
-const startEdit = (index, content) => {
+const startEdit = (index: number, content: string): void => {
   editingIndex.value = index
   editingContent.value = content
 }
 
-const saveEdit = async (index) => {
+const saveEdit = async (index: number): Promise<void> => {
   if (editingContent.value.trim() !== '') {
     const contentToSend = editingContent.value.trim()
     cancelEdit()
@@ -123,7 +123,7 @@ const saveEdit = async (index) => {
 
 // 删除本地的 sendMessageWithContext 函数，直接使用 store 中的方法
 
-const cancelEdit = () => {
+const cancelEdit = (): void => {
   editingIndex.value = null
   editingContent.value = ''
 }
@@ -137,7 +137,7 @@ const currentMessages = computed(() => {
   return []
 })
 
-const handleSendOrCreate = async () => {
+const handleSendOrCreate = async (): Promise<void> => {
   if (!userInput.value.trim() || isGenerating.value) return
 
   if (currentDocChat.value) {
@@ -167,7 +167,7 @@ const createNewChat = async () => {
   }
 }
 
-const sendMessage = async (content = userInput.value) => {
+const sendMessage = async (content = userInput.value): Promise<void> => {
   if (!content.trim() || isLoading.value) return
 
   isLoading.value = true
@@ -184,7 +184,7 @@ const sendMessage = async (content = userInput.value) => {
   }
 }
 
-const sendDocMessage = async () => {
+const sendDocMessage = async (): Promise<void> => {
   if (!userInput.value.trim() || isLoading.value) return
 
   isLoading.value = true
@@ -201,18 +201,18 @@ const sendDocMessage = async () => {
   }
 }
 
-const stopGeneration = () => {
+const stopGeneration = (): void => {
   aiStore.stopGeneration()
   ElMessage.info('生成已停止')
 }
 
-const scrollToBottom = () => {
+const scrollToBottom = (): void => {
   if (messagesContainer.value) {
     messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
   }
 }
 
-const updateChatContentHeight = () => {
+const updateChatContentHeight = (): void => {
   const chatContent = document.querySelector('.chat-content')
   if (chatContent) {
     const headerHeight = noteHeaderHeight.value || '50px'
