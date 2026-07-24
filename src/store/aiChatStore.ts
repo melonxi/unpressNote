@@ -1,24 +1,63 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 import { ElMessage } from 'element-plus'
 import { useSettingsStore } from './settingsStore'
-import { generateChatCompletion, streamChatCompletion } from '@/services/aiGeneration'
+import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
 
-const db = new Dexie('AIChatDB')
+import type { UsageInfo } from '../services/aiGeneration/ipcClient'
+import type { ChatMessage, GenerateRequest } from '../types/ipc'
+
+type ChatId = number
+
+interface ChatRecord {
+  id: ChatId
+  title: string
+  messages: ChatMessage[]
+  timestamp: string
+  lastSummarizedMessageCount?: number
+}
+
+interface AiChatDatabase extends Dexie {
+  chats: Table<ChatRecord, ChatId>
+}
+
+interface ChatStreamChunk {
+  choices: Array<{ delta: { content?: string } }>
+}
+
+interface SingleTurnResult {
+  response: string
+  usage: UsageInfo | null
+  isComplete: boolean
+  error?: string | undefined
+}
+
+interface FimCompletionResult {
+  choices: Array<{
+    text: string
+    index: number
+    finish_reason: unknown
+  }>
+  usage: UsageInfo | null
+}
+
+type GenerationOptions = Record<string, unknown>
+
+const db = new Dexie('AIChatDB') as AiChatDatabase
 db.version(1).stores({
   chats: '++id, title, messages, timestamp, lastSummarizedMessageCount',
 })
 
 export const useAIStore = defineStore('ai', () => {
-  const chats = ref([])
-  const currentChatId = ref(null)
-  const currentChat = ref(null)
+  const chats = ref<ChatRecord[]>([])
+  const currentChatId = ref<ChatId | null>(null)
+  const currentChat = ref<ChatRecord | null>(null)
   const isInitialized = ref(false)
   const isGenerating = ref(false)
   const isInterrupted = ref(false)
-  const abortController = ref(null)
-  const selectedChats = ref([])
+  const abortController = ref<AbortController | null>(null)
+  const selectedChats = ref<ChatId[]>([])
   const totalTokens = ref(0)
   const isSelectionMode = ref(false)
   const currentChatTokens = ref(0)
@@ -26,7 +65,7 @@ export const useAIStore = defineStore('ai', () => {
   const currentChatProfile = computed(() => settingsStore.currentChatProfile)
   const currentAutocompleteProfile = computed(() => settingsStore.currentAutocompleteProfile)
 
-  async function initializeChats() {
+  async function initializeChats(): Promise<void> {
     if (!isInitialized.value) {
       try {
         const storedChats = await db.chats.toArray()
@@ -43,12 +82,12 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   // 添加这个新函数作为 initializeChats 的别名
-  async function initializeAIChatHistory() {
+  async function initializeAIChatHistory(): Promise<void> {
     return initializeChats()
   }
 
-  async function createNewChat() {
-    const newChat = {
+  async function createNewChat(): Promise<ChatRecord> {
+    const newChat: ChatRecord = {
       id: Date.now(),
       title: 'New Chat',
       messages: [],
@@ -60,7 +99,7 @@ export const useAIStore = defineStore('ai', () => {
     return newChat  // 返回新创建的聊天
   }
 
-  function setCurrentChat(chatId) {
+  function setCurrentChat(chatId: ChatId | null) {
     if (currentChatId.value && currentChatId.value !== chatId) {
       summarizeAndUpdateChat(currentChatId.value)
     }
@@ -68,9 +107,9 @@ export const useAIStore = defineStore('ai', () => {
     currentChat.value = chats.value.find(chat => chat.id === chatId) || null
   }
 
-  async function saveChat(chat) {
+  async function saveChat(chat: ChatRecord): Promise<void> {
     try {
-      const clonedChat = JSON.parse(JSON.stringify(chat))
+      const clonedChat = JSON.parse(JSON.stringify(chat)) as ChatRecord
       // 如果 lastSummarizedMessageCount 不存在，初始化为 0
       if (clonedChat.lastSummarizedMessageCount === undefined) {
         clonedChat.lastSummarizedMessageCount = 0
@@ -82,9 +121,9 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function addMessageToCurrentChat(message) {
+  async function addMessageToCurrentChat(message: ChatMessage): Promise<void> {
     if (currentChat.value) {
-      const updatedChat = JSON.parse(JSON.stringify(currentChat.value))
+      const updatedChat = JSON.parse(JSON.stringify(currentChat.value)) as ChatRecord
       updatedChat.messages.push(message)
       updatedChat.timestamp = new Date().toISOString()
       await saveChat(updatedChat)
@@ -98,7 +137,7 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function updateChatTitle(chatId, newTitle) {
+  async function updateChatTitle(chatId: ChatId, newTitle: string): Promise<void> {
     const chat = chats.value.find(c => c.id === chatId)
     if (chat) {
       chat.title = newTitle
@@ -106,7 +145,7 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function deleteChat(chatId) {
+  async function deleteChat(chatId: ChatId): Promise<void> {
     chats.value = chats.value.filter(c => c.id !== chatId)
     await db.chats.delete(chatId)
     if (currentChatId.value === chatId) {
@@ -114,7 +153,12 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const sendChatRequest = async (messages, onChunk, signal, options = {}) => {
+  const sendChatRequest = async (
+    messages: ChatMessage[],
+    onChunk: (chunk: ChatStreamChunk) => void,
+    signal: AbortSignal,
+    options: GenerationOptions = {},
+  ): Promise<{ fullContent: string; usageInfo: UsageInfo | null }> => {
     if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个Chat配置文件')
     }
@@ -135,13 +179,19 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const singleTurnConversation = async (message, onChunk, continueFromContent = '', options = {}) => {
+  const singleTurnConversation = async (
+    message: string,
+    onChunk?: (content: string) => void,
+    continueFromContent = '',
+    options: GenerationOptions = {},
+  ): Promise<SingleTurnResult> => {
     if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在中选择一个配置文件。')
     }
 
-    const userMessage = { role: 'user', content: message }
-    const messages = [userMessage]
+    const userMessage: ChatMessage = { role: 'user', content: message }
+    const messages: ChatMessage[] = [userMessage]
+    let assistantMessage: ChatMessage = { role: 'assistant', content: continueFromContent }
 
     if (continueFromContent) {
       messages.push({ role: 'assistant', content: continueFromContent })
@@ -152,8 +202,6 @@ export const useAIStore = defineStore('ai', () => {
       isGenerating.value = true
       isInterrupted.value = false
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: continueFromContent }
-
       const result = onChunk
         ? await sendChatRequest(
             messages,
@@ -170,9 +218,9 @@ export const useAIStore = defineStore('ai', () => {
             messages,
             options,
             signal: abortController.value.signal,
-          })
+          } as GenerateRequest)
 
-      const fullContent = result.fullContent ?? result.text
+      const fullContent = result.fullContent
       const usageInfo = result.usageInfo
 
       if (!onChunk) {
@@ -193,7 +241,7 @@ export const useAIStore = defineStore('ai', () => {
         response: assistantMessage.content, 
         usage: null, 
         isComplete: false,
-        error: error.message
+        error: (error as { message?: string }).message
       }
     } finally {
       isGenerating.value = false
@@ -201,26 +249,27 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const multiTurnConversation = async (message) => {
+  const multiTurnConversation = async (message: string): Promise<ChatMessage | undefined> => {
     if (!currentChat.value) return
 
     console.log('开始多轮对话:', message)
-    const userMessage = { role: 'user', content: message }
+    const userMessage: ChatMessage = { role: 'user', content: message }
+    let assistantMessage: ChatMessage | null = null
     await addMessageToCurrentChat(userMessage)
 
     try {
       isGenerating.value = true
       console.log('创建新的 AbortController')
       abortController.value = new AbortController()
-      let assistantMessage = { role: 'assistant', content: '' }
+      assistantMessage = { role: 'assistant', content: '' }
       await addMessageToCurrentChat(assistantMessage)
 
-      const { fullContent, usageInfo } = await sendChatRequest(
-        currentChat.value.messages,
+      const { fullContent: _fullContent, usageInfo } = await sendChatRequest(
+        currentChat.value!.messages,
         (chunk) => {
           //console.log('Received chunk:', chunk)
-          assistantMessage.content += chunk.choices[0]?.delta?.content || ''
-          updateLastMessage(assistantMessage)
+          assistantMessage!.content += chunk.choices[0]?.delta?.content || ''
+          updateLastMessage(assistantMessage!)
         },
         abortController.value.signal
       );
@@ -228,8 +277,8 @@ export const useAIStore = defineStore('ai', () => {
       // 更新 token 计数
       if (usageInfo) {
         console.log('Usage information:', usageInfo)
-        currentChatTokens.value = usageInfo.total_tokens
-        totalTokens.value += usageInfo.total_tokens
+        currentChatTokens.value = usageInfo.total_tokens!
+        totalTokens.value += usageInfo.total_tokens!
         console.log('Updated total tokens:', totalTokens.value)
         console.log('Current chat tokens:', currentChatTokens.value)
       } else {
@@ -240,7 +289,7 @@ export const useAIStore = defineStore('ai', () => {
       return assistantMessage
     } catch (error) {
       console.error('Error in multiTurnConversation:', error)
-      if (error.name === 'AbortError') {
+      if ((error as { name?: unknown }).name === 'AbortError' && assistantMessage) {
         console.log('处理中断错误')
         const interruptedMessage = ' [生成已中断]'
         assistantMessage.content += interruptedMessage
@@ -256,9 +305,9 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  const updateLastMessage = async (message) => {
+  const updateLastMessage = async (message: ChatMessage): Promise<void> => {
     if (currentChat.value) {
-      const updatedChat = JSON.parse(JSON.stringify(currentChat.value))
+      const updatedChat = JSON.parse(JSON.stringify(currentChat.value)) as ChatRecord
       updatedChat.messages[updatedChat.messages.length - 1] = message
       updatedChat.timestamp = new Date().toISOString()
       await saveChat(updatedChat)
@@ -270,12 +319,12 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function summarizeAndUpdateChat(chatId) {
+  async function summarizeAndUpdateChat(chatId: ChatId): Promise<void> {
     const chat = chats.value.find(c => c.id === chatId)
     if (!chat || chat.messages.length === 0) return
 
     // 检查是否有新消息需要总结
-    if (chat.messages.length <= chat.lastSummarizedMessageCount) {
+    if (chat.messages.length <= chat.lastSummarizedMessageCount!) {
       console.log('No new messages to summarize')
       return
     }
@@ -301,9 +350,9 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function generateChatSummary(messages) {
+  async function generateChatSummary(messages: ChatMessage[]): Promise<string> {
     // 创建一个新的消息数组，包含系统消息和原始消息
-    const summaryMessages = [
+    const summaryMessages: ChatMessage[] = [
       {
         role: 'system',
         content: '请简洁地总结以下对话，以用作这段对话的标，不要超过50个字符。'
@@ -338,9 +387,9 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function summarizeAllChats() {
+  async function summarizeAllChats(): Promise<void> {
     for (const chat of chats.value) {
-      if (chat.messages.length > chat.lastSummarizedMessageCount) {
+      if (chat.messages.length > chat.lastSummarizedMessageCount!) {
         await summarizeAndUpdateChat(chat.id)
       }
     }
@@ -358,11 +407,11 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  function setSelectedChats(chatIds) {
+  function setSelectedChats(chatIds: ChatId[]) {
     selectedChats.value = chatIds
   }
 
-  async function batchDeleteChats(chatIds) {
+  async function batchDeleteChats(chatIds: ChatId[]): Promise<void> {
     for (const chatId of chatIds) {
       await deleteChat(chatId)
     }
@@ -376,7 +425,7 @@ export const useAIStore = defineStore('ai', () => {
     }
   }
 
-  async function editMessage(chatId, messageIndex, newContent) {
+  async function editMessage(chatId: ChatId, messageIndex: number, newContent: string): Promise<void> {
     const chat = chats.value.find(c => c.id === chatId)
     if (chat && chat.messages[messageIndex]) {
       chat.messages[messageIndex].content = newContent
@@ -384,29 +433,33 @@ export const useAIStore = defineStore('ai', () => {
       
       // If editing the current chat, update currentChat
       if (currentChat.value && currentChat.value.id === chatId) {
-        currentChat.value = JSON.parse(JSON.stringify(chat))
+        currentChat.value = JSON.parse(JSON.stringify(chat)) as ChatRecord
       }
 
       // Remove all messages after the edited message
       chat.messages.splice(messageIndex + 1)
-      currentChat.value.messages.splice(messageIndex + 1)
+      currentChat.value!.messages.splice(messageIndex + 1)
 
       // Save the updated chat
       await saveChat(chat)
     }
   }
 
-  const sendMessageWithContext = async (message, editedIndex) => {
+  const sendMessageWithContext = async (_message: string, _editedIndex: number): Promise<void> => {
     // ... existing code ...
   }
 
   const refreshCurrentChat = () => {
     if (currentChat.value) {
-      currentChat.value = JSON.parse(JSON.stringify(currentChat.value))
+      currentChat.value = JSON.parse(JSON.stringify(currentChat.value)) as ChatRecord
     }
   }
 
-  const editAndResendMessage = async (chatId, messageIndex, newContent) => {
+  const editAndResendMessage = async (
+    chatId: ChatId,
+    messageIndex: number,
+    newContent: string,
+  ): Promise<ChatMessage | undefined> => {
     const chat = chats.value.find(c => c.id === chatId)
     if (chat && chat.messages[messageIndex]) {
       // 更新消息内容
@@ -420,11 +473,11 @@ export const useAIStore = defineStore('ai', () => {
       
       // 更新currentChat
       if (currentChat.value && currentChat.value.id === chatId) {
-        currentChat.value = JSON.parse(JSON.stringify(chat))
+        currentChat.value = JSON.parse(JSON.stringify(chat)) as ChatRecord
       }
       
       // 发送新消息并获取AI响应
-      const response = await sendMessage(newContent)
+      const response = await multiTurnConversation(newContent)
       
       // 确保UI更新
       refreshCurrentChat()
@@ -434,12 +487,16 @@ export const useAIStore = defineStore('ai', () => {
   }
 
   // 添加新的 FIM 补全方法
-  const getFIMCompletion = async (prefix, suffix = '', options = {}) => {
+  const getFIMCompletion = async (
+    prefix: string,
+    suffix = '',
+    options: GenerationOptions = {},
+  ): Promise<FimCompletionResult> => {
     if (!currentAutocompleteProfile.value) {
       throw new Error('未选择自动补全配置文件。请在设置中选择一个Autocomplete配置文件。')
     }
 
-    const systemPrompt = {
+    const systemPrompt: ChatMessage = {
       role: 'system',
       content: `你是一个专业的文本补全助手。你的任务是：
                 1. 基于上下文生成自然流畅的文本内容
@@ -447,7 +504,7 @@ export const useAIStore = defineStore('ai', () => {
                 3. 直接输出补全内容，不要添加任何解释或标记，不要重复前文或后文的内容`
     }
 
-    const userPrompt = {
+    const userPrompt: ChatMessage = {
       role: 'user',
       content: `
                 前文：
