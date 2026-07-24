@@ -31,6 +31,8 @@ const arrow = require("apache-arrow");
 const EventEmitter = require('events');
 const DEFAULT_ADD_DOCUMENTS_BATCH_SIZE = 16;
 
+export {}
+
 interface EmbeddingConfig {
   interfaceType?: string
   model?: string
