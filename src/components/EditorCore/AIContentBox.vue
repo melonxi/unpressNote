@@ -57,7 +57,7 @@
   </teleport>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, nextTick, inject } from 'vue';
 import { ElButton, ElInput } from 'element-plus';
 import { Close, Robot } from '@icon-park/vue-next';
@@ -68,20 +68,26 @@ import emitter from '@/utils/eventBus'
 import { useNoteStore } from '@/store/noteStore'
 import { useDocChatStore } from '@/store/docChatStore'
 
-const props = defineProps({
-  show: Boolean,
-  title: String,
-  initialPrompt: String,
-  initialContent: String,  // 添加这行
-});
+const props = defineProps<{
+  show?: boolean
+  title?: string
+  initialPrompt?: string
+  initialContent?: string
+}>()
 
-const emit = defineEmits(['close', 'insert', 'stop', 'contentUpdate', 'reset']);
+const emit = defineEmits<{
+  close: []
+  insert: []
+  stop: []
+  contentUpdate: [content: string]
+  reset: []
+}>()
 
 const aiStore = useAIStore();
 
 const prompt = ref(props.initialPrompt || '');
 const content = ref(props.initialContent || '');  // 修改这行
-const contentContainer = ref(null);
+const contentContainer = ref<HTMLElement | null>(null);
 
 const isGenerating = ref(false);
 const isInterrupted = ref(false);
@@ -104,21 +110,22 @@ watch(() => content.value, (newContent) => {
   }
 });
 
-const handleEnter = (event) => {
+const handleEnter = (event: KeyboardEvent): void => {
   event.preventDefault();
   generateText();
 };
 
-const handleShiftEnter = (event) => {
+const handleShiftEnter = (event: KeyboardEvent): void => {
   event.preventDefault();
-  const cursorPosition = event.target.selectionStart;
+  const target = event.target as HTMLTextAreaElement
+  const cursorPosition = target.selectionStart;
   prompt.value = prompt.value.slice(0, cursorPosition) + '\n' + prompt.value.slice(cursorPosition);
   nextTick(() => {
-    event.target.selectionStart = event.target.selectionEnd = cursorPosition + 1;
+    target.selectionStart = target.selectionEnd = cursorPosition + 1;
   });
 };
 
-const resetState = () => {
+const resetState = (): void => {
   prompt.value = '';
   content.value = '';
   isGenerating.value = false;
@@ -127,12 +134,12 @@ const resetState = () => {
   emit('reset');
 };
 
-const closeAIContentBox = () => {
+const closeAIContentBox = (): void => {
   resetState();
   emit('close');
 };
 
-const handleStopGeneration = () => {
+const handleStopGeneration = (): void => {
   aiStore.stopGeneration();
   isGenerating.value = false;
   isInterrupted.value = true;
@@ -141,7 +148,7 @@ const handleStopGeneration = () => {
   emit('stop');
 };
 
-const generateText = async () => {
+const generateText = async (): Promise<void> => {
   if (!prompt.value.trim()) return;
   
   isGenerating.value = true;
@@ -184,10 +191,9 @@ watch(() => props.initialPrompt, (newPrompt) => {
 
 const noteStore = useNoteStore()
 const docChatStore = useDocChatStore()
-const openPluginBar = inject('openPluginBar')
-const switchToAiArea = inject('switchPlugin', () => {})
+const openPluginBar = inject<() => void>('openPluginBar', () => {})
 
-const copyToDocChat = async () => {
+const copyToDocChat = async (): Promise<void> => {
   if (!prompt.value.trim()) {
     ElMessage.warning('请先输入内容')
     return
@@ -220,7 +226,7 @@ const copyToDocChat = async () => {
   }
 }
 
-const handleInsert = () => {
+const handleInsert = (): void => {
   emit('insert');
   resetState();
 };
