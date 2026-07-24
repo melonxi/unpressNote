@@ -80,7 +80,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { useRouter } from 'vue-router';
 import { ref, watch, nextTick, onMounted, onUnmounted, computed, provide } from 'vue';
 import { useEditor, EditorContent } from '@tiptap/vue-3';

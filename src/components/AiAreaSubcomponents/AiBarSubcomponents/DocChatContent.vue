@@ -568,7 +568,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'

@@ -113,7 +113,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useNoteStore } from '@/store/noteStore'
 import { useTagStore } from '@/store/tagStore'

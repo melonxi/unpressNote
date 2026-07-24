@@ -160,7 +160,7 @@
   </el-dialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { Search, DatabaseSearch, Find } from '@icon-park/vue-next'
 import { ArrowDown } from '@element-plus/icons-vue'

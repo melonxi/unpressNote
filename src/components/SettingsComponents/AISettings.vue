@@ -521,7 +521,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, reactive, onMounted, onUnmounted,toRaw, watch, nextTick } from 'vue'
 import { useSettingsStore } from '@/store/settingsStore'
 import { ElMessage } from 'element-plus'

@@ -110,7 +110,7 @@
   </node-view-wrapper>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'

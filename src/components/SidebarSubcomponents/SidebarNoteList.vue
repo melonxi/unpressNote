@@ -181,7 +181,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, watch, onMounted, nextTick, computed, onUnmounted } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
 import { Search, DocumentAdd, Star, StarFilled, CircleCheckFilled } from '@element-plus/icons-vue'

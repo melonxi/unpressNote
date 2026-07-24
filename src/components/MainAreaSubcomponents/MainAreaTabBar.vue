@@ -175,7 +175,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, inject} from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
