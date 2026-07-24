@@ -1,6 +1,6 @@
 import { useAIStore } from '@/store/aiChatStore'
 
-import { getAiRewriteSession } from './AiRewrite.js'
+import { getAiRewriteSession } from './AiRewrite'
 import { isReviewing } from './session'
 import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts'
 

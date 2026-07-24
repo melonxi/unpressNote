@@ -14,5 +14,13 @@ declare module '@tiptap/core' {
     searchHighlight: {
       updateSearch: (query: string) => ReturnType
     }
+    aiRewrite: {
+      startAiRewrite: () => ReturnType
+      updateAiRewriteText: (text: string) => ReturnType
+      finishAiRewrite: (text: string) => ReturnType
+      failAiRewrite: (message: string) => ReturnType
+      applyAiRewrite: () => ReturnType
+      cancelAiRewrite: () => ReturnType
+    }
   }
 }

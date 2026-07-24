@@ -1,4 +1,6 @@
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import type { AiRewriteSession } from './session'
 
 import { diffWords } from './diffWords'
 
@@ -11,12 +13,12 @@ import { diffWords } from './diffWords'
 //          游标不前进（不占原文坐标）
 //
 // 这样用户能就地看到“删掉红色、加入绿色”的预览，接受后才真正替换。
-export function buildDiffDecorations(doc, session) {
+export function buildDiffDecorations(doc: ProseMirrorNode, session: AiRewriteSession): DecorationSet {
   const { from, to, originalText, generatedText } = session
   if (from == null || to == null) return DecorationSet.empty
 
   const segments = diffWords(originalText, generatedText)
-  const decorations = []
+  const decorations: Decoration[] = []
   let pos = from
 
   for (const seg of segments) {
