@@ -1,6 +1,7 @@
-const { tokenize: defaultTokenize } = require('./bigramTokenizer')
-const { mapRagSearchResultItem, normalizeHeadingPath } = require('../../embedding/ragVectorIndex')
-const { buildPreview, buildTraceId } = require('./vectorRetriever')
+import { tokenize as defaultTokenize } from './bigramTokenizer'
+import { mapRagSearchResultItem, normalizeHeadingPath } from '../../embedding/ragVectorIndex'
+import { buildPreview, buildTraceId } from './vectorRetriever'
+import type { KeywordDocument, KeywordIndex, KeywordIndexRow, RagCandidate, RagMetadata } from './types'
 
 const DEFAULT_BM25_K1 = 1.2
 const DEFAULT_BM25_B = 0.75
@@ -15,15 +16,23 @@ const DEFAULT_STOPWORDS = new Set([
   '今天', '你好', '关于', '里面', '用的', '的是',
 ])
 
-function hasCjk(token) {
+interface KeywordTable {
+  toArray?(): Promise<KeywordIndexRow[]>
+  countRows?(): Promise<number>
+  query?(): { limit(limit: number): { toArray(): Promise<KeywordIndexRow[]> } }
+}
+
+interface Bm25Options { k1?: number; b?: number }
+
+function hasCjk(token: string): boolean {
   return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(token)
 }
 
-function normalizeToken(token) {
+function normalizeToken(token: unknown): string {
   return String(token || '').trim().toLowerCase()
 }
 
-function unique(tokens) {
+function unique(tokens: Iterable<string>): string[] {
   return [...new Set(tokens)]
 }
 
@@ -31,8 +40,8 @@ function unique(tokens) {
  * Filter tokens for BM25. Preserves multiplicity so document-side TF is real.
  * Query-side callers should pass through uniqueQueryTokens after this.
  */
-function filterKeywordTokens(tokens, stopwords = DEFAULT_STOPWORDS) {
-  const filtered = []
+function filterKeywordTokens(tokens: Iterable<unknown> | null | undefined, stopwords = DEFAULT_STOPWORDS): string[] {
+  const filtered: string[] = []
   for (const raw of tokens || []) {
     const token = normalizeToken(raw)
     if (!token) continue
@@ -44,19 +53,35 @@ function filterKeywordTokens(tokens, stopwords = DEFAULT_STOPWORDS) {
   return filtered
 }
 
-function uniqueQueryTokens(tokens) {
+function uniqueQueryTokens(tokens: Iterable<string>): string[] {
   return unique(tokens)
 }
 
-function buildTermFrequency(tokens) {
-  const termFrequency = new Map()
+function buildTermFrequency(tokens: Iterable<string>): Map<string, number> {
+  const termFrequency = new Map<string, number>()
   for (const token of tokens) {
     termFrequency.set(token, (termFrequency.get(token) || 0) + 1)
   }
   return termFrequency
 }
 
-function computeBm25Score({ queryTokens, doc, docFrequency, docCount, avgDocLength, k1, b }) {
+function computeBm25Score({
+  queryTokens,
+  doc,
+  docFrequency,
+  docCount,
+  avgDocLength,
+  k1,
+  b,
+}: {
+  queryTokens: Iterable<string>
+  doc: KeywordDocument
+  docFrequency: Map<string, number>
+  docCount: number
+  avgDocLength: number
+  k1: number
+  b: number
+}): { score: number; matchedTokenCount: number } {
   let score = 0
   let matchedTokenCount = 0
   for (const token of queryTokens) {
@@ -71,13 +96,13 @@ function computeBm25Score({ queryTokens, doc, docFrequency, docCount, avgDocLeng
   return { score, matchedTokenCount }
 }
 
-function normalizeHeadingText(value) {
+function normalizeHeadingText(value: unknown): string {
   if (Array.isArray(value)) return value.join(' ')
-  if (value && typeof value[Symbol.iterator] === 'function') return Array.from(value).join(' ')
+  if (value && typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function') return Array.from(value as Iterable<unknown>).join(' ')
   return ''
 }
 
-function buildKeywordDocumentText(row, { includeSourceMetadata = false } = {}) {
+function buildKeywordDocumentText(row: KeywordIndexRow | null | undefined, { includeSourceMetadata = false }: { includeSourceMetadata?: boolean } = {}): string {
   const metadataParts = includeSourceMetadata ? [
     row?.source,
     normalizeHeadingText(row?.headingpath),
@@ -91,7 +116,7 @@ function buildKeywordDocumentText(row, { includeSourceMetadata = false } = {}) {
 }
 
 /** Drop heavy vector payload; keyword search only needs text + metadata. */
-function slimRowForKeywordIndex(row) {
+function slimRowForKeywordIndex(row: KeywordIndexRow | null | undefined): KeywordIndexRow | null | undefined {
   if (!row || typeof row !== 'object') return row
   return {
     text: row.text,
@@ -107,13 +132,19 @@ function slimRowForKeywordIndex(row) {
   }
 }
 
-function addToInvertedIndex(invertedIndex, token, docId) {
+function addToInvertedIndex(invertedIndex: Map<string, Set<string>>, token: string, docId: string): void {
   let postings = invertedIndex.get(token)
   if (!postings) {
-    postings = new Set()
+    postings = new Set<string>()
     invertedIndex.set(token, postings)
   }
   postings.add(docId)
+}
+
+async function readKeywordRows(table: KeywordTable): Promise<KeywordIndexRow[]> {
+  if (typeof table.toArray === 'function') return table.toArray()
+  const rowCount = await table.countRows!()
+  return rowCount > 0 ? table.query!().limit(rowCount).toArray() : []
 }
 
 async function buildKeywordIndex({
@@ -123,31 +154,29 @@ async function buildKeywordIndex({
   includeSourceMetadata = process.env.RAG_SOURCE_METADATA_RETRIEVAL_ENABLE === '1',
   bm25 = {},
   now = () => Date.now(),
-}) {
-  const idToRow = new Map()
-  const documents = new Map()
-  const docFrequency = new Map()
-  const invertedIndex = new Map()
+}: {
+  table: KeywordTable
+  tokenizer?: (text: string) => string[]
+  tokenFilter?: (tokens: Iterable<unknown> | null | undefined) => string[]
+  includeSourceMetadata?: boolean
+  bm25?: Bm25Options
+  now?: () => number
+}): Promise<KeywordIndex> {
+  const idToRow = new Map<string, KeywordIndexRow>()
+  const documents = new Map<string, KeywordDocument>()
+  const docFrequency = new Map<string, number>()
+  const invertedIndex = new Map<string, Set<string>>()
   let chunkCount = 0
 
-  const rows = typeof table.toArray === 'function'
-    ? await table.toArray()
-    : await (async () => {
-        const rowCount = await table.countRows()
-        return rowCount > 0 ? table.query().limit(rowCount).toArray() : []
-      })()
+  const rows = await readKeywordRows(table)
   for (const row of rows) {
     const id = row?.chunkid
     if (typeof id !== 'string' || id.length === 0) continue
-    idToRow.set(id, slimRowForKeywordIndex(row))
+    idToRow.set(id, slimRowForKeywordIndex(row) ?? row)
     const tokens = tokenFilter(tokenizer(buildKeywordDocumentText(row, { includeSourceMetadata })))
     if (tokens.length > 0) {
       const termFrequency = buildTermFrequency(tokens)
-      documents.set(id, {
-        id,
-        length: tokens.length,
-        termFrequency,
-      })
+      documents.set(id, { id, length: tokens.length, termFrequency })
       for (const token of termFrequency.keys()) {
         docFrequency.set(token, (docFrequency.get(token) || 0) + 1)
         addToInvertedIndex(invertedIndex, token, id)
@@ -177,17 +206,17 @@ async function buildKeywordIndex({
   }
 }
 
-function collectCandidateDocIds(tokens, invertedIndex, documents) {
+function collectCandidateDocIds(tokens: Iterable<string>, invertedIndex: Map<string, Set<string>> | null | undefined, documents: Map<string, KeywordDocument>): Iterable<string> {
   // Backward compat: indexes built before inverted postings lack the field entirely.
   if (!invertedIndex) {
     // Match the historical full scan: iterate document values (may throw if stubbed broken).
-    const ids = []
+    const ids: string[] = []
     for (const doc of documents.values()) {
       if (doc?.id != null) ids.push(doc.id)
     }
     return ids
   }
-  const ids = new Set()
+  const ids = new Set<string>()
   for (const token of tokens) {
     const postings = invertedIndex.get(token)
     if (!postings) continue
@@ -206,19 +235,29 @@ async function retrieveKeywordCandidates({
   tokenizer = defaultTokenize,
   questionId = null,
   now = () => Date.now(),
-}) {
+}: {
+  query: string
+  k?: number
+  noteId?: string | null
+  pathPrefix?: string | null
+  maxPerNote?: number | null
+  keywordIndex: KeywordIndex
+  tokenizer?: (text: string) => string[]
+  questionId?: string | null
+  now?: () => number
+}): Promise<{ candidates: RagCandidate[]; trace: Record<string, unknown> }> {
   const t0 = now()
   const tokenFilter = keywordIndex.tokenFilter || filterKeywordTokens
   // Dedup belongs on the query side only; document TF keeps multiplicity.
   const tokens = uniqueQueryTokens(tokenFilter(tokenizer(query || '')))
   const tTok = now()
 
-  const staleIds = []
-  const scored = []
+  const staleIds: string[] = []
+  const scored: Array<{ id: string; score: number; matchedTokenCount: number }> = []
 
   const bm25 = keywordIndex.bm25 || {}
-  const documents = bm25.documents || new Map()
-  const docFrequency = bm25.docFrequency || new Map()
+  const documents = bm25.documents || new Map<string, KeywordDocument>()
+  const docFrequency = bm25.docFrequency || new Map<string, number>()
   const invertedIndex = bm25.invertedIndex || null
   const docCount = documents.size
   if (tokens.length > 0 && docCount > 0) {
@@ -234,22 +273,20 @@ async function retrieveKeywordCandidates({
         k1: bm25.k1 ?? DEFAULT_BM25_K1,
         b: bm25.b ?? DEFAULT_BM25_B,
       })
-      if (score > 0) {
-        scored.push({ id: doc.id, score, matchedTokenCount })
-      }
+      if (score > 0) scored.push({ id: doc.id, score, matchedTokenCount })
     }
-    scored.sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score
-      if (b.matchedTokenCount !== a.matchedTokenCount) return b.matchedTokenCount - a.matchedTokenCount
-      return a.id.localeCompare(b.id)
+    scored.sort((left, right) => {
+      if (right.score !== left.score) return right.score - left.score
+      if (right.matchedTokenCount !== left.matchedTokenCount) return right.matchedTokenCount - left.matchedTokenCount
+      return left.id.localeCompare(right.id)
     })
   }
   const tSearch = now()
 
-  const candidates = []
-  const noteCounts = new Map()
+  const candidates: RagCandidate[] = []
+  const noteCounts = new Map<string, number>()
   const normalizedPathPrefix = String(pathPrefix || '').trim()
-  const perNoteLimit = Number.isInteger(maxPerNote) && maxPerNote > 0 ? maxPerNote : null
+  const perNoteLimit = Number.isInteger(maxPerNote) && maxPerNote! > 0 ? maxPerNote : null
   for (const entry of scored) {
     const { id, score, matchedTokenCount } = entry
     const row = keywordIndex.idToRow.get(id)
@@ -257,14 +294,15 @@ async function retrieveKeywordCandidates({
       staleIds.push(id)
       continue
     }
-    const [document] = mapRagSearchResultItem(row)
-    if (noteId && document.metadata.noteId !== noteId) continue
+    const [document] = mapRagSearchResultItem(row as Parameters<typeof mapRagSearchResultItem>[0])
+    const metadata = document.metadata as RagMetadata
+    if (noteId && metadata.noteId !== noteId) continue
     if (normalizedPathPrefix) {
-      const source = String(document.metadata.source || '')
+      const source = String(metadata.source || '')
       const sourceWithoutEvalPrefix = source.replace(/^\[ObBase Eval\]\s*/, '')
       if (!source.startsWith(normalizedPathPrefix) && !sourceWithoutEvalPrefix.startsWith(normalizedPathPrefix)) continue
     }
-    const candidateNoteId = String(document.metadata.noteId || '')
+    const candidateNoteId = String(metadata.noteId || '')
     const noteCount = noteCounts.get(candidateNoteId) || 0
     if (perNoteLimit && noteCount >= perNoteLimit) continue
     noteCounts.set(candidateNoteId, noteCount + 1)
@@ -274,17 +312,13 @@ async function retrieveKeywordCandidates({
       displaySimilarity: null,
       keywordScore: score,
       keywordMatchedTokenCount: matchedTokenCount,
-      pageContent: document.pageContent,
-      metadata: {
-        ...document.metadata,
-        headingPath: normalizeHeadingPath(document.metadata.headingPath),
-      },
+      pageContent: typeof document.pageContent === 'string' ? document.pageContent : String(document.pageContent ?? ''),
+      metadata: { ...metadata, headingPath: normalizeHeadingPath(metadata.headingPath) as string[] },
     })
     if (candidates.length >= k) break
   }
 
   const tEnd = now()
-
   const trace = {
     traceId: buildTraceId({ questionId, timestamp: tEnd }),
     retriever: 'keyword',
@@ -296,30 +330,26 @@ async function retrieveKeywordCandidates({
     maxPerNote: perNoteLimit,
     tokenCount: tokens.length,
     staleIds,
-    timings: {
-      tokenizeMs: tTok - t0,
-      searchMs: tSearch - tTok,
-      totalMs: tEnd - t0,
-    },
-    candidates: candidates.map((c) => ({
-      rank: c.rank,
-      noteId: c.metadata.noteId,
-      chunkId: c.metadata.chunkId,
-      headingPath: c.metadata.headingPath,
-      blockType: c.metadata.blockType,
+    timings: { tokenizeMs: tTok - t0, searchMs: tSearch - tTok, totalMs: tEnd - t0 },
+    candidates: candidates.map((candidate) => ({
+      rank: candidate.rank,
+      noteId: candidate.metadata?.noteId,
+      chunkId: candidate.metadata?.chunkId,
+      headingPath: candidate.metadata?.headingPath,
+      blockType: candidate.metadata?.blockType,
       distance: null,
       displaySimilarity: null,
-      keywordScore: c.keywordScore,
-      keywordMatchedTokenCount: c.keywordMatchedTokenCount,
-      contentHash: c.metadata.contentHash,
-      preview: buildPreview(c.pageContent),
+      keywordScore: candidate.keywordScore,
+      keywordMatchedTokenCount: candidate.keywordMatchedTokenCount,
+      contentHash: candidate.metadata?.contentHash,
+      preview: buildPreview(candidate.pageContent),
     })),
   }
 
   return { candidates, trace }
 }
 
-module.exports = {
+export {
   buildKeywordIndex,
   buildKeywordDocumentText,
   filterKeywordTokens,

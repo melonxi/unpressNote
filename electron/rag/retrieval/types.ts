@@ -20,7 +20,9 @@ export interface RagCandidate {
   pageContent: string
   rank?: number
   distance?: number | null
-  displaySimilarity?: number
+  displaySimilarity?: number | null
+  keywordScore?: number
+  keywordMatchedTokenCount?: number
   rrfScore?: number
   sourceRanks?: Record<string, number>
   metadata?: RagMetadata
@@ -37,4 +39,41 @@ export interface RerankInput {
 export interface RerankStrategy {
   name: string
   rerank(input: RerankInput): Promise<RagCandidate[]>
+}
+
+export interface KeywordIndexRow {
+  text?: unknown
+  noteid?: unknown
+  source?: unknown
+  timestamp?: unknown
+  chunkindex?: unknown
+  chunkid?: unknown
+  headingpath?: unknown
+  blocktype?: unknown
+  tokenestimate?: unknown
+  contenthash?: unknown
+  [field: string]: unknown
+}
+
+export interface KeywordDocument {
+  id: string
+  length: number
+  termFrequency: Map<string, number>
+}
+
+export interface KeywordIndex {
+  index: { type: 'bm25'; inverted: true }
+  idToRow: Map<string, KeywordIndexRow>
+  chunkCount: number
+  builtAtMs: number
+  tokenizer: (text: string) => string[]
+  tokenFilter: (tokens: Iterable<unknown>) => string[]
+  bm25: {
+    documents: Map<string, KeywordDocument>
+    docFrequency: Map<string, number>
+    invertedIndex: Map<string, Set<string>>
+    avgDocLength: number
+    k1: number
+    b: number
+  }
 }
