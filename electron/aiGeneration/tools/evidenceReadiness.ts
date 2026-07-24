@@ -1,25 +1,97 @@
-const {
+import {
   READINESS_THRESHOLDS,
   resolveReadinessThresholds,
   buildReadinessConfigFingerprint,
   inferStrategyFromTrace,
   THRESHOLD_BUNDLE_VERSION,
   checkReadinessCalibration,
-} = require('./readinessThresholds')
+  type ReadinessStrategy,
+  type ReadinessThresholds,
+  type ReadinessTrace,
+} from './readinessThresholds'
+import type { AnswerPolicy } from '../../../src/types/evidence'
 
-const READINESS_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
-const FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
+export { READINESS_THRESHOLDS, THRESHOLD_BUNDLE_VERSION, resolveReadinessThresholds, buildReadinessConfigFingerprint, inferStrategyFromTrace }
+
+export const READINESS_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence'] as const
+export type ReadinessLabel = (typeof READINESS_LABELS)[number]
+export const FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain'] as const
+
+type RecordValue = Record<string, unknown>
+type RerankSignals = {
+  tokenOverlap?: unknown
+  headingOverlap?: unknown
+  exactPhrase?: unknown
+  crossEncoderScore?: unknown
+}
+
+export interface EvidenceLike extends RecordValue {
+  noteId?: unknown
+  content?: unknown
+  preview?: unknown
+  text?: unknown
+  pageContent?: unknown
+  citationId?: unknown
+}
+
+export interface TraceCandidate extends RecordValue {
+  rerankScore?: unknown
+  rerankSignals?: RerankSignals
+}
+
+export interface RetrievalTrace extends ReadinessTrace {
+  candidates?: TraceCandidate[]
+}
+
+export interface ReadinessResult {
+  label: ReadinessLabel
+  confidence: number
+  reason: string
+  missingAspects: string[]
+  followUpQueries: string[]
+  parseError?: string
+}
+
+export interface DeterministicReadiness {
+  label: ReadinessLabel | null
+  final: boolean
+  confidence: number
+  reason: string
+  strategy?: ReadinessStrategy
+}
+
+type EvidenceReadinessInput = {
+  rewrittenQuery?: unknown
+  question?: unknown
+  evidence?: unknown
+  trace?: RetrievalTrace | null
+  strategy?: unknown
+  thresholds?: ReadinessThresholds | null
+}
+
+type EvidenceGenerate = (input: {
+  messages: Array<{ role: 'user'; content: string }>
+  signal?: AbortSignal | null
+}) => Promise<{ text?: unknown }>
+
+function isRecord(value: unknown): value is RecordValue {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isReadinessLabel(value: unknown): value is ReadinessLabel {
+  return typeof value === 'string' && (READINESS_LABELS as readonly string[]).includes(value)
+}
 
 // Score-absolute gates live in readinessThresholds.js and are strategy-specific
 // (heuristic vs cross-encoder). Calibrate with scripts/rag-calibrate-readiness-thresholds.js.
 
-const ANSWER_POLICIES = {
+const ANSWER_POLICIES: Record<string, AnswerPolicy> = {
   ANSWER_FROM_EVIDENCE: 'answer_from_evidence',
   ANSWER_SUPPORTED_PARTS_ONLY: 'answer_supported_parts_only',
   ABSTAIN_NO_EVIDENCE: 'abstain_no_evidence',
 }
 
-function deriveAnswerPolicy({ finalLabel, evidenceCount }) {
+export function deriveAnswerPolicy({ finalLabel, evidenceCount }: { finalLabel?: unknown; evidenceCount?: unknown } = {}): AnswerPolicy {
   const count = Number(evidenceCount) || 0
   if (count <= 0 || finalLabel === 'no_evidence') {
     return ANSWER_POLICIES.ABSTAIN_NO_EVIDENCE
@@ -33,7 +105,7 @@ function deriveAnswerPolicy({ finalLabel, evidenceCount }) {
   return ANSWER_POLICIES.ANSWER_SUPPORTED_PARTS_ONLY
 }
 
-function normalizeStringArray(value, { limit = Infinity } = {}) {
+function normalizeStringArray(value: unknown, { limit = Infinity }: { limit?: number } = {}): string[] {
   if (!Array.isArray(value)) return []
   const out = []
   for (const item of value) {
@@ -45,7 +117,7 @@ function normalizeStringArray(value, { limit = Infinity } = {}) {
   return out
 }
 
-function clampConfidence(value) {
+function clampConfidence(value: unknown): number {
   const num = Number(value)
   if (!Number.isFinite(num)) return 0
   if (num < 0) return 0
@@ -53,12 +125,12 @@ function clampConfidence(value) {
   return num
 }
 
-function buildParseFallback(deterministicFallback, parseError) {
-  const base = deterministicFallback && typeof deterministicFallback === 'object'
+function buildParseFallback(deterministicFallback: unknown, parseError: unknown): ReadinessResult {
+  const base = isRecord(deterministicFallback)
     ? deterministicFallback
     : { label: 'no_evidence', confidence: 0, missingAspects: [], followUpQueries: [] }
   return {
-    label: READINESS_LABELS.includes(base.label) ? base.label : 'no_evidence',
+    label: isReadinessLabel(base.label) ? base.label : 'no_evidence',
     confidence: clampConfidence(base.confidence),
     reason: 'readiness judge parse failed',
     missingAspects: normalizeStringArray(base.missingAspects),
@@ -67,17 +139,18 @@ function buildParseFallback(deterministicFallback, parseError) {
   }
 }
 
-function parseEvidenceReadiness(text, deterministicFallback) {
-  let parsed
+export function parseEvidenceReadiness(text: unknown, deterministicFallback?: unknown): ReadinessResult {
+  let parsed: unknown
   try {
     parsed = JSON.parse(String(text))
   } catch (error) {
-    return buildParseFallback(deterministicFallback, `invalid JSON: ${error.message}`)
+    const detail = error instanceof Error ? error.message : String(error)
+    return buildParseFallback(deterministicFallback, `invalid JSON: ${detail}`)
   }
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     return buildParseFallback(deterministicFallback, 'readiness payload is not an object')
   }
-  if (!READINESS_LABELS.includes(parsed.label)) {
+  if (!isReadinessLabel(parsed.label)) {
     return buildParseFallback(deterministicFallback, `unknown label: ${String(parsed.label)}`)
   }
   return {
@@ -89,9 +162,9 @@ function parseEvidenceReadiness(text, deterministicFallback) {
   }
 }
 
-function extractStrongQueryTerms(query) {
+function extractStrongQueryTerms(query: unknown): string[] {
   const text = String(query || '')
-  const terms = new Set()
+  const terms = new Set<string>()
 
   // Exact quoted/code-ish terms inside quotes or backticks.
   for (const match of text.matchAll(/[`"'“”「」『』]([^`"'“”「」『』]{2,40})[`"'“”「」『』]/g)) {
@@ -123,7 +196,7 @@ function extractStrongQueryTerms(query) {
   return [...terms]
 }
 
-function evidenceText(item) {
+function evidenceText(item: EvidenceLike): string {
   return [
     item?.content,
     item?.preview,
@@ -132,9 +205,9 @@ function evidenceText(item) {
   ].filter(Boolean).join('\n')
 }
 
-function computeTopEvidenceCoverage({ terms, evidence }) {
+function computeTopEvidenceCoverage({ terms, evidence }: { terms: string[]; evidence: unknown }): number {
   if (!terms.length) return 1
-  const top = (Array.isArray(evidence) ? evidence : []).slice(0, 3)
+  const top = (Array.isArray(evidence) ? evidence : []).slice(0, 3) as EvidenceLike[]
   const haystack = top.map(evidenceText).join('\n').toLowerCase()
   let covered = 0
   for (const term of terms) {
@@ -143,7 +216,7 @@ function computeTopEvidenceCoverage({ terms, evidence }) {
   return covered / terms.length
 }
 
-function combinedTermSignal(candidate) {
+function combinedTermSignal(candidate: TraceCandidate | null | undefined): number {
   const signals = candidate?.rerankSignals || {}
   // Heuristic rerank emits lexical features; cross-encoder only emits crossEncoderScore.
   const lexical = Number(signals.tokenOverlap || 0)
@@ -158,7 +231,7 @@ function combinedTermSignal(candidate) {
   return 0
 }
 
-function countDistinctNotes(evidence) {
+export function countDistinctNotes(evidence: unknown): number {
   const ids = new Set()
   for (const item of (Array.isArray(evidence) ? evidence : []).slice(0, 3)) {
     const id = item?.noteId
@@ -167,7 +240,13 @@ function countDistinctNotes(evidence) {
   return ids.size
 }
 
-function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace, strategy = null, thresholds = null }) {
+export function hasConfidentEnoughEvidence({
+  rewrittenQuery,
+  evidence,
+  trace = null,
+  strategy = null,
+  thresholds = null,
+}: EvidenceReadinessInput = {}): boolean {
   const t = thresholds || resolveReadinessThresholds({ strategy, trace })
   const fingerprint = buildReadinessConfigFingerprint({ strategy: t.strategy, thresholds: t })
   const calibration = checkReadinessCalibration({ strategy: t.strategy, fingerprint })
@@ -177,10 +256,11 @@ function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace, strategy 
   if (!candidates || candidates.length === 0) return false
   const top = candidates[0]
   if (!top || !Number.isFinite(top.rerankScore)) return false
+  const topScore = Number(top.rerankScore)
   const secondScore = Number.isFinite(candidates[1]?.rerankScore)
-    ? candidates[1].rerankScore
-    : top.rerankScore
-  const margin = top.rerankScore - secondScore
+    ? Number(candidates[1].rerankScore)
+    : topScore
+  const margin = topScore - secondScore
 
   const terms = extractStrongQueryTerms(rewrittenQuery)
   const coverage = computeTopEvidenceCoverage({ terms, evidence })
@@ -193,13 +273,13 @@ function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace, strategy 
   const distinctNotes = countDistinctNotes(evidence)
   if (distinctNotes >= 2 && margin <= t.UNCERTAIN_MARGIN_THRESHOLD) return false
 
-  return top.rerankScore >= t.CONFIDENT_SCORE_THRESHOLD
+  return topScore >= t.CONFIDENT_SCORE_THRESHOLD
     && margin >= t.CONFIDENT_MARGIN_THRESHOLD
     && coverage >= t.MIN_QUERY_TERM_COVERAGE
     && termSignal >= t.CONFIDENT_TERM_SIGNAL_THRESHOLD
 }
 
-function classifyEvidenceDeterministically(input) {
+export function classifyEvidenceDeterministically(input: EvidenceReadinessInput = {}): DeterministicReadiness {
   const { rewrittenQuery, question, evidence, trace, strategy = null } = input
   const t = resolveReadinessThresholds({ strategy, trace })
 
@@ -234,11 +314,12 @@ function classifyEvidenceDeterministically(input) {
   const candidates = trace && Array.isArray(trace.candidates) ? trace.candidates : []
   const top = candidates[0]
   if (top && Number.isFinite(top.rerankScore)) {
+    const topScore = Number(top.rerankScore)
     const secondScore = Number.isFinite(candidates[1]?.rerankScore)
-      ? candidates[1].rerankScore
-      : top.rerankScore
-    const margin = top.rerankScore - secondScore
-    if (margin <= t.UNCERTAIN_MARGIN_THRESHOLD || top.rerankScore <= t.LOW_SCORE_THRESHOLD) {
+      ? Number(candidates[1].rerankScore)
+      : topScore
+    const margin = topScore - secondScore
+    if (margin <= t.UNCERTAIN_MARGIN_THRESHOLD || topScore <= t.LOW_SCORE_THRESHOLD) {
       return {
         label: 'ranking_uncertain',
         final: false,
@@ -258,7 +339,14 @@ function classifyEvidenceDeterministically(input) {
   }
 }
 
-function buildEvidenceReadinessPrompt(input) {
+export function buildEvidenceReadinessPrompt(input: {
+  question?: unknown
+  rewrittenQuery?: unknown
+  expandedQueries?: unknown
+  evidence?: unknown
+  traceSummary?: unknown
+  deterministicCandidate?: unknown
+} = {}): string {
   const {
     question,
     rewrittenQuery,
@@ -268,7 +356,7 @@ function buildEvidenceReadinessPrompt(input) {
     deterministicCandidate = {},
   } = input
 
-  const evidenceLines = (Array.isArray(evidence) ? evidence : []).map((item) => {
+  const evidenceLines = (Array.isArray(evidence) ? evidence : []).map((item: EvidenceLike) => {
     const preview = item?.preview || item?.content || ''
     return `- [${item?.citationId ?? '?'}] note=${item?.noteId ?? '?'} chunk=${item?.chunkId ?? '?'}: ${preview}`
   }).join('\n')
@@ -297,7 +385,11 @@ function buildEvidenceReadinessPrompt(input) {
   ].join('\n')
 }
 
-async function evaluateEvidenceReadiness(input) {
+export async function evaluateEvidenceReadiness(input: EvidenceReadinessInput & {
+  expandedQueries?: unknown
+  generate?: EvidenceGenerate | null
+  signal?: AbortSignal | null
+} = {}) {
   const {
     question,
     rewrittenQuery,
@@ -393,7 +485,7 @@ async function evaluateEvidenceReadiness(input) {
     return {
       ...deterministicFallback,
       judgeUsed: false,
-      judgeError: String(error?.message || error),
+      judgeError: error instanceof Error ? error.message : String(error),
       fastPathReason: null,
       strategy: thresholds.strategy,
       thresholds,
@@ -401,21 +493,4 @@ async function evaluateEvidenceReadiness(input) {
       calibration,
     }
   }
-}
-
-module.exports = {
-  READINESS_LABELS,
-  FALLBACK_ACTIONS,
-  READINESS_THRESHOLDS,
-  THRESHOLD_BUNDLE_VERSION,
-  resolveReadinessThresholds,
-  buildReadinessConfigFingerprint,
-  inferStrategyFromTrace,
-  deriveAnswerPolicy,
-  parseEvidenceReadiness,
-  classifyEvidenceDeterministically,
-  hasConfidentEnoughEvidence,
-  countDistinctNotes,
-  buildEvidenceReadinessPrompt,
-  evaluateEvidenceReadiness,
 }
