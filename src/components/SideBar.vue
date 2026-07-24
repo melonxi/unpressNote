@@ -30,9 +30,9 @@
   </el-aside>
 </template>
 
-<script setup>
-import { ref, provide, onMounted, inject } from 'vue'
-import { useNoteStore, useTagStore } from '@/store'
+<script setup lang="ts">
+import { ref, provide, onMounted, inject, type Ref } from 'vue'
+import { useNoteStore } from '@/store'
 import SidebarToolBar from './SidebarSubcomponents/SidebarToolBar.vue'
 import SidebarNoteList from './SidebarSubcomponents/SidebarNoteList.vue'
 import SidebarStatus from './SidebarSubcomponents/SidebarStatusBar.vue'
@@ -46,30 +46,30 @@ const currentManagementView = ref('trash') // Default to trash view
 
 provide('dataLoaded', dataLoaded)
 
-const showSidebar = inject('showSidebar')
-const sidebarWidth = inject('sidebarWidth')
-const noteHeaderHeight = inject('noteHeaderHeight')
-const noteFooterHeight = inject('noteFooterHeight')
+inject<Ref<boolean>>('showSidebar', ref(true))
+const sidebarWidth = inject<Ref<number>>('sidebarWidth', ref(300))
+const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
 
 onMounted(async () => {
   await fetchData()
 })
 
-async function fetchData() {
+async function fetchData(): Promise<void> {
   if (!noteStore.isInitialized) {
     noteStore.isInitialized = true
   }
   dataLoaded.value = true
 }
 
-function toggleManagement() {
+function toggleManagement(): void {
   showManagement.value = !showManagement.value
   if (!showManagement.value) {
     currentManagementView.value = 'trash' // Reset to default view when closing
   }
 }
 
-function changeManagementView(view) {
+function changeManagementView(view: string): void {
   currentManagementView.value = view
   showManagement.value = true
 }

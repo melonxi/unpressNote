@@ -23,34 +23,31 @@
   </el-container>
 </template>
 
-<script setup>
-import { inject, ref, provide } from 'vue'
+<script setup lang="ts">
+import { inject, ref, provide, type ComponentPublicInstance, type Ref } from 'vue'
 import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
-import { useGlobalStore } from '@/store'
 import Text from './Text.vue'
 
-const noteHeaderHeight = inject('noteHeaderHeight')
-const noteFooterHeight = inject('noteFooterHeight')
+const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
 
 const isInfoAreaVisible = ref(false)
 
-const toggleInfoArea = () => {
+const toggleInfoArea = (): void => {
   isInfoAreaVisible.value = !isInfoAreaVisible.value
 }
 
 // 注入搜索相关方法
-const toggleSearch = inject('toggleSearch')
-
 provide('isInfoAreaVisible', isInfoAreaVisible)
 provide('toggleInfoArea', toggleInfoArea)
 
-const mainAreaRef = ref(null)
-const editorRef = ref(null)
+const mainAreaRef = ref<HTMLElement | null>(null)
+const editorRef = ref<(ComponentPublicInstance & { $el: HTMLElement }) | null>(null)
 
 // 监听主区域大小变化
 useResizeObserver(mainAreaRef, (entries) => {
@@ -73,7 +70,7 @@ const editorWidth = ref('default') // 可选值: 'default', 'medium', 'full'
 
 // 修改 provide 的内容
 provide('editorWidth', editorWidth)
-provide('toggleEditorWidth', () => {
+provide('toggleEditorWidth', (): void => {
   // 循环切换三种宽度
   if (editorWidth.value === 'default') {
     editorWidth.value = 'medium'
@@ -83,8 +80,6 @@ provide('toggleEditorWidth', () => {
     editorWidth.value = 'default'
   }
 })
-
-const globalStore = useGlobalStore()
 
 // 添加缺失的变量
 const showLinkPreview = ref(false)
