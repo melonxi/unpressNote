@@ -117,6 +117,38 @@ export interface WebClipProgress {
   message?: string
 }
 
+export interface ObbaseRealEvalConfig {
+  enabled: true
+  mode: 'obbase-real'
+  routePath: string
+  devServerUrl: string
+  obbaseDir: string
+  phase1ReportPath: string
+  reportJsonPath: string
+  reportMdPath: string
+  topK: number
+  diagnosticKValues: number[]
+  reuseExistingIndex: boolean
+  refreshIndexMetadata: boolean
+  deterministicQueries: boolean
+  deterministicQueryMode: string
+  userDataDir: string
+  maxCharsPerNote: number
+}
+
+export interface ObbaseCorpusIpcNote {
+  rel: string
+  abs: string
+  rawMarkdown: string
+}
+
+export interface ObbaseEvalFinishPayload {
+  ok: boolean
+  reportJsonPath?: string
+  reportMdPath?: string
+  error?: string
+}
+
 export type InferenceModelState = 'ready' | 'missing' | 'partial'
 
 export interface InferenceStatus {
@@ -291,11 +323,11 @@ export interface ElectronAPI {
   }
 
   eval: {
-    getConfig(): Promise<unknown>
-    scanObbaseCorpus(): Promise<unknown>
-    readTextFile(targetPath: string): Promise<unknown>
-    writeTextFile(targetPath: string, content: string): Promise<unknown>
-    finish(payload: unknown): Promise<unknown>
+    getConfig(): Promise<ObbaseRealEvalConfig>
+    scanObbaseCorpus(): Promise<ObbaseCorpusIpcNote[]>
+    readTextFile(targetPath: string): Promise<string>
+    writeTextFile(targetPath: string, content: string): Promise<string>
+    finish(payload: ObbaseEvalFinishPayload): Promise<boolean>
   }
 
   aiGeneration: {

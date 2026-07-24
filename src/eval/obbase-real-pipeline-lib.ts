@@ -127,7 +127,6 @@ export interface RetrievalDiagnostics {
 export interface RetrievalDiagnosticsInput {
   coverageByK?: Record<string, CoverageResult>
   sourceHitByK?: Record<string, boolean>
-  [field: string]: unknown
 }
 
 export interface KDiagnosticSummary {
@@ -172,6 +171,7 @@ export interface RealPipelineReport {
   }
   summary: PipelineRecallSummary
   records: PipelineRecord[]
+  rebuild?: unknown
   kDiagnostics?: Record<string, KDiagnosticSummary> | null
   stageDiagnostics?: Record<string, Record<string, KDiagnosticSummary>> | null
 }

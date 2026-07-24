@@ -1,4 +1,7 @@
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
+import type { useGlobalStore } from '@/store/globalStore'
+import type { useNoteStore } from '@/store/noteStore'
+import type { useRagStore, RagRebuildSummary } from '@/store/ragStore'
 import {
   buildObbaseMetadataCatalog,
   buildStageRetrievalDiagnostics,
@@ -14,9 +17,98 @@ import {
   summarizeStageDiagnostics,
   summarizeKDiagnostics,
   summarizeRealPipelineRecall,
+  type ImportedObbaseNote,
+  type MetadataCatalogMatch,
+  type ObbaseCorpusNote,
+  type ObbaseMetadataPrior,
+  type PipelineRecord,
+  type RealPipelineReport,
+  type RetrievalCandidate,
 } from './obbase-real-pipeline-lib'
 
-function serializeMetadataPrior(prior) {
+type NoteStore = ReturnType<typeof useNoteStore>
+type RagStore = ReturnType<typeof useRagStore>
+type GlobalStore = ReturnType<typeof useGlobalStore>
+
+interface Phase1Record {
+  query: string
+  sourceRel: string
+  answerPoints: string[]
+}
+
+interface Phase1Report {
+  records: Phase1Record[]
+  summary: { fullRate: number } | null
+}
+
+interface RagTrace {
+  retriever?: unknown
+  timings?: unknown
+  fusion?: unknown
+  hybrid?: { fusion?: unknown }
+  rerank?: unknown
+  expansion?: unknown
+}
+
+interface RagEvaluationResponse {
+  results: RetrievalCandidate[]
+  stages: Record<string, RetrievalCandidate[]>
+  trace: RagTrace | null
+}
+
+interface ReusedIndexSummary {
+  reusedExistingIndex: true
+  refreshedIndexMetadata: boolean
+  totalNotes: number
+  processedNotes: number
+  indexedChunks: number | null
+  cachedChunks: number | null
+  failedNotes: number
+  failures: unknown[]
+  currentNoteTitle: string
+}
+
+type RebuildSummary = RagRebuildSummary | (RagRebuildSummary & { reusedExistingIndex: true; refreshedIndexMetadata: true }) | ReusedIndexSummary | null
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function asPhase1Report(text: string): Phase1Report {
+  const parsed: unknown = JSON.parse(text)
+  if (!isRecord(parsed) || !Array.isArray(parsed.records)) {
+    throw new Error('phase1 report is missing its records array')
+  }
+  const records = parsed.records.map((record, index): Phase1Record => {
+    if (!isRecord(record) || typeof record.query !== 'string' || typeof record.sourceRel !== 'string' || !Array.isArray(record.answerPoints)) {
+      throw new Error(`phase1 report record ${index + 1} is invalid`)
+    }
+    return {
+      query: record.query,
+      sourceRel: record.sourceRel,
+      answerPoints: record.answerPoints.map(String),
+    }
+  })
+  const summary = isRecord(parsed.summary) && typeof parsed.summary.fullRate === 'number'
+    ? { fullRate: parsed.summary.fullRate }
+    : null
+  return { records, summary }
+}
+
+function asRagEvaluationResponse(value: unknown): RagEvaluationResponse {
+  if (Array.isArray(value)) return { results: value as RetrievalCandidate[], stages: {}, trace: null }
+  if (!isRecord(value)) throw new Error('RAG evaluation returned an invalid response')
+  return {
+    results: Array.isArray(value.results) ? value.results as RetrievalCandidate[] : [],
+    stages: isRecord(value.stages)
+      ? Object.fromEntries(Object.entries(value.stages)
+        .filter((entry): entry is [string, RetrievalCandidate[]] => Array.isArray(entry[1])))
+      : {},
+    trace: isRecord(value.trace) ? value.trace as RagTrace : null,
+  }
+}
+
+function serializeMetadataPrior(prior: ObbaseMetadataPrior | null) {
   if (!prior) return null
   return {
     matches: prior.matches || [],
@@ -33,7 +125,10 @@ function serializeMetadataPrior(prior) {
   }
 }
 
-function rerankStageCandidatesWithMetadataPrior(stages, prior) {
+function rerankStageCandidatesWithMetadataPrior(
+  stages: Record<string, RetrievalCandidate[]>,
+  prior: ObbaseMetadataPrior,
+): Record<string, RetrievalCandidate[]> {
   return Object.fromEntries(
     Object.entries(stages || {}).map(([stageName, candidates]) => [
       stageName,
@@ -42,17 +137,27 @@ function rerankStageCandidatesWithMetadataPrior(stages, prior) {
   )
 }
 
-export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalStore, onStatus = (_next) => {} }) {
+export async function runObbaseRealPipelineEval({
+  noteStore,
+  ragStore,
+  globalStore,
+  onStatus = () => {},
+}: {
+  noteStore: NoteStore
+  ragStore: RagStore
+  globalStore: GlobalStore
+  onStatus?: (next: string) => void
+}): Promise<RealPipelineReport> {
   console.log('[obbase-real-eval] runner start')
   const config = await window.electronAPI.eval.getConfig()
   console.log('[obbase-real-eval] config', config)
   const corpus = await window.electronAPI.eval.scanObbaseCorpus()
   console.log('[obbase-real-eval] corpus', corpus.length)
-  const phase1 = JSON.parse(await window.electronAPI.eval.readTextFile(config.phase1ReportPath))
+  const phase1 = asPhase1Report(await window.electronAPI.eval.readTextFile(config.phase1ReportPath))
   console.log('[obbase-real-eval] phase1 records', phase1.records?.length)
 
-  let imported = []
-  let rebuild = null
+  let imported: ImportedObbaseNote[] = []
+  let rebuild: RebuildSummary = null
   if (config.reuseExistingIndex) {
     onStatus(`reusing isolated stores (${config.userDataDir})`)
     await globalStore.initializeVectorStores()
@@ -61,12 +166,12 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
     const notes = await noteStore.getKnowledgeBaseNotesWithContent()
     imported = notes
       .map((note) => ({
-        noteId: note.id,
+        noteId: String(note.id),
         rel: String(note.title || '').startsWith(importedPrefix)
           ? String(note.title).slice(importedPrefix.length)
           : null,
       }))
-      .filter((note) => note.rel)
+      .filter((note): note is ImportedObbaseNote => note.rel !== null)
     if (imported.length === 0) {
       throw new Error('reuse mode found no imported ObBase notes; run without AIDOC_OBBASE_REAL_REUSE_INDEX first')
     }
@@ -118,7 +223,7 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
     for (const note of corpus) {
       onStatus(`importing ${note.rel}`)
       const title = makeImportedTitle(note.rel)
-      const noteId = await noteStore.createNote('0', title)
+      const noteId = String(await noteStore.createNote('0', title))
       const tiptapJson = htmlToJson(markdownToHtml(note.rawMarkdown))
       await noteStore.updateNoteInEditor(noteId, 'title', title)
       await noteStore.updateNoteInEditor(noteId, 'content', tiptapJson)
@@ -142,7 +247,7 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
   const relByNoteId = new Map(imported.map((item) => [item.noteId, item.rel]))
   const usesMetadataCatalog = ['metadata-catalog', 'metadata-prior'].includes(config.deterministicQueryMode)
   const metadataCatalog = usesMetadataCatalog
-    ? buildObbaseMetadataCatalog({ corpus, imported })
+    ? buildObbaseMetadataCatalog({ corpus: corpus as ObbaseCorpusNote[], imported })
     : null
   if (metadataCatalog) {
     console.log('[obbase-real-eval] metadata catalog', metadataCatalog.stats)
@@ -157,11 +262,11 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
   const retrievalK = Math.max(...diagnosticKValues)
   const stageNames = ['vector', 'keyword', 'hybrid', 'rerank', 'final']
 
-  const records = []
+  const records: PipelineRecord[] = []
   for (let i = 0; i < phase1.records.length; i++) {
     const phase1Record = phase1.records[i]
-    let metadataCatalogMatches = []
-    let metadataCatalogUsedMatches = []
+    let metadataCatalogMatches: MetadataCatalogMatch[] = []
+    let metadataCatalogUsedMatches: MetadataCatalogMatch[] = []
     let metadataPrior = null
     const queryOrQueries = config.deterministicQueries
       ? (() => {
@@ -194,12 +299,12 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
     const message = `retrieving ${i + 1}/${phase1.records.length} k=${retrievalK}${queryMode}: ${phase1Record.query}`
     onStatus(message)
     console.log(`[obbase-real-eval] ${message}`)
-    const retrieval = await ragStore.performRAG(
+    const retrieval = asRagEvaluationResponse(await ragStore.performRAG(
       queryOrQueries,
       retrievalK,
       null,
       { returnTrace: true },
-    )
+    ))
     if (config.deterministicQueryMode === 'metadata-prior') {
       metadataPrior = deriveObbaseMetadataPrior({
         query: phase1Record.query,
@@ -208,13 +313,13 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
       metadataCatalogMatches = metadataPrior.matches || []
       metadataCatalogUsedMatches = metadataPrior.usedMatches || []
     }
-    const results = metadataPrior
+    const results: RetrievalCandidate[] = metadataPrior
       ? rerankCandidatesWithObbaseMetadataPrior({
         candidates: retrieval.results || [],
         prior: metadataPrior,
       })
       : retrieval.results || []
-    const stages = metadataPrior
+    const stages: Record<string, RetrievalCandidate[]> = metadataPrior
       ? rerankStageCandidatesWithMetadataPrior(retrieval.stages || {}, metadataPrior)
       : retrieval.stages || {}
     const diagnostics = buildRetrievalDiagnostics({
@@ -263,7 +368,7 @@ export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalSto
   const kDiagnostics = summarizeKDiagnostics(records, diagnosticKValues)
   const stageDiagnostics = summarizeStageDiagnostics(records, stageNames, diagnosticKValues)
   const generatedAt = new Date().toISOString()
-  const report = {
+  const report: RealPipelineReport = {
     generatedAt,
     config: {
       userDataDir: config.userDataDir,
