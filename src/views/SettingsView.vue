@@ -50,7 +50,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowLeft, Connection, DataAnalysis } from '@element-plus/icons-vue'
@@ -64,11 +64,11 @@ import DogfoodingMetrics from '@/components/SettingsComponents/DogfoodingMetrics
 const router = useRouter()
 const activeMenu = ref('ai')
 
-const goBack = () => {
+const goBack = (): void => {
   router.push('/')
 }
 
-const handleMenuSelect = (index) => {
+const handleMenuSelect = (index: string): void => {
   activeMenu.value = index
 }
 </script>
