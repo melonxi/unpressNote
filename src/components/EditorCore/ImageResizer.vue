@@ -12,56 +12,73 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 
-const props = defineProps({
-  selectedImage: {
-    type: Object,
-    default: null
-  },
-  editor: {
-    type: Object,
-    required: true
+interface ImageDocumentNode {
+  type: { name: string }
+  attrs: { src?: unknown }
+}
+
+interface ImageEditor {
+  state: {
+    doc: {
+      descendants: (callback: (node: ImageDocumentNode, position: number) => boolean | void) => void
+    }
   }
-});
+  chain: () => {
+    focus: () => {
+      setNodeSelection: (position: number) => {
+        updateAttributes: (name: string, attrs: { width: number; height: number }) => {
+          run: () => void
+        }
+      }
+    }
+  }
+}
 
-const emit = defineEmits(['update:selectedImage']);
+const props = defineProps<{
+  selectedImage: HTMLImageElement | null
+  editor: ImageEditor
+}>()
 
-const originalWidth = ref(0);
-const originalHeight = ref(0);
-const imageScale = ref(100);
+defineEmits<{ 'update:selectedImage': [image: HTMLImageElement | null] }>()
 
+const originalWidth = ref(0)
+const originalHeight = ref(0)
+const imageScale = ref(100)
 watch(() => props.selectedImage, (newImage) => {
   if (newImage) {
     originalWidth.value = newImage.naturalWidth;
     originalHeight.value = newImage.naturalHeight;
     imageScale.value = Math.round((newImage.width / originalWidth.value) * 100);
   }
-});
+})
 
-const resizeImage = (event) => {
+const resizeImage = (event: Event): void => {
   if (!props.selectedImage) return;
+  const target = event.target
+  if (!(target instanceof HTMLInputElement)) return
 
-  const scale = event.target.value;
-  imageScale.value = scale;
+  const scale = Number(target.value)
+  imageScale.value = scale
 
   const newWidth = Math.round((originalWidth.value * scale) / 100);
   const newHeight = Math.round((originalHeight.value * scale) / 100);
 
-  props.selectedImage.style.width = `${newWidth}px`;
-  props.selectedImage.style.height = `${newHeight}px`;
+  props.selectedImage.style.width = `${newWidth}px`
+  props.selectedImage.style.height = `${newHeight}px`
 
   if (props.editor) {
     const { state } = props.editor;
-    let pos = -1;
+    let pos = -1
     state.doc.descendants((node, nodePos) => {
       if (node.type.name === 'image' && 
           node.attrs.src === props.selectedImage.getAttribute('src')) {
         pos = nodePos;
-        return false;
+        return false
       }
-    });
+    })
 
     if (pos > -1) {
       props.editor.chain()
@@ -71,10 +88,10 @@ const resizeImage = (event) => {
           width: newWidth,
           height: newHeight
         })
-        .run();
+        .run()
     }
   }
-};
+}
 </script>
 
 <style scoped>
