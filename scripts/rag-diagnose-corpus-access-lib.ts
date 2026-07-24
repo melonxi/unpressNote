@@ -9,6 +9,139 @@ const {
 const { tokenize } = require('../electron/rag/retrieval/bigramTokenizer')
 const { filterKeywordTokens } = require('../electron/rag/retrieval/keywordRetriever')
 
+type UnknownRecord = Record<string, unknown>
+type Environment = NodeJS.ProcessEnv | Record<string, string | undefined>
+
+interface CoverageResult {
+  score: number | null
+  found: string[]
+  missing: string[]
+}
+
+interface IndexRow {
+  noteId: string
+  source: string
+  chunkIndex: number
+  chunkId: string
+  headingPath: string[]
+  blockType: string
+  contentHash: string
+  text: string
+}
+
+interface RenderedRow extends IndexRow {
+  sectionId: string
+  content: string
+}
+
+interface ReadNoteSection {
+  sectionId: string
+  headingPath: string[]
+  headingLabel: string
+  firstChunkIndex: number
+  chunkCount: number
+  charCount: number
+  rows: RenderedRow[]
+}
+
+interface TocItem extends Omit<ReadNoteSection, 'rows'> {}
+
+interface ReadNoteModel {
+  noteId: string
+  source: string
+  totalChunks: number
+  totalChars: number
+  renderedRows: RenderedRow[]
+  sections: ReadNoteSection[]
+  tocItems: TocItem[]
+  tocChars: number
+}
+
+interface PageState {
+  startIndex: number
+  charOffset: number
+}
+
+interface EvidenceExcerpt {
+  noteId: string
+  source: string
+  chunkId: string
+  chunkIndex: number
+  headingPath: string[]
+  blockType: string
+  contentHash: string
+  sectionId: string
+  excerptStart: number
+  excerptEnd: number
+  content: string
+}
+
+interface RenderedPage {
+  evidence: EvidenceExcerpt[]
+  usedChars: number
+  hasMore: boolean
+  nextState: PageState | null
+}
+
+interface TocPage {
+  items: TocItem[]
+  usedChars: number
+  hasMore: boolean
+  nextIndex: number | null
+}
+
+interface ReadAction {
+  kind: 'global' | 'section'
+  label: string
+  rows: RenderedRow[]
+  page: RenderedPage
+  text: string
+}
+
+interface CorpusReportRecord {
+  cov?: unknown
+  sourceRel?: unknown
+  [key: string]: unknown
+}
+
+interface CorpusReportInput {
+  config?: { corpusNotes?: unknown } | unknown
+  records?: unknown
+}
+
+interface KeywordCandidate {
+  metadata?: {
+    noteId?: unknown
+    source?: unknown
+    chunkId?: unknown
+  }
+  keywordScore?: unknown
+  rank?: number
+  [key: string]: unknown
+}
+
+interface KeywordIndex {
+  bm25?: { documents?: { size?: unknown } }
+  idToRow?: { size?: unknown }
+}
+
+interface CorpusAccessConfig {
+  vectorStoreDirectory: string | null
+  reportPath: string
+  outputJsonPath: string
+  outputMdPath: string
+  b1bCachePath: string
+  maxChars: number
+  tocMaxChars: number
+  maxFollowUps: number
+  chat: {
+    profileType: string
+    baseUrl: string | undefined
+    apiKey: string | undefined
+    model: string
+  } | null
+}
+
 const DEFAULT_REPORT_PATH = 'docs/rag/eval/obbase-real-pipeline-report.normalized-baseline.json'
 const DEFAULT_OUTPUT_JSON_PATH = 'docs/rag/eval/corpus-access-oracle-report.json'
 const DEFAULT_OUTPUT_MD_PATH = 'docs/rag/eval/corpus-access-oracle-report.md'
@@ -18,7 +151,15 @@ const DEFAULT_TOC_CHARS = 2000
 const DEFAULT_MAX_FOLLOW_UPS = 2
 const OBBASE_SOURCE_PREFIX = '[ObBase Eval] '
 
-function normalizeForCoverage(value) {
+function isPlainObject(value: unknown): value is UnknownRecord {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function stringValue(value: unknown): string {
+  return value == null ? '' : String(value)
+}
+
+function normalizeForCoverage(value: unknown): string {
   return String(value || '')
     .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
@@ -31,9 +172,9 @@ function normalizeForCoverage(value) {
     .toLowerCase()
 }
 
-function computeCoverage(answerPoints, evidenceText) {
+function computeCoverage(answerPoints: unknown, evidenceText: unknown): CoverageResult {
   const points = Array.isArray(answerPoints)
-    ? answerPoints.filter((point) => typeof point === 'string' && point.trim())
+    ? answerPoints.filter((point): point is string => typeof point === 'string' && Boolean(point.trim()))
     : []
   const haystack = normalizeForCoverage(evidenceText)
   const found = []
@@ -49,31 +190,36 @@ function computeCoverage(answerPoints, evidenceText) {
   }
 }
 
-function normalizeHeadingPath(value) {
+function normalizeHeadingPath(value: unknown): string[] {
   if (value == null) return []
   if (Array.isArray(value)) return value.map(String)
   if (typeof value === 'string') return [value]
-  if (typeof value[Symbol.iterator] !== 'function') return []
-  return Array.from(value).map(String)
+  const iterable = value as { [Symbol.iterator]?: unknown }
+  if (typeof iterable[Symbol.iterator] !== 'function') return []
+  return Array.from(value as Iterable<unknown>).map(String)
 }
 
-function normalizeIndexRows(rows) {
+function normalizeIndexRows(rows: unknown): IndexRow[] {
   return (Array.isArray(rows) ? rows : [])
-    .map((row) => ({
-      noteId: String(row?.noteId ?? row?.noteid ?? ''),
-      source: String(row?.source ?? row?.metadata?.source ?? ''),
-      chunkIndex: Number(row?.chunkIndex ?? row?.chunkindex),
-      chunkId: String(row?.chunkId ?? row?.chunkid ?? ''),
-      headingPath: normalizeHeadingPath(row?.headingPath ?? row?.headingpath),
-      blockType: String(row?.blockType ?? row?.blocktype ?? ''),
-      contentHash: String(row?.contentHash ?? row?.contenthash ?? ''),
-      text: String(row?.text ?? row?.pageContent ?? row?.content ?? ''),
-    }))
+    .filter(isPlainObject)
+    .map((row): IndexRow => {
+      const metadata = isPlainObject(row.metadata) ? row.metadata : {}
+      return {
+        noteId: stringValue(row.noteId ?? row.noteid),
+        source: stringValue(row.source ?? metadata.source),
+        chunkIndex: Number(row.chunkIndex ?? row.chunkindex),
+        chunkId: stringValue(row.chunkId ?? row.chunkid),
+        headingPath: normalizeHeadingPath(row.headingPath ?? row.headingpath),
+        blockType: stringValue(row.blockType ?? row.blocktype),
+        contentHash: stringValue(row.contentHash ?? row.contenthash),
+        text: stringValue(row.text ?? row.pageContent ?? row.content),
+      }
+    })
     .filter((row) => row.noteId && Number.isFinite(row.chunkIndex) && row.chunkId && row.text)
     .sort((a, b) => a.chunkIndex - b.chunkIndex || a.chunkId.localeCompare(b.chunkId))
 }
 
-function sectionIdFor({ headingPath, firstChunkIndex, occurrence }) {
+function sectionIdFor({ headingPath, firstChunkIndex, occurrence }: { headingPath: string[]; firstChunkIndex: number; occurrence: number }): string {
   const digest = crypto
     .createHash('sha1')
     .update(JSON.stringify([headingPath, firstChunkIndex, occurrence]))
@@ -82,7 +228,7 @@ function sectionIdFor({ headingPath, firstChunkIndex, occurrence }) {
   return `section-${firstChunkIndex}-${occurrence}-${digest}`
 }
 
-function renderDedupedGroup(group) {
+function renderDedupedGroup(group: IndexRow[]): Omit<RenderedRow, 'sectionId'>[] {
   const bodies = group.map((row) => stripHeadingPrefix(row.text, row.headingPath))
   const deduped = dedupeOverlap(bodies)
   const heading = renderHeadingContext(group[0]?.headingPath || [])
@@ -92,11 +238,11 @@ function renderDedupedGroup(group) {
   }))
 }
 
-function prepareReadNoteModel(rawRows) {
+function prepareReadNoteModel(rawRows: unknown): ReadNoteModel {
   const rows = normalizeIndexRows(rawRows)
-  const renderedRows = []
-  const sections = []
-  const occurrenceByPath = new Map()
+  const renderedRows: RenderedRow[] = []
+  const sections: ReadNoteSection[] = []
+  const occurrenceByPath = new Map<string, number>()
 
   for (let start = 0; start < rows.length;) {
     let end = start + 1
@@ -126,7 +272,7 @@ function prepareReadNoteModel(rawRows) {
     start = end
   }
 
-  const tocItems = sections.map(({ rows: ignored, ...item }) => item)
+  const tocItems = sections.map(({ rows: _rows, ...item }) => item)
   return {
     noteId: rows[0]?.noteId || '',
     source: rows[0]?.source || '',
@@ -139,8 +285,8 @@ function prepareReadNoteModel(rawRows) {
   }
 }
 
-function paginateToc(tocItems, maxChars = DEFAULT_TOC_CHARS, startIndex = 0) {
-  const items = []
+function paginateToc(tocItems: TocItem[], maxChars = DEFAULT_TOC_CHARS, startIndex = 0): TocPage {
+  const items: TocItem[] = []
   let usedChars = 2
   let index = Math.max(0, Number(startIndex) || 0)
   while (index < tocItems.length) {
@@ -165,13 +311,13 @@ function paginateToc(tocItems, maxChars = DEFAULT_TOC_CHARS, startIndex = 0) {
   }
 }
 
-function paginateRenderedRows(rows, {
+function paginateRenderedRows(rows: RenderedRow[], {
   maxChars = DEFAULT_MAX_CHARS,
   startIndex = 0,
   charOffset = 0,
-} = {}) {
+}: { maxChars?: number; startIndex?: number; charOffset?: number } = {}): RenderedPage {
   const limit = Math.max(1, Number(maxChars) || DEFAULT_MAX_CHARS)
-  const evidence = []
+  const evidence: EvidenceExcerpt[] = []
   let usedChars = 0
   let rowIndex = Math.max(0, Number(startIndex) || 0)
   let offset = Math.max(0, Number(charOffset) || 0)
@@ -215,21 +361,21 @@ function paginateRenderedRows(rows, {
   }
 }
 
-function renderInitialRead(model, {
+function renderInitialRead(model: ReadNoteModel, {
   maxChars = DEFAULT_MAX_CHARS,
   tocMaxChars = DEFAULT_TOC_CHARS,
-} = {}) {
+}: { maxChars?: number; tocMaxChars?: number } = {}): { toc: TocPage; body: RenderedPage; totalUsedChars: number } {
   const toc = paginateToc(model.tocItems, Math.min(tocMaxChars, Math.max(1, maxChars - 1)))
   const bodyBudget = Math.max(1, maxChars - toc.usedChars)
   const body = paginateRenderedRows(model.renderedRows, { maxChars: bodyBudget })
   return { toc, body, totalUsedChars: toc.usedChars + body.usedChars }
 }
 
-function pageText(page) {
+function pageText(page: RenderedPage): string {
   return (page?.evidence || []).map((item) => item.content).join('\n')
 }
 
-function makePageAction(kind, label, rows, state, maxChars) {
+function makePageAction(kind: ReadAction['kind'], label: string, rows: RenderedRow[], state: PageState | null, maxChars: number): ReadAction | null {
   if (!state || state.startIndex >= rows.length) return null
   const page = paginateRenderedRows(rows, { ...state, maxChars })
   return {
@@ -241,16 +387,16 @@ function makePageAction(kind, label, rows, state, maxChars) {
   }
 }
 
-function nextAction(action, maxChars) {
+function nextAction(action: ReadAction, maxChars: number): ReadAction | null {
   if (!action?.page?.nextState) return null
   return makePageAction(action.kind, `${action.label}:next`, action.rows, action.page.nextState, maxChars)
 }
 
-function simulateReadNoteOracle(answerPoints, rawRows, {
+function simulateReadNoteOracle(answerPoints: unknown, rawRows: unknown, {
   maxChars = DEFAULT_MAX_CHARS,
   tocMaxChars = DEFAULT_TOC_CHARS,
   maxFollowUps = DEFAULT_MAX_FOLLOW_UPS,
-} = {}) {
+}: { maxChars?: number; tocMaxChars?: number; maxFollowUps?: number } = {}) {
   const model = prepareReadNoteModel(rawRows)
   const allIndexedText = normalizeIndexRows(rawRows).map((row) => row.text).join('\n')
   const oracleA0 = computeCoverage(answerPoints, allIndexedText)
@@ -275,7 +421,7 @@ function simulateReadNoteOracle(answerPoints, rawRows, {
     return { model, oracleA0, oracleA1: best.coverage, actions: best.actions, initial }
   }
 
-  const firstActions = []
+  const firstActions: ReadAction[] = []
   if (initial.body.nextState) {
     const action = makePageAction('global', 'continue-note', model.renderedRows, initial.body.nextState, maxChars)
     if (action) firstActions.push(action)
@@ -293,7 +439,7 @@ function simulateReadNoteOracle(answerPoints, rawRows, {
     }
     if (maxFollowUps < 2) continue
 
-    const secondActions = []
+    const secondActions: ReadAction[] = []
     const continuation = nextAction(first, maxChars)
     if (continuation) secondActions.push(continuation)
     for (const section of model.sections) {
@@ -323,20 +469,23 @@ function simulateReadNoteOracle(answerPoints, rawRows, {
   }
 }
 
-function selectNonFullRecords(report) {
-  if (!report || !Array.isArray(report.records)) {
+function selectNonFullRecords(report: CorpusReportInput | unknown): CorpusReportRecord[] {
+  if (!isPlainObject(report) || !Array.isArray(report.records)) {
     throw new Error('normalized baseline report must contain records[]')
   }
-  return report.records.filter((record) => Number(record?.cov) < 1)
+  return report.records
+    .filter(isPlainObject)
+    .filter((record) => Number(record.cov) < 1)
+    .map((record) => ({ ...record }))
 }
 
-function stripObbaseSourcePrefix(value) {
+function stripObbaseSourcePrefix(value: unknown): string {
   const source = String(value || '')
   return source.startsWith(OBBASE_SOURCE_PREFIX) ? source.slice(OBBASE_SOURCE_PREFIX.length) : source
 }
 
-function groupRowsBySource(rows) {
-  const map = new Map()
+function groupRowsBySource(rows: unknown): Map<string, IndexRow[]> {
+  const map = new Map<string, IndexRow[]>()
   for (const row of normalizeIndexRows(rows)) {
     const sourceRel = stripObbaseSourcePrefix(row.source)
     const list = map.get(sourceRel) || []
@@ -346,11 +495,14 @@ function groupRowsBySource(rows) {
   return map
 }
 
-function corpusPreflight({ rows, report }) {
+function corpusPreflight({ rows, report }: { rows: unknown; report: CorpusReportInput | unknown }) {
   const normalized = normalizeIndexRows(rows)
   const sources = new Set(normalized.map((row) => stripObbaseSourcePrefix(row.source)).filter(Boolean))
-  const expectedCorpusNotes = Number(report?.config?.corpusNotes) || null
-  const requiredSources = [...new Set((report?.records || []).map((record) => record?.sourceRel).filter(Boolean))]
+  const normalizedReport = isPlainObject(report) ? report : {}
+  const config = isPlainObject(normalizedReport.config) ? normalizedReport.config : {}
+  const records = Array.isArray(normalizedReport.records) ? normalizedReport.records.filter(isPlainObject) : []
+  const expectedCorpusNotes = Number(config.corpusNotes) || null
+  const requiredSources = [...new Set(records.map((record) => record.sourceRel).filter((source): source is string => typeof source === 'string' && Boolean(source)))]
   const missingRequiredSources = requiredSources.filter((source) => !sources.has(source))
   const complete = missingRequiredSources.length === 0
     && (expectedCorpusNotes == null || sources.size >= expectedCorpusNotes)
@@ -364,10 +516,10 @@ function corpusPreflight({ rows, report }) {
   }
 }
 
-function extractLexicalAnchors(text) {
+function extractLexicalAnchors(text: unknown): string[] {
   const value = String(text || '')
-  const anchors = []
-  const push = (item) => {
+  const anchors: string[] = []
+  const push = (item: unknown) => {
     const normalized = String(item || '').trim()
     if (normalized && !anchors.includes(normalized)) anchors.push(normalized)
   }
@@ -379,7 +531,7 @@ function extractLexicalAnchors(text) {
   return anchors
 }
 
-function extractMechanicalKeywordQueries(question) {
+function extractMechanicalKeywordQueries(question: unknown): string[] {
   const compact = String(question || '')
     .replace(/^(?:请问|帮我|我想知道|你知道)/, '')
     .replace(/(?:到底|具体)?(?:是怎么定的|怎么实现的|是什么|有哪些|有啥|怎么办|如何处理)[？?]?$/u, '')
@@ -388,8 +540,8 @@ function extractMechanicalKeywordQueries(question) {
     .trim()
   const tokens = filterKeywordTokens(tokenize(compact))
   const anchors = extractLexicalAnchors(question)
-  const queries = []
-  const push = (query) => {
+  const queries: string[] = []
+  const push = (query: unknown) => {
     const normalized = String(query || '').replace(/\s+/g, ' ').trim()
     if (normalized && !queries.includes(normalized)) queries.push(normalized)
   }
@@ -398,7 +550,11 @@ function extractMechanicalKeywordQueries(question) {
   return queries.slice(0, 2)
 }
 
-function keywordDecisionEligibility({ readinessLabel, question, evidence = [] }) {
+function keywordDecisionEligibility({ readinessLabel, question, evidence = [] }: {
+  readinessLabel: string
+  question: unknown
+  evidence?: Array<{ content?: unknown; preview?: unknown }>
+}): { eligible: boolean; reason: string; anchors?: string[] } {
   if (readinessLabel === 'enough') return { eligible: false, reason: 'readiness enough' }
   const evidenceText = evidence.map((item) => item?.content || item?.preview || '').join('\n')
   const anchors = extractLexicalAnchors(`${question}\n${evidenceText}`)
@@ -407,7 +563,7 @@ function keywordDecisionEligibility({ readinessLabel, question, evidence = [] })
     : { eligible: false, reason: 'no lexical anchor', anchors: [] }
 }
 
-function buildB1bPrompt({ question, searchResult }) {
+function buildB1bPrompt({ question, searchResult }: { question: unknown; searchResult: unknown }): string {
   return [
     '你在为本地 BM25 关键词检索选择最多两组探测词。只输出 JSON。',
     '你只能看到用户问题和下面真实 searchNotes 工具结果；禁止参考标准答案、目标笔记内容或目标 source。',
@@ -418,16 +574,16 @@ function buildB1bPrompt({ question, searchResult }) {
   ].join('\n')
 }
 
-function parseB1bResponse(text) {
+function parseB1bResponse(text: unknown): string[] {
   const cleaned = String(text || '')
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/, '')
     .trim()
-  const parsed = JSON.parse(cleaned)
-  if (!parsed || !Array.isArray(parsed.queries)) throw new Error('B1b response must contain queries[]')
-  const queries = []
+  const parsed: unknown = JSON.parse(cleaned)
+  if (!isPlainObject(parsed) || !Array.isArray(parsed.queries)) throw new Error('B1b response must contain queries[]')
+  const queries: string[] = []
   for (const item of parsed.queries.slice(0, 2)) {
-    const terms = typeof item === 'string' ? item : item?.terms
+    const terms = typeof item === 'string' ? item : isPlainObject(item) ? item.terms : undefined
     const normalized = String(terms || '').replace(/\s+/g, ' ').trim()
     if (normalized && !queries.includes(normalized)) queries.push(normalized)
   }
@@ -435,7 +591,7 @@ function parseB1bResponse(text) {
   return queries
 }
 
-function hashPrompt({ model, prompt }) {
+function hashPrompt({ model, prompt }: { model: string; prompt: string }): string {
   return crypto.createHash('sha256').update(`${model}\n${prompt}`).digest('hex')
 }
 
@@ -447,16 +603,25 @@ async function retrieveKeywordWithPolicy({
   maxPerNote = 2,
   keywordIndex,
   retrieveKeywordCandidates,
-}) {
-  const allK = Math.max(1, keywordIndex?.bm25?.documents?.size || keywordIndex?.idToRow?.size || k)
+}: {
+  query: string
+  k?: number
+  noteId?: string | null
+  pathPrefix?: string | null
+  maxPerNote?: number
+  keywordIndex: KeywordIndex
+  retrieveKeywordCandidates: (input: { query: string; k: number; noteId: null; keywordIndex: KeywordIndex }) => Promise<{ candidates: KeywordCandidate[]; trace: UnknownRecord }>
+}): Promise<{ candidates: KeywordCandidate[]; trace: UnknownRecord & { k: number; pathPrefix: string | null; maxPerNote: number; candidates: Array<{ rank: number | undefined; noteId: unknown; source: unknown; chunkId: unknown; keywordScore: unknown }> } }> {
+  const indexedSize = keywordIndex.bm25?.documents?.size ?? keywordIndex.idToRow?.size
+  const allK = Math.max(1, Number(indexedSize) || k)
   const { candidates, trace } = await retrieveKeywordCandidates({
     query,
     k: allK,
     noteId: null,
     keywordIndex,
   })
-  const counts = new Map()
-  const filtered = []
+  const counts = new Map<string, number>()
+  const filtered: KeywordCandidate[] = []
   for (const candidate of candidates) {
     const candidateNoteId = String(candidate?.metadata?.noteId || '')
     const sourceRel = stripObbaseSourcePrefix(candidate?.metadata?.source)
@@ -486,19 +651,19 @@ async function retrieveKeywordWithPolicy({
   }
 }
 
-function sourceRank(candidates, sourceRel) {
+function sourceRank(candidates: unknown, sourceRel: string): number | null {
   const index = (Array.isArray(candidates) ? candidates : [])
     .findIndex((candidate) => stripObbaseSourcePrefix(candidate?.metadata?.source) === sourceRel)
   return index >= 0 ? index + 1 : null
 }
 
-function parsePositiveInt(env, key, fallback) {
+function parsePositiveInt(env: Environment, key: string, fallback: string): number {
   const value = Number(env[key] || fallback)
   if (!Number.isInteger(value) || value <= 0) throw new Error(`${key} must be a positive integer`)
   return value
 }
 
-function resolveCorpusAccessConfig(env = process.env) {
+function resolveCorpusAccessConfig(env: Environment = process.env): CorpusAccessConfig {
   return {
     vectorStoreDirectory: env.AIDOC_RAG_VECTOR_STORE || null,
     reportPath: env.AIDOC_CORPUS_ACCESS_BASELINE || DEFAULT_REPORT_PATH,
@@ -517,11 +682,40 @@ function resolveCorpusAccessConfig(env = process.env) {
   }
 }
 
-function formatPct(value) {
+function formatPct(value: number | null | undefined): string {
   return value == null ? 'n/a' : `${(Number(value) * 100).toFixed(1)}%`
 }
 
-function renderCorpusAccessReport(report) {
+interface CorpusAccessResult {
+  question: string
+  baselineCoverage: number | null
+  sourceHitAt5: boolean
+  oracleA0: CoverageResult
+  oracleA1: CoverageResult
+  readiness: { label: string }
+  keywordDecision: { eligible: boolean }
+  keywordB1a: { bestSourceRank: number | null }
+  keywordB1b: { bestSourceRank: number | null }
+  keywordB2: { sourceRank: number | null }
+}
+
+interface CorpusAccessReport {
+  generatedAt: string
+  config: {
+    baselinePath: string
+    vectorStoreDirectory: string | null
+    llmProbesEnabled: boolean
+    model: string | null
+    maxChars: number
+    tocMaxChars: number
+  }
+  gates: { slice1: boolean; slice2: boolean }
+  summary: { oracleA1EligiblePasses: number; oracleA1Eligible: number; keywordReachablePasses: number }
+  results: CorpusAccessResult[]
+  lengthDistribution: { noteCount: number; notesOverLimit: number; sectionsOverLimit: number; tocsOverLimit: number }
+}
+
+function renderCorpusAccessReport(report: CorpusAccessReport): string {
   const lines = [
     '# Corpus Access Oracle Report',
     '',
@@ -552,7 +746,7 @@ function renderCorpusAccessReport(report) {
   return `${lines.join('\n')}\n`
 }
 
-module.exports = {
+export {
   DEFAULT_MAX_CHARS,
   DEFAULT_TOC_CHARS,
   OBBASE_SOURCE_PREFIX,

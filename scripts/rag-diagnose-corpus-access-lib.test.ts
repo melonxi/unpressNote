@@ -1,7 +1,7 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const {
+import {
   computeCoverage,
   corpusPreflight,
   extractLexicalAnchors,
@@ -14,7 +14,7 @@ const {
   retrieveKeywordWithPolicy,
   simulateReadNoteOracle,
   sourceRank,
-} = require('./rag-diagnose-corpus-access-lib')
+} from './rag-diagnose-corpus-access-lib'
 
 function row({
   noteId = 'n1',
@@ -22,6 +22,12 @@ function row({
   chunkIndex,
   headingPath = ['Title'],
   text,
+}: {
+  noteId?: string
+  source?: string
+  chunkIndex: number
+  headingPath?: string[]
+  text: string
 }) {
   return {
     noteid: noteId,
@@ -155,7 +161,7 @@ test('keyword policy applies per-note diversity before final k', async () => {
     retrieveKeywordCandidates: async ({ k }) => ({ candidates: candidates.slice(0, k), trace: {} }),
   })
 
-  assert.deepEqual(result.candidates.map((item) => item.metadata.noteId), ['a', 'a', 'target'])
+  assert.deepEqual(result.candidates.map((item) => item.metadata?.noteId), ['a', 'a', 'target'])
   assert.equal(sourceRank(result.candidates, 'target.md'), 3)
 })
 
