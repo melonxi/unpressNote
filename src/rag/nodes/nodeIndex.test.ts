@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildNodeRecords, toNodeCatalogSnapshot } from './nodeIndex.js'
+import type { JSONContent } from '@tiptap/core'
+
+import { buildNodeRecords, toNodeCatalogSnapshot } from './nodeIndex'
 
 test('node index serializes stable task, table and code nodes with deterministic metadata', () => {
-  const document = {
+  const document: JSONContent = {
     type: 'doc',
     content: [
       { type: 'heading', attrs: { level: 1, nodeId: 'h1' }, content: [{ type: 'text', text: 'Project' }] },
@@ -26,6 +28,6 @@ test('node index serializes stable task, table and code nodes with deterministic
   assert.equal(records[0].isInKnowledgeBase, true)
 
   const snapshot = toNodeCatalogSnapshot(records)
-  assert.equal(snapshot[0].key, undefined)
+  assert.equal('key' in snapshot[0], false)
   assert.equal(snapshot[1].nodeId, 'task-1')
 })

@@ -1,4 +1,6 @@
-import { stableContentHash } from '../chunking/tiptapChunker.js'
+import type { JSONContent } from '@tiptap/core'
+
+import { stableContentHash } from '../chunking/contentHash'
 import {
   extractPlainText,
   normalizeWhitespace,
@@ -9,8 +11,57 @@ import { isStableBlockNode, normalizeNodeId } from './stableNodeIds'
 
 export const NODE_INDEX_SCHEMA_VERSION = 1
 
-function renderNodeText(node) {
-  switch (node?.type) {
+type NodePathSegment = string | number
+
+export interface NodeIndexRecord {
+  schemaVersion: typeof NODE_INDEX_SCHEMA_VERSION
+  key: string
+  noteId: string
+  nodeId: string
+  nodeType: string
+  parentNodeId: string | null
+  path: NodePathSegment[]
+  headingPath: string[]
+  text: string
+  preview: string
+  taskChecked: boolean | null
+  contentHash: string
+  noteTitle: string
+  updatedAt: string | null
+  isInKnowledgeBase: boolean
+  isTrash: boolean
+}
+
+export interface NodeCatalogSnapshotRecord {
+  schemaVersion: typeof NODE_INDEX_SCHEMA_VERSION
+  noteId: string
+  noteTitle: string
+  nodeId: string
+  nodeType: string
+  parentNodeId: string | null
+  headingPath: string[]
+  text: string
+  preview: string
+  taskChecked: boolean | null
+  contentHash: string
+  updatedAt: string | null
+}
+
+export interface BuildNodeRecordsOptions {
+  noteId?: unknown
+  document?: unknown
+  noteTitle?: unknown
+  updatedAt?: string | null
+  isInKnowledgeBase?: unknown
+  isTrash?: unknown
+}
+
+function isJsonContent(value: unknown): value is JSONContent {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function renderNodeText(node: JSONContent): string {
+  switch (node.type) {
     case 'codeBlock':
       return extractPlainText(node).trim()
     case 'table':
@@ -26,10 +77,10 @@ function renderNodeText(node) {
   }
 }
 
-function updateHeadingPath(path, node) {
+function updateHeadingPath(path: readonly string[], node: JSONContent): string[] {
   const level = Math.max(1, Math.min(Number(node.attrs?.level) || 1, 6))
   const text = renderNodeText(node)
-  if (!text) return path
+  if (!text) return [...path]
   const next = [...path]
   next.length = level - 1
   while (next.length < level - 1) next.push('')
@@ -37,8 +88,8 @@ function updateHeadingPath(path, node) {
   return next
 }
 
-function indexKey(noteId, nodeId) {
-  return `${String(noteId)}\u0000${String(nodeId)}`
+function indexKey(noteId: unknown, nodeId: string): string {
+  return `${String(noteId)}\u0000${nodeId}`
 }
 
 /**
@@ -53,12 +104,16 @@ export function buildNodeRecords({
   updatedAt = null,
   isInKnowledgeBase = false,
   isTrash = false,
-} = {}) {
-  if (!noteId || !document || typeof document !== 'object') return []
-  const records = []
+}: BuildNodeRecordsOptions = {}): NodeIndexRecord[] {
+  if (!noteId || !isJsonContent(document)) return []
+  const records: NodeIndexRecord[] = []
 
-  function visit(node, path = [], parentNodeId = null, headingPath = []) {
-    if (!node || typeof node !== 'object') return
+  function visit(
+    node: JSONContent,
+    path: NodePathSegment[] = [],
+    parentNodeId: string | null = null,
+    headingPath: string[] = [],
+  ): string[] {
     const nodeId = isStableBlockNode(node) ? normalizeNodeId(node.attrs?.nodeId) : ''
     const text = nodeId ? renderNodeText(node) : ''
     const nextHeadingPath = node.type === 'heading'
@@ -72,8 +127,8 @@ export function buildNodeRecords({
         key: indexKey(noteId, nodeId),
         noteId: String(noteId),
         nodeId,
-        nodeType: node.type,
-        parentNodeId: parentNodeId || null,
+        nodeType: node.type || '',
+        parentNodeId,
         path: [...path],
         headingPath: [...nextHeadingPath],
         text,
@@ -106,8 +161,10 @@ export function buildNodeRecords({
   return records
 }
 
-export function toNodeCatalogSnapshot(records = []) {
-  return (Array.isArray(records) ? records : [])
+export function toNodeCatalogSnapshot(
+  records: readonly NodeIndexRecord[] = [],
+): NodeCatalogSnapshotRecord[] {
+  return records
     .filter((record) => record && record.nodeId && record.noteId)
     .map((record) => ({
       schemaVersion: NODE_INDEX_SCHEMA_VERSION,
