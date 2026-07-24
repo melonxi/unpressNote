@@ -1,25 +1,83 @@
-function fmt(value, digits = 2) {
+type MetricValue = number | null | undefined
+
+interface RetrieverMetrics {
+  hitRateAtK?: MetricValue
+  recallAtK?: MetricValue
+  precisionAtK?: MetricValue
+  ndcgAtK?: MetricValue
+  mapAtK?: MetricValue
+  mrr?: MetricValue
+  answerReadiness?: { answerReadyRate?: MetricValue; pointCoverage?: MetricValue }
+  latency?: { p50Ms?: MetricValue; p95Ms?: MetricValue }
+}
+
+interface CategoryMetrics {
+  questionCount: number
+  byRetriever?: Record<string, Pick<RetrieverMetrics, 'mrr'>>
+  byRetrieverRewritten?: Record<string, Pick<RetrieverMetrics, 'mrr'>>
+}
+
+interface EvaluationExpectation {
+  name: string
+  metric: string
+  met: boolean
+  category?: string
+  categories?: string[]
+  winner?: string
+  expectation?: string
+  left: { retriever: string; variant?: string; value?: MetricValue }
+  right: { retriever: string; variant?: string; value?: MetricValue }
+  delta?: MetricValue
+}
+
+interface PerQuestionDelta {
+  questionId: string
+  category?: string
+  direction: string
+  from: string
+  to: string
+  delta?: {
+    mrr?: MetricValue
+    recallAtK?: MetricValue
+    precisionAtK?: MetricValue
+    ndcgAtK?: MetricValue
+    averagePrecisionAtK?: MetricValue
+  }
+}
+
+export interface RetrievalEvaluationSummary {
+  questions?: number
+  scoredQuestions?: number
+  unscoredQuestions?: number
+  byRetriever?: Record<string, RetrieverMetrics>
+  byCategory?: Record<string, CategoryMetrics>
+  expectations?: EvaluationExpectation[]
+  topPerQuestionDeltas?: PerQuestionDelta[]
+  [field: string]: unknown
+}
+
+function fmt(value: unknown, digits = 2): string {
   if (value == null) return 'n/a'
   return Number(value).toFixed(digits)
 }
 
-function fmtSigned(value, digits = 2) {
+function fmtSigned(value: unknown, digits = 2): string {
   if (value == null) return 'n/a'
   const num = Number(value)
   const fixed = num.toFixed(digits)
   return num > 0 ? `+${fixed}` : fixed
 }
 
-function fmtLatency(p50, p95) {
+function fmtLatency(p50: MetricValue, p95: MetricValue): string {
   if (p50 == null || p95 == null) return 'n/a'
   return `${Math.round(p50)} / ${Math.round(p95)}`
 }
 
-function tableRow(cells) {
+function tableRow(cells: unknown[]): string {
   return `| ${cells.join(' | ')} |`
 }
 
-function renderOverall(byRetriever) {
+function renderOverall(byRetriever: Record<string, RetrieverMetrics>): string {
   const names = Object.keys(byRetriever)
   if (names.length === 0) return ''
   const lines = []
@@ -45,7 +103,7 @@ function renderOverall(byRetriever) {
   return lines.join('\n')
 }
 
-function renderCategoryMatrix(byCategory, retrievers) {
+function renderCategoryMatrix(byCategory: Record<string, CategoryMetrics> | undefined, retrievers: string[]): string {
   if (!byCategory || Object.keys(byCategory).length === 0) return ''
   const lines = []
   lines.push('## By category (MRR)')
@@ -78,7 +136,7 @@ function renderCategoryMatrix(byCategory, retrievers) {
   return lines.join('\n')
 }
 
-function renderExpectations(expectations) {
+function renderExpectations(expectations: EvaluationExpectation[] | undefined): string {
   if (!Array.isArray(expectations) || expectations.length === 0) return ''
   const lines = []
   lines.push('## A1 / A2 / A3 / A4 expectations')
@@ -106,7 +164,7 @@ function renderExpectations(expectations) {
   return lines.join('\n')
 }
 
-function renderTopPerQuestion(topPerQuestionDeltas) {
+function renderTopPerQuestion(topPerQuestionDeltas: PerQuestionDelta[] | undefined): string {
   const lines = []
   lines.push('## Top per-question wins / losses')
   lines.push('')
@@ -131,7 +189,13 @@ function renderTopPerQuestion(topPerQuestionDeltas) {
   return lines.join('\n')
 }
 
-function renderMarkdownSummary({ generatedAt, summary }) {
+export function renderMarkdownSummary({
+  generatedAt,
+  summary,
+}: {
+  generatedAt?: string
+  summary: RetrievalEvaluationSummary
+}): string {
   const lines = []
   lines.push('# RAG Eval Summary')
   lines.push('')
@@ -154,5 +218,3 @@ function renderMarkdownSummary({ generatedAt, summary }) {
 
   return lines.join('\n')
 }
-
-module.exports = { renderMarkdownSummary }

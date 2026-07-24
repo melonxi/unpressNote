@@ -1,9 +1,9 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const { renderMarkdownSummary } = require('./rag-eval-summary-md')
+import { renderMarkdownSummary, type RetrievalEvaluationSummary } from './rag-eval-summary-md'
 
-function makeSummary(overrides = {}) {
+function makeSummary(overrides: Partial<RetrievalEvaluationSummary> = {}): RetrievalEvaluationSummary {
   return {
     questions: 22,
     scoredQuestions: 21,
@@ -137,6 +137,7 @@ test('renderMarkdownSummary: counter-example expectation shows ❌', () => {
 
 test('renderMarkdownSummary: handles n/a cells when retriever metrics missing', () => {
   const summary = makeSummary()
+  assert.ok(summary.byRetriever)
   delete summary.byRetriever.vector
   const md = renderMarkdownSummary({ generatedAt: '2026-05-08T00:00:00.000Z', summary })
   assert.doesNotMatch(md, /\| vector\s+\|/)
