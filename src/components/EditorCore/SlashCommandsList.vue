@@ -79,7 +79,7 @@ export default defineComponent({
       }
     }
 
-    const onKeyDown = ({ event }: { event: KeyboardEvent }): boolean => {
+    const onKeyDown = (event: KeyboardEvent): boolean => {
       const gridContainer = document.querySelector<HTMLElement>('.slash-commands-grid')
       const totalItems = props.items.length
 
@@ -168,6 +168,8 @@ export default defineComponent({
       return true;
     }
 
+    const onSuggestionKeyDown = ({ event }: { event: KeyboardEvent }): boolean => onKeyDown(event)
+
     const getIcon = (name: string): Component | null => {
       switch (name) {
         case 'heading1': return H1
@@ -192,6 +194,7 @@ export default defineComponent({
       selectedIndex,
       selectItem,
       onKeyDown,
+      onSuggestionKeyDown,
       getIcon,
     }
   },
