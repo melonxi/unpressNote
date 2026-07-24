@@ -36,8 +36,9 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch,toRaw} from 'vue'
+<script setup lang="ts">
+import { ref, watch, toRaw } from 'vue'
+import type { JSONContent } from '@tiptap/core'
 import { useNoteStore } from '@/store'
 import { debounce } from 'lodash'
 import EditorCore from '@/components/EditorCore/EditorCore.vue'
@@ -47,14 +48,13 @@ const noteStore = useNoteStore()
 
 
 const noteTitle = ref('')
-const noteContent = ref({ type: 'doc', content: [] })
-const editorCore = ref(null)
+const noteContent = ref<JSONContent>({ type: 'doc', content: [] })
 
 const isLoading = ref(true)
-const editorRef = ref(null)
+const editorRef = ref<InstanceType<typeof EditorCore> | null>(null)
 
 // 更新笔记标题，使用防抖函数，防止频繁更新
-const updateNoteTitle = debounce(() => {
+const updateNoteTitle = debounce((): void => {
   if (noteStore.currentNoteId) {
     noteStore.updateNoteInEditor(noteStore.currentNoteId, 'title', noteTitle.value)
   } else {
@@ -70,11 +70,12 @@ watch(noteContent, (newContent) => {
 }, { deep: true })
 
 // 加载笔记的方法
-const loadNote = async (noteId) => {
+const loadNote = async (noteId: string | null): Promise<void> => {
   try {
     isLoading.value = true
     if (noteId) {
       const note = noteStore.noteTreeMap[noteId]
+      if (!note) return
       noteTitle.value = note.title
       const content = await noteStore.getNoteContent(noteId)
       if (noteStore.currentNoteId === noteId) {
@@ -98,7 +99,7 @@ watch(() => noteStore.currentNoteId, async (newNoteId) => {
 
 
 // 添加创建笔记的方法
-const createRootNote = async () => {
+const createRootNote = async (): Promise<void> => {
   try {
     const newNoteId = await noteStore.createNote('0', "根笔记")
     noteStore.openNoteById(newNoteId)
