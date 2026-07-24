@@ -12,8 +12,15 @@
 
 // 分词：英文/数字/下划线连续段作为一个 word，其余（含中文、标点、空白）按单字符。
 // 中文按字符粒度 diff 更贴合直觉；英文按词更可读。
-export function tokenize(text) {
-  const tokens = []
+export type DiffSegmentType = 'keep' | 'del' | 'ins'
+
+export interface DiffSegment {
+  type: DiffSegmentType
+  text: string
+}
+
+export function tokenize(text: unknown): string[] {
+  const tokens: string[] = []
   const re = /[A-Za-z0-9_]+|\s+|[^A-Za-z0-9_\s]/g
   let m
   while ((m = re.exec(String(text ?? ''))) !== null) {
@@ -23,7 +30,7 @@ export function tokenize(text) {
 }
 
 // 经典 LCS 动态规划，返回原文与改写 token 序列的最长公共子序列长度表。
-function lcsTable(a, b) {
+function lcsTable(a: readonly string[], b: readonly string[]): number[][] {
   const n = a.length
   const k = b.length
   const dp = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0))
@@ -36,13 +43,13 @@ function lcsTable(a, b) {
 }
 
 // 计算 word-level diff 段序列。相邻同类型段会被合并，便于渲染。
-export function diffWords(original, revised) {
+export function diffWords(original: unknown, revised: unknown): DiffSegment[] {
   const a = tokenize(original)
   const b = tokenize(revised)
   const dp = lcsTable(a, b)
-  const segments = []
+  const segments: DiffSegment[] = []
 
-  const push = (type, text) => {
+  const push = (type: DiffSegmentType, text: string): void => {
     if (!text) return
     const last = segments[segments.length - 1]
     if (last && last.type === type) {
@@ -80,6 +87,6 @@ export function diffWords(original, revised) {
 }
 
 // 汇总 diff 是否包含实际改动（有 del 或 ins）。
-export function hasChanges(segments) {
+export function hasChanges(segments: readonly DiffSegment[]): boolean {
   return segments.some((s) => s.type === 'del' || s.type === 'ins')
 }

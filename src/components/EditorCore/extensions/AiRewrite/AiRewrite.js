@@ -10,7 +10,7 @@ import {
   resetSession,
   isActive,
   isReviewing,
-} from './session.js'
+} from './session'
 import { buildDiffDecorations } from './diff.js'
 
 export const aiRewritePluginKey = new PluginKey('aiRewrite')

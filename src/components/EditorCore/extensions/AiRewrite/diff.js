@@ -1,6 +1,6 @@
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 
-import { diffWords } from './diffWords.js'
+import { diffWords } from './diffWords'
 
 // 把改写会话的 word-level diff 渲染成 ProseMirror 装饰（不改文档内容）。
 //

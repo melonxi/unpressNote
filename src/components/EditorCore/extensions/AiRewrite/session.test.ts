@@ -13,7 +13,7 @@ import {
   resetSession,
   isReviewing,
   isActive,
-} from './session.js'
+} from './session'
 
 test('emptySession 是 idle 且无选区', () => {
   const s = emptySession()

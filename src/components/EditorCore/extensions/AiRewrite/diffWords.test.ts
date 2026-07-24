@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { tokenize, diffWords, hasChanges } from './diffWords.js'
+import { tokenize, diffWords, hasChanges } from './diffWords'
 
 test('tokenize 把英文词整体切、中文与标点按单字符切', () => {
   assert.deepEqual(tokenize('hello 世界'), ['hello', ' ', '世', '界'])
