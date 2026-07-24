@@ -1,7 +1,8 @@
 import { useAIStore } from '@/store/aiChatStore'
+import type { Editor } from '@tiptap/core'
 
 import { getAiRewriteSession } from './AiRewrite'
-import { isReviewing } from './session'
+import { isReviewing, type AiRewriteSession } from './session'
 import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './prompts'
 
 // 连接 aiStore（LLM 调用）与 AiRewrite 扩展命令的组合式函数。
@@ -12,11 +13,19 @@ import { buildRewritePrompt, resolveInstruction, REWRITE_INSTRUCTIONS } from './
 //
 // 各改写动作只是 prompt 不同（改写/续写/翻译…），共用这一条链路，为里程碑 1 复用。
 
+export type AiRewriteRunResult = AiRewriteSession & {
+  noChange?: true
+  finalText?: string
+}
+
 export function useAiRewrite() {
   const aiStore = useAIStore()
 
   // 对当前编辑器选区执行一次改写。actionKey 决定用哪条指令。
-  async function runRewrite(editor, actionKey = 'rewrite') {
+  async function runRewrite(
+    editor: Editor | null | undefined,
+    actionKey = 'rewrite',
+  ): Promise<AiRewriteRunResult | undefined> {
     if (!editor) return
 
     // 1. 锁定选区、进入 streaming。startAiRewrite 内部校验选区非空。
@@ -50,7 +59,8 @@ export function useAiRewrite() {
       }
       return after
     } catch (error) {
-      editor.commands.failAiRewrite(error?.message || '改写失败')
+      const message = error instanceof Error ? error.message : '改写失败'
+      editor.commands.failAiRewrite(message)
       throw error
     }
   }
