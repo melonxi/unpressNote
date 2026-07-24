@@ -1,7 +1,7 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const {
+import {
   collectCalibrationRows,
   percentile,
   recommendThresholds,
@@ -9,9 +9,9 @@ const {
   splitTrainHoldout,
   evaluateHoldout,
   inferStrategyFromRetrieverName,
-} = require('./rag-calibrate-readiness-thresholds')
+} from './rag-calibrate-readiness-thresholds'
 
-function candidate(score, signals = {}) {
+function candidate(score: number, signals: Record<string, number> = {}) {
   return {
     rerankScore: score,
     rerankSignals: {

@@ -1,24 +1,96 @@
 #!/usr/bin/env node
 
-/* eslint-disable no-console */
-
-const fs = require('node:fs')
-const path = require('node:path')
-const {
+import fs from 'node:fs'
+import path from 'node:path'
+import {
   buildReadinessConfigFingerprint,
   calibrationFingerprintEnvKey,
   normalizeStrategyName,
   resolveReadinessThresholds,
-} = require('../electron/aiGeneration/tools/readinessThresholds')
+} from '../electron/aiGeneration/tools/readinessThresholds'
 
-function combinedTermSignal(candidate) {
+export interface ReadinessThresholds {
+  CONFIDENT_SCORE_THRESHOLD: number
+  CONFIDENT_MARGIN_THRESHOLD: number
+  CONFIDENT_TERM_SIGNAL_THRESHOLD: number
+  strategy?: string
+}
+
+type ThresholdValues = {
+  CONFIDENT_SCORE_THRESHOLD: number | null
+  CONFIDENT_MARGIN_THRESHOLD: number | null
+  CONFIDENT_TERM_SIGNAL_THRESHOLD: number | null
+  strategy?: string
+}
+
+interface RerankSignals {
+  tokenOverlap?: number
+  headingOverlap?: number
+  exactPhrase?: number
+}
+
+interface CalibrationCandidate {
+  rerankScore?: number
+  rerankSignals?: RerankSignals
+}
+
+interface CalibrationReport {
+  results?: Array<{
+    id?: string
+    byRetriever?: Record<string, {
+      answerReadiness?: { answerReady?: boolean }
+      trace?: { retriever?: string; candidates?: CalibrationCandidate[] }
+    }>
+  }>
+}
+
+export interface CalibrationRow {
+  id?: string
+  retriever?: string
+  strategy?: string
+  answerReady: boolean
+  topScore: number
+  scoreMargin: number
+  combinedTermSignal: number
+}
+
+export interface ThresholdEvaluation {
+  answerReadyMissRate: number | null
+  notReadyFalseConfidentRate: number | null
+  answerReadyCount?: number
+  notReadyCount?: number
+  holdoutCount?: number
+}
+
+interface ThresholdRecommendation {
+  count: number
+  answerReadyCount: number
+  notReadyCount: number
+  distributions: Record<string, { p10: number | null; p25: number | null; p50: number | null }>
+  thresholds: ThresholdValues
+  trainingEval: ThresholdEvaluation
+  optimizedWithNegatives: boolean
+}
+
+interface CalibrationConfig {
+  reportPath: string
+  outputPath: string
+  retrievers: string[]
+  retriever: string
+  holdoutRatio: number
+  seed: number
+  maxNotReadyFalseConfidentRate: number
+  maxAnswerReadyMissRate: number
+}
+
+function combinedTermSignal(candidate: CalibrationCandidate | undefined): number {
   const signals = candidate?.rerankSignals || {}
   return Number(signals.tokenOverlap || 0)
     + Number(signals.headingOverlap || 0)
     + Number(signals.exactPhrase || 0)
 }
 
-function inferStrategyFromRetrieverName(retriever) {
+export function inferStrategyFromRetrieverName(retriever: string): string {
   return normalizeStrategyName(retriever)
 }
 
@@ -26,19 +98,23 @@ function inferStrategyFromRetrieverName(retriever) {
  * Collect calibration rows from a retrieval report.
  * Includes both answer-ready and not-ready so holdout can check false-positive rate.
  */
-function collectCalibrationRows(report, { retriever = 'multi-query', answerReadyOnly = false } = {}) {
-  const rows = []
+export function collectCalibrationRows(
+  report: CalibrationReport,
+  { retriever = 'multi-query', answerReadyOnly = false }: { retriever?: string; answerReadyOnly?: boolean } = {},
+): CalibrationRow[] {
+  const rows: CalibrationRow[] = []
   for (const result of report?.results || []) {
     const entry = result?.byRetriever?.[retriever]
     if (!entry) continue
     const answerReady = entry?.answerReadiness?.answerReady === true
     if (answerReadyOnly && !answerReady) continue
     const candidates = entry?.trace?.candidates || []
-    if (!candidates[0] || !Number.isFinite(candidates[0].rerankScore)) continue
-    const topScore = candidates[0].rerankScore
-    const secondScore = Number.isFinite(candidates[1]?.rerankScore) ? candidates[1].rerankScore : topScore
+    const topCandidate = candidates[0]
+    if (!topCandidate || !Number.isFinite(topCandidate.rerankScore)) continue
+    const topScore = Number(topCandidate.rerankScore)
+    const secondScore = Number.isFinite(candidates[1]?.rerankScore) ? Number(candidates[1]?.rerankScore) : topScore
     rows.push({
-      id: result.id,
+      id: result.id || '',
       retriever,
       strategy: inferStrategyFromRetrieverName(entry?.trace?.retriever || retriever),
       answerReady,
@@ -50,14 +126,17 @@ function collectCalibrationRows(report, { retriever = 'multi-query', answerReady
   return rows
 }
 
-function percentile(values, p) {
+export function percentile(values: number[], p: number): number | null {
   if (!values.length) return null
   const sorted = [...values].sort((a, b) => a - b)
   const index = Math.max(0, Math.ceil(sorted.length * p) - 1)
   return sorted[Math.min(index, sorted.length - 1)]
 }
 
-function splitTrainHoldout(rows, { holdoutRatio = 0.2, seed = 42 } = {}) {
+export function splitTrainHoldout(
+  rows: CalibrationRow[],
+  { holdoutRatio = 0.2, seed = 42 }: { holdoutRatio?: number; seed?: number } = {},
+): { train: CalibrationRow[]; holdout: CalibrationRow[] } {
   if (!rows.length) return { train: [], holdout: [] }
   // Deterministic shuffle by id hash for stable splits across runs.
   const ranked = [...rows].sort((a, b) => {
@@ -74,7 +153,7 @@ function splitTrainHoldout(rows, { holdoutRatio = 0.2, seed = 42 } = {}) {
   return { train, holdout }
 }
 
-function hashString(text) {
+function hashString(text: string): number {
   let h = 0
   for (let i = 0; i < text.length; i += 1) {
     h = ((h << 5) - h) + text.charCodeAt(i)
@@ -83,13 +162,13 @@ function hashString(text) {
   return h
 }
 
-function passesThresholds(row, thresholds) {
-  return row.topScore >= thresholds.CONFIDENT_SCORE_THRESHOLD
-    && row.scoreMargin >= thresholds.CONFIDENT_MARGIN_THRESHOLD
-    && row.combinedTermSignal >= thresholds.CONFIDENT_TERM_SIGNAL_THRESHOLD
+export function passesThresholds(row: CalibrationRow, thresholds: ThresholdValues): boolean {
+  return row.topScore >= Number(thresholds.CONFIDENT_SCORE_THRESHOLD)
+    && row.scoreMargin >= Number(thresholds.CONFIDENT_MARGIN_THRESHOLD)
+    && row.combinedTermSignal >= Number(thresholds.CONFIDENT_TERM_SIGNAL_THRESHOLD)
 }
 
-function evaluateThresholdRows(rows, thresholds) {
+export function evaluateThresholdRows(rows: CalibrationRow[], thresholds: ThresholdValues): ThresholdEvaluation {
   const ready = rows.filter((row) => row.answerReady)
   const notReady = rows.filter((row) => !row.answerReady)
   const readyMisses = ready.filter((row) => !passesThresholds(row, thresholds)).length
@@ -100,14 +179,17 @@ function evaluateThresholdRows(rows, thresholds) {
   }
 }
 
-function thresholdCandidates(values, floor) {
-  const sorted = [...new Set(values.filter(Number.isFinite).filter((value) => value >= floor))]
+function thresholdCandidates(values: number[], floor: number | null): number[] {
+  const sorted = [...new Set(values.filter(Number.isFinite).filter((value) => value >= (floor ?? -Infinity)))]
     .sort((a, b) => a - b)
   if (sorted.length <= 32) return sorted
-  return [...new Set(Array.from({ length: 21 }, (_, i) => percentile(sorted, i / 20)))]
+  return [...new Set(Array.from({ length: 21 }, (_, i) => percentile(sorted, i / 20)).filter((value): value is number => value !== null))]
 }
 
-function recommendThresholds(rows, { maxNotReadyFalseConfidentRate = 0.1 } = {}) {
+export function recommendThresholds(
+  rows: CalibrationRow[],
+  { maxNotReadyFalseConfidentRate = 0.1 }: { maxNotReadyFalseConfidentRate?: number } = {},
+): ThresholdRecommendation {
   const ready = rows.filter((row) => row.answerReady)
   const notReady = rows.filter((row) => !row.answerReady)
   const source = ready.length ? ready : rows
@@ -137,13 +219,15 @@ function recommendThresholds(rows, { maxNotReadyFalseConfidentRate = 0.1 } = {})
             CONFIDENT_TERM_SIGNAL_THRESHOLD: termSignal,
           }
           const metrics = evaluateThresholdRows(rows, candidate)
-          if (metrics.notReadyFalseConfidentRate > maxNotReadyFalseConfidentRate) continue
+          const falseConfidentRate = metrics.notReadyFalseConfidentRate ?? Infinity
+          const readyMissRate = metrics.answerReadyMissRate ?? Infinity
+          if (falseConfidentRate > maxNotReadyFalseConfidentRate) continue
           if (
             !best
-            || metrics.answerReadyMissRate < best.metrics.answerReadyMissRate
+            || readyMissRate < (best.metrics.answerReadyMissRate ?? Infinity)
             || (
-              metrics.answerReadyMissRate === best.metrics.answerReadyMissRate
-              && metrics.notReadyFalseConfidentRate < best.metrics.notReadyFalseConfidentRate
+              readyMissRate === (best.metrics.answerReadyMissRate ?? Infinity)
+              && falseConfidentRate < (best.metrics.notReadyFalseConfidentRate ?? Infinity)
             )
           ) {
             best = { thresholds: candidate, metrics }
@@ -173,13 +257,16 @@ function recommendThresholds(rows, { maxNotReadyFalseConfidentRate = 0.1 } = {})
  * Holdout check: how many answerReady rows fall below recommended gates (miss rate),
  * and how many not-ready rows would still pass all three gates (false confident rate).
  */
-function evaluateHoldout(holdoutRows, thresholds) {
+export function evaluateHoldout(
+  holdoutRows: CalibrationRow[],
+  thresholds: ThresholdValues | null,
+): ThresholdEvaluation {
   if (!thresholds || !holdoutRows.length) {
     return { holdoutCount: holdoutRows.length, answerReadyMissRate: null, notReadyFalseConfidentRate: null }
   }
   const ready = holdoutRows.filter((r) => r.answerReady)
   const notReady = holdoutRows.filter((r) => !r.answerReady)
-  const passes = (row) => passesThresholds(row, thresholds)
+  const passes = (row: CalibrationRow) => passesThresholds(row, thresholds)
   const readyMisses = ready.filter((r) => !passes(r)).length
   const notReadyFalse = notReady.filter((r) => passes(r)).length
   return {
@@ -191,11 +278,16 @@ function evaluateHoldout(holdoutRows, thresholds) {
   }
 }
 
-function calibrateForRetriever(report, retriever, {
+export function calibrateForRetriever(report: CalibrationReport, retriever: string, {
   holdoutRatio,
   seed,
   maxNotReadyFalseConfidentRate = 0.1,
   maxAnswerReadyMissRate = 0.25,
+}: {
+  holdoutRatio?: number
+  seed?: number
+  maxNotReadyFalseConfidentRate?: number
+  maxAnswerReadyMissRate?: number
 } = {}) {
   const rows = collectCalibrationRows(report, { retriever, answerReadyOnly: false })
   const strategy = normalizeStrategyName(retriever)
@@ -239,7 +331,7 @@ function calibrateForRetriever(report, retriever, {
   }
 }
 
-function resolveConfig(env = process.env) {
+export function resolveConfig(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): CalibrationConfig {
   const retrieversRaw = env.AIDOC_READINESS_CALIBRATION_RETRIEVERS
     || env.AIDOC_READINESS_CALIBRATION_RETRIEVER
     || 'multi-query'
@@ -260,10 +352,10 @@ function resolveConfig(env = process.env) {
   }
 }
 
-function main() {
+function main(): void {
   const config = resolveConfig(process.env)
-  const report = JSON.parse(fs.readFileSync(config.reportPath, 'utf8'))
-  const byRetriever = {}
+  const report: CalibrationReport = JSON.parse(fs.readFileSync(config.reportPath, 'utf8'))
+  const byRetriever: Record<string, ReturnType<typeof calibrateForRetriever>> = {}
   for (const retriever of config.retrievers) {
     byRetriever[retriever] = calibrateForRetriever(report, retriever, {
       holdoutRatio: config.holdoutRatio,
@@ -305,16 +397,3 @@ function main() {
 }
 
 if (require.main === module) main()
-
-module.exports = {
-  collectCalibrationRows,
-  percentile,
-  recommendThresholds,
-  resolveConfig,
-  splitTrainHoldout,
-  evaluateHoldout,
-  evaluateThresholdRows,
-  passesThresholds,
-  calibrateForRetriever,
-  inferStrategyFromRetrieverName,
-}
