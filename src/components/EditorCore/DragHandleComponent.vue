@@ -10,21 +10,15 @@
     </node-view-wrapper>
   </template>
   
-  <script>
+  <script setup lang="ts">
+  import { onMounted } from 'vue'
   import { NodeViewContent, nodeViewProps, NodeViewWrapper } from '@tiptap/vue-3'
-  
-  export default {
-    props: nodeViewProps,
-  
-    components: {
-      NodeViewWrapper,
-      NodeViewContent,
-    },
-  
-    mounted() {
-      console.log('DragHandleComponent mounted')
-    },
-  }
+
+  defineProps(nodeViewProps)
+
+  onMounted(() => {
+    console.log('DragHandleComponent mounted')
+  })
   </script>
   
   <style lang="scss">
