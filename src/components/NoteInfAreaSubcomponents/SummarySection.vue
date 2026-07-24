@@ -1,7 +1,7 @@
 <template>
   <div class="section-card summary-section" :class="{ 'editing': isEditing }">
-    
-    
+
+
     <template v-if="!isEditing">
       <div class="section-header">
         <div class="section-title-wrapper">
@@ -12,9 +12,9 @@
           </el-icon>
         </div>
         <div class="header-actions">
-          <el-button 
-            class="generate-btn" 
-            @click="generateAndSyncSummary" 
+          <el-button
+            class="generate-btn"
+            @click="generateAndSyncSummary"
             :loading="isGenerating"
             size="small"
           >
@@ -38,7 +38,7 @@
         </template>
       </div>
     </template>
-    
+
     <template v-else>
       <div class="editing-container">
         <div class="summary-columns">
@@ -62,7 +62,7 @@
               placeholder="Note overview"
             />
           </div>
-          
+
           <div class="generated-summary">
             <div class="summary-header">
               <h4>生成总结</h4>
@@ -99,31 +99,35 @@
   </el-dialog>
 </template>
 
-<script setup>
-import { ref, watch, onMounted, computed } from 'vue'
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import type { JSONContent } from '@tiptap/core'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
 import { NewspaperFolding, Left, MoreOne } from '@icon-park/vue-next'
-import { useRagStore } from '@/store/ragStore'
 import { CircleCheckFilled } from '@element-plus/icons-vue'
 
-const props = defineProps({
-  isEditing: Boolean
-})
+defineProps<{ isEditing?: boolean }>()
 
-const emit = defineEmits(['startEditing', 'finishEditing', 'fetchNoteDetails'])
+const emit = defineEmits<{
+  startEditing: []
+  finishEditing: []
+  fetchNoteDetails: []
+}>()
 
 const noteOverviewStore = useNoteOverviewStore()
 const noteStore = useNoteStore()
-const ragStore = useRagStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
-const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNote = computed(() => {
+  const noteId = currentNoteId.value
+  return noteId ? noteStore.noteTreeMap[noteId] : null
+})
 const currentNoteContent = computed(() => {
-  if (!currentNoteId.value) return null;
-  return noteStore.noteContents[currentNoteId.value] || null;
-});
+  const noteId = currentNoteId.value
+  return noteId ? noteStore.noteContents[noteId] || null : null
+})
 
 const editableSummary = ref('')
 const isGenerating = ref(false)
@@ -133,7 +137,7 @@ const editingGeneratedSummary = ref('')
 
 const currentSummary = computed(() => {
   const overview = noteOverviewStore.noteOverviews.find(o => o.noteId === currentNoteId.value)
-  return overview ? overview.summary : ''
+  return overview?.summary ?? ''
 })
 
 // 添加向量库状态检查
@@ -167,8 +171,11 @@ onMounted(async () => {
 
 
 async function saveSummary() {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
-    await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, editableSummary.value)
+    await noteOverviewStore.addOrUpdateSummary(noteId, editableSummary.value)
     ElMessage.success('Summary saved successfully')
     emit('fetchNoteDetails')
   } catch (error) {
@@ -182,34 +189,30 @@ async function saveSummary() {
  * @param {Object|Array} node - Tiptap JSON 结构或节点数组
  * @returns {string} 提取的文本内容
  */
-function extractAllTextContent(node) {
-  let textContent = '';
+function extractAllTextContent(node: JSONContent | JSONContent[] | null | undefined): string {
+  if (!node) return ''
 
   if (Array.isArray(node)) {
-    // 如果是数组，递归处理每个元
-    node.forEach(item => {
-      textContent += extractAllTextContent(item);
-    });
-  } else if (typeof node === 'object' && node !== null) {
-    if (node.type === 'text' && node.text) {
-      // 如果是文本节点，直接添加文本内容
-      textContent += node.text + ' ';
-    } else if (node.content) {
-      // 如果有子内容，递归处理
-      textContent += extractAllTextContent(node.content);
-    }
-
-    // 对于标题，我们可以添加额外的换行
-    if (node.type === 'heading') {
-      textContent += '\n';
-    }
+    return node.map((item) => extractAllTextContent(item)).join('').trim()
   }
 
-  return textContent.trim();
+  let textContent = ''
+  if (node.type === 'text' && node.text) {
+    textContent += `${node.text} `
+  } else if (node.content) {
+    textContent += extractAllTextContent(node.content)
+  }
+
+  if (node.type === 'heading') {
+    textContent += '\n'
+  }
+
+  return textContent.trim()
 }
 
 async function generateOverview() {
-  if (!currentNote.value) return
+  const noteId = currentNoteId.value
+  if (!noteId || !currentNote.value) return
 
   isGenerating.value = true
   generatedSummary.value = ''
@@ -221,7 +224,7 @@ async function generateOverview() {
     const extractedText = extractAllTextContent(noteContent)
     console.log('提取的文本内容:', extractedText)
 
-    const response = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
+    const response = await noteOverviewStore.generateSummary(noteId, extractedText)
     console.log('生成的总结:', response)
 
     generatedSummary.value = response
@@ -256,8 +259,11 @@ function saveEditedGeneratedSummary() {
 }
 
 async function deleteSummary() {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
-    await noteOverviewStore.deleteSummary(currentNoteId.value)
+    await noteOverviewStore.deleteSummary(noteId)
     editableSummary.value = ''
     ElMessage.success('Summary deleted successfully')
     emit('fetchNoteDetails')
@@ -270,8 +276,11 @@ async function deleteSummary() {
 const showEmptyContentMessage = ref(false)
 
 async function generateAndSyncSummary() {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   const extractedText = extractAllTextContent(currentNoteContent.value)
-  
+
   if (!extractedText.trim()) {
     showEmptyContentMessage.value = true
     return
@@ -282,21 +291,21 @@ async function generateAndSyncSummary() {
 
   try {
     // 生成总结
-    const generatedSummary = await noteOverviewStore.generateSummary(currentNoteId.value, extractedText)
+    const generatedSummary = await noteOverviewStore.generateSummary(noteId, extractedText)
     editableSummary.value = generatedSummary
-    
+
     // 保存到笔记概述存储
-    await noteOverviewStore.addOrUpdateSummary(currentNoteId.value, generatedSummary)
-    
+    await noteOverviewStore.addOrUpdateSummary(noteId, generatedSummary)
+
     // 检查笔记是否已存在于向量库
-    const exists = await window.electronAPI.hasNoteInVectorStore(currentNoteId.value)
-    
+    const exists = await window.electronAPI.hasNoteInVectorStore(noteId)
+
     // 根据存在状态选择适当的操作
     if (exists) {
-      await window.electronAPI.updateNoteToVectorStore(currentNoteId.value, generatedSummary)
+      await window.electronAPI.updateNoteToVectorStore(noteId, generatedSummary)
       console.log('更新笔记向量存储')
     } else {
-      await window.electronAPI.addNoteToVectorStore(currentNoteId.value, generatedSummary)
+      await window.electronAPI.addNoteToVectorStore(noteId, generatedSummary)
       console.log('添加笔记到向量存储')
     }
 
@@ -387,7 +396,7 @@ async function generateAndSyncSummary() {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  
+
 }
 
 .current-summary :deep(.el-textarea__inner),

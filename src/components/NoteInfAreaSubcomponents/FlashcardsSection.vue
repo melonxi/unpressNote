@@ -137,13 +137,21 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, watch, onMounted } from 'vue'
-import { useNoteOverviewStore } from '@/store/noteOverviewStore'
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import type { JSONContent } from '@tiptap/core'
+import { useNoteOverviewStore, type Flashcard, type FlashcardInput } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage } from 'element-plus'
-import { Plus, Close } from '@element-plus/icons-vue'
+import { Close } from '@element-plus/icons-vue'
 import { Magic, Add, Loading } from '@icon-park/vue-next'
+
+type FlashcardView = Flashcard & { isFlipped: boolean }
+type EditableFlashcard = FlashcardInput & { id: number | null }
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
 
 // 初始化 store
 const noteOverviewStore = useNoteOverviewStore()
@@ -152,14 +160,17 @@ const noteStore = useNoteStore()
 // 计算属性：获取当前笔记 ID
 const currentNoteId = computed(() => noteStore.currentNoteId)
 // 计算属性：获取当前笔记对象
-const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNote = computed(() => {
+  const noteId = currentNoteId.value
+  return noteId ? noteStore.noteTreeMap[noteId] : null
+})
 const currentNoteContent = computed(() => {
-  if (!currentNoteId.value) return null;
-  return noteStore.noteContents[currentNoteId.value] || null;
-});
+  const noteId = currentNoteId.value
+  return noteId ? noteStore.noteContents[noteId] || null : null
+})
 
 // 使用 ref 存储闪卡数据
-const flashcardsData = ref([])
+const flashcardsData = ref<FlashcardView[]>([])
 
 // 计算属：获取闪卡数据
 const flashcards = computed(() => flashcardsData.value)
@@ -167,9 +178,8 @@ const flashcards = computed(() => flashcardsData.value)
 // 定义响应式变量
 const flashcardsToGenerate = ref(3) // 要生成的闪卡数量
 const isGeneratingFlashcards = ref(false) // 是否正在生成闪卡
-const activeFlashcards = ref([]) // 当前展开的闪卡
 const flashcardDialogVisible = ref(false) // 闪卡编辑对话框是否见
-const editingFlashcard = ref({ id: null, question: '', answer: '' }) // 正在编辑的闪卡
+const editingFlashcard = ref<EditableFlashcard>({ id: null, question: '', answer: '' }) // 正在编辑的闪卡
 
 // 计算属性：获取生成的闪卡
 const generatedFlashcards = computed(() => noteOverviewStore.getGeneratedFlashcards(currentNoteId.value))
@@ -185,7 +195,7 @@ watch(currentNoteId, async (newNoteId) => {
  * 更新闪卡数
  * @param {string} noteId - 笔记 ID
  */
-async function updateFlashcards(noteId) {
+async function updateFlashcards(noteId: string): Promise<void> {
   const overview = await noteOverviewStore.getNoteOverview(noteId)
   if (overview && overview.flashcards) {
     flashcardsData.value = overview.flashcards.map(flashcard => ({
@@ -203,37 +213,33 @@ async function updateFlashcards(noteId) {
  * @param {Object|Array} node - Tiptap JSON 结构或节点数组
  * @returns {string} 提取的文本内容
  */
-function extractAllTextContent(node) {
-  let textContent = '';
+function extractAllTextContent(node: JSONContent | JSONContent[] | null | undefined): string {
+  if (!node) return ''
 
   if (Array.isArray(node)) {
-    // 如果是数组，递归处理每个元素
-    node.forEach(item => {
-      textContent += extractAllTextContent(item);
-    });
-  } else if (typeof node === 'object' && node !== null) {
-    if (node.type === 'text' && node.text) {
-      // 如果是文本节点，直接添加文本内容
-      textContent += node.text + ' ';
-    } else if (node.content) {
-      // 如果有子内容，递归处理
-      textContent += extractAllTextContent(node.content);
-    }
-
-    // 对于标题，我们可以添加额外的换行
-    if (node.type === 'heading') {
-      textContent += '\n';
-    }
+    return node.map((item) => extractAllTextContent(item)).join('').trim()
   }
 
-  return textContent.trim();
+  let textContent = ''
+  if (node.type === 'text' && node.text) {
+    textContent += `${node.text} `
+  } else if (node.content) {
+    textContent += extractAllTextContent(node.content)
+  }
+
+  if (node.type === 'heading') {
+    textContent += '\n'
+  }
+
+  return textContent.trim()
 }
 
 /**
  * 生成闪卡
  */
 async function generateFlashcards() {
-  if (!currentNote.value || !currentNoteContent.value) {
+  const noteId = currentNoteId.value
+  if (!noteId || !currentNote.value || !currentNoteContent.value) {
     ElMessage.warning('当前没有可用的笔记内容')
     return
   }
@@ -244,7 +250,7 @@ async function generateFlashcards() {
     console.log('提取的文本内容:', textContent)
     const existingFlashcards = flashcards.value || []
     const generatedCards = await noteOverviewStore.generateFlashcards(
-      currentNoteId.value,
+      noteId,
       textContent,
       flashcardsToGenerate.value,
       existingFlashcards
@@ -252,7 +258,7 @@ async function generateFlashcards() {
     ElMessage.success(`成功生成 ${generatedCards.length} 张闪卡`)
   } catch (error) {
     console.error('生成闪卡失败:', error)
-    ElMessage.error(`生成闪卡失败: ${error.message}`)
+    ElMessage.error(`生成闪卡失败: ${getErrorMessage(error)}`)
   } finally {
     isGeneratingFlashcards.value = false
   }
@@ -262,10 +268,13 @@ async function generateFlashcards() {
  * 添加生成的闪卡
  * @param {Object} flashcard - 要添加的闪卡对象
  */
-async function addGeneratedFlashcard(flashcard) {
-  await noteOverviewStore.addFlashcard(currentNoteId.value, flashcard)
-  await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, flashcard.id)
-  await updateFlashcards(currentNoteId.value)
+async function addGeneratedFlashcard(flashcard: Flashcard): Promise<void> {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
+  await noteOverviewStore.addFlashcard(noteId, flashcard)
+  noteOverviewStore.removeGeneratedFlashcard(noteId, flashcard.id)
+  await updateFlashcards(noteId)
   ElMessage.success('闪卡已添加')
 }
 
@@ -273,7 +282,7 @@ async function addGeneratedFlashcard(flashcard) {
  * 重新生成卡
  */
 async function retryGeneration() {
-  await noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
+  noteOverviewStore.clearGeneratedFlashcards(currentNoteId.value)
   await generateFlashcards()
 }
 
@@ -289,7 +298,7 @@ function discardGeneratedFlashcards() {
  * 添加新闪卡
  * 打开编辑对话框，准备添加新闪卡
  */
-async function addNewFlashcard() {
+function addNewFlashcard(): void {
   editingFlashcard.value = { id: null, question: '', answer: '' }
   flashcardDialogVisible.value = true
 }
@@ -298,7 +307,7 @@ async function addNewFlashcard() {
  * 编辑现有闪卡
  * @param {Object} flashcard - 要编辑的闪卡对象
  */
-async function editFlashcard(flashcard) {
+function editFlashcard(flashcard: FlashcardView): void {
   editingFlashcard.value = { ...flashcard }
   flashcardDialogVisible.value = true
 }
@@ -308,19 +317,22 @@ async function editFlashcard(flashcard) {
  * 根据闪卡是否有 ID 来决定是更新还是添加新闪卡
  */
 async function saveFlashcard() {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
     if (editingFlashcard.value.id) {
-      await noteOverviewStore.updateFlashcard(currentNoteId.value, editingFlashcard.value.id, editingFlashcard.value)
+      await noteOverviewStore.updateFlashcard(noteId, editingFlashcard.value.id, editingFlashcard.value)
     } else {
-      await noteOverviewStore.addFlashcard(currentNoteId.value, editingFlashcard.value)
+      await noteOverviewStore.addFlashcard(noteId, editingFlashcard.value)
     }
     flashcardDialogVisible.value = false
     // 添加或更新闪卡后，重新获取闪卡表
-    await updateFlashcards(currentNoteId.value)
+    await updateFlashcards(noteId)
     ElMessage.success('闪卡已保存')
   } catch (error) {
     console.error('保存闪卡失败:', error)
-    ElMessage.error(`保存闪卡失败: ${error.message}`)
+    ElMessage.error(`保存闪卡失败: ${getErrorMessage(error)}`)
   }
 }
 
@@ -328,20 +340,23 @@ async function saveFlashcard() {
  * 删除闪卡
  * @param {string} flashcardId - 要删除的闪卡 ID
  */
-async function removeFlashcard(flashcardId) {
+async function removeFlashcard(flashcardId: number): Promise<void> {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
-    await noteOverviewStore.removeFlashcard(currentNoteId.value, flashcardId)
+    await noteOverviewStore.removeFlashcard(noteId, flashcardId)
     // 删除闪卡后，重新获取闪卡列
-    await updateFlashcards(currentNoteId.value)
+    await updateFlashcards(noteId)
     ElMessage.success('闪卡已删除')
   } catch (error) {
     console.error('删除闪卡失败:', error)
-    ElMessage.error(`删除闪卡失败: ${error.message}`)
+    ElMessage.error(`删除闪卡失败: ${getErrorMessage(error)}`)
   }
 }
 
 // 添加一个新的函数来换闪卡的翻转状态
-function toggleFlashcard(flashcard) {
+function toggleFlashcard(flashcard: FlashcardView): void {
   flashcard.isFlipped = !flashcard.isFlipped
 }
 
@@ -349,8 +364,11 @@ function toggleFlashcard(flashcard) {
  * 放弃单张候选闪卡
  * @param {number} index - 要放弃的闪卡索引
  */
-async function discardSingleFlashcard(index) {
-  await noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, generatedFlashcards.value[index].id)
+function discardSingleFlashcard(index: number): void {
+  const flashcard = generatedFlashcards.value[index]
+  if (!flashcard) return
+
+  noteOverviewStore.removeGeneratedFlashcard(currentNoteId.value, flashcard.id)
   ElMessage.info('已放弃该候选闪卡')
 }
 
