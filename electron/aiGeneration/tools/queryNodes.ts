@@ -1,9 +1,10 @@
-const { assessEvidenceState } = require('./assessmentEngine')
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { decodeCatalogCursor, encodeCatalogCursor } = require('./knowledgeCatalog')
-const { hashStable, normalizeString } = require('./evidenceContracts')
+import { assessEvidenceState } from './assessmentEngine'
+import { budgetExceededResult } from './corpusAccessSession'
+import { decodeCatalogCursor, encodeCatalogCursor, type CatalogCursor } from './knowledgeCatalog'
+import { hashStable, normalizeString } from './evidenceContracts'
+import type { EvidenceLedger } from './evidenceLedger'
 
-const NODE_TYPES = [
+export const NODE_TYPES = [
   'heading',
   'paragraph',
   'taskItem',
@@ -12,41 +13,128 @@ const NODE_TYPES = [
   'codeBlock',
   'blockquote',
   'image',
-]
+] as const
 
-const TOOL_DESCRIPTION = [
+export type NodeType = (typeof NODE_TYPES)[number]
+
+export const TOOL_DESCRIPTION = [
   'Enumerate structured blocks from the frozen in-scope node index.',
   'Use it for questions such as all tasks, unchecked tasks, tables, code blocks, or headings.',
   'It scans the supplied index exactly and returns total/truncated metadata; continue pagination before claiming a complete list.',
 ].join(' ')
 
-function normalizeNodeCatalog(input = []) {
-  const seen = new Set()
-  const nodes = []
+export interface KnowledgeNode {
+  schemaVersion: 1
+  noteId: string
+  noteTitle: string
+  nodeId: string
+  nodeType: NodeType
+  parentNodeId: string | null
+  headingPath: string[]
+  text: string
+  preview: string
+  taskChecked: boolean | null
+  contentHash: string
+  updatedAt: string | null
+}
+
+export interface NodeCatalog {
+  schemaVersion: 1
+  nodes: KnowledgeNode[]
+  corpusRevision: string
+}
+
+interface NodeFilters {
+  types: NodeType[]
+  checked?: boolean
+  noteId: string | null
+  textContains: string | null
+}
+
+interface QueryNodesArgs {
+  types?: unknown
+  checked?: unknown
+  noteId?: unknown
+  textContains?: unknown
+  cursor?: unknown
+  limit?: unknown
+}
+
+interface ZodArraySchema {
+  min(length: number): ZodArraySchema
+  max(length: number): ZodArraySchema
+  optional(): ZodArraySchema
+}
+
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  max(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+}
+
+interface ZodNumberSchema {
+  int(): ZodNumberSchema
+  min(value: number): ZodNumberSchema
+  max(value: number): ZodNumberSchema
+  optional(): ZodNumberSchema
+}
+
+interface ZodBooleanSchema { optional(): ZodBooleanSchema }
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  array(value: unknown): ZodArraySchema
+  enum(values: readonly string[]): unknown
+  boolean(): ZodBooleanSchema
+  string(): ZodStringSchema
+  number(): ZodNumberSchema
+}
+
+interface QueryNodesToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: QueryNodesArgs): Promise<object>
+}
+
+type ToolFactory = (definition: QueryNodesToolDefinition) => QueryNodesToolDefinition
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+}
+
+function isNodeType(value: string): value is NodeType {
+  return (NODE_TYPES as readonly string[]).includes(value)
+}
+
+export function normalizeNodeCatalog(input: unknown = []): NodeCatalog {
+  const seen = new Set<string>()
+  const nodes: KnowledgeNode[] = []
   for (const item of (Array.isArray(input) ? input : [])) {
-    const noteId = normalizeString(item?.noteId)
-    const nodeId = normalizeString(item?.nodeId)
-    const nodeType = normalizeString(item?.nodeType)
+    const source = asRecord(item)
+    const noteId = normalizeString(source.noteId)
+    const nodeId = normalizeString(source.nodeId)
+    const nodeType = normalizeString(source.nodeType)
     const key = `${noteId}\u0000${nodeId}`
-    if (!noteId || !nodeId || !NODE_TYPES.includes(nodeType) || seen.has(key)) continue
+    if (!noteId || !nodeId || !isNodeType(nodeType) || seen.has(key)) continue
     seen.add(key)
-    const headingPath = Array.isArray(item?.headingPath)
-      ? item.headingPath.map(normalizeString).filter(Boolean)
+    const headingPath = Array.isArray(source.headingPath)
+      ? source.headingPath.map(normalizeString).filter(Boolean)
       : []
-    const text = String(item?.text || '')
+    const text = String(source.text || '')
     nodes.push({
-      schemaVersion: 1,
+      schemaVersion: 1 as const,
       noteId,
-      noteTitle: normalizeString(item?.noteTitle) || noteId,
+      noteTitle: normalizeString(source.noteTitle) || noteId,
       nodeId,
       nodeType,
-      parentNodeId: normalizeString(item?.parentNodeId) || null,
+      parentNodeId: normalizeString(source.parentNodeId) || null,
       headingPath,
       text,
-      preview: normalizeString(item?.preview) || normalizeString(text).slice(0, 240),
-      taskChecked: typeof item?.taskChecked === 'boolean' ? item.taskChecked : null,
-      contentHash: normalizeString(item?.contentHash),
-      updatedAt: normalizeString(item?.updatedAt) || null,
+      preview: normalizeString(source.preview) || normalizeString(text).slice(0, 240),
+      taskChecked: typeof source.taskChecked === 'boolean' ? source.taskChecked : null,
+      contentHash: normalizeString(source.contentHash),
+      updatedAt: normalizeString(source.updatedAt) || null,
     })
   }
   nodes.sort((a, b) => (
@@ -64,11 +152,11 @@ function normalizeNodeCatalog(input = []) {
   return { schemaVersion: 1, nodes, corpusRevision }
 }
 
-function cursorFor({ offset, filtersHash, corpusRevision }) {
+function cursorFor({ offset, filtersHash, corpusRevision }: { offset: number; filtersHash: string; corpusRevision: string }): string {
   return encodeCatalogCursor({ v: 1, offset, filtersHash, corpusRevision })
 }
 
-function nodeEvidence(node) {
+function nodeEvidence(node: KnowledgeNode) {
   return {
     noteId: node.noteId,
     noteTitle: node.noteTitle,
@@ -84,7 +172,7 @@ function nodeEvidence(node) {
   }
 }
 
-function filterNodes(nodes, { types, checked, noteId, textContains } = {}) {
+export function filterNodes(nodes: KnowledgeNode[], { types, checked, noteId, textContains }: NodeFilters): KnowledgeNode[] {
   const typeSet = Array.isArray(types) && types.length ? new Set(types) : null
   const needle = normalizeString(textContains).toLowerCase()
   return nodes.filter((node) => (
@@ -95,7 +183,12 @@ function filterNodes(nodes, { types, checked, noteId, textContains } = {}) {
   ))
 }
 
-function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }) {
+export function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }: {
+  tool: ToolFactory
+  z: ZodLike
+  session: EvidenceLedger
+  nodeCatalog?: unknown
+}): QueryNodesToolDefinition {
   if (typeof tool !== 'function' || !z || !session) {
     throw new Error('buildQueryNodesTool requires tool, zod and an Evidence Ledger session')
   }
@@ -115,18 +208,22 @@ function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }) {
     async execute(args) {
       const access = session.consumeAccess()
       if (!access.ok) return budgetExceededResult(session)
-      const filters = {
-        types: Array.isArray(args?.types) ? [...new Set(args.types)].sort() : [],
+      const filters: NodeFilters = {
+        types: Array.isArray(args?.types)
+          ? [...new Set(args.types.filter((item): item is NodeType => typeof item === 'string' && (NODE_TYPES as readonly string[]).includes(item)))].sort()
+          : [],
         checked: typeof args?.checked === 'boolean' ? args.checked : undefined,
         noteId: normalizeString(args?.noteId) || null,
         textContains: normalizeString(args?.textContains) || null,
       }
       const filtersHash = hashStable(filters)
-      const cursor = args?.cursor ? decodeCatalogCursor(args.cursor) : { offset: 0 }
+      const cursor: CatalogCursor | null = args?.cursor
+        ? decodeCatalogCursor(args.cursor)
+        : { v: 1, offset: 0 }
       if (!cursor || cursor.filtersHash && cursor.filtersHash !== filtersHash || cursor.corpusRevision && cursor.corpusRevision !== catalog.corpusRevision) {
         return { status: 'invalid_cursor', count: 0, evidence: [], instruction: '节点查询 cursor 无效、筛选条件已变更或索引版本已变化。' }
       }
-      const limit = Number.isInteger(args?.limit) ? args.limit : 30
+      const limit = Number.isInteger(args?.limit) ? Number(args.limit) : 30
       const matched = filterNodes(catalog.nodes, filters)
       const page = matched.slice(cursor.offset, cursor.offset + limit)
       const hasMore = cursor.offset + page.length < matched.length
@@ -178,12 +275,4 @@ function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }) {
       return { ...result, attempt: committed, evidenceState }
     },
   })
-}
-
-module.exports = {
-  NODE_TYPES,
-  TOOL_DESCRIPTION,
-  buildQueryNodesTool,
-  filterNodes,
-  normalizeNodeCatalog,
 }
