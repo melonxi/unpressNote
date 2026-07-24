@@ -27,5 +27,8 @@ declare module '@tiptap/core' {
       updateAiWriterContent: (position: number, attributes: Record<string, unknown>) => ReturnType
       deleteAiWriter: () => ReturnType
     }
+    draggableItem: {
+      wrapInDraggableItem: () => ReturnType
+    }
   }
 }

@@ -7,11 +7,9 @@
 </template>
 
 <script setup lang="ts">
-import { NodeViewWrapper } from '@tiptap/vue-3'
+import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 
-defineProps<{
-  node: { attrs: { id?: string; label?: string } }
-}>()
+defineProps(nodeViewProps)
 </script>
 
 <style scoped>

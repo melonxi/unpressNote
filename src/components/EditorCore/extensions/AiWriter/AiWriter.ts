@@ -50,11 +50,16 @@ export const AiWriter = Node.create({
           attrs,
         })
       },
-      updateAiWriterContent: (pos, attrs) => ({ tr }) => {
-        return tr.setNodeMarkup(pos, undefined, {
-          ...tr.doc.nodeAt(pos).attrs,
+      updateAiWriterContent: (pos, attrs) => ({ tr, dispatch }) => {
+        const node = tr.doc.nodeAt(pos)
+        if (!node) return false
+
+        tr.setNodeMarkup(pos, undefined, {
+          ...node.attrs,
           ...attrs,
         })
+        if (dispatch) dispatch(tr)
+        return true
       },
       deleteAiWriter: () => ({ state, dispatch }) => {
         console.info('执行 deleteAiWriter 命令')

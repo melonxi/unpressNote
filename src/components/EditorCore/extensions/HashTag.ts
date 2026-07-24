@@ -1,9 +1,15 @@
-import { Node, mergeAttributes } from '@tiptap/core';
-import { VueRenderer, VueNodeViewRenderer } from '@tiptap/vue-3';
-import Suggestion from '@tiptap/suggestion';
-import HashTagComponent from '../HashTagComponent.vue';
-import { useTagStore } from '@/store/tagStore';
-import { createSuggestion } from './SuggestionManager';
+import { Node, mergeAttributes } from '@tiptap/core'
+import { PluginKey } from '@tiptap/pm/state'
+import { VueNodeViewRenderer } from '@tiptap/vue-3'
+import Suggestion from '@tiptap/suggestion'
+import HashTagComponent from '../HashTagComponent.vue'
+import { useTagStore } from '@/store/tagStore'
+import { createSuggestion } from './SuggestionManager'
+
+interface HashTagSuggestionItem {
+  id: number
+  label: string
+}
 
 export default Node.create({
   name: 'hashtag',
@@ -28,10 +34,14 @@ export default Node.create({
     return [
       {
         tag: 'span[data-hashtag]',
-        getAttrs: (element) => ({
-          id: element.getAttribute('data-hashtag-id'),
-          label: element.textContent.slice(1),
-        }),
+        getAttrs: (element) => {
+          if (typeof element === 'string') return false
+
+          return {
+            id: element.getAttribute('data-hashtag-id'),
+            label: element.textContent?.slice(1) ?? '',
+          }
+        },
       },
     ];
   },
@@ -55,7 +65,7 @@ export default Node.create({
     return [
       Suggestion({
         editor: this.editor,
-        ...createSuggestion(
+        ...createSuggestion<HashTagSuggestionItem>(
           ({ query }) => {
             console.log('HashTag items query:', query);
             return tagStore.fetchTags().then(() => {
@@ -113,8 +123,7 @@ export default Node.create({
           },
           '#'
         ),
-        // Add a unique key for this suggestion instance
-        key: 'hashTagSuggestion',
+        pluginKey: new PluginKey('hashTagSuggestion'),
       }),
     ];
   },

@@ -5,7 +5,6 @@
 // 3. '/settings'，对应SettingsView组件。
 import { createRouter, createWebHashHistory } from 'vue-router' // 导入Vue Router的创建函数和哈希历史模式
 import NoteView from '../views/NoteView.vue' // 导入NoteView组件
-import SettingsView from '../views/SettingsView.vue' // 导入SettingsView组件
 import ObbaseRealEvalView from '../views/ObbaseRealEvalView.vue'
 
 const routes = [

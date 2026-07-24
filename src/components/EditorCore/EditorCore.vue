@@ -104,7 +104,7 @@ import TaskItem from '@tiptap/extension-task-item';
 import BubbleMenuContent from './BubbleMenuContent.vue';
 import Typography from '@tiptap/extension-typography';
 import { SlashCommands } from './extensions/SlashCommands';
-import { AiWriter } from './extensions/AiWriter/AiWriter.js';
+import { AiWriter } from './extensions/AiWriter/AiWriter';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight'
 import { createLowlight } from 'lowlight'
 import { Table } from '@tiptap/extension-table'
