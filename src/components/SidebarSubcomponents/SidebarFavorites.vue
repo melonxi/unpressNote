@@ -87,16 +87,23 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useNoteStore } from '@/store'
+import type { NoteTreeItem } from '@/store/noteStore'
 import { useRouter } from 'vue-router'
 import { StarFilled, Document, Search, Star } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
+interface SidebarTreeInstance {
+  filter(value: string): void
+  setCheckedKeys(keys: string[]): void
+  getCheckedKeys(): string[]
+}
+
 const noteStore = useNoteStore()
 const router = useRouter()
-const treeRef = ref(null)
+const treeRef = ref<SidebarTreeInstance | null>(null)
 const filterText = ref('')
 
 const favoriteNotes = computed(() => noteStore.favoriteNotes)
@@ -104,28 +111,28 @@ const favoriteNotes = computed(() => noteStore.favoriteNotes)
 const defaultProps = {
   children: 'children',
   label: 'title',
-}
+} as const
 
 watch(filterText, (val) => {
   treeRef.value?.filter(val)
 })
 
-const filterNode = (value, data) => {
+const filterNode = (value: string, data: NoteTreeItem): boolean => {
   if (!value) return true
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const handleNodeClick = (data) => {
-  noteStore.openNote(data)
+const handleNodeClick = (data: NoteTreeItem): void => {
+  void noteStore.openNote(data)
   noteStore.setCurrentNote(data.id)
-  router.push(`/note/${data.id}`)
+  void router.push(`/note/${data.id}`)
 }
 
-const unfavoriteNote = (noteId) => {
-  noteStore.toggleFavorite(noteId)
+const unfavoriteNote = (noteId: string): void => {
+  void noteStore.toggleFavorite(noteId)
 }
 
-const selectedKeys = ref([])
+const selectedKeys = ref<string[]>([])
 const selectAll = ref(false)
 
 const hasSelection = computed(() => selectedKeys.value.length > 0)
@@ -134,9 +141,9 @@ const isIndeterminate = computed(() => {
          selectedKeys.value.length < favoriteNotes.value.length
 })
 
-const handleSelectAllChange = (val) => {
+const handleSelectAllChange = (value: boolean): void => {
   if (treeRef.value) {
-    if (val) {
+    if (value) {
       treeRef.value.setCheckedKeys(favoriteNotes.value.map(note => note.id))
     } else {
       treeRef.value.setCheckedKeys([])
@@ -144,12 +151,12 @@ const handleSelectAllChange = (val) => {
   }
 }
 
-const handleCheck = (data, { checkedKeys }) => {
+const handleCheck = (_data: NoteTreeItem, { checkedKeys }: { checkedKeys: string[] }): void => {
   selectedKeys.value = checkedKeys
   selectAll.value = checkedKeys.length === favoriteNotes.value.length
 }
 
-const handleCheckChange = () => {
+const handleCheckChange = (): void => {
   if (treeRef.value) {
     selectedKeys.value = treeRef.value.getCheckedKeys()
     selectAll.value = selectedKeys.value.length === favoriteNotes.value.length

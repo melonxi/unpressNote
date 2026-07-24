@@ -88,14 +88,20 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { useNoteStore } from '@/store'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Search, Document, RefreshRight, Delete } from '@element-plus/icons-vue'
 
+interface SidebarTreeInstance {
+  filter(value: string): void
+  setCheckedKeys(keys: string[]): void
+  getCheckedKeys(): string[]
+}
+
 const noteStore = useNoteStore()
-const treeRef = ref(null)
+const treeRef = ref<SidebarTreeInstance | null>(null)
 const filterText = ref('')
 
 const trashNotes = computed(() => noteStore.trashNotes)
@@ -103,18 +109,18 @@ const trashNotes = computed(() => noteStore.trashNotes)
 const defaultProps = {
   children: 'children',
   label: 'title',
-}
+} as const
 
 watch(filterText, (val) => {
   treeRef.value?.filter(val)
 })
 
-const filterNode = (value, data) => {
+const filterNode = (value: string, data: { title: string }): boolean => {
   if (!value) return true
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const restoreNote = async (noteId) => {
+const restoreNote = async (noteId: string): Promise<void> => {
   try {
     await ElMessageBox.confirm('确定要恢复这个笔记吗？', '确认', {
       confirmButtonText: '确定',
@@ -131,7 +137,7 @@ const restoreNote = async (noteId) => {
   }
 }
 
-const deleteNote = async (noteId) => {
+const deleteNote = async (noteId: string): Promise<void> => {
   try {
     await ElMessageBox.confirm('确定要永久删除这个笔记吗？此操作不可逆。', '警告', {
       confirmButtonText: '确定',
@@ -148,7 +154,7 @@ const deleteNote = async (noteId) => {
   }
 }
 
-const emptyTrash = async () => {
+const emptyTrash = async (): Promise<void> => {
   try {
     await ElMessageBox.confirm('确定要清空垃圾箱吗？此操作不可逆。', '警告', {
       confirmButtonText: '确定',
@@ -164,7 +170,7 @@ const emptyTrash = async () => {
   }
 }
 
-const selectedKeys = ref([])
+const selectedKeys = ref<string[]>([])
 const selectAll = ref(false)
 
 const hasSelection = computed(() => selectedKeys.value.length > 0)
@@ -174,9 +180,9 @@ const isIndeterminate = computed(() => {
          selectedKeys.value.length < trashNotes.value.length
 })
 
-const handleSelectAllChange = (val) => {
+const handleSelectAllChange = (value: boolean): void => {
   if (treeRef.value) {
-    if (val) {
+    if (value) {
       treeRef.value.setCheckedKeys(trashNotes.value.map(note => note.id))
     } else {
       treeRef.value.setCheckedKeys([])
@@ -184,12 +190,12 @@ const handleSelectAllChange = (val) => {
   }
 }
 
-const handleCheck = (data, { checkedKeys }) => {
+const handleCheck = (_data: unknown, { checkedKeys }: { checkedKeys: string[] }): void => {
   selectedKeys.value = checkedKeys
   selectAll.value = checkedKeys.length === trashNotes.value.length
 }
 
-const handleCheckChange = () => {
+const handleCheckChange = (): void => {
   if (treeRef.value) {
     selectedKeys.value = treeRef.value.getCheckedKeys()
     selectAll.value = selectedKeys.value.length === trashNotes.value.length

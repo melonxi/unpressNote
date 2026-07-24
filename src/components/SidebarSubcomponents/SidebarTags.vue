@@ -78,72 +78,70 @@
   </div>
 </template>
 
-<script setup>
-import { ref, onMounted, computed } from 'vue';
-import { useTagStore } from '@/store/tagStore';
-import { ElMessage, ElMessageBox } from 'element-plus';
-import { storeToRefs } from 'pinia';
-import { Delete, Plus } from '@element-plus/icons-vue';
-import { TagOne } from '@icon-park/vue-next';
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useTagStore } from '@/store/tagStore'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Plus } from '@element-plus/icons-vue'
+import { TagOne } from '@icon-park/vue-next'
 
-const tagStore = useTagStore();
-const { tags } = storeToRefs(tagStore);
-const newTagName = ref('');
-const selectedTags = ref([]);
-const selectAll = ref(false);
+const tagStore = useTagStore()
+const newTagName = ref('')
+const selectedTags = ref<number[]>([])
+const selectAll = ref(false)
 const isIndeterminate = computed(() => {
-  return selectedTags.value.length > 0 && selectedTags.value.length < tagStore.tags.length;
-});
+  return selectedTags.value.length > 0 && selectedTags.value.length < tagStore.tags.length
+})
 
 onMounted(async () => {
-  await tagStore.fetchTags();
-});
+  await tagStore.fetchTags()
+})
 
-const addNewTag = async () => {
+const addNewTag = async (): Promise<void> => {
   if (newTagName.value.trim()) {
     try {
-      await tagStore.addTag({ name: newTagName.value.trim() });
-      newTagName.value = '';
-      ElMessage.success('Tag added successfully');
-    } catch (error) {
-      ElMessage.error('Failed to add tag');
+      await tagStore.addTag({ name: newTagName.value.trim() })
+      newTagName.value = ''
+      ElMessage.success('Tag added successfully')
+    } catch {
+      ElMessage.error('Failed to add tag')
     }
   }
-};
+}
 
-const deleteTag = async (tagId) => {
+const deleteTag = async (tagId: number): Promise<void> => {
   try {
-    await tagStore.deleteTag(tagId);
-    ElMessage.success('Tag deleted successfully');
-  } catch (error) {
-    ElMessage.error('Failed to delete tag');
+    await tagStore.deleteTag(tagId)
+    ElMessage.success('Tag deleted successfully')
+  } catch {
+    ElMessage.error('Failed to delete tag')
   }
-};
+}
 
-const toggleTagSelection = (tagId) => {
-  const index = selectedTags.value.indexOf(tagId);
+const toggleTagSelection = (tagId: number): void => {
+  const index = selectedTags.value.indexOf(tagId)
   if (index === -1) {
-    selectedTags.value.push(tagId);
+    selectedTags.value.push(tagId)
   } else {
-    selectedTags.value.splice(index, 1);
+    selectedTags.value.splice(index, 1)
   }
-};
+}
 
-const batchDeleteSelectedTags = async () => {
+const batchDeleteSelectedTags = async (): Promise<void> => {
   try {
-    await tagStore.batchDeleteTags(selectedTags.value);
-    selectedTags.value = [];
-    ElMessage.success('Tags deleted successfully');
-  } catch (error) {
-    ElMessage.error('Failed to delete tags');
+    await tagStore.batchDeleteTags(selectedTags.value)
+    selectedTags.value = []
+    ElMessage.success('Tags deleted successfully')
+  } catch {
+    ElMessage.error('Failed to delete tags')
   }
-};
+}
 
-const handleSelectAllChange = (val) => {
-  selectedTags.value = val ? tagStore.tags.map(tag => tag.id) : [];
-};
+const handleSelectAllChange = (value: boolean): void => {
+  selectedTags.value = value ? tagStore.tags.map(tag => tag.id) : []
+}
 
-const confirmBatchDelete = () => {
+const confirmBatchDelete = (): void => {
   ElMessageBox.confirm(
     `Are you sure you want to delete ${selectedTags.value.length} tags?`,
     'Warning',
@@ -154,12 +152,12 @@ const confirmBatchDelete = () => {
     }
   )
     .then(() => {
-      batchDeleteSelectedTags();
+      void batchDeleteSelectedTags()
     })
     .catch(() => {
       // User cancelled the operation
-    });
-};
+    })
+}
 </script>
 
 <style scoped>
