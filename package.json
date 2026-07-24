@@ -54,7 +54,7 @@
     "test:metrics": "tsx --test 'src/metrics/*.test.{js,ts}'",
     "test:store": "tsx --tsconfig tsconfig.renderer.json --test 'src/store/promptStore.test.{js,ts}' 'src/store/globalStore.test.{js,ts}' 'src/store/settingsStore.test.{js,ts}' 'src/store/aiChatStore.test.{js,ts}' 'src/store/tagStore.test.{js,ts}' 'src/store/noteOverviewStore.test.{js,ts}' 'src/store/noteStore.test.{js,ts}'",
     "test:ci": "npm run test:rag && npm run test:ai-generation && npm run test:preload && npm run test:rag-retrieval && npm run test:embedding && npm run test:inference && npm run test:security && npm run test:mcp && npm run test:metrics && npm run test:store",
-    "mcp:smoke": "tsx scripts/mcp-smoke.js",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts",
     "eval:rag:baseline": "tsx scripts/rag-eval-baseline.js",
     "eval:rag:retrieval": "tsx scripts/rag-eval-retrieval.js",
     "eval:rag:agentic": "tsx scripts/rag-eval-agentic.js",
@@ -63,9 +63,9 @@
     "eval:rag:recall-probe": "tsx scripts/rag-recall-probe.js",
     "eval:rag:fallback": "tsx scripts/rag-diagnose-fallback.js",
     "eval:rag:corpus-access": "tsx scripts/rag-diagnose-corpus-access.js",
-    "eval:rerank-batch": "tsx scripts/eval-rerank-batch-vs-single.js",
-    "eval:perf": "tsx scripts/eval-perf-baseline.js",
-    "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.js"
+    "eval:rerank-batch": "tsx scripts/eval-rerank-batch-vs-single.ts",
+    "eval:perf": "tsx scripts/eval-perf-baseline.ts",
+    "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -19,10 +19,10 @@
  *   - repeated embedQuery (cache hit)    实测 ~0ms（< 1ms ✓ — cache 是 Group B 主要可观测收益）
  *
  * 用法：
- *   node scripts/eval-perf-baseline.js
- *   EVAL_USER_DATA_DIR=/path/to/userdata node scripts/eval-perf-baseline.js
+ *   npm run eval:perf
+ *   EVAL_USER_DATA_DIR=/path/to/userdata npm run eval:perf
  */
-const { setupEvalInferenceClient } = require('./eval-inference-helper')
+import { setupEvalInferenceClient } from './eval-inference-helper'
 
 async function main() {
   const t0 = Date.now()
@@ -99,4 +99,4 @@ async function main() {
   await shutdown()
 }
 
-main().catch((e) => { console.error(e); process.exit(1) })
+main().catch((error: unknown) => { console.error(error); process.exitCode = 1 })

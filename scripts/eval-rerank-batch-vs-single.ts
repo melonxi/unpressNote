@@ -14,10 +14,10 @@
  * 真正异常（远超新阈值）仍会 process.exit(1)，例如 maxDiff > 5 或 batch 明显比 single 慢。
  *
  * 用法：
- *   node scripts/eval-rerank-batch-vs-single.js
- *   EVAL_USER_DATA_DIR=/path/to/userdata node scripts/eval-rerank-batch-vs-single.js
+ *   npm run eval:rerank-batch
+ *   EVAL_USER_DATA_DIR=/path/to/userdata npm run eval:rerank-batch
  */
-const { setupEvalInferenceClient } = require('./eval-inference-helper')
+import { setupEvalInferenceClient } from './eval-inference-helper'
 
 async function main() {
   const { client, shutdown } = await setupEvalInferenceClient()
@@ -45,10 +45,10 @@ async function main() {
 
   // 单条 loop
   const t2 = Date.now()
-  const single = []
+  const single: number[] = []
   for (const p of passages) {
     const r = await client.rerank({ query, passages: [p] })
-    single.push(r.scores[0])
+    single.push(r.scores[0] ?? 0)
   }
   const singleMs = Date.now() - t2
 
@@ -73,4 +73,4 @@ async function main() {
   if (failed) process.exit(1)
 }
 
-main().catch((e) => { console.error(e); process.exit(1) })
+main().catch((error: unknown) => { console.error(error); process.exitCode = 1 })
