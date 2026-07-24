@@ -5,7 +5,27 @@
  * 升级 embed 模型 = 重跑脚本 + 改本文件 + 改 schemaVersion → 触发用户索引重建。
  * 升级 rerank 模型 = 重跑脚本 + 改本文件（indexProfile 不含 rerank 字段，索引不重建）。
  */
-module.exports = {
+interface ModelManifestFile {
+  name: string
+  sha256: string
+  bytes: number
+}
+
+interface ModelManifestEntry {
+  repo: string
+  revision: string
+  dtype: string
+  files: ModelManifestFile[]
+  totalBytes: number
+  dims?: number
+}
+
+interface ModelManifest {
+  embed: ModelManifestEntry
+  rerank: ModelManifestEntry
+}
+
+const modelManifest: ModelManifest = {
   "embed": {
     "repo": "Xenova/bge-m3",
     "revision": "4de13258303883538bd53b696b452bf8099f0858",
@@ -74,3 +94,5 @@ module.exports = {
     "totalBytes": 296338466
   }
 }
+
+export = modelManifest
