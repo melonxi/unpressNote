@@ -9,7 +9,14 @@
 // 提案结构（渲染侧契约）：
 //   { status: 'proposed', proposal: { action: 'appendToNote', targetNoteId, targetNoteTitle, content, reason } }
 
-const TOOL_DESCRIPTION = [
+import {
+  asRecord,
+  type ProposalToolDefinition,
+  type ProposalToolFactory,
+  type ZodLike,
+} from './proposalToolContracts'
+
+export const TOOL_DESCRIPTION = [
   'Propose appending content to an EXISTING note in the user\'s note app.',
   'Use this when the user asks to add, supplement, or save content into a note that already exists',
   '(e.g. "把这个加到我的X笔记里", "补充到那篇笔记", "在X笔记里记一下Y").',
@@ -24,15 +31,32 @@ const TOOL_DESCRIPTION = [
 
 const MAX_CONTENT_LENGTH = 20000
 
-function normalizeAppendArgs(args) {
-  const targetNoteId = String(args?.targetNoteId ?? '').trim()
-  const targetNoteTitle = String(args?.targetNoteTitle ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)
-  const content = String(args?.content ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
-  const reason = String(args?.reason ?? '').trim().slice(0, 300)
+export interface AppendNoteProposal {
+  action: 'appendToNote'
+  targetNoteId: string
+  targetNoteTitle: string
+  title: string
+  content: string
+  reason: string
+}
+
+type AppendNoteToolResult =
+  | { status: 'invalid'; instruction: string }
+  | { status: 'proposed'; proposal: AppendNoteProposal; instruction: string }
+
+export function normalizeAppendArgs(args: unknown): Omit<AppendNoteProposal, 'action' | 'title'> {
+  const input = asRecord(args)
+  const targetNoteId = String(input.targetNoteId ?? '').trim()
+  const targetNoteTitle = String(input.targetNoteTitle ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)
+  const content = String(input.content ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
+  const reason = String(input.reason ?? '').trim().slice(0, 300)
   return { targetNoteId, targetNoteTitle, content, reason }
 }
 
-function buildProposeAppendToNoteTool({ tool, z }) {
+export function buildProposeAppendToNoteTool({ tool, z }: {
+  tool: ProposalToolFactory<AppendNoteToolResult>
+  z: ZodLike
+}): ProposalToolDefinition<AppendNoteToolResult> {
   if (typeof tool !== 'function') {
     throw new Error('buildProposeAppendToNoteTool requires a `tool` factory from the ai package')
   }
@@ -79,10 +103,4 @@ function buildProposeAppendToNoteTool({ tool, z }) {
       }
     },
   })
-}
-
-module.exports = {
-  buildProposeAppendToNoteTool,
-  normalizeAppendArgs,
-  TOOL_DESCRIPTION,
 }

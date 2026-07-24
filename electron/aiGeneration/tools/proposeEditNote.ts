@@ -12,7 +12,14 @@
 //   { status: 'proposed', proposal: { action: 'editNote', targetNoteId, targetNoteTitle,
 //     originalText, content: <newText>, reason } }
 
-const TOOL_DESCRIPTION = [
+import {
+  asRecord,
+  type ProposalToolDefinition,
+  type ProposalToolFactory,
+  type ZodLike,
+} from './proposalToolContracts'
+
+export const TOOL_DESCRIPTION = [
   'Propose EDITING an existing note: replace one paragraph/section with revised content.',
   'Use this when the user asks to modify, correct, rewrite, or update content that ALREADY EXISTS',
   'in a note (e.g. "把X笔记里那段改成...", "修正笔记里关于X的说法", "更新过时的结论").',
@@ -30,17 +37,35 @@ const TOOL_DESCRIPTION = [
 const MAX_ORIGINAL_LENGTH = 4000
 const MAX_CONTENT_LENGTH = 20000
 
-function normalizeEditArgs(args) {
-  const targetNoteId = String(args?.targetNoteId ?? '').trim()
-  const targetNoteTitle = String(args?.targetNoteTitle ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)
+export interface EditNoteProposal {
+  action: 'editNote'
+  targetNoteId: string
+  targetNoteTitle: string
+  title: string
+  originalText: string
+  content: string
+  reason: string
+}
+
+type EditNoteToolResult =
+  | { status: 'invalid'; instruction: string }
+  | { status: 'proposed'; proposal: EditNoteProposal; instruction: string }
+
+export function normalizeEditArgs(args: unknown): Omit<EditNoteProposal, 'action' | 'title' | 'content'> & { newText: string } {
+  const input = asRecord(args)
+  const targetNoteId = String(input.targetNoteId ?? '').trim()
+  const targetNoteTitle = String(input.targetNoteTitle ?? '').replace(/\s+/g, ' ').trim().slice(0, 100)
   // originalText / newText 保留内部空白（匹配和 diff 都需要原样），只修剪首尾。
-  const originalText = String(args?.originalText ?? '').trim().slice(0, MAX_ORIGINAL_LENGTH)
-  const newText = String(args?.newText ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
-  const reason = String(args?.reason ?? '').trim().slice(0, 300)
+  const originalText = String(input.originalText ?? '').trim().slice(0, MAX_ORIGINAL_LENGTH)
+  const newText = String(input.newText ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
+  const reason = String(input.reason ?? '').trim().slice(0, 300)
   return { targetNoteId, targetNoteTitle, originalText, newText, reason }
 }
 
-function buildProposeEditNoteTool({ tool, z }) {
+export function buildProposeEditNoteTool({ tool, z }: {
+  tool: ProposalToolFactory<EditNoteToolResult>
+  z: ZodLike
+}): ProposalToolDefinition<EditNoteToolResult> {
   if (typeof tool !== 'function') {
     throw new Error('buildProposeEditNoteTool requires a `tool` factory from the ai package')
   }
@@ -96,10 +121,4 @@ function buildProposeEditNoteTool({ tool, z }) {
       }
     },
   })
-}
-
-module.exports = {
-  buildProposeEditNoteTool,
-  normalizeEditArgs,
-  TOOL_DESCRIPTION,
 }

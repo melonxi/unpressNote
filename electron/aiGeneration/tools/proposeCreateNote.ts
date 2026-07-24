@@ -8,7 +8,14 @@
 // 提案结构（渲染侧契约）：
 //   { status: 'proposed', proposal: { action: 'createNote', title, content, reason } }
 
-const TOOL_DESCRIPTION = [
+import {
+  asRecord,
+  type ProposalToolDefinition,
+  type ProposalToolFactory,
+  type ZodLike,
+} from './proposalToolContracts'
+
+export const TOOL_DESCRIPTION = [
   'Propose creating a new note in the user\'s note app.',
   'Use this when the user asks to save, extract, summarize, or organize content into a new note',
   '(e.g. "帮我把这些整理成一篇笔记", "创建一篇关于X的笔记", "把刚才的结论存下来").',
@@ -21,14 +28,29 @@ const TOOL_DESCRIPTION = [
 const MAX_TITLE_LENGTH = 100
 const MAX_CONTENT_LENGTH = 20000
 
-function normalizeProposalArgs(args) {
-  const title = String(args?.title ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
-  const content = String(args?.content ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
-  const reason = String(args?.reason ?? '').trim().slice(0, 300)
+export interface CreateNoteProposal {
+  action: 'createNote'
+  title: string
+  content: string
+  reason: string
+}
+
+type CreateNoteToolResult =
+  | { status: 'invalid'; instruction: string }
+  | { status: 'proposed'; proposal: CreateNoteProposal; instruction: string }
+
+export function normalizeProposalArgs(args: unknown): Omit<CreateNoteProposal, 'action'> {
+  const input = asRecord(args)
+  const title = String(input.title ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_TITLE_LENGTH)
+  const content = String(input.content ?? '').trim().slice(0, MAX_CONTENT_LENGTH)
+  const reason = String(input.reason ?? '').trim().slice(0, 300)
   return { title, content, reason }
 }
 
-function buildProposeCreateNoteTool({ tool, z }) {
+export function buildProposeCreateNoteTool({ tool, z }: {
+  tool: ProposalToolFactory<CreateNoteToolResult>
+  z: ZodLike
+}): ProposalToolDefinition<CreateNoteToolResult> {
   if (typeof tool !== 'function') {
     throw new Error('buildProposeCreateNoteTool requires a `tool` factory from the ai package')
   }
@@ -71,10 +93,4 @@ function buildProposeCreateNoteTool({ tool, z }) {
       }
     },
   })
-}
-
-module.exports = {
-  buildProposeCreateNoteTool,
-  normalizeProposalArgs,
-  TOOL_DESCRIPTION,
 }
