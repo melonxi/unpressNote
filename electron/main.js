@@ -3,6 +3,11 @@ const path = require('path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
 const {
+  resolveInferenceWorkerPath,
+  resolvePreloadPath,
+  resolveRendererHtmlPath,
+} = require('./runtimePaths');
+const {
   applyEvalUserDataOverride,
   resolveObbaseRealEvalConfig,
   scanObbaseCorpus,
@@ -72,7 +77,7 @@ function createWindow () {
     width: 800,
     height: 600,
     webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
+      preload: resolvePreloadPath(__dirname),
       contextIsolation: true,
       nodeIntegration: false,
       webviewTag: true,
@@ -105,9 +110,9 @@ function createWindow () {
   if (process.env.NODE_ENV === 'development') {
     mainWindow.loadURL(startUrl);
   } else if (evalConfig.enabled) {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'), { hash: evalConfig.routePath });
+    mainWindow.loadFile(resolveRendererHtmlPath(__dirname), { hash: evalConfig.routePath });
   } else {
-    mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
+    mainWindow.loadFile(resolveRendererHtmlPath(__dirname));
   }
 
   // 添加向量处理状态通知
@@ -196,7 +201,7 @@ app.whenReady().then(() => {
 
   inferenceClient = createInferenceClient({
     modelManager,
-    spawnWorker: () => new Worker(path.join(__dirname, 'inference', 'inferenceWorker.js')),
+    spawnWorker: () => new Worker(resolveInferenceWorkerPath(__dirname)),
     manifest: modelManifest,
   });
   setInferenceClientSingleton(inferenceClient);

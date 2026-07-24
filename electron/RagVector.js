@@ -25,6 +25,7 @@ const {
 const { resolveEmbeddingDimension } = require('./embedding/embeddingDimension');
 const path = require('path');
 const { app } = require('electron');
+const { resolveLanceDbLibraryPath } = require('./runtimePaths');
 const lancedb = require("@lancedb/lancedb");
 const arrow = require("apache-arrow");
 const EventEmitter = require('events');
@@ -90,9 +91,7 @@ async function embedDocsToRecords(docs, embeddings) {
 }
 
 // 设置 LanceDB 的路径
-process.env.LANCEDB_LIBRARY_PATH = app.isPackaged
-  ? path.join(process.resourcesPath, 'lancedb')
-  : path.join(__dirname, '../node_modules/@lancedb/lancedb/dist');
+process.env.LANCEDB_LIBRARY_PATH = resolveLanceDbLibraryPath(app, __dirname);
 
 function createRagVectorSchema(embeddingDimension) {
   return new arrow.Schema([
