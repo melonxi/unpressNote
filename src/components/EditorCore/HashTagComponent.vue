@@ -6,15 +6,12 @@
   </node-view-wrapper>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { NodeViewWrapper } from '@tiptap/vue-3'
 
-defineProps({
-  node: {
-    type: Object,
-    required: true,
-  },
-});
+defineProps<{
+  node: { attrs: { id?: string; label?: string } }
+}>()
 </script>
 
 <style scoped>

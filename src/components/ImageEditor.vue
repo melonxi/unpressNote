@@ -12,15 +12,28 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
 
-const props = defineProps(['editor', 'node']);
-const emit = defineEmits(['close']);
+interface ImageEditorNode {
+  attrs: { src: string; alt?: string }
+}
 
-const showEditor = ref(false);
-const imageUrl = ref('');
-const imageAlt = ref('');
+interface ImageCommandChain {
+  focus: () => ImageCommandChain
+  setImage: (attrs: { src: string; alt: string }) => ImageCommandChain
+  run: () => void
+}
+
+const props = defineProps<{
+  editor: { chain: () => ImageCommandChain }
+  node: ImageEditorNode | null
+}>()
+const emit = defineEmits<{ close: [] }>()
+
+const showEditor = ref(false)
+const imageUrl = ref('')
+const imageAlt = ref('')
 
 watch(() => props.node, (newNode) => {
   if (newNode) {
@@ -28,17 +41,17 @@ watch(() => props.node, (newNode) => {
     imageUrl.value = newNode.attrs.src;
     imageAlt.value = newNode.attrs.alt || '';
   }
-}, { immediate: true });
+}, { immediate: true })
 
-const applyChanges = () => {
-  props.editor.chain().focus().setImage({ src: imageUrl.value, alt: imageAlt.value }).run();
-  closeEditor();
-};
+const applyChanges = (): void => {
+  props.editor.chain().focus().setImage({ src: imageUrl.value, alt: imageAlt.value }).run()
+  closeEditor()
+}
 
-const closeEditor = () => {
-  showEditor.value = false;
-  emit('close');
-};
+const closeEditor = (): void => {
+  showEditor.value = false
+  emit('close')
+}
 </script>
 
 <style scoped>

@@ -19,7 +19,7 @@
   </node-view-wrapper>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref } from 'vue'
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3'
 import { ElButton, ElButtonGroup } from 'element-plus'
@@ -31,7 +31,7 @@ const selectImage = () => {
   selected.value = !selected.value
 }
 
-const resizeImage = (size) => {
+const resizeImage = (size: 'small' | 'medium' | 'large' | 'original'): void => {
   let width
   switch (size) {
     case 'small':

@@ -16,44 +16,46 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed } from 'vue';
+<script setup lang="ts">
+import { ref, computed } from 'vue'
 
-const props = defineProps({
-  node: Object,
-  updateAttributes: Function,
-  selected: Boolean,
-});
+type ImageNode = { attrs: { width?: string; height?: string; float?: string } }
 
-const width = ref(props.node.attrs.width || '100%');
-const height = ref(props.node.attrs.height || 'auto');
-const float = ref(props.node.attrs.float || 'none');
+const props = defineProps<{
+  node: ImageNode
+  updateAttributes: (attrs: { float: string }) => void
+  selected: boolean
+}>()
+
+const width = ref(props.node.attrs.width || '100%')
+const height = ref(props.node.attrs.height || 'auto')
+const float = ref(props.node.attrs.float || 'none')
 
 const wrapperStyle = computed(() => ({
   width: width.value,
   height: height.value,
   float: float.value,
-}));
+}))
 
 const imageStyle = computed(() => ({
   width: '100%',
   height: '100%',
   objectFit: 'contain',
-}));
+}))
 
-const selectImage = () => {
+const selectImage = (): void => {
   // 通知编辑器选中了这个图片
 };
 
-const startResize = (handle) => {
+const startResize = (_handle: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right'): void => {
   // 实现调整大小的逻辑
 };
 
 // 实现调整位置的方法
-const setFloat = (newFloat) => {
-  float.value = newFloat;
-  props.updateAttributes({ float: newFloat });
-};
+const setFloat = (newFloat: string): void => {
+  float.value = newFloat
+  props.updateAttributes({ float: newFloat })
+}
 </script>
 
 <style scoped>

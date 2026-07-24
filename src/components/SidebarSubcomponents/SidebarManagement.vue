@@ -12,7 +12,7 @@ import SidebarFavorites from './SidebarFavorites.vue'
 
 const props = defineProps<{
   currentView: string
-})
+}>()
 
 const currentComponent = computed(() => {
   switch (props.currentView) {
