@@ -11,7 +11,9 @@ const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { generateChatCompletion } = require('../electron/aiGeneration/generationClient')
 const { buildChatProfile } = require('./rag-eval-agentic')
 
-const {
+import {
+  type RecallChunk,
+  type RecallQuestion,
   isCorpusFile,
   stripObsidianSyntax,
   chunkMarkdown,
@@ -27,11 +29,42 @@ const {
   manifestMatchesConfig,
   createEmbeddingCache,
   embeddingCacheMatches,
-} = require('./rag-recall-probe-lib')
+} from './rag-recall-probe-lib'
 
 const shutdownGuard = createShutdownGuard()
 
-function parsePositiveInteger(name, raw, fallback) {
+interface RecallCorpusNote {
+  rel: string
+  text: string
+}
+
+interface RecallQuestionRecord {
+  query: string
+  answerPoints: string[]
+  sourceRel: string
+  queryVector?: number[]
+}
+
+interface StoredQuestionEntry {
+  sourceRel: string
+  questions: RecallQuestion[]
+}
+
+interface StoredRecallRecord {
+  query: string
+  sourceRel: string
+  answerPoints: string[]
+  k: number
+  cov: number
+  topRels: Array<string | undefined>
+}
+
+interface PartialEmbeddingRecord {
+  index: number
+  vector: number[]
+}
+
+function parsePositiveInteger(name: string, raw: unknown, fallback: string): number {
   const value = Number(raw ?? fallback)
   if (!Number.isInteger(value) || value <= 0) {
     throw new Error(`${name} must be a positive integer`)
@@ -71,35 +104,35 @@ function resolveConfig(env = process.env) {
   }
 }
 
-function readJson(filePath) {
+function readJson(filePath: string) {
   if (!fs.existsSync(filePath)) return null
   return JSON.parse(fs.readFileSync(filePath, 'utf8'))
 }
 
-function writeJson(filePath, value) {
+function writeJson(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`)
 }
 
-function writeJsonAtomic(filePath, value) {
+function writeJsonAtomic(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   const tempPath = `${filePath}.tmp-${process.pid}`
   fs.writeFileSync(tempPath, `${JSON.stringify(value)}\n`)
   fs.renameSync(tempPath, filePath)
 }
 
-function writeProgress(runDir, progress) {
+function writeProgress(runDir: string, progress: Record<string, unknown>): void {
   writeJson(path.join(runDir, 'progress.json'), {
     ...progress,
     updatedAt: new Date().toISOString(),
   })
 }
 
-function sameJson(a, b) {
+function sameJson(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
-function createEmbeddingCacheMeta(cache) {
+function createEmbeddingCacheMeta(cache: { version: unknown; config: unknown; chunksCount: unknown; chunksFingerprint: unknown }) {
   return {
     version: cache.version,
     config: cache.config,
@@ -108,9 +141,9 @@ function createEmbeddingCacheMeta(cache) {
   }
 }
 
-function walkMarkdown(rootDir) {
-  const out = []
-  const walk = (dir) => {
+function walkMarkdown(rootDir: string): string[] {
+  const out: string[] = []
+  const walk = (dir: string): void => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       if (entry.name === '.obsidian' || entry.name === '.git') continue
       const abs = path.join(dir, entry.name)
@@ -122,7 +155,7 @@ function walkMarkdown(rootDir) {
   return out
 }
 
-function buildQuestionPrompt(noteText, answerPointCandidates = []) {
+function buildQuestionPrompt(noteText: string, answerPointCandidates: string[] = []): string {
   return [
     '你是一个帮助构造检索测试题的助手。下面是一篇用户笔记的正文。',
     '请基于这篇笔记，生成 1-2 个"用户口吻"的检索问题，问题要口语化，像真实用户提问。',
@@ -141,7 +174,7 @@ function buildQuestionPrompt(noteText, answerPointCandidates = []) {
   ].join('\n')
 }
 
-function sample(array, n) {
+function sample<T>(array: T[], n: number): T[] {
   const copy = [...array]
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
@@ -168,7 +201,7 @@ async function main() {
     apiKey: config.chat.apiKey,
     model: config.chat.model,
   })
-  const generate = async (prompt) => {
+  const generate = async (prompt: string): Promise<string> => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(new Error(`question generation timed out after ${config.genTimeoutMs}ms`)), config.genTimeoutMs)
     try {
@@ -186,7 +219,7 @@ async function main() {
 
   // 1. Scan + clean corpus.
   const allFiles = walkMarkdown(config.obbaseDir)
-  const corpus = []
+  const corpus: RecallCorpusNote[] = []
   for (const abs of allFiles) {
     const rel = path.relative(config.obbaseDir, abs)
     if (!isCorpusFile(rel)) continue
@@ -201,13 +234,13 @@ async function main() {
   // 2. Chunk + embed all corpus chunks (in memory).
   const { embeddings, shutdown } = await setupEvalInferenceClient()
   shutdownGuard.setShutdown(shutdown)
-  const chunks = []
+  const chunks: RecallChunk[] = []
   for (const note of corpus) {
     for (const c of chunkMarkdown(note.text, { maxChars: config.chunkMaxChars, minChars: config.chunkMinChars })) chunks.push({ ...c, rel: note.rel })
   }
   const cachedEmbeddings = readJson(config.embedCache)
   if (embeddingCacheMatches(cachedEmbeddings, { config, chunks })) {
-    cachedEmbeddings.vectors.forEach((vector, i) => { chunks[i].vector = vector })
+    cachedEmbeddings.vectors.forEach((vector: number[], i: number) => { chunks[i].vector = vector })
     console.log(`chunks: ${chunks.length}; embedding cache hit: ${config.embedCache}`)
     writeProgress(runDir, { stage: 'embedding-cache-hit', done: chunks.length, total: chunks.length })
   } else {
@@ -222,7 +255,7 @@ async function main() {
       fs.rmSync(partialPath, { force: true })
     }
 
-    const partialRecords = readJsonl(partialPath)
+    const partialRecords = readJsonl(partialPath) as PartialEmbeddingRecord[]
     for (const record of partialRecords) {
       if (Number.isInteger(record?.index) && record.index >= 0 && record.index < chunks.length && Array.isArray(record.vector)) {
         chunks[record.index].vector = record.vector
@@ -262,9 +295,11 @@ async function main() {
 
   // 3. Sample notes, generate questions, keep only anchored ones.
   const corpusByRel = new Map(corpus.map((note) => [note.rel, note]))
-  let sampled
+  let sampled: RecallCorpusNote[]
   if (manifest?.sampledRels?.length > 0) {
-    sampled = manifest.sampledRels.map((rel) => corpusByRel.get(rel)).filter(Boolean)
+    sampled = manifest.sampledRels
+      .map((rel: string) => corpusByRel.get(rel))
+      .filter((note: RecallCorpusNote | undefined): note is RecallCorpusNote => Boolean(note))
     console.log(`resume manifest: ${sampled.length}/${manifest.sampledRels.length} sampled notes`)
   } else {
     sampled = sample(corpus, Math.min(config.sampleN, corpus.length))
@@ -274,9 +309,9 @@ async function main() {
   }
   writeProgress(runDir, { stage: 'sampled', done: sampled.length, total: Math.min(config.sampleN, corpus.length) })
 
-  const questionEntries = readJsonl(questionsPath)
+  const questionEntries = readJsonl(questionsPath) as StoredQuestionEntry[]
   const questionsBySource = indexByKey(questionEntries, (entry) => entry.sourceRel)
-  const questions = []
+  const questions: RecallQuestionRecord[] = []
   for (let i = 0; i < sampled.length; i++) {
     const note = sampled[i]
     const existing = questionsBySource.get(note.rel)
@@ -291,7 +326,13 @@ async function main() {
     let raw = ''
     const answerPointCandidates = extractAnswerPointCandidates(note.text)
     const candidateSet = new Set(answerPointCandidates.map((candidate) => candidate.toLowerCase()))
-    try { raw = await generate(buildQuestionPrompt(note.text, answerPointCandidates)) } catch (err) { console.error(`gen failed ${note.rel}: ${err.message}`); continue }
+    try {
+      raw = await generate(buildQuestionPrompt(note.text, answerPointCandidates))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      console.error(`gen failed ${note.rel}: ${message}`)
+      continue
+    }
     const candidateQuestions = parseGeneratedQuestions(raw)
       .map((q) => ({
         ...q,
@@ -314,7 +355,7 @@ async function main() {
   }
 
   // 4. Embed each query, measure top-k vector recall.
-  const existingRecords = readJsonl(recordsPath)
+  const existingRecords = readJsonl(recordsPath) as StoredRecallRecord[]
   const recordsByKey = indexByKey(existingRecords.filter((record) => record.k === config.k), (record) => `${record.sourceRel}\n${record.query}`)
   const records = [...recordsByKey.values()]
   for (let i = 0; i < questions.length; i++) {
@@ -327,8 +368,8 @@ async function main() {
     }
 
     console.log(`recall ${i + 1}/${questions.length}: ${q.query}`)
-    q.queryVector = await embeddings.embedQuery(q.query)
-    const { cov, top } = recallForQuestion(q, chunks, { k: config.k })
+    const evaluationQuestion = { ...q, queryVector: await embeddings.embedQuery(q.query) }
+    const { cov, top } = recallForQuestion(evaluationQuestion, chunks, { k: config.k })
     const record = { query: q.query, sourceRel: q.sourceRel, answerPoints: q.answerPoints, k: config.k, cov, topRels: top.map((c) => c.rel) }
     recordsByKey.set(key, record)
     records.push(record)
@@ -378,8 +419,10 @@ async function main() {
   await shutdownGuard.shutdownOnce()
 }
 
-main().catch(async (error) => {
+main().catch(async (error: unknown) => {
   await shutdownGuard.shutdownOnce()
-  console.error(error.message)
+  console.error(error instanceof Error ? error.message : String(error))
   process.exit(1)
 })
+
+export { resolveConfig }
