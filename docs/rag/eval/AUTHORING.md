@@ -27,7 +27,7 @@
 
 ## 字段速查
 
-每条题目是 JSON 数组里一个对象，`scripts/rag-eval-retrieval-lib.js#validateQuestion` 强制以下规则：
+每条题目是 JSON 数组里一个对象，`scripts/rag-eval-retrieval-lib.ts#validateQuestion` 强制以下规则：
 
 ```js
 {

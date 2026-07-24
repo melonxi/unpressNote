@@ -55,7 +55,7 @@ flowchart LR
 - MCP 安全与 token 生命周期：[`electron/mcp/security.js`](./electron/mcp/security.js)、[`electron/mcp/configStore.js`](./electron/mcp/configStore.js)
 - MCP 全局提案箱：[`src/components/AiAreaSubcomponents/AgentProposalInbox.vue`](./src/components/AiAreaSubcomponents/AgentProposalInbox.vue)
 - 本地模型清单：[`electron/inference/modelManifest.js`](./electron/inference/modelManifest.js)
-- RAG 评测入口：[`scripts/rag-eval-retrieval.js`](./scripts/rag-eval-retrieval.js)
+- RAG 评测入口：[`scripts/rag-eval-retrieval.ts`](./scripts/rag-eval-retrieval.ts)
 
 ## 为什么没有用 LangChain
 

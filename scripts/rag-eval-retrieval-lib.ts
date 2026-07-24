@@ -1,9 +1,111 @@
-const {
-  readProfile,
+import {
   compareProfile,
-} = require('../electron/embedding/indexProfile')
+  readProfile,
+  type IndexProfile,
+} from '../electron/embedding/indexProfile'
+import type {
+  CategoryAggregate,
+  EvalCategory,
+  EvaluationQuestion,
+  MetricDelta,
+  PerQuestionRetrievalResult,
+  PerRetrieverResult,
+  RetrievalMetrics,
+  RetrieverAggregate,
+  RouterDecision,
+} from './rag-eval-types'
 
-const ALLOWED_EVAL_SPLITS = ['dev', 'holdout']
+type UnknownRecord = Record<string, unknown>
+type RetrieverMetrics = RetrievalMetrics & { averagePrecisionAtK: number | null }
+type RetrieverMetricsRecord = Record<string, RetrieverMetrics>
+type PerQuestionResult = PerQuestionRetrievalResult & { category: EvalCategory }
+
+interface RetrievalEvalEmbedding {
+  interfaceType: string
+  model: string
+  dtype: string
+  baseUrl?: string
+  revision?: string
+}
+
+export interface RetrievalEvalConfig {
+  vectorStoreDirectory: string
+  questionsPath: string
+  reportPath: string
+  embedding: RetrievalEvalEmbedding
+  k: number
+  retrievers: string[]
+  hybrid: { overfetch: number; rrfC: number }
+  rerank: { inputK: number; type: string }
+}
+
+export interface RetrieverSummary extends RetrieverAggregate {
+  questions: number
+  scoredQuestions: number
+  unscoredQuestions: number
+  latency: { p50Ms: number | null; p95Ms: number | null; maxMs?: number | null }
+}
+
+type RetrieverSummaryMap = Record<string, RetrieverSummary>
+
+export interface RetrievalSummary {
+  questions: number
+  scoredQuestions: number
+  unscoredQuestions: number
+  byRetriever: RetrieverSummaryMap
+  deltas?: Array<MetricDelta | null>
+  wins?: { hybrid: number; vector: number; tie: number; bothMiss: number }
+}
+
+interface IndexedProfileEmbedding {
+  model: string
+  dtype?: string
+  revision?: string
+}
+
+interface ComputedDelta {
+  hit?: number | null
+  recallAtK?: number | null
+  precisionAtK?: number | null
+  ndcgAtK?: number | null
+  averagePrecisionAtK?: number | null
+  mrr?: number | null
+  answerReady?: number | null
+  pointCoverage?: number | null
+}
+
+interface PerQuestionDelta {
+  questionId: string
+  question: string
+  category?: EvalCategory
+  from: string
+  to: string
+  direction: 'win' | 'loss' | 'tie'
+  delta: ComputedDelta
+}
+
+interface ExpectationMetric {
+  retriever: string
+  value: number | null
+  variant?: string
+}
+
+interface RetrievalExpectation {
+  name: string
+  category?: string
+  categories?: string[]
+  metric: string
+  left: ExpectationMetric
+  right: ExpectationMetric
+  delta: number | null
+  winner: 'left' | 'right' | 'tie' | 'n/a'
+  expectation: 'left' | 'right' | 'tie'
+  met: boolean
+}
+
+type CategoryMap = Partial<Record<EvalCategory, CategoryAggregate>>
+
+const ALLOWED_EVAL_SPLITS = ['dev', 'holdout'] as const
 const ALLOWED_EVAL_OBJECTIVES = [
   'retrieval-recall',
   'noise-ranking',
@@ -16,31 +118,39 @@ const ALLOWED_EVAL_OBJECTIVES = [
   'citation-support',
   'adaptive-readiness',
   'adaptive-outcome',
-]
-const ALLOWED_ROUTER_DECISIONS = ['search', 'answer-without-search', 'abstain-after-search']
-const ALLOWED_CITATION_SUPPORT = ['required', 'optional', 'forbidden']
-const ALLOWED_ADAPTIVE_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
-const ALLOWED_ADAPTIVE_FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
+] as const
+const ALLOWED_ROUTER_DECISIONS = ['search', 'answer-without-search', 'abstain-after-search'] as const
+const ALLOWED_CITATION_SUPPORT = ['required', 'optional', 'forbidden'] as const
+const ALLOWED_ADAPTIVE_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence'] as const
+const ALLOWED_ADAPTIVE_FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain'] as const
 
-function isPlainObject(value) {
+function isPlainObject(value: unknown): value is UnknownRecord {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
 }
 
-function isNonEmptyString(value) {
+function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0
 }
 
-function validateStringArray(value, message, { allowEmpty = true, allowed = null } = {}) {
+function isAllowed<T extends string>(allowed: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && allowed.includes(value as T)
+}
+
+function validateStringArray(
+  value: unknown,
+  message: string,
+  { allowEmpty = true, allowed }: { allowEmpty?: boolean; allowed?: readonly string[] } = {},
+): asserts value is string[] {
   const ok = Array.isArray(value)
     && (allowEmpty || value.length > 0)
-    && value.every((item) => isNonEmptyString(item) && (!allowed || allowed.includes(item)))
+    && value.every((item) => isNonEmptyString(item) && (!allowed || isAllowed(allowed, item)))
   if (!ok) throw new Error(message)
 }
 
-function validateQuestion(question, index) {
+function validateQuestion(question: unknown, index: number): asserts question is EvaluationQuestion {
   const prefix = `Question at index ${index}`
 
-  if (!question || typeof question !== 'object' || Array.isArray(question)) {
+  if (!isPlainObject(question)) {
     throw new Error(`${prefix} must be an object`)
   }
   if (!question.id || typeof question.id !== 'string') {
@@ -74,7 +184,7 @@ function validateQuestion(question, index) {
       throw new Error(`${prefix} relevanceJudgments must be an array`)
     }
     question.relevanceJudgments.forEach((judgment, j) => {
-      if (!judgment || typeof judgment !== 'object' || Array.isArray(judgment)) {
+      if (!isPlainObject(judgment)) {
         throw new Error(`${prefix} relevanceJudgments[${j}] must be an object`)
       }
       const hasChunkId = typeof judgment.chunkId === 'string' && judgment.chunkId.length > 0
@@ -82,7 +192,7 @@ function validateQuestion(question, index) {
       if (!hasChunkId && !hasNoteId) {
         throw new Error(`${prefix} relevanceJudgments[${j}] must include chunkId or noteId`)
       }
-      const grade = judgment.grade
+      const grade = Number(judgment.grade)
       if (!Number.isInteger(grade) || grade < 0 || grade > 3) {
         throw new Error(`${prefix} relevanceJudgments[${j}].grade must be an integer from 0 to 3`)
       }
@@ -92,7 +202,7 @@ function validateQuestion(question, index) {
     })
   }
 
-  for (const field of ['hardNegativeNoteIds', 'hardNegativeChunkIds']) {
+  for (const field of ['hardNegativeNoteIds', 'hardNegativeChunkIds'] as const) {
     if (question[field] !== undefined) {
       const ok = Array.isArray(question[field])
         && question[field].every((id) => typeof id === 'string' && id.length > 0)
@@ -103,7 +213,7 @@ function validateQuestion(question, index) {
   }
 
   if (question.evalSplit !== undefined) {
-    if (typeof question.evalSplit !== 'string' || !ALLOWED_EVAL_SPLITS.includes(question.evalSplit)) {
+    if (!isAllowed(ALLOWED_EVAL_SPLITS, question.evalSplit)) {
       throw new Error(`${prefix} evalSplit must be one of ${ALLOWED_EVAL_SPLITS.join(',')}`)
     }
   }
@@ -121,27 +231,30 @@ function validateQuestion(question, index) {
     if (!isPlainObject(router)) {
       throw new Error(`${prefix} routerExpectation must be an object`)
     }
-    if (typeof router.decision !== 'string' || !ALLOWED_ROUTER_DECISIONS.includes(router.decision)) {
+    if (!isAllowed(ALLOWED_ROUTER_DECISIONS, router.decision)) {
       throw new Error(`${prefix} routerExpectation.decision must be one of ${ALLOWED_ROUTER_DECISIONS.join(',')}`)
     }
-    if (typeof router.shouldSearch !== 'boolean') {
+    const shouldSearch = router.shouldSearch
+    if (typeof shouldSearch !== 'boolean') {
       throw new Error(`${prefix} routerExpectation.shouldSearch must be a boolean`)
     }
-    if (typeof router.shouldAnswerFromNotes !== 'boolean') {
+    const shouldAnswerFromNotes = router.shouldAnswerFromNotes
+    if (typeof shouldAnswerFromNotes !== 'boolean') {
       throw new Error(`${prefix} routerExpectation.shouldAnswerFromNotes must be a boolean`)
     }
     if (!isNonEmptyString(router.rationale)) {
       throw new Error(`${prefix} routerExpectation.rationale must be a non-empty string`)
     }
 
-    const expected = {
+    const expectedByDecision: Record<RouterDecision, { shouldSearch: boolean; shouldAnswerFromNotes: boolean }> = {
       search: { shouldSearch: true, shouldAnswerFromNotes: true },
       'answer-without-search': { shouldSearch: false, shouldAnswerFromNotes: false },
       'abstain-after-search': { shouldSearch: true, shouldAnswerFromNotes: false },
-    }[router.decision]
+    }
+    const expected = expectedByDecision[router.decision]
     if (
-      router.shouldSearch !== expected.shouldSearch
-      || router.shouldAnswerFromNotes !== expected.shouldAnswerFromNotes
+      shouldSearch !== expected.shouldSearch
+      || shouldAnswerFromNotes !== expected.shouldAnswerFromNotes
     ) {
       throw new Error(`${prefix} routerExpectation decision ${router.decision} requires shouldSearch=${expected.shouldSearch} and shouldAnswerFromNotes=${expected.shouldAnswerFromNotes}`)
     }
@@ -183,7 +296,7 @@ function validateQuestion(question, index) {
         `${prefix} answerJudge.forbiddenAssertions must be an array of non-empty strings`,
       )
     }
-    if (typeof judge.citationSupport !== 'string' || !ALLOWED_CITATION_SUPPORT.includes(judge.citationSupport)) {
+    if (!isAllowed(ALLOWED_CITATION_SUPPORT, judge.citationSupport)) {
       throw new Error(`${prefix} answerJudge.citationSupport must be one of ${ALLOWED_CITATION_SUPPORT.join(',')}`)
     }
   }
@@ -200,7 +313,7 @@ function validateQuestion(question, index) {
       throw new Error(`${prefix} dialogHistory must be an array`)
     }
     question.dialogHistory.forEach((entry, j) => {
-      if (!entry || typeof entry !== 'object') {
+      if (!isPlainObject(entry)) {
         throw new Error(`${prefix} dialogHistory[${j}] must be an object`)
       }
       if (entry.role !== 'user' && entry.role !== 'assistant') {
@@ -241,13 +354,13 @@ function validateQuestion(question, index) {
     if (!isPlainObject(adaptive)) {
       throw new Error(`${prefix} adaptiveExpectation must be an object`)
     }
-    if (!ALLOWED_ADAPTIVE_LABELS.includes(adaptive.initialLabel)) {
+    if (!isAllowed(ALLOWED_ADAPTIVE_LABELS, adaptive.initialLabel)) {
       throw new Error(`${prefix} adaptiveExpectation.initialLabel must be one of ${ALLOWED_ADAPTIVE_LABELS.join(',')}`)
     }
-    if (!ALLOWED_ADAPTIVE_FALLBACK_ACTIONS.includes(adaptive.fallbackAction)) {
+    if (!isAllowed(ALLOWED_ADAPTIVE_FALLBACK_ACTIONS, adaptive.fallbackAction)) {
       throw new Error(`${prefix} adaptiveExpectation.fallbackAction must be one of ${ALLOWED_ADAPTIVE_FALLBACK_ACTIONS.join(',')}`)
     }
-    if (!ALLOWED_ADAPTIVE_LABELS.includes(adaptive.finalLabel)) {
+    if (!isAllowed(ALLOWED_ADAPTIVE_LABELS, adaptive.finalLabel)) {
       throw new Error(`${prefix} adaptiveExpectation.finalLabel must be one of ${ALLOWED_ADAPTIVE_LABELS.join(',')}`)
     }
     if (typeof adaptive.shouldAnswerFromNotes !== 'boolean') {
@@ -259,14 +372,16 @@ function validateQuestion(question, index) {
   }
 }
 
-function validateQuestions(questions) {
+function validateQuestions(questions: unknown): asserts questions is EvaluationQuestion[] {
   if (!Array.isArray(questions)) {
     throw new Error('questions fixture must be an array')
   }
   questions.forEach(validateQuestion)
 }
 
-function resolveConfigFromEnv(env = process.env) {
+function resolveConfigFromEnv(
+  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
+): RetrievalEvalConfig {
   const vectorStoreDirectory = env.AIDOC_RAG_VECTOR_STORE
   if (!vectorStoreDirectory) {
     throw new Error(
@@ -307,7 +422,7 @@ function resolveConfigFromEnv(env = process.env) {
   }
 }
 
-function buildProfileMismatchMessage(reasons, vectorStoreDirectory) {
+function buildProfileMismatchMessage(reasons: string[], vectorStoreDirectory: string): string {
   return (
     'Existing LanceDB rag_vectors index profile does not match the current embedding configuration:\n' +
     `${reasons.map((r) => `  - ${r}`).join('\n')}\n` +
@@ -316,7 +431,15 @@ function buildProfileMismatchMessage(reasons, vectorStoreDirectory) {
   )
 }
 
-function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embeddingDim }) {
+function assertEvalProfileMatchesIndex({
+  vectorStoreDirectory,
+  embedding,
+  embeddingDim,
+}: {
+  vectorStoreDirectory: string
+  embedding: IndexedProfileEmbedding
+  embeddingDim: number
+}): IndexProfile {
   const stored = readProfile(vectorStoreDirectory)
   if (!stored) {
     throw new Error(
@@ -339,8 +462,25 @@ function assertEvalProfileMatchesIndex({ vectorStoreDirectory, embedding, embedd
   return stored
 }
 
-function buildReport({ generatedAt, config, perQuestion, summary }) {
-  const configBlock = {
+function buildReport({
+  generatedAt,
+  config,
+  perQuestion,
+  summary,
+}: {
+  generatedAt: string
+  config: RetrievalEvalConfig
+  perQuestion: PerQuestionResult[]
+  summary: RetrievalSummary & UnknownRecord
+}): UnknownRecord {
+  const configBlock: {
+    k: number
+    vectorStoreDirectory: string
+    embedding: { provider: string; model: string; baseUrl: string | undefined }
+    retrievers: string[]
+    hybrid?: { overfetch: number; rrfC: number }
+    rerank?: { inputK: number; type: string }
+  } = {
     k: config.k,
     vectorStoreDirectory: config.vectorStoreDirectory,
     embedding: {
@@ -358,7 +498,14 @@ function buildReport({ generatedAt, config, perQuestion, summary }) {
   }
 
   const results = perQuestion.map((q) => {
-    const entry = {
+    const entry: {
+      id: string
+      question: string
+      byRetriever: Record<string, PerRetrieverResult>
+      category?: EvalCategory
+      byRetrieverRewritten?: Record<string, PerRetrieverResult>
+      winner?: string | null
+    } = {
       id: q.id,
       question: q.question,
       byRetriever: q.byRetriever,
@@ -386,17 +533,17 @@ function buildReport({ generatedAt, config, perQuestion, summary }) {
   }
 }
 
-function formatNumber(value) {
+function formatNumber(value: number | null | undefined): string {
   if (value == null) return 'n/a'
   return Number(value).toFixed(2)
 }
 
-function formatLatency(value) {
+function formatLatency(value: number | null | undefined): string {
   if (value == null) return 'n/a'
   return `${value}ms`
 }
 
-function formatSignedNumber(value) {
+function formatSignedNumber(value: number | null | undefined): string {
   if (value == null) return 'n/a'
   const num = Number(value)
   const fixed = num.toFixed(2)
@@ -404,11 +551,11 @@ function formatSignedNumber(value) {
   return fixed
 }
 
-function padCell(value, width) {
+function padCell(value: unknown, width: number): string {
   return String(value).padEnd(width, ' ')
 }
 
-function formatTerminalSummary(summary, reportPath) {
+function formatTerminalSummary(summary: RetrievalSummary, reportPath: string): string {
   const retrieverNames = Object.keys(summary.byRetriever)
   const isAB = retrieverNames.includes('vector') && retrieverNames.includes('hybrid')
   const lines = []
@@ -419,7 +566,7 @@ function formatTerminalSummary(summary, reportPath) {
   lines.push('')
 
   const deltaLabels = Array.isArray(summary.deltas)
-    ? summary.deltas.filter(Boolean).map((d) => `${d.from}->${d.to}`)
+    ? summary.deltas.filter((delta): delta is MetricDelta => delta !== null).map((d) => `${d.from}->${d.to}`)
     : []
   const labelWidth = Math.max('delta'.length, ...retrieverNames.map((n) => n.length), ...deltaLabels.map((n) => n.length)) + 1
 
@@ -477,7 +624,7 @@ function formatTerminalSummary(summary, reportPath) {
   return lines.join('\n')
 }
 
-function computeWinner(byRetriever) {
+function computeWinner(byRetriever: Partial<RetrieverMetricsRecord>): 'unscored' | 'bothMiss' | 'vector' | 'hybrid' | 'tie' | null {
   const v = byRetriever.vector
   const h = byRetriever.hybrid
   if (!v || !h) return null
@@ -486,10 +633,10 @@ function computeWinner(byRetriever) {
   if (v.hit && !h.hit) return 'vector'
   if (!v.hit && h.hit) return 'hybrid'
   if (v.mrr === h.mrr) return 'tie'
-  return v.mrr > h.mrr ? 'vector' : 'hybrid'
+  return Number(v.mrr) > Number(h.mrr) ? 'vector' : 'hybrid'
 }
 
-function computeDeltas(byRetrieverSummary) {
+function computeDeltas(byRetrieverSummary: RetrieverSummaryMap): Array<MetricDelta | null> {
   const preferredOrder = [
     'vector',
     'hybrid',
@@ -508,7 +655,7 @@ function computeDeltas(byRetrieverSummary) {
 
   if (names.length < 2) return []
 
-  const deltas = []
+  const deltas: Array<MetricDelta | null> = []
   for (let i = 0; i < names.length - 1; i += 1) {
     const from = names[i]
     const to = names[i + 1]
@@ -535,17 +682,17 @@ function computeDeltas(byRetrieverSummary) {
   return deltas
 }
 
-function metricDelta(fromValue, toValue) {
+function metricDelta(fromValue: number | null | undefined, toValue: number | null | undefined): number | null {
   if (fromValue == null || toValue == null) return null
   return toValue - fromValue
 }
 
-function boolDelta(fromValue, toValue) {
+function boolDelta(fromValue: boolean | null | undefined, toValue: boolean | null | undefined): number | null {
   if (fromValue == null || toValue == null) return null
   return Number(Boolean(toValue)) - Number(Boolean(fromValue))
 }
 
-function deltaMagnitude(delta) {
+function deltaMagnitude(delta: ComputedDelta): number {
   return Math.max(
     Math.abs(delta.mrr ?? 0),
     Math.abs(delta.ndcgAtK ?? 0),
@@ -557,7 +704,7 @@ function deltaMagnitude(delta) {
   )
 }
 
-function deltaDirection(delta) {
+function deltaDirection(delta: ComputedDelta): 'win' | 'loss' | 'tie' {
   const ordered = [
     delta.mrr,
     delta.ndcgAtK,
@@ -572,10 +719,18 @@ function deltaDirection(delta) {
   return first > 0 ? 'win' : 'loss'
 }
 
-function buildTopPerQuestionDeltas({ results, retrievers, limit = 12 }) {
-  const rows = []
-  const list = Array.isArray(results) ? results : []
-  const names = Array.isArray(retrievers) ? retrievers : []
+function buildTopPerQuestionDeltas({
+  results,
+  retrievers,
+  limit = 12,
+}: {
+  results: PerQuestionResult[] | unknown
+  retrievers: string[] | unknown
+  limit?: number
+}): PerQuestionDelta[] {
+  const rows: Array<PerQuestionDelta & { magnitude: number }> = []
+  const list = Array.isArray(results) ? results as PerQuestionResult[] : []
+  const names = Array.isArray(retrievers) ? retrievers.filter((name): name is string => typeof name === 'string') : []
 
   for (const result of list) {
     for (let i = 0; i < names.length - 1; i += 1) {
@@ -587,7 +742,7 @@ function buildTopPerQuestionDeltas({ results, retrievers, limit = 12 }) {
       const toMetrics = toEntry?.metrics
       if (!fromMetrics || !toMetrics || !fromMetrics.scored || !toMetrics.scored) continue
 
-      const delta = {
+      const delta: ComputedDelta = {
         hit: boolDelta(fromMetrics.hit, toMetrics.hit),
         recallAtK: metricDelta(fromMetrics.recallAtK, toMetrics.recallAtK),
         precisionAtK: metricDelta(fromMetrics.precisionAtK, toMetrics.precisionAtK),
@@ -615,21 +770,21 @@ function buildTopPerQuestionDeltas({ results, retrievers, limit = 12 }) {
   return rows
     .sort((a, b) => b.magnitude - a.magnitude)
     .slice(0, limit)
-    .map(({ magnitude, ...row }) => row)
+    .map(({ magnitude: _magnitude, ...row }) => row)
 }
 
-const LEGACY_TAG_TO_CATEGORY = {
+const LEGACY_TAG_TO_CATEGORY: Record<string, EvalCategory> = {
   exact: 'A',
   semantic: 'B',
   'cross-note': 'C',
   negative: 'D',
 }
 
-function getCategory(question) {
-  if (question && typeof question.category === 'string') {
-    return question.category
+function getCategory(question: Pick<EvaluationQuestion, 'category' | 'tags'> | unknown): EvalCategory {
+  if (isPlainObject(question) && typeof question.category === 'string') {
+    return question.category as EvalCategory
   }
-  if (question && Array.isArray(question.tags)) {
+  if (isPlainObject(question) && Array.isArray(question.tags)) {
     for (const tag of question.tags) {
       if (LEGACY_TAG_TO_CATEGORY[tag]) {
         return LEGACY_TAG_TO_CATEGORY[tag]
@@ -639,7 +794,7 @@ function getCategory(question) {
   return '?'
 }
 
-function averageMetricsAcrossEntries(entries) {
+function averageMetricsAcrossEntries(entries: PerRetrieverResult[]): Omit<RetrieverAggregate, 'latency'> | null {
   if (entries.length === 0) return null
   const sum = {
     mrr: 0, hitRateAtK: 0, recallAtK: 0,
@@ -674,23 +829,30 @@ function averageMetricsAcrossEntries(entries) {
   }
 }
 
-function aggregateRetrieversForResults(results, retrievers, key) {
-  const out = {}
+function aggregateRetrieversForResults(
+  results: PerQuestionResult[],
+  retrievers: string[],
+  key: 'byRetriever' | 'byRetrieverRewritten',
+): Record<string, Omit<RetrieverAggregate, 'latency'>> {
+  const out: Record<string, Omit<RetrieverAggregate, 'latency'>> = {}
   for (const name of retrievers) {
-    const entries = results.map((r) => r[key]?.[name]).filter(Boolean)
+    const entries = results
+      .map((result) => result[key]?.[name])
+      .filter((entry): entry is PerRetrieverResult => entry !== undefined)
     if (entries.length === 0) continue
-    out[name] = averageMetricsAcrossEntries(entries)
+    const aggregate = averageMetricsAcrossEntries(entries)
+    if (aggregate) out[name] = aggregate
   }
   return out
 }
 
-function aggregateByCategory(results, retrievers) {
-  const categories = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X', '?']
-  const out = {}
+function aggregateByCategory(results: PerQuestionResult[], retrievers: string[]): CategoryMap {
+  const categories: EvalCategory[] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X', '?']
+  const out: CategoryMap = {}
   for (const cat of categories) {
     const inCat = results.filter((r) => r.category === cat)
     if (inCat.length === 0) continue
-    const entry = {
+    const entry: CategoryAggregate = {
       questionCount: inCat.length,
       byRetriever: aggregateRetrieversForResults(inCat, retrievers, 'byRetriever'),
     }
@@ -702,9 +864,9 @@ function aggregateByCategory(results, retrievers) {
   return out
 }
 
-function mergeCategories(categoryEntries, retrievers) {
+function mergeCategories(categoryEntries: CategoryAggregate[], retrievers: string[]): Record<string, Omit<RetrieverAggregate, 'latency'>> {
   if (categoryEntries.length === 0) return {}
-  const out = {}
+  const out: Record<string, Omit<RetrieverAggregate, 'latency'>> = {}
   for (const name of retrievers) {
     let mrrSum = 0, hitSum = 0, recallSum = 0, precisionSum = 0, ndcgSum = 0, mapSum = 0, ansSum = 0, pcSum = 0
     let totalQ = 0
@@ -741,10 +903,26 @@ function mergeCategories(categoryEntries, retrievers) {
 
 const TIE_TOLERANCE = 0.01
 
-function makeExpectation({ name, category, categories, metric, left, right, expectation }) {
+function makeExpectation({
+  name,
+  category,
+  categories,
+  metric,
+  left,
+  right,
+  expectation,
+}: {
+  name: string
+  category?: string
+  categories?: string[]
+  metric: string
+  left: ExpectationMetric
+  right: ExpectationMetric
+  expectation: 'left' | 'right' | 'tie'
+}): RetrievalExpectation {
   const lv = left.value
   const rv = right.value
-  let winner = 'n/a'
+  let winner: RetrievalExpectation['winner'] = 'n/a'
   let delta = null
   if (lv != null && rv != null) {
     delta = rv - lv
@@ -765,8 +943,8 @@ function makeExpectation({ name, category, categories, metric, left, right, expe
   }
 }
 
-function buildExpectations(byCategory) {
-  const out = []
+function buildExpectations(byCategory: CategoryMap): RetrievalExpectation[] {
+  const out: RetrievalExpectation[] = []
 
   if (byCategory.F) {
     const left = byCategory.F.byRetriever?.['hybrid-rerank']?.mrr ?? null
@@ -806,7 +984,8 @@ function buildExpectations(byCategory) {
     if (left != null || right != null) {
       out.push(makeExpectation({
         name: 'A3 multi-query lift on E ∪ F class',
-        categories: ['E', 'F'].filter((c) => byCategory[c]),
+        categories: (['E', 'F'] as EvalCategory[])
+          .filter((category) => Boolean(byCategory[category])),
         metric: 'MRR',
         left: { retriever: 'hybrid', value: left },
         right: { retriever: 'multi-query', value: right },
@@ -833,7 +1012,7 @@ function buildExpectations(byCategory) {
   return out
 }
 
-module.exports = {
+export {
   validateQuestion,
   validateQuestions,
   resolveConfigFromEnv,

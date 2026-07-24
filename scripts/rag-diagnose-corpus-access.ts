@@ -32,7 +32,7 @@ const lancedb = require('@lancedb/lancedb')
 const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
-const { assertEvalProfileMatchesIndex } = require('./rag-eval-retrieval-lib')
+const { assertEvalProfileMatchesIndex } = require('./rag-eval-retrieval-lib.ts')
 const {
   buildKeywordIndex,
   retrieveKeywordCandidates,

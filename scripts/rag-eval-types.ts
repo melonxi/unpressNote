@@ -125,8 +125,8 @@ export interface RetrieverAggregate {
 
 export interface CategoryAggregate {
   questionCount: number
-  byRetriever: Record<string, RetrieverAggregate>
-  byRetrieverRewritten?: Record<string, RetrieverAggregate>
+  byRetriever: Record<string, Omit<RetrieverAggregate, 'latency'>>
+  byRetrieverRewritten?: Record<string, Omit<RetrieverAggregate, 'latency'>>
 }
 
 export interface MetricDelta {

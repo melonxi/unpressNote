@@ -36,7 +36,7 @@ const {
   validateQuestions,
   assertEvalProfileMatchesIndex,
   getCategory,
-} = require('./rag-eval-retrieval-lib')
+} = require('./rag-eval-retrieval-lib.ts')
 const {
   evaluateQuestionErrorResult,
   evaluateQuestionResult,

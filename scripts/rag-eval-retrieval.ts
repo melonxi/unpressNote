@@ -1,7 +1,37 @@
 #!/usr/bin/env node
 
-const fs = require('node:fs')
-const path = require('node:path')
+import fs from 'node:fs'
+import path from 'node:path'
+import type { RagCandidate, RerankStrategy } from '../electron/rag/retrieval/types'
+import type {
+  EvalCategory,
+  EvaluationQuestion,
+  PerQuestionRetrievalResult,
+  PerRetrieverResult,
+} from './rag-eval-types'
+import {
+  aggregateByCategory,
+  assertEvalProfileMatchesIndex,
+  buildExpectations,
+  buildReport,
+  buildTopPerQuestionDeltas,
+  computeDeltas,
+  computeWinner,
+  formatTerminalSummary,
+  getCategory,
+  resolveConfigFromEnv,
+  validateQuestions,
+  type RetrievalSummary,
+  type RetrieverSummary,
+} from './rag-eval-retrieval-lib'
+
+type UnknownRecord = Record<string, unknown>
+type RetrievalTrace = UnknownRecord & {
+  timings?: { totalMs?: number; [key: string]: number | undefined }
+  candidates?: unknown[]
+}
+type RetrievalResult = { candidates: RagCandidate[]; trace: RetrievalTrace }
+type PerQuestionResult = PerQuestionRetrievalResult & { category: EvalCategory }
 
 const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
 configureQuietNativeLogging(process.env)
@@ -45,45 +75,33 @@ const {
   computeAnswerReadiness,
   aggregateAnswerReadiness,
 } = require('../electron/rag/retrieval/answerReadiness')
-const {
-  validateQuestions,
-  resolveConfigFromEnv,
-  assertEvalProfileMatchesIndex,
-  buildReport,
-  formatTerminalSummary,
-  computeDeltas,
-  computeWinner,
-  getCategory,
-  aggregateByCategory,
-  buildExpectations,
-  buildTopPerQuestionDeltas,
-} = require('./rag-eval-retrieval-lib')
 const { renderMarkdownSummary } = require('./rag-eval-summary-md')
 
 const shutdownGuard = createShutdownGuard()
 
-function readQuestions(questionsPath) {
+function readQuestions(questionsPath: string): unknown {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
   return JSON.parse(fs.readFileSync(absolute, 'utf8'))
 }
 
-function ensureReportDir(reportPath) {
+function ensureReportDir(reportPath: string): string {
   const absolute = path.isAbsolute(reportPath) ? reportPath : path.join(process.cwd(), reportPath)
   fs.mkdirSync(path.dirname(absolute), { recursive: true })
   return absolute
 }
 
-function writeReport(reportPath, report) {
+function writeReport(reportPath: string, report: unknown): string {
   const absolute = ensureReportDir(reportPath)
   try {
     fs.writeFileSync(absolute, `${JSON.stringify(report, null, 2)}\n`)
   } catch (error) {
-    throw new Error(`Failed to write RAG eval report at ${reportPath}: ${error.message}`)
+    const message = error instanceof Error ? error.message : String(error)
+    throw new Error(`Failed to write RAG eval report at ${reportPath}: ${message}`)
   }
   return absolute
 }
 
-async function main() {
+async function main(): Promise<void> {
   const config = resolveConfigFromEnv(process.env)
   const questions = readQuestions(config.questionsPath)
   validateQuestions(questions)
@@ -116,7 +134,7 @@ async function main() {
   }
   const table = await db.openTable(RAG_TABLE_NAME)
 
-  const hasRetriever = (name) => config.retrievers.includes(name)
+  const hasRetriever = (name: string): boolean => config.retrievers.includes(name)
   const wantHybrid = hasRetriever('hybrid')
   const wantHybridRerank = hasRetriever('hybrid-rerank')
   const wantHybridRerankExpand = hasRetriever('hybrid-rerank+expand')
@@ -136,7 +154,7 @@ async function main() {
   )
   const keywordIndex = needsKeywordIndex ? await buildKeywordIndex({ table }) : null
 
-  let crossEncoderStrategy = null
+  let crossEncoderStrategy: RerankStrategy | null = null
   if (
     wantHybridCrossRerank || wantHybridCrossRerankExpand
     || wantMultiQueryCrossRerank || wantMultiQueryCrossRerankExpand
@@ -147,10 +165,11 @@ async function main() {
     crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
   }
 
-  const perQuestion = []
-  const latenciesByRetriever = Object.fromEntries(config.retrievers.map((name) => [name, []]))
+  const perQuestion: PerQuestionResult[] = []
+  const latenciesByRetriever: Record<string, number[]> = {}
+  for (const name of config.retrievers) latenciesByRetriever[name] = []
 
-  function cloneCandidate(candidate) {
+  function cloneCandidate(candidate: RagCandidate): RagCandidate {
     return {
       ...candidate,
       metadata: {
@@ -159,12 +178,22 @@ async function main() {
     }
   }
 
-  async function expandForEval({ candidates, trace, retrieverName, query }) {
+  async function expandForEval({
+    candidates,
+    trace,
+    retrieverName,
+    query,
+  }: {
+    candidates: RagCandidate[]
+    trace: RetrievalTrace
+    retrieverName: string
+    query: string
+  }): Promise<RetrievalResult> {
     const clonedCandidates = candidates.map(cloneCandidate)
     const expansionStart = Date.now()
     const expanded = await expandCandidates({
       candidates: clonedCandidates,
-      loadNoteChunks: async (noteId) => normalizeRows(await readRowsForNoteFiltered(table, noteId)),
+      loadNoteChunks: async (noteId: string) => normalizeRows(await readRowsForNoteFiltered(table, noteId)),
       options: { query },
       env: process.env,
     })
@@ -185,7 +214,19 @@ async function main() {
     }
   }
 
-  function recordRetriever({ byRetriever, name, question, candidates, trace }) {
+  function recordRetriever({
+    byRetriever,
+    name,
+    question,
+    candidates,
+    trace,
+  }: {
+    byRetriever: Record<string, PerRetrieverResult>
+    name: string
+    question: EvaluationQuestion
+    candidates: RagCandidate[]
+    trace: RetrievalTrace
+  }): void {
     byRetriever[name] = {
       metrics: computeQuestionMetrics({ question, candidates, k: config.k }),
       answerReadiness: computeAnswerReadiness({ question, candidates, k: config.k }),
@@ -194,11 +235,14 @@ async function main() {
     latenciesByRetriever[name].push(trace.timings?.totalMs ?? 0)
   }
 
-  async function runRetrieversForQuery(effectiveQuery, question) {
+  async function runRetrieversForQuery(
+    effectiveQuery: string,
+    question: EvaluationQuestion,
+  ): Promise<Record<string, PerRetrieverResult>> {
     const queryVector = await embeddings.embedQuery(effectiveQuery)
 
-    let vectorOverfetch = null
-    let keywordOverfetch = null
+    let vectorOverfetch: RetrievalResult | null = null
+    let keywordOverfetch: RetrievalResult | null = null
 
     try {
       vectorOverfetch = await retrieveVectorCandidates({
@@ -207,7 +251,8 @@ async function main() {
         table, embeddings, questionId: question.id,
       })
     } catch (error) {
-      throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${error.message}`)
+      const message = error instanceof Error ? error.message : String(error)
+      throw new Error(`RAG retrieval eval could not run vector path for ${question.id}: ${message}`)
     }
 
     if (
@@ -220,17 +265,24 @@ async function main() {
           keywordIndex, questionId: question.id,
         })
       } catch (error) {
-        throw new Error(`RAG keyword retrieval failed for query ${question.id}: ${error.message}`)
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(`RAG keyword retrieval failed for query ${question.id}: ${message}`)
       }
     }
 
-    const byRetriever = {}
+    if (!vectorOverfetch) throw new Error(`RAG retrieval eval did not produce vector candidates for ${question.id}`)
+    if (needsKeywordIndex && !keywordOverfetch) throw new Error(`RAG retrieval eval did not produce keyword candidates for ${question.id}`)
+    const requireKeywordOverfetch = (): RetrievalResult => {
+      if (!keywordOverfetch) throw new Error(`RAG retrieval eval requires keyword candidates for ${question.id}`)
+      return keywordOverfetch
+    }
+    const byRetriever: Record<string, PerRetrieverResult> = {}
 
     if (wantVector) {
       const topK = vectorOverfetch.candidates.slice(0, config.k)
       const traceTopK = {
         ...vectorOverfetch.trace,
-        candidates: vectorOverfetch.trace.candidates.slice(0, config.k),
+        candidates: (vectorOverfetch.trace.candidates ?? []).slice(0, config.k),
       }
       recordRetriever({
         byRetriever,
@@ -244,7 +296,7 @@ async function main() {
     if (wantHybrid) {
       const fuseStart = Date.now()
       const fused = rrfFuse(
-        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        [vectorOverfetch.candidates, requireKeywordOverfetch().candidates],
         { c: HYBRID_RRF_C, k: config.k },
       )
       const fuseMs = Date.now() - fuseStart
@@ -252,7 +304,7 @@ async function main() {
         query: effectiveQuery, k: config.k, noteId: null,
         questionId: question.id,
         vectorTrace: vectorOverfetch.trace,
-        keywordTrace: keywordOverfetch.trace,
+        keywordTrace: requireKeywordOverfetch().trace,
         fusedCandidates: fused,
         fuseMs,
       })
@@ -268,7 +320,7 @@ async function main() {
     if (wantHybridRerank || wantHybridRerankExpand) {
       const fuseStart = Date.now()
       const fusedInput = rrfFuse(
-        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        [vectorOverfetch.candidates, requireKeywordOverfetch().candidates],
         { c: HYBRID_RRF_C, k: HYBRID_OVERFETCH },
       )
       const fuseMs = Date.now() - fuseStart
@@ -276,7 +328,7 @@ async function main() {
         query: effectiveQuery, k: HYBRID_OVERFETCH, noteId: null,
         questionId: question.id,
         vectorTrace: vectorOverfetch.trace,
-        keywordTrace: keywordOverfetch.trace,
+        keywordTrace: requireKeywordOverfetch().trace,
         fusedCandidates: fusedInput,
         fuseMs,
       })
@@ -332,9 +384,10 @@ async function main() {
     }
 
     if (wantHybridCrossRerank || wantHybridCrossRerankExpand) {
+      if (!crossEncoderStrategy) throw new Error('Cross-encoder rerank strategy was not initialized')
       const fuseStart = Date.now()
       const fusedInput = rrfFuse(
-        [vectorOverfetch.candidates, keywordOverfetch.candidates],
+        [vectorOverfetch.candidates, requireKeywordOverfetch().candidates],
         { c: HYBRID_RRF_C, k: HYBRID_OVERFETCH },
       )
       const fuseMs = Date.now() - fuseStart
@@ -342,7 +395,7 @@ async function main() {
         query: effectiveQuery, k: HYBRID_OVERFETCH, noteId: null,
         questionId: question.id,
         vectorTrace: vectorOverfetch.trace,
-        keywordTrace: keywordOverfetch.trace,
+        keywordTrace: requireKeywordOverfetch().trace,
         fusedCandidates: fusedInput,
         fuseMs,
       })
@@ -475,7 +528,7 @@ async function main() {
 
   for (const question of questions) {
     const byRetriever = await runRetrieversForQuery(question.question, question)
-    const entry = {
+    const entry: PerQuestionResult = {
       id: question.id,
       question: question.question,
       category: getCategory(question),
@@ -487,21 +540,22 @@ async function main() {
     perQuestion.push(entry)
   }
 
-  const summaryByRetriever = {}
+  const summaryByRetriever: Record<string, RetrieverSummary> = {}
   for (const name of config.retrievers) {
     const metrics = perQuestion
       .map((q) => q.byRetriever[name]?.metrics)
       .filter(Boolean)
-    summaryByRetriever[name] = aggregateMetrics({
+    const summaryMetrics: RetrieverSummary = aggregateMetrics({
       perQuestion: metrics,
       latencies: latenciesByRetriever[name],
     })
-    summaryByRetriever[name].answerReadiness = aggregateAnswerReadiness(perQuestion
+    summaryMetrics.answerReadiness = aggregateAnswerReadiness(perQuestion
       .map((q) => q.byRetriever[name]?.answerReadiness)
       .filter(Boolean))
+    summaryByRetriever[name] = summaryMetrics
   }
 
-  const wins = wantVector && wantHybrid
+  const wins: RetrievalSummary['wins'] = wantVector && wantHybrid
     ? perQuestion.reduce((acc, q) => {
         const w = computeWinner({
           vector: q.byRetriever.vector?.metrics,
@@ -514,15 +568,17 @@ async function main() {
         else if (w === 'hybrid') acc.hybrid += 1
         return acc
       }, { vector: 0, hybrid: 0, tie: 0, bothMiss: 0 })
-    : null
+    : undefined
 
   const byCategory = aggregateByCategory(perQuestion, config.retrievers)
   const expectations = buildExpectations(byCategory)
 
-  const summary = {
+  const firstRetrieverSummary = summaryByRetriever[config.retrievers[0]]
+  if (!firstRetrieverSummary) throw new Error('No retrieval summary was produced')
+  const summary: RetrievalSummary & UnknownRecord = {
     questions: questions.length,
-    scoredQuestions: summaryByRetriever[config.retrievers[0]].scoredQuestions,
-    unscoredQuestions: summaryByRetriever[config.retrievers[0]].unscoredQuestions,
+    scoredQuestions: firstRetrieverSummary.scoredQuestions,
+    unscoredQuestions: firstRetrieverSummary.unscoredQuestions,
     byRetriever: summaryByRetriever,
     byCategory,
     expectations,
@@ -550,8 +606,8 @@ async function main() {
   await shutdownGuard.shutdownOnce()
 }
 
-main().catch(async (error) => {
+main().catch(async (error: unknown) => {
   await shutdownGuard.shutdownOnce()
-  console.error(error.message)
+  console.error(error instanceof Error ? error.message : String(error))
   process.exit(1)
 })

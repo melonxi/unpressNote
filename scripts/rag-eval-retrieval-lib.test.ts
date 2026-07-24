@@ -1,6 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
+export {}
+
 const {
   validateQuestion,
   validateQuestions,
@@ -10,7 +12,7 @@ const {
   mergeCategories,
   buildExpectations,
   buildTopPerQuestionDeltas,
-} = require('./rag-eval-retrieval-lib')
+} = require('./rag-eval-retrieval-lib.ts')
 
 test('validateQuestion accepts a well-formed question', () => {
   assert.doesNotThrow(() => validateQuestion({
@@ -205,7 +207,7 @@ const os = require('node:os')
 const path = require('node:path')
 
 const { writeProfile } = require('../electron/embedding/indexProfile')
-const { assertEvalProfileMatchesIndex } = require('./rag-eval-retrieval-lib')
+const { assertEvalProfileMatchesIndex } = require('./rag-eval-retrieval-lib.ts')
 
 function makeTempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'aidoc-rag-eval-lib-'))
@@ -274,9 +276,9 @@ test('assertEvalProfileMatchesIndex returns the stored profile when configs matc
 const {
   buildReport,
   formatTerminalSummary,
-} = require('./rag-eval-retrieval-lib')
+} = require('./rag-eval-retrieval-lib.ts')
 
-const { computeWinner, computeDeltas } = require('./rag-eval-retrieval-lib')
+const { computeWinner, computeDeltas } = require('./rag-eval-retrieval-lib.ts')
 
 test('computeWinner: both unscored returns "unscored"', () => {
   assert.equal(
@@ -365,7 +367,15 @@ test('computeDeltas returns empty array when only one retriever ran', () => {
   assert.deepEqual(computeDeltas({ vector: { hitRateAtK: 0.5, recallAtK: 0.5, mrr: 0.4 } }), [])
 })
 
-function comparisonEntry({ mrr, recall = 1, precision = 1, ndcg = 1, ap = 1, answerReady = true, pointCoverage = 1 }) {
+function comparisonEntry({ mrr, recall = 1, precision = 1, ndcg = 1, ap = 1, answerReady = true, pointCoverage = 1 }: {
+  mrr: number
+  recall?: number
+  precision?: number
+  ndcg?: number
+  ap?: number
+  answerReady?: boolean
+  pointCoverage?: number
+}) {
   return {
     metrics: {
       scored: true,
@@ -840,7 +850,7 @@ test('getCategory: missing tags falls back to ?', () => {
   assert.equal(getCategory({ id: 'x' }), '?')
 })
 
-function makeResult({ id, category, retrievers }) {
+function makeResult({ id, category, retrievers }: { id: string; category: string; retrievers: Record<string, unknown> }) {
   return { id, category, byRetriever: retrievers }
 }
 
@@ -952,7 +962,7 @@ test('buildExpectations: A1 row labels left=hybrid-rerank, right=hybrid-cross-re
     },
   }
   const out = buildExpectations(byCategory)
-  const a1 = out.find((r) => r.name.startsWith('A1'))
+  const a1 = out.find((r: { name: string }) => r.name.startsWith('A1'))
   assert.ok(a1)
   assert.equal(a1.left.retriever, 'hybrid-rerank')
   assert.equal(a1.right.retriever, 'hybrid-cross-rerank')
@@ -974,7 +984,7 @@ test('buildExpectations: A1 row marks counter-example when heuristic wins', () =
       },
     },
   }
-  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  const a1 = buildExpectations(byCategory).find((r: { name: string }) => r.name.startsWith('A1'))
   assert.equal(a1.winner, 'left')
   assert.equal(a1.met, false)
 })
@@ -987,7 +997,7 @@ test('buildExpectations: A2 row uses original vs rewritten on hybrid-rerank', ()
       byRetrieverRewritten: { 'hybrid-rerank': { mrr: 0.85 } },
     },
   }
-  const a2 = buildExpectations(byCategory).find((r) => r.name.startsWith('A2'))
+  const a2 = buildExpectations(byCategory).find((r: { name: string }) => r.name.startsWith('A2'))
   assert.ok(a2)
   assert.equal(a2.left.variant, 'original')
   assert.equal(a2.right.variant, 'rewritten')
@@ -1008,7 +1018,7 @@ test('buildExpectations: A3 row averages over E and F', () => {
       byRetriever: { hybrid: { mrr: 0.40 }, 'multi-query': { mrr: 0.60 } },
     },
   }
-  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  const a3 = buildExpectations(byCategory).find((r: { name: string }) => r.name.startsWith('A3'))
   assert.ok(a3)
   assert.deepEqual(a3.categories, ['E', 'F'])
   assert.equal(a3.left.retriever, 'hybrid')
@@ -1029,7 +1039,7 @@ test('buildExpectations: tie when |delta| < 0.01', () => {
       },
     },
   }
-  const a1 = buildExpectations(byCategory).find((r) => r.name.startsWith('A1'))
+  const a1 = buildExpectations(byCategory).find((r: { name: string }) => r.name.startsWith('A1'))
   assert.equal(a1.winner, 'tie')
   assert.equal(a1.met, false)
 })
@@ -1043,8 +1053,8 @@ test('buildExpectations: handles missing F category gracefully (A1 row absent)',
     },
   }
   const out = buildExpectations(byCategory)
-  assert.equal(out.find((r) => r.name.startsWith('A1')), undefined)
-  assert.ok(out.find((r) => r.name.startsWith('A2')))
+  assert.equal(out.find((r: { name: string }) => r.name.startsWith('A1')), undefined)
+  assert.ok(out.find((r: { name: string }) => r.name.startsWith('A2')))
 })
 
 test('buildExpectations: handles missing G byRetrieverRewritten gracefully', () => {
@@ -1055,7 +1065,7 @@ test('buildExpectations: handles missing G byRetrieverRewritten gracefully', () 
     },
   }
   const out = buildExpectations(byCategory)
-  assert.equal(out.find((r) => r.name.startsWith('A2')), undefined)
+  assert.equal(out.find((r: { name: string }) => r.name.startsWith('A2')), undefined)
 })
 
 test('buildExpectations: A3 row works with E only (F missing)', () => {
@@ -1065,7 +1075,7 @@ test('buildExpectations: A3 row works with E only (F missing)', () => {
       byRetriever: { hybrid: { mrr: 0.50 }, 'multi-query': { mrr: 0.70 } },
     },
   }
-  const a3 = buildExpectations(byCategory).find((r) => r.name.startsWith('A3'))
+  const a3 = buildExpectations(byCategory).find((r: { name: string }) => r.name.startsWith('A3'))
   assert.ok(a3)
   assert.deepEqual(a3.categories, ['E'])
   assert.equal(a3.left.value, 0.50)
@@ -1091,7 +1101,7 @@ test('computeDeltas keeps expand variants adjacent to their base retrievers', ()
     'hybrid-rerank+expand': { hitRateAtK: 0.7, recallAtK: 0.7, mrr: 0.7 },
     'hybrid-rerank': { hitRateAtK: 0.6, recallAtK: 0.6, mrr: 0.6 },
   })
-  assert.deepEqual(deltas.map((d) => d && `${d.from}->${d.to}`), [
+  assert.deepEqual(deltas.map((d: { from: string; to: string } | null) => d && `${d.from}->${d.to}`), [
     'vector->hybrid',
     'hybrid->hybrid-rerank',
     'hybrid-rerank->hybrid-rerank+expand',
@@ -1115,7 +1125,7 @@ test('buildExpectations adds A4 expansion lift on I class PointCov', () => {
     },
   })
 
-  const a4 = expectations.find((item) => item.name === 'A4 context expansion lift on I class')
+  const a4 = expectations.find((item: { name: string }) => item.name === 'A4 context expansion lift on I class')
   assert.equal(a4.metric, 'PointCov')
   assert.equal(a4.left.retriever, 'hybrid-rerank')
   assert.equal(a4.right.retriever, 'hybrid-rerank+expand')

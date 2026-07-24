@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 const {
   getCategory,
   validateQuestions,
-} = require('./rag-eval-retrieval-lib')
+} = require('./rag-eval-retrieval-lib.ts')
 
 const baselinePath = path.join(__dirname, '..', 'docs', 'rag', 'eval', 'baseline-questions.json')
 

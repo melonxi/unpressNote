@@ -22,7 +22,7 @@ const {
   buildAdaptiveOutcomeComparison,
 } = require('./rag-eval-agentic-lib')
 
-const { validateQuestion } = require('./rag-eval-retrieval-lib')
+const { validateQuestion } = require('./rag-eval-retrieval-lib.ts')
 
 function routerQuestion(decision, overrides = {}) {
   const defaults = {

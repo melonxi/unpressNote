@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-const { validateQuestions } = require('./rag-eval-retrieval-lib') as {
+const { validateQuestions } = require('./rag-eval-retrieval-lib.ts') as {
   validateQuestions(questions: unknown): void
 }
 

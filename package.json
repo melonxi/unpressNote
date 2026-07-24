@@ -56,7 +56,7 @@
     "test:ci": "npm run test:rag && npm run test:ai-generation && npm run test:preload && npm run test:rag-retrieval && npm run test:embedding && npm run test:inference && npm run test:security && npm run test:mcp && npm run test:metrics && npm run test:store",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
     "eval:rag:baseline": "tsx scripts/rag-eval-baseline.ts",
-    "eval:rag:retrieval": "tsx scripts/rag-eval-retrieval.js",
+    "eval:rag:retrieval": "tsx scripts/rag-eval-retrieval.ts",
     "eval:rag:agentic": "tsx scripts/rag-eval-agentic.js",
     "eval:rag:agentic-rollup": "tsx scripts/rag-eval-agentic-rollup.ts",
     "eval:rag:obbase-real": "tsx scripts/rag-eval-obbase-real.ts",
