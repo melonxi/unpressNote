@@ -1,7 +1,7 @@
-const fs = require('node:fs')
-const path = require('node:path')
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import fs from 'node:fs'
+import path from 'node:path'
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
 const {
   getCategory,
@@ -10,12 +10,25 @@ const {
 
 const baselinePath = path.join(__dirname, '..', 'docs', 'rag', 'eval', 'baseline-questions.json')
 
-function readBaselineQuestions() {
-  return JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
+interface BaselineQuestion {
+  id: string
+  evalSplit?: string
+  relevanceJudgments?: unknown[]
+  hardNegativeNoteIds?: unknown[]
+  hardNegativeChunkIds?: unknown[]
+  routerExpectation?: { decision?: string }
+  answerJudge?: unknown
+  evalObjectives?: string[]
 }
 
-function countByCategory(questions) {
-  const counts = new Map()
+function readBaselineQuestions(): BaselineQuestion[] {
+  const parsed: unknown = JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
+  if (!Array.isArray(parsed)) throw new Error('baseline question fixture must be an array')
+  return parsed as BaselineQuestion[]
+}
+
+function countByCategory(questions: BaselineQuestion[]): Map<string, number> {
+  const counts = new Map<string, number>()
   for (const question of questions) {
     const category = getCategory(question)
     counts.set(category, (counts.get(category) || 0) + 1)
