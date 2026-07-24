@@ -1,7 +1,20 @@
 #!/usr/bin/env node
 
-const fs = require('node:fs')
-const path = require('node:path')
+import fs from 'node:fs'
+import path from 'node:path'
+import {
+  buildBaselineQuestion,
+  classifyFallback,
+  computePointCoverage,
+  renderCapabilityReport,
+  resolveFallbackConfig,
+  rowsToNoteIdMap,
+  validateAnswerPointsExist,
+  validateFallbackCandidates,
+  type FallbackCandidate,
+  type FallbackConfig,
+  type FallbackDiagnosis,
+} from './rag-diagnose-fallback-lib'
 
 const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
 configureQuietNativeLogging(process.env)
@@ -22,54 +35,106 @@ const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEn
 const { generateChatCompletion } = require('../electron/aiGeneration/generationClient')
 const { buildChatProfile } = require('./rag-eval-agentic')
 
-const {
-  classifyFallback,
-  computePointCoverage,
-  validateFallbackCandidates,
-  validateAnswerPointsExist,
-  resolveFallbackConfig,
-  buildBaselineQuestion,
-  renderCapabilityReport,
-  rowsToNoteIdMap,
-} = require('./rag-diagnose-fallback-lib')
-
 const shutdownGuard = createShutdownGuard()
 
-function resolvePath(filePath) {
+interface TextCandidate {
+  pageContent?: string
+  rrfScore?: number
+  rerank?: { score?: number }
+  distance?: number
+  metadata?: {
+    noteId?: string
+    noteid?: string
+    chunkId?: string
+    chunkid?: string
+  }
+}
+
+interface QueryDeps {
+  standaloneQuery(input: { question: string; history: Array<{ role: 'user' | 'assistant'; content: string }>; generate: (input: { messages: unknown[] }) => Promise<{ text: string }> }): Promise<{ rewritten?: string; error?: string | null } | null>
+  expandQuery(input: { question: string; generate: (input: { messages: unknown[] }) => Promise<{ text: string }> }): Promise<{ queries?: string[]; error?: string | null } | null>
+}
+
+interface TableLike {
+  countRows(): Promise<number>
+  query(): { limit(count: number): { toArray(): Promise<unknown[]> } }
+}
+
+interface FallbackRunnerDeps {
+  config: FallbackConfig
+  table: TableLike
+  embeddings: unknown
+  keywordIndex: unknown
+  crossEncoderStrategy: { rerank(input: { query: string; candidates: TextCandidate[]; k: number }): Promise<TextCandidate[]> }
+  queryDeps: QueryDeps
+  chatProfile: unknown
+}
+
+interface FallbackCandidateWithHistory extends FallbackCandidate {
+  dialogHistory?: Array<{ role: 'user' | 'assistant'; content: string }>
+}
+
+interface FallbackDiagnostic extends FallbackDiagnosis {
+  id: string
+  question: string
+  intendedKind?: string
+  expectedNoteIds: string[]
+  expectedAnswerPoints: string[]
+  oracleExpandedQueries: string[]
+  systemQueries: string[]
+  rewrittenQuery: string
+  rewriteError: string | null
+  expandError: string | null
+  found_initial: string[]
+  found_initial_pool: string[]
+  found_second_oracle: string[]
+  found_second_system: string[]
+  found_cross_system: string[]
+  missing_initial: string[]
+  missing_initial_pool: string[]
+  missing_second_oracle: string[]
+  missing_second_system: string[]
+  missing_cross_system: string[]
+  [field: string]: unknown
+}
+
+function resolvePath(filePath: string): string {
   return path.isAbsolute(filePath) ? filePath : path.join(process.cwd(), filePath)
 }
 
-function readJson(filePath) {
+function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(resolvePath(filePath), 'utf8'))
 }
 
-function ensureParent(filePath) {
+function ensureParent(filePath: string): string {
   const absolute = resolvePath(filePath)
   fs.mkdirSync(path.dirname(absolute), { recursive: true })
   return absolute
 }
 
-function writeJson(filePath, value) {
+function writeJson(filePath: string, value: unknown): string {
   const absolute = ensureParent(filePath)
   fs.writeFileSync(absolute, `${JSON.stringify(value, null, 2)}\n`)
   return absolute
 }
 
-function writeText(filePath, value) {
+function writeText(filePath: string, value: string): string {
   const absolute = ensureParent(filePath)
   fs.writeFileSync(absolute, value)
   return absolute
 }
 
-function candidateText(candidates) {
+function candidateText(candidates: TextCandidate[]): string {
   return candidates.map((candidate) => candidate?.pageContent || '').join('\n')
 }
 
-function coverageFor(candidate, candidates) {
-  return computePointCoverage(candidate.expectedAnswerPoints, candidateText(candidates))
+function coverageFor(candidate: FallbackCandidate, candidates: TextCandidate[]): ReturnType<typeof computePointCoverage> & { score: number } {
+  const coverage = computePointCoverage(candidate.expectedAnswerPoints, candidateText(candidates))
+  if (coverage.score === null) throw new Error(`Fallback candidate ${candidate.id} has no answer points`)
+  return { ...coverage, score: coverage.score }
 }
 
-function summarizeCandidates(candidates, limit) {
+function summarizeCandidates(candidates: TextCandidate[], limit: number) {
   return candidates.slice(0, limit).map((candidate, index) => ({
     rank: index + 1,
     noteId: candidate.metadata?.noteId || candidate.metadata?.noteid || null,
@@ -89,14 +154,14 @@ async function loadQueryDeps() {
   }
 }
 
-async function buildRowsByNoteId(table) {
+async function buildRowsByNoteId(table: TableLike): Promise<Map<string, string[]>> {
   const count = await table.countRows()
   const rows = count > 0 ? await table.query().limit(count).toArray() : []
   return rowsToNoteIdMap(rows)
 }
 
-async function systemQueriesFor(candidate, { deps, chatProfile }) {
-  const generate = async ({ messages }) => {
+async function systemQueriesFor(candidate: FallbackCandidateWithHistory, { deps, chatProfile }: { deps: QueryDeps; chatProfile: unknown }) {
+  const generate = async ({ messages }: { messages: unknown[] }) => {
     const result = await generateChatCompletion({ profile: chatProfile, messages })
     return { text: result.text || '' }
   }
@@ -122,7 +187,7 @@ async function systemQueriesFor(candidate, { deps, chatProfile }) {
   }
 }
 
-async function initialPoolFor(candidate, { config, table, embeddings, keywordIndex }) {
+async function initialPoolFor(candidate: FallbackCandidate, { config, table, embeddings, keywordIndex }: Pick<FallbackRunnerDeps, 'config' | 'table' | 'embeddings' | 'keywordIndex'>) {
   const result = await retrieveHybridCandidates({
     query: candidate.question,
     k: config.poolN,
@@ -145,7 +210,7 @@ async function initialPoolFor(candidate, { config, table, embeddings, keywordInd
   }
 }
 
-async function runHeuristicQuerySet(candidate, queries, { config, table, embeddings, keywordIndex }) {
+async function runHeuristicQuerySet(candidate: FallbackCandidate, queries: string[], { config, table, embeddings, keywordIndex }: Pick<FallbackRunnerDeps, 'config' | 'table' | 'embeddings' | 'keywordIndex'>): Promise<TextCandidate[]> {
   const result = await retrieveMultiQuery({
     queries,
     k: config.k,
@@ -159,7 +224,7 @@ async function runHeuristicQuerySet(candidate, queries, { config, table, embeddi
   return result.candidates
 }
 
-async function diagnoseCandidate(candidate, deps) {
+async function diagnoseCandidate(candidate: FallbackCandidateWithHistory, deps: FallbackRunnerDeps): Promise<FallbackDiagnostic> {
   const initial = await initialPoolFor(candidate, deps)
   const system = await systemQueriesFor(candidate, {
     deps: deps.queryDeps,
@@ -167,7 +232,7 @@ async function diagnoseCandidate(candidate, deps) {
   })
   const oracleCandidates = await runHeuristicQuerySet(
     candidate,
-    [candidate.question, ...candidate.oracleExpandedQueries],
+    [candidate.question, ...(candidate.oracleExpandedQueries || [])],
     deps,
   )
   const systemCandidates = await runHeuristicQuerySet(candidate, system.queries, deps)
@@ -198,7 +263,7 @@ async function diagnoseCandidate(candidate, deps) {
     question: candidate.question,
     expectedNoteIds: candidate.expectedNoteIds,
     expectedAnswerPoints: candidate.expectedAnswerPoints,
-    oracleExpandedQueries: candidate.oracleExpandedQueries,
+    oracleExpandedQueries: candidate.oracleExpandedQueries || [],
     systemQueries: system.queries,
     rewrittenQuery: system.rewrittenQuery,
     rewriteError: system.rewriteError,
@@ -223,7 +288,7 @@ async function diagnoseCandidate(candidate, deps) {
   }
 }
 
-function countByClassification(diagnostics, classification) {
+function countByClassification(diagnostics: FallbackDiagnostic[], classification: string): number {
   return diagnostics.filter((item) => item.classification === classification).length
 }
 
@@ -303,6 +368,7 @@ async function main() {
   const baselineAdditions = diagnostics
     .map((diagnosis) => {
       const candidate = candidates.find((item) => item.id === diagnosis.id)
+      if (!candidate) throw new Error(`Fallback diagnosis candidate ${diagnosis.id} was not found`)
       return buildBaselineQuestion(candidate, diagnosis)
     })
     .filter(Boolean)

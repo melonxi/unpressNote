@@ -20,7 +20,7 @@ interface CoverageValues {
   cov_cross_system: number
 }
 
-interface FallbackCandidate {
+export interface FallbackCandidate {
   id: string
   question: string
   expectedNoteIds: string[]
@@ -35,13 +35,13 @@ interface FallbackCandidate {
   evalObjectives?: string[]
 }
 
-interface FallbackDiagnosis extends CoverageValues {
+export interface FallbackDiagnosis extends CoverageValues {
   id?: string
   question?: string
   classification: string
 }
 
-interface FallbackConfig {
+export interface FallbackConfig {
   vectorStoreDirectory: string
   candidatesPath: string
   diagnosisJsonPath: string
