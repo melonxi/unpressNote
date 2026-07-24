@@ -4,15 +4,85 @@ import CryptoJS from 'crypto-js'
 
 const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
+export type AiProfileType = 'chat' | 'embedding' | 'ranker' | 'autocomplete' | (string & {})
+export type AiProfileStatus = 'enabled' | 'disabled' | (string & {})
+
+interface ModelOptions {
+  max_tokens: number
+  temperature: number
+  top_p: number
+  n: number
+  frequency_penalty: number
+  presence_penalty: number
+  response_format: { type: string }
+  stop: string[]
+  stream: boolean
+}
+
+interface ModelEndpoint {
+  model: string
+  baseURL: string
+  apiKey: string
+}
+
+interface AzureOpenAiEndpoint {
+  endpoint: string
+  apiKey: string
+  apiVersion: string
+  deployment: string
+}
+
+interface TransformersEndpoint {
+  model: string
+  dtype: string
+}
+
+export interface AiProfile {
+  id: string
+  createdAt: string
+  updatedAt: string
+  status: AiProfileStatus
+  type: AiProfileType
+  interfaceType: string
+  provider: string
+  model?: string
+  apiKey?: string
+  legacyUnsupported?: boolean
+  modelOptions: ModelOptions
+  openai: ModelEndpoint
+  openaiCompatible: ModelEndpoint
+  anthropic: ModelEndpoint
+  azureOpenai: AzureOpenAiEndpoint
+  transformers: TransformersEndpoint
+  ollama?: { model?: string }
+}
+
+export type AiProfileInput = Partial<Omit<AiProfile,
+  'modelOptions' | 'openai' | 'openaiCompatible' | 'anthropic' | 'azureOpenai' | 'transformers'>> & {
+  modelOptions?: Partial<ModelOptions>
+  openai?: Partial<ModelEndpoint>
+  openaiCompatible?: Partial<ModelEndpoint>
+  anthropic?: Partial<ModelEndpoint>
+  azureOpenai?: Partial<AzureOpenAiEndpoint>
+  transformers?: Partial<TransformersEndpoint>
+  ollama?: { model?: string }
+}
+
+type ProfileIdStorageKey =
+  | 'currentChatProfileId'
+  | 'currentEmbeddingProfileId'
+  | 'currentRankerProfileId'
+  | 'currentAutocompleteProfileId'
+
 export const useSettingsStore = defineStore('settings', () => {
-  const aiProfiles = ref([])
-  const currentChatProfileId = ref(null)
-  const currentEmbeddingProfileId = ref(null)
-  const currentRankerProfileId = ref(null)
-  const currentAutocompleteProfileId = ref(null)
+  const aiProfiles = ref<AiProfile[]>([])
+  const currentChatProfileId = ref<string | null>(null)
+  const currentEmbeddingProfileId = ref<string | null>(null)
+  const currentRankerProfileId = ref<string | null>(null)
+  const currentAutocompleteProfileId = ref<string | null>(null)
 
   // 定义配置文件模板
-  const profileTemplate = {
+  const profileTemplate: AiProfile = {
     id: '',
     createdAt: '',
     updatedAt: '',
@@ -62,17 +132,17 @@ export const useSettingsStore = defineStore('settings', () => {
 
   }
 
-  function encryptApiKey(apiKey) {
+  function encryptApiKey(apiKey: string): string {
     return CryptoJS.AES.encrypt(apiKey, ENCRYPTION_KEY).toString()
   }
 
-  function decryptApiKey(encryptedApiKey) {
+  function _decryptApiKey(encryptedApiKey: string): string {
     const bytes = CryptoJS.AES.decrypt(encryptedApiKey, ENCRYPTION_KEY)
     return bytes.toString(CryptoJS.enc.Utf8)
   }
 
-  function normalizeProfile(profile) {
-    const merged = {
+  function normalizeProfile(profile: AiProfileInput): AiProfile {
+    const merged: AiProfile = {
       ...profileTemplate,
       ...profile,
       modelOptions: {
@@ -141,7 +211,7 @@ export const useSettingsStore = defineStore('settings', () => {
     return merged
   }
 
-  function isSelectableProfile(profile, type) {
+  function isSelectableProfile(profile: AiProfile | null | undefined, type: AiProfileType): boolean {
     if (!profile || profile.type !== type || profile.status !== 'enabled' || profile.legacyUnsupported) {
       return false
     }
@@ -157,18 +227,18 @@ export const useSettingsStore = defineStore('settings', () => {
     return true
   }
 
-  function findSelectableProfile(id, type) {
+  function findSelectableProfile(id: string | null, type: AiProfileType): AiProfile | null {
     return aiProfiles.value.find(profile => profile.id === id && isSelectableProfile(profile, type)) || null
   }
 
-  function getFirstSelectableProfile(type) {
+  function getFirstSelectableProfile(type: AiProfileType): AiProfile | null {
     return aiProfiles.value.find(profile => isSelectableProfile(profile, type)) || null
   }
 
   function sanitizeCurrentProfileIds() {
     let changed = false
 
-    const currentProfiles = [
+    const currentProfiles: Array<{ idRef: typeof currentChatProfileId; type: AiProfileType }> = [
       { idRef: currentChatProfileId, type: 'chat' },
       { idRef: currentEmbeddingProfileId, type: 'embedding' },
       { idRef: currentAutocompleteProfileId, type: 'autocomplete' },
@@ -193,7 +263,7 @@ export const useSettingsStore = defineStore('settings', () => {
   function loadProfiles() {
     const storedProfiles = localStorage.getItem('aiProfiles')
     if (storedProfiles) {
-      aiProfiles.value = JSON.parse(storedProfiles).map(profile => normalizeProfile(profile))
+      aiProfiles.value = JSON.parse(storedProfiles).map((profile: AiProfileInput) => normalizeProfile(profile))
     }
     const hadLegacyNullProfileId = [
       'currentChatProfileId',
@@ -212,12 +282,12 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  function getStoredProfileId(storageKey) {
+  function getStoredProfileId(storageKey: ProfileIdStorageKey): string | null {
     const value = localStorage.getItem(storageKey)
     return value && value !== 'null' ? value : null
   }
 
-  function saveProfileId(storageKey, id) {
+  function saveProfileId(storageKey: ProfileIdStorageKey, id: string | null) {
     if (id) {
       localStorage.setItem(storageKey, id)
     } else {
@@ -237,7 +307,7 @@ export const useSettingsStore = defineStore('settings', () => {
     saveProfileId('currentAutocompleteProfileId', currentAutocompleteProfileId.value)
   }
 
-  function addProfile(profile) {
+  function addProfile(profile: AiProfileInput): string {
     console.log("新增AI配置", profile)
     const id = `${profile.provider}_${profile.model}_${Date.now()}`
     const newProfile = normalizeProfile({
@@ -252,7 +322,7 @@ export const useSettingsStore = defineStore('settings', () => {
     return id
   }
 
-  function updateProfile(id, updates) {
+  function updateProfile(id: string, updates: AiProfileInput): boolean {
     const index = aiProfiles.value.findIndex(p => p.id === id)
     if (index !== -1) {
       aiProfiles.value[index] = normalizeProfile({
@@ -267,13 +337,13 @@ export const useSettingsStore = defineStore('settings', () => {
     return false
   }
 
-  function deleteProfile(id) {
+  function deleteProfile(id: string) {
     aiProfiles.value = aiProfiles.value.filter(p => p.id !== id)
     sanitizeCurrentProfileIds()
     saveProfiles()
   }
 
-  function setCurrentChatProfile(id) {
+  function setCurrentChatProfile(id: string | null) {
     const profile = findSelectableProfile(id, 'chat')
     if (profile) {
       currentChatProfileId.value = id
@@ -290,7 +360,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   // 将 getProfileByProviderAndModel 修改为计算属性
   const getProfileByProviderAndModel = computed(() => {
-    return (provider, model) => aiProfiles.value.find(p => p.provider === provider && p.model === model) || null
+    return (provider: string, model: string) => aiProfiles.value.find(p => p.provider === provider && p.model === model) || null
   })
 
   // Add this computed property
@@ -309,7 +379,7 @@ export const useSettingsStore = defineStore('settings', () => {
   })
 
   // Add new functions to set current embedding and ranker profiles
-  function setCurrentEmbeddingProfile(id) {
+  function setCurrentEmbeddingProfile(id: string | null) {
     const profile = findSelectableProfile(id, 'embedding')
     if (profile) {
       currentEmbeddingProfileId.value = id
@@ -319,7 +389,7 @@ export const useSettingsStore = defineStore('settings', () => {
     }
   }
 
-  function setCurrentRankerProfile(id) {
+  function setCurrentRankerProfile(id: string | null) {
     const profile = findSelectableProfile(id, 'ranker')
     if (profile) {
       currentRankerProfileId.value = id
@@ -335,7 +405,7 @@ export const useSettingsStore = defineStore('settings', () => {
   })
 
   // Add new function
-  function setCurrentAutocompleteProfile(id) {
+  function setCurrentAutocompleteProfile(id: string | null) {
     const profile = findSelectableProfile(id, 'autocomplete')
     if (profile) {
       currentAutocompleteProfileId.value = id
@@ -349,10 +419,10 @@ export const useSettingsStore = defineStore('settings', () => {
   loadProfiles()
 
   // Add new state for model download status
-  const modelDownloadStatus = ref(new Map())
+  const modelDownloadStatus = ref(new Map<string, unknown>())
 
   // Add function to update download status
-  function updateModelDownloadStatus(modelId, status) {
+  function updateModelDownloadStatus(modelId: string, status: unknown) {
     modelDownloadStatus.value.set(modelId, status)
   }
 
@@ -388,5 +458,3 @@ export const useSettingsStore = defineStore('settings', () => {
     updateModelDownloadStatus,
   }
 })
-
-
