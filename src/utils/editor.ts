@@ -21,6 +21,7 @@ import TableHeader from '@tiptap/extension-table-header'
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import MarkdownIt from 'markdown-it'
+import type { JSONContent } from '@tiptap/core'
 
 const extensions = [
   Document,
@@ -46,17 +47,17 @@ const extensions = [
   TableHeader,
 ]
 
-export const htmlToJson = (html) => {
-  const cleanHtml = (html) => {
+const cleanHtml = (html: string): string => {
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     return doc.body.innerHTML;
-  };
+}
 
+export const htmlToJson = (html: string): JSONContent => {
   return generateJSON(cleanHtml(html), extensions);
 }
 
-export const markdownToHtml = (markdown) => {
+export const markdownToHtml = (markdown: string): string => {
   const md = new MarkdownIt()
   return md.render(markdown)
 }
