@@ -1,7 +1,8 @@
 import { defineStore } from 'pinia'
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 import { ref, computed, toRaw } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { JSONContent } from '@tiptap/core'
 import { useNoteOverviewStore } from './noteOverviewStore'
 import { useDocChatStore } from './docChatStore'
 import { useRagStore } from './ragStore'
@@ -13,9 +14,115 @@ import {
   cloneWithFreshStableNodeIds,
   planStableNodeIds,
 } from '@/rag/nodes/stableNodeIds'
-import { buildNodeRecords, toNodeCatalogSnapshot } from '@/rag/nodes/nodeIndex'
+import {
+  buildNodeRecords,
+  toNodeCatalogSnapshot,
+  type NodeIndexRecord,
+} from '@/rag/nodes/nodeIndex'
+import type { StableNodeIdPlan } from '@/rag/nodes/stableNodeIds'
 
-const db = new Dexie('NotesDB')
+type NoteId = string
+type NoteContent = JSONContent
+type StoredNoteContent = NoteContent | string | null
+type NoteMigrationStatus = 'applied' | 'rolled_back' | 'reenabled'
+type NoteEditableField = 'title' | 'parent_id' | 'is_trash' | 'is_in_knowledge_base' | 'is_favorite' | 'content' | 'All'
+type NoteUpdateValue = string | boolean | NoteContent | StoredNote
+
+interface OriginalNoteState {
+  parentId: string
+}
+
+export interface NoteTreeItem {
+  id: NoteId
+  title: string
+  created_at: string
+  updated_at: string
+  parent_id: string | number
+  is_trash: boolean
+  is_in_knowledge_base: boolean
+  is_favorite: boolean
+  _originalState?: OriginalNoteState
+}
+
+interface StoredNote extends NoteTreeItem {
+  content: StoredNoteContent
+}
+
+interface TreeNote extends NoteTreeItem {
+  children?: TreeNote[]
+}
+
+type NoteTreeMap = Record<NoteId, NoteTreeItem>
+type NoteContentMap = Record<NoteId, NoteContent | null | undefined>
+
+type StoredNodeIndexRecord = Omit<NodeIndexRecord, 'isInKnowledgeBase' | 'isTrash'> & {
+  taskCheckedIndex: 'checked' | 'unchecked' | 'not_task'
+  isInKnowledgeBase: 0 | 1
+  isTrash: 0 | 1
+}
+
+interface NodeIdMigrationRecord {
+  id?: number
+  schemaVersion: number
+  kind: string
+  noteId: NoteId
+  status: NoteMigrationStatus
+  createdAt: string
+  appliedAt?: string
+  rolledBackAt?: string
+  reenabledAt?: string
+  beforeUpdatedAt: string | null
+  afterUpdatedAt: string
+  backupContent: StoredNoteContent
+  missingCount: number
+  duplicateCount: number
+}
+
+interface NotesDatabase extends Dexie {
+  notes: Table<StoredNote, NoteId>
+  nodeIndex: Table<StoredNodeIndexRecord, string>
+  nodeIdMigrations: Table<NodeIdMigrationRecord, number>
+}
+
+interface PersistContentOptions {
+  timestamp?: string
+  migrationPlan?: StableNodeIdPlan | null
+  backupContent?: StoredNoteContent | null
+}
+
+interface StableNodeMigrationSummary {
+  scanned: number
+  migrated: number
+  indexed: number
+  skippedRolledBack: number
+  failed: Array<{ noteId: NoteId; message: string }>
+}
+
+function isJsonContent(value: unknown): value is NoteContent {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function toPublicNodeIndexRecord(record: StoredNodeIndexRecord): NodeIndexRecord {
+  const { taskCheckedIndex: _taskCheckedIndex, isInKnowledgeBase, isTrash, ...nodeRecord } = record
+  return {
+    ...nodeRecord,
+    isInKnowledgeBase: isInKnowledgeBase === 1,
+    isTrash: isTrash === 1,
+  }
+}
+
+function getMigrationId(migration: NodeIdMigrationRecord): number {
+  if (migration.id === undefined) {
+    throw new Error(`稳定节点迁移记录缺少数据库 ID：${migration.noteId}`)
+  }
+  return migration.id
+}
+
+const db = new Dexie('NotesDB') as NotesDatabase
 db.version(2).stores({
   notes: '++id, title, content, created_at, updated_at, parent_id, is_trash, is_in_knowledge_base, is_favorite',
 })
@@ -36,16 +143,16 @@ export const useNoteStore = defineStore('notes', () => {
   const globalStore = useGlobalStore()
   const searchStore = useSearchStore()
 
-  const noteTreeMap = ref({})
-  const noteContents = ref({})  // 保留这个，但初始化时不会填充所有内容
-  const openNotes = ref([])
-  const selectedNotes = ref([])
+  const noteTreeMap = ref<NoteTreeMap>({})
+  const noteContents = ref<NoteContentMap>({})  // 保留这个，但初始化时不会填充所有内容
+  const openNotes = ref<NoteTreeItem[]>([])
+  const selectedNotes = ref<NoteId[]>([])
   // A rollback is a persistent per-note opt-out, not a one-shot content edit.
   // This in-memory mirror lets the editor extension honor the IndexedDB state
   // synchronously while all writes still use the database as authority.
-  const stableNodeIdSuppressedNotes = new Set()
+  const stableNodeIdSuppressedNotes = new Set<NoteId>()
 
-  const currentNoteId = ref(null)
+  const currentNoteId = ref<NoteId | null>(null)
   const isInitialized = ref(false)
   const isSelectionMode = ref(false)
   const currentNote = computed(() => {
@@ -54,7 +161,7 @@ export const useNoteStore = defineStore('notes', () => {
   })
 
   const rootNotes = computed(() => {
-    return Object.values(noteTreeMap.value).filter(note => note.parent_id === 0 && !note.is_trash)
+    return Object.values(noteTreeMap.value).filter(note => String(note.parent_id) === '0' && !note.is_trash)
   })
 
   // Add a new computed property for trash notes
@@ -69,25 +176,25 @@ export const useNoteStore = defineStore('notes', () => {
 
   const treeData = computed(() => {
     const allNotes = Object.values(noteTreeMap.value);
-    const rootNotes = [];
-    const childrenMap = new Map();
+    const rootNotes: TreeNote[] = [];
+    const childrenMap = new Map<string | number, TreeNote[]>();
 
     // 只处理非垃圾箱的笔记
     allNotes.forEach(note => {
       if (!note.is_trash) {
-        if (note.parent_id === '0') {  // 确保使用字符串 '0'
+        if (String(note.parent_id) === '0') {  // 确保使用字符串 '0'
           rootNotes.push({ ...note });
         } else {
           if (!childrenMap.has(note.parent_id)) {
             childrenMap.set(note.parent_id, []);
           }
-          childrenMap.get(note.parent_id).push({ ...note });
+          childrenMap.get(note.parent_id)!.push({ ...note });
         }
       }
     });
 
     // 递归构建树结构
-    function addChildren(node) {
+    function addChildren(node: TreeNote): TreeNote {
       const children = childrenMap.get(node.id) || [];
       return {
         ...node,
@@ -98,7 +205,7 @@ export const useNoteStore = defineStore('notes', () => {
     return rootNotes.map(note => addChildren(note));
   });
 
-  async function initializeNoteTree() {
+  async function initializeNoteTree(): Promise<void> {
 
     try {
       //noteTreeMap.value = {}
@@ -112,7 +219,7 @@ export const useNoteStore = defineStore('notes', () => {
       
       const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
       if (treeStructure) {
-        noteTreeMap.value = JSON.parse(treeStructure)
+        noteTreeMap.value = JSON.parse(treeStructure) as NoteTreeMap
       } else {
         await loadNotesFromDB()
       }
@@ -130,13 +237,14 @@ export const useNoteStore = defineStore('notes', () => {
     isInitialized.value = true
   }
 
-  function parseStoredContent(content) {
+  function parseStoredContent(content: StoredNoteContent | undefined): NoteContent {
     if (!content) return createEmptyContent()
-    const parsed = typeof content === 'string' ? JSON.parse(content) : content
+    const parsed: unknown = typeof content === 'string' ? JSON.parse(content) : content
+    if (!isJsonContent(parsed)) return createEmptyContent()
     return restoreTableAttributes(parsed)
   }
 
-  function prepareStableContent(content) {
+  function prepareStableContent(content: NoteContent): { content: NoteContent; plan: StableNodeIdPlan } {
     const plan = planStableNodeIds(content)
     return {
       content: plan.requiresMigration ? applyStableNodeIdPlan(content, plan) : content,
@@ -144,10 +252,9 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function stripStableNodeIds(content) {
+  function stripStableNodeIds(content: NoteContent): NoteContent {
     const cloned = structuredClone(content)
-    const visit = (node) => {
-      if (!node || typeof node !== 'object') return
+    const visit = (node: JSONContent): void => {
       if (node.attrs && Object.prototype.hasOwnProperty.call(node.attrs, 'nodeId')) {
         delete node.attrs.nodeId
       }
@@ -157,15 +264,15 @@ export const useNoteStore = defineStore('notes', () => {
     return cloned
   }
 
-  async function latestStableNodeMigration(noteId) {
+  async function latestStableNodeMigration(noteId: NoteId): Promise<NodeIdMigrationRecord | null> {
     const records = await db.nodeIdMigrations.where('noteId').equals(noteId).toArray()
     return records.sort((a, b) => Number(b.id || 0) - Number(a.id || 0))[0] || null
   }
 
-  async function refreshStableNodeIdSuppression() {
+  async function refreshStableNodeIdSuppression(): Promise<void> {
     stableNodeIdSuppressedNotes.clear()
     const records = await db.nodeIdMigrations.toArray()
-    const latestByNote = new Map()
+    const latestByNote = new Map<NoteId, NodeIdMigrationRecord>()
     for (const record of records) {
       const previous = latestByNote.get(record.noteId)
       if (!previous || Number(record.id || 0) > Number(previous.id || 0)) {
@@ -177,11 +284,15 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function isStableNodeIdMigrationSuppressed(noteId) {
+  function isStableNodeIdMigrationSuppressed(noteId: NoteId): boolean {
     return stableNodeIdSuppressedNotes.has(noteId)
   }
 
-  function buildIndexRecords(note, content, updatedAt = note.updated_at) {
+  function buildIndexRecords(
+    note: NoteTreeItem,
+    content: NoteContent,
+    updatedAt = note.updated_at,
+  ): NodeIndexRecord[] {
     return buildNodeRecords({
       noteId: note.id,
       document: content,
@@ -192,9 +303,13 @@ export const useNoteStore = defineStore('notes', () => {
     })
   }
 
-  async function replaceNodeIndexInTransaction(note, content, updatedAt = note.updated_at) {
+  async function replaceNodeIndexInTransaction(
+    note: NoteTreeItem,
+    content: NoteContent,
+    updatedAt = note.updated_at,
+  ): Promise<NodeIndexRecord[]> {
     const records = buildIndexRecords(note, content, updatedAt)
-    const persistentRecords = records.map((record) => ({
+    const persistentRecords: StoredNodeIndexRecord[] = records.map((record) => ({
       ...record,
       // IndexedDB keys cannot be boolean. Keep the public taskChecked boolean
       // for consumers, and use separate scalar keys only for DB indexing.
@@ -211,11 +326,15 @@ export const useNoteStore = defineStore('notes', () => {
     return records
   }
 
-  async function persistContentAndNodeIndex(note, content, {
+  async function persistContentAndNodeIndex(
+    note: StoredNote,
+    content: NoteContent,
+    {
     timestamp = new Date().toISOString(),
     migrationPlan = null,
     backupContent = null,
-  } = {}) {
+    }: PersistContentOptions = {},
+  ): Promise<{ content: NoteContent; updatedAt: string }> {
     const storedContent = processTableAttributes(content)
     const updatedNote = { ...note, content: storedContent, updated_at: timestamp }
     await db.transaction('rw', db.notes, db.nodeIndex, db.nodeIdMigrations, async () => {
@@ -240,7 +359,7 @@ export const useNoteStore = defineStore('notes', () => {
     return { content, updatedAt: timestamp }
   }
 
-  async function syncNodeIndexForNote(noteId) {
+  async function syncNodeIndexForNote(noteId: NoteId): Promise<NodeIndexRecord[]> {
     const note = await db.notes.get(noteId)
     if (!note) {
       await db.nodeIndex.where('noteId').equals(noteId).delete()
@@ -274,9 +393,15 @@ export const useNoteStore = defineStore('notes', () => {
     return buildIndexRecords(note, prepared.content)
   }
 
-  async function migrateStableNodeIdsAndNodeIndex() {
+  async function migrateStableNodeIdsAndNodeIndex(): Promise<StableNodeMigrationSummary> {
     const notes = await db.notes.toArray()
-    const summary = { scanned: notes.length, migrated: 0, indexed: 0, skippedRolledBack: 0, failed: [] }
+    const summary: StableNodeMigrationSummary = {
+      scanned: notes.length,
+      migrated: 0,
+      indexed: 0,
+      skippedRolledBack: 0,
+      failed: [],
+    }
     for (const note of notes) {
       try {
         const sourceContent = parseStoredContent(note.content)
@@ -301,22 +426,26 @@ export const useNoteStore = defineStore('notes', () => {
         }
         summary.indexed += 1
       } catch (error) {
-        summary.failed.push({ noteId: note.id, message: error?.message || String(error) })
+        summary.failed.push({ noteId: note.id, message: getErrorMessage(error) })
       }
     }
     if (summary.migrated) saveNoteTreeToLocalStorage()
     return summary
   }
 
-  async function getKnowledgeNodeIndexSnapshot() {
+  async function getKnowledgeNodeIndexSnapshot(): Promise<ReturnType<typeof toNodeCatalogSnapshot>> {
     const records = await db.nodeIndex
       .where('isInKnowledgeBase')
       .equals(1)
       .toArray()
-    return toNodeCatalogSnapshot(records.filter((record) => Number(record.isTrash) !== 1))
+    return toNodeCatalogSnapshot(
+      records
+        .filter((record) => record.isTrash !== 1)
+        .map(toPublicNodeIndexRecord),
+    )
   }
 
-  async function rollbackStableNodeIdMigration(migrationId) {
+  async function rollbackStableNodeIdMigration(migrationId: number): Promise<void> {
     const migration = await db.nodeIdMigrations.get(migrationId)
     if (!migration || migration.status !== 'applied') {
       throw new Error('Stable node-id migration record is not available for rollback')
@@ -343,10 +472,10 @@ export const useNoteStore = defineStore('notes', () => {
     saveNoteTreeToLocalStorage()
   }
 
-  async function reenableStableNodeIds(noteId) {
+  async function reenableStableNodeIds(noteId: NoteId): Promise<NodeIndexRecord[]> {
     const latest = await latestStableNodeMigration(noteId)
     if (latest?.status === 'rolled_back') {
-      await db.nodeIdMigrations.update(latest.id, {
+      await db.nodeIdMigrations.update(getMigrationId(latest), {
         status: 'reenabled',
         reenabledAt: new Date().toISOString(),
       })
@@ -357,12 +486,12 @@ export const useNoteStore = defineStore('notes', () => {
     return records
   }
 
-  async function loadNotesFromDB() {
+  async function loadNotesFromDB(): Promise<void> {
     try {
       const notes = await db.notes.toArray()
-      const treeMap = {}
+      const treeMap: NoteTreeMap = {}
       notes.forEach(note => {
-        const { content, ...noteWithoutContent } = note
+        const { content: _content, ...noteWithoutContent } = note
         treeMap[note.id] = { 
           ...noteWithoutContent, 
           is_trash: note.is_trash || false,
@@ -399,13 +528,13 @@ export const useNoteStore = defineStore('notes', () => {
   // 1. 将noteTreeMap转换为数组notesToSync
   // 2. 遍历notesToSync，根据id判断是否存在，如果存在则更新，不存在则添加
   // 3. 删除数据库中不存在于noteTreeMap中的笔记
-  async function syncNotesToDatabase() {
+  async function syncNotesToDatabase(): Promise<void> {
     try {
       const notesToSync = Object.values(noteTreeMap.value).map(note => {
         // 创建一个新的对象，只包含需要存储的字段
         const sourceContent = toRaw(noteContents.value[note.id])
         const content = sourceContent ? prepareStableContent(sourceContent).content : null
-        const noteForDB = {
+        const noteForDB: StoredNote = {
           id: note.id,
           title: note.title,
           created_at: note.created_at,
@@ -430,7 +559,7 @@ export const useNoteStore = defineStore('notes', () => {
             const existingNote = await db.notes.get(note.id)
             const updatedNote = {
               ...note,
-              content: note.content || existingNote.content || createEmptyContent()
+              content: note.content || existingNote?.content || createEmptyContent()
             }
             await db.notes.update(note.id, updatedNote)
           } else {
@@ -460,11 +589,16 @@ export const useNoteStore = defineStore('notes', () => {
   // 2. 更新noteTreeMap中指定笔记的指定字段或完整笔记结构
   // 3. 将更新后的noteTreeMap保存到localStorage中
   // 注意：由于保存笔记树的localStorage的结构只有一个键值对，所以更新时需要遍历整个noteTreeMap
-  function updateNoteToLocalStorage(noteId, field, updatedData, timestamp) {
-    const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}')
+  function updateNoteToLocalStorage(
+    noteId: NoteId,
+    field: NoteEditableField,
+    updatedData: NoteUpdateValue,
+    timestamp: string,
+  ): void {
+    const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}') as NoteTreeMap
     if (storedTreeMap[noteId]) {
       if (field === 'All') {
-        const { content, ...updatedDataWithoutContent } = updatedData
+        const { content: _content, ...updatedDataWithoutContent } = updatedData as StoredNote
         storedTreeMap[noteId] = {
           ...storedTreeMap[noteId],
           ...updatedDataWithoutContent,
@@ -473,7 +607,7 @@ export const useNoteStore = defineStore('notes', () => {
       } else if (field === 'content') {
         storedTreeMap[noteId].updated_at = timestamp
       } else {
-        storedTreeMap[noteId][field] = updatedData
+        updateTreeNoteField(storedTreeMap[noteId], field, updatedData)
         storedTreeMap[noteId].updated_at = timestamp
       }
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
@@ -487,7 +621,13 @@ export const useNoteStore = defineStore('notes', () => {
   // 2. 更新指定字或完整笔记
   // 3. 更新updated_at
   // 4. 更新数据库
-  async function updateNoteToDatabase(noteId, field, updatedData, timestamp, { migrationPlan = null } = {}) {
+  async function updateNoteToDatabase(
+    noteId: NoteId,
+    field: NoteEditableField,
+    updatedData: NoteUpdateValue,
+    timestamp: string,
+    { migrationPlan = null }: { migrationPlan?: StableNodeIdPlan | null } = {},
+  ): Promise<NoteUpdateValue | undefined> {
     try {
       const note = await db.notes.get(noteId)
       
@@ -496,24 +636,25 @@ export const useNoteStore = defineStore('notes', () => {
         
         if (field === 'All') {
           // 处理表格的 colwidth 数组
+          const fullNote = updatedData as StoredNote
           const fullContent = isStableNodeIdMigrationSuppressed(noteId)
-            ? stripStableNodeIds(updatedData.content)
-            : updatedData.content
+            ? stripStableNodeIds(parseStoredContent(fullNote.content))
+            : parseStoredContent(fullNote.content)
           const processedContent = processTableAttributes(fullContent)
           updatedNote = {
-            ...updatedData,
+            ...fullNote,
             content: processedContent,
             updated_at: timestamp
           }
         } else if (field === 'content') {
-          await persistContentAndNodeIndex(note, updatedData, {
+          await persistContentAndNodeIndex(note, updatedData as NoteContent, {
             timestamp,
             migrationPlan,
             backupContent: note.content,
           })
           return updatedData
         } else {
-          updatedNote[field] = updatedData
+          updateTreeNoteField(updatedNote, field, updatedData)
           updatedNote.updated_at = timestamp
         }
         await db.notes.update(noteId, updatedNote)
@@ -527,10 +668,9 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // 新增：处理表格属性的辅助函数
-  function processTableAttributes(content) {
-    if (!content) return content
+  function processTableAttributes(content: NoteContent): NoteContent {
     
-    const processNode = (node) => {
+    const processNode = (node: JSONContent): JSONContent => {
       if (node.type === 'table') {
         // 如果存在 colwidth 属性且是数组，转换为字符串
         if (node.attrs && Array.isArray(node.attrs.colwidth)) {
@@ -546,37 +686,71 @@ export const useNoteStore = defineStore('notes', () => {
       return node
     }
 
-    return processNode(JSON.parse(JSON.stringify(content)))
+    return processNode(JSON.parse(JSON.stringify(content)) as JSONContent)
+  }
+
+  function updateTreeNoteField(
+    note: NoteTreeItem,
+    field: Exclude<NoteEditableField, 'content' | 'All'>,
+    updatedData: NoteUpdateValue,
+  ): void {
+    switch (field) {
+      case 'title':
+        note.title = String(updatedData).trim()
+        break
+      case 'parent_id':
+        note.parent_id = String(updatedData)
+        break
+      case 'is_trash':
+        note.is_trash = Boolean(updatedData)
+        break
+      case 'is_in_knowledge_base':
+        note.is_in_knowledge_base = Boolean(updatedData)
+        break
+      case 'is_favorite':
+        note.is_favorite = Boolean(updatedData)
+        break
+    }
   }
 
   // 实时增量更新笔记系统
   // 首先更新内存数据noteTreeMap，然后更新本地存储，最后更新数据库
   // 注意：增量更新不会更新noteTreeMap的children，只会更新noteTreeMap本
-  async function updateNoteInEditor(noteId, field, updatedData) {
+  async function updateNoteInEditor(
+    noteId: NoteId,
+    field: NoteEditableField,
+    updatedData: NoteUpdateValue,
+  ): Promise<void> {
     try {
       const note = noteTreeMap.value[noteId]
       if (note) {
         const newTimestamp = new Date().toISOString()
         
-        let dataToPersist = updatedData
-        let migrationPlan = null
+        let dataToPersist: NoteUpdateValue = updatedData
+        let migrationPlan: StableNodeIdPlan | null = null
         if (field === 'content') {
+          const noteContent = updatedData as NoteContent
           if (isStableNodeIdMigrationSuppressed(noteId)) {
-            dataToPersist = stripStableNodeIds(updatedData)
+            dataToPersist = stripStableNodeIds(noteContent)
           } else {
-            const prepared = prepareStableContent(updatedData)
+            const prepared = prepareStableContent(noteContent)
             dataToPersist = prepared.content
             migrationPlan = prepared.plan
           }
           // Update content and timestamp in memory
-          noteContents.value[noteId] = dataToPersist
+          noteContents.value[noteId] = dataToPersist as NoteContent
           note.updated_at = newTimestamp
         } else {
-          const oldValue = note[field]
-          note[field] = typeof updatedData === 'string' ? updatedData.trim() : updatedData
+          const oldTitle = note.title
+          if (field === 'All') {
+            const replacement = updatedData as StoredNote
+            Object.assign(note, replacement)
+          } else {
+            updateTreeNoteField(note, field, updatedData)
+          }
           note.updated_at = newTimestamp
-          
-          if (field === 'title' && oldValue !== updatedData.trim()) {
+
+          if (field === 'title' && oldTitle !== note.title) {
             noteTreeMap.value = { ...noteTreeMap.value }
           }
         }
@@ -591,7 +765,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function createEmptyContent() {
+  function createEmptyContent(): NoteContent {
     const emptyContent = {
       type: 'doc',
       content: [{
@@ -603,10 +777,10 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // 创建新笔记
-  async function createNote(parentId = null, title = 'New Note') {
+  async function createNote(parentId: NoteId | null = null, title = 'New Note'): Promise<NoteId> {
     try {
       const timestamp = new Date().toISOString();
-      const newNote = {
+      const newNote: NoteTreeItem = {
         id: uuidv4(),
         title: title,
         parent_id: parentId || '0',
@@ -624,7 +798,7 @@ export const useNoteStore = defineStore('notes', () => {
       noteContents.value[newNote.id] = content;
 
       // 存储到数据库
-      const noteForDB = {
+      const noteForDB: StoredNote = {
         ...newNote,
         content
       };
@@ -635,7 +809,7 @@ export const useNoteStore = defineStore('notes', () => {
       });
 
       // 更新 localStorage（移除 children）
-      const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}');
+      const storedTreeMap = JSON.parse(localStorage.getItem(NOTE_TREE_KEY) || '{}') as NoteTreeMap;
       storedTreeMap[newNote.id] = newNote;
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap));
 
@@ -650,7 +824,7 @@ export const useNoteStore = defineStore('notes', () => {
 
 
 
-  async function openNote(note) {
+  async function openNote(note: NoteTreeItem): Promise<void> {
     if (!note || !note.id) return
 
     // 若该笔记尚未打开：加载内容并新建 tab
@@ -668,7 +842,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   //打开笔记从id
-  async function openNoteById(noteId) {
+  async function openNoteById(noteId: NoteId): Promise<void> {
     const note = noteTreeMap.value[noteId]
     if (note) {
       openNote(note)
@@ -677,7 +851,7 @@ export const useNoteStore = defineStore('notes', () => {
 
 
 
-  async function deleteNote(noteId, deleteChildren = true) {
+  async function deleteNote(noteId: NoteId, _deleteChildren = true): Promise<void> {
     try {
       const noteToDelete = noteTreeMap.value[noteId];
       if (!noteToDelete) {
@@ -705,12 +879,12 @@ export const useNoteStore = defineStore('notes', () => {
         await window.electronAPI.removeNoteFromVectorStore(noteId)
       } else {
         // Move to trash instead of deleting
-        await moveNoteToTrash(noteId);
+        await moveNoteToTrashWithoutChildren(noteId);
         return;
       }
       noteTreeMap.value = { ...noteTreeMap.value };
       
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise<void>(resolve => setTimeout(resolve, 0));
       
       saveNoteTreeToLocalStorage()
       syncNotesToDatabase()
@@ -721,7 +895,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function closeNote(noteId) {
+  function closeNote(noteId: NoteId): void {
     openNotes.value = openNotes.value.filter(n => n.id !== noteId)
     if (currentNoteId.value === noteId) {
       const nextNote = openNotes.value[0]
@@ -730,11 +904,11 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function setCurrentNote(id) {
+  function setCurrentNote(id: NoteId | null): void {
     currentNoteId.value = id
   }
 
-  async function clearAllNotes() {
+  async function clearAllNotes(): Promise<void> {
     try {
       await db.transaction('rw', db.notes, db.nodeIndex, db.nodeIdMigrations, async () => {
         await db.notes.clear()
@@ -752,18 +926,18 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  function setSelectedNotes(noteIds) {
+  function setSelectedNotes(noteIds: NoteId[]): void {
     selectedNotes.value = noteIds
   }
 
-  async function batchDeleteNotes(noteIds) {
+  async function batchDeleteNotes(noteIds: NoteId[]): Promise<void> {
     for (const noteId of noteIds) {
       await deleteNote(noteId)
     }
     selectedNotes.value = []
   }
 
-  function toggleSelectionMode() {
+  function toggleSelectionMode(): void {
     isSelectionMode.value = !isSelectionMode.value
     if (!isSelectionMode.value) {
       selectedNotes.value = []
@@ -772,13 +946,13 @@ export const useNoteStore = defineStore('notes', () => {
 
 
 
-  async function closeAllNotes() {
+  async function closeAllNotes(): Promise<void> {
     openNotes.value = []
     currentNoteId.value = null
   }
 
   // Add a new function to move a note to trash
-  async function moveNoteToTrashWithoutChildren(noteId) {
+  async function moveNoteToTrashWithoutChildren(noteId: NoteId): Promise<void> {
     try {
       const noteToTrash = noteTreeMap.value[noteId];
       if (!noteToTrash) return;
@@ -811,7 +985,7 @@ export const useNoteStore = defineStore('notes', () => {
 
 
   // 更新 restoreNoteFromTrash 以正确地从垃圾箱恢复笔记
-  async function restoreNoteFromTrash(noteId) {
+  async function restoreNoteFromTrash(noteId: NoteId): Promise<void> {
     try {
       const noteToRestore = noteTreeMap.value[noteId];
       if (!noteToRestore || !noteToRestore.is_trash) return;
@@ -842,7 +1016,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // 3. 化清空垃圾箱的方法
-  async function emptyTrash() {
+  async function emptyTrash(): Promise<void> {
     try {
       // 1. 获取所有垃圾箱中的笔记
       const trashNoteIds = Object.values(noteTreeMap.value)
@@ -886,7 +1060,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function toggleFavorite(noteId) {
+  async function toggleFavorite(noteId: NoteId): Promise<void> {
     try {
       const note = noteTreeMap.value[noteId];
       if (note) {
@@ -903,7 +1077,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function getAllNotes() {
+  async function getAllNotes(): Promise<StoredNote[]> {
     try {
       return await db.notes.toArray()
     } catch (error) {
@@ -912,10 +1086,10 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function getKnowledgeBaseNotesWithContent() {
+  async function getKnowledgeBaseNotesWithContent(): Promise<Array<StoredNote & { content: NoteContent }>> {
     const notes = await getAllNotes()
     const activeNotes = notes.filter(note => note.is_in_knowledge_base && !note.is_trash)
-    const result = []
+    const result: Array<StoredNote & { content: NoteContent }> = []
 
     for (const note of activeNotes) {
       result.push({
@@ -927,36 +1101,36 @@ export const useNoteStore = defineStore('notes', () => {
     return result
   }
 
-  function selectAllNotes() {
+  function selectAllNotes(): void {
     const allNoteIds = Object.keys(noteTreeMap.value).filter(id => !noteTreeMap.value[id].is_trash);
     selectedNotes.value = allNoteIds;
   }
 
-  const expandedNodes = ref({})
+  const expandedNodes = ref<Record<string, boolean>>({})
 
-  function setExpandedNode(nodeId, isExpanded) {
+  function setExpandedNode(nodeId: string, isExpanded: boolean): void {
     expandedNodes.value[nodeId] = isExpanded
   }
 
-  function getExpandedNode(nodeId) {
+  function getExpandedNode(nodeId: string): boolean {
     return expandedNodes.value[nodeId] || false
   }
 
-  function saveExpandedState() {
+  function saveExpandedState(): void {
     localStorage.setItem('expanded-nodes', JSON.stringify(expandedNodes.value))
   }
 
-  function loadExpandedState() {
+  function loadExpandedState(): void {
     const savedState = localStorage.getItem('expanded-nodes')
     if (savedState) {
-      expandedNodes.value = JSON.parse(savedState)
+      expandedNodes.value = JSON.parse(savedState) as Record<string, boolean>
     }
   }
 
   // 添加新的状态
-  const processingNotes = ref(new Set());
+  const processingNotes = ref(new Set<NoteId>());
   
-  async function toggleKnowledgeBaseStatus(noteId) {
+  async function toggleKnowledgeBaseStatus(noteId: NoteId): Promise<void> {
     try {
       const note = noteTreeMap.value[noteId];
       if (note) {
@@ -977,7 +1151,7 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  async function copyNote(noteId) {
+  async function copyNote(noteId: NoteId): Promise<NoteId> {
     try {
       const originalNote = noteTreeMap.value[noteId];
       if (!originalNote) {
@@ -990,7 +1164,7 @@ export const useNoteStore = defineStore('notes', () => {
       }
 
       // 创建新笔记结构，移除 children
-      const newNote = {
+      const newNote: NoteTreeItem = {
         id: uuidv4(),
         title: `${originalNote.title} (副本)`,
         created_at: new Date().toISOString(),
@@ -1017,12 +1191,12 @@ export const useNoteStore = defineStore('notes', () => {
       return newNote.id;
     } catch (error) {
       console.error('复制笔记失败:', error);
-      ElMessage.error(`复制笔记失败: ${error.message}`);
+      ElMessage.error(`复制笔记失败: ${getErrorMessage(error)}`);
       throw error;
     }
   }
 
-  async function moveNote(noteId, targetParentId) {
+  async function moveNote(noteId: NoteId, targetParentId: NoteId): Promise<void> {
     try {
       if (noteId === targetParentId) {
         throw new Error('不能将笔记移动到自身下');
@@ -1041,7 +1215,7 @@ export const useNoteStore = defineStore('notes', () => {
         if (currentParentId === noteId) {
           throw new Error('不能将笔记移动到其子笔记下');
         }
-        currentParentId = noteTreeMap.value[currentParentId]?.parent_id || '0';
+        currentParentId = String(noteTreeMap.value[currentParentId]?.parent_id || '0');
       }
 
       // 更新笔记的 parent_id
@@ -1054,13 +1228,13 @@ export const useNoteStore = defineStore('notes', () => {
       ElMessage.success('笔记移动成功');
     } catch (error) {
       console.error('移动笔记失败:', error);
-      ElMessage.error(error.message || '移动笔记失败');
+      ElMessage.error(getErrorMessage(error) || '移动笔记失败');
       throw error;
     }
   }
 
   // 新增：按需获取笔记内容的函数
-  async function getNoteContent(noteId) {
+  async function getNoteContent(noteId: NoteId): Promise<NoteContent> {
     if (!noteContents.value[noteId]) {
       try {
         const note = await db.notes.get(noteId)
@@ -1092,14 +1266,13 @@ export const useNoteStore = defineStore('notes', () => {
         return createEmptyContent()
       }
     }
-    return noteContents.value[noteId]
+    return noteContents.value[noteId] || createEmptyContent()
   }
 
   // 新增：恢复表格属性的辅助函数
-  function restoreTableAttributes(content) {
-    if (!content) return content
+  function restoreTableAttributes(content: NoteContent): NoteContent {
     
-    const processNode = (node) => {
+    const processNode = (node: JSONContent): JSONContent => {
       if (node.type === 'table') {
         // 如果 colwidth 是字符串，转换回数组
         if (node.attrs && typeof node.attrs.colwidth === 'string') {
@@ -1119,11 +1292,11 @@ export const useNoteStore = defineStore('notes', () => {
       return node
     }
 
-    return processNode(JSON.parse(JSON.stringify(content)))
+    return processNode(JSON.parse(JSON.stringify(content)) as JSONContent)
   }
 
   // 添加新的批量移动到垃圾箱方法
-  async function batchMoveToTrash(noteIds) {
+  async function batchMoveToTrash(noteIds: NoteId[]): Promise<void> {
     try { 
       // 批量处理所有笔记
       for (const noteId of noteIds) {
