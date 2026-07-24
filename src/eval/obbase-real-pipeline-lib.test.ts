@@ -17,7 +17,7 @@ import {
   summarizeStageDiagnostics,
   summarizeKDiagnostics,
   summarizeRealPipelineRecall,
-} from './obbase-real-pipeline-lib.js'
+} from './obbase-real-pipeline-lib'
 
 test('makeImportedTitle namespaces rel path for fixture notes', () => {
   assert.equal(
@@ -266,8 +266,10 @@ test('deriveObbaseMetadataPrior builds note priors from strong structure matches
   })
 
   assert.ok(prior.usedMatches.length > 0)
-  assert.equal(prior.notePriors.get('note-agent-loop').rel, rel)
-  assert.ok(prior.notePriors.get('note-agent-loop').confidence > 0)
+  const notePrior = prior.notePriors.get('note-agent-loop')
+  assert.ok(notePrior)
+  assert.equal(notePrior.rel, rel)
+  assert.ok(notePrior.confidence > 0)
 })
 
 test('deriveObbaseMetadataPrior ignores generic structure matches', () => {

@@ -48,7 +48,7 @@ async function main() {
   }
 
   const keywordIndex = await buildKeywordIndex({ table })
-  const { computeCoverageFromResults } = await import('../src/eval/obbase-real-pipeline-lib.js')
+  const { computeCoverageFromResults } = require('../src/eval/obbase-real-pipeline-lib')
 
   const questions = JSON.parse(fs.readFileSync(QUESTIONS_PATH, 'utf8')).records
   const FOCUS_INDEXES = new Set([0, 6, 8]) // obbase-001 / 007 / 009 (0-indexed)

@@ -14,7 +14,7 @@ import {
   summarizeStageDiagnostics,
   summarizeKDiagnostics,
   summarizeRealPipelineRecall,
-} from './obbase-real-pipeline-lib.js'
+} from './obbase-real-pipeline-lib'
 
 function serializeMetadataPrior(prior) {
   if (!prior) return null

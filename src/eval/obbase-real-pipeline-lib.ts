@@ -1,4 +1,182 @@
-function normalizeForCoverage(value) {
+type UnknownRecord = Record<string, unknown>
+
+export interface ObbaseCorpusNote {
+  rel: string
+  rawMarkdown: string
+}
+
+export interface ImportedObbaseNote {
+  noteId: string
+  rel: string
+}
+
+export interface RetrievalMetadata extends UnknownRecord {
+  noteId?: string
+  chunkId?: string
+  headingPath?: string[]
+  blockType?: string
+  contentHash?: string
+  metadataPrior?: CandidateMetadataPrior
+}
+
+export interface RetrievalDocument extends UnknownRecord {
+  pageContent?: string
+  content?: string
+  metadata?: RetrievalMetadata
+  rank?: number
+  distance?: number
+  keywordScore?: number
+  rerank?: { score?: number }
+  metadataPrior?: CandidateMetadataPrior
+}
+
+export type RetrievalCandidate = RetrievalDocument | unknown[]
+type RerankedCandidate<TCandidate extends RetrievalCandidate> = TCandidate extends RetrievalDocument
+  ? TCandidate & { metadataPrior: CandidateMetadataPrior }
+  : TCandidate
+
+export interface CoverageResult {
+  score: number
+  found?: string[]
+  missing?: string[]
+}
+
+export interface MetadataCatalogEntry {
+  term: string
+  queryText: string
+  rel: string | null
+  noteId: string | null
+  sourceType: string
+  weight: number
+  tokens: string[]
+  normalizedTerm: string
+}
+
+export interface MetadataCatalog {
+  entries: MetadataCatalogEntry[]
+  tokenDocumentFrequency: Map<string, number>
+  stats: { noteCount: number; entryCount: number; tokenCount: number }
+}
+
+export interface MetadataCatalogMatch {
+  term: string
+  queryText: string
+  rel: string
+  noteId: string | null
+  sourceType: string
+  score: number
+  matchedTokens: string[]
+}
+
+interface MetadataCatalogSignal extends MetadataCatalogMatch {
+  signalStrength: 'strong' | 'medium' | 'none'
+  confidence: number
+}
+
+export interface MetadataPriorNote {
+  noteId: string
+  rel: string | null
+  confidence: number
+  rawScore: number
+  matchedTokens: string[]
+  terms: string[]
+  matches: MetadataCatalogSignal[]
+}
+
+export interface ObbaseMetadataPrior {
+  matches: MetadataCatalogMatch[]
+  usedMatches: MetadataCatalogSignal[]
+  notePriors: Map<string, MetadataPriorNote>
+}
+
+type MetadataPriorInput = {
+  notePriors?: Map<string, Partial<MetadataPriorNote>>
+}
+
+export interface CandidateMetadataPrior {
+  applied: boolean
+  originalRank: number
+  adjustedRank: number
+  boost: number
+  noteBoost: number
+  headingBoost: number
+  contentBoost: number
+  rel?: string | null
+  matchedTokens?: string[]
+  terms?: string[]
+}
+
+export interface RetrievalDiagnostics {
+  kValues: number[]
+  coverageByK: Record<string, CoverageResult>
+  sourceHitByK: Record<string, boolean>
+  topRelsByK: Record<string, string[]>
+  topChunks: Array<{
+    rank: number
+    rel: string
+    noteId: string | null
+    chunkId: string | null
+    headingPath: string[]
+    blockType: string | null
+    contentHash: string | null
+    score: number | null
+    preview: string
+  }>
+}
+
+export interface RetrievalDiagnosticsInput {
+  coverageByK?: Record<string, CoverageResult>
+  sourceHitByK?: Record<string, boolean>
+  [field: string]: unknown
+}
+
+export interface KDiagnosticSummary {
+  count: number
+  full: number
+  partial?: number
+  miss?: number
+  mean: number
+  fullRate: number
+  sourceHit: number
+  sourceHitRate: number
+}
+
+export interface PipelineRecord {
+  query?: string
+  sourceRel?: string
+  answerPoints?: string[]
+  cov?: number
+  diagnostics?: RetrievalDiagnosticsInput
+  stageDiagnostics?: Record<string, RetrievalDiagnosticsInput>
+  [field: string]: unknown
+}
+
+export interface PipelineRecallSummary {
+  count: number
+  full: number
+  partial: number
+  miss: number
+  mean: number
+  fullRate: number
+  deltaFullRate: number | null
+  verdict: string
+}
+
+export interface RealPipelineReport {
+  generatedAt: string
+  config: {
+    corpusNotes: number
+    importedNotes: number
+    topK: number
+    [field: string]: unknown
+  }
+  summary: PipelineRecallSummary
+  records: PipelineRecord[]
+  kDiagnostics?: Record<string, KDiagnosticSummary> | null
+  stageDiagnostics?: Record<string, Record<string, KDiagnosticSummary>> | null
+}
+
+function normalizeForCoverage(value: unknown): string {
   return String(value || '')
     .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
     .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
@@ -11,11 +189,11 @@ function normalizeForCoverage(value) {
     .toLowerCase()
 }
 
-export function makeImportedTitle(relPath) {
+export function makeImportedTitle(relPath: string): string {
   return `[ObBase Eval] ${relPath}`
 }
 
-export function resultsToEvidenceText(results) {
+export function resultsToEvidenceText(results: unknown): string {
   return (Array.isArray(results) ? results : [])
     .map((item) => {
       const doc = Array.isArray(item) ? item[0] : item
@@ -24,7 +202,7 @@ export function resultsToEvidenceText(results) {
     .join('\n')
 }
 
-export function computeCoverageFromResults(answerPoints, results) {
+export function computeCoverageFromResults(answerPoints: string[] | unknown, results: unknown): CoverageResult {
   const evidence = normalizeForCoverage(resultsToEvidenceText(results))
   const points = Array.isArray(answerPoints) ? answerPoints : []
   const found = []
@@ -40,15 +218,15 @@ export function computeCoverageFromResults(answerPoints, results) {
   }
 }
 
-function compactQueryText(value) {
+function compactQueryText(value: unknown): string {
   return String(value || '').replace(/\s+/g, ' ').trim()
 }
 
-function stripMarkdownExtension(value) {
+function stripMarkdownExtension(value: unknown): string {
   return String(value || '').replace(/\.md$/i, '')
 }
 
-function relToQueryTerms(sourceRel) {
+function relToQueryTerms(sourceRel: unknown): string[] {
   const rel = stripMarkdownExtension(sourceRel)
   const terms = []
   for (const part of rel
@@ -63,7 +241,7 @@ function relToQueryTerms(sourceRel) {
   return [...new Set(terms)]
 }
 
-function answerPointToHint(point) {
+function answerPointToHint(point: unknown): string {
   const text = compactQueryText(point)
   if (!text) return ''
   return text
@@ -72,7 +250,7 @@ function answerPointToHint(point) {
     .slice(0, 80)
 }
 
-function appendUniqueQuery(queries, value, maxQueries) {
+function appendUniqueQuery(queries: string[], value: unknown, maxQueries: number): void {
   const query = compactQueryText(value)
   if (!query) return
   if (query.length > 180) return
@@ -81,7 +259,7 @@ function appendUniqueQuery(queries, value, maxQueries) {
   queries.push(query)
 }
 
-function normalizeQueryTerms(value) {
+function normalizeQueryTerms(value: unknown): string {
   return compactQueryText(
     String(value || '')
       .replace(/[？?！!。；;，,、：:（）()[\]{}"'“”‘’]/g, ' ')
@@ -89,7 +267,7 @@ function normalizeQueryTerms(value) {
   )
 }
 
-function removeConversationalFillers(value) {
+function removeConversationalFillers(value: unknown): string {
   return normalizeQueryTerms(value)
     .replace(/\b(please|pls)\b/gi, ' ')
     .replace(/这个|那个|到底|请问|我看|好像|比如|的话|一下|啊|呀|呢|吗|么|？/g, ' ')
@@ -98,13 +276,13 @@ function removeConversationalFillers(value) {
     .trim()
 }
 
-function extractCodeLikeTerms(value) {
+function extractCodeLikeTerms(value: unknown): string[] {
   return [...String(value || '').matchAll(/[A-Za-z][A-Za-z0-9_.-]{2,}(?:\(\))?/g)]
     .map((match) => match[0])
     .filter((term) => !/^(the|and|for|with)$/i.test(term))
 }
 
-function extractChineseKeyPhrases(value) {
+function extractChineseKeyPhrases(value: unknown): string[] {
   const cleaned = removeConversationalFillers(value)
   return cleaned
     .split(/\s+|[？?！!。；;，,、：:（）()[\]{}"'“”‘’]/)
@@ -163,7 +341,7 @@ const CJK_QUESTION_PHRASES = [
   '怎么修',
 ]
 
-function normalizeCatalogText(value) {
+function normalizeCatalogText(value: unknown): string {
   return compactQueryText(
     stripMarkdownExtension(value)
       .toLowerCase()
@@ -175,7 +353,7 @@ function normalizeCatalogText(value) {
   )
 }
 
-function normalizeCatalogToken(token) {
+function normalizeCatalogToken(token: unknown): string {
   return String(token || '')
     .replace(/\(\)$/g, '')
     .replace(/^[._-]+|[._-]+$/g, '')
@@ -183,7 +361,7 @@ function normalizeCatalogToken(token) {
     .trim()
 }
 
-function addToken(tokens, token) {
+function addToken(tokens: string[], token: unknown): void {
   const normalized = normalizeCatalogToken(token)
   if (!normalized) return
   if (CATALOG_STOPWORDS.has(normalized)) return
@@ -192,7 +370,7 @@ function addToken(tokens, token) {
   tokens.push(normalized)
 }
 
-function addChineseNgrams(tokens, segment) {
+function addChineseNgrams(tokens: string[], segment: unknown): void {
   const text = String(segment || '').trim()
   if (text.length < 2) return
   if (text.length <= 8) addToken(tokens, text)
@@ -204,13 +382,13 @@ function addChineseNgrams(tokens, segment) {
   }
 }
 
-function codeLikeTerms(value) {
+function codeLikeTerms(value: unknown): string[] {
   return [...String(value || '').matchAll(/[A-Za-z][A-Za-z0-9_.-]{1,}(?:\(\))?/g)]
     .map((match) => match[0])
     .filter((term) => !/^(the|and|for|with)$/i.test(term))
 }
 
-function addChineseNumericTokens(tokens, value) {
+function addChineseNumericTokens(tokens: string[], value: unknown): void {
   const text = String(value || '').replace(/[_-]+/g, ' ')
   for (const match of text.matchAll(/([\u4e00-\u9fff]{1,8})\s*([0-9]+)/g)) {
     const prefix = match[1]
@@ -222,15 +400,15 @@ function addChineseNumericTokens(tokens, value) {
   }
 }
 
-function addLatinNumericTokens(tokens, value) {
+function addLatinNumericTokens(tokens: string[], value: unknown): void {
   const text = String(value || '').replace(/[_-]+/g, ' ')
   for (const match of text.matchAll(/\b([A-Za-z][A-Za-z0-9]{1,24})\s+([0-9]+)\b/g)) {
     addToken(tokens, `${match[1]}${match[2]}`)
   }
 }
 
-function tokenizeCatalogText(value, { includeAliases = false } = {}) {
-  const tokens = []
+function tokenizeCatalogText(value: unknown, { includeAliases = false }: { includeAliases?: boolean } = {}): string[] {
+  const tokens: string[] = []
   const raw = String(value || '')
   addChineseNumericTokens(tokens, raw)
   addLatinNumericTokens(tokens, raw)
@@ -266,7 +444,7 @@ function tokenizeCatalogText(value, { includeAliases = false } = {}) {
   return [...new Set(tokens)]
 }
 
-function cleanCatalogTerm(value) {
+function cleanCatalogTerm(value: unknown): string {
   return compactQueryText(
     stripMarkdownExtension(value)
       .replace(/^[0-9]+[_\s-]+/, '')
@@ -275,7 +453,7 @@ function cleanCatalogTerm(value) {
   )
 }
 
-function stripMarkdownInline(value) {
+function stripMarkdownInline(value: unknown): string {
   return compactQueryText(
     String(value || '')
       .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
@@ -286,8 +464,8 @@ function stripMarkdownInline(value) {
   )
 }
 
-function extractMarkdownHeadings(rawMarkdown) {
-  const headings = []
+function extractMarkdownHeadings(rawMarkdown: unknown): string[] {
+  const headings: string[] = []
   for (const line of String(rawMarkdown || '').split(/\r?\n/)) {
     const match = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/)
     if (!match) continue
@@ -297,7 +475,11 @@ function extractMarkdownHeadings(rawMarkdown) {
   return headings
 }
 
-function addCatalogEntry(entries, seen, entry) {
+function addCatalogEntry(
+  entries: MetadataCatalogEntry[],
+  seen: Set<string>,
+  entry: Partial<MetadataCatalogEntry>,
+): void {
   const term = cleanCatalogTerm(entry.term)
   if (!term || term.length > 120) return
   const tokens = tokenizeCatalogText(term)
@@ -308,7 +490,7 @@ function addCatalogEntry(entries, seen, entry) {
   entries.push({
     term,
     queryText: cleanCatalogTerm(entry.queryText || term),
-    rel: entry.rel || null,
+    rel: entry.rel || '',
     noteId: entry.noteId || null,
     sourceType: entry.sourceType || 'metadata',
     weight: Number(entry.weight || 1),
@@ -320,11 +502,14 @@ function addCatalogEntry(entries, seen, entry) {
 export function buildObbaseMetadataCatalog({
   corpus = [],
   imported = [],
-} = {}) {
-  const noteIdByRel = new Map((Array.isArray(imported) ? imported : [])
+}: {
+  corpus?: ObbaseCorpusNote[]
+  imported?: ImportedObbaseNote[]
+} = {}): MetadataCatalog {
+  const noteIdByRel = new Map<string, string>((Array.isArray(imported) ? imported : [])
     .map((item) => [item.rel, item.noteId]))
-  const entries = []
-  const seen = new Set()
+  const entries: MetadataCatalogEntry[] = []
+  const seen = new Set<string>()
   const safeCorpus = Array.isArray(corpus) ? corpus : []
 
   for (const note of safeCorpus) {
@@ -397,7 +582,7 @@ export function buildObbaseMetadataCatalog({
     }
   }
 
-  const tokenDocumentFrequency = new Map()
+  const tokenDocumentFrequency = new Map<string, number>()
   for (const entry of entries) {
     for (const token of new Set(entry.tokens)) {
       tokenDocumentFrequency.set(token, (tokenDocumentFrequency.get(token) || 0) + 1)
@@ -420,7 +605,12 @@ export function searchObbaseMetadataCatalog({
   query,
   maxEntries = 5,
   minScore = 1.25,
-} = {}) {
+}: {
+  catalog?: MetadataCatalog | null
+  query?: string
+  maxEntries?: number
+  minScore?: number
+} = {}): MetadataCatalogMatch[] {
   const entries = Array.isArray(catalog?.entries) ? catalog.entries : []
   const queryTokens = tokenizeCatalogText(query, { includeAliases: true })
   const queryTokenSet = new Set(queryTokens)
@@ -428,7 +618,7 @@ export function searchObbaseMetadataCatalog({
   const compactQuery = normalizedQuery.replace(/\s+/g, '')
   const docFrequency = catalog?.tokenDocumentFrequency || new Map()
   const entryCount = Math.max(1, entries.length)
-  const scored = []
+  const scored: MetadataCatalogMatch[] = []
 
   for (const entry of entries) {
     const entryTokens = Array.isArray(entry.tokens) ? entry.tokens : []
@@ -462,7 +652,7 @@ export function searchObbaseMetadataCatalog({
     scored.push({
       term: entry.term,
       queryText: entry.queryText || entry.term,
-      rel: entry.rel,
+      rel: entry.rel || '',
       noteId: entry.noteId,
       sourceType: entry.sourceType,
       score,
@@ -481,21 +671,21 @@ export function searchObbaseMetadataCatalog({
   return scored.slice(0, maxEntries)
 }
 
-function isChineseNumberedStructureToken(token) {
+function isChineseNumberedStructureToken(token: string): boolean {
   return /[\u4e00-\u9fff]{1,8}[0-9]+$/.test(token)
 }
 
-function isLatinNumberedStructureToken(token) {
+function isLatinNumberedStructureToken(token: string): boolean {
   return /^[a-z][a-z0-9]{1,24}[0-9]+$/.test(token)
 }
 
-function isSpecificLatinStructureToken(token) {
+function isSpecificLatinStructureToken(token: string): boolean {
   return /[a-z]/i.test(token)
     && token.length >= 5
     && !GENERIC_LATIN_STRUCTURE_TOKENS.has(token)
 }
 
-function isQuestionPhraseChineseToken(token) {
+function isQuestionPhraseChineseToken(token: string): boolean {
   const normalized = normalizeCatalogToken(token)
   if (!/[\u4e00-\u9fff]/.test(normalized)) return false
   return CJK_QUESTION_PHRASES.some((phrase) => (
@@ -503,7 +693,7 @@ function isQuestionPhraseChineseToken(token) {
   ))
 }
 
-function isSpecificChineseStructureToken(token) {
+function isSpecificChineseStructureToken(token: string): boolean {
   return /[\u4e00-\u9fff]/.test(token)
     && token.length >= 3
     && !CATALOG_STOPWORDS.has(token)
@@ -511,7 +701,7 @@ function isSpecificChineseStructureToken(token) {
     && !isQuestionPhraseChineseToken(token)
 }
 
-function hasStrongMetadataSignal(query, match) {
+function hasStrongMetadataSignal(query: string, match: MetadataCatalogMatch): boolean {
   const queryTokens = new Set(tokenizeCatalogText(query))
   return (Array.isArray(match?.matchedTokens) ? match.matchedTokens : [])
     .some((token) => queryTokens.has(token)
@@ -520,7 +710,7 @@ function hasStrongMetadataSignal(query, match) {
         || isSpecificLatinStructureToken(token)))
 }
 
-function classifyMetadataSignal(query, match) {
+function classifyMetadataSignal(query: string, match: MetadataCatalogMatch): { strength: 'strong' | 'medium' | 'none'; confidence: number } {
   const queryTokens = new Set(tokenizeCatalogText(query))
   const matchedTokens = (Array.isArray(match?.matchedTokens) ? match.matchedTokens : [])
     .filter((token) => queryTokens.has(token))
@@ -539,7 +729,7 @@ function classifyMetadataSignal(query, match) {
   return { strength: 'none', confidence: 0 }
 }
 
-function mergeUniqueTokens(existing, incoming) {
+function mergeUniqueTokens(existing: string[] | undefined, incoming: string[] | undefined): string[] {
   return [...new Set([...(existing || []), ...(incoming || [])])]
 }
 
@@ -547,22 +737,26 @@ export function deriveObbaseMetadataPrior({
   query,
   catalog,
   maxMatches = 8,
-} = {}) {
+}: {
+  query?: string
+  catalog?: MetadataCatalog | null
+  maxMatches?: number
+} = {}): ObbaseMetadataPrior {
   const inspectedMatches = searchObbaseMetadataCatalog({
     catalog,
     query,
     maxEntries: Math.max(maxMatches * 5, 40),
   })
   const matches = inspectedMatches.slice(0, maxMatches)
-  const usedMatches = []
-  const notePriors = new Map()
+  const usedMatches: MetadataCatalogSignal[] = []
+  const notePriors = new Map<string, MetadataPriorNote>()
 
   for (const match of inspectedMatches) {
     if (usedMatches.length >= maxMatches) break
     if (!match?.noteId) continue
-    const signal = classifyMetadataSignal(query, match)
+    const signal = classifyMetadataSignal(query ?? '', match)
     if (signal.strength === 'none') continue
-    const usedMatch = { ...match, signalStrength: signal.strength, confidence: signal.confidence }
+    const usedMatch: MetadataCatalogSignal = { ...match, signalStrength: signal.strength, confidence: signal.confidence }
     usedMatches.push(usedMatch)
 
     const existing = notePriors.get(match.noteId) || {
@@ -590,49 +784,65 @@ export function deriveObbaseMetadataCatalogQueries({
   catalog,
   maxQueries = 2,
   maxMatches = 5,
-} = {}) {
-  const matches = searchObbaseMetadataCatalog({ catalog, query, maxEntries: maxMatches })
-  const queries = []
-  appendUniqueQuery(queries, query, maxQueries)
+}: {
+  query?: string
+  catalog?: MetadataCatalog | null
+  maxQueries?: number
+  maxMatches?: number
+} = {}): { queries: string[]; matches: MetadataCatalogMatch[]; usedMatches: MetadataCatalogMatch[] } {
+  const safeQuery = query ?? ''
+  const matches = searchObbaseMetadataCatalog({ catalog, query: safeQuery, maxEntries: maxMatches })
+  const queries: string[] = []
+  appendUniqueQuery(queries, safeQuery, maxQueries)
 
-  const usedMatches = matches.filter((match) => hasStrongMetadataSignal(query, match))
+  const usedMatches = matches.filter((match) => hasStrongMetadataSignal(safeQuery, match))
   const matchedTerms = usedMatches
     .map((match) => cleanCatalogTerm(match.queryText || match.term))
     .filter(Boolean)
 
   for (const term of matchedTerms) {
-    appendUniqueQuery(queries, `${query} ${term.slice(0, 90)}`, maxQueries)
+    appendUniqueQuery(queries, `${safeQuery} ${term.slice(0, 90)}`, maxQueries)
   }
 
   return { queries, matches, usedMatches }
 }
 
-function candidateDocument(candidate) {
-  return Array.isArray(candidate) ? candidate[0] : candidate
+function candidateDocument(candidate: RetrievalCandidate): RetrievalDocument {
+  if (!Array.isArray(candidate)) return candidate
+  const document = candidate[0]
+  return document && typeof document === 'object' && !Array.isArray(document)
+    ? document as RetrievalDocument
+    : {}
 }
 
-function candidateScore(candidate) {
-  return Array.isArray(candidate) ? candidate[1] : null
+function candidateScore(candidate: RetrievalCandidate): number | null {
+  if (!Array.isArray(candidate)) return null
+  return typeof candidate[1] === 'number' ? candidate[1] : null
 }
 
-function candidateMetadata(candidate) {
+function candidateMetadata(candidate: RetrievalCandidate): RetrievalMetadata {
   const doc = candidateDocument(candidate)
-  return doc?.metadata || candidate?.metadata || {}
+  return doc.metadata || {}
 }
 
-function candidateContent(candidate) {
+function candidateContent(candidate: RetrievalCandidate): string {
   const doc = candidateDocument(candidate)
-  return doc?.pageContent || doc?.content || candidate?.pageContent || candidate?.content || ''
+  return doc.pageContent || doc.content || ''
 }
 
-function candidateHeadingText(candidate) {
+function candidateHeadingText(candidate: RetrievalCandidate): string {
   const metadata = candidateMetadata(candidate)
   return Array.isArray(metadata.headingPath) ? metadata.headingPath.join(' ') : ''
 }
 
-function cloneCandidateWithMetadataPrior(candidate, metadataPrior, newRank) {
+function cloneCandidateWithMetadataPrior(
+  candidate: RetrievalCandidate,
+  metadataPrior: CandidateMetadataPrior,
+  newRank: number,
+): RetrievalCandidate {
   if (Array.isArray(candidate)) {
-    const [doc, score] = candidate
+    const doc = candidateDocument(candidate)
+    const score = candidateScore(candidate)
     return [
       {
         ...(doc || {}),
@@ -651,13 +861,17 @@ function cloneCandidateWithMetadataPrior(candidate, metadataPrior, newRank) {
   }
 }
 
-function countTokenOverlap(tokens, text) {
+function countTokenOverlap(tokens: string[] | undefined, text: string): number {
   if (!tokens?.length || !text) return 0
   const textTokens = new Set(tokenizeCatalogText(text))
   return tokens.filter((token) => textTokens.has(token)).length
 }
 
-function scoreCandidateMetadataPrior(candidate, priorInfo, originalRank) {
+function scoreCandidateMetadataPrior(
+  candidate: RetrievalCandidate,
+  priorInfo: Partial<MetadataPriorNote> | undefined,
+  originalRank: number,
+): CandidateMetadataPrior {
   if (!priorInfo) {
     return {
       applied: false,
@@ -692,17 +906,20 @@ function scoreCandidateMetadataPrior(candidate, priorInfo, originalRank) {
   }
 }
 
-export function rerankCandidatesWithObbaseMetadataPrior({
-  candidates = [],
+export function rerankCandidatesWithObbaseMetadataPrior<TCandidate extends RetrievalCandidate>({
+  candidates = [] as TCandidate[],
   prior,
-} = {}) {
+}: {
+  candidates?: TCandidate[]
+  prior?: MetadataPriorInput | null
+} = {}): RerankedCandidate<TCandidate>[] {
   const safeCandidates = Array.isArray(candidates) ? candidates : []
-  const notePriors = prior?.notePriors instanceof Map ? prior.notePriors : new Map()
+  const notePriors = prior?.notePriors instanceof Map ? prior.notePriors : new Map<string, Partial<MetadataPriorNote>>()
   const ranked = safeCandidates.map((candidate, index) => {
     const metadata = candidateMetadata(candidate)
     const noteId = metadata.noteId || null
-    const originalRank = Number(candidateDocument(candidate)?.rank || candidate?.rank || index + 1)
-    const metadataPrior = scoreCandidateMetadataPrior(candidate, notePriors.get(noteId), originalRank)
+    const originalRank = Number(candidateDocument(candidate).rank || index + 1)
+    const metadataPrior = scoreCandidateMetadataPrior(candidate, noteId ? notePriors.get(noteId) : undefined, originalRank)
     return { candidate, originalRank, metadataPrior }
   })
 
@@ -717,14 +934,21 @@ export function rerankCandidatesWithObbaseMetadataPrior({
     item.candidate,
     item.metadataPrior,
     index + 1,
-  ))
+  ) as RerankedCandidate<TCandidate>)
 }
 
 export function deriveObbaseQueryOnlyDeterministicQueries({
   query,
   maxQueries = 5,
-} = {}) {
-  const queries = []
+}: {
+  query?: string
+  maxQueries?: number
+  // Kept for source compatibility; query-only generation intentionally
+  // ignores source hints and reference answer points.
+  sourceRel?: string
+  answerPoints?: string[]
+} = {}): string[] {
+  const queries: string[] = []
   appendUniqueQuery(queries, query, maxQueries)
 
   const normalized = normalizeQueryTerms(query)
@@ -747,8 +971,13 @@ export function deriveObbaseDeterministicQueries({
   sourceRel = '',
   answerPoints = [],
   maxQueries = 5,
-} = {}) {
-  const queries = []
+}: {
+  query?: string
+  sourceRel?: string
+  answerPoints?: string[]
+  maxQueries?: number
+} = {}): string[] {
+  const queries: string[] = []
   appendUniqueQuery(queries, query, maxQueries)
 
   const relTerms = relToQueryTerms(sourceRel)
@@ -771,23 +1000,23 @@ export function deriveObbaseDeterministicQueries({
   return queries
 }
 
-function normalizeKValues(kValues) {
+function normalizeKValues(kValues: number | number[]): number[] {
   const values = (Array.isArray(kValues) ? kValues : [kValues])
     .map((value) => Number(value))
     .filter((value) => Number.isInteger(value) && value > 0)
   return [...new Set(values)].sort((a, b) => a - b)
 }
 
-function resultToDocument(result) {
-  return Array.isArray(result) ? result[0] : result
+function resultToDocument(result: RetrievalCandidate): RetrievalDocument {
+  return candidateDocument(result)
 }
 
-function resultToScore(result) {
-  return Array.isArray(result) ? result[1] : null
+function resultToScore(result: RetrievalCandidate): number | null {
+  return candidateScore(result)
 }
 
-function candidateToResult(candidate) {
-  if (Array.isArray(candidate)) return candidate
+function candidateToResult(candidate: RetrievalCandidate): [RetrievalDocument, number | null] {
+  if (Array.isArray(candidate)) return [candidateDocument(candidate), candidateScore(candidate)]
   if (!candidate || typeof candidate !== 'object') return [{ pageContent: '', metadata: {} }, null]
   return [
     {
@@ -798,12 +1027,12 @@ function candidateToResult(candidate) {
   ]
 }
 
-function relForDocument(doc, relByNoteId) {
-  const noteId = doc?.metadata?.noteId
-  return relByNoteId?.get?.(noteId) || noteId || 'unknown'
+function relForDocument(doc: RetrievalDocument, relByNoteId: Map<string, string>): string {
+  const noteId = doc.metadata?.noteId
+  return (noteId ? relByNoteId.get(noteId) : undefined) || noteId || 'unknown'
 }
 
-function previewText(text, maxChars = 220) {
+function previewText(text: unknown, maxChars = 220): string {
   const compact = String(text || '').replace(/\s+/g, ' ').trim()
   return compact.length > maxChars ? `${compact.slice(0, maxChars)}...` : compact
 }
@@ -814,7 +1043,13 @@ export function buildRetrievalDiagnostics({
   sourceRel,
   relByNoteId = new Map(),
   kValues = [5, 10, 20],
-}) {
+}: {
+  answerPoints: string[]
+  results: RetrievalCandidate[]
+  sourceRel: string
+  relByNoteId?: Map<string, string>
+  kValues?: number[]
+}): RetrievalDiagnostics {
   const normalizedKValues = normalizeKValues(kValues)
   const safeResults = Array.isArray(results) ? results : []
   const maxK = normalizedKValues.length ? Math.max(...normalizedKValues) : safeResults.length
@@ -834,9 +1069,9 @@ export function buildRetrievalDiagnostics({
     }
   })
 
-  const coverageByK = {}
-  const sourceHitByK = {}
-  const topRelsByK = {}
+  const coverageByK: Record<string, CoverageResult> = {}
+  const sourceHitByK: Record<string, boolean> = {}
+  const topRelsByK: Record<string, string[]> = {}
   for (const k of normalizedKValues) {
     const subset = safeResults.slice(0, k)
     const topRels = subset.map((result) => relForDocument(resultToDocument(result), relByNoteId))
@@ -860,8 +1095,14 @@ export function buildStageRetrievalDiagnostics({
   sourceRel,
   relByNoteId = new Map(),
   kValues = [5, 10, 20],
-}) {
-  const out = {}
+}: {
+  answerPoints: string[]
+  stages?: Record<string, RetrievalCandidate[]>
+  sourceRel: string
+  relByNoteId?: Map<string, string>
+  kValues?: number[]
+}): Record<string, RetrievalDiagnostics> {
+  const out: Record<string, RetrievalDiagnostics> = {}
   for (const [stageName, candidates] of Object.entries(stages || {})) {
     out[stageName] = buildRetrievalDiagnostics({
       answerPoints,
@@ -874,8 +1115,8 @@ export function buildStageRetrievalDiagnostics({
   return out
 }
 
-export function summarizeKDiagnostics(records, kValues = [5, 10, 20]) {
-  const summary = {}
+export function summarizeKDiagnostics(records: PipelineRecord[], kValues: number[] = [5, 10, 20]): Record<string, KDiagnosticSummary> {
+  const summary: Record<string, KDiagnosticSummary> = {}
   for (const k of normalizeKValues(kValues)) {
     const key = String(k)
     const covs = records
@@ -901,8 +1142,12 @@ export function summarizeKDiagnostics(records, kValues = [5, 10, 20]) {
   return summary
 }
 
-function summarizeDiagnosticsForRecords(records, getDiagnostics, kValues = [5, 10, 20]) {
-  const summary = {}
+function summarizeDiagnosticsForRecords(
+  records: PipelineRecord[],
+  getDiagnostics: (record: PipelineRecord) => RetrievalDiagnosticsInput | undefined,
+  kValues: number[] = [5, 10, 20],
+): Record<string, KDiagnosticSummary> {
+  const summary: Record<string, KDiagnosticSummary> = {}
   for (const k of normalizeKValues(kValues)) {
     const key = String(k)
     const covs = records
@@ -928,11 +1173,15 @@ function summarizeDiagnosticsForRecords(records, getDiagnostics, kValues = [5, 1
   return summary
 }
 
-export function summarizeStageDiagnostics(records, stageNames = [], kValues = [5, 10, 20]) {
+export function summarizeStageDiagnostics(
+  records: PipelineRecord[],
+  stageNames: string[] = [],
+  kValues: number[] = [5, 10, 20],
+): Record<string, Record<string, KDiagnosticSummary>> {
   const names = stageNames.length
     ? stageNames
     : [...new Set(records.flatMap((record) => Object.keys(record.stageDiagnostics || {})))]
-  const summary = {}
+  const summary: Record<string, Record<string, KDiagnosticSummary>> = {}
   for (const stageName of names) {
     summary[stageName] = summarizeDiagnosticsForRecords(
       records,
@@ -943,7 +1192,10 @@ export function summarizeStageDiagnostics(records, stageNames = [], kValues = [5
   return summary
 }
 
-export function summarizeRealPipelineRecall(records, { phase1Summary = null } = {}) {
+export function summarizeRealPipelineRecall(
+  records: PipelineRecord[],
+  { phase1Summary = null }: { phase1Summary?: Pick<PipelineRecallSummary, 'fullRate'> & UnknownRecord | null } = {},
+): PipelineRecallSummary {
   const covs = records.map((r) => Number(r.cov)).filter((n) => Number.isFinite(n))
   const count = covs.length
   const full = covs.filter((n) => n >= 1).length
@@ -965,7 +1217,7 @@ export function summarizeRealPipelineRecall(records, { phase1Summary = null } = 
   return { count, full, partial, miss, mean, fullRate, deltaFullRate, verdict }
 }
 
-export function renderRealPipelineReportMd(report) {
+export function renderRealPipelineReportMd(report: RealPipelineReport): string {
   const summary = report.summary
   const records = Array.isArray(report.records) ? report.records : []
   const kDiagnostics = report.kDiagnostics || null
@@ -1025,13 +1277,13 @@ export function renderRealPipelineReportMd(report) {
     '',
     '| cov | sourceHit@5 | sourceHit@10 | sourceHit@20 | query | source note | answer points |',
     '| ---: | ---: | ---: | ---: | --- | --- | --- |',
-    ...records.filter((r) => r.cov < 1).sort((a, b) => a.cov - b.cov)
+    ...records.filter((r) => (r.cov ?? 0) < 1).sort((a, b) => (a.cov ?? 0) - (b.cov ?? 0))
       .map((r) => {
         const sourceHit = r.diagnostics?.sourceHitByK || {}
         const hit5 = sourceHit['5'] == null ? 'n/a' : String(sourceHit['5'])
         const hit10 = sourceHit['10'] == null ? 'n/a' : String(sourceHit['10'])
         const hit20 = sourceHit['20'] == null ? 'n/a' : String(sourceHit['20'])
-        return `| ${r.cov.toFixed(2)} | ${hit5} | ${hit10} | ${hit20} | ${r.query.replace(/\|/g, '/')} | ${r.sourceRel} | ${r.answerPoints.join(', ').replace(/\|/g, '/')} |`
+        return `| ${(r.cov ?? 0).toFixed(2)} | ${hit5} | ${hit10} | ${hit20} | ${(r.query ?? '').replace(/\|/g, '/')} | ${r.sourceRel ?? ''} | ${(r.answerPoints ?? []).join(', ').replace(/\|/g, '/')} |`
       }),
     '',
   ].join('\n')
