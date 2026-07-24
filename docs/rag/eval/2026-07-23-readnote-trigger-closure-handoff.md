@@ -45,7 +45,7 @@
 - `electron/aiGeneration/ipcHandlers.js:94-96,167-169` — 工具开关：`AIDOC_READNOTE_ENABLE=1`、`AIDOC_KEYWORD_SEARCH_ENABLE=1`（当前默认关闭）。
 - `electron/aiGeneration/tools/adaptiveRagController.js` — 证据门控控制器（12s 预算、级联取消）；**硬兜底注入建议做在这一层或 ipcHandlers 的 agentic loop 层**。
 - `electron/rag/retrieval/contextExpander.js` — 检索侧上下文扩展的既有雏形（备选方案）。
-- 评测入口：`scripts/rag-eval-agentic.js` 及 `scripts/rag-eval-agentic-lib.js`；诊断脚本 `scripts/rag-diagnose-corpus-access.js`。
+- 评测入口：`scripts/rag-eval-agentic.js` 及 `scripts/rag-eval-agentic-lib.js`；诊断脚本 `scripts/rag-diagnose-corpus-access.ts`。
 
 ## 5. 接力任务分步
 

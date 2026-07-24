@@ -120,7 +120,7 @@ export interface KeywordCandidate {
   [key: string]: unknown
 }
 
-interface KeywordIndex {
+export interface KeywordIndex {
   bm25?: { documents?: { size?: unknown } }
   idToRow?: { size?: unknown }
 }

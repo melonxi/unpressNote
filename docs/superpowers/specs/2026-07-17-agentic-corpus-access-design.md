@@ -128,7 +128,7 @@ searchNotes 返回后:
 ## 5. 切片计划
 
 ### Slice 0 — 天花板与可达性诊断(约 1 天,无产品代码)⛔ 不可跳
-- 新脚本 `scripts/rag-diagnose-corpus-access.js`(+`-lib.js`+单测,照 fallback 诊断范式),对 normalized-baseline 的 13 道非全中题做六项测量:
+- 新脚本 `scripts/rag-diagnose-corpus-access.ts`（配套 `-lib.ts` 与单测，遵循 fallback 诊断范式），对 normalized-baseline 的 13 道非全中题做六项测量：
   - **Oracle A0(索引内容天花板)**:expectedAnswerPoints 对该题 source 笔记的全部索引行算覆盖率。只回答"索引里有没有",不直接作为 Slice 1 Gate。
   - **Oracle A1(readNote 可执行天花板,Slice 1 Gate)**:使用与计划中 readNote 相同的去 overlap、sectionId、6000 字符批次和最多 2 次跟进规则;允许 Oracle 选择最佳 section/cursor,测实际可返回 evidence 的覆盖率。A0 过而 A1 不过说明问题在读取协议/预算,不是语料缺失。
   - **Oracle A′(语料长度分布)**:统计每篇笔记总字符数、每 section 字符数、toc 序列化大小——13 题 source 与全语料的超限比例,验证 cursor 是真实可续读而非重复首段。

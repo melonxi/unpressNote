@@ -62,7 +62,7 @@
     "eval:rag:obbase-real": "tsx scripts/rag-eval-obbase-real.ts",
     "eval:rag:recall-probe": "tsx scripts/rag-recall-probe.ts",
     "eval:rag:fallback": "tsx scripts/rag-diagnose-fallback.ts",
-    "eval:rag:corpus-access": "tsx scripts/rag-diagnose-corpus-access.js",
+    "eval:rag:corpus-access": "tsx scripts/rag-diagnose-corpus-access.ts",
     "eval:rerank-batch": "tsx scripts/eval-rerank-batch-vs-single.ts",
     "eval:perf": "tsx scripts/eval-perf-baseline.ts",
     "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.ts"
