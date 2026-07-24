@@ -1,35 +1,53 @@
-const {
+import {
   decodeCursor,
   encodeCursor,
   paginateRows,
   paginateToc,
   prepareModel,
-} = require('../aiGeneration/tools/readNote')
+} from '../aiGeneration/tools/readNote'
 
-const DEFAULT_SEARCH_LIMIT = 5
-const MAX_SEARCH_LIMIT = 10
-const DEFAULT_READ_CHARS = 4000
-const MIN_READ_CHARS = 1000
-const MAX_READ_CHARS = 6000
+type RecordValue = Record<string, unknown>
+type RetrievalRow = [RecordValue, unknown]
+
+export const DEFAULT_SEARCH_LIMIT = 5
+export const MAX_SEARCH_LIMIT = 10
+export const DEFAULT_READ_CHARS = 4000
+export const MIN_READ_CHARS = 1000
+export const MAX_READ_CHARS = 6000
 const MAX_TOC_CHARS = 2000
 
-function clampInteger(value, fallback, min, max) {
+export interface NoteRetrievalVector {
+  performRAG(query: string, limit: number, noteId: string | null, options: RecordValue): Promise<unknown>
+  readNoteRows(noteId: string): Promise<unknown>
+  lastRetrievalTrace?: unknown
+}
+
+export interface NoteRetrievalServiceOptions {
+  ragVector?: NoteRetrievalVector
+}
+
+function asRecord(value: unknown): RecordValue {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : {}
+}
+
+export function clampInteger(value: unknown, fallback: number, min: number, max: number): number {
   const parsed = Number(value)
   if (!Number.isInteger(parsed)) return fallback
   return Math.min(max, Math.max(min, parsed))
 }
 
-function normalizeHeadingPath(value) {
+function normalizeHeadingPath(value: unknown): string[] {
   if (Array.isArray(value)) return value.filter(Boolean).map(String)
-  if (value && typeof value[Symbol.iterator] === 'function') {
-    return Array.from(value).filter(Boolean).map(String)
+  if (value && typeof value === 'object' && Symbol.iterator in value) {
+    return Array.from(value as Iterable<unknown>).filter(Boolean).map(String)
   }
   return []
 }
 
-function mapSearchResult(result, rank) {
-  const [doc, distance] = result
-  const metadata = doc?.metadata || {}
+export function mapSearchResult(result: RetrievalRow, rank: number) {
+  const [rawDocument, distance] = result
+  const document = asRecord(rawDocument)
+  const metadata = asRecord(document.metadata)
   const noteId = String(metadata.noteId ?? metadata.noteid ?? '')
   const chunkIndex = Number(metadata.chunkIndex ?? metadata.chunkindex ?? rank - 1)
   const headingPath = normalizeHeadingPath(metadata.headingPath ?? metadata.headingpath)
@@ -46,42 +64,43 @@ function mapSearchResult(result, rank) {
     contentHash: String(metadata.contentHash ?? metadata.contenthash ?? ''),
     distance: Number.isFinite(numericDistance) ? numericDistance : null,
     score: Number.isFinite(numericDistance) ? Math.max(0, Math.min(1, 1 - numericDistance)) : null,
-    content: String(doc?.pageContent || ''),
+    content: String(document.pageContent || ''),
   }
 }
 
-function createNoteRetrievalService({ ragVector }) {
+function asRetrievalRows(value: unknown): RetrievalRow[] {
+  return (Array.isArray(value) ? value : []).filter((item): item is RetrievalRow => {
+    if (!Array.isArray(item) || item.length < 2) return false
+    return Boolean(asRecord(item[0]).pageContent)
+  })
+}
+
+export function createNoteRetrievalService({ ragVector }: NoteRetrievalServiceOptions) {
   if (!ragVector || typeof ragVector.performRAG !== 'function' || typeof ragVector.readNoteRows !== 'function') {
     throw new Error('createNoteRetrievalService requires ragVector search/read methods')
   }
 
   return {
-    async search({ query, limit = DEFAULT_SEARCH_LIMIT, noteId = null } = {}) {
+    async search({ query, limit = DEFAULT_SEARCH_LIMIT, noteId = null }: { query?: unknown; limit?: unknown; noteId?: unknown } = {}) {
       const normalizedQuery = String(query || '').replace(/\s+/g, ' ').trim()
       if (!normalizedQuery) throw new Error('query is required')
       const normalizedLimit = clampInteger(limit, DEFAULT_SEARCH_LIMIT, 1, MAX_SEARCH_LIMIT)
       const normalizedNoteId = noteId == null ? null : String(noteId).trim() || null
-      const output = await ragVector.performRAG(
-        normalizedQuery,
-        normalizedLimit,
-        normalizedNoteId,
-        { returnTrace: true },
-      )
-      const rawResults = Array.isArray(output) ? output : output?.results
-      const results = (rawResults || [])
-        .filter((item) => Array.isArray(item) && item[0]?.pageContent)
-        .map((item, index) => mapSearchResult(item, index + 1))
+      const output = await ragVector.performRAG(normalizedQuery, normalizedLimit, normalizedNoteId, { returnTrace: true })
+      const outputRecord = asRecord(output)
+      const rawResults = Array.isArray(output) ? output : outputRecord.results
+      const results = asRetrievalRows(rawResults).map((item, index) => mapSearchResult(item, index + 1))
       return {
         status: results.length ? 'ok' : 'no_evidence',
         query: normalizedQuery,
         noteId: normalizedNoteId,
         count: results.length,
         results,
-        trace: Array.isArray(output) ? ragVector.lastRetrievalTrace ?? null : output?.trace ?? null,
+        trace: Array.isArray(output) ? ragVector.lastRetrievalTrace ?? null : outputRecord.trace ?? null,
       }
     },
 
-    async read({ noteId, cursor = null, maxChars = DEFAULT_READ_CHARS } = {}) {
+    async read({ noteId, cursor = null, maxChars = DEFAULT_READ_CHARS }: { noteId?: unknown; cursor?: unknown; maxChars?: unknown } = {}) {
       const normalizedNoteId = String(noteId || '').trim()
       if (!normalizedNoteId) throw new Error('noteId is required')
       const normalizedMaxChars = clampInteger(maxChars, DEFAULT_READ_CHARS, MIN_READ_CHARS, MAX_READ_CHARS)
@@ -130,15 +149,4 @@ function createNoteRetrievalService({ ragVector }) {
       }
     },
   }
-}
-
-module.exports = {
-  DEFAULT_READ_CHARS,
-  DEFAULT_SEARCH_LIMIT,
-  MAX_READ_CHARS,
-  MAX_SEARCH_LIMIT,
-  MIN_READ_CHARS,
-  clampInteger,
-  createNoteRetrievalService,
-  mapSearchResult,
 }
