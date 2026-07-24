@@ -5,7 +5,7 @@ import 'fake-indexeddb/auto'
 import {
   createAgentProposalDatabase,
   createAgentProposalRepository,
-} from './agentProposalRepository.js'
+} from './agentProposalRepository'
 
 test('pending proposals persist and recover after repository restart', async () => {
   const name = `AgentProposalTest-${crypto.randomUUID()}`
@@ -61,9 +61,9 @@ test('failed execution attempts remain pending and are counted', async () => {
     await repository.putPending({ proposalId: 'p1', source: 'mcp', title: 'Draft' })
     await repository.recordAttempt('p1')
     const failed = await repository.recordFailure('p1', 'execution_failed')
-    assert.equal(failed.proposalStatus, 'pending')
-    assert.equal(failed.acceptAttempts, 1)
-    assert.equal(failed.lastErrorCode, 'execution_failed')
+    assert.equal(failed?.proposalStatus, 'pending')
+    assert.equal(failed?.acceptAttempts, 1)
+    assert.equal(failed?.lastErrorCode, 'execution_failed')
   } finally {
     await database.delete()
   }

@@ -1,24 +1,45 @@
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 
-export function createAgentProposalDatabase(name = 'AgentProposalDB') {
-  const database = new Dexie(name)
+export type ProposalStatus = 'pending' | 'accepted' | 'rejected'
+
+export interface AgentProposalInput {
+  proposalId: string
+  proposedAt?: string
+  acceptAttempts?: number
+  lastErrorCode?: string | null
+  [field: string]: unknown
+}
+
+export interface AgentProposalRecord extends AgentProposalInput {
+  proposalStatus: ProposalStatus
+  proposedAt: string
+  acceptAttempts: number
+  lastErrorCode: string | null
+}
+
+export interface AgentProposalDatabase extends Dexie {
+  proposals: Table<AgentProposalRecord, string>
+}
+
+export function createAgentProposalDatabase(name = 'AgentProposalDB'): AgentProposalDatabase {
+  const database = new Dexie(name) as AgentProposalDatabase
   database.version(1).stores({
     proposals: 'proposalId, proposalStatus, source, proposedAt, resolvedAt',
   })
   return database
 }
 
-export function createAgentProposalRepository(database) {
+export function createAgentProposalRepository(database: AgentProposalDatabase) {
   if (!database?.proposals) throw new Error('proposal database is required')
   return {
-    async list() {
+    async list(): Promise<AgentProposalRecord[]> {
       return database.proposals.orderBy('proposedAt').reverse().toArray()
     },
-    async putPending(proposal) {
+    async putPending(proposal: AgentProposalInput): Promise<AgentProposalRecord> {
       return database.transaction('rw', database.proposals, async () => {
         const existing = await database.proposals.get(proposal.proposalId)
         if (existing) return existing
-        const pending = {
+        const pending: AgentProposalRecord = {
           ...proposal,
           proposalStatus: 'pending',
           proposedAt: proposal.proposedAt || new Date().toISOString(),
@@ -29,12 +50,16 @@ export function createAgentProposalRepository(database) {
         return pending
       })
     },
-    async resolve(proposalId, proposalStatus, extra = {}) {
+    async resolve(
+      proposalId: string,
+      proposalStatus: Exclude<ProposalStatus, 'pending'>,
+      extra: Record<string, unknown> = {},
+    ): Promise<AgentProposalRecord> {
       return database.transaction('rw', database.proposals, async () => {
         const current = await database.proposals.get(proposalId)
         if (!current) throw new Error('提案不存在')
         if (current.proposalStatus !== 'pending') return current
-        const resolved = {
+        const resolved: AgentProposalRecord = {
           ...current,
           ...extra,
           proposalStatus,
@@ -44,15 +69,15 @@ export function createAgentProposalRepository(database) {
         return resolved
       })
     },
-    async removePending(proposalId) {
+    async removePending(proposalId: string): Promise<void> {
       const current = await database.proposals.get(proposalId)
       if (current?.proposalStatus === 'pending') await database.proposals.delete(proposalId)
     },
-    async recordAttempt(proposalId) {
+    async recordAttempt(proposalId: string): Promise<AgentProposalRecord | undefined> {
       return database.transaction('rw', database.proposals, async () => {
         const current = await database.proposals.get(proposalId)
         if (!current || current.proposalStatus !== 'pending') return current
-        const updated = {
+        const updated: AgentProposalRecord = {
           ...current,
           acceptAttempts: Number(current.acceptAttempts || 0) + 1,
           lastErrorCode: null,
@@ -61,11 +86,14 @@ export function createAgentProposalRepository(database) {
         return updated
       })
     },
-    async recordFailure(proposalId, lastErrorCode = 'execution_failed') {
+    async recordFailure(
+      proposalId: string,
+      lastErrorCode = 'execution_failed',
+    ): Promise<AgentProposalRecord | undefined> {
       return database.transaction('rw', database.proposals, async () => {
         const current = await database.proposals.get(proposalId)
         if (!current || current.proposalStatus !== 'pending') return current
-        const updated = { ...current, lastErrorCode }
+        const updated: AgentProposalRecord = { ...current, lastErrorCode }
         await database.proposals.put(updated)
         return updated
       })
