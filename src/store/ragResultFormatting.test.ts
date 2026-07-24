@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { formatRagResultForDisplay } from './ragResultFormatting.js'
+import { formatRagResultForDisplay } from './ragResultFormatting'
 
 test('formatRagResultForDisplay handles null keyword scores', () => {
   const line = formatRagResultForDisplay([
