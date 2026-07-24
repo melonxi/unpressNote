@@ -24,7 +24,7 @@ export interface RagCandidate {
   keywordScore?: number
   keywordMatchedTokenCount?: number
   rrfScore?: number
-  sourceRanks?: Record<string, number>
+  sourceRanks?: Record<string, number | null>
   metadata?: RagMetadata
   rerank?: RerankDetails
   [field: string]: unknown
