@@ -68,7 +68,7 @@ test('blocks new windows and main-window navigation', () => {
 })
 
 test('main process source contains no global TLS or site-isolation bypass', () => {
-  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8')
+  const mainSource = fs.readFileSync(path.join(__dirname, '..', 'main.ts'), 'utf8')
   assert.doesNotMatch(mainSource, /ignore-certificate-errors/)
   assert.doesNotMatch(mainSource, /disable-site-isolation-trials/)
 })

@@ -39,41 +39,82 @@ const { registerMcpIpc } = require('./mcp/ipc');
 const { createProposalBridge } = require('./mcp/proposalBridge');
 const { createNoteRetrievalService } = require('./knowledge/noteRetrievalService');
 
+import type { BrowserWindow as ElectronBrowserWindow } from 'electron'
+
+export {}
+
+type Settings = Record<string, unknown>
+
+interface ModelManagerLike {
+  on(event: 'progress', listener: (event: unknown) => void): void
+  purgeStaleRepos(repositories: string[]): Promise<{ purged?: string[] }>
+  status(): unknown
+  ensureReady(): Promise<unknown>
+  purge(kind: unknown): Promise<unknown>
+}
+
+interface InferenceClientLike {
+  shutdown(): Promise<unknown>
+}
+
+interface McpControllerLike {
+  initialize(): Promise<unknown>
+  close(): Promise<unknown>
+}
+
+interface ProposalBridgeLike {
+  close(): void
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function requireModelManager(): ModelManagerLike {
+  if (!modelManager) throw new Error('Inference model manager is not initialized')
+  return modelManager
+}
+
+function requireInferenceClient(): InferenceClientLike {
+  if (!inferenceClient) throw new Error('Inference client is not initialized')
+  return inferenceClient
+}
+
 // 简易 settings 读写（替代 electron-store 10 的 ESM 限制）
-function settingsPath() {
+function settingsPath(): string {
   return path.join(app.getPath('userData'), 'inference-settings.json');
 }
-function readSettings() {
+function readSettings(): Settings {
   try { return JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); }
   catch (_) { return {}; }
 }
-function writeSettings(obj) {
+function writeSettings(obj: Settings): void {
   fs.mkdirSync(path.dirname(settingsPath()), { recursive: true });
   fs.writeFileSync(settingsPath(), JSON.stringify(obj, null, 2));
 }
 
 // 单例：在 app.whenReady 阶段创建，整个进程共享
-let modelManager = null;
-let inferenceClient = null;
-let mainWindow = null;
-let mcpController = null;
-let proposalBridge = null;
+let modelManager: ModelManagerLike | null = null;
+let inferenceClient: InferenceClientLike | null = null;
+let mainWindow: ElectronBrowserWindow | null = null;
+let mcpController: McpControllerLike | null = null;
+let proposalBridge: ProposalBridgeLike | null = null;
 let proposalInboxReady = false;
 let retrievalVerifiedThisSession = false;
 
-function markRetrievalSuccess() {
+function markRetrievalSuccess(): void {
   if (retrievalVerifiedThisSession) return;
   retrievalVerifiedThisSession = true;
   purgeStaleBackupsAfterVerifiedRetrieval([
     ragVector.vectorStoreDirectory,
     chatVectorStore.vectorStoreDirectory,
     noteVectorStore.vectorStoreDirectory,
-  ]).catch((e) => console.warn('purge .bak failed:', e.message));
+  ]).catch((error: unknown) => console.warn('purge .bak failed:', errorMessage(error)));
 }
 
-function createWindow () {
+function createWindow (): void {
   const evalConfig = resolveObbaseRealEvalConfig(process.env);
-  mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     width: 800,
     height: 600,
     webPreferences: {
@@ -84,8 +125,9 @@ function createWindow () {
       webSecurity: true
     }
   });
+  mainWindow = window
 
-  mainWindow.webContents.on('console-message', (_event, level, message, line, sourceId) => {
+  window.webContents.on('console-message', (_event, level, message, line, sourceId) => {
     console.log(`[renderer:${level}] ${message} (${sourceId}:${line})`);
   });
 
@@ -95,8 +137,8 @@ function createWindow () {
 
   if (evalConfig.enabled) {
     console.log(`[obbase-real-eval] loading ${startUrl}`);
-    mainWindow.webContents.once('did-finish-load', async () => {
-      const pageState = await mainWindow.webContents.executeJavaScript(`
+    window.webContents.once('did-finish-load', async () => {
+      const pageState = await window.webContents.executeJavaScript(`
         JSON.stringify({
           href: window.location.href,
           hash: window.location.hash,
@@ -108,40 +150,40 @@ function createWindow () {
   }
 
   if (process.env.NODE_ENV === 'development') {
-    mainWindow.loadURL(startUrl);
+    window.loadURL(startUrl);
   } else if (evalConfig.enabled) {
-    mainWindow.loadFile(resolveRendererHtmlPath(__dirname), { hash: evalConfig.routePath });
+    window.loadFile(resolveRendererHtmlPath(__dirname), { hash: evalConfig.routePath });
   } else {
-    mainWindow.loadFile(resolveRendererHtmlPath(__dirname));
+    window.loadFile(resolveRendererHtmlPath(__dirname));
   }
 
   // 添加向量处理状态通知
-  const notifyVectorStatus = (status) => {
-    mainWindow.webContents.send('vectorProcessingStatus', status);
+  const notifyVectorStatus = (status: unknown): void => {
+    window.webContents.send('vectorProcessingStatus', status);
   };
 
   // 监听 worker 消息并转发
-  ragVector.on('vectorStatus', (status) => {
+  ragVector.on('vectorStatus', (status: unknown) => {
     notifyVectorStatus(status);
   });
 
-  installSessionSecurity(mainWindow.webContents.session);
-  installWebContentsSecurity(mainWindow.webContents, { preventTopLevelNavigation: true });
-  mainWindow.webContents.on('did-attach-webview', (_event, webContents) => {
+  installSessionSecurity(window.webContents.session);
+  installWebContentsSecurity(window.webContents, { preventTopLevelNavigation: true });
+  window.webContents.on('did-attach-webview', (_event, webContents) => {
     installSessionSecurity(webContents.session);
     installWebContentsSecurity(webContents);
   });
-  mainWindow.webContents.on('did-start-loading', () => {
+  window.webContents.on('did-start-loading', () => {
     proposalInboxReady = false;
   });
-  mainWindow.once('closed', () => {
+  window.once('closed', () => {
     proposalInboxReady = false;
     mainWindow = null;
   });
 }
 
 
-async function initializeVectorStores(embeddingConfig) {
+async function initializeVectorStores(embeddingConfig: unknown): Promise<void> {
   await ragVector.initialize(embeddingConfig);
   await noteVectorStore.initialize(embeddingConfig);
   await chatVectorStore.initialize(embeddingConfig);
@@ -158,29 +200,30 @@ app.whenReady().then(() => {
     filePath: path.join(app.getPath('userData'), 'mcp-settings.json'),
     safeStorage,
   });
-  mcpController = createMcpController({
+  const controller = createMcpController({
     configStore: mcpConfigStore,
     retrievalService: createNoteRetrievalService({ ragVector }),
     proposalBridge,
-    onStatusChange: (status) => {
+    onStatusChange: (status: unknown) => {
       if (mainWindow && !mainWindow.isDestroyed()) {
         mainWindow.webContents.send('mcp:status', status);
       }
     },
   });
+  mcpController = controller
   registerMcpIpc(ipcMain, {
-    controller: mcpController,
+    controller,
     proposalBridge,
     getWindow: () => mainWindow,
     markProposalInboxReady: () => { proposalInboxReady = true; },
   });
-  mcpController.initialize().catch((error) => {
-    console.error('[mcp] failed to initialize:', error.message);
+  controller.initialize().catch((error: unknown) => {
+    console.error('[mcp] failed to initialize:', errorMessage(error));
   });
 
   // 初始化推理运行时（ModelManager + InferenceClient 单例）
   const userDataDir = app.getPath('userData');
-  modelManager = createModelManager({
+  const manager = createModelManager({
     userDataDir,
     manifest: modelManifest,
     mirror: readSettings().mirror || 'hf-mirror.com',
@@ -188,28 +231,30 @@ app.whenReady().then(() => {
   });
 
   // 升级清理：把不在当前 manifest 内的旧 repo 目录删掉（一次性、无感）
-  modelManager
+  modelManager = manager
+  manager
     .purgeStaleRepos([modelManifest.embed.repo, modelManifest.rerank.repo])
-    .then((result) => {
+    .then((result: { purged?: string[] }) => {
       if (result.purged?.length) {
         console.log('[inference] purged stale repos:', result.purged.join(', '))
       }
     })
-    .catch((err) => {
-      console.warn('[inference] purgeStaleRepos failed (non-fatal):', err.message)
+    .catch((error: unknown) => {
+      console.warn('[inference] purgeStaleRepos failed (non-fatal):', errorMessage(error))
     })
 
-  inferenceClient = createInferenceClient({
-    modelManager,
+  const client = createInferenceClient({
+    modelManager: manager,
     spawnWorker: () => new Worker(resolveInferenceWorkerPath(__dirname)),
     manifest: modelManifest,
   });
-  setInferenceClientSingleton(inferenceClient);
+  inferenceClient = client;
+  setInferenceClientSingleton(client);
 
   // 转发 modelManager 的 progress 事件给渲染层
-  modelManager.on('progress', (e) => {
+  manager.on('progress', (event: unknown) => {
     for (const w of BrowserWindow.getAllWindows()) {
-      w.webContents.send('inference:progress', e);
+      w.webContents.send('inference:progress', event);
     }
   });
 
@@ -430,19 +475,19 @@ app.whenReady().then(() => {
 
   // 剪切网页内容
   ipcMain.handle('clip-web-content', async (event, url) => {
-    const progressCallback = (status) => {
+    const progressCallback = (status: unknown): void => {
       event.sender.send('clip-progress', status);
     };
     return await clipWebContent(url, progressCallback);
   });
 
   // 推理运行时 IPC
-  ipcMain.handle('inference:status', async () => modelManager.status());
+  ipcMain.handle('inference:status', async () => requireModelManager().status());
   ipcMain.handle('inference:ensureReady', async () => {
-    await modelManager.ensureReady();
+    await requireModelManager().ensureReady();
     return true;
   });
-  ipcMain.handle('inference:purge', async (_event, kind) => modelManager.purge(kind));
+  ipcMain.handle('inference:purge', async (_event, kind) => requireModelManager().purge(kind));
   ipcMain.handle('inference:setMirror', async (_event, mirror) => {
     const s = readSettings();
     s.mirror = mirror;
@@ -464,9 +509,9 @@ app.whenReady().then(() => {
     ].filter(Boolean);
     await runIndexRebuild({
       stores,
-      embedClient: inferenceClient,
-      onProgress: (e) => {
-        for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rag:rebuildProgress', e);
+      embedClient: requireInferenceClient(),
+      onProgress: (event: unknown) => {
+        for (const w of BrowserWindow.getAllWindows()) w.webContents.send('rag:rebuildProgress', event);
       },
     });
     return true;
