@@ -1,8 +1,104 @@
-const { runEvidenceGatedSearch } = require('./adaptiveRagController')
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { attachEvidenceState } = require('./assessmentEngine')
+import { runEvidenceGatedSearch, type AdaptiveRagVector } from './adaptiveRagController'
+import { budgetExceededResult } from './corpusAccessSession'
+import { attachEvidenceState } from './assessmentEngine'
+import type { EvidenceAttempt, EvidenceLedger } from './evidenceLedger'
+import type { RetrievalTrace } from './evidenceReadiness'
+import {
+  DEFAULT_EXPAND_COUNT,
+  DEFAULT_MIN_EXPAND_LENGTH,
+  type ExpandQuery,
+  type Generate,
+  type StandaloneQuery,
+} from './prepareQueries'
 
-const TOOL_DESCRIPTION = [
+type RecordValue = Record<string, unknown>
+type Environment = Record<string, string | undefined>
+
+interface SearchEvidence extends RecordValue {
+  citationId?: unknown
+  noteId?: unknown
+  noteTitle?: unknown
+  source?: unknown
+  headingLabel?: unknown
+  headingPath?: unknown
+  content?: unknown
+  preview?: unknown
+  text?: unknown
+  pageContent?: unknown
+}
+
+interface SearchNotesArgs {
+  query?: unknown
+  k?: unknown
+  noteId?: unknown
+}
+
+interface ParsedSearchNotesArgs {
+  query: string
+  k: number
+  explicitNoteId: string | null
+}
+
+interface ReadHint {
+  noteId: string
+  noteTitle: string
+  headingHint: string[]
+  requiresRead: true
+  reason: 'dominant_note_with_specifics_demand'
+}
+
+interface SearchNotesResult extends RecordValue {
+  evidence: SearchEvidence[]
+  rewrittenQuery: string
+  expandedQueries: string[]
+  noteIdHint: string | null
+  count: number
+  status: 'evidence_found' | 'no_evidence'
+  instruction: string
+  mustPreserveTerms: string[]
+  trace: RetrievalTrace | null
+  readiness?: RecordValue
+  adaptiveTrace?: RecordValue
+  readHint?: ReadHint
+}
+
+interface ZodStringSchema {
+  min(value: number): ZodStringSchema
+  optional(): ZodStringSchema
+  describe(value: string): ZodStringSchema
+}
+
+interface ZodNumberSchema {
+  int(): ZodNumberSchema
+  min(value: number): ZodNumberSchema
+  max(value: number): ZodNumberSchema
+  optional(): ZodNumberSchema
+  describe(value: string): ZodNumberSchema
+}
+
+interface ZodLike {
+  object(value: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+  number(): ZodNumberSchema
+}
+
+interface SearchNotesToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: SearchNotesArgs): Promise<RecordValue>
+}
+
+type ToolFactory = (definition: SearchNotesToolDefinition) => SearchNotesToolDefinition
+
+function asRecord(value: unknown): RecordValue {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : {}
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+export const TOOL_DESCRIPTION = [
   'Search the user’s personal notes (TipTap-stored).',
   'Call this tool whenever the question requires recalling, summarizing, comparing, or quoting',
   'something the user has actually written down. Examples: questions referencing "我之前的笔记",',
@@ -17,17 +113,17 @@ const TOOL_DESCRIPTION = [
 
 const READ_NOTE_DESCRIPTION = 'If the result includes readHint.requiresRead=true, call the separate readNote tool with that noteId before answering.'
 
-function uniquePush(items, value) {
+function uniquePush(items: string[], value: unknown): void {
   const normalized = String(value || '').replace(/\s+/g, ' ').trim()
   if (!normalized || normalized.length > 80) return
   if (!items.includes(normalized)) items.push(normalized)
 }
 
-function extractStrongPhrases(text) {
+function extractStrongPhrases(text: unknown): string[] {
   // Generic online extraction only: no corpus-specific phrase whitelist.
   // Prefer structured anchors (fields, equations, filenames) over ordinary
   // Chinese prose; strong constraint patterns still surface local must-copy spans.
-  const phrases = []
+  const phrases: string[] = []
   const clauses = String(text || '')
     .split(/[。！？!?；;\n]+/)
     .map((item) => item.replace(/\s+/g, ' ').trim())
@@ -50,9 +146,10 @@ function extractStrongPhrases(text) {
   return phrases
 }
 
-function extractMustPreserveTerms(evidence = []) {
-  const terms = []
-  for (const item of evidence || []) {
+export function extractMustPreserveTerms(evidence: unknown = []): string[] {
+  const terms: string[] = []
+  for (const rawItem of (Array.isArray(evidence) ? evidence : [])) {
+    const item = asRecord(rawItem)
     const text = [
       item?.content,
       item?.preview,
@@ -76,10 +173,10 @@ function extractMustPreserveTerms(evidence = []) {
   return terms.slice(0, 30)
 }
 
-function appendUnique(items, additions) {
+function appendUnique(items: string[], additions: unknown): string[] {
   const seen = new Set(items.map((item) => String(item).trim()).filter(Boolean))
   const result = [...items]
-  for (const addition of additions) {
+  for (const addition of (Array.isArray(additions) ? additions : [])) {
     const value = String(addition || '').trim()
     if (!value || seen.has(value)) continue
     seen.add(value)
@@ -88,7 +185,7 @@ function appendUnique(items, additions) {
   return result
 }
 
-function mapPublicEvidenceItem(item, localId, citationId) {
+function mapPublicEvidenceItem(item: SearchEvidence, localId: unknown, citationId: number): SearchEvidence {
   const mapped = { ...item, citationId }
   // Keep the host-only local id out of JSON sent back to the model. Otherwise
   // models can cite it as if it were the public citationId.
@@ -100,12 +197,12 @@ function mapPublicEvidenceItem(item, localId, citationId) {
   return mapped
 }
 
-function deriveDeterministicQueryHints(query) {
+export function deriveDeterministicQueryHints(query: unknown): string[] {
   const text = String(query || '').replace(/\s+/g, ' ').trim()
   if (!text) return []
 
-  const anchors = []
-  const addAnchor = (value) => {
+  const anchors: string[] = []
+  const addAnchor = (value: unknown): void => {
     const normalized = String(value || '')
       .replace(/^[`'"“”‘’《》]+|[`'"“”‘’《》]+$/g, '')
       .replace(/\s+/g, ' ')
@@ -136,33 +233,38 @@ function deriveDeterministicQueryHints(query) {
   return [hint]
 }
 
-function buildEvidenceInstruction(mustPreserveTerms) {
+function buildEvidenceInstruction(mustPreserveTerms: string[]): string {
   const preserveList = mustPreserveTerms.length
     ? ` 本次证据的 mustPreserveTerms：${mustPreserveTerms.join('；')}。其中的字段名、文件名、配置 key、等式、数字与强约束短语须在回答中逐字出现；不要用同义改写替代这些结构化锚点。`
     : ''
   return `只基于返回证据回答。必须使用有效 citationId 的方括号格式引用，例如 [1]；不要用 ①/②、项目序号、笔记名或 chunkId 代替 citationId。引用必须直接支撑同一句里的关键事实；不要引用只是相关但不直接支撑该句的证据。证据里的精确技术术语、字段名、文件名、函数名、配置 key、参数名、等式、默认值与数字必须按原文逐字保留，绝对不要改写成同义泛称或意译措辞。证据里包含"必须"、"只能"、"拒绝复用"这类强约束词的边界条件，要复制完整短语，包含原有空格、符号和强约束词。普通中文叙述结论允许自然改写，但不要丢掉证据中的具体事实。对比、分工、多部分问题、多个条件或边界规则要分别回答每一部分，每个部分都必须明确、显式地回答；不要用合并概括丢掉其中一半。${preserveList}若没有直接支撑某个事实的证据，请删掉该事实或说明证据不足。`
 }
 
-function buildConservativeInstruction(mustPreserveTerms) {
+function buildConservativeInstruction(mustPreserveTerms: string[]): string {
   const base = buildEvidenceInstruction(mustPreserveTerms)
   return `当前证据未被判定为完全充分（可能查询不匹配或排序不确定）。你只能回答证据直接支持的部分，并明确说明缺少哪些证据；不要为了补全而引用不直接支撑的证据，也不要用通用知识补答。${base}`
 }
 
-function hintTerms(value) {
+function hintTerms(value: unknown): string[] {
   const text = String(value || '').toLowerCase()
   const terms = text.match(/[a-z][a-z0-9_.-]{1,}|\d+(?:\.\d+)?(?:\/\d+|%)?|[\u3400-\u9fff]{2,}/g) || []
   return [...new Set(terms.filter((term) => !/^(这个|那个|哪些|多少|怎么|如何|项目|系统|工具|笔记)$/.test(term)))]
 }
 
-function hintAlignmentScore(question, item) {
-  const haystack = [item?.noteTitle, item?.source, item?.headingLabel, ...(item?.headingPath || [])]
+function hintAlignmentScore(question: unknown, item: SearchEvidence): number {
+  const headingPath = Array.isArray(item.headingPath) ? item.headingPath : []
+  const haystack = [item.noteTitle, item.source, item.headingLabel, ...headingPath]
     .filter(Boolean)
     .join(' ')
     .toLowerCase()
   return hintTerms(question).reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0)
 }
 
-function deriveReadHint(question, evidence, { readiness = null, noteIdHint = null } = {}) {
+export function deriveReadHint(
+  question: unknown,
+  evidence: unknown,
+  { readiness = null, noteIdHint = null }: { readiness?: RecordValue | null; noteIdHint?: string | null } = {},
+): ReadHint | null {
   const text = String(question || '')
   const specificsDemand = /多少|几个|哪些|哪.{0,4}(?:个|层|种|条|项|点|步|阶段)|[三四五六七八九十百]+(?:个|层|种|条|项|点|步|阶段)|从.{0,8}到|阈值|评分|清单|步骤|字段|分别|具体|顺序|流程/.test(text)
   if (!specificsDemand || !Array.isArray(evidence)) return null
@@ -172,9 +274,10 @@ function deriveReadHint(question, evidence, { readiness = null, noteIdHint = nul
     || readiness?.answerPolicy === 'abstain_no_evidence'
   ) return null
 
-  const stats = new Map()
-  for (const [index, item] of evidence.entries()) {
-    const noteId = String(item?.noteId || '')
+  const stats = new Map<string, { noteId: string; count: number; firstRank: number; alignment: number; item: SearchEvidence }>()
+  for (const [index, rawItem] of evidence.entries()) {
+    const item = asRecord(rawItem) as SearchEvidence
+    const noteId = String(item.noteId || '')
     if (!noteId) continue
     const current = stats.get(noteId) || {
       noteId,
@@ -206,14 +309,14 @@ function deriveReadHint(question, evidence, { readiness = null, noteIdHint = nul
   const hit = dominant.item
   return {
     noteId: dominant.noteId,
-    noteTitle: hit?.noteTitle || hit?.source || 'Unknown Note',
-    headingHint: Array.isArray(hit?.headingPath) ? hit.headingPath : [],
+    noteTitle: String(hit.noteTitle || hit.source || 'Unknown Note'),
+    headingHint: Array.isArray(hit.headingPath) ? hit.headingPath.map(String) : [],
     requiresRead: true,
     reason: 'dominant_note_with_specifics_demand',
   }
 }
 
-function attachReadHint(result, parsed) {
+function attachReadHint(result: SearchNotesResult, parsed: ParsedSearchNotesArgs): SearchNotesResult {
   const hint = deriveReadHint(parsed.query, result.evidence, {
     readiness: result.readiness,
     noteIdHint: result.noteIdHint,
@@ -226,7 +329,7 @@ function attachReadHint(result, parsed) {
   }
 }
 
-function buildSearchNotesTool({
+export function buildSearchNotesTool({
   tool,
   z,
   ragVector,
@@ -245,7 +348,26 @@ function buildSearchNotesTool({
   toolName = 'searchNotes',
   toolDescription = TOOL_DESCRIPTION,
   allowAutoFallback = true,
-}) {
+}: {
+  tool?: ToolFactory
+  z?: ZodLike
+  ragVector?: AdaptiveRagVector
+  getHistory?: () => unknown
+  generate?: Generate | null
+  standaloneQuery?: StandaloneQuery | null
+  expandQuery?: ExpandQuery | null
+  toEvidenceList?: (results: unknown, options: { getNoteTitle: (noteId: unknown) => string }) => unknown[]
+  noteIdHint?: string | null
+  getNoteTitle?: (noteId: unknown) => string
+  getLastTrace?: (() => RetrievalTrace | null) | null
+  env?: Environment
+  session?: EvidenceLedger | null
+  readNoteAvailable?: boolean
+  signal?: AbortSignal | null
+  toolName?: string
+  toolDescription?: string
+  allowAutoFallback?: boolean
+} = {}): SearchNotesToolDefinition {
   if (typeof tool !== 'function') {
     throw new Error('buildSearchNotesTool requires a `tool` factory from the ai package')
   }
@@ -265,6 +387,12 @@ function buildSearchNotesTool({
     throw new Error('buildSearchNotesTool requires toEvidenceList function')
   }
 
+  const requiredRagVector = ragVector
+  const requiredGenerate = generate
+  const requiredStandaloneQuery = standaloneQuery
+  const requiredExpandQuery = expandQuery
+  const requiredToEvidenceList = toEvidenceList
+
   const inputSchema = z.object({
     query: z.string().min(1).describe('A standalone search query in the user’s language.'),
     k: z.number().int().min(1).max(10).optional().describe('How many evidence chunks to return. Default 5.'),
@@ -275,71 +403,82 @@ function buildSearchNotesTool({
 
   const NO_EVIDENCE_INSTRUCTION = '没有在用户笔记里找到相关证据。若用户问"我的笔记里有没有/是否记录过/有没有写过"某个内容，请明确说明没有在笔记里找到相关记录，不要用通用知识补答，也不要猜测。'
 
-  function buildNoEvidenceInstruction(mustPreserveTerms = []) {
+  function buildNoEvidenceInstruction(mustPreserveTerms: string[] = []): string {
     if (!mustPreserveTerms.length) return NO_EVIDENCE_INSTRUCTION
     return `${NO_EVIDENCE_INSTRUCTION} 当前结果包含未验证的 mustPreserveTerms：${mustPreserveTerms.join('；')}；这些词不能作为已找到答案的依据。`
   }
 
-  function parseExecuteArgs(args) {
+  function parseExecuteArgs(args: SearchNotesArgs): ParsedSearchNotesArgs {
     return {
-      query: args?.query,
-      k: Number.isInteger(args?.k) && args.k > 0 ? args.k : 5,
+      query: typeof args?.query === 'string' ? args.query : '',
+      k: typeof args?.k === 'number' && Number.isInteger(args.k) && args.k > 0 ? args.k : 5,
       explicitNoteId: typeof args?.noteId === 'string' && args.noteId ? args.noteId : null,
     }
   }
 
-  function readTrace() {
+  function readTrace(): RetrievalTrace | null {
     if (typeof getLastTrace !== 'function') return null
     try {
       return getLastTrace() ?? null
     } catch (error) {
-      console.warn('[searchNotes] getLastTrace failed:', error?.message)
+      console.warn('[searchNotes] getLastTrace failed:', errorMessage(error))
       return null
     }
   }
 
-  function mapToGlobalEvidence(localEvidence, attemptId = null) {
+  function mapToGlobalEvidence(localEvidence: unknown, attemptId: string | null = null): SearchEvidence[] {
     if (session) return session.mapEvidence(localEvidence, { sourceTool: toolName, attemptId })
-    return (localEvidence || []).map((item) => {
+    return (Array.isArray(localEvidence) ? localEvidence : []).map((rawItem) => {
+      const item = asRecord(rawItem) as SearchEvidence
       const localId = item.citationId
       const globalId = ++globalCitationCounter
       return mapPublicEvidenceItem(item, localId, globalId)
     })
   }
 
-  async function runBaselineSearch({ query, k, explicitNoteId, attemptId = null }) {
+  async function runBaselineSearch({
+    query,
+    k,
+    explicitNoteId,
+    attemptId = null,
+  }: ParsedSearchNotesArgs & { attemptId?: string | null }): Promise<SearchNotesResult> {
     let rewrittenQuery = query
     try {
-      const standalone = await standaloneQuery({
+      const standalone = await requiredStandaloneQuery({
         question: query,
         history: getHistory(),
-        generate,
+        generate: requiredGenerate,
       })
       if (standalone && typeof standalone.rewritten === 'string' && standalone.rewritten.trim()) {
         rewrittenQuery = standalone.rewritten.trim()
       }
     } catch (error) {
-      console.warn('[searchNotes] standaloneQuery failed, falling back to original query:', error?.message)
+      console.warn('[searchNotes] standaloneQuery failed, falling back to original query:', errorMessage(error))
     }
 
     let expandedQueries = [rewrittenQuery]
     try {
-      const expansion = await expandQuery({ question: rewrittenQuery, generate })
+      const expansion = await requiredExpandQuery({
+        question: rewrittenQuery,
+        generate: requiredGenerate,
+        count: DEFAULT_EXPAND_COUNT,
+        minLength: DEFAULT_MIN_EXPAND_LENGTH,
+      })
       if (
         expansion
         && Array.isArray(expansion.queries)
         && expansion.queries.length > 0
       ) {
-        expandedQueries = expansion.queries
+        expandedQueries = expansion.queries.map(String)
       }
     } catch (error) {
-      console.warn('[searchNotes] expandQuery failed, falling back to single-query:', error?.message)
+      console.warn('[searchNotes] expandQuery failed, falling back to single-query:', errorMessage(error))
     }
     expandedQueries = appendUnique(expandedQueries, deriveDeterministicQueryHints(query))
 
     const targetNoteId = explicitNoteId ?? noteIdHint ?? null
-    const results = await ragVector.performRAG(expandedQueries, k, targetNoteId)
-    const localEvidence = toEvidenceList(results, { getNoteTitle })
+    const results = await requiredRagVector.performRAG(expandedQueries, k, targetNoteId)
+    const localEvidence = requiredToEvidenceList(results, { getNoteTitle })
     const evidence = mapToGlobalEvidence(localEvidence, attemptId)
     const mustPreserveTerms = extractMustPreserveTerms(evidence)
 
@@ -360,18 +499,23 @@ function buildSearchNotesTool({
     }
   }
 
-  async function runAdaptiveSearch({ query, k, explicitNoteId, attemptId = null }) {
+  async function runAdaptiveSearch({
+    query,
+    k,
+    explicitNoteId,
+    attemptId = null,
+  }: ParsedSearchNotesArgs & { attemptId?: string | null }): Promise<SearchNotesResult> {
     const controllerResult = await runEvidenceGatedSearch({
       question: query,
       k,
       explicitNoteId,
       noteIdHint,
-      ragVector,
+      ragVector: requiredRagVector,
       getHistory,
-      generate,
-      standaloneQuery,
-      expandQuery,
-      toEvidenceList,
+      generate: requiredGenerate,
+      standaloneQuery: requiredStandaloneQuery,
+      expandQuery: requiredExpandQuery,
+      toEvidenceList: requiredToEvidenceList,
       getNoteTitle,
       getLastTrace,
       deterministicQueryHints: deriveDeterministicQueryHints(query),
@@ -383,8 +527,8 @@ function buildSearchNotesTool({
     const mustPreserveTerms = extractMustPreserveTerms(evidence)
     const { answerPolicy } = controllerResult.readiness
 
-    let status
-    let instruction
+    let status: SearchNotesResult['status']
+    let instruction: string
     if (answerPolicy === 'abstain_no_evidence') {
       status = 'no_evidence'
       instruction = buildNoEvidenceInstruction(mustPreserveTerms)
@@ -408,23 +552,23 @@ function buildSearchNotesTool({
       instruction,
       mustPreserveTerms,
       trace: controllerResult.trace,
-      readiness: controllerResult.readiness,
-      adaptiveTrace: controllerResult.adaptiveTrace,
+      readiness: controllerResult.readiness as RecordValue,
+      adaptiveTrace: controllerResult.adaptiveTrace as RecordValue,
     }
   }
 
   return tool({
     description: [toolDescription, readNoteAvailable ? READ_NOTE_DESCRIPTION : ''].filter(Boolean).join(' '),
     inputSchema,
-    async execute(args) {
+    async execute(args: SearchNotesArgs): Promise<RecordValue> {
       const parsed = parseExecuteArgs(args)
-      let attempt = null
+      let attempt: EvidenceAttempt | null = null
       if (session) {
         const access = session.consumeAccess()
-        if (!access.ok) return budgetExceededResult(session)
+        if (!access.ok) return { ...budgetExceededResult(session) }
         // Keep the user's original question as the session intent. Tool query
         // rewrites may vary between attempts and must not rebind completeness.
-        session.setQuestion?.(parsed.query, { overwrite: false })
+        session.setQuestion(parsed.query, { overwrite: false })
         attempt = session.beginAttempt({
           toolName,
           strategy: env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
@@ -458,17 +602,9 @@ function buildSearchNotesTool({
           ? { ...withEvidenceState, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
           : withEvidenceState
       } catch (error) {
-        if (attempt) session.failAttempt(attempt.attemptId, error)
+        if (attempt && session) session.failAttempt(attempt.attemptId, error)
         throw error
       }
     },
   })
-}
-
-module.exports = {
-  buildSearchNotesTool,
-  deriveDeterministicQueryHints,
-  extractMustPreserveTerms,
-  deriveReadHint,
-  TOOL_DESCRIPTION,
 }

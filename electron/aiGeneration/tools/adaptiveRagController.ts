@@ -39,7 +39,7 @@ export interface AdaptiveRagVector {
     queries: string[],
     k: number,
     targetNoteId: string | null,
-    options: RetrievalOptions,
+    options?: RetrievalOptions,
   ): Promise<unknown>
 }
 
