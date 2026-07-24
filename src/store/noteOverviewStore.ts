@@ -1,9 +1,76 @@
 import { defineStore } from 'pinia'
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 import { ref, watch } from 'vue'
 import { useAIStore } from './aiChatStore'
 
-const db = new Dexie('NoteOverviewDB')
+export interface Flashcard {
+  id: number
+  question: string
+  answer: string
+}
+
+export interface FlashcardInput {
+  question: string
+  answer: string
+}
+
+interface NoteOverviewRecord {
+  id?: number
+  noteId: string
+  summary?: string
+  keywords?: string[]
+  flashcards?: Flashcard[]
+}
+
+interface NoteOverviewInput extends Omit<NoteOverviewRecord, 'id'> {}
+
+interface NoteOverviewDatabase extends Dexie {
+  noteOverviews: Table<NoteOverviewRecord, number, NoteOverviewInput>
+}
+
+type GeneratedFlashcardsMap = Record<string, Flashcard[]>
+type GeneratedSummariesMap = Record<string, string>
+
+function toErrorDetails(error: unknown): { message: string; stack?: string } {
+  if (error instanceof Error) {
+    return { message: error.message, stack: error.stack }
+  }
+
+  return { message: String(error) }
+}
+
+function getStoredOverviewId(overview: NoteOverviewRecord): number {
+  if (overview.id === undefined) {
+    throw new Error(`笔记概览缺少数据库 ID：${overview.noteId}`)
+  }
+
+  return overview.id
+}
+
+function parseGeneratedFlashcards(response: string): Flashcard[] {
+  const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
+  const parsed: unknown = JSON.parse(cleanedResponse)
+
+  if (!Array.isArray(parsed)) {
+    throw new Error('生成的闪卡格式不正确')
+  }
+
+  return parsed.map((flashcard) => {
+    if (
+      !flashcard
+      || typeof flashcard !== 'object'
+      || typeof (flashcard as FlashcardInput).question !== 'string'
+      || typeof (flashcard as FlashcardInput).answer !== 'string'
+    ) {
+      throw new Error('生成的闪卡格式不正确')
+    }
+
+    const { question, answer } = flashcard as FlashcardInput
+    return { id: Date.now() + Math.random(), question, answer }
+  })
+}
+
+const db = new Dexie('NoteOverviewDB') as NoteOverviewDatabase
 db.version(2).stores({
   noteOverviews: '++id, noteId, summary, keywords, flashcards'
 })
@@ -14,13 +81,13 @@ db.version(2).stores({
 // db.on('populate', () => console.log('NoteOverviewDB is being populated'))
 
 export const useNoteOverviewStore = defineStore('noteOverview', () => {
-  const noteOverviews = ref([])
-  const currentNoteId = ref(null)
+  const noteOverviews = ref<NoteOverviewRecord[]>([])
+  const currentNoteId = ref<string | null>(null)
   const aiStore = useAIStore()
-  const generatedFlashcardsMap = ref({})
-  const generatedSummariesMap = ref({})
+  const generatedFlashcardsMap = ref<GeneratedFlashcardsMap>({})
+  const generatedSummariesMap = ref<GeneratedSummariesMap>({})
 
-  async function fetchNoteOverviews() {
+  async function fetchNoteOverviews(): Promise<void> {
     try {
       noteOverviews.value = await db.noteOverviews.toArray()
       //console.log('Retrieved note overviews:', noteOverviews.value)
@@ -30,18 +97,22 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function addOrUpdateNoteOverview(noteId, summary, flashcards = []) {
+  async function addOrUpdateNoteOverview(
+    noteId: string,
+    summary: string,
+    flashcards: Flashcard[] = [],
+  ): Promise<void> {
     try {
-      const serializableFlashcards = flashcards.map(fc => ({
-        id: fc.id,
-        question: fc.question,
-        answer: fc.answer
+      const serializableFlashcards = flashcards.map((flashcard) => ({
+        id: flashcard.id,
+        question: flashcard.question,
+        answer: flashcard.answer
       }));
-      const overviewData = { noteId, summary, flashcards: serializableFlashcards };
+      const overviewData: NoteOverviewInput = { noteId, summary, flashcards: serializableFlashcards };
       
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
-        await db.noteOverviews.update(existingOverview.id, overviewData)
+        await db.noteOverviews.update(getStoredOverviewId(existingOverview), overviewData)
         console.log('Updated note overview in database:', overviewData)
       } else {
         const id = await db.noteOverviews.add(overviewData)
@@ -57,12 +128,13 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
       console.log('Updated note overview:', overviewData)
     } catch (error) {
       console.error('Failed to add or update note overview:', error)
-      console.error('Error details:', error.message, error.stack)
+      const details = toErrorDetails(error)
+      console.error('Error details:', details.message, details.stack)
       throw error
     }
   }
 
-  async function getNoteOverview(noteId) {
+  async function getNoteOverview(noteId: string): Promise<NoteOverviewRecord | undefined> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       return overview
@@ -72,7 +144,7 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function deleteNoteOverview(noteId) {
+  async function deleteNoteOverview(noteId: string): Promise<void> {
     try {
       await db.noteOverviews.where({ noteId }).delete()
       noteOverviews.value = noteOverviews.value.filter(no => no.noteId !== noteId)
@@ -83,12 +155,12 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  function setCurrentNoteId(noteId) {
+  function setCurrentNoteId(noteId: string | null): void {
     currentNoteId.value = noteId
   }
 
   // Flashcards methods
-  async function addFlashcard(noteId, flashcard) {
+  async function addFlashcard(noteId: string, flashcard: FlashcardInput): Promise<void> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       const newFlashcard = { 
@@ -112,13 +184,15 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function removeFlashcard(noteId, flashcardId) {
+  async function removeFlashcard(noteId: string, flashcardId: number): Promise<void> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       if (overview) {
-        const updatedFlashcards = overview.flashcards.filter(f => f.id !== flashcardId)
-        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
-        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        const currentFlashcards = Array.isArray(overview.flashcards) ? overview.flashcards : []
+        const updatedFlashcards = currentFlashcards.filter(flashcard => flashcard.id !== flashcardId)
+        const overviewId = getStoredOverviewId(overview)
+        await db.noteOverviews.update(overviewId, { flashcards: updatedFlashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overviewId)
         if (index !== -1) {
           noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
         }
@@ -130,15 +204,21 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function updateFlashcard(noteId, flashcardId, updatedFlashcard) {
+  async function updateFlashcard(
+    noteId: string,
+    flashcardId: number,
+    updatedFlashcard: Partial<FlashcardInput>,
+  ): Promise<void> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       if (overview) {
-        const updatedFlashcards = overview.flashcards.map(f => 
-          f.id === flashcardId ? { ...f, ...updatedFlashcard } : f
+        const currentFlashcards = Array.isArray(overview.flashcards) ? overview.flashcards : []
+        const updatedFlashcards = currentFlashcards.map(flashcard =>
+          flashcard.id === flashcardId ? { ...flashcard, ...updatedFlashcard } : flashcard
         )
-        await db.noteOverviews.update(overview.id, { flashcards: updatedFlashcards })
-        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        const overviewId = getStoredOverviewId(overview)
+        await db.noteOverviews.update(overviewId, { flashcards: updatedFlashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overviewId)
         if (index !== -1) {
           noteOverviews.value[index] = { ...overview, flashcards: updatedFlashcards }
         }
@@ -150,19 +230,20 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function setFlashcards(noteId, flashcards) {
+  async function setFlashcards(noteId: string, flashcards: Flashcard[]): Promise<void> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
       if (overview) {
-        await db.noteOverviews.update(overview.id, { flashcards })
-        const index = noteOverviews.value.findIndex(no => no.id === overview.id)
+        const overviewId = getStoredOverviewId(overview)
+        await db.noteOverviews.update(overviewId, { flashcards })
+        const index = noteOverviews.value.findIndex(no => no.id === overviewId)
         if (index !== -1) {
           noteOverviews.value[index] = { ...overview, flashcards }
         }
         console.log('Updated flashcards for note:', noteId)
       } else {
         // 如果概览不存在，创建一个新的
-        await addOrUpdateNoteOverview(noteId, '', [], flashcards)
+        await addOrUpdateNoteOverview(noteId, '', flashcards)
       }
     } catch (error) {
       console.error('Failed to set flashcards:', error)
@@ -170,7 +251,12 @@ export const useNoteOverviewStore = defineStore('noteOverview', () => {
     }
   }
 
-  async function generateFlashcards(noteId, docContent, count = 3, existingFlashcards = []) {
+  async function generateFlashcards(
+    noteId: string,
+    docContent: string,
+    count = 3,
+    existingFlashcards: Flashcard[] = [],
+  ): Promise<Flashcard[]> {
     try {
       const existingFlashcardsString = existingFlashcards.map(fc => 
         `问题：${fc.question}\n答案：${fc.answer}`
@@ -188,10 +274,9 @@ ${existingFlashcardsString}
 
       const { response } = await aiStore.singleTurnConversation(prompt)
       
-      let newFlashcards
+      let newFlashcards: Flashcard[]
       try {
-        const cleanedResponse = response.replace(/```json\n|\n```/g, '').trim()
-        newFlashcards = JSON.parse(cleanedResponse).map(fc => ({ ...fc, id: Date.now() + Math.random() }))
+        newFlashcards = parseGeneratedFlashcards(response)
         
         // 获取现有的候选闪卡
         const currentGeneratedFlashcards = generatedFlashcardsMap.value[noteId] || []
@@ -213,21 +298,23 @@ ${existingFlashcardsString}
     }
   }
 
-  function getGeneratedFlashcards(noteId) {
+  function getGeneratedFlashcards(noteId: string | null | undefined): Flashcard[] {
+    if (!noteId) return []
     return generatedFlashcardsMap.value[noteId] || []
   }
 
-  function setGeneratedFlashcards(noteId, flashcards) {
+  function setGeneratedFlashcards(noteId: string, flashcards: Flashcard[]): void {
     generatedFlashcardsMap.value[noteId] = flashcards
   }
 
-  function removeGeneratedFlashcard(noteId, flashcardId) {
+  function removeGeneratedFlashcard(noteId: string | null | undefined, flashcardId: number): void {
+    if (!noteId) return
     if (generatedFlashcardsMap.value[noteId]) {
       generatedFlashcardsMap.value[noteId] = generatedFlashcardsMap.value[noteId].filter(f => f.id !== flashcardId)
     }
   }
 
-  function clearGeneratedFlashcards(noteId) {
+  function clearGeneratedFlashcards(noteId?: string | null): void {
     if (noteId) {
       delete generatedFlashcardsMap.value[noteId]
     } else {
@@ -235,15 +322,16 @@ ${existingFlashcardsString}
     }
   }
 
-  function getGeneratedSummary(noteId) {
+  function getGeneratedSummary(noteId: string | null | undefined): string {
+    if (!noteId) return ''
     return generatedSummariesMap.value[noteId] || ''
   }
 
-  function setGeneratedSummary(noteId, summary) {
+  function setGeneratedSummary(noteId: string, summary: string): void {
     generatedSummariesMap.value[noteId] = summary
   }
 
-  function clearGeneratedSummary(noteId) {
+  function clearGeneratedSummary(noteId?: string | null): void {
     if (noteId) {
       delete generatedSummariesMap.value[noteId]
     } else {
@@ -251,7 +339,7 @@ ${existingFlashcardsString}
     }
   }
 
-  async function initializeNoteOverviews() {
+  async function initializeNoteOverviews(): Promise<void> {
     try {
       await db.open()
       //console.log('NoteOverviewDB opened successfully')
@@ -262,11 +350,11 @@ ${existingFlashcardsString}
   }
 
   // New functions for summary operations
-  async function addOrUpdateSummary(noteId, summary) {
+  async function addOrUpdateSummary(noteId: string, summary: string): Promise<void> {
     try {
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
-        await db.noteOverviews.update(existingOverview.id, { summary })
+        await db.noteOverviews.update(getStoredOverviewId(existingOverview), { summary })
         console.log('Updated summary in database:', { noteId, summary })
       } else {
         const id = await db.noteOverviews.add({ noteId, summary })
@@ -284,21 +372,21 @@ ${existingFlashcardsString}
     }
   }
 
-  async function getSummary(noteId) {
+  async function getSummary(noteId: string): Promise<string> {
     try {
       const overview = await db.noteOverviews.where({ noteId }).first()
-      return overview ? overview.summary : ''
+      return overview?.summary ?? ''
     } catch (error) {
       console.error('Failed to get summary:', error)
       throw error
     }
   }
 
-  async function deleteSummary(noteId) {
+  async function deleteSummary(noteId: string): Promise<void> {
     try {
       const existingOverview = await db.noteOverviews.where({ noteId }).first()
       if (existingOverview) {
-        await db.noteOverviews.update(existingOverview.id, { summary: '' })
+        await db.noteOverviews.update(getStoredOverviewId(existingOverview), { summary: '' })
         console.log('Deleted summary for noteId:', noteId)
       }
       const index = noteOverviews.value.findIndex(no => no.noteId === noteId)
@@ -311,7 +399,7 @@ ${existingFlashcardsString}
     }
   }
 
-  async function generateSummary(noteId, docContent) {
+  async function generateSummary(noteId: string, docContent: string): Promise<string> {
     try {
       // 设置最大输出字符数（约等于tokens的1/4）
       const MAX_SUMMARY_LENGTH = 100;
@@ -341,7 +429,7 @@ ${docContent}`
   }
 
   // 添加这个新函数
-  async function ensureNoteOverviewExists(noteId) {
+  async function ensureNoteOverviewExists(noteId: string): Promise<void> {
     const existingOverview = await db.noteOverviews.where({ noteId }).first()
     if (!existingOverview) {
       await addOrUpdateNoteOverview(noteId, '', [])
@@ -356,7 +444,7 @@ ${docContent}`
     }
   })
 
-  async function clearNoteOverviewStore() {
+  async function clearNoteOverviewStore(): Promise<void> {
     try {
       // 清空数据库
       await db.noteOverviews.clear()
