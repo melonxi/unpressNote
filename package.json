@@ -47,7 +47,7 @@
     "lint:core": "eslint electron/aiGeneration electron/embedding electron/knowledge electron/mcp electron/rag electron/security src/metrics src/rag src/services/aiGeneration src/services/noteProposals src/store/agentProposalStore.js src/store/agentProposalRepository.js",
     "test:security": "node --test electron/security/*.test.js",
     "test:mcp": "node --test 'electron/knowledge/*.test.js' 'electron/mcp/*.test.js' 'src/services/noteProposals/*.test.js' src/store/agentProposalStore.test.js",
-    "test:metrics": "node --test 'src/metrics/*.test.js'",
+    "test:metrics": "tsx --test 'src/metrics/*.test.{js,ts}'",
     "test:ci": "npm run test:rag && npm run test:ai-generation && npm run test:preload && npm run test:rag-retrieval && npm run test:embedding && npm run test:security && npm run test:mcp && npm run test:metrics",
     "mcp:smoke": "node scripts/mcp-smoke.js",
     "eval:rag:baseline": "node scripts/rag-eval-baseline.js",

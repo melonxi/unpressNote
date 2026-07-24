@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isAnonymousEvidenceMetric, summarizeEvidenceMetrics } from './evidenceMetrics.js'
+import { isAnonymousEvidenceMetric, summarizeEvidenceMetrics } from './evidenceMetrics'
 
 test('evidence metrics aggregate only anonymous counts', () => {
   const metrics = summarizeEvidenceMetrics({

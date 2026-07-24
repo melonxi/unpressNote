@@ -2,8 +2,56 @@
  * Aggregate only shape/count fields from persisted chat messages. Do not add
  * user text, titles, citations, note ids, paths, or tool arguments here.
  */
-export function summarizeEvidenceMetrics({ docChats = [] } = {}) {
-  const summary = {
+
+interface EvidenceStateLike {
+  status?: string
+  assessmentTrace?: { judgeUsed?: boolean }
+  completeness?: { required?: boolean; proven?: boolean }
+}
+
+interface ToolCallLike {
+  evidenceState?: EvidenceStateLike
+}
+
+interface GuardOutcomeLike {
+  action?: string
+  [field: string]: unknown
+}
+
+interface ChatMessageLike {
+  role?: string
+  chatMode?: string
+  toolCalls?: ToolCallLike[]
+  evidenceState?: EvidenceStateLike
+  retrievalAttempts?: unknown[]
+  guardOutcome?: GuardOutcomeLike
+}
+
+interface DocChatLike {
+  messages?: (ChatMessageLike | null | undefined)[]
+}
+
+export interface EvidenceMetricsSummary {
+  turns: number
+  byMode: { grounded: number; agent: number }
+  evidenceStates: { sufficient: number; partial: number; no_evidence: number; unknown: number }
+  retrievalAttempts: number
+  judgeCalls: number
+  completenessRequired: number
+  completenessProven: number
+  guardOutcomes: { pass: number; safe_replace: number; other: number }
+}
+
+type KnownEvidenceStatus = 'sufficient' | 'partial' | 'no_evidence'
+
+function isKnownEvidenceStatus(value: string | undefined): value is KnownEvidenceStatus {
+  return value === 'sufficient' || value === 'partial' || value === 'no_evidence'
+}
+
+export function summarizeEvidenceMetrics(
+  { docChats = [] }: { docChats?: (DocChatLike | null | undefined)[] } = {},
+): EvidenceMetricsSummary {
+  const summary: EvidenceMetricsSummary = {
     turns: 0,
     byMode: { grounded: 0, agent: 0 },
     evidenceStates: { sufficient: 0, partial: 0, no_evidence: 0, unknown: 0 },
@@ -23,9 +71,9 @@ export function summarizeEvidenceMetrics({ docChats = [] } = {}) {
       if (isGrounded) summary.byMode.grounded += 1
       if (isAgent) summary.byMode.agent += 1
       const states = [message.evidenceState, ...(message.toolCalls || []).map((call) => call?.evidenceState)]
-        .filter(Boolean)
+        .filter((state): state is EvidenceStateLike => Boolean(state))
       for (const state of states) {
-        const status = ['sufficient', 'partial', 'no_evidence'].includes(state.status) ? state.status : 'unknown'
+        const status = isKnownEvidenceStatus(state.status) ? state.status : 'unknown'
         summary.evidenceStates[status] += 1
         summary.judgeCalls += state.assessmentTrace?.judgeUsed ? 1 : 0
         if (state.completeness?.required) summary.completenessRequired += 1
@@ -47,7 +95,7 @@ export function summarizeEvidenceMetrics({ docChats = [] } = {}) {
   return summary
 }
 
-export function isAnonymousEvidenceMetric(value) {
+export function isAnonymousEvidenceMetric(value: unknown): boolean {
   const serialized = JSON.stringify(value)
   return !/(?:"content"|"title"|"query"|"noteId"|"path"|"citationIds")/.test(serialized)
 }

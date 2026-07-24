@@ -1,4 +1,4 @@
-import { summarizeEvidenceMetrics } from './evidenceMetrics.js'
+import { summarizeEvidenceMetrics } from './evidenceMetrics'
 
 const MIN_RATE_SAMPLE = 20
 
