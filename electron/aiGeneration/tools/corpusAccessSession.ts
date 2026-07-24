@@ -1,6 +1,26 @@
-const { createEvidenceLedger } = require('./evidenceLedger')
+import { createEvidenceLedger, type EvidenceBudgets, type EvidenceLedger } from './evidenceLedger'
+import type { KnowledgeScopeInput } from '../../../src/types/evidence'
 
-const DEFAULT_MAX_FOLLOW_UPS = 2
+export const DEFAULT_MAX_FOLLOW_UPS = 2
+
+export interface CorpusAccessSessionOptions {
+  maxFollowUps?: number
+  noteIdHint?: string | null
+  scope?: KnowledgeScopeInput | null
+  budgets?: Partial<EvidenceBudgets>
+  question?: unknown
+  sessionId?: string
+  now?: () => number
+}
+
+export interface BudgetExceededResult {
+  status: 'budget_exceeded'
+  count: 0
+  evidence: []
+  instruction: string
+  followUpsUsed: number
+  maxFollowUps: number
+}
 
 /**
  * Compatibility façade for existing knowledge tools.
@@ -9,7 +29,7 @@ const DEFAULT_MAX_FOLLOW_UPS = 2
  * follow-up counter. It now delegates to EvidenceLedger while retaining that
  * public shape, so tool migrations can add evidenceState incrementally.
  */
-function createCorpusAccessSession({
+export function createCorpusAccessSession({
   maxFollowUps = DEFAULT_MAX_FOLLOW_UPS,
   noteIdHint = null,
   scope = null,
@@ -17,7 +37,7 @@ function createCorpusAccessSession({
   question = '',
   sessionId = undefined,
   now = undefined,
-} = {}) {
+}: CorpusAccessSessionOptions = {}): EvidenceLedger {
   return createEvidenceLedger({
     ...(sessionId ? { sessionId } : {}),
     ...(typeof now === 'function' ? { now } : {}),
@@ -28,7 +48,7 @@ function createCorpusAccessSession({
   })
 }
 
-function budgetExceededResult(session) {
+export function budgetExceededResult(session: Pick<EvidenceLedger, 'maxFollowUps' | 'followUpsUsed'>): BudgetExceededResult {
   return {
     status: 'budget_exceeded',
     count: 0,
@@ -37,10 +57,4 @@ function budgetExceededResult(session) {
     followUpsUsed: session.followUpsUsed,
     maxFollowUps: session.maxFollowUps,
   }
-}
-
-module.exports = {
-  DEFAULT_MAX_FOLLOW_UPS,
-  budgetExceededResult,
-  createCorpusAccessSession,
 }
