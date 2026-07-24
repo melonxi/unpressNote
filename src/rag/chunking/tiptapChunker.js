@@ -8,7 +8,7 @@ import {
   isCurrentContentHash,
   isLegacyContentHash,
   stableContentHash as stableContentHashShared,
-} from './contentHash.js'
+} from './contentHash.ts'
 
 const DEFAULT_OPTIONS = {
   maxTokens: 500,

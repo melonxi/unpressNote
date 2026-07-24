@@ -35,7 +35,7 @@
     "typecheck:renderer": "vue-tsc --noEmit -p tsconfig.renderer.json",
     "typecheck:electron": "tsc --noEmit -p tsconfig.electron.json",
     "typecheck": "npm run typecheck:renderer && npm run typecheck:electron",
-    "lint:types": "eslint src/env.d.ts src/types electron/types electron/preload.js src/components/Text.vue",
+    "lint:types": "eslint \"src/**/*.{ts,tsx}\" src/env.d.ts electron/types electron/preload.js src/components/Text.vue",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "electron:build": "cross-env ELECTRON=true vite build && electron-builder",
     "test:ai-generation": "node --test electron/aiGeneration/*.test.js electron/aiGeneration/tools/*.test.js src/services/aiGeneration/*.test.js",
@@ -65,6 +65,7 @@
   "devDependencies": {
     "@eslint/js": "^9.39.5",
     "@tiptap/core": "^3.28.0",
+    "@types/crypto-js": "4.2.2",
     "@types/markdown-it": "14.1.2",
     "@types/markdown-it-link-attributes": "3.0.5",
     "@types/node": "22.10.0",

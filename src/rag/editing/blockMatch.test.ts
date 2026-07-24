@@ -1,16 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import type { JSONContent } from '@tiptap/core'
 
 import {
   renderBlockText,
   normalizeForMatch,
   stripLeadingHeadingLines,
   findBlockRange,
-} from './blockMatch.js'
+} from './blockMatch'
 
-const p = (text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })
-const h = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] })
-const doc = (...content) => ({ type: 'doc', content })
+const p = (text: string): JSONContent => ({ type: 'paragraph', content: [{ type: 'text', text }] })
+const h = (level: number, text: string): JSONContent => ({
+  type: 'heading',
+  attrs: { level },
+  content: [{ type: 'text', text }],
+})
+const doc = (...content: JSONContent[]): JSONContent => ({ type: 'doc', content })
 
 test('renderBlockText 与 chunker 渲染形态一致', () => {
   assert.equal(renderBlockText(p('小 chunk 负责找准')), '小 chunk 负责找准')

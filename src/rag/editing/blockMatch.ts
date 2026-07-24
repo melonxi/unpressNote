@@ -13,6 +13,8 @@
 //   { status: 'not_found' }        —— 找不到匹配（内容可能已被编辑）
 //   { status: 'ambiguous', count } —— 多处匹配，无法确定目标
 
+import type { JSONContent } from '@tiptap/core'
+
 import {
   extractPlainText,
   normalizeWhitespace,
@@ -21,12 +23,38 @@ import {
   renderTable,
 } from '../chunking/tiptapChunker.js'
 
+export interface BlockRangeMatch {
+  status: 'ok'
+  start: number
+  end: number
+}
+
+export interface BlockRangeNotFound {
+  status: 'not_found'
+}
+
+export interface BlockRangeAmbiguous {
+  status: 'ambiguous'
+  count: number
+}
+
+export type BlockRangeResult = BlockRangeMatch | BlockRangeNotFound | BlockRangeAmbiguous
+
+interface BlockRangeIndices {
+  start: number
+  end: number
+}
+
+function isJsonContent(value: unknown): value is JSONContent {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
 // 把单个顶层 block 渲染成与 chunker 一致的文本形态。
 // 与 collectUnits 的差异：heading 在 chunker 里进 headingPath（以 `# 标题` 形态
 // 出现在 chunk 首部），这里同样渲染成 `# 标题`，让含标题的 originalText 也能对齐。
 // 未知类型返回 ''（占位，保持下标与 doc.content 对齐）。
-export function renderBlockText(node) {
-  if (!node || typeof node !== 'object') return ''
+export function renderBlockText(node: unknown): string {
+  if (!isJsonContent(node)) return ''
 
   switch (node.type) {
     case 'heading': {
@@ -57,14 +85,14 @@ export function renderBlockText(node) {
 
 // 匹配用归一化：所有空白折叠为单空格。渲染/证据两侧的换行、缩进差异都被抹平，
 // 只留内容本身参与比较。
-export function normalizeForMatch(text) {
+export function normalizeForMatch(text: unknown): string {
   return String(text || '').replace(/\s+/g, ' ').trim()
 }
 
 // 剥掉 originalText 开头的标题上下文行。chunk 的 pageContent 首部固定带
 // `# 标题` 形态的 heading 上下文，agent 复制证据时很可能一起带上；
 // 若全文匹配失败，剥掉这些行再试一次。
-export function stripLeadingHeadingLines(text) {
+export function stripLeadingHeadingLines(text: unknown): string {
   const lines = String(text || '').split('\n')
   let i = 0
   while (i < lines.length) {
@@ -79,8 +107,8 @@ export function stripLeadingHeadingLines(text) {
 }
 
 // 在 blocks 的归一化文本序列上找与 target 相等的连续窗口（忽略窗口内的空 block）。
-function findWindows(blockNorms, target) {
-  const matches = []
+function findWindows(blockNorms: readonly string[], target: string): BlockRangeIndices[] {
+  const matches: BlockRangeIndices[] = []
   if (!target) return matches
 
   for (let start = 0; start < blockNorms.length; start++) {
@@ -102,8 +130,8 @@ function findWindows(blockNorms, target) {
 }
 
 // 主入口：在 TipTap doc JSON 的顶层 content 上定位 originalText 覆盖的 block 范围。
-export function findBlockRange(docJson, originalText) {
-  const blocks = Array.isArray(docJson?.content) ? docJson.content : []
+export function findBlockRange(docJson: unknown, originalText: unknown): BlockRangeResult {
+  const blocks = isJsonContent(docJson) && Array.isArray(docJson.content) ? docJson.content : []
   if (!blocks.length) return { status: 'not_found' }
 
   const blockNorms = blocks.map((node) => normalizeForMatch(renderBlockText(node)))
