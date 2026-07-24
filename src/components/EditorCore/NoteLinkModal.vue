@@ -16,28 +16,34 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted } from 'vue';
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import type { CSSProperties } from 'vue'
 
-const props = defineProps({
-  position: {
-    type: Object,
-    default: () => ({ top: 0, left: 0 })
-  },
-  selectedText: {  // 添加新的 prop
-    type: String,
-    default: ''
-  }
-});
+interface OverlayPosition {
+  top: number
+  left: number
+}
 
-const emit = defineEmits(['close', 'confirm']);
+const props = withDefaults(defineProps<{
+  position?: OverlayPosition
+  selectedText?: string
+}>(), {
+  position: () => ({ top: 0, left: 0 }),
+  selectedText: '',
+})
 
-const noteId = ref('');
-const inputRef = ref(null);
+const emit = defineEmits<{
+  close: []
+  confirm: [noteId: string]
+}>()
 
-const overlayStyle = computed(() => {
-  const editorCore = document.querySelector('.editor-core');
-  const editorRect = editorCore.getBoundingClientRect();
+const noteId = ref('')
+const inputRef = ref<HTMLInputElement | null>(null)
+
+const overlayStyle = computed<CSSProperties>(() => {
+  const editorCore = document.querySelector('.editor-core')
+  const editorRect = editorCore?.getBoundingClientRect()
   const boxWidth = 320; // 链接框的总宽度（input + button + padding）
   
   let left = props.position.left;
@@ -49,7 +55,7 @@ const overlayStyle = computed(() => {
     transform = 'translateX(0)';
   }
   // 检查右边界
-  else if (left + (boxWidth / 2) > editorRect.width - 32) { // 32px 是编辑器的右内边距
+  else if (editorRect && left + (boxWidth / 2) > editorRect.width - 32) { // 32px 是编辑器的右内边距
     left = editorRect.width - 32;
     transform = 'translateX(-100%)';
   }
@@ -58,42 +64,42 @@ const overlayStyle = computed(() => {
     top: `${props.position.top}px`,
     left: `${left}px`,
     transform
-  };
-});
-
-const confirm = () => {
-  if (noteId.value.trim()) {
-    emit('confirm', noteId.value);
-    noteId.value = '';
   }
-};
+})
 
-const cancel = () => {
-  emit('close');
-  noteId.value = '';
-};
+const confirm = (): void => {
+  if (noteId.value.trim()) {
+    emit('confirm', noteId.value)
+    noteId.value = ''
+  }
+}
 
-const handleBlur = () => {
+const cancel = (): void => {
+  emit('close')
+  noteId.value = ''
+}
+
+const handleBlur = (): void => {
   // 如果有笔记ID，则确认；如果没有，则取消
   if (noteId.value.trim()) {
-    confirm();
+    confirm()
   } else {
-    cancel();
+    cancel()
   }
-};
+}
 
 onMounted(() => {
   if (inputRef.value) {
-    inputRef.value.focus();
+    inputRef.value.focus()
   }
-});
+})
 
 // 添加 placeholder 计算属性
 const placeholder = computed(() => {
   return props.selectedText 
     ? `为"${props.selectedText.slice(0, 8)}${props.selectedText.length > 8 ? '...' : ''}"添加笔记链接` 
     : '输入笔记ID，回车确认';
-});
+})
 </script>
 
 <style scoped>

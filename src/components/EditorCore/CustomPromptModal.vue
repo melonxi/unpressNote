@@ -44,23 +44,27 @@
   </teleport>
 </template>
 
-<script setup>
-import { ref, computed, watch } from 'vue'
-import { ElForm, ElFormItem, ElInput, ElButton } from 'element-plus'
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
 import { Close } from '@icon-park/vue-next'
 
-const props = defineProps({
-  command: {
-    type: Object,
-    default: () => ({})
-  },
-  show: {
-    type: Boolean,
-    default: false
-  }
+interface PromptCommand {
+  label?: string
+  prompt?: string
+}
+
+const props = withDefaults(defineProps<{
+  command?: PromptCommand
+  show?: boolean
+}>(), {
+  command: () => ({}),
+  show: false,
 })
 
-const emit = defineEmits(['close', 'update'])
+const emit = defineEmits<{
+  close: []
+  update: [command: PromptCommand]
+}>()
 
 const form = ref({ ...props.command })
 const isNewCommand = computed(() => Object.keys(props.command).length === 0)
@@ -69,11 +73,11 @@ watch(() => props.command, (newCommand) => {
   form.value = { ...newCommand }
 })
 
-const handleClose = () => {
+const handleClose = (): void => {
   emit('close')
 }
 
-const handleConfirm = () => {
+const handleConfirm = (): void => {
   if (form.value.label && form.value.prompt) {
     emit('update', form.value)
   } else {

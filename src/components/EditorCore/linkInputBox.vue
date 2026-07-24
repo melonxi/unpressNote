@@ -16,29 +16,33 @@
   </div>
 </template>
 
-<script setup>
-import { ref, computed, onMounted } from 'vue';
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import type { CSSProperties } from 'vue'
 
-const props = defineProps({
-  position: {
-    type: Object,
-    required: true,
-    default: () => ({ top: 0, left: 0 })
-  },
-  selectedText: {
-    type: String,
-    default: ''
-  }
-});
+interface OverlayPosition {
+  top: number
+  left: number
+}
 
-const emit = defineEmits(['set-link', 'cancel']);
+const props = withDefaults(defineProps<{
+  position: OverlayPosition
+  selectedText?: string
+}>(), {
+  selectedText: '',
+})
 
-const url = ref('');
-const inputRef = ref(null);
+const emit = defineEmits<{
+  'set-link': [url: string]
+  cancel: []
+}>()
 
-const overlayStyle = computed(() => {
-  const editorCore = document.querySelector('.editor-core');
-  const editorRect = editorCore.getBoundingClientRect();
+const url = ref('')
+const inputRef = ref<HTMLInputElement | null>(null)
+
+const overlayStyle = computed<CSSProperties>(() => {
+  const editorCore = document.querySelector('.editor-core')
+  const editorRect = editorCore?.getBoundingClientRect()
   const boxWidth = 320; // 链接框的总宽度（input + button + padding）
   
   let left = props.position.left;
@@ -50,7 +54,7 @@ const overlayStyle = computed(() => {
     transform = 'translateX(0)';
   }
   // 检查右边界
-  else if (left + (boxWidth / 2) > editorRect.width - 32) { // 32px 是编辑器的右内边距
+  else if (editorRect && left + (boxWidth / 2) > editorRect.width - 32) { // 32px 是编辑器的右内边距
     left = editorRect.width - 32;
     transform = 'translateX(-100%)';
   }
@@ -59,41 +63,41 @@ const overlayStyle = computed(() => {
     top: `${props.position.top}px`,
     left: `${left}px`,
     transform
-  };
-});
-
-const setLink = () => {
-  if (url.value.trim()) {
-    emit('set-link', url.value);
-    url.value = '';
   }
-};
+})
 
-const cancel = () => {
-  emit('cancel');
-  url.value = '';
-};
+const setLink = (): void => {
+  if (url.value.trim()) {
+    emit('set-link', url.value)
+    url.value = ''
+  }
+}
+
+const cancel = (): void => {
+  emit('cancel')
+  url.value = ''
+}
 
 // 添加处理失焦的方法
-const handleBlur = () => {
+const handleBlur = (): void => {
   // 如果有URL，则设置链接；如果没有，则取消
   if (url.value.trim()) {
-    setLink();
+    setLink()
   } else {
-    cancel();
+    cancel()
   }
-};
+}
 
 onMounted(() => {
   inputRef.value?.focus();
-});
+})
 
 // 添加 placeholder 计算属性
 const placeholder = computed(() => {
   return props.selectedText 
     ? `为"${props.selectedText.slice(0, 8)}${props.selectedText.length > 8 ? '...' : ''}"添加链接` 
     : '输入链接，回车确认';
-});
+})
 </script>
 
 <style scoped>
