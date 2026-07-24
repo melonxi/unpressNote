@@ -1,13 +1,53 @@
-const fs = require('node:fs')
-const os = require('node:os')
-const path = require('node:path')
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 
-const {
-  isCorpusFile,
-  stripObsidianSyntax,
-} = require('../../scripts/rag-recall-probe-lib')
+interface RecallProbeLibrary {
+  isCorpusFile(relativePath: string): boolean
+  stripObsidianSyntax(markdown: string): string
+}
 
-function resolveObbaseRealEvalConfig(env = process.env) {
+const { isCorpusFile, stripObsidianSyntax } = require('../../scripts/rag-recall-probe-lib') as RecallProbeLibrary
+
+type Environment = NodeJS.ProcessEnv | Record<string, string | undefined>
+
+export interface DisabledObbaseRealEvalConfig {
+  enabled: false
+  mode: 'disabled'
+}
+
+export interface ObbaseRealEvalConfig {
+  enabled: true
+  mode: 'obbase-real'
+  routePath: string
+  devServerUrl: string
+  obbaseDir: string
+  phase1ReportPath: string
+  reportJsonPath: string
+  reportMdPath: string
+  topK: number
+  diagnosticKValues: number[]
+  reuseExistingIndex: boolean
+  refreshIndexMetadata: boolean
+  deterministicQueries: boolean
+  deterministicQueryMode: string
+  userDataDir: string
+  maxCharsPerNote: number
+}
+
+export type ResolvedObbaseRealEvalConfig = DisabledObbaseRealEvalConfig | ObbaseRealEvalConfig
+
+export interface ObbaseCorpusNote {
+  rel: string
+  abs: string
+  rawMarkdown: string
+}
+
+export interface UserDataPathApp {
+  setPath(name: 'userData', value: string): void
+}
+
+export function resolveObbaseRealEvalConfig(env: Environment = process.env): ResolvedObbaseRealEvalConfig {
   if (env.AIDOC_EVAL_MODE !== 'obbase-real') {
     return { enabled: false, mode: 'disabled' }
   }
@@ -47,7 +87,7 @@ function resolveObbaseRealEvalConfig(env = process.env) {
   }
 }
 
-function parseDiagnosticKValues(value) {
+function parseDiagnosticKValues(value: unknown): number[] {
   return [...new Set(String(value || '')
     .split(',')
     .map((item) => Number(item.trim()))
@@ -55,44 +95,38 @@ function parseDiagnosticKValues(value) {
     .sort((a, b) => a - b)
 }
 
-function applyEvalUserDataOverride(appLike, env = process.env) {
+export function applyEvalUserDataOverride(appLike: UserDataPathApp, env: Environment = process.env): string | null {
   const config = resolveObbaseRealEvalConfig(env)
   if (!config.enabled) return null
   appLike.setPath('userData', config.userDataDir)
   return config.userDataDir
 }
 
-function walkMarkdown(rootDir) {
-  const out = []
-  const walk = (dir) => {
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+function walkMarkdown(rootDir: string): string[] {
+  const out: string[] = []
+  const walk = (directory: string): void => {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
       if (entry.name === '.obsidian' || entry.name === '.git') continue
-      const abs = path.join(dir, entry.name)
-      if (entry.isDirectory()) walk(abs)
-      else if (entry.name.endsWith('.md')) out.push(abs)
+      const absolutePath = path.join(directory, entry.name)
+      if (entry.isDirectory()) walk(absolutePath)
+      else if (entry.name.endsWith('.md')) out.push(absolutePath)
     }
   }
   walk(rootDir)
   return out
 }
 
-function scanObbaseCorpus(rootDir, { maxCharsPerNote = 12000 } = {}) {
+export function scanObbaseCorpus(rootDir: string, { maxCharsPerNote = 12000 }: { maxCharsPerNote?: number } = {}): ObbaseCorpusNote[] {
   const files = walkMarkdown(rootDir)
-  const corpus = []
-  for (const abs of files) {
-    const rel = path.relative(rootDir, abs)
+  const corpus: ObbaseCorpusNote[] = []
+  for (const absolutePath of files) {
+    const rel = path.relative(rootDir, absolutePath)
     if (!isCorpusFile(rel)) continue
-    const rawMarkdown = fs.readFileSync(abs, 'utf8')
+    const rawMarkdown = fs.readFileSync(absolutePath, 'utf8')
     const cleaned = stripObsidianSyntax(rawMarkdown).slice(0, maxCharsPerNote)
     if (cleaned.replace(/\s+/g, '').length < 200) continue
-    corpus.push({ rel, abs, rawMarkdown })
+    corpus.push({ rel, abs: absolutePath, rawMarkdown })
   }
   corpus.sort((a, b) => a.rel.localeCompare(b.rel, 'zh-Hans-CN'))
   return corpus
-}
-
-module.exports = {
-  applyEvalUserDataOverride,
-  resolveObbaseRealEvalConfig,
-  scanObbaseCorpus,
 }
