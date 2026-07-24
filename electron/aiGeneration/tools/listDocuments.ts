@@ -1,14 +1,58 @@
-const { assessEvidenceState } = require('./assessmentEngine')
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { decodeCatalogCursor, encodeCatalogCursor, normalizeCatalog } = require('./knowledgeCatalog')
-const { hashStable } = require('./evidenceContracts')
+import { assessEvidenceState } from './assessmentEngine'
+import { budgetExceededResult } from './corpusAccessSession'
+import { decodeCatalogCursor, encodeCatalogCursor, normalizeCatalog, type CatalogCursor } from './knowledgeCatalog'
+import { hashStable } from './evidenceContracts'
+import type { EvidenceLedger } from './evidenceLedger'
 
-const TOOL_DESCRIPTION = [
+export const TOOL_DESCRIPTION = [
   'Enumerate the frozen, in-scope knowledge document catalog.',
   'Use this for document-set/count questions. It returns total and truncation metadata; it does not search document content.',
 ].join(' ')
 
-function buildListDocumentsTool({ tool, z, session, catalog = [] }) {
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+}
+
+interface ZodNumberSchema {
+  int(): ZodNumberSchema
+  min(value: number): ZodNumberSchema
+  max(value: number): ZodNumberSchema
+  optional(): ZodNumberSchema
+}
+
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+  number(): ZodNumberSchema
+}
+
+interface ListDocumentsArgs {
+  titleContains?: unknown
+  parentId?: unknown
+  cursor?: unknown
+  limit?: unknown
+}
+
+interface ListDocumentsToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: ListDocumentsArgs): Promise<object>
+}
+
+type ToolFactory = (definition: ListDocumentsToolDefinition) => ListDocumentsToolDefinition
+
+export function buildListDocumentsTool({
+  tool,
+  z,
+  session,
+  catalog = [],
+}: {
+  tool: ToolFactory
+  z: ZodLike
+  session: EvidenceLedger
+  catalog?: unknown
+}): ListDocumentsToolDefinition {
   if (typeof tool !== 'function' || !z || !session) {
     throw new Error('buildListDocumentsTool requires tool, zod and an Evidence Ledger session')
   }
@@ -29,13 +73,15 @@ function buildListDocumentsTool({ tool, z, session, catalog = [] }) {
       const titleContains = String(args?.titleContains || '').trim().toLowerCase()
       const parentId = String(args?.parentId || '').trim()
       const filtersHash = hashStable({ titleContains, parentId })
-      const cursor = args?.cursor ? decodeCatalogCursor(args.cursor) : { offset: 0 }
+      const cursor: CatalogCursor | null = args?.cursor
+        ? decodeCatalogCursor(args.cursor)
+        : { v: 1, offset: 0 }
       if (!cursor
         || (cursor.corpusRevision && cursor.corpusRevision !== normalizedCatalog.corpusRevision)
         || (cursor.filtersHash && cursor.filtersHash !== filtersHash)) {
         return { status: 'invalid_cursor', count: 0, evidence: [], instruction: '文档目录 cursor 无效或已过期。' }
       }
-      const limit = Number.isInteger(args?.limit) ? args.limit : 20
+      const limit = Number.isInteger(args?.limit) ? Number(args.limit) : 20
       const matched = normalizedCatalog.documents.filter((document) => (
         (!titleContains || document.title.toLowerCase().includes(titleContains))
         && (!parentId || document.parentId === parentId)
@@ -99,5 +145,3 @@ function buildListDocumentsTool({ tool, z, session, catalog = [] }) {
     },
   })
 }
-
-module.exports = { TOOL_DESCRIPTION, buildListDocumentsTool }
