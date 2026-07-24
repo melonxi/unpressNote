@@ -25,7 +25,7 @@
                   :rows="3"
                   placeholder="输入提示词内容"
                   resize="none"
-                  @keydown.enter="(e) => {
+                  @keydown.enter="(e: KeyboardEvent) => {
                     if (!e.shiftKey) {
                       e.preventDefault()
                     }

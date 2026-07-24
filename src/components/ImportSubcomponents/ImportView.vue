@@ -185,6 +185,8 @@ import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import { UploadFilled } from '@element-plus/icons-vue'
+import type { UploadFile } from 'element-plus'
+import type { JSONContent } from '@tiptap/core'
 import * as marked from 'marked'
 import { createWorker } from 'tesseract.js'
 
@@ -198,10 +200,26 @@ const clipStatus = ref('')
 const ocrStatus = ref('')
 const isOcrProcessing = ref(false)
 
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '未知错误'
+}
+
+async function readUploadedText(file: UploadFile): Promise<string> {
+  if (!file.raw) throw new Error('未找到上传文件内容')
+  return file.raw.text()
+}
+
+function isJsonContent(value: unknown): value is JSONContent {
+  return typeof value === 'object'
+    && value !== null
+    && 'type' in value
+    && typeof value.type === 'string'
+}
+
 onMounted(() => {
   window.electronAPI.onClipProgress((event, status) => {
     isClipping.value = status.status === 'loading'
-    clipStatus.value = status.message
+    clipStatus.value = status.message || ''
     
     if (status.status === 'error') {
       ElMessage.error(status.message)
@@ -238,94 +256,81 @@ const clipWebContent = async () => {
     dialogVisible.value = false
   } catch (error) {
     console.error('剪藏失败:', error)
-    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+    ElMessage.error('剪藏失败: ' + getErrorMessage(error))
   } finally {
     isClipping.value = false
     clipStatus.value = ''
   }
 }
 
-const handleMarkdownChange = (file) => {
-  const reader = new FileReader()
-  reader.onload = async (e) => {
-    const content = e.target.result
-    try {
-      // 使用 marked.parse 而不是 marked
-      const html = marked.parse(content)
-      
-      // 使用 generateJSON 将 HTML 转换为 Tiptap JSON
-      const tiptapJson = generateJSON(html, [
-        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
-        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
-        HorizontalRule, Table, TableRow, TableCell, TableHeader,
-      ])
-
-      const newNoteId = await noteStore.createNote('0', file.name.replace('.md', ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.md', ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-      await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
-      
-      ElMessage.success('Markdown 文件已成功导入')
-      dialogVisible.value = false
-    } catch (error) {
-      console.error('Markdown 导入失:', error)
-      ElMessage.error('Markdown 导入失败: ' + (error.message || '未知错误'))
-    }
-  }
-  reader.readAsText(file.raw)
-}
-
-const handleJsonChange = (file) => {
-  const reader = new FileReader()
-  reader.onload = async (e) => {
-    try {
-      const content = JSON.parse(e.target.result)
-      const newNoteId = await noteStore.createNote('0', file.name.replace('.json', ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace('.json', ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'content', content)
-      await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
-      
-      ElMessage.success('JSON 文件已成功导入')
-      dialogVisible.value = false
-    } catch (error) {
-      console.error('JSON 导入失败:', error)
-      ElMessage.error('JSON 导入失败: ' + (error.message || '未知错误'))
-    }
-  }
-  reader.readAsText(file.raw)
-}
-
-const handleHtmlChange = (file) => {
-  const reader = new FileReader()
-  reader.onload = async (e) => {
-    try {
-      const htmlContent = e.target.result
-      const tiptapJson = generateJSON(htmlContent, [
-        Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
-        Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
-        HorizontalRule, Table, TableRow, TableCell, TableHeader,
-      ])
-
-      const newNoteId = await noteStore.createNote('0', file.name.replace(/\.(html|htm)$/, ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace(/\.(html|htm)$/, ''))
-      await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-      await noteStore.openNoteById(newNoteId)
-      router.push(`/note/${newNoteId}`)
-      
-      ElMessage.success('HTML 文件已成功导入')
-      dialogVisible.value = false
-    } catch (error) {
-      console.error('HTML 导入失败:', error)
-      ElMessage.error('HTML 导入失败: ' + (error.message || '未知错误'))
-    }
-  }
-  reader.readAsText(file.raw)
-}
-
-const handleImageChange = async (file) => {
+const handleMarkdownChange = async (file: UploadFile) => {
   try {
+    const content = await readUploadedText(file)
+    const html = await marked.parse(content)
+    const tiptapJson = generateJSON(html, [
+      Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+      Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+      HorizontalRule, Table, TableRow, TableCell, TableHeader,
+    ])
+
+    const title = file.name.replace('.md', '')
+    const newNoteId = await noteStore.createNote('0', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    ElMessage.success('Markdown 文件已成功导入')
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('Markdown 导入失败:', error)
+    ElMessage.error('Markdown 导入失败: ' + getErrorMessage(error))
+  }
+}
+
+const handleJsonChange = async (file: UploadFile) => {
+  try {
+    const parsed: unknown = JSON.parse(await readUploadedText(file))
+    if (!isJsonContent(parsed)) throw new Error('JSON 不是有效的 TipTap 文档')
+
+    const title = file.name.replace('.json', '')
+    const newNoteId = await noteStore.createNote('0', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', parsed)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    ElMessage.success('JSON 文件已成功导入')
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('JSON 导入失败:', error)
+    ElMessage.error('JSON 导入失败: ' + getErrorMessage(error))
+  }
+}
+
+const handleHtmlChange = async (file: UploadFile) => {
+  try {
+    const tiptapJson = generateJSON(await readUploadedText(file), [
+      Document, Paragraph, Text, Heading, BulletList, OrderedList, ListItem,
+      Bold, Italic, Strike, Link, Image, CodeBlock, Blockquote,
+      HorizontalRule, Table, TableRow, TableCell, TableHeader,
+    ])
+
+    const title = file.name.replace(/\.(html|htm)$/, '')
+    const newNoteId = await noteStore.createNote('0', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
+    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
+    await noteStore.openNoteById(newNoteId)
+    router.push(`/note/${newNoteId}`)
+    ElMessage.success('HTML 文件已成功导入')
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('HTML 导入失败:', error)
+    ElMessage.error('HTML 导入失败: ' + getErrorMessage(error))
+  }
+}
+
+const handleImageChange = async (file: UploadFile) => {
+  try {
+    if (!file.raw) throw new Error('未找到上传图片内容')
     isOcrProcessing.value = true
     ocrStatus.value = '正在初始化OCR引擎...'
     
@@ -355,7 +360,7 @@ const handleImageChange = async (file) => {
     dialogVisible.value = false
   } catch (error) {
     console.error('图片识别失败:', error)
-    ocrStatus.value = `识别失败: ${error.message || '未知错误'}`
+    ocrStatus.value = `识别失败: ${getErrorMessage(error)}`
   } finally {
     isOcrProcessing.value = false
   }

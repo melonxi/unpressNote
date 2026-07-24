@@ -7,9 +7,9 @@
           <h3 class="section-title">标签</h3>
         </div>
         <div class="header-actions">
-          <el-button 
-            class="generate-btn" 
-            @click="generateAndSyncTags" 
+          <el-button
+            class="generate-btn"
+            @click="generateAndSyncTags"
             :loading="isGenerating"
             size="small"
           >
@@ -24,7 +24,7 @@
           </el-button>
         </div>
       </div>
-      
+
       <div class="tags">
         <template v-if="showEmptyContentMessage">
           <div class="empty-content-message">当前笔记内容为空</div>
@@ -36,14 +36,14 @@
             size="small"
             closable
             @close="removeTag(tag.id)"
-            @click="handleTagClick(tag)"
+            @click="handleTagClick(tag, $event)"
           >
             <template v-if="editingTagId === tag.id">
               <el-input
                 v-model="editingTagName"
                 size="small"
                 class="tag-edit-input"
-                :ref="el => tagEditInput = el"
+                ref="tagEditInput"
                 @keyup.enter="handleTagEditConfirm"
                 @blur="handleTagEditCancel"
                 @keyup.esc="handleTagEditCancel"
@@ -74,8 +74,8 @@
               ref="saveTagInput"
             />
             <div v-if="inputVisible && inputValue && filteredTags.length" class="search-results">
-              <div 
-                v-for="tag in filteredTags" 
+              <div
+                v-for="tag in filteredTags"
                 :key="tag.id"
                 class="search-tag-item"
                 @click="addExistingTag(tag)"
@@ -87,7 +87,7 @@
         </template>
       </div>
     </template>
-    
+
     <template v-else>
       <div class="editing-container">
         <div class="tags-columns">
@@ -127,7 +127,7 @@
               />
             </div>
           </div>
-          
+
           <div class="suggested-tags">
             <div class="tags-header">
               <div class="header-left">
@@ -166,42 +166,42 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { TagOne, Left, MoreOne, Plus } from '@icon-park/vue-next'
+import { ElMessage, type InputInstance } from 'element-plus'
+import { TagOne, Left, MoreOne } from '@icon-park/vue-next'
+import type { JSONContent } from '@tiptap/core'
 
-import { useTagStore } from '@/store/tagStore'
-import { useNoteStore } from '@/store/noteStore'
+import { useTagStore, type TagRecord } from '@/store/tagStore'
+import { useNoteStore, type NoteTreeItem } from '@/store/noteStore'
 
-const props = defineProps({
-  isEditing: Boolean
-})
+defineProps<{
+  isEditing: boolean
+}>()
 
-const emit = defineEmits(['startEditing', 'finishEditing'])
+defineEmits<{
+  startEditing: []
+  finishEditing: []
+}>()
 
 const tagStore = useTagStore()
 const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
-const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
-const currentNoteContent = computed(() => {
-  if (!currentNoteId.value) return null;
-  return noteStore.noteContents[currentNoteId.value] || null;
+const currentNote = computed<NoteTreeItem | null>(() => {
+  if (!currentNoteId.value) return null
+  return noteStore.noteTreeMap[currentNoteId.value] || null
+})
+const currentNoteContent = computed<JSONContent | null>(() => {
+  if (!currentNoteId.value) return null
+  return noteStore.noteContents[currentNoteId.value] || null
 })
 
 const inputValue = ref('')
-const suggestedTags = ref([])
+const suggestedTags = ref<string[]>([])
 const isGeneratingSuggestedTags = ref(false)
-const noteTags = ref([])
+const noteTags = ref<TagRecord[]>([])
 const tagsToGenerate = ref(5)
 
-const currentTags = computed(() => {
-  console.log('Computing currentTags for noteId:', currentNoteId.value);
-  const tags = tagStore.getTagsForNote(currentNoteId.value);
-  console.log('currentTags:', tags);
-  return tags;
-})
-
-watch(currentNoteId, async (newNoteId, oldNoteId) => {
+watch(currentNoteId, async (newNoteId) => {
   if (newNoteId) {
     noteTags.value = await tagStore.getTagsForNote(newNoteId)
     suggestedTags.value = await tagStore.currentSuggestedTags(newNoteId)
@@ -215,8 +215,11 @@ onMounted(async () => {
   }
 })
 
-async function removeTag(tagId) {
-  await tagStore.removeTagFromNote(currentNoteId.value, tagId)
+async function removeTag(tagId: number) {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
+  await tagStore.removeTagFromNote(noteId, tagId)
   noteTags.value = noteTags.value.filter(tag => tag.id !== tagId)
 }
 
@@ -227,7 +230,9 @@ async function handleInputConfirm() {
   }
 
   const normalizedName = inputValue.value.trim()
-  
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   // 检查是否已经添加到当前笔记
   if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
     ElMessage.warning('该标签已添加到笔记中')
@@ -235,17 +240,17 @@ async function handleInputConfirm() {
     inputValue.value = ''
     return
   }
-  
+
   try {
     // 尝试添加新标签或获取已存在的标签
     let tag = tagStore.tags.find(t => t.name.toLowerCase() === normalizedName.toLowerCase())
     if (!tag) {
       tag = await tagStore.addTag({ name: normalizedName })
     }
-    
+
     // 将标签关联到笔记
-    await tagStore.addTagToNote(currentNoteId.value, tag.id)
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    await tagStore.addTagToNote(noteId, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(noteId)
     inputValue.value = ''
     inputVisible.value = false
     ElMessage.success('标签添加成功')
@@ -255,7 +260,7 @@ async function handleInputConfirm() {
   }
 }
 
-function extractAllTextContent(node) {
+function extractAllTextContent(node: JSONContent | JSONContent[] | null | undefined): string {
   let textContent = '';
 
   if (Array.isArray(node)) {
@@ -278,7 +283,8 @@ function extractAllTextContent(node) {
 }
 
 async function generateSuggestedTags() {
-  if (!currentNote.value) return
+  const noteId = currentNoteId.value
+  if (!currentNote.value || !noteId) return
 
   isGeneratingSuggestedTags.value = true
   try {
@@ -288,8 +294,7 @@ async function generateSuggestedTags() {
     const extractedText = extractAllTextContent(noteContent)
     console.log('提取的文本内容:', extractedText)
 
-    const existingTags = Array.isArray(noteTags.value) ? noteTags.value : [];
-    const newSuggestedTags = await tagStore.generateSuggestedTags(currentNoteId.value, extractedText, existingTags)
+    const newSuggestedTags = await tagStore.generateSuggestedTags(noteId, extractedText, noteTags.value)
     console.log('生成的建议标签:', newSuggestedTags)
 
     suggestedTags.value = newSuggestedTags
@@ -302,15 +307,18 @@ async function generateSuggestedTags() {
   }
 }
 
-async function addSuggestedTag(tagName) {
+async function addSuggestedTag(tagName: string) {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   let tag = tagStore.tags.find(t => t.name === tagName)
   if (!tag) {
     tag = await tagStore.addTag({ name: tagName })
   }
-  await tagStore.addTagToNote(currentNoteId.value, tag.id)
-  
-  noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-  
+  await tagStore.addTagToNote(noteId, tag.id)
+
+  noteTags.value = await tagStore.getTagsForNote(noteId)
+
   suggestedTags.value = suggestedTags.value.filter(t => t !== tagName)
 }
 
@@ -325,12 +333,12 @@ const addNewTag = () => {
 }
 
 const inputVisible = ref(false)
-const saveTagInput = ref(null)
+const saveTagInput = ref<InputInstance | null>(null)
 
 function showInput() {
   inputVisible.value = true
   nextTick(() => {
-    saveTagInput.value.focus()
+    saveTagInput.value?.focus()
   })
 }
 
@@ -338,8 +346,11 @@ const isGenerating = ref(false)
 const showEmptyContentMessage = ref(false)
 
 async function generateAndSyncTags() {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   const extractedText = extractAllTextContent(currentNoteContent.value)
-  
+
   if (!extractedText.trim()) {
     showEmptyContentMessage.value = true
     return
@@ -349,19 +360,18 @@ async function generateAndSyncTags() {
   isGenerating.value = true
 
   try {
-    const existingTags = Array.isArray(noteTags.value) ? noteTags.value : []
-    const generatedTags = await tagStore.generateSuggestedTags(currentNoteId.value, extractedText, existingTags)
-    
+    const generatedTags = await tagStore.generateSuggestedTags(noteId, extractedText, noteTags.value)
+
     // 为每个生成的标签创建数据库记录并关联到笔记
     for (const tagName of generatedTags) {
       let tag = tagStore.tags.find(t => t.name === tagName)
       if (!tag) {
         tag = await tagStore.addTag({ name: tagName })
       }
-      await tagStore.addTagToNote(currentNoteId.value, tag.id)
+      await tagStore.addTagToNote(noteId, tag.id)
     }
 
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
+    noteTags.value = await tagStore.getTagsForNote(noteId)
     ElMessage.success('标签已生成并关联到笔记')
   } catch (error) {
     console.error('生成和关联标签失败:', error)
@@ -374,34 +384,36 @@ async function generateAndSyncTags() {
 const filteredTags = computed(() => {
   if (!inputValue.value) return []
   const query = inputValue.value.toLowerCase().trim()
-  return tagStore.tags.filter(tag => 
+  return tagStore.tags.filter(tag =>
     tag.name.toLowerCase().includes(query) &&
     !noteTags.value.some(nt => nt.id === tag.id)
   )
 })
 
 async function handleTagAdd() {
-  if (!searchQuery.value.trim()) return
-  
-  const normalizedName = searchQuery.value.trim()
-  
+  if (!inputValue.value.trim()) return
+
+  const normalizedName = inputValue.value.trim()
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   // 检查是否已经添加到当前笔记
   if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
     ElMessage.warning('该标签已添加到笔记中')
     return
   }
-  
+
   try {
     // 尝试添加新标签或获取已存在的标签
     let tag = tagStore.tags.find(t => t.name.toLowerCase() === normalizedName.toLowerCase())
     if (!tag) {
       tag = await tagStore.addTag({ name: normalizedName })
     }
-    
+
     // 将标签关联到笔记
-    await tagStore.addTagToNote(currentNoteId.value, tag.id)
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-    searchQuery.value = ''
+    await tagStore.addTagToNote(noteId, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(noteId)
+    inputValue.value = ''
     ElMessage.success('标签添加成功')
   } catch (error) {
     console.error('添加标签失败:', error)
@@ -409,11 +421,14 @@ async function handleTagAdd() {
   }
 }
 
-async function addExistingTag(tag) {
+async function addExistingTag(tag: TagRecord) {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
-    await tagStore.addTagToNote(currentNoteId.value, tag.id)
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-    searchQuery.value = ''
+    await tagStore.addTagToNote(noteId, tag.id)
+    noteTags.value = await tagStore.getTagsForNote(noteId)
+    inputValue.value = ''
     ElMessage.success('标签添加成功')
   } catch (error) {
     console.error('添加标签失败:', error)
@@ -421,25 +436,25 @@ async function addExistingTag(tag) {
   }
 }
 
-const editingTagId = ref(null)
+const editingTagId = ref<number | null>(null)
 const editingTagName = ref('')
-const tagEditInput = ref(null)
+const tagEditInput = ref<InputInstance | null>(null)
 
-function handleTagClick(tag) {
+function handleTagClick(tag: TagRecord, event: MouseEvent) {
   // 防止触发关闭按钮的点击事件
   event.stopPropagation()
-  
+
   // 如果已经在编辑这个标签，不做任何操作
   if (editingTagId.value === tag.id) return
-  
+
   // 开始编辑新标签
   editingTagId.value = tag.id
   editingTagName.value = tag.name
-  
+
   // 等待DOM更新后聚焦输入框
   nextTick(() => {
     if (tagEditInput.value) {
-      tagEditInput.value.input?.focus()
+      tagEditInput.value?.focus()
     }
   })
 }
@@ -452,33 +467,35 @@ async function handleTagEditConfirm() {
 
   const normalizedName = editingTagName.value.trim()
   const oldTagId = editingTagId.value
-  
+  const noteId = currentNoteId.value
+  if (oldTagId === null || !noteId) return
+
   try {
     // 检查新名称的标签是否已存在
-    let newTag = tagStore.tags.find(t => 
+    let newTag = tagStore.tags.find(t =>
       t.name.toLowerCase() === normalizedName.toLowerCase()
     )
-    
+
     // 如果标签不存在，创建新标签
     if (!newTag) {
       newTag = await tagStore.addTag({ name: normalizedName })
     }
-    
+
     // 如果新标签已经关联到当前笔记，提示错误
     if (noteTags.value.some(t => t.id === newTag.id)) {
       ElMessage.warning('该标签已添加到笔记中')
       return
     }
-    
+
     // 1. 断开与旧标签的关联
-    await tagStore.removeTagFromNote(currentNoteId.value, oldTagId)
-    
+    await tagStore.removeTagFromNote(noteId, oldTagId)
+
     // 2. 建立与新标签的关联
-    await tagStore.addTagToNote(currentNoteId.value, newTag.id)
-    
+    await tagStore.addTagToNote(noteId, newTag.id)
+
     // 3. 刷新笔记的标签列表
-    noteTags.value = await tagStore.getTagsForNote(currentNoteId.value)
-    
+    noteTags.value = await tagStore.getTagsForNote(noteId)
+
     ElMessage.success('标签更新成功')
   } catch (error) {
     console.error('更新标签失败:', error)
@@ -500,7 +517,7 @@ function handleTagEditCancel() {
   border: 1px solid var(--el-border-color-light);
   border-radius: 8px;
   padding: 16px;
- 
+
   background-color: var(--el-bg-color);
   box-shadow: var(--el-box-shadow-light);
   font-size: var(--font-size-xxsmall);

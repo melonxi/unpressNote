@@ -10,7 +10,7 @@ export interface EvidenceStateLike {
 }
 
 export interface EvidenceToolCallLike {
-  evidenceState?: EvidenceStateLike
+  evidenceState?: unknown
 }
 
 export interface GuardOutcomeLike {
@@ -22,9 +22,9 @@ export interface EvidenceChatMessageLike {
   role?: string
   chatMode?: string
   toolCalls?: EvidenceToolCallLike[]
-  evidenceState?: EvidenceStateLike
+  evidenceState?: unknown
   retrievalAttempts?: unknown[]
-  guardOutcome?: GuardOutcomeLike
+  guardOutcome?: unknown
 }
 
 export interface EvidenceDocChatLike {
@@ -46,6 +46,14 @@ type KnownEvidenceStatus = 'sufficient' | 'partial' | 'no_evidence'
 
 function isKnownEvidenceStatus(value: string | undefined): value is KnownEvidenceStatus {
   return value === 'sufficient' || value === 'partial' || value === 'no_evidence'
+}
+
+function asEvidenceState(value: unknown): EvidenceStateLike | null {
+  return value && typeof value === 'object' ? value as EvidenceStateLike : null
+}
+
+function asGuardOutcome(value: unknown): GuardOutcomeLike | null {
+  return value && typeof value === 'object' ? value as GuardOutcomeLike : null
 }
 
 export function summarizeEvidenceMetrics(
@@ -71,7 +79,8 @@ export function summarizeEvidenceMetrics(
       if (isGrounded) summary.byMode.grounded += 1
       if (isAgent) summary.byMode.agent += 1
       const states = [message.evidenceState, ...(message.toolCalls || []).map((call) => call?.evidenceState)]
-        .filter((state): state is EvidenceStateLike => Boolean(state))
+        .map(asEvidenceState)
+        .filter((state): state is EvidenceStateLike => state !== null)
       for (const state of states) {
         const status = isKnownEvidenceStatus(state.status) ? state.status : 'unknown'
         summary.evidenceStates[status] += 1
@@ -82,13 +91,13 @@ export function summarizeEvidenceMetrics(
       summary.retrievalAttempts += Array.isArray(message.retrievalAttempts)
         ? message.retrievalAttempts.length
         : 0
-      const action = message.guardOutcome?.action
+      const action = asGuardOutcome(message.guardOutcome)?.action
       if (action === 'pass' || action === 'safe_replace') summary.guardOutcomes[action] += 1
       else if (message.guardOutcome) summary.guardOutcomes.other += 1
       // Tool results may include one logical attempt each; when the direct
       // Grounded path already persisted attempts, avoid double counting it.
       if (!Array.isArray(message.retrievalAttempts)) {
-        summary.retrievalAttempts += (message.toolCalls || []).filter((call) => call?.evidenceState).length
+        summary.retrievalAttempts += (message.toolCalls || []).filter((call) => asEvidenceState(call?.evidenceState)).length
       }
     }
   }

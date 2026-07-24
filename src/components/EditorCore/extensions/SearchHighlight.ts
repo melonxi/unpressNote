@@ -9,7 +9,7 @@ interface SearchHighlightOptions {
   activeClassName: string
 }
 
-interface SearchMatch {
+export interface SearchMatch {
   from: number
   to: number
   before: string
@@ -17,11 +17,13 @@ interface SearchMatch {
   after: string
 }
 
-interface SearchHighlightState {
+export interface SearchHighlightState {
   decorations: DecorationSet
   matches: SearchMatch[]
   query: string
 }
+
+export const searchHighlightPluginKey = new PluginKey<SearchHighlightState>('search-highlight')
 
 type SearchDecorationResult = Pick<SearchHighlightState, 'decorations' | 'matches'>
 
@@ -111,7 +113,7 @@ export const SearchHighlight = Extension.create<SearchHighlightOptions>({
   },
 
   addProseMirrorPlugins() {
-    const pluginKey = new PluginKey('search-highlight')
+    const pluginKey = searchHighlightPluginKey
     const options = this.options
 
     return [

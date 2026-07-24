@@ -92,3 +92,31 @@ test('preload ignores a null web-clip progress listener', () => {
 
   assert.equal(subscriptions.some(({ channel }) => channel === 'clip-progress'), false)
 })
+
+test('preload replaces and clears the vector processing status listener', () => {
+  const { exposedApi, removedListeners, subscriptions } = loadPreload()
+  const first = () => {}
+  const second = () => {}
+
+  exposedApi.onVectorProcessingStatus(first)
+  assert.deepEqual(subscriptions, [{
+    channel: 'vectorProcessingStatus',
+    listener: first,
+  }])
+
+  exposedApi.onVectorProcessingStatus(second)
+  assert.deepEqual(removedListeners, [{
+    channel: 'vectorProcessingStatus',
+    listener: first,
+  }])
+  assert.deepEqual(subscriptions[1], {
+    channel: 'vectorProcessingStatus',
+    listener: second,
+  })
+
+  exposedApi.onVectorProcessingStatus(null)
+  assert.deepEqual(removedListeners[1], {
+    channel: 'vectorProcessingStatus',
+    listener: second,
+  })
+})

@@ -13,7 +13,7 @@
   },
   "include": [
     "src/env.d.ts",
-    "src/components/Text.vue",
+    "src/**/*.vue",
     "src/**/*.ts",
     "src/**/*.tsx"
   ],

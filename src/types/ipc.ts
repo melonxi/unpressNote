@@ -138,6 +138,23 @@ export interface RagRebuildProgressEvent {
   total: number
 }
 
+export interface RagIndexProfile {
+  embeddingProvider: string
+  embeddingModel: string
+  embeddingDim: number
+  [field: string]: unknown
+}
+
+export interface RagIndexStatus {
+  exists: boolean
+  tableExists: boolean
+  profile: RagIndexProfile | null
+  noteCount: number
+  chunkCount: number
+  vectorStoreDirectory: string
+  lastError: string | null
+}
+
 export interface McpEnableOptions {
   port?: number
 }
@@ -175,6 +192,7 @@ export interface McpProposalPayload {
   source?: string
   title?: string
   content?: string
+  reason?: string
   targetNoteId?: string
   originalText?: string
 }
@@ -215,6 +233,13 @@ export type PayloadListener<TPayload> = (payload: TPayload) => void
 
 export type LegacyIpcListener<TPayload = unknown> = (event: IpcRendererEvent, payload: TPayload) => void
 
+export interface VectorProcessingStatus {
+  type: 'success' | 'error' | (string & {})
+  noteId: string
+  message?: string
+  error?: string
+}
+
 /**
  * The current preload surface. Legacy vector/index APIs remain `unknown` at the
  * process boundary until their concrete payload contracts are migrated in P2.
@@ -227,13 +252,13 @@ export interface ElectronAPI {
   removeDocumentsFromVectorStore(noteId: string): Promise<unknown>
   performRAG(query: unknown, k: number, noteId?: string | null, options?: Record<string, unknown>): Promise<unknown>
   deleteSavedRagIndex(): Promise<unknown>
-  getRagIndexStatus(): Promise<unknown>
+  getRagIndexStatus(): Promise<RagIndexStatus>
 
   addNoteToVectorStore(noteId: string, summary: string): Promise<unknown>
   removeNoteFromVectorStore(noteId: string): Promise<unknown>
   updateNoteToVectorStore(noteId: string, summary: string): Promise<unknown>
   searchSimilarNotes(query: string, k: number): Promise<unknown>
-  hasNoteInVectorStore(noteId: string): Promise<unknown>
+  hasNoteInVectorStore(noteId: string): Promise<boolean>
   deleteSavedNoteIndex(): Promise<unknown>
 
   addChatToVectorStore(chatId: string, summary: string): Promise<unknown>
@@ -244,7 +269,7 @@ export interface ElectronAPI {
   deleteSavedChatIndex(): Promise<unknown>
 
   clipWebContent(url: string): Promise<WebClipResult>
-  onVectorProcessingStatus(callback: LegacyIpcListener): void
+  onVectorProcessingStatus(callback: LegacyIpcListener<VectorProcessingStatus> | null): void
   onClipProgress(callback: ((event: IpcRendererEvent, status: WebClipProgress) => void) | null): void
 
   inference: {

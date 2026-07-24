@@ -1,7 +1,7 @@
 <template>
   <el-dialog
     :model-value="modelValue"
-    @update:model-value="$emit('update:modelValue')"
+    @update:model-value="$emit('update:modelValue', false)"
     title=""
     width="70%"
     :close-on-click-modal="true"
@@ -16,10 +16,10 @@
       <!-- 搜索输入和选项 -->
       <div class="search-header">
         <div class="search-row">
-          <el-select 
-            v-model="selectedTags" 
-            multiple 
-            collapse-tags 
+          <el-select
+            v-model="selectedTags"
+            multiple
+            collapse-tags
             filterable
             placeholder="选择或输入标签过滤"
             class="tag-select"
@@ -91,8 +91,8 @@
       <div class="search-results" v-if="searchResults.length > 0">
         <el-tabs v-model="activeTab">
           <!-- 笔记结果 -->
-          <el-tab-pane 
-            label="笔记" 
+          <el-tab-pane
+            label="笔记"
             name="notes"
             v-if="searchType !== 'chats'"
           >
@@ -129,9 +129,9 @@
           </el-tab-pane>
 
           <!-- 聊天结果 -->
-          <el-tab-pane 
-            label="聊天" 
-            name="chats" 
+          <el-tab-pane
+            label="聊天"
+            name="chats"
             v-if="searchType !== 'notes'"
           >
             <el-scrollbar height="400px">
@@ -165,19 +165,68 @@ import { ref, computed, watch, nextTick, onMounted } from 'vue'
 import { Search, DatabaseSearch, Find } from '@icon-park/vue-next'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { useNoteStore, useTagStore, useDocChatStore, useSearchStore } from '@/store'
+import type { TagRecord } from '@/store/tagStore'
+import type { DocChatRecord } from '@/store/docChatStore'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, type InputInstance } from 'element-plus'
+
+type SearchType = 'all' | 'notes' | 'chats'
+type SearchTab = 'notes' | 'chats'
+
+interface NoteSearchResult {
+  id: string
+  type: 'note'
+  title: string
+  preview: string
+  score: number
+  matchType: string
+  tags: TagRecord[]
+}
+
+interface ChatSearchResult {
+  id: string
+  type: 'chat'
+  title: string
+  preview: string
+  score: number
+}
+
+type SearchResult = NoteSearchResult | ChatSearchResult
+
+interface SemanticDocument {
+  metadata?: {
+    noteId?: string
+    chatId?: string
+  }
+  pageContent?: string
+}
+
+type SemanticSearchResult = [SemanticDocument, number]
+
+function isSemanticSearchResult(value: unknown): value is SemanticSearchResult {
+  return Array.isArray(value)
+    && value.length >= 2
+    && typeof value[0] === 'object'
+    && value[0] !== null
+    && typeof value[1] === 'number'
+}
+
+function isNoteSearchResult(result: SearchResult): result is NoteSearchResult {
+  return result.type === 'note'
+}
+
+function isChatSearchResult(result: SearchResult): result is ChatSearchResult {
+  return result.type === 'chat'
+}
 
 // Props and emits
-const props = defineProps({
-  modelValue: {
-    type: Boolean,
-    required: true,
-    default: false
-  }
-})
+const props = defineProps<{
+  modelValue: boolean
+}>()
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean]
+}>()
 
 // Store instances
 const noteStore = useNoteStore()
@@ -187,28 +236,28 @@ const searchStore = useSearchStore()
 const router = useRouter()
 
 // Refs
-const searchInput = ref(null)
+const searchInput = ref<InputInstance | null>(null)
 const searchQuery = ref('')
-const searchResults = ref([])
+const searchResults = ref<SearchResult[]>([])
 const hasSearched = ref(false)
 const isSearching = ref(false)
-const activeTab = ref('notes')
+const activeTab = ref<SearchTab>('notes')
 const useSemanticSearch = ref(false)
 const includeChats = ref(true)
-const selectedTags = ref([])
+const selectedTags = ref<number[]>([])
 
 // Computed
 const tags = computed(() => tagStore.tags)
-const noteResults = computed(() => 
-  searchResults.value.filter(result => result.type === 'note')
+const noteResults = computed(() =>
+  searchResults.value.filter(isNoteSearchResult)
 )
-const chatResults = computed(() => 
-  searchResults.value.filter(result => result.type === 'chat')
+const chatResults = computed(() =>
+  searchResults.value.filter(isChatSearchResult)
 )
 const isIndexing = computed(() => searchStore.isIndexing)
 
 // 新增的搜索类型相关代码
-const searchType = ref('all')
+const searchType = ref<SearchType>('all')
 const searchTypeLabel = computed(() => {
   const types = {
     all: '搜索全部',
@@ -218,7 +267,7 @@ const searchTypeLabel = computed(() => {
   return types[searchType.value]
 })
 
-const handleSearchTypeChange = (type) => {
+const handleSearchTypeChange = (type: SearchType) => {
   searchType.value = type
   includeChats.value = type === 'all' || type === 'chats'
   // 根据搜索类型自动切换标签页
@@ -233,7 +282,7 @@ const handleSearchTypeChange = (type) => {
 const tagFilterKeyword = ref('')
 const filteredTags = computed(() => {
   if (!tagFilterKeyword.value) return tags.value
-  return tags.value.filter(tag => 
+  return tags.value.filter(tag =>
     tag.name.toLowerCase().includes(tagFilterKeyword.value.toLowerCase())
   )
 })
@@ -258,24 +307,26 @@ const handleSearch = async () => {
   }
 }
 
-const performSearch = async (query) => {
-  let results = []
+const performSearch = async (query: string): Promise<SearchResult[]> => {
+  const results: SearchResult[] = []
 
   if (query.trim()) {
     // 1. 基础搜索
     const searchResults = await searchStore.search(query, { limit: 20 })
     const resolvedResults = await Promise.all(searchResults)
-    const noteResults = resolvedResults
-      .filter(result => result.note)
-      .map(result => ({
+    const noteResults: NoteSearchResult[] = []
+    for (const result of resolvedResults) {
+      if (!result.note) continue
+      noteResults.push({
         id: result.id,
         type: 'note',
         title: result.note.title,
         preview: result.preview,
         score: result.score,
         matchType: result.matchType,
-        tags: []
-      }))
+        tags: [],
+      })
+    }
     results.push(...noteResults)
 
     // 2. 语义搜索
@@ -291,7 +342,7 @@ const performSearch = async (query) => {
         id: note.id,
         type: 'note',
         title: note.title,
-        preview: note.summary || '',
+        preview: '',
         score: 1, // 给予相同的分数
         matchType: 'tag',
         tags: []
@@ -313,50 +364,61 @@ const performSearch = async (query) => {
   return sortResults(results)
 }
 
-const searchNotesBySemantic = async (query) => {
+const searchNotesBySemantic = async (query: string): Promise<NoteSearchResult[]> => {
   try {
-    const semanticResults = await window.electronAPI.searchSimilarNotes(query, 10)
-    return semanticResults.map(([note, score]) => ({
-      id: note.metadata.noteId,
-      type: 'note',
-      title: noteStore.noteTreeMap[note.metadata.noteId]?.title,
-      preview: note.pageContent,
-      score: 1 - score,
-      matchType: 'semantic',
-      tags: []
-    }))
+    const response = await window.electronAPI.searchSimilarNotes(query, 10)
+    if (!Array.isArray(response)) return []
+
+    return response
+      .filter(isSemanticSearchResult)
+      .flatMap(([note, score]) => {
+        const noteId = note.metadata?.noteId
+        if (!noteId) return []
+
+        return [{
+          id: noteId,
+          type: 'note' as const,
+          title: noteStore.noteTreeMap[noteId]?.title || '未命名笔记',
+          preview: note.pageContent || '',
+          score: 1 - score,
+          matchType: 'semantic',
+          tags: [],
+        }]
+      })
   } catch (error) {
     console.error('语义搜索失败:', error)
     return []
   }
 }
 
-const mergeResults = (existingResults, newResults) => {
+const mergeResults = (existingResults: SearchResult[], newResults: SearchResult[]) => {
   for (const newResult of newResults) {
     const existingIndex = existingResults.findIndex(r => r.id === newResult.id)
     if (existingIndex === -1) {
       existingResults.push(newResult)
     } else {
       const existing = existingResults[existingIndex]
-      existing.score = Math.max(existing.score, newResult.score)
-      existing.matchType = existing.matchType === newResult.matchType 
-        ? existing.matchType 
-        : 'both'
+      if (existing && isNoteSearchResult(existing) && isNoteSearchResult(newResult)) {
+        existing.score = Math.max(existing.score, newResult.score)
+        existing.matchType = existing.matchType === newResult.matchType
+          ? existing.matchType
+          : 'both'
+      }
     }
   }
 }
 
-const filterResultsByTags = async (results) => {
+const filterResultsByTags = async (results: SearchResult[]) => {
   for (const result of results) {
     if (result.type === 'note') {
       const noteTags = await tagStore.getTagsForNote(result.id)
       result.tags = noteTags
-      
+
       // 检查笔记是否包含所有选中的标签
       const hasAllSelectedTags = selectedTags.value.every(selectedTagId =>
         noteTags.some(tag => tag.id === selectedTagId)
       )
-      
+
       // 如果不包含所有选中的标签，将分数设为0（这样会在sortResults中被过滤掉）
       if (!hasAllSelectedTags) {
         result.score = 0
@@ -365,9 +427,9 @@ const filterResultsByTags = async (results) => {
   }
 }
 
-const searchRelatedChats = async (query) => {
-  const results = []
-  
+const searchRelatedChats = async (query: string): Promise<ChatSearchResult[]> => {
+  const results: ChatSearchResult[] = []
+
   // 关键词搜索
   const allChats = docChatStore.docChats
   for (const chat of allChats) {
@@ -386,13 +448,16 @@ const searchRelatedChats = async (query) => {
   // 语义搜索
   if (useSemanticSearch.value) {
     try {
-      const semanticResults = await window.electronAPI.searchSimilarChats(query, 5)
+      const response = await window.electronAPI.searchSimilarChats(query, 5)
+      const semanticResults = Array.isArray(response) ? response.filter(isSemanticSearchResult) : []
       for (const [chat, score] of semanticResults) {
+        const chatId = chat.metadata?.chatId
+        if (!chatId) continue
         results.push({
-          id: chat.metadata.chatId,
+          id: chatId,
           type: 'chat',
-          title: docChatStore.docChats.find(c => c.id === chat.metadata.chatId)?.title,
-          preview: chat.pageContent,
+          title: docChatStore.docChats.find(c => c.id === chatId)?.title || '未命名聊天',
+          preview: chat.pageContent || '',
           score: 1 - score
         })
       }
@@ -404,32 +469,32 @@ const searchRelatedChats = async (query) => {
   return results
 }
 
-const calculateChatMatchScore = (chat, query) => {
+const calculateChatMatchScore = (chat: DocChatRecord, query: string): number => {
   const titleMatch = chat.title.toLowerCase().includes(query.toLowerCase())
-  const contentMatch = chat.messages.some(msg => 
+  const contentMatch = chat.messages.some(msg =>
     msg.content.toLowerCase().includes(query.toLowerCase())
   )
   return titleMatch ? 0.7 : (contentMatch ? 0.4 : 0)
 }
 
-const generateChatPreview = (chat, query) => {
-  const relevantMessage = chat.messages.find(msg => 
+const generateChatPreview = (chat: DocChatRecord, query: string): string => {
+  const relevantMessage = chat.messages.find(msg =>
     msg.content.toLowerCase().includes(query.toLowerCase())
   )
   if (!relevantMessage) return chat.summary || ''
-  
+
   const index = relevantMessage.content.toLowerCase().indexOf(query.toLowerCase())
   const start = Math.max(0, index - 50)
   const end = Math.min(relevantMessage.content.length, index + 50)
   let preview = relevantMessage.content.slice(start, end)
-  
+
   if (start > 0) preview = '...' + preview
   if (end < relevantMessage.content.length) preview = preview + '...'
-  
+
   return preview
 }
 
-const sortResults = (results) => {
+const sortResults = (results: SearchResult[]): SearchResult[] => {
   return results
     .filter(result => result.score > 0)
     .sort((a, b) => {
@@ -439,30 +504,30 @@ const sortResults = (results) => {
     })
 }
 
-const getNotePath = (noteId) => {
+const getNotePath = (noteId: string): string => {
   const note = noteStore.noteTreeMap[noteId]
   if (!note) return ''
 
   const path = []
   let currentNote = note
-  
+
   while (currentNote && currentNote.parent_id !== '0') {
     const parentNote = noteStore.noteTreeMap[currentNote.parent_id]
     if (!parentNote) break
     path.unshift(parentNote.title)
     currentNote = parentNote
   }
-  
+
   return path.join(' / ')
 }
 
-const openNote = async (result) => {
+const openNote = async (result: NoteSearchResult) => {
   await noteStore.openNoteById(result.id)
   router.push(`/note/${result.id}`)
   emit('update:modelValue', false)
 }
 
-const openChat = (result) => {
+const openChat = (result: ChatSearchResult) => {
   docChatStore.setCurrentDocChat(result.id)
   emit('update:modelValue', false)
 }
@@ -498,7 +563,7 @@ watch(() => props.modelValue, async (newValue) => {
   if (newValue) {
     // 每次打开搜索框时重新索引
     await searchStore.reindexUpdatedNotes()
-    
+
     nextTick(() => {
       searchInput.value?.focus()
     })

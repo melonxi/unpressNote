@@ -16,6 +16,15 @@ function subscribe(channel, callback) {
   return () => ipcRenderer.removeListener(channel, listener)
 }
 
+/**
+ * The renderer currently exposes one lifecycle-bound subscriber for vector
+ * processing status. Keep the Electron listener here so a later subscription
+ * (or an explicit `null` during unmount) can safely replace it.
+ *
+ * @type {import('../src/types/ipc').LegacyIpcListener<import('../src/types/ipc').VectorProcessingStatus> | null}
+ */
+let vectorProcessingStatusListener = null
+
 /** @type {import('../src/types/ipc').ElectronAPI} */
 const electronAPI = {
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
@@ -43,7 +52,17 @@ const electronAPI = {
 
 
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
-  onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
+  onVectorProcessingStatus: (callback) => {
+    if (vectorProcessingStatusListener) {
+      ipcRenderer.removeListener('vectorProcessingStatus', vectorProcessingStatusListener)
+      vectorProcessingStatusListener = null
+    }
+
+    if (callback) {
+      vectorProcessingStatusListener = callback
+      ipcRenderer.on('vectorProcessingStatus', vectorProcessingStatusListener)
+    }
+  },
   onClipProgress: (callback) => {
     if (typeof callback === 'function') {
       ipcRenderer.on('clip-progress', callback)

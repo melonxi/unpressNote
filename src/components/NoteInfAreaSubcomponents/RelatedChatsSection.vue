@@ -113,33 +113,63 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch, inject } from 'vue'
-import { useDocChatStore } from '@/store/docChatStore'
+import { useDocChatStore, type DocChatMessage, type DocChatRecord } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
-import { ElDialog, ElButton, ElMessageBox, ElMessage } from 'element-plus'
+import { ElMessageBox, ElMessage } from 'element-plus'
 import { Communication, Left, LinkOne, Unlink, Plus, MoreOne } from '@icon-park/vue-next'
 
-const props = defineProps({
-  isEditing: Boolean
-})
+interface FoundChat {
+  id: string
+  title: string
+  content: string
+  score?: number
+  timestamp: string
+  messages: DocChatMessage[]
+  isLinked: boolean
+}
+
+interface SemanticChatDocument {
+  metadata?: { chatId?: string }
+  pageContent?: string
+}
+
+type SemanticChatResult = [SemanticChatDocument, number]
+
+function isSemanticChatResult(value: unknown): value is SemanticChatResult {
+  return Array.isArray(value)
+    && value.length >= 2
+    && typeof value[0] === 'object'
+    && value[0] !== null
+    && typeof value[1] === 'number'
+}
+
+defineProps<{
+  isEditing: boolean
+}>()
+
+defineEmits<{
+  startEditing: []
+  finishEditing: []
+}>()
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
 const noteOverviewStore = useNoteOverviewStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
-const relatedChats = ref([])
+const relatedChats = ref<DocChatRecord[]>([])
 const dialogVisible = ref(false)
-const selectedChat = ref(null)
+const selectedChat = ref<DocChatRecord | null>(null)
 const settingsDialogVisible = ref(false)
 
 const chatsToFind = ref(5)
 const isFindingChats = ref(false)
-const foundChats = ref([])
+const foundChats = ref<FoundChat[]>([])
 
 const isCreatingChat = ref(false)
 
-const openPluginBar = inject('openPluginBar')
+const openPluginBar = inject<() => void>('openPluginBar', () => {})
 
 const fetchRelatedChats = async () => {
   if (currentNoteId.value) {
@@ -150,14 +180,14 @@ const fetchRelatedChats = async () => {
   }
 }
 
-const isLinked = (chat) => {
+const isLinked = (chat: Pick<DocChatRecord | FoundChat, 'id'>) => {
   return relatedChats.value.some(relatedChat => relatedChat.id === chat.id)
 }
 
 onMounted(fetchRelatedChats)
 watch(currentNoteId, fetchRelatedChats)
 
-const showChatInfo = (chat) => {
+const showChatInfo = (chat: Pick<DocChatRecord | FoundChat, 'id'>) => {
   docChatStore.setCurrentDocChat(chat.id)
   openPluginBar()
 }
@@ -165,25 +195,29 @@ const showChatInfo = (chat) => {
 const findSimilarChats = async () => {
   isFindingChats.value = true
   try {
-    if (currentNoteId.value) {
-      const summary = await noteOverviewStore.getSummary(currentNoteId.value)
+    const noteId = currentNoteId.value
+    if (noteId) {
+      const summary = await noteOverviewStore.getSummary(noteId)
       if (summary) {
-        const similarChats = await window.electronAPI.searchSimilarChats(summary, chatsToFind.value)
+        const response = await window.electronAPI.searchSimilarChats(summary, chatsToFind.value)
+        const similarChats = Array.isArray(response) ? response.filter(isSemanticChatResult) : []
         
-        const processedChats = await Promise.all(similarChats.map(async ([chat, score]) => {
-          const chatId = String(chat.metadata.chatId)
-          const isLinked = await docChatStore.isChatLinkedToNote(chatId, currentNoteId.value)
+        const processedChats: FoundChat[] = []
+        for (const [chat, score] of similarChats) {
+          const chatId = chat.metadata?.chatId
+          if (!chatId) continue
+          const isLinked = await docChatStore.isChatLinkedToNote(chatId, noteId)
           const realChat = docChatStore.docChats.find(c => c.id === chatId)
-          return {
+          processedChats.push({
             id: chatId,
-            title: realChat ? realChat.title : chat.pageContent.substring(0, 50) + (chat.pageContent.length > 50 ? '...' : ''),
-            content: chat.pageContent,
+            title: realChat ? realChat.title : (chat.pageContent || '').slice(0, 50) + ((chat.pageContent || '').length > 50 ? '...' : ''),
+            content: chat.pageContent || '',
             score: score !== undefined ? 1 - score : undefined,
             timestamp: new Date().toISOString(),
             messages: [],
             isLinked: isLinked
-          }
-        }))
+          })
+        }
         console.log("找到的相似聊天", processedChats)
         foundChats.value = processedChats
       } else {
@@ -198,10 +232,13 @@ const findSimilarChats = async () => {
   }
 }
 
-const linkChat = async (chat) => {
+const linkChat = async (chat: FoundChat) => {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
     console.log('Linking chat:', chat.id, 'to note:', currentNoteId.value)
-    await docChatStore.associateChatWithNote(chat.id, currentNoteId.value)
+    await docChatStore.associateChatWithNote(chat.id, noteId)
     await fetchRelatedChats() // 这会获取最新的关联对话列表
     
     foundChats.value = foundChats.value.filter(c => c.id !== chat.id)
@@ -212,12 +249,15 @@ const linkChat = async (chat) => {
   }
 }
 
-const showSettings = (chat) => {
+const showSettings = (chat: DocChatRecord) => {
   selectedChat.value = chat
   settingsDialogVisible.value = true
 }
 
-const disassociateChat = async (chat) => {
+const disassociateChat = async (chat: DocChatRecord) => {
+  const noteId = currentNoteId.value
+  if (!noteId) return
+
   try {
     await ElMessageBox.confirm(
       'Are you sure you want to unlink this chat?',
@@ -228,7 +268,7 @@ const disassociateChat = async (chat) => {
         type: 'warning',
       }
     )
-    await docChatStore.disassociateChatFromNote(chat.id, currentNoteId.value)
+    await docChatStore.disassociateChatFromNote(chat.id, noteId)
     await fetchRelatedChats() // Refresh the related chats list
     ElMessage.success('Chat unlinked successfully')
   } catch (error) {

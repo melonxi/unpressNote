@@ -121,7 +121,8 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { computed, onMounted, ref } from 'vue'
-import { useRagStore } from '@/store/ragStore'
+import { useRagStore, type RagRebuildSummary } from '@/store/ragStore'
+import type { RagIndexStatus } from '@/types/ipc'
 
 const noteStore = useNoteStore()
 const tagStore = useTagStore()
@@ -135,9 +136,13 @@ const deleteDialogTitle = ref('')
 const deleteDialogMessage = ref('')
 const userInput = ref('')
 const confirmText = ref('')
-const pendingDeleteType = ref('')
+type IndexType = 'rag' | 'note' | 'chat'
+type StoreType = 'notes' | 'tags' | 'chats' | 'noteOverviews'
+type PendingDeleteType = '' | `index-${IndexType}` | StoreType
+
+const pendingDeleteType = ref<PendingDeleteType>('')
 const isRebuildingRag = ref(false)
-const ragStatus = ref({
+const ragStatus = ref<RagIndexStatus>({
   exists: false,
   tableExists: false,
   profile: null,
@@ -146,14 +151,17 @@ const ragStatus = ref({
   vectorStoreDirectory: '',
   lastError: null,
 })
-const rebuildProgress = ref({
+const rebuildProgress = ref<RagRebuildSummary>({
   totalNotes: 0,
   processedNotes: 0,
   indexedChunks: 0,
   cachedChunks: 0,
   failedNotes: 0,
+  failures: [],
   currentNoteTitle: '',
 })
+
+const getErrorMessage = (error: unknown): string => error instanceof Error ? error.message : String(error)
 
 const ragEmbeddingLabel = computed(() => {
   const profile = ragStatus.value.profile
@@ -161,15 +169,15 @@ const ragEmbeddingLabel = computed(() => {
   return `${profile.embeddingProvider || '-'} / ${profile.embeddingModel || '-'} / ${profile.embeddingDim || '-'}d`
 })
 
-const refreshRagStatus = async () => {
+const refreshRagStatus = async (): Promise<void> => {
   try {
     ragStatus.value = await ragStore.getRagIndexStatus()
   } catch (error) {
-    ElMessage.error(`读取RAG状态失败: ${error.message}`)
+    ElMessage.error(`读取RAG状态失败: ${getErrorMessage(error)}`)
   }
 }
 
-const handleRebuildRagIndex = async () => {
+const handleRebuildRagIndex = async (): Promise<void> => {
   try {
     await ElMessageBox.confirm(
       '将重新扫描已加入知识库的笔记，并复用未变化 chunk 的缓存。是否继续？',
@@ -184,6 +192,7 @@ const handleRebuildRagIndex = async () => {
       indexedChunks: 0,
       cachedChunks: 0,
       failedNotes: 0,
+      failures: [],
       currentNoteTitle: '',
     }
     const result = await ragStore.rebuildRagIndex({
@@ -196,21 +205,21 @@ const handleRebuildRagIndex = async () => {
     await refreshRagStatus()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error(`RAG重建失败: ${error.message}`)
+      ElMessage.error(`RAG重建失败: ${getErrorMessage(error)}`)
     }
   } finally {
     isRebuildingRag.value = false
   }
 }
 
-const handleDeleteIndex = async (type) => {
-  const confirmMessages = {
+const handleDeleteIndex = async (type: IndexType): Promise<void> => {
+  const confirmMessages: Record<IndexType, string> = {
     rag: '此操作将删除RAG向量索引，不会影响原始内容',
     note: '此操作将删除笔记向量索引，不会影响原始内容',
     chat: '此操作将删除对话向量索引，不会影响原始内容'
   }
 
-  const confirmTexts = {
+  const confirmTexts: Record<IndexType, string> = {
     rag: 'DELETE-RAG-INDEX',
     note: 'DELETE-NOTE-INDEX',
     chat: 'DELETE-CHAT-INDEX'
@@ -224,15 +233,15 @@ const handleDeleteIndex = async (type) => {
   deleteDialogVisible.value = true
 }
 
-const handleClearStore = async (type) => {
-  const confirmMessages = {
+const handleClearStore = async (type: StoreType): Promise<void> => {
+  const confirmMessages: Record<StoreType, string> = {
     notes: '此操作将永久删除所有笔记数据',
     tags: '此操作将永久删除所有标签数据',
     chats: '此操作将永久删除所有聊天记录',
     noteOverviews: '此操作将永久删除所有笔记概览数据'
   }
 
-  const confirmTexts = {
+  const confirmTexts: Record<StoreType, string> = {
     notes: 'DELETE-NOTES',
     tags: 'DELETE-TAGS',
     chats: 'DELETE-CHATS',
@@ -247,12 +256,12 @@ const handleClearStore = async (type) => {
   deleteDialogVisible.value = true
 }
 
-const confirmDelete = async () => {
+const confirmDelete = async (): Promise<void> => {
   try {
     const type = pendingDeleteType.value
     
     if (type.startsWith('index-')) {
-      const indexType = type.replace('index-', '')
+      const indexType = type.replace('index-', '') as IndexType
       switch (indexType) {
         case 'rag':
           await window.electronAPI.deleteSavedRagIndex()
@@ -292,7 +301,7 @@ const confirmDelete = async () => {
     }
     deleteDialogVisible.value = false
   } catch (error) {
-    ElMessage.error(`操作失败: ${error.message}`)
+    ElMessage.error(`操作失败: ${getErrorMessage(error)}`)
   }
 }
 

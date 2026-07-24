@@ -22,7 +22,7 @@ interface UsageInfoLike {
 interface ToolCallLike extends EvidenceToolCallLike {
   [field: string]: unknown
   toolName?: unknown
-  trace?: { timings?: { totalMs?: unknown } }
+  trace?: unknown
   startedAt?: unknown
   endedAt?: unknown
 }
@@ -45,7 +45,7 @@ interface ChatMessageLike extends EvidenceChatMessageLike {
   chatMode?: string
   toolCalls?: ToolCallLike[]
   proposals?: ProposalLike[]
-  usageInfo?: UsageInfoLike
+  usageInfo?: UsageInfoLike | null
 }
 
 interface DocChatLike extends EvidenceDocChatLike {
@@ -171,6 +171,13 @@ function visibleRate(numerator: number, denominator: number): number | null {
   return denominator >= MIN_RATE_SAMPLE ? numerator / denominator : null
 }
 
+function getTraceTotalMs(trace: unknown): number {
+  if (!trace || typeof trace !== 'object') return Number.NaN
+  const timings = (trace as { timings?: unknown }).timings
+  if (!timings || typeof timings !== 'object') return Number.NaN
+  return Number((timings as { totalMs?: unknown }).totalMs)
+}
+
 export function summarizeProposals(proposals: readonly ProposalLike[] = []): ProposalSummary {
   const summary: ProposalSummary = {
     n: proposals.length,
@@ -234,7 +241,7 @@ function summarizeToolCalls(toolCalls: readonly ToolCallLike[]) {
       : 'other'
     counts[name] += 1
     if (['searchNotes', 'readNote', 'keywordSearchNotes'].includes(toolName)) {
-      const traceMs = Number(call.trace?.timings?.totalMs)
+      const traceMs = getTraceTotalMs(call.trace)
       const elapsedMs = Number(call.endedAt) - Number(call.startedAt)
       if (Number.isFinite(traceMs) && traceMs >= 0) retrievalLatencies.push(traceMs)
       else if (Number.isFinite(elapsedMs) && elapsedMs >= 0) retrievalLatencies.push(elapsedMs)

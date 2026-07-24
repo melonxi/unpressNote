@@ -1,8 +1,8 @@
 <template>
   <div class="editor-core" ref="editorRef">
-    <editor-toolbar 
-      :editor="editor" 
-      v-if="editor" 
+    <editor-toolbar
+      :editor="editor"
+      v-if="editor"
       :is-search-active="showSearch"
       :is-outline-active="showOutline"
       @add-image="showImageInput"
@@ -13,10 +13,10 @@
       @toggle-search="toggleSearch"
       @toggle-outline="toggleOutline"
     />
-    <image-resizer 
-      v-if="editor"  
-      :selected-image="selectedImage" 
-      :editor="editor" 
+    <image-resizer
+      v-if="editor"
+      :selected-image="selectedImage"
+      :editor="editor"
       @update:selected-image="selectedImage = $event"
     />
     <bubble-menu
@@ -28,9 +28,9 @@
       <bubble-menu-content :editor="editor" ref="bubbleMenuRef" />
     </bubble-menu>
     <div class="editor-content-wrapper">
-      <editor-content 
-        :editor="editor" 
-        class="editor-core-content" 
+      <editor-content
+        :editor="editor"
+        class="editor-core-content"
         ref="editorContentRef"
       />
     </div>
@@ -41,8 +41,8 @@
         <button @click="cancelImageInput">取消</button>
       </div>
     </div>
-    <table-context-menu 
-      :editor="editor" 
+    <table-context-menu
+      :editor="editor"
       :show="showContextMenu"
       :x="contextMenuX"
       :y="contextMenuY"
@@ -82,9 +82,13 @@
 
 <script setup lang="ts">
 import { useRouter } from 'vue-router';
-import { ref, watch, nextTick, onMounted, onUnmounted, computed, provide } from 'vue';
+import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue';
 import { useEditor, EditorContent } from '@tiptap/vue-3';
 import { BubbleMenu } from '@tiptap/vue-3/menus';
+import type { Editor, JSONContent } from '@tiptap/core'
+import type { Node as ProseMirrorNode, Mark as ProseMirrorMark, Slice } from '@tiptap/pm/model'
+import type { EditorState } from '@tiptap/pm/state'
+import type { EditorView } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit';
 import Highlight from '@tiptap/extension-highlight';
 import Link from '@tiptap/extension-link';
@@ -114,14 +118,13 @@ import Superscript from '@tiptap/extension-superscript'
 import Subscript from '@tiptap/extension-subscript'
 import { NoteLink } from './extensions/NoteLink';
 import html2pdf from 'html2pdf.js';
-import TurndownService from 'turndown';
 import JSZip from 'jszip';
 import * as pdfjsLib from 'pdfjs-dist';
-import { getDocument } from 'pdfjs-dist/build/pdf';
 import ImageResizer from './ImageResizer.vue';
 import { useGlobalStore, useNoteStore, useNoteOverviewStore } from '@/store';
 import { Autocomplete } from './extensions/Autocomplete'
-import { AiRewrite, getAiRewriteSession } from './extensions/AiRewrite/AiRewrite'
+import { AiRewrite } from './extensions/AiRewrite/AiRewrite'
+import { emptySession, type AiRewriteSession } from './extensions/AiRewrite/session'
 import SearchPanel from './SearchPanel.vue'
 import { SearchHighlight } from './extensions/SearchHighlight'
 import NoteOutline from './NoteOutline.vue'
@@ -149,28 +152,22 @@ const lowlight = createLowlight()
 lowlight.register('javascript', javascript)
 lowlight.register('python', python)
 
-const props = defineProps({
-  modelValue: {
-    type: Object,
-    default: () => ({ type: 'doc', content: [] }),
-  },
-  editable: {
-    type: Boolean,
-    default: true,
-  },
-  noteId: {
-    type: String,
-    required: true,
-  },
-});
+const props = withDefaults(defineProps<{
+  modelValue?: JSONContent
+  editable?: boolean
+  noteId: string
+}>(), {
+  modelValue: () => ({ type: 'doc', content: [] }),
+  editable: true,
+})
 
-const emit = defineEmits(['update:modelValue']);
+const emit = defineEmits<{ 'update:modelValue': [value: JSONContent] }>()
 
 const showImagePrompt = ref(false);
 const imageUrl = ref('');
 
 // AI 改写会话状态（由 AiRewrite 扩展的 onSessionChange 驱动），reviewing 时显示 Accept/Reject 浮层
-const aiRewriteSession = ref({ status: 'idle' });
+const aiRewriteSession = ref<AiRewriteSession>(emptySession())
 
 const showImageInput = () => {
   showImagePrompt.value = true;
@@ -178,7 +175,7 @@ const showImageInput = () => {
 
 const addImage = () => {
   if (imageUrl.value && editor.value) {
-    editor.value.chain().focus().setImage({ 
+    editor.value.chain().focus().setImage({
       src: imageUrl.value,
       alt: 'Uploaded image',
       title: 'Image uploaded by user',
@@ -192,7 +189,7 @@ const cancelImageInput = () => {
   imageUrl.value = '';
 };
 
-const editorContentRef = ref(null);
+const editorContentRef = ref<HTMLElement | null>(null);
 
 const editor = useEditor({
   content: props.modelValue,
@@ -279,16 +276,16 @@ const editor = useEditor({
     Superscript,
     Subscript,
     NoteLink.configure({
-      openNote: (noteId) => {
-        noteStore.openNoteById(noteId);
-        router.push(`/note/${noteId}`);
+      openNote: (noteId: string) => {
+        void noteStore.openNoteById(noteId);
+        void router.push(`/note/${noteId}`);
       },
-      getSummary: async (noteId) => {
+      getSummary: async (noteId: string): Promise<string> => {
         // 只从 noteOverviewStore 获取已保存的摘要
         const summary = await noteOverviewStore.getSummary(noteId);
         return summary || '还未生成摘要';
       },
-      getTitle: (noteId) => {
+      getTitle: (noteId: string): string => {
         // 从 noteTreeMap 中获取笔记标题
         const note = noteStore.noteTreeMap[noteId];
         return note ? note.title : '未知';
@@ -314,21 +311,23 @@ const editor = useEditor({
     attributes: {
       spellcheck: 'false',
     },
-    handlePaste: (view, event) => {
+    handlePaste: (_view: EditorView, event: ClipboardEvent): boolean => {
       const items = Array.from(event.clipboardData?.items || []);
       const imageItems = items.filter(item => item.type.indexOf('image') === 0);
 
       if (imageItems.length > 0) {
         event.preventDefault();
-        
+
         imageItems.forEach(imageItem => {
           const file = imageItem.getAsFile();
           if (file) {
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = (e: ProgressEvent<FileReader>) => {
+              const result = e.target?.result
+              if (typeof result !== 'string') return
               if (editor.value) {
-                editor.value.chain().focus().setImage({ 
-                  src: e.target.result,
+                editor.value.chain().focus().setImage({
+                  src: result,
                   alt: file.name,
                   title: file.name,
                 }).run();
@@ -337,25 +336,27 @@ const editor = useEditor({
             reader.readAsDataURL(file);
           }
         });
-        
+
         return true;
       }
       return false;
     },
-    handleDrop: (view, event, slice, moved) => {
+    handleDrop: (_view: EditorView, event: DragEvent, _slice: Slice, moved: boolean): boolean => {
       if (!moved && event.dataTransfer && event.dataTransfer.files) {
         const files = Array.from(event.dataTransfer.files);
         const images = files.filter(file => file.type.indexOf('image') === 0);
 
         if (images.length > 0) {
           event.preventDefault();
-          
+
           images.forEach(file => {
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = (e: ProgressEvent<FileReader>) => {
+              const result = e.target?.result
+              if (typeof result !== 'string') return
               if (editor.value) {
-                editor.value.chain().focus().setImage({ 
-                  src: e.target.result,
+                editor.value.chain().focus().setImage({
+                  src: result,
                   alt: file.name,
                   title: file.name,
                 }).run();
@@ -363,18 +364,18 @@ const editor = useEditor({
             };
             reader.readAsDataURL(file);
           });
-          
+
           return true;
         }
       }
       return false;
     },
   },
-  onUpdate: ({ editor }) => {
+  onUpdate: ({ editor }: { editor: Editor }) => {
     globalStore.updateCharacterCount(editor.storage.characterCount.characters())
     emit('update:modelValue', editor.getJSON())
   },
-  onCreate: ({ editor }) => {
+  onCreate: ({ editor }: { editor: Editor }) => {
     globalStore.updateCharacterCount(editor.storage.characterCount.characters())
 
     nextTick(async () => {
@@ -440,12 +441,14 @@ const redo = () => {
   }
 };
 
-const addImageFromFile = (file) => {
+const addImageFromFile = (file: File): void => {
   const reader = new FileReader();
-  reader.onload = (e) => {
+  reader.onload = (e: ProgressEvent<FileReader>) => {
+    const result = e.target?.result
+    if (typeof result !== 'string') return
     if (editor.value) {
-      editor.value.chain().focus().setImage({ 
-        src: e.target.result,
+      editor.value.chain().focus().setImage({
+        src: result,
         alt: file.name,
         title: file.name,
       }).run();
@@ -457,10 +460,20 @@ const addImageFromFile = (file) => {
   reader.readAsDataURL(file);
 };
 
-const editorRef = ref(null);
-const bubbleMenuRef = ref(null);
+const editorRef = ref<HTMLElement | null>(null);
+const bubbleMenuRef = ref<InstanceType<typeof BubbleMenuContent> | null>(null);
 
-const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
+interface BubbleMenuShouldShowProps {
+  editor: Editor
+  element: HTMLElement
+  view: EditorView
+  state: EditorState
+  oldState?: EditorState
+  from: number
+  to: number
+}
+
+const shouldShowBubbleMenu = ({ state, from, to }: BubbleMenuShouldShowProps): boolean => {
   if (from === to) {
     return false;
   }
@@ -468,7 +481,7 @@ const shouldShowBubbleMenu = ({ editor, view, state, oldState, from, to }) => {
   const { doc, selection } = state;
   let hasAiWriterOrImage = false;
 
-  doc.nodesBetween(selection.from, selection.to, (node) => {
+  doc.nodesBetween(selection.from, selection.to, (node: ProseMirrorNode) => {
     if (node.type.name === 'aiWriter' || node.type.name === 'image') {
       hasAiWriterOrImage = true;
       return false;
@@ -482,7 +495,7 @@ const showContextMenu = ref(false);
 const contextMenuX = ref(0);
 const contextMenuY = ref(0);
 
-const onContextMenu = (event) => {
+const onContextMenu = (event: MouseEvent): void => {
   if (editor.value && editor.value.isActive('table')) {
     event.preventDefault();
     showContextMenu.value = true;
@@ -491,22 +504,24 @@ const onContextMenu = (event) => {
   }
 };
 
-const closeContextMenu = () => {
+const closeContextMenu = (): void => {
   showContextMenu.value = false;
 };
 
-const handleClickOutside = (event) => {
-  if (showContextMenu.value && !event.target.closest('.table-context-menu')) {
+const handleClickOutside = (event: MouseEvent): void => {
+  const target = event.target
+  if (showContextMenu.value && target instanceof Element && !target.closest('.table-context-menu')) {
     closeContextMenu();
   }
 };
 
-const handleEditorClick = (event) => {
+const handleEditorClick = (event: MouseEvent): void => {
   if (!editor.value) return;
-  
+
   // 检查点击是否发生在实际内容区域外
   const target = event.target;
-  if (target.classList.contains('editor-content-wrapper') || 
+  if (!(target instanceof Element)) return
+  if (target.classList.contains('editor-content-wrapper') ||
       target.classList.contains('editor-core-content')) {
     // 将光标移动到文档末尾
     editor.value.commands.focus('end');
@@ -515,7 +530,7 @@ const handleEditorClick = (event) => {
 
 onMounted(() => {
   //console.log('onMounted->挂载编辑器');
-  editorRef.value = document.querySelector('.editor-core');
+  editorRef.value = document.querySelector<HTMLElement>('.editor-core');
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('keydown', handleKeyDown);
   if (editor.value) {
@@ -523,8 +538,8 @@ onMounted(() => {
   }
   if (editorRef.value) {
     editorRef.value.addEventListener('click', selectImage);
-    document.querySelector('.editor-content-wrapper')?.addEventListener('click', handleEditorClick);
-    document.querySelector('.editor-content-wrapper')?.addEventListener('contextmenu', onContextMenu);
+    document.querySelector<HTMLElement>('.editor-content-wrapper')?.addEventListener('click', handleEditorClick);
+    document.querySelector<HTMLElement>('.editor-content-wrapper')?.addEventListener('contextmenu', onContextMenu);
   }
 
   document.addEventListener('mousemove', updateTooltipPosition);
@@ -536,38 +551,45 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleKeyDown);
   if (editorRef.value) {
     editorRef.value.removeEventListener('click', selectImage);
-    document.querySelector('.editor-content-wrapper')?.removeEventListener('click', handleEditorClick);
-    document.querySelector('.editor-content-wrapper')?.removeEventListener('contextmenu', onContextMenu);
+    document.querySelector<HTMLElement>('.editor-content-wrapper')?.removeEventListener('click', handleEditorClick);
+    document.querySelector<HTMLElement>('.editor-content-wrapper')?.removeEventListener('contextmenu', onContextMenu);
   }
 
   document.removeEventListener('mousemove', updateTooltipPosition);
   document.removeEventListener('copy', handleCopy);
 });
 
-const setNoteLink = (noteId) => {
+const setNoteLink = (noteId: string): void => {
   if (editor.value) {
     editor.value.chain().focus().toggleMark('noteLink', { noteId }).run();
   }
 };
 
 // AI 改写：接受（单事务替换，可 Ctrl+Z 撤销）/ 放弃（清除 diff，文档不变）
-const acceptAiRewrite = () => {
+const acceptAiRewrite = (): void => {
   if (editor.value) {
     editor.value.chain().focus().applyAiRewrite().run();
   }
 };
 
-const rejectAiRewrite = () => {
+const rejectAiRewrite = (): void => {
   if (editor.value) {
     editor.value.chain().focus().cancelAiRewrite().run();
   }
 };
 
-const updateNoteLinkTooltips = async () => {
-  if (!editor.value) return;
+interface NoteLinkNode {
+  node: ProseMirrorNode
+  pos: number
+  mark: ProseMirrorMark
+}
 
-  const noteLinkNodes = [];
-  editor.value.state.doc.descendants((node, pos) => {
+const updateNoteLinkTooltips = async (): Promise<void> => {
+  const activeEditor = editor.value
+  if (!activeEditor) return;
+
+  const noteLinkNodes: NoteLinkNode[] = [];
+  activeEditor.state.doc.descendants((node, pos) => {
     node.marks.forEach(mark => {
       if (mark.type.name === 'noteLink') {
         noteLinkNodes.push({ node, pos, mark });
@@ -577,16 +599,22 @@ const updateNoteLinkTooltips = async () => {
 
   for (const { node, pos, mark } of noteLinkNodes) {
     const noteId = mark.attrs.noteId;
-    let summary = await editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getSummary(noteId);
-    const title = editor.value.options.extensions.find(ext => ext.name === 'noteLink').options.getTitle(noteId);
-    
+    if (typeof noteId !== 'string') continue
+    const extension = activeEditor.options.extensions.find(ext => ext.name === 'noteLink')
+    const options = extension?.options as {
+      getSummary?: (id: string) => string | Promise<string>
+      getTitle?: (id: string) => string
+    } | undefined
+    const summary = await options?.getSummary?.(noteId) ?? '还未生成摘要'
+    const title = options?.getTitle?.(noteId) ?? '未知'
+
     const tooltipContent = `笔记标题：${title}\n笔记摘要：${summary}`.trim();
 
-    editor.value.view.dispatch(
-      editor.value.state.tr.addMark(
+    activeEditor.view.dispatch(
+      activeEditor.state.tr.addMark(
         pos,
         pos + node.nodeSize,
-        editor.value.schema.marks.noteLink.create({
+        activeEditor.schema.marks.noteLink.create({
           ...mark.attrs,
           'data-tooltip': tooltipContent,
         })
@@ -595,12 +623,23 @@ const updateNoteLinkTooltips = async () => {
   }
 };
 
-const handleExport = async (format) => {
-  if (!editor.value) return;
+type ExportFormat = 'json' | 'html' | 'txt' | 'pdf' | 'markdown' | 'image'
+type Html2PdfOptions = Parameters<InstanceType<typeof html2pdf.Worker>['set']>[0]
 
-  let content;
-  let filename;
-  let mimeType;
+function isExportFormat(format: string): format is ExportFormat {
+  return ['json', 'html', 'txt', 'pdf', 'markdown', 'image'].includes(format)
+}
+
+const handleExport = async (format: string): Promise<void> => {
+  if (!editor.value) return;
+  if (!isExportFormat(format)) {
+    console.error('Unsupported export format')
+    return
+  }
+
+  let content = ''
+  let filename = ''
+  let mimeType = ''
 
   switch (format) {
     case 'json':
@@ -629,20 +668,20 @@ const handleExport = async (format) => {
         bubbles: true,
         cancelable: true
       });
-      
+
       // 选中所有内容
       editor.value.commands.selectAll();
-      
+
       // 让编辑器处理复制事件
       editor.value.view.dom.dispatchEvent(copyEvent);
-      
+
       // 从剪贴板数据中获取markdown内容
-      content = clipboardData.getData('text/markdown') || 
+      content = clipboardData.getData('text/markdown') ||
                 clipboardData.getData('text/plain');
-      
+
       // 清除选择
       editor.value.commands.unsetAllMarks();
-      
+
       filename = 'export.md';
       mimeType = 'text/markdown';
       break;
@@ -665,30 +704,31 @@ const handleExport = async (format) => {
   URL.revokeObjectURL(url);
 };
 
-const exportToPDF = async () => {
-  const element = document.querySelector('.editor-core-content');
-  
+const exportToPDF = async (): Promise<void> => {
+  const element = document.querySelector<HTMLElement>('.editor-core-content');
+  if (!element) return
+
   // 临时设置固定宽度以确保 PDF 输出一致性
   const originalWidth = element.style.width;
   const originalMaxWidth = element.style.maxWidth;
   element.style.width = '842px';  // A4 宽度
   element.style.maxWidth = '842px';
 
-  const opt = {
+  const opt: Html2PdfOptions = {
     margin: [15, 15, 15, 15], // 上右下左边距（毫米）
     filename: 'export.pdf',
     image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { 
+    html2canvas: {
       scale: 2,
       width: 842, // 固定宽度
     },
-    jsPDF: { 
-      unit: 'mm', 
-      format: 'a4', 
+    jsPDF: {
+      unit: 'mm',
+      format: 'a4',
       orientation: 'portrait'
     }
   };
-  
+
   try {
     await html2pdf().from(element).set(opt).save();
   } finally {
@@ -698,9 +738,10 @@ const exportToPDF = async () => {
   }
 };
 
-const exportToImage = async () => {
-  const element = document.querySelector('.editor-core-content');
-  const opt = {
+const exportToImage = async (): Promise<void> => {
+  const element = document.querySelector<HTMLElement>('.editor-core-content');
+  if (!element) return
+  const opt: Html2PdfOptions = {
     margin: 10,
     filename: 'export.pdf',
     image: { type: 'jpeg', quality: 0.98 },
@@ -729,9 +770,10 @@ const exportToImage = async () => {
   });
 };
 
-const createLongImage = async (images) => {
+const createLongImage = async (images: readonly string[]): Promise<string> => {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('无法创建图片导出画布')
   let totalHeight = 0;
   let maxWidth = 0;
 
@@ -754,33 +796,29 @@ const createLongImage = async (images) => {
   return canvas.toDataURL('image/png');
 };
 
-const loadImage = (src) => {
+const loadImage = (src: string): Promise<HTMLImageElement> => {
   return new Promise((resolve, reject) => {
     const img = document.createElement('img');
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      canvas.width = img.width;
-      canvas.height = img.height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0);
-      resolve(canvas);
+      resolve(img)
     };
     img.onerror = reject;
     img.src = src;
   });
 };
 
-const convertPdfToImages = async (pdfData) => {
-  const loadingTask = getDocument({ data: pdfData });
+const convertPdfToImages = async (pdfData: Uint8Array | ArrayBuffer): Promise<string[]> => {
+  const loadingTask = pdfjsLib.getDocument({ data: pdfData });
   const pdf = await loadingTask.promise;
   const scale = 2;
-  const images = [];
+  const images: string[] = [];
 
   for (let i = 1; i <= pdf.numPages; i++) {
     const page = await pdf.getPage(i);
     const viewport = page.getViewport({ scale });
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
+    if (!context) throw new Error('无法创建 PDF 页面画布')
     canvas.height = viewport.height;
     canvas.width = viewport.width;
 
@@ -795,11 +833,11 @@ const convertPdfToImages = async (pdfData) => {
   return images;
 };
 
-const selectedImage = ref(null);
+const selectedImage = ref<HTMLImageElement | null>(null);
 
-const selectImage = (event) => {
+const selectImage = (event: MouseEvent): void => {
   const target = event.target;
-  if (target.tagName === 'IMG') {
+  if (target instanceof HTMLImageElement) {
     selectedImage.value = target;
   } else {
     selectedImage.value = null;
@@ -811,23 +849,29 @@ const selectImage = (event) => {
 const bubbleMenuOptions = {
   placement: 'top',
   offset: 8,
-}
+} as const
 
 // Add after other methods
-const getOutline = () => {
+interface OutlineItem {
+  level: number
+  text: string
+  pos: number
+}
+
+const getOutline = (): OutlineItem[] => {
   if (!editor.value) return [];
-  
-  const outline = [];
+
+  const outline: OutlineItem[] = [];
   editor.value.state.doc.descendants((node, pos) => {
     if (node.type.name.startsWith('heading')) {
       outline.push({
         level: parseInt(node.type.name.replace('heading', '')),
-        text: editor.value.getText(pos, pos + node.nodeSize),
+        text: node.textContent,
         pos
       });
     }
   });
-  
+
   return outline;
 };
 
@@ -884,18 +928,18 @@ defineExpose({
 })
 
 // 添加新的函数
-const updateTooltipPosition = (event) => {
+const updateTooltipPosition = (event: MouseEvent): void => {
   document.documentElement.style.setProperty('--mouse-x', `${event.clientX}px`);
   document.documentElement.style.setProperty('--mouse-y', `${event.clientY}px`);
 };
 
 // 修改键盘事件处理函数
-const handleKeyDown = (event) => {
+const handleKeyDown = (event: KeyboardEvent): void => {
   // 检查是否按下 Ctrl+F (Windows) 或 Cmd+F (Mac)
   // 添加 !event.shiftKey 确保 Shift 未被按下
-  if ((event.ctrlKey || event.metaKey) && 
-      event.key.toLowerCase() === 'f' && 
-      !event.shiftKey && 
+  if ((event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === 'f' &&
+      !event.shiftKey &&
       !event.altKey) {  // 也排除 Alt 键的组合
     event.preventDefault(); // 阻止浏览器默认的搜索行为
     toggleSearch();
@@ -903,17 +947,17 @@ const handleKeyDown = (event) => {
 };
 
 // 简化版的确保光标可见方法
-const ensureCursorVisible = () => {
+const ensureCursorVisible = (): void => {
   if (!editor.value || !editorContentRef.value) return
 
   try {
     const selection = window.getSelection()
-    if (!selection.rangeCount) return
+    if (!selection || !selection.rangeCount) return
 
     // 使用 scrollIntoView 来确保选区可见
     const range = selection.getRangeAt(0)
-    range.startContainer.parentElement.scrollIntoView({ 
-      behavior: 'smooth', 
+    range.startContainer.parentElement?.scrollIntoView({
+      behavior: 'smooth',
       block: 'nearest',
       inline: 'nearest'
     })
@@ -923,15 +967,17 @@ const ensureCursorVisible = () => {
 }
 
 // 简化后的handleCopy函数
-const handleCopy = (event) => {
+const handledCopyEvents = new WeakSet<ClipboardEvent>()
+
+const handleCopy = (event: ClipboardEvent): void => {
   // 不需要特殊处理,使用浏览器默认的复制行为
-  if (event.handled) return;
-  event.handled = true;
+  if (handledCopyEvents.has(event)) return
+  handledCopyEvents.add(event)
 };
 
 // 在setup中添加window处理函数
 if (typeof window !== 'undefined') {
-  window.handleEditorLink = (url) => {
+  window.handleEditorLink = (url: string): void => {
     globalStore.setBrowserUrl(url);
   };
 }
@@ -1355,11 +1401,11 @@ ul[data-type="taskList"] {
       top: 0;
       width: 4px;
       cursor: col-resize;
-      
+
       &:hover {
         background-color: #68b5fb;
       }
-      
+
       &:active {
         background-color: #2196f3;
       }
@@ -1416,7 +1462,7 @@ ul[data-type="taskList"] {
     position: relative;
     border-radius: 4px;
     background-color:  var(--gray-3);
-    
+
 
     &:hover::after {
       content: attr(data-tooltip);
@@ -1431,14 +1477,14 @@ ul[data-type="taskList"] {
       border-radius: 4px;
       font-size: 12px;
       z-index: 10000;
-      
+
       white-space: pre-wrap;
       word-wrap: break-word;
       max-width: 300px;
       width: max-content;
       max-height: 150px;
       overflow-y: auto;
-      
+
       box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
       transition: opacity 0.3s;
     }
@@ -1509,7 +1555,7 @@ ul[data-type="taskList"] {
     user-select: none;
     cursor: pointer;
     margin: 0 2px;
-    
+
     &:hover {
       background-color: rgba(0, 0, 0, 0.08);
       opacity: 0.8;
@@ -1550,7 +1596,7 @@ ul[data-type="taskList"] {
     background-color: rgba(255, 213, 0, 0.4);
     border-radius: 2px;
     transition: background-color 0.2s;
-    
+
     &:hover {
       background-color: rgba(255, 213, 0, 0.6);
     }

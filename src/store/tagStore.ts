@@ -9,7 +9,7 @@ interface TagInput {
   name: string
 }
 
-interface TagRecord extends TagInput {
+export interface TagRecord extends TagInput {
   id: number
 }
 

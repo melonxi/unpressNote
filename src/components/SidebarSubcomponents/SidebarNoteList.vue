@@ -66,7 +66,6 @@
     <div class="tree-container">
       <el-tree
         v-if="noteStore.treeData.length > 0"
-        :key="noteStore.treeKey"
         ref="treeRef"
         class=".note-tree"
         node-key="id"
@@ -104,10 +103,10 @@
               </el-icon>
             </span>
             <span class="node-actions">
-              <el-icon class="action-icon" @click.stop="(event) => handleAddChildNote(data, event)">
+              <el-icon class="action-icon" @click.stop="(event: MouseEvent) => handleAddChildNote(data, event)">
                 <add-one theme="outline" />
               </el-icon>
-              <el-dropdown @command="(command) => handleCommand(command, data)" trigger="click">
+              <el-dropdown @command="(command: string) => handleCommand(command, data)" trigger="click">
                 <el-icon class="action-icon" @click.stop>
                   <more-two theme="outline" />
                 </el-icon>
@@ -184,6 +183,7 @@
 <script setup lang="ts">
 import { ref, watch, onMounted, nextTick, computed, onUnmounted } from 'vue'
 import { useNoteStore, useRagStore, useGlobalStore } from '@/store'
+import type { TreeNote } from '@/store/noteStore'
 import { Search, DocumentAdd, Star, StarFilled, CircleCheckFilled } from '@element-plus/icons-vue'
 import { StarOne, DatabaseSuccess, DatabaseSync, RecycleBin, MoveInOne, FileEditingOne, CopyOne, CopyLink, Data, Loading } from '@icon-park/vue-next'
 import { useRouter } from 'vue-router'
@@ -196,12 +196,35 @@ import { CollectionFiles } from '@icon-park/vue-next'
 
 const noteStore = useNoteStore()
 const router = useRouter()
-const treeRef = ref(null)
+type TreeKey = string | number
+type DropType = 'before' | 'after' | 'inner' | 'none'
+
+interface NoteTreeNode {
+  data: TreeNote
+  expanded: boolean
+}
+
+interface NoteTreeInstance {
+  filter(value: string): void
+  getCheckedKeys(): TreeKey[]
+  setChecked(data: TreeKey, checked: boolean): void
+  setCheckedKeys(keys: TreeKey[]): void
+  setCurrentKey(key: TreeKey | null): void
+  store: {
+    nodesMap: Record<string, NoteTreeNode | undefined>
+  }
+}
+
+interface TreeCheckInfo {
+  checkedKeys: TreeKey[]
+}
+
+const treeRef = ref<NoteTreeInstance | null>(null)
 const filterText = ref('')
 const ragStore = useRagStore()
 const globalStore = useGlobalStore()
 
-const getLatestKnowledgeBaseStatus = computed(() => (noteId) => {
+const getLatestKnowledgeBaseStatus = computed(() => (noteId: string) => {
   return noteStore.noteTreeMap[noteId]?.is_in_knowledge_base || false;
 });
 
@@ -234,27 +257,28 @@ watch(filterText, (val) => {
   treeRef.value?.filter(val)
 })
 
-const filterNode = (value, data) => {
+const filterNode = (value: string, data: TreeNote) => {
   if (!value) return true
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
-const handleNodeClick = (data, node) => {
+const handleNodeClick = (data: TreeNote, _node: NoteTreeNode) => {
+  const tree = treeRef.value
   if (noteStore.isSelectionMode) {
-    treeRef.value.setChecked(data.id, !treeRef.value.getCheckedKeys().includes(data.id))
+    tree?.setChecked(data.id, !tree.getCheckedKeys().includes(data.id))
   } else {
     noteStore.openNoteById(data.id)
     //router.push(`/note/${data.id}`)
   }
 }
 
-const handleCurrentChange = (data) => {
+const handleCurrentChange = (data: TreeNote | null) => {
   if (data) {
     noteStore.setCurrentNote(data.id)
   }
 }
 
-const handleAddChildNote = async (parentNote, event) => {
+const handleAddChildNote = async (parentNote: TreeNote, _event: MouseEvent) => {
   try {
     const createdNoteId = await noteStore.createNote(parentNote.id,"子笔记")
     ElMessage.success(`成功创子笔记`)
@@ -266,7 +290,7 @@ const handleAddChildNote = async (parentNote, event) => {
   }
 }
 
-const handleCommand = async (command, data) => {
+const handleCommand = async (command: string, data: TreeNote) => {
   switch (command) {
     case 'favorite':
     case 'unfavorite':
@@ -305,7 +329,7 @@ const handleCommand = async (command, data) => {
   }
 }
 
-const handleMoveToTrash = async (note) => {
+const handleMoveToTrash = async (note: TreeNote) => {
   try {
     await noteStore.moveNoteToTrashWithoutChildren(note.id)
     ElMessage.success(`笔记已移动到垃圾箱: ${note.title}`)
@@ -315,31 +339,38 @@ const handleMoveToTrash = async (note) => {
   }
 }
 
-const handleDragEnd = async (draggingNode, dropNode, dropType) => {
+const handleDragEnd = async (
+  draggingNode: NoteTreeNode,
+  dropNode: NoteTreeNode | null,
+  dropType: DropType,
+) => {
   try {
+    if (!dropNode || dropType === 'none') return
+
     const draggedNote = draggingNode.data
     const newParentId = dropType === 'inner' ? dropNode.data.id : dropNode.data.parent_id
-    await noteStore.moveNote(draggedNote.id, newParentId)
+    await noteStore.moveNote(draggedNote.id, String(newParentId))
     ElMessage.success('笔记已移动')
   } catch (error) {
     console.error('Failed to move note:', error)
   }
 }
 
-const handleCheck = (data, checked) => {
-  noteStore.setSelectedNotes(checked.checkedKeys)
+const handleCheck = (_data: TreeNote, checked: TreeCheckInfo) => {
+  noteStore.setSelectedNotes(checked.checkedKeys.filter((key): key is string => typeof key === 'string'))
 }
 
-const getNodeIcon = (node, data) => {
+const getNodeIcon = (node: NoteTreeNode, data: TreeNote) => {
   if (!data.children || data.children.length === 0) {
     return Notes
   }
   return node.expanded ? FolderOpen : FolderClose
 }
 
-const toggleNode = (node, data) => {
-  if (treeRef.value && treeRef.value.store) {
-    const treeNode = treeRef.value.store.nodesMap[data.id];
+const toggleNode = (node: NoteTreeNode, data: TreeNote) => {
+  const tree = treeRef.value
+  if (tree) {
+    const treeNode = tree.store.nodesMap[data.id];
     if (treeNode) {
       if (data.children && data.children.length > 0) {
         treeNode.expanded = !treeNode.expanded;
@@ -355,30 +386,32 @@ const toggleNode = (node, data) => {
   }
 };
 
-const handleNodeExpand = (data, node) => {
+const handleNodeExpand = (data: TreeNote, _node: NoteTreeNode) => {
   noteStore.setExpandedNode(data.id, true)
   noteStore.saveExpandedState()
 }
 
-const handleNodeCollapse = (data, node) => {
+const handleNodeCollapse = (data: TreeNote, _node: NoteTreeNode) => {
   noteStore.setExpandedNode(data.id, false)
   noteStore.saveExpandedState()
 }
 
 const expandSavedNodes = () => {
-  if (!treeRef.value) return;
+  const tree = treeRef.value
+  if (!tree) return;
 
   const expandedNodesState = noteStore.expandedNodes;
   
   for (const nodeId in expandedNodesState) {
-    if (expandedNodesState[nodeId] && treeRef.value.store.nodesMap[nodeId]) {
-      treeRef.value.store.nodesMap[nodeId].expanded = true;
+    const treeNode = tree.store.nodesMap[nodeId]
+    if (expandedNodesState[nodeId] && treeNode) {
+      treeNode.expanded = true;
     }
   }
 
   nextTick(() => {
     if (noteStore.currentNoteId) {
-      treeRef.value.setCurrentKey(noteStore.currentNoteId);
+      tree.setCurrentKey(noteStore.currentNoteId);
     }
   });
 }
@@ -419,7 +452,7 @@ watch(() => noteStore.treeData, () => {
   })
 }, { deep: true })
 
-const copyNoteId = async (noteId) => {
+const copyNoteId = async (noteId: string) => {
   try {
     await navigator.clipboard.writeText(noteId)
     ElMessage.success('笔 ID 已复制到剪贴板')
@@ -429,7 +462,7 @@ const copyNoteId = async (noteId) => {
   }
 }
 
-const copyNote = async (note) => {
+const copyNote = async (note: TreeNote) => {
   try {
     await noteStore.copyNote(note.id)
   } catch (error) {
@@ -438,12 +471,12 @@ const copyNote = async (note) => {
   }
 }
 
-const renameNote = (note) => {
+const renameNote = (note: TreeNote) => {
   ElMessageBox.prompt('请输入新的笔记名称', '重命名笔记', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
     inputValue: note.title,
-    inputValidator: (value) => {
+    inputValidator: (value: string) => {
       return value.trim().length > 0 || '笔记名称不能为空'
     },
   }).then(async ({ value }) => {
@@ -454,7 +487,7 @@ const renameNote = (note) => {
   })
 }
 
-const moveNote = (note) => {
+const moveNote = (note: TreeNote) => {
   ElMessageBox.prompt('请输入目标笔记的ID', '移动笔记', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
@@ -479,8 +512,8 @@ const isAllSelected = computed(() => {
   return allNoteIds.length > 0 && allNoteIds.every(id => selectedNotes.has(id));
 });
 
-const getAllNoteIds = (notes) => {
-  let ids = [];
+const getAllNoteIds = (notes: TreeNote[]): string[] => {
+  let ids: string[] = [];
   notes.forEach(note => {
     ids.push(note.id);
     if (note.children && note.children.length > 0) {

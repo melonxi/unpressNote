@@ -113,7 +113,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
-import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption } from 'element-plus'
+import type { NodeViewProps } from '@tiptap/core'
+import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption, type InputInstance } from 'element-plus'
 import { DeleteThree, EditOne, FileAdditionOne, Send, Loading, PauseOne, Play } from '@icon-park/vue-next'
 import Text from '@/components/Text.vue'
 import { ElMessage } from 'element-plus'
@@ -125,21 +126,26 @@ import { useNoteStore } from '@/store/noteStore'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
 
 // 定义组件的props
-const props = defineProps({
-  editor: Object,
-  node: Object,
-  updateAttributes: Function,
-  getPos: Function,
-})
+const props = defineProps<NodeViewProps>()
+
+type PromptType = 'custom' | 'continue' | 'outline' | 'todo' | 'summarize' | 'optimize' | 'format' | 'table'
+
+function getNodeAttribute(name: string): string {
+  const value = props.node.attrs[name]
+  return typeof value === 'string' ? value : ''
+}
 
 // 使用AI store 和 note store
 const aiStore = useAIStore()
 const noteStore = useNoteStore()
 
 const currentNoteId = computed(() => noteStore.currentNoteId)
-const currentNote = computed(() => noteStore.noteTreeMap[currentNoteId.value])
+const currentNote = computed(() => {
+  if (!currentNoteId.value) return null
+  return noteStore.noteTreeMap[currentNoteId.value] || null
+})
 
-const currentNoteTitle = computed(() => currentNote.value.title)
+const currentNoteTitle = computed(() => currentNote.value?.title || '')
 
 // 确保这些是 ref 对象
 const isGenerating = ref(false)
@@ -147,14 +153,14 @@ const isInterrupted = ref(false)
 const isGenerationComplete = ref(false)
 
 // 其他 ref 对象
-const prompt = ref(props.node.attrs.prompt || '') // 用户输入的提示
-const generatedText = ref(props.node.attrs.generatedText || '') // 生成的文本
-const textContainer = ref(null) // 生成文本的容器引用
-const promptInput = ref(null);
+const prompt = ref(getNodeAttribute('prompt')) // 用户输入的提示
+const generatedText = ref(getNodeAttribute('generatedText')) // 生成的文本
+const textContainer = ref<HTMLElement | null>(null) // 生成文本的容器引用
+const promptInput = ref<InputInstance | null>(null)
 
 // Add new refs and data
-const selectedPromptType = ref('custom')
-const promptTypes = [
+const selectedPromptType = ref<PromptType>('custom')
+const promptTypes: Array<{ label: string; value: PromptType }> = [
   { label: '自定义提示', value: 'custom' },
   { label: '续写当前文档', value: 'continue' },
   { label: '生成文档大纲', value: 'outline' },
@@ -181,7 +187,7 @@ const getInputPlaceholder = computed(() => {
     return `输入你的写作提示...${referenceText}`;
   }
 
-  const promptTypeMap = {
+  const promptTypeMap: Record<Exclude<PromptType, 'custom'>, string> = {
     continue: '补充续写要求或风格建议...',
     outline: '补充大纲的具体要求或关注点...',
     todo: '补充待办清单的具体领域或重点...',
@@ -199,11 +205,13 @@ const getInputPlaceholder = computed(() => {
         ? '（基于内容）'
         : '（未选择引用内容）';
 
-  return `${promptTypeMap[selectedPromptType.value] || '补充提示（选填）...'}${referenceText}`;
+  const promptType = selectedPromptType.value
+  const placeholder = promptTypeMap[promptType]
+  return `${placeholder}${referenceText}`;
 });
 
 // 添加提示词模板函数
-const getPromptTemplate = (type, title = '', content = '') => {
+const getPromptTemplate = (type: PromptType, title = '', content = ''): string => {
   // Convert HTML content to Markdown if content exists
   console.log("获取的tiptap的Html内容", content)
   const markdownContent = content ? htmlToMarkdown(content) : ''
@@ -216,7 +224,7 @@ const getPromptTemplate = (type, title = '', content = '') => {
         ? `基于以下内容：\n${markdownContent}\n`
         : ''
   console.log("referenceText", referenceText)
-  const templates = {
+  const templates: Record<PromptType, string> = {
     continue: `${referenceText}请继续写下去，保持风格一致。要求：
 1. 直接输出markdown格式的内容
 2. 不要包含任何形式的代码块标记（如 \`\`\`markdown 或 \`\`\`）
@@ -264,7 +272,7 @@ const getPromptTemplate = (type, title = '', content = '') => {
     custom: referenceText
   }
 
-  return templates[type] || ''
+  return templates[type]
 }
 
 // 计算属性：根据当前状态决定按钮文本
@@ -279,25 +287,27 @@ const buttonText = computed(() => {
 })
 
 // 处理回车键按下事件
-const handleEnter = (event) => {
+const handleEnter = (event: Event | KeyboardEvent) => {
   event.preventDefault();
   generateText();
 }
 
 // 处理Shift+Enter键按下事件
-const handleShiftEnter = (event) => {
+const handleShiftEnter = (event: Event | KeyboardEvent) => {
   event.preventDefault();
+  const target = event.target
+  if (!(target instanceof HTMLTextAreaElement)) return
   // 在光标位置插入一个换行符
-  const cursorPosition = event.target.selectionStart;
+  const cursorPosition = target.selectionStart;
   prompt.value = prompt.value.slice(0, cursorPosition) + '\n' + prompt.value.slice(cursorPosition);
   // 将光标移动到新行
   nextTick(() => {
-    event.target.selectionStart = event.target.selectionEnd = cursorPosition + 1;
+    target.selectionStart = target.selectionEnd = cursorPosition + 1;
   });
 }
 
 // 添加一个用于记录状态的函数
-const logState = (action) => {
+const logState = (action: string) => {
   console.log(`[${action}] isGenerating: ${isGenerating.value}, isInterrupted: ${isInterrupted.value}, isGenerationComplete: ${isGenerationComplete.value}`);
 }
 
@@ -319,6 +329,11 @@ const handleStopGeneration = () => {
 }
 
 // 修改 generateText 函数
+function scrollGeneratedText(): void {
+  const container = textContainer.value
+  if (container) container.scrollTop = container.scrollHeight
+}
+
 const generateText = async (forceRegenerate = false) => {
   if (!prompt.value.trim() && selectedPromptType.value === 'custom') {
     ElMessage.warning('请先输入一些想法，让AI帮你生成')
@@ -358,12 +373,10 @@ const generateText = async (forceRegenerate = false) => {
         generatedText.value += chunk
         props.updateAttributes({ 
           prompt: prompt.value,
-          generatedText: generatedText.value 
+          generatedText: generatedText.value
         })
         await nextTick()
-        if (textContainer.value) {
-          textContainer.value.scrollTop = textContainer.value.scrollHeight
-        }
+        scrollGeneratedText()
       }
     )
     
@@ -384,7 +397,7 @@ const generateText = async (forceRegenerate = false) => {
 }
 
 // 修改 continueGeneration 函数，添加 finalPrompt 参数
-const continueGeneration = async (finalPrompt) => {
+const continueGeneration = async (finalPrompt: string) => {
   isInterrupted.value = false;
   isGenerating.value = true;
   
@@ -398,9 +411,7 @@ const continueGeneration = async (finalPrompt) => {
           generatedText: generatedText.value 
         });
         await nextTick();
-        if (textContainer.value) {
-          textContainer.value.scrollTop = textContainer.value.scrollHeight;
-        }
+        scrollGeneratedText()
       },
       generatedText.value // 传入已生成的文本作为上下文
     );
@@ -419,13 +430,13 @@ const continueGeneration = async (finalPrompt) => {
 }
 
 //使用turndown库将html转换为markdown
-const htmlToMarkdown = (html) => {
+const htmlToMarkdown = (html: string): string => {
   const turndownService = new TurndownService();
   return turndownService.turndown(html);
 }
 
 // Add this helper function to detect if text is markdown
-const isMarkdown = (text) => {
+const isMarkdown = (text: string): boolean => {
   // Basic markdown indicators
   const markdownPatterns = [
     /^#\s/m,           // Headers
@@ -513,17 +524,17 @@ const createSubdocumentAndInsert = async () => {
     
     const { response: generatedTitle } = await aiStore.singleTurnConversation(titlePrompt, () => {})
     const title = generatedTitle?.slice(0, 10) || '新子文档'
-    let contentToInsert = generatedText.value
+    let htmlContent = generatedText.value
   
     // 2.子文档从markdown转换为html
-    console.log("markdown格式的插入文本", contentToInsert)
-    if (isMarkdown(contentToInsert)) {
+    console.log("markdown格式的插入文本", htmlContent)
+    if (isMarkdown(htmlContent)) {
       console.info('检测到Markdown格式，转换为HTML')
-      contentToInsert = markdownToHtml(contentToInsert)
+      htmlContent = markdownToHtml(htmlContent)
     }
-    console.log("html格式的插入文本", contentToInsert)
+    console.log("html格式的插入文本", htmlContent)
     // 3.子文档从html转换为tiptap的JSON格式
-    contentToInsert = htmlToJson(contentToInsert)
+    const contentToInsert = htmlToJson(htmlContent)
     console.log("tiptap的JSON格式的插入文本", contentToInsert)
     // 4. 创建和插入文档
     const parentNoteId = noteStore.currentNoteId
@@ -551,16 +562,17 @@ const createSubdocumentAndInsert = async () => {
 
 // 组件挂载时的操作
 onMounted(() => {
-  if (props.node.attrs.prompt) {
-    prompt.value = props.node.attrs.prompt
-    if (!props.node.attrs.generatedText) {
+  const nodePrompt = getNodeAttribute('prompt')
+  if (nodePrompt) {
+    prompt.value = nodePrompt
+    if (!getNodeAttribute('generatedText')) {
       generateText()
     }
   }
   
   // Focus on the input field after component is mounted
   nextTick(() => {
-    promptInput.value.focus();
+    promptInput.value?.focus()
   });
 })
 

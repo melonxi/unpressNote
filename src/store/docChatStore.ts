@@ -18,33 +18,38 @@ import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposa
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
-type DocChatId = string
-type NoteId = string
-type ChatMode = 'agentic' | 'forced-rag' | 'no-rag'
+export type DocChatId = string
+export type NoteId = string
+export type ChatMode = 'agentic' | 'forced-rag' | 'no-rag'
 type TimerHandle = ReturnType<typeof setTimeout>
 
-interface EvidenceState {
+export interface EvidenceState {
   answerPolicy?: string
   completeness?: { required?: boolean; [field: string]: unknown } | null
   [field: string]: unknown
 }
 
-interface Citation {
+export interface Citation {
   citationId: string | number
   score?: number
   preview?: string
   content?: string
   noteId?: string
   noteTitle?: string
+  chunkId?: string
+  chunkIndex?: number
+  headingLabel?: string
+  headingPath?: string[]
   [field: string]: unknown
 }
 
-interface Proposal {
+export interface Proposal {
   toolCallId: string
   proposalStatus: 'pending' | 'accepted' | 'rejected'
   action?: string
   title?: string
   content?: string
+  reason?: string
   targetNoteId?: string
   originalText?: string
   createdNoteId: string | null
@@ -56,10 +61,55 @@ interface Proposal {
   [field: string]: unknown
 }
 
-interface ToolCallTrace {
+export interface ToolCallArgs {
+  noteId?: string
+  query?: string
+  [field: string]: unknown
+}
+
+export interface RetrievalCandidate {
+  rank?: number
+  noteId?: string
+  chunkId?: string
+  headingPath?: string[]
+  preview?: string
+  displaySimilarity?: number
+  rerankScore?: number
+  rrfScore?: number
+  sourceRanks?: Record<string, number | string | undefined>
+  [field: string]: unknown
+}
+
+export interface RetrievalTrace {
+  retriever?: string
+  timings?: {
+    embedMs?: number
+    vectorSearchMs?: number
+    keywordSearchMs?: number
+    fuseMs?: number
+    rerankMs?: number
+    totalMs?: number
+  }
+  fusion?: {
+    vectorCount?: number
+    keywordCount?: number
+    fusedUniqueCount?: number
+    finalK?: number
+  }
+  k?: number
+  perQueryTraces?: Array<{
+    query?: string
+    totalMs?: number
+    candidates?: RetrievalCandidate[]
+  }>
+  candidates?: RetrievalCandidate[]
+  [field: string]: unknown
+}
+
+export interface ToolCallTrace {
   toolCallId: string | null
   toolName: string | null
-  args: unknown
+  args: ToolCallArgs
   status: 'running' | 'done'
   startedAt: number
   endedAt?: number
@@ -68,11 +118,16 @@ interface ToolCallTrace {
   noteTitle?: string | null
   rewrittenQuery?: string
   expandedQueries?: string[]
-  trace?: unknown
+  trace?: RetrievalTrace | null
   evidenceState?: EvidenceState | null
 }
 
-interface DocChatMessage extends ChatMessage {
+export interface CitationValidation {
+  invalidCitationIds?: Array<string | number>
+  [field: string]: unknown
+}
+
+export interface DocChatMessage extends ChatMessage {
   id?: string
   isRag?: boolean
   chatMode?: ChatMode
@@ -91,10 +146,10 @@ interface DocChatMessage extends ChatMessage {
   guardOutcome?: unknown
   provider?: string | null
   model?: string | null
-  citationValidation?: unknown
+  citationValidation?: CitationValidation | null
 }
 
-interface DocChatRecord {
+export interface DocChatRecord {
   id: DocChatId
   title: string
   messages: DocChatMessage[]
@@ -166,11 +221,15 @@ interface SimilarNoteMatch {
   metadata?: { noteId?: unknown }
 }
 
-interface SimilarNoteResult {
+export interface SimilarNoteResult {
   id: string
   score: number
   title: string
   content: string
+}
+
+export interface FollowUpQuestion {
+  question: string
 }
 
 function getErrorMessage(error: unknown): string {
@@ -189,7 +248,7 @@ const buildGroundedChatMessages = buildGroundedMessages as (options: {
 const validateChatCitations = validateCitations as (
   answer: string,
   evidence: Citation[],
-) => unknown
+) => CitationValidation
 const executeStoredNoteProposal = executeNoteProposal as unknown as (options: {
   proposal: Proposal
   noteStore: ProposalNoteStore
@@ -627,7 +686,9 @@ export const useDocChatStore = defineStore('docChat', () => {
               toolCalls.push({
                 toolCallId: call.toolCallId,
                 toolName: call.toolName,
-                args: call.args,
+                args: call.args && typeof call.args === 'object'
+                  ? call.args as ToolCallArgs
+                  : {},
                 status: 'running',
                 startedAt: Date.now(),
               })
@@ -651,7 +712,9 @@ export const useDocChatStore = defineStore('docChat', () => {
                 slot.noteTitle = result.noteTitle || evidence[0]?.noteTitle || null
                 slot.rewrittenQuery = result.rewrittenQuery
                 slot.expandedQueries = result.expandedQueries
-                slot.trace = result.trace || null
+                slot.trace = result.trace && typeof result.trace === 'object'
+                  ? result.trace as RetrievalTrace
+                  : null
                 slot.evidenceState = result.evidenceState || null
               }
 
@@ -1255,7 +1318,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function generateFollowUpQuestions(): Promise<unknown[]> {
+  async function generateFollowUpQuestions(): Promise<FollowUpQuestion[]> {
     if (!currentDocChat.value || currentDocChat.value.messages.length === 0) {
       return []
     }
@@ -1278,8 +1341,16 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 解析返回的JSON字符串
       try {
-        const questions = JSON.parse(fullContent.trim())
-        return Array.isArray(questions) ? questions : []
+        const questions = JSON.parse(fullContent.trim()) as unknown
+        return Array.isArray(questions)
+          ? questions.flatMap((item): FollowUpQuestion[] => {
+              if (!item || typeof item !== 'object') return []
+              const question = (item as { question?: unknown }).question
+              return typeof question === 'string' && question.trim()
+                ? [{ question: question.trim() }]
+                : []
+            })
+          : []
       } catch (error) {
         console.error('Failed to parse follow-up questions:', error)
         return []

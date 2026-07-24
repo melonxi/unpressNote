@@ -522,9 +522,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, reactive, onMounted, onUnmounted,toRaw, watch, nextTick } from 'vue'
-import { useSettingsStore } from '@/store/settingsStore'
-import { ElMessage } from 'element-plus'
+import { ref, computed, reactive, onMounted, onUnmounted, toRaw, watch, nextTick } from 'vue'
+import {
+  useSettingsStore,
+  type AiProfile,
+  type AiProfileInput,
+} from '@/store/settingsStore'
+import { ElMessage, type FormInstance, type InputInstance } from 'element-plus'
 import { storeToRefs } from 'pinia'
 import { Plus, ArrowDown } from '@element-plus/icons-vue'
 
@@ -550,9 +554,48 @@ const {
 const searchQuery = ref('')
 const dialogVisible = ref(false)
 const isEditing = ref(false)
-const currentProfile = ref({})
-const profileForm = ref(null)
-const activeTab = ref('chat')
+type SettingsProfileType = 'chat' | 'autocomplete' | 'embedding'
+type ProfileForm = Omit<AiProfile, 'id' | 'createdAt' | 'updatedAt'> & {
+  id?: string
+  createdAt?: string
+  updatedAt?: string
+}
+
+function createProfileForm(type: SettingsProfileType): ProfileForm {
+  const isEmbedding = type === 'embedding'
+
+  return {
+    type,
+    interfaceType: isEmbedding ? 'transformers' : '',
+    provider: isEmbedding ? 'bge-m3' : '',
+    status: 'enabled',
+    modelOptions: {
+      max_tokens: 2000,
+      temperature: 0.7,
+      top_p: 1,
+      n: 1,
+      frequency_penalty: 0,
+      presence_penalty: 0,
+      response_format: { type: 'text' },
+      stop: [],
+      stream: true,
+    },
+    openai: { model: '', baseURL: '', apiKey: '' },
+    openaiCompatible: { model: '', baseURL: '', apiKey: '' },
+    anthropic: { model: '', apiKey: '', baseURL: '' },
+    azureOpenai: {
+      endpoint: '',
+      apiKey: '',
+      apiVersion: '2024-05-01-preview',
+      deployment: '',
+    },
+    transformers: { model: 'bge-m3', dtype: 'q8' },
+  }
+}
+
+const currentProfile = ref<ProfileForm>(createProfileForm('chat'))
+const profileForm = ref<FormInstance | null>(null)
+const activeTab = ref<SettingsProfileType>('chat')
 
 const filteredChatProfiles = computed(() => {
   return settingsStore.aiProfiles.filter(profile =>
@@ -625,67 +668,25 @@ const totalProfiles = computed(() => {
   }
 })
 
-function showAddDialog(type) {
+function showAddDialog(type: SettingsProfileType) {
   isEditing.value = false
   dialogVisible.value = true
-  const isEmbedding = type === 'embedding'
-
-  currentProfile.value = reactive({
-    type,
-    interfaceType: isEmbedding ? 'transformers' : '',
-    provider: isEmbedding ? 'bge-m3' : '',
-    status: 'enabled',
-
-    modelOptions: {
-      max_tokens: 2000,
-      temperature: 0.7,
-      top_p: 1,
-      n: 1,
-      frequency_penalty: 0,
-      presence_penalty: 0,
-      response_format: { type: 'text' },
-      stop: [],
-      stream: true,
-    },
-
-    openai: {
-      model: '',
-      baseURL: '',
-      apiKey: '',
-    },
-    openaiCompatible: {
-      model: '',
-      baseURL: '',
-      apiKey: '',
-    },
-    anthropic: {
-      model: '',
-      apiKey: '',
-      baseURL: '',
-    },
-    azureOpenai: {
-      endpoint: '',
-      apiKey: '',
-      apiVersion: '2024-05-01-preview',
-      deployment: '',
-    },
-    transformers: {
-      model: 'bge-m3',
-      dtype: 'q8',
-    },
-  })
+  currentProfile.value = createProfileForm(type)
 }
 
-function editProfile(profile) {
+function editProfile(profile: AiProfile) {
   isEditing.value = true
   currentProfile.value = { ...profile }
   dialogVisible.value = true
 }
 
-function saveProfile() {
-  profileForm.value.validate(async (valid) => {
-    if (valid) {
-      const profileToSave = JSON.parse(JSON.stringify(toRaw(currentProfile.value)))
+async function saveProfile() {
+  const form = profileForm.value
+  if (!form) return
+
+  const valid = await form.validate().catch(() => false)
+  if (valid) {
+      const profileToSave = JSON.parse(JSON.stringify(toRaw(currentProfile.value))) as AiProfileInput
 
       if (!profileToSave.provider) {
         switch (profileToSave.interfaceType) {
@@ -693,10 +694,10 @@ function saveProfile() {
             profileToSave.provider = profileToSave.transformers?.model || 'bge-m3'
             break
           case 'openaiCompatible':
-            profileToSave.provider = profileToSave.openaiCompatible.model
+            profileToSave.provider = profileToSave.openaiCompatible?.model || ''
             break
           case 'anthropic':
-            profileToSave.provider = profileToSave.anthropic.model
+            profileToSave.provider = profileToSave.anthropic?.model || ''
             break
         }
       }
@@ -707,11 +708,11 @@ function saveProfile() {
       })
 
       try {
-        if (isEditing.value) {
-          await updateProfile(profileToSave.id, profileToSave)
+        if (isEditing.value && profileToSave.id) {
+          updateProfile(profileToSave.id, profileToSave)
           ElMessage.success('AI配置已更新')
         } else {
-          const id = await addProfile(profileToSave)
+          addProfile(profileToSave)
           ElMessage.success('新的AI配置已添加')
         }
         dialogVisible.value = false
@@ -719,16 +720,14 @@ function saveProfile() {
         console.error('保存配置失败:', error)
         ElMessage.error('保存配置失败，请重试')
       }
-    } else {
-      ElMessage.error('请填写所有必填字段')
-      return false
-    }
-  })
+  } else {
+    ElMessage.error('请填写所有必填字段')
+  }
 }
 
 
 
-async function toggleProfileStatus(profile) {
+function toggleProfileStatus(profile: AiProfile) {
   try {
     // 检查是否为当前使用的配置
     if (profile.id === currentChatProfileId.value ||
@@ -741,7 +740,7 @@ async function toggleProfileStatus(profile) {
     const newStatus = profile.status === 'enabled' ? 'disabled' : 'enabled'
 
     // 更新配置状态
-    await updateProfile(profile.id, {
+    updateProfile(profile.id, {
       ...profile,
       status: newStatus
     })
@@ -777,7 +776,7 @@ async function toggleProfileStatus(profile) {
   }
 }
 
-const setCurrentChatProfileWrapper = async (id) => {
+const setCurrentChatProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'chat')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
     ElMessage.warning('无法选择禁用的Chat配置文件')
@@ -788,7 +787,7 @@ const setCurrentChatProfileWrapper = async (id) => {
   ElMessage.success('当前使用的ChatAI配置已更新')
 }
 
-function getLabel(key) {
+function getLabel(key: string) {
   const labels = {
     provider: '供应商',
     model: '模型',
@@ -805,15 +804,15 @@ function getLabel(key) {
     stream: '流式输出',
     status: '状态',
   }
-  return labels[key] || key
+  return labels[key as keyof typeof labels] || key
 }
 
-function handleSizeChange(val) {
+function handleSizeChange(val: number) {
   pageSize.value = val
   currentPage.value = 1
 }
 
-function handleCurrentChange(val) {
+function handleCurrentChange(val: number) {
   currentPage.value = val
 }
 
@@ -830,7 +829,7 @@ onUnmounted(() => {
   window.removeEventListener('resize', updateTableHeight)
 })
 
-const setCurrentAutocompleteProfileWrapper = async (id) => {
+const setCurrentAutocompleteProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
     ElMessage.warning('无法选择禁用的Autocomplete配置文件')
@@ -841,7 +840,7 @@ const setCurrentAutocompleteProfileWrapper = async (id) => {
   ElMessage.success('当前使用的Autocomplete AI配置已更新')
 }
 
-const setCurrentEmbeddingProfileWrapper = async (id) => {
+const setCurrentEmbeddingProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
     ElMessage.warning('无法选择禁用的Embedding配置文件')
@@ -852,7 +851,7 @@ const setCurrentEmbeddingProfileWrapper = async (id) => {
   ElMessage.success('当前使用的Embedding AI配置已更新')
 }
 
-function getModelName(profile) {
+function getModelName(profile: AiProfile | null | undefined) {
   if (!profile) return '未设置'
 
   switch (profile.interfaceType) {
@@ -904,17 +903,17 @@ const toggleOptionalSection = () => {
 // 添加新的响应式变量
 const stopWordInputVisible = ref(false)
 const stopWordInputValue = ref('')
-const stopWordInputRef = ref(null)
+const stopWordInputRef = ref<InputInstance | null>(null)
 
 // 添加新的方法
-const handleStopWordRemove = (tag) => {
+const handleStopWordRemove = (tag: string) => {
   currentProfile.value.modelOptions.stop = currentProfile.value.modelOptions.stop.filter(t => t !== tag)
 }
 
 const showStopWordInput = () => {
   stopWordInputVisible.value = true
   nextTick(() => {
-    stopWordInputRef.value.input.focus()
+    stopWordInputRef.value?.focus()
   })
 }
 

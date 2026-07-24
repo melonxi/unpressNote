@@ -17,19 +17,30 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, type CSSProperties } from 'vue'
 
-type ImageNode = { attrs: { width?: string; height?: string; float?: string } }
+type ImageFloat = NonNullable<CSSProperties['float']>
+
+type ImageNode = {
+  attrs: {
+    src?: string
+    alt?: string
+    title?: string
+    width?: string
+    height?: string
+    float?: ImageFloat
+  }
+}
 
 const props = defineProps<{
   node: ImageNode
-  updateAttributes: (attrs: { float: string }) => void
+  updateAttributes: (attrs: { float: ImageFloat }) => void
   selected: boolean
 }>()
 
 const width = ref(props.node.attrs.width || '100%')
 const height = ref(props.node.attrs.height || 'auto')
-const float = ref(props.node.attrs.float || 'none')
+const float = ref<ImageFloat>(props.node.attrs.float || 'none')
 
 const wrapperStyle = computed(() => ({
   width: width.value,
@@ -37,7 +48,7 @@ const wrapperStyle = computed(() => ({
   float: float.value,
 }))
 
-const imageStyle = computed(() => ({
+const imageStyle = computed<CSSProperties>(() => ({
   width: '100%',
   height: '100%',
   objectFit: 'contain',
@@ -52,7 +63,7 @@ const startResize = (_handle: 'top-left' | 'top-right' | 'bottom-left' | 'bottom
 };
 
 // 实现调整位置的方法
-const setFloat = (newFloat: string): void => {
+const setFloat = (newFloat: ImageFloat): void => {
   float.value = newFloat
   props.updateAttributes({ float: newFloat })
 }

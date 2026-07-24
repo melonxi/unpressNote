@@ -110,12 +110,12 @@ watch(() => content.value, (newContent) => {
   }
 });
 
-const handleEnter = (event: KeyboardEvent): void => {
+const handleEnter = (event: Event | KeyboardEvent): void => {
   event.preventDefault();
   generateText();
 };
 
-const handleShiftEnter = (event: KeyboardEvent): void => {
+const handleShiftEnter = (event: Event | KeyboardEvent): void => {
   event.preventDefault();
   const target = event.target as HTMLTextAreaElement
   const cursorPosition = target.selectionStart;

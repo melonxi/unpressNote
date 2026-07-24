@@ -9,7 +9,7 @@
     <div class="editor-container">
       <div class="note-content-wrapper">
         <editor-core
-          v-if="!isLoading"
+          v-if="!isLoading && noteStore.currentNoteId"
           v-model="noteContent"
           :noteId="noteStore.currentNoteId"
           class="note-content"

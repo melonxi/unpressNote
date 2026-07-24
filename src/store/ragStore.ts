@@ -4,6 +4,7 @@ import { useSettingsStore } from './settingsStore'
 import { useGlobalStore } from './globalStore'
 import { chunkTipTapDocument } from '@/rag/chunking/tiptapChunker'
 import { formatRagResultForDisplay } from './ragResultFormatting'
+import type { RagIndexStatus } from '@/types/ipc'
 
 interface RagChunkMetadata {
   noteId: string
@@ -44,7 +45,7 @@ interface RagIndexWriteResult {
   cachedChunks?: number
 }
 
-interface RagRebuildSummary {
+export interface RagRebuildSummary {
   totalNotes: number
   processedNotes: number
   indexedChunks: number
@@ -132,7 +133,7 @@ export const useRagStore = defineStore('rag', () => {
     return toRagDocuments(chunks)
   }
 
-  async function getRagIndexStatus(): Promise<unknown> {
+  async function getRagIndexStatus(): Promise<RagIndexStatus> {
     return window.electronAPI.getRagIndexStatus()
   }
 

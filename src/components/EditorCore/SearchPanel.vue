@@ -28,7 +28,7 @@
             </el-input>
           </div>
         </div>
-        
+
         <div class="controls-container">
           <div class="buttons-container">
             <el-button class="toggle-replace-button" @click="toggleReplace">
@@ -48,7 +48,7 @@
           </div>
         </div>
       </div>
-      
+
       <div class="actions-container">
         <div class="search-actions">
           <span class="search-stats" v-if="totalMatches > 0">
@@ -63,7 +63,7 @@
             </el-button>
           </el-button-group>
           <div class="flex-spacer"></div>
-          <el-button 
+          <el-button
             @click="showSearchResults = !showSearchResults"
             :class="{ 'is-active': showSearchResults }"
             class="nav-button"
@@ -76,8 +76,8 @@
     </div>
 
     <div class="search-results" v-if="hasMatches && showSearchResults">
-      <div 
-        v-for="(match, index) in matches" 
+      <div
+        v-for="(match, index) in matches"
         :key="index"
         class="search-result-item"
         :class="{ active: index === currentMatchIndex }"
@@ -95,37 +95,40 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
-import { 
-  Search as SearchIcon, 
-  Edit as EditIcon, 
-  ArrowUp as UpIcon, 
-  ArrowDown as DownIcon, 
-  Close as CloseIcon, 
+import type { Editor } from '@tiptap/core'
+import type { InputInstance } from 'element-plus'
+import {
+  searchHighlightPluginKey,
+  type SearchHighlightState,
+  type SearchMatch,
+} from './extensions/SearchHighlight'
+import {
+  Search as SearchIcon,
+  Edit as EditIcon,
+  ArrowUp as UpIcon,
+  ArrowDown as DownIcon,
+  Close as CloseIcon,
   Switch as SwitchIcon,
-  PreviewCloseOne, 
-  PreviewOpen 
+  PreviewCloseOne,
+  PreviewOpen
 } from '@icon-park/vue-next'
 import { ElMessage } from 'element-plus'
 
-const props = defineProps({
-  editor: {
-    type: Object,
-    required: true
-  },
-  isVisible: {
-    type: Boolean,
-    default: false
-  }
-})
+const props = defineProps<{
+  editor: Editor
+  isVisible?: boolean
+}>()
 
-const emit = defineEmits(['close'])
+const emit = defineEmits<{
+  close: []
+}>()
 
 const searchQuery = ref('')
 const replaceQuery = ref('')
 const showReplace = ref(false)
-const matches = ref([])
+const matches = ref<SearchMatch[]>([])
 const currentMatchIndex = ref(-1)
-const searchInput = ref(null)
+const searchInput = ref<InputInstance | null>(null)
 const showSearchResults = ref(true)
 
 // 计算属性
@@ -142,6 +145,23 @@ watch(() => props.isVisible, (newVal) => {
 })
 
 // 搜索逻辑
+function getSearchState(): SearchHighlightState | undefined {
+  return searchHighlightPluginKey.getState(props.editor.view.state)
+}
+
+function hasDecorationType(value: unknown): value is {
+  type: { attrs: { class?: string } }
+} {
+  return typeof value === 'object'
+    && value !== null
+    && 'type' in value
+    && typeof value.type === 'object'
+    && value.type !== null
+    && 'attrs' in value.type
+    && typeof value.type.attrs === 'object'
+    && value.type.attrs !== null
+}
+
 const handleSearch = () => {
   if (!searchQuery.value) {
     props.editor.commands.updateSearch('')
@@ -151,11 +171,9 @@ const handleSearch = () => {
   }
 
   props.editor.commands.updateSearch(searchQuery.value)
-  
+
   // Get matches from the search-highlight plugin
-  const searchState = props.editor.view.state.plugins.find(
-    plugin => plugin.key.startsWith('search-highlight$')
-  )?.getState(props.editor.view.state)
+  const searchState = getSearchState()
 
   if (searchState) {
     matches.value = searchState.matches
@@ -172,9 +190,9 @@ const handleSearch = () => {
 }
 
 // 高亮当前匹配
-const highlightMatch = (index) => {
+const highlightMatch = (index: number) => {
   if (!matches.value[index]) return
-  
+
   const match = matches.value[index]
   props.editor.chain()
     .focus()
@@ -183,13 +201,13 @@ const highlightMatch = (index) => {
     .run()
 
   // Add active class to current match
-  const decorations = props.editor.view.state.plugins.find(
-    plugin => plugin.key.startsWith('search-highlight$')
-  )?.getState(props.editor.view.state).decorations
+  const decorations = getSearchState()?.decorations
 
   if (decorations) {
     decorations.find(match.from, match.to).forEach(decoration => {
-      decoration.type.attrs.class = `${decoration.type.attrs.class} search-highlight-active`
+      if (hasDecorationType(decoration)) {
+        decoration.type.attrs.class = `${decoration.type.attrs.class || ''} search-highlight-active`.trim()
+      }
     })
   }
 }
@@ -197,7 +215,7 @@ const highlightMatch = (index) => {
 // 查找下一个
 const findNext = () => {
   if (!hasMatches.value) return
-  
+
   currentMatchIndex.value = (currentMatchIndex.value + 1) % totalMatches.value
   highlightMatch(currentMatchIndex.value)
 }
@@ -205,9 +223,9 @@ const findNext = () => {
 // 查找上一个
 const findPrevious = () => {
   if (!hasMatches.value) return
-  
-  currentMatchIndex.value = currentMatchIndex.value <= 0 
-    ? totalMatches.value - 1 
+
+  currentMatchIndex.value = currentMatchIndex.value <= 0
+    ? totalMatches.value - 1
     : currentMatchIndex.value - 1
   highlightMatch(currentMatchIndex.value)
 }
@@ -215,7 +233,7 @@ const findPrevious = () => {
 // 替换当前匹配
 const replaceNext = () => {
   if (!hasMatches.value || currentMatchIndex.value === -1) return
-  
+
   const match = matches.value[currentMatchIndex.value]
   props.editor
     .chain()
@@ -232,7 +250,7 @@ const replaceNext = () => {
 // 替换所有匹配
 const replaceAll = async () => {
   if (!hasMatches.value) return
-  
+
   const count = totalMatches.value
   for (let i = matches.value.length - 1; i >= 0; i--) {
     const match = matches.value[i]
@@ -250,7 +268,7 @@ const replaceAll = async () => {
 }
 
 // 跳转到指定匹配
-const jumpToMatch = (index) => {
+const jumpToMatch = (index: number) => {
   currentMatchIndex.value = index
   highlightMatch(index)
 }
@@ -268,7 +286,7 @@ const close = () => {
   showReplace.value = false
   matches.value = []
   currentMatchIndex.value = -1
-  
+
   // 清除编辑器中的搜索高亮
   props.editor.commands.updateSearch('')
   // 清除编辑器选中

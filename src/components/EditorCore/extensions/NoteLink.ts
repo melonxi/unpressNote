@@ -5,8 +5,8 @@ import type { NoteLinkAttributes } from '@/types/tiptap'
 interface NoteLinkOptions {
   HTMLAttributes: Record<string, string>
   openNote: (noteId: string) => void
-  getSummary: () => void
-  getTitle: () => void
+  getSummary: (noteId: string) => string | Promise<string>
+  getTitle: (noteId: string) => string
 }
 
 export const NoteLink = Mark.create<NoteLinkOptions>({
@@ -17,8 +17,8 @@ export const NoteLink = Mark.create<NoteLinkOptions>({
     return {
       HTMLAttributes: {},
       openNote: () => {},
-      getSummary: () => {}, // 新增：获取笔记总结的函数
-      getTitle: () => {},   // 新增：获取笔记标题的函数
+      getSummary: () => '', // 新增：获取笔记总结的函数
+      getTitle: () => '',   // 新增：获取笔记标题的函数
     }
   },
 

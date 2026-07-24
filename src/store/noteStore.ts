@@ -48,7 +48,7 @@ interface StoredNote extends NoteTreeItem {
   content: StoredNoteContent
 }
 
-interface TreeNote extends NoteTreeItem {
+export interface TreeNote extends NoteTreeItem {
   children?: TreeNote[]
 }
 

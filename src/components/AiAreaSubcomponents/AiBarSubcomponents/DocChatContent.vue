@@ -267,7 +267,7 @@
                     <button class="proposal-btn accept" @click="acceptProposal(message, proposal)">{{ proposal.action === 'appendToNote' ? '追加内容' : proposal.action === 'editNote' ? '应用修改' : '创建笔记' }}</button>
                     <button class="proposal-btn reject" @click="rejectProposal(message, proposal)">放弃</button>
                   </div>
-                  <div v-else-if="proposal.proposalStatus === 'accepted'" class="proposal-created">
+                  <div v-else-if="proposal.proposalStatus === 'accepted' && proposal.createdNoteId" class="proposal-created">
                     <button class="proposal-link" @click="openAndNavigateToNote(proposal.createdNoteId)">
                       打开笔记 →
                     </button>
@@ -304,7 +304,7 @@
                         <span class="rag-score" @click="showRagDetails(info)">
                           <template v-if="info.citationId">[{{ info.citationId }}]</template>
                           {{ info.headingLabel || `Chunk ${info.chunkIndex ?? infoIndex + 1}` }}
-                          <span v-if="Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
+                          <span v-if="info.score != null && Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
                         </span>
                       </el-tooltip>
                     </div>
@@ -561,7 +561,7 @@
         <p v-if="selectedRagInfo.citationId"><strong>引用编号：</strong>[{{ selectedRagInfo.citationId }}]</p>
         <p v-if="selectedRagInfo.chunkId"><strong>Chunk ID：</strong>{{ selectedRagInfo.chunkId }}</p>
         <p v-if="selectedRagInfo.headingLabel"><strong>标题路径：</strong>{{ selectedRagInfo.headingLabel }}</p>
-        <p v-if="Number.isFinite(selectedRagInfo.score)"><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
+        <p v-if="selectedRagInfo.score != null && Number.isFinite(selectedRagInfo.score)"><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
         <p><strong>完整内容：</strong>{{ selectedRagInfo.content }}</p>
       </div>
     </el-dialog>
@@ -569,10 +569,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
+import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, type Ref } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
+import type { NoteTreeItem } from '@/store/noteStore'
+import type {
+  ChatMode,
+  Citation,
+  DocChatMessage,
+  DocChatRecord,
+  FollowUpQuestion,
+  Proposal,
+  RetrievalCandidate,
+  RetrievalTrace,
+  SimilarNoteResult,
+  ToolCallTrace,
+} from '@/store/docChatStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { usePromptStore } from '@/store/promptStore'
 import { ElMessage, ElInput, ElButton, ElTag, ElTooltip, ElDropdownMenu, ElDropdownItem } from 'element-plus'
@@ -596,11 +609,11 @@ import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
-import { diffWords, tokenize } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
+import { diffWords, tokenize, type DiffSegment } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
 
-const noteHeaderHeight = inject('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject('noteFooterHeight', ref('30px'))
-const showAiHistory = inject('showAiHistory', ref(true))
+const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
+const showAiHistory = inject<Ref<boolean>>('showAiHistory', ref(true))
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
@@ -609,33 +622,33 @@ const aiStore = useAIStore()
 const currentDocChat = computed(() => docChatStore.currentDocChat)
 const userInput = ref('')
 const isLoading = ref(false)
-const messagesContainer = ref(null)
+const messagesContainer = ref<HTMLElement | null>(null)
 const isGenerating = computed(() => docChatStore.isGenerating)
 
 const currentMessages = computed(() => {
   return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
-const chatMode = ref('agentic')
-const chatModeOptions = [
+const chatMode = ref<ChatMode>('agentic')
+const chatModeOptions: Array<{ label: string; value: ChatMode }> = [
   { label: '🤖 Agent', value: 'agentic' },
   { label: '📚 RAG', value: 'forced-rag' },
   { label: '💬 纯聊天', value: 'no-rag' },
 ]
 
-const expandedTraces = ref(new Set())
-const traceKey = (message, callIdx) => `${message?.id || message?.timestamp || ''}::${callIdx}`
-function isTraceExpanded(message, callIdx) {
+const expandedTraces = ref(new Set<string>())
+const traceKey = (message: DocChatMessage, callIdx: number): string => `${message.id || ''}::${callIdx}`
+function isTraceExpanded(message: DocChatMessage, callIdx: number): boolean {
   return expandedTraces.value.has(traceKey(message, callIdx))
 }
-function toggleTraceExpand(message, callIdx) {
+function toggleTraceExpand(message: DocChatMessage, callIdx: number): void {
   const key = traceKey(message, callIdx)
   const next = new Set(expandedTraces.value)
   if (next.has(key)) next.delete(key); else next.add(key)
   expandedTraces.value = next
 }
 
-function getSubQueryTraces(trace) {
+function getSubQueryTraces(trace: RetrievalTrace | null | undefined): NonNullable<RetrievalTrace['perQueryTraces']> {
   if (!trace) return []
   if (Array.isArray(trace.perQueryTraces)) {
     return trace.perQueryTraces.map((q) => ({
@@ -647,7 +660,7 @@ function getSubQueryTraces(trace) {
   return []
 }
 
-function getFinalCandidates(call) {
+function getFinalCandidates(call: ToolCallTrace): RetrievalCandidate[] {
   if (Array.isArray(call?.trace?.candidates) && call.trace.candidates.length) {
     return call.trace.candidates
   }
@@ -664,62 +677,64 @@ function getFinalCandidates(call) {
   return []
 }
 
-function hasRerankScore(trace) {
+function hasRerankScore(trace: RetrievalTrace | null | undefined): boolean {
   return Array.isArray(trace?.candidates) && trace.candidates.some((c) => c?.rerankScore != null)
 }
 
-function hasRerankScoreOnCands(cands) {
+function hasRerankScoreOnCands(cands: readonly RetrievalCandidate[]): boolean {
   return Array.isArray(cands) && cands.some((c) => c?.rerankScore != null)
 }
 
-function hasRrfScore(call) {
+function hasRrfScore(call: ToolCallTrace): boolean {
   const cands = getFinalCandidates(call)
   return cands.some((c) => c?.rrfScore != null)
 }
 
-function hasSourceRanks(call) {
+function hasSourceRanks(call: ToolCallTrace): boolean {
   const cands = getFinalCandidates(call)
   return cands.some((c) => c?.sourceRanks != null)
 }
 
-function formatScore(value) {
-  if (value == null || Number.isNaN(value)) return '—'
-  if (Math.abs(value) < 0.01) return value.toExponential(2)
-  return value.toFixed(3)
+function formatScore(value: unknown): string {
+  const score = Number(value)
+  if (!Number.isFinite(score)) return '—'
+  if (Math.abs(score) < 0.01) return score.toExponential(2)
+  return score.toFixed(3)
 }
 
-function formatSourceRanks(sourceRanks) {
+function formatSourceRanks(sourceRanks: unknown): string {
   if (!sourceRanks || typeof sourceRanks !== 'object') return '—'
-  const v = sourceRanks.vector ?? sourceRanks.vec ?? '—'
-  const k = sourceRanks.keyword ?? sourceRanks.kw ?? '—'
+  const ranks = sourceRanks as Record<string, unknown>
+  const v = ranks.vector ?? ranks.vec ?? '—'
+  const k = ranks.keyword ?? ranks.kw ?? '—'
   return `${v}/${k}`
 }
 
-function formatNoteCell(cand) {
+function formatNoteCell(cand: RetrievalCandidate): string {
   const heading = Array.isArray(cand?.headingPath) ? cand.headingPath.filter(Boolean).join(' / ') : ''
   const noteId = cand?.noteId || ''
   return heading ? `${noteId} · ${heading}` : noteId
 }
 
-function isCandidateCited(message, cand) {
+function isCandidateCited(message: DocChatMessage, cand: RetrievalCandidate): boolean {
   if (!Array.isArray(message?.citations)) return false
   return message.citations.some((c) => c.chunkId && cand.chunkId && c.chunkId === cand.chunkId)
 }
 
 // 新增：关联笔记相关的态和方法
-const associatedNotes = ref([])
+const associatedNotes = ref<NoteTreeItem[]>([])
 
-const loadAssociatedNotes = async () => {
+const loadAssociatedNotes = async (): Promise<void> => {
   if (currentDocChat.value) {
     associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
   }
 }
 
-const openAssociatedNote = (noteId) => {
-  noteStore.openNoteById(noteId)
+const openAssociatedNote = (noteId: string): void => {
+  void noteStore.openNoteById(noteId)
 }
 
-const associateNote = async (noteId) => {
+const associateNote = async (noteId: string): Promise<void> => {
   if (currentDocChat.value) {
     await docChatStore.associateChatWithNote(currentDocChat.value.id, noteId)
     await loadAllNotes()
@@ -727,7 +742,7 @@ const associateNote = async (noteId) => {
   }
 }
 
-const disassociateNote = async (noteId) => {
+const disassociateNote = async (noteId: string): Promise<void> => {
   if (currentDocChat.value) {
     await docChatStore.disassociateChatFromNote(currentDocChat.value.id, noteId)
     await loadAllNotes()
@@ -735,7 +750,7 @@ const disassociateNote = async (noteId) => {
   }
 }
 
-const isNoteAssociated = (noteId) => {
+const isNoteAssociated = (noteId: string): boolean => {
   return associatedNotes.value.some(note => note.id === noteId)
 }
 
@@ -744,8 +759,9 @@ watch(currentDocChat, async () => {
   await loadAssociatedNotes()
 })
 
-const handleSend = async () => {
+const handleSend = async (): Promise<void> => {
   if (!userInput.value.trim() || isGenerating.value) return
+  const content = userInput.value.trim()
   
   try {
     if (!globalStore.isVectorStoreInitialized) {
@@ -761,7 +777,6 @@ const handleSend = async () => {
     }
 
     // 保存用户输入并清空输入框
-    const content = userInput.value.trim()
     userInput.value = ''
 
     // 确保当前聊天存在后再发送消息
@@ -774,13 +789,13 @@ const handleSend = async () => {
     console.error('发送消息失败:', error)
     ElMessage.error('发送消息失败')
     // 恢复用户输入
-    if (error.message === 'Failed to create or set current chat') {
+    if (error instanceof Error && error.message === 'Failed to create or set current chat') {
       userInput.value = content
     }
   }
 }
 
-const createNewDocChat = async () => {
+const createNewDocChat = async (): Promise<DocChatRecord> => {
   try {
     const newDocChat = await docChatStore.createNewDocChat()
     // 等待状态更新完成
@@ -798,7 +813,12 @@ const createNewDocChat = async () => {
   }
 }
 
-const sendMessage = async (content, modeOrUseRag = 'no-rag', isEdit = false, noteId = null) => {
+const sendMessage = async (
+  content: string,
+  modeOrUseRag: ChatMode = 'no-rag',
+  isEdit = false,
+  noteId: string | null = null,
+): Promise<void> => {
   if (!currentDocChat.value) {
     throw new Error('没有选中的文档聊天')
   }
@@ -820,12 +840,12 @@ const sendMessage = async (content, modeOrUseRag = 'no-rag', isEdit = false, not
   }
 }
 
-const stopGeneration = () => {
+const stopGeneration = (): void => {
   docChatStore.stopGeneration()
   ElMessage.info('生成已停止')
 }
 
-const scrollToBottom = (smooth = true) => {
+const scrollToBottom = (smooth = true): void => {
   if (messagesContainer.value) {
     messagesContainer.value.scrollTo({
       top: messagesContainer.value.scrollHeight,
@@ -834,8 +854,8 @@ const scrollToBottom = (smooth = true) => {
   }
 }
 
-const updateChatContentHeight = () => {
-  const chatContent = document.querySelector('.chat-content')
+const updateChatContentHeight = (): void => {
+  const chatContent = document.querySelector<HTMLElement>('.chat-content')
   if (chatContent) {
     const headerHeight = noteHeaderHeight.value || '50px'
     const footerHeight = noteFooterHeight.value || '30px'
@@ -872,7 +892,7 @@ const showSummaryCard = ref(true)
 const isSummarizing = ref(false)
 
 // 修改总结相关方法
-const handleSummaryToggle = async () => {
+const handleSummaryToggle = async (): Promise<void> => {
   if (!currentDocChat.value || isGenerating.value) return
   
   // 只处理生成总结的逻辑，不再控制显示状态
@@ -880,7 +900,7 @@ const handleSummaryToggle = async () => {
 }
 
 // 修改总结方法，添加force参数
-const summarizeDocChat = async (force = false) => {
+const summarizeDocChat = async (force = false): Promise<void> => {
   if (!currentDocChat.value || isGenerating.value) return
 
   try {
@@ -896,17 +916,18 @@ const summarizeDocChat = async (force = false) => {
 }
 
 // 新增：将 RAG 信息按 noteId 分组
-const groupRagInfoByNoteId = (ragInfo) => {
-  return ragInfo.reduce((acc, info) => {
-    if (!acc[info.noteId]) {
-      acc[info.noteId] = [];
+const groupRagInfoByNoteId = (ragInfo: Citation[]): Record<string, Citation[]> => {
+  return ragInfo.reduce<Record<string, Citation[]>>((acc, info) => {
+    const noteId = info.noteId || 'unknown'
+    if (!acc[noteId]) {
+      acc[noteId] = [];
     }
-    acc[info.noteId].push(info);
+    acc[noteId].push(info);
     return acc;
   }, {});
 };
 
-const getRagSources = (message) => {
+const getRagSources = (message: DocChatMessage): Citation[] => {
   if (Array.isArray(message?.citations) && message.citations.length > 0) {
     return message.citations
   }
@@ -918,22 +939,22 @@ const getRagSources = (message) => {
 
 // 新增：RAG 详情相关的状态和方法
 const ragDetailsVisible = ref(false)
-const selectedRagInfo = ref(null)
+const selectedRagInfo = ref<Citation | null>(null)
 
-const showRagDetails = (info) => {
+const showRagDetails = (info: Citation): void => {
   selectedRagInfo.value = info
   ragDetailsVisible.value = true
 }
 
-const handleCloseRagDetails = () => {
+const handleCloseRagDetails = (): void => {
   ragDetailsVisible.value = false
   selectedRagInfo.value = null
 }
 
 // 新增：似笔记相关的状态和方法
-const similarNotes = ref([])
+const similarNotes = ref<SimilarNoteResult[]>([])
 
-const findSimilarNotes = async () => {
+const findSimilarNotes = async (): Promise<void> => {
   if (currentDocChat.value) {
     ElMessage.info('正在查找相似笔记...')
     similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
@@ -951,7 +972,7 @@ const showNotesArea = ref(false)
 const isSearchingNotes = ref(false)
 
 // 修改处理笔记区域开合的法
-const handleNotesAreaToggle = async () => {
+const handleNotesAreaToggle = async (): Promise<void> => {
   if (!showNotesArea.value) {
     // 如果当前是关闭状态，则打开并查找相似笔记
     showNotesArea.value = true
@@ -970,7 +991,7 @@ const handleNotesAreaToggle = async () => {
 }
 
 // 修改：将 loadAssociatedNotes 和 findSimilarNotes 合并
-const loadAllNotes = async () => {
+const loadAllNotes = async (): Promise<void> => {
   if (currentDocChat.value) {
     associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
     // 移除: similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
@@ -994,12 +1015,12 @@ const displayedSimilarNotes = computed(() => {
   }
 })
 
-const toggleShowAllSimilarNotes = () => {
+const toggleShowAllSimilarNotes = (): void => {
   showAllSimilarNotes.value = !showAllSimilarNotes.value
 }
 
 // 在 script setup 中添加新的方法
-const handleEnterPress = (e) => {
+const handleEnterPress = (e: KeyboardEvent): void => {
   // 如果按下 shift + enter，插入换行
   if (e.shiftKey) {
     return
@@ -1009,7 +1030,7 @@ const handleEnterPress = (e) => {
   handleSend()
 }
 
-const copyMessageContent = async (content) => {
+const copyMessageContent = async (content: string): Promise<void> => {
   try {
     await navigator.clipboard.writeText(content)
     ElMessage.success('内容已复制')
@@ -1025,10 +1046,10 @@ const editingContent = ref('')
 
 // 添加保存状态
 const isSaving = ref(false)
-const editInput = ref(null)
+const editInput = ref<InstanceType<typeof ElInput> | null>(null)
 
 // 修改开始编辑方法，添加自动聚焦
-const startEditing = (index, message) => {
+const startEditing = (index: number, message: DocChatMessage): void => {
   editingIndex.value = index
   editingContent.value = message.content
   // 使用 nextTick 确输入框已渲染
@@ -1038,7 +1059,7 @@ const startEditing = (index, message) => {
 }
 
 // 修改保存编辑方法
-const saveEdit = async (index) => {
+const saveEdit = async (index: number): Promise<void> => {
   if (!editingContent.value.trim()) {
     ElMessage.warning('息内容不能为空')
     return
@@ -1052,6 +1073,8 @@ const saveEdit = async (index) => {
     // 获取当前聊天的所有消息
     const messages = [...currentMessages.value]
     const editedMessage = messages[index]
+    const chat = currentDocChat.value
+    if (!editedMessage || !chat) return
     
     // 更新编辑的消息内容
     editedMessage.content = editingContent.value.trim()
@@ -1060,7 +1083,7 @@ const saveEdit = async (index) => {
     messages.splice(index + 1)
     
     // 先更新聊天记录
-    await docChatStore.updateChatMessages(currentDocChat.value.id, messages)
+    await docChatStore.updateChatMessages(chat.id, messages)
     
     // 发送消息获取新的回复
     const editMode = editedMessage.chatMode
@@ -1078,14 +1101,14 @@ const saveEdit = async (index) => {
 }
 
 // 修改取消编辑方法
-const cancelEditing = () => {
+const cancelEditing = (): void => {
   editingIndex.value = -1
   editingContent.value = ''
   isSaving.value = false
 }
 
 // 修改回车处理方法
-const handleEditEnter = (e) => {
+const handleEditEnter = (e: KeyboardEvent): void => {
   if (e.shiftKey) return
   e.preventDefault()
   if (!isSaving.value) {
@@ -1097,19 +1120,19 @@ const handleEditEnter = (e) => {
 const promptStore = usePromptStore()
 
 // 修改处理 prompt 选择的方法
-const handlePromptSelect = (prompt) => {
+const handlePromptSelect = (prompt: string): void => {
   // 将提示词插入到输入框的前面
   userInput.value = prompt + (userInput.value.trim() ? '\n' + userInput.value : '')
 }
 
 // 添加跟进问题相关的状态
-const followUpQuestions = ref([])
+const followUpQuestions = ref<FollowUpQuestion[]>([])
 
 // 添加生成跟进问题的方法
 const isGeneratingQuestions = ref(false)
 
 // 修改生成问题的方法
-const generateQuestions = async () => {
+const generateQuestions = async (): Promise<void> => {
   if (!currentDocChat.value || isGenerating.value) return
   
   try {
@@ -1126,7 +1149,7 @@ const generateQuestions = async () => {
 }
 
 // 添加选择问题的方法
-const selectFollowUpQuestion = (question) => {
+const selectFollowUpQuestion = (question: string): void => {
   userInput.value = question
 }
 
@@ -1136,7 +1159,7 @@ const hasAnyNotes = computed(() => {
 })
 
 // 添加新的合并处理方法
-const handleSendOrStop = () => {
+const handleSendOrStop = (): void => {
   if (isGenerating.value) {
     stopGeneration()
   } else {
@@ -1148,7 +1171,7 @@ const handleSendOrStop = () => {
 const isPaused = ref(false)
 
 // 添加切换暂停状态的方法
-const togglePause = () => {
+const togglePause = (): void => {
   isPaused.value = !isPaused.value
   if (isPaused.value) {
     docChatStore.pauseGeneration()
@@ -1167,7 +1190,7 @@ watch(isGenerating, (newValue) => {
 const router = useRouter()
 
 // 添加新方法
-const openAndNavigateToNote = async (noteId) => {
+const openAndNavigateToNote = async (noteId: string): Promise<void> => {
   try {
     await noteStore.openNoteById(noteId)
     router.push({
@@ -1181,7 +1204,8 @@ const openAndNavigateToNote = async (noteId) => {
 }
 
 // AI 写入提案（里程碑 3）：接受 -> 按 action 执行创建或追加；放弃 -> 仅标记状态
-const acceptProposal = async (message, proposal) => {
+const acceptProposal = async (message: DocChatMessage, proposal: Proposal): Promise<void> => {
+  if (!message.id) return
   try {
     const noteId = await docChatStore.acceptNoteProposal(message.id, proposal.toolCallId)
     if (noteId) {
@@ -1193,19 +1217,19 @@ const acceptProposal = async (message, proposal) => {
     }
   } catch (error) {
     console.error('执行提案失败:', error)
-    ElMessage.error(error?.message || '执行失败，请重试')
+    ElMessage.error(error instanceof Error ? error.message : '执行失败，请重试')
   }
 }
 
 // 编辑提案的 diff 预览（里程碑 6 切片 A）：word-level diff 是 O(n²) LCS，
 // 超长文本不做 diff（返回 null，模板降级为前后分栏），并按 toolCallId 缓存避免重渲染重算。
 const MAX_DIFF_TOKEN_PRODUCT = 250000
-const editProposalDiffCache = new Map()
-const getEditProposalDiff = (proposal) => {
+const editProposalDiffCache = new Map<string, DiffSegment[] | null>()
+const getEditProposalDiff = (proposal: Proposal): DiffSegment[] | null => {
   if (proposal.action !== 'editNote') return null
   const cacheKey = proposal.toolCallId
   if (editProposalDiffCache.has(cacheKey)) {
-    return editProposalDiffCache.get(cacheKey)
+    return editProposalDiffCache.get(cacheKey) ?? null
   }
   let segments = null
   try {
@@ -1222,12 +1246,13 @@ const getEditProposalDiff = (proposal) => {
   return segments
 }
 
-const rejectProposal = async (message, proposal) => {
+const rejectProposal = async (message: DocChatMessage, proposal: Proposal): Promise<void> => {
+  if (!message.id) return
   await docChatStore.rejectCreateNoteProposal(message.id, proposal.toolCallId)
 }
 
 // 添加新的状态
-const selectedNoteForRag = ref(null)
+const selectedNoteForRag = ref<string | null>(null)
 
 // 获取知识库中的笔记
 const knowledgeBaseNotes = computed(() => {
@@ -1255,7 +1280,7 @@ watch(
 )
 
 // 添加创建笔记的方法
-const createNoteFromMessage = async (content) => {
+const createNoteFromMessage = async (content: string): Promise<void> => {
   try {
     // 1. 使用AI生成标题
     const titlePrompt = `请为以下内容生成一个简短的标题：
@@ -1268,12 +1293,13 @@ const createNoteFromMessage = async (content) => {
     const title = generatedTitle?.slice(0, 10) || '新笔记'
     
     // 2. 处理内容格式
-    let noteContent = content
-    if (isMarkdown(noteContent)) {
+    const htmlContent = isMarkdown(content)
+      ? (() => {
       console.info('检测到Markdown格式，转换为HTML')
-      noteContent = markdownToHtml(noteContent)
-    }
-    noteContent = htmlToJson(noteContent)
+          return markdownToHtml(content)
+        })()
+      : content
+    const noteContent = htmlToJson(htmlContent)
     
     // 3. 创建新笔记
     const parentNoteId = '0' // 创建在根目录下
@@ -1291,7 +1317,7 @@ const createNoteFromMessage = async (content) => {
 }
 
 // 添加检测Markdown格式的辅助函数
-const isMarkdown = (text) => {
+const isMarkdown = (text: string): boolean => {
   const markdownPatterns = [
     /^#\s/m,           // Headers
     /\*\*(.*?)\*\*/,   // Bold

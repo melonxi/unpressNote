@@ -227,6 +227,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import type { Editor } from '@tiptap/core'
 import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus, Clipboard, AfferentTwo } from '@icon-park/vue-next'
 import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
 import { LinkFour } from '@icon-park/vue-next';
@@ -235,25 +236,22 @@ import AIContentBox from './AIContentBox.vue'
 import LinkInputBox from './linkInputBox.vue'
 import NoteLinkModal from './NoteLinkModal.vue'
 import CustomPromptModal from './CustomPromptModal.vue'
-import { usePromptStore } from '@/store/promptStore'
+import { usePromptStore, type AiCommand } from '@/store/promptStore'
 import { ElMessage } from 'element-plus'
 import { ElTooltip } from 'element-plus'
 import emitter from '@/utils/eventBus'
 import { useAiRewrite } from './extensions/AiRewrite/useAiRewrite'
 import { Teleport } from 'vue'
 
-const props = defineProps({
-  editor: {
-    type: Object,
-    required: true,
-  },
-})
+const props = defineProps<{
+  editor: Editor
+}>()
 const aiStore = useAIStore()
 const { runRewrite } = useAiRewrite()
 const showLinkInput = ref(false)
 const linkInputPosition = ref({ top: 0, left: 0 })
 
-const bubbleMenuRef = ref(null)
+const bubbleMenuRef = ref<HTMLElement | null>(null)
 
 const toggleLink = () => {
   if (props.editor.isActive('link')) {
@@ -271,7 +269,8 @@ const toggleLink = () => {
     const bottomY = Math.max(start.bottom, end.bottom);
     
     // 获取编辑器容器的位置
-    const editorContainer = document.querySelector('.editor-core');
+    const editorContainer = document.querySelector<HTMLElement>('.editor-core');
+    if (!editorContainer) return
     const editorRect = editorContainer.getBoundingClientRect();
     
     // 设置链接框位置（相对于编辑器容器）
@@ -285,7 +284,7 @@ const toggleLink = () => {
   }
 };
 
-const setLink = (url) => {
+const setLink = (url: string) => {
   props.editor.chain().focus().setLink({ href: url }).run()
   showLinkInput.value = false
 }
@@ -323,7 +322,7 @@ const selectedTo = ref(0)
 const showCustomPromptModal = ref(false)
 const editingCommandIndex = ref(-1)
 
-const openCustomPromptModal = (index) => {
+const openCustomPromptModal = (index: number) => {
   editingCommandIndex.value = index
   showCustomPromptModal.value = true
   aiDropdownVisible.value = false  // 关闭 AI 下拉菜单
@@ -334,20 +333,29 @@ const closeCustomPromptModal = () => {
   editingCommandIndex.value = -1
 }
 
-const updateAICommand = (updatedCommand) => {
+const updateAICommand = (updatedCommand: Partial<AiCommand>) => {
+  if (!updatedCommand.label || !updatedCommand.prompt) {
+    ElMessage.warning('请填写完整的指令名称和提示词')
+    return
+  }
+
+  const command: AiCommand = {
+    label: updatedCommand.label,
+    prompt: updatedCommand.prompt,
+  }
   if (editingCommandIndex.value === -1) {
-    promptStore.addCommand(updatedCommand)
+    promptStore.addCommand(command)
   } else {
-    promptStore.updateCommand(editingCommandIndex.value, updatedCommand)
+    promptStore.updateCommand(editingCommandIndex.value, command)
   }
   closeCustomPromptModal()
 }
 
-const removeCommand = (index) => {
+const removeCommand = (index: number) => {
   promptStore.removeCommand(index)
 }
 
-const moveCommand = (fromIndex, toIndex) => {
+const moveCommand = (fromIndex: number, toIndex: number) => {
   promptStore.moveCommand(fromIndex, toIndex)
 }
 
@@ -366,7 +374,7 @@ const resetAIContentBox = () => {
   aiContentBoxTitle.value = '';
 };
 
-const handleAICommand = async (command) => {
+const handleAICommand = async (command: string) => {
   // 就地改写（里程碑 0）：走 AiRewrite 扩展的 diff 预览流程，而非追加式插入
   if (command === '__ai_rewrite_inline__') {
     try {
@@ -375,7 +383,7 @@ const handleAICommand = async (command) => {
         ElMessage.info('AI 返回的内容与原文相同，无需修改')
       }
     } catch (error) {
-      ElMessage.error(error?.message || 'AI 改写失败')
+      ElMessage.error(error instanceof Error ? error.message : 'AI 改写失败')
     }
     return
   }
@@ -401,7 +409,7 @@ const handleAICommand = async (command) => {
 
   // Set new prompt and title
   aiContentBoxPrompt.value = prompt;
-  aiContentBoxTitle.value = aiCommands.value.find(cmd => promptStore.getCommandIdentifier(cmd.label) === command).label;
+  aiContentBoxTitle.value = selectedCommand?.label || 'AI 操作'
   
   // Show AI content box
   showAIContentBox.value = true;
@@ -436,7 +444,7 @@ const stopGeneration = () => {
   aiStore.stopGeneration();
 };
 
-const handleContentUpdate = (newContent) => {
+const handleContentUpdate = (newContent: string) => {
   aiContentBoxContent.value = newContent;
 };
 
@@ -456,7 +464,7 @@ const fontFamilies = [
   'Impact'
 ]
 
-const handleFontCommand = (command) => {
+const handleFontCommand = (command: string) => {
   if (command === 'unset') {
     unsetFontFamily()
   } else {
@@ -464,7 +472,7 @@ const handleFontCommand = (command) => {
   }
 }
 
-const setFontFamily = (font) => {
+const setFontFamily = (font: string) => {
   props.editor.chain().focus().setFontFamily(font).run()
   console.log(`Font family set to: ${font}`)
   console.log('Editor HTML:', props.editor.getHTML())
@@ -481,7 +489,7 @@ const predefinedColors = [
   '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff', '#9900ff', '#ff00ff'
 ]
 
-const handleColorCommand = (command) => {
+const handleColorCommand = (command: string) => {
   if (command === 'unset') {
     unsetColor()
   } else {
@@ -489,7 +497,7 @@ const handleColorCommand = (command) => {
   }
 }
 
-const setColor = (color) => {
+const setColor = (color: string) => {
   props.editor.chain().focus().setColor(color).run()
 }
 
@@ -510,7 +518,8 @@ const openNoteLinkModal = () => {
   const bottomY = Math.max(start.bottom, end.bottom);
   
   // 获取编辑器容器的位置
-  const editorContainer = document.querySelector('.editor-core');
+  const editorContainer = document.querySelector<HTMLElement>('.editor-core');
+  if (!editorContainer) return
   const editorRect = editorContainer.getBoundingClientRect();
   
   // 设置笔记链接框位置（相对于编辑器容器）
@@ -538,7 +547,7 @@ const toggleNoteLink = () => {
   }
 };
 
-const addNoteLink = (noteId) => {
+const addNoteLink = (noteId: string | null) => {
   if (noteId) {
     // 如果已经有笔记链接，先移除它
     if (props.editor.isActive('noteLink')) {
@@ -595,7 +604,7 @@ const copyUnformattedText = () => {
 // Add this with other refs
 const isEditMode = ref(false)
 
-const handleDropdownVisibleChange = (visible) => {
+const handleDropdownVisibleChange = (visible: boolean) => {
   // 当下拉菜单关闭时重置编辑模式
   if (!visible) {
     isEditMode.value = false;

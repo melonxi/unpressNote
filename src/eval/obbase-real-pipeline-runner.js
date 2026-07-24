@@ -42,7 +42,7 @@ function rerankStageCandidatesWithMetadataPrior(stages, prior) {
   )
 }
 
-export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalStore, onStatus = () => {} }) {
+export async function runObbaseRealPipelineEval({ noteStore, ragStore, globalStore, onStatus = (_next) => {} }) {
   console.log('[obbase-real-eval] runner start')
   const config = await window.electronAPI.eval.getConfig()
   console.log('[obbase-real-eval] config', config)

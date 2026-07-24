@@ -107,11 +107,14 @@ const startEdit = (index: number, content: string): void => {
 }
 
 const saveEdit = async (index: number): Promise<void> => {
+  const chat = currentChat.value
+  if (!chat) return
+
   if (editingContent.value.trim() !== '') {
     const contentToSend = editingContent.value.trim()
     cancelEdit()
     try {
-      await aiStore.editAndResendMessage(currentChat.value.id, index, contentToSend)
+      await aiStore.editAndResendMessage(chat.id, index, contentToSend)
       aiStore.refreshCurrentChat()
       ElMessage.success('消息已更新，正在生成新的AI回复')
     } catch (error) {
@@ -186,7 +189,7 @@ const scrollToBottom = (): void => {
 }
 
 const updateChatContentHeight = (): void => {
-  const chatContent = document.querySelector('.chat-content')
+  const chatContent = document.querySelector<HTMLElement>('.chat-content')
   if (chatContent) {
     const headerHeight = noteHeaderHeight.value || '50px'
     const footerHeight = noteFooterHeight.value || '30px'

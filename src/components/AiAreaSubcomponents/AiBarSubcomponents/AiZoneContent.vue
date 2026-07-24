@@ -77,7 +77,7 @@ import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
-import Text from './Text.vue'
+import Text from '@/components/Text.vue'
 
 const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
 const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
@@ -101,12 +101,15 @@ const startEdit = (index: number, content: string): void => {
 }
 
 const saveEdit = async (index: number): Promise<void> => {
+  const chat = currentChat.value
+  if (!chat) return
+
   if (editingContent.value.trim() !== '') {
     const contentToSend = editingContent.value.trim()
     cancelEdit()
     try {
       // 使用aiStore中的方法来编辑和重新发送消息
-      await aiStore.editAndResendMessage(currentChat.value.id, index, contentToSend)
+      await aiStore.editAndResendMessage(chat.id, index, contentToSend)
       
       // 强制更新currentChat,确保UI正确刷新
       aiStore.refreshCurrentChat()
@@ -156,7 +159,7 @@ const createNewChat = async () => {
 
   if (currentNoteId) {
     // 如果有打开的文档，创建新的文档聊天
-    const newDocChat = await docChatStore.createNewDocChat(currentNoteId)
+    const newDocChat = await docChatStore.createNewDocChat()
     ElMessage.success('新的文档聊天已创建')
     return newDocChat
   } else {
@@ -172,7 +175,7 @@ const sendMessage = async (content = userInput.value): Promise<void> => {
 
   isLoading.value = true
   try {
-    await aiStore.sendMessage(content)
+    await aiStore.multiTurnConversation(content)
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)
@@ -213,7 +216,7 @@ const scrollToBottom = (): void => {
 }
 
 const updateChatContentHeight = (): void => {
-  const chatContent = document.querySelector('.chat-content')
+  const chatContent = document.querySelector<HTMLElement>('.chat-content')
   if (chatContent) {
     const headerHeight = noteHeaderHeight.value || '50px'
     const footerHeight = noteFooterHeight.value || '30px'

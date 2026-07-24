@@ -56,7 +56,8 @@ watch(() => props.selectedImage, (newImage) => {
 })
 
 const resizeImage = (event: Event): void => {
-  if (!props.selectedImage) return;
+  const selectedImage = props.selectedImage
+  if (!selectedImage) return;
   const target = event.target
   if (!(target instanceof HTMLInputElement)) return
 
@@ -66,15 +67,15 @@ const resizeImage = (event: Event): void => {
   const newWidth = Math.round((originalWidth.value * scale) / 100);
   const newHeight = Math.round((originalHeight.value * scale) / 100);
 
-  props.selectedImage.style.width = `${newWidth}px`
-  props.selectedImage.style.height = `${newHeight}px`
+  selectedImage.style.width = `${newWidth}px`
+  selectedImage.style.height = `${newHeight}px`
 
   if (props.editor) {
     const { state } = props.editor;
     let pos = -1
     state.doc.descendants((node, nodePos) => {
       if (node.type.name === 'image' && 
-          node.attrs.src === props.selectedImage.getAttribute('src')) {
+          node.attrs.src === selectedImage.getAttribute('src')) {
         pos = nodePos;
         return false
       }

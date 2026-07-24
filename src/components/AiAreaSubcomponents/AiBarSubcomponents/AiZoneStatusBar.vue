@@ -97,8 +97,6 @@ function getProfileLabel(profile: AiProfile): string {
       return profile.openaiCompatible?.model || '未设置'
     case 'anthropic':
       return profile.anthropic?.model || '未设置'
-    case 'huggingface':
-      return profile.huggingface.model
     default:
       return profile.id
   }

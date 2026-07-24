@@ -45,7 +45,7 @@
               </el-icon>
             </span>
             <span class="node-actions">
-              <el-dropdown @command="(command) => handleDocCommand(command, data)" trigger="click">
+              <el-dropdown @command="(command: string) => handleDocCommand(command, data)" trigger="click">
                 <el-icon class="action-icon" @click.stop>
                   <more-two theme="outline" />
                 </el-icon>
@@ -85,7 +85,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { useDocChatStore } from '@/store/docChatStore'
+import { useDocChatStore, type DocChatRecord } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
 import { useRagStore } from '@/store/ragStore'
 import { Delete, MoreFilled, Search, Plus, Minus, Upload, Refresh, Edit, CircleCheckFilled } from '@element-plus/icons-vue'
@@ -98,7 +98,23 @@ const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
 const ragStore = useRagStore()
 const filterText = ref('')
-const docTreeRef = ref(null)
+
+interface DocTreeItem {
+  id: string
+  title: string
+}
+
+interface DocTreeInstance {
+  filter(value: string): void
+  setCurrentKey(key: string | null): void
+  setCheckedKeys(keys: Array<string | number>): void
+}
+
+interface DocTreeCheckInfo {
+  checkedKeys: Array<string | number>
+}
+
+const docTreeRef = ref<DocTreeInstance | null>(null)
 
 const defaultProps = {
   children: 'children',
@@ -109,20 +125,19 @@ watch(filterText, (val) => {
   docTreeRef.value?.filter(val)
 })
 
-const filterNode = (value, data) => {
+const filterNode = (value: string, data: DocTreeItem) => {
   if (!value) return true
   return data.title.toLowerCase().includes(value.toLowerCase())
 }
 
 const docTreeData = computed(() => {
-  return docChatStore.docChats.map(chat => ({
+  return docChatStore.docChats.map((chat): DocTreeItem => ({
     id: chat.id,
     title: chat.title,
-    noteId: chat.noteId,
   }))
 })
 
-const handleDocNodeClick = async (data) => {
+const handleDocNodeClick = async (data: DocTreeItem) => {
   docChatStore.setCurrentDocChat(data.id)
   // 获取关联的笔记
   const associatedNotes = await docChatStore.getAssociatedNotes(data.id)
@@ -130,7 +145,7 @@ const handleDocNodeClick = async (data) => {
   // 这里可以添加显示关联笔记的逻辑
 }
 
-const handleDocCommand = async (command, data) => {
+const handleDocCommand = async (command: string, data: DocTreeItem) => {
   if (command === 'rename') {
     await handleRenameDocChat(data)
   } else if (command === 'delete') {
@@ -140,7 +155,7 @@ const handleDocCommand = async (command, data) => {
   }
 }
 
-const handleDeleteDocChat = async (chatId) => {
+const handleDeleteDocChat = async (chatId: string) => {
   try {
     await ElMessageBox.confirm(
       '确定要删除这个文档聊天记录吗？',
@@ -161,10 +176,12 @@ const handleDeleteDocChat = async (chatId) => {
   }
 }
 
-watch(() => docChatStore.docChats, (newDocChats) => {
+watch(() => docChatStore.docChats, async (newDocChats) => {
   if (newDocChats.length > 0) {
     const currentNoteId = noteStore.currentNoteId
-    const currentNoteChats = newDocChats.filter(chat => chat.noteId === currentNoteId)
+    const currentNoteChats = currentNoteId
+      ? await docChatStore.getAssociatedChats(currentNoteId)
+      : []
     if (currentNoteChats.length > 0) {
       const latestChat = currentNoteChats[0]
       docChatStore.setCurrentDocChat(latestChat.id)
@@ -176,8 +193,8 @@ watch(() => docChatStore.docChats, (newDocChats) => {
 }, { deep: true })
 
 
-const handleDocCheck = (data, { checkedKeys, checkedNodes }) => {
-  docChatStore.setSelectedDocChats(checkedKeys)
+const handleDocCheck = (_data: DocTreeItem, { checkedKeys }: DocTreeCheckInfo) => {
+  docChatStore.setSelectedDocChats(checkedKeys.filter((key): key is string => typeof key === 'string'))
 }
 
 watch(() => docChatStore.selectedDocChats, (newSelectedDocChats) => {
@@ -195,13 +212,13 @@ watch(() => docChatStore.isSelectionMode, (newValue) => {
   }
 })
 
-const handleRenameDocChat = async (chat) => {
+const handleRenameDocChat = async (chat: DocTreeItem) => {
   try {
     const { value } = await ElMessageBox.prompt('请输入新的聊天名称', '重命名聊天', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       inputValue: chat.title,
-      inputValidator: (value) => {
+      inputValidator: (value: string) => {
         return value.trim().length > 0 || '聊天名称不能为空'
       },
     })

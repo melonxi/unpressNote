@@ -60,7 +60,7 @@
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 
-import { buildAnonymousDogfoodingSnapshot } from '@/metrics/proposalMetrics'
+import { buildAnonymousDogfoodingSnapshot, type ProposalSummary } from '@/metrics/proposalMetrics'
 import { useAgentProposalStore } from '@/store/agentProposalStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
@@ -110,9 +110,9 @@ const headlineMetrics = computed(() => {
 
 const groupRows = computed(() => {
   const allTime = snapshot.value.proposals.allTime
-  const groups = [
-    ...Object.entries(allTime.byAction).map(([group, value]) => [`action:${group}`, value]),
-    ...Object.entries(allTime.bySource).map(([group, value]) => [`source:${group}`, value]),
+  const groups: Array<[string, ProposalSummary]> = [
+    ...Object.entries<ProposalSummary>(allTime.byAction).map(([group, value]) => [`action:${group}`, value] as [string, ProposalSummary]),
+    ...Object.entries<ProposalSummary>(allTime.bySource).map(([group, value]) => [`source:${group}`, value] as [string, ProposalSummary]),
   ]
   return groups.map(([group, value]) => ({
     group,

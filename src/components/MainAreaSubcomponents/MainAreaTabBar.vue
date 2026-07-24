@@ -1,9 +1,9 @@
 <template>
   <div class="toolbar main-area-toolbar">
     <div class="left-button">
-      <el-button 
-        @click="toggleSidebar" 
-        :icon="showSidebar ? ExpandRight : ExpandLeft" 
+      <el-button
+        @click="toggleSidebar"
+        :icon="showSidebar ? ExpandRight : ExpandLeft"
         :class="{ 'is-active': showSidebar }"
         circle
       ></el-button>
@@ -11,22 +11,22 @@
 
     <div class="tab-bar-container">
       <el-tabs
-        v-model="activeTab"  
-        type="card" 
-        closable  
-        @tab-remove="removeTab" 
-        @tab-click="switchTab"  
-        class="tab-bar"  
+        v-model="activeTab"
+        type="card"
+        closable
+        @tab-remove="removeTab"
+        @tab-click="switchTab"
+        class="tab-bar"
       >
         <el-tab-pane
-          v-for="note in visibleNotes" 
-          :key="note.id"  
-          :label="note.title"  
-          :name="note.id ? note.id.toString() : ''" 
+          v-for="note in visibleNotes"
+          :key="note.id"
+          :label="note.title"
+          :name="note.id ? note.id.toString() : ''"
         >
           <template #label>
-            <el-tooltip 
-              :content="notePathMap[note.id]" 
+            <el-tooltip
+              :content="notePathMap[note.id]"
               placement="bottom"
               :hide-after="0"
               :show-after="100"
@@ -38,8 +38,8 @@
         </el-tab-pane>
       </el-tabs>
       <div class="tab-actions">
-        <el-tooltip 
-          content="更多操作" 
+        <el-tooltip
+          content="更多操作"
           placement="bottom"
           :hide-after="0"
           :show-after="100"
@@ -68,7 +68,7 @@
                     </div>
                   </el-dropdown-item>
                 </div>
-                
+
                 <div class="width-options">
                   <el-radio-group v-model="editorWidth" class="width-toggle">
                     <el-radio-button value="default">标准</el-radio-button>
@@ -76,18 +76,18 @@
                     <el-radio-button value="full">全宽</el-radio-button>
                   </el-radio-group>
                 </div>
-                
+
                 <!-- Only show notes section if there are open notes -->
                 <template v-if="openNotes.length > 0">
-                  <el-dropdown-item 
-                    v-for="note in openNotes" 
-                    :key="note.id" 
+                  <el-dropdown-item
+                    v-for="note in openNotes"
+                    :key="note.id"
                     :command="['switchTo', note.id]"
                     :class="{ 'is-active': note.id === currentNoteId }"
                   >
                     <div class="tab-item">
-                      <el-tooltip 
-                        :content="notePathMap[note.id]" 
+                      <el-tooltip
+                        :content="notePathMap[note.id]"
                         placement="left"
                         :hide-after="0"
                         :show-after="100"
@@ -95,8 +95,8 @@
                       >
                         <span class="note-title">{{ note.title }}</span>
                       </el-tooltip>
-                      <el-icon 
-                        class="close-icon" 
+                      <el-icon
+                        class="close-icon"
                         @click.stop="removeTab(note.id)"
                       >
                         <Close />
@@ -112,14 +112,14 @@
     </div>
 
     <div class="right-button">
-      <el-tooltip 
-        content="浏览器" 
+      <el-tooltip
+        content="浏览器"
         placement="bottom"
         :hide-after="0"
         :show-after="100"
         :show-arrow="false"
       >
-        <el-button 
+        <el-button
           @click="globalStore.toggleBrowser"
           :class="{ 'is-active': globalStore.showBrowser }"
           circle
@@ -128,8 +128,8 @@
         </el-button>
       </el-tooltip>
 
-      <el-tooltip 
-        content="搜索笔记" 
+      <el-tooltip
+        content="搜索笔记"
         placement="bottom"
         :hide-after="0"
         :show-after="100"
@@ -140,14 +140,14 @@
         </el-button>
       </el-tooltip>
 
-      <el-tooltip 
-        content="闪卡" 
+      <el-tooltip
+        content="闪卡"
         placement="bottom"
         :hide-after="0"
         :show-after="100"
         :show-arrow="false"
       >
-        <el-button 
+        <el-button
           @click="openFlashcards"
           :class="{ 'is-active': showPluginBar && currentPlugin === 'flashcardsSection' }"
           circle
@@ -156,14 +156,14 @@
         </el-button>
       </el-tooltip>
 
-      <el-tooltip 
-        content="AI聊天" 
+      <el-tooltip
+        content="AI聊天"
         placement="bottom"
         :hide-after="0"
         :show-after="100"
         :show-arrow="false"
       >
-        <el-button 
+        <el-button
           @click="openAiChat"
           :class="{ 'is-active': showPluginBar && currentPlugin === 'aiArea' }"
           circle
@@ -176,7 +176,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, inject} from 'vue'
+import { computed, inject, ref, type Ref } from 'vue'
 import { useNoteStore} from '@/store'
 import { useRouter } from 'vue-router'
 import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser } from '@icon-park/vue-next'
@@ -184,17 +184,19 @@ import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { useGlobalStore } from '@/store'
 
-const showSidebar = inject('showSidebar')
-const showPluginBar = inject('showPluginBar')
-const toggleSidebar = inject('toggleSidebar')
-const togglePluginBar = inject('togglePluginBar')
-const switchPlugin = inject('switchPlugin') 
-const toggleSearch = inject('toggleSearch')
-const currentPlugin = inject('currentPlugin')
+type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
+
+const showSidebar = inject<Ref<boolean>>('showSidebar', ref(false))
+const showPluginBar = inject<Ref<boolean>>('showPluginBar', ref(false))
+const toggleSidebar = inject<() => void>('toggleSidebar', () => {})
+const togglePluginBar = inject<() => void>('togglePluginBar', () => {})
+const switchPlugin = inject<(plugin: PluginName) => void>('switchPlugin', () => {})
+const toggleSearch = inject<() => void>('toggleSearch', () => {})
+const currentPlugin = inject<Ref<PluginName>>('currentPlugin', ref('aiArea'))
 
 // 先获取注入的值和方法
-const editorWidth = inject('editorWidth')
-const toggleEditorWidth = inject('toggleEditorWidth')
+const editorWidth = inject<Ref<string>>('editorWidth', ref('default'))
+const toggleEditorWidth = inject<() => void>('toggleEditorWidth', () => {})
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -209,17 +211,17 @@ const openNotes = computed(() => {
 })
 
 const notePathMap = computed(() => {
-  const pathMap = {}
-  
-  const buildNotePath = (noteId) => {
-    const path = []
+  const pathMap: Record<string, string> = {}
+
+  const buildNotePath = (noteId: string): string | null => {
+    const path: string[] = []
     let currentNote = noteStore.noteTreeMap[noteId]
-    
+
     // 如果笔记不存在或在垃圾箱中，返回空路径
     if (!currentNote || currentNote.is_trash) {
       return null
     }
-    
+
     // 从当前笔记往上遍历构建路径
     while (currentNote) {
       // 如果遇到已在垃圾箱中的父笔记，中断路径构建
@@ -227,22 +229,22 @@ const notePathMap = computed(() => {
         return null
       }
       path.unshift(currentNote.title)
-      
+
       // 如果是根笔记（parent_id 为 0 或 '0'），结束遍历
       if (currentNote.parent_id === '0' || currentNote.parent_id === 0) {
         break
       }
-      
-      currentNote = noteStore.noteTreeMap[currentNote.parent_id]
+
+      currentNote = noteStore.noteTreeMap[String(currentNote.parent_id)]
       // 如果父笔记不存在，中断路径构建
       if (!currentNote) {
         return null
       }
     }
-    
+
     return path.join(' > ')
   }
-  
+
   // 为每个打开的笔记构建路径
   openNotes.value.forEach(note => {
     const path = buildNotePath(note.id)
@@ -253,7 +255,7 @@ const notePathMap = computed(() => {
       pathMap[note.id] = '(已删除)'
     }
   })
-  
+
   return pathMap
 })
 
@@ -266,17 +268,18 @@ const visibleNotes = computed(() => {
 
 const activeTab = computed({
   get: () => noteStore.currentNoteId,
-  set: (value) => noteStore.setCurrentNote(value)
+  set: (value: string | null) => noteStore.setCurrentNote(value)
 })
 
-const removeTab = async (targetName) => {
-  const targetIndex = openNotes.value.findIndex(note => note.id === targetName);
+const removeTab = async (targetName: string | number) => {
+  const targetId = String(targetName)
+  const targetIndex = openNotes.value.findIndex(note => note.id === targetId);
   if (targetIndex !== -1) {
-    await noteStore.closeNote(targetName);
+    noteStore.closeNote(targetId);
 
     const newOpenNotes = openNotes.value;
 
-    if (activeTab.value === targetName) {
+    if (activeTab.value === targetId) {
       let nextTab;
       if (targetIndex < newOpenNotes.length) {
         nextTab = newOpenNotes[targetIndex];
@@ -294,8 +297,9 @@ const removeTab = async (targetName) => {
   }
 }
 
-const switchTab = async (tab) => {
+const switchTab = async (tab: { props: { name?: string | number } }) => {
   const tabId = tab.props.name
+  if (typeof tabId !== 'string') return
   if (noteStore.currentNoteId !== tabId) {
     noteStore.setCurrentNote(tabId)
     //router.push(`/note/${tabId}`)
@@ -313,17 +317,17 @@ const toggleDocChat = () => {
   }
 }
 
-const handleCommand = async (command) => {
-  if (command.startsWith('setWidth-')) {
+const handleCommand = async (command: unknown) => {
+  if (typeof command === 'string' && command.startsWith('setWidth-')) {
     const width = command.replace('setWidth-', '')
     editorWidth.value = width
   } else if (Array.isArray(command)) {
     const [action, noteId] = command
-    if (action === 'switchTo') {
+    if (action === 'switchTo' && typeof noteId === 'string') {
       noteStore.setCurrentNote(noteId)
       //router.push(`/note/${noteId}`)
     }
-  } else {
+  } else if (typeof command === 'string') {
     switch (command) {
       case 'closeAll':
         try {
