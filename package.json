@@ -42,7 +42,7 @@
     "electron:build": "cross-env ELECTRON=true vite build && npm run build:electron && electron-builder",
     "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.js' 'electron/aiGeneration/tools/*.test.js' 'src/services/aiGeneration/*.test.{js,ts}' 'src/services/knowledgeRetrieval/*.test.{js,ts}'",
     "test:preload": "node --test electron/preload.test.js",
-    "test:embedding": "node --test electron/embedding/*.test.js",
+    "test:embedding": "tsx --test 'electron/embedding/*.test.{js,ts}'",
     "test:rag": "tsx --test 'src/rag/**/*.test.{js,ts}' 'src/store/ragResultFormatting.test.{js,ts}'",
     "test:rag-retrieval": "tsx --test electron/RagVector.test.js 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js' 'scripts/rag-diagnose-*.test.js'",
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
