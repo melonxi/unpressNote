@@ -1,8 +1,30 @@
+export interface RagMetadata {
+  noteId?: string
+  noteid?: string
+  chunkId?: string
+  chunkid?: string
+  source?: string
+  headingPath?: string[]
+  blockType?: string
+  contentHash?: string
+  [field: string]: unknown
+}
+
+export interface RerankDetails {
+  originalRank: number
+  score: number
+  signals: Record<string, number>
+}
+
 export interface RagCandidate {
   pageContent: string
   rank?: number
-  metadata?: Record<string, unknown>
-  rerank?: Record<string, unknown>
+  distance?: number | null
+  displaySimilarity?: number
+  rrfScore?: number
+  sourceRanks?: Record<string, number>
+  metadata?: RagMetadata
+  rerank?: RerankDetails
   [field: string]: unknown
 }
 
