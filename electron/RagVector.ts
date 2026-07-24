@@ -31,7 +31,157 @@ const arrow = require("apache-arrow");
 const EventEmitter = require('events');
 const DEFAULT_ADD_DOCUMENTS_BATCH_SIZE = 16;
 
-function getAddDocumentsBatchSize() {
+interface EmbeddingConfig {
+  interfaceType?: string
+  model?: string
+  dtype?: string
+  revision?: string
+  [field: string]: unknown
+}
+
+interface EmbeddingClient {
+  config: EmbeddingConfig
+  embedQuery(query: string): Promise<number[]>
+  embedDocuments(documents: string[]): Promise<number[][]>
+}
+
+interface RagDocumentMetadata {
+  noteId: string
+  chunkId: string
+  [field: string]: unknown
+}
+
+interface RagDocument {
+  pageContent: string
+  metadata: RagDocumentMetadata
+}
+
+interface RagRow extends Record<string, unknown> {
+  vector?: unknown
+  text?: unknown
+  noteid?: unknown
+  source?: unknown
+  timestamp?: unknown
+  chunkindex?: unknown
+  chunkid?: unknown
+  headingpath?: unknown
+  blocktype?: unknown
+  tokenestimate?: unknown
+  contenthash?: unknown
+}
+
+interface RagRecord extends RagRow {
+  vector: unknown
+  text: unknown
+  noteid: unknown
+  chunkid: unknown
+}
+
+interface RagQueryChain {
+  where(filter: string): RagQueryChain
+  limit(limit: number): RagQueryChain
+  toArray(): Promise<RagRow[]>
+}
+
+interface RagSearchChain extends RagQueryChain {
+  distanceType(name: string): RagSearchChain
+}
+
+interface RagMergeBuilder {
+  whenMatchedUpdateAll(): RagMergeBuilder
+  whenNotMatchedInsertAll(): RagMergeBuilder
+  whenNotMatchedBySourceDelete(options: { where: string }): RagMergeBuilder
+  execute(records: RagRecord[]): Promise<void>
+}
+
+interface RagTable {
+  schema(): Promise<unknown>
+  add(records: RagRecord[]): Promise<void>
+  query(): RagQueryChain
+  search(vector: number[]): RagSearchChain
+  countRows(): Promise<number>
+  delete(predicate: string): Promise<void>
+  mergeInsert(keys: string[]): RagMergeBuilder
+}
+
+interface RagDatabase {
+  tableNames(): Promise<string[]>
+  openTable(name: string): Promise<RagTable>
+  createEmptyTable(name: string, schema: unknown): Promise<RagTable>
+  dropTable(name: string): Promise<void>
+}
+
+interface KeywordRebuildState {
+  consecutiveFailures: number
+  nextAllowedAtMs: number
+  lastError: string | null
+  stale: boolean
+}
+
+interface KeywordIndex {
+  chunkCount: number
+  bm25?: unknown
+  [field: string]: unknown
+}
+
+interface RerankStrategy {
+  name: string
+  [field: string]: unknown
+}
+
+interface RagCandidate {
+  pageContent: string
+  distance: number
+  keywordScore?: number
+  metadata: Record<string, unknown>
+  [field: string]: unknown
+}
+
+interface RetrievalTrace {
+  retriever?: string
+  timings?: { totalMs?: number; [field: string]: unknown }
+  [field: string]: unknown
+}
+
+interface RetrievalOutcome {
+  candidates: RagCandidate[]
+  trace: RetrievalTrace
+  stages?: Record<string, RagCandidate[]>
+}
+
+interface ContextExpansionOutcome {
+  candidates: RagCandidate[]
+  expansionTrace: unknown
+}
+
+interface RagAbortSignal {
+  throwIfAborted?(): void
+}
+
+interface PerformRagOptions extends Record<string, unknown> {
+  signal?: RagAbortSignal
+  rerankStrategyName?: string
+  expandContext?: boolean
+  returnTrace?: boolean
+  pathPrefix?: string | null
+  maxPerNote?: number | null
+}
+
+type RagSearchResult = [{ pageContent: string; metadata: Record<string, unknown> }, number]
+type PerformRagResult = RagSearchResult[] | { results: RagSearchResult[]; trace: RetrievalTrace; stages: Record<string, RagCandidate[]> }
+
+interface CachedSplit {
+  cachedDocs: RagDocument[]
+  metadataChangedDocs: Array<{ doc: RagDocument; existingRow: RagRow }>
+  changedDocs: RagDocument[]
+  staleChunkIds: string[]
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function getAddDocumentsBatchSize(): number {
   const configured = Number(process.env.AIDOC_RAG_ADD_BATCH_SIZE);
   if (Number.isInteger(configured) && configured > 0) {
     return configured;
@@ -39,13 +189,13 @@ function getAddDocumentsBatchSize() {
   return DEFAULT_ADD_DOCUMENTS_BATCH_SIZE;
 }
 
-function logEvalIndex(message) {
+function logEvalIndex(message: string): void {
   if (process.env.AIDOC_EVAL_MODE === 'obbase-real') {
     console.log(message);
   }
 }
 
-function makeRecordFromCachedVector({ doc, existingRow }) {
+function makeRecordFromCachedVector({ doc, existingRow }: { doc: RagDocument; existingRow: RagRow }): RagRecord {
   return {
     vector: existingRow.vector,
     text: doc.pageContent,
@@ -53,12 +203,16 @@ function makeRecordFromCachedVector({ doc, existingRow }) {
   };
 }
 
-function recordFromExistingRow(row) {
-  const headingPath = Array.isArray(row.headingpath)
-    ? row.headingpath
-    : row.headingpath && typeof row.headingpath[Symbol.iterator] === 'function'
-      ? Array.from(row.headingpath)
-      : []
+function normalizeIterable(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value
+  if (value && typeof value === 'object' && Symbol.iterator in value) {
+    return Array.from(value as Iterable<unknown>)
+  }
+  return []
+}
+
+function recordFromExistingRow(row: RagRow): RagRecord {
+  const headingPath = normalizeIterable(row.headingpath)
   return {
     vector: row.vector,
     text: row.text,
@@ -74,10 +228,10 @@ function recordFromExistingRow(row) {
   }
 }
 
-async function embedDocsToRecords(docs, embeddings) {
+async function embedDocsToRecords(docs: RagDocument[], embeddings: EmbeddingClient): Promise<RagRecord[]> {
   if (!docs.length) return []
   const batchSize = 32
-  const vectors = []
+  const vectors: number[][] = []
   for (let i = 0; i < docs.length; i += batchSize) {
     const batch = docs.slice(i, i + batchSize)
     const batchVectors = await embeddings.embedDocuments(batch.map((doc) => doc.pageContent))
@@ -93,7 +247,7 @@ async function embedDocsToRecords(docs, embeddings) {
 // 设置 LanceDB 的路径
 process.env.LANCEDB_LIBRARY_PATH = resolveLanceDbLibraryPath(app, __dirname);
 
-function createRagVectorSchema(embeddingDimension) {
+function createRagVectorSchema(embeddingDimension: number): unknown {
   return new arrow.Schema([
     new arrow.Field(
       "vector",
@@ -120,6 +274,18 @@ function createRagVectorSchema(embeddingDimension) {
 }
 
 class RagVector extends EventEmitter {
+  vectorStore: null
+  embeddings: EmbeddingClient | null
+  vectorStoreDirectory: string
+  db: RagDatabase | null
+  table: RagTable | null
+  lastRetrievalTrace: RetrievalTrace | null
+  keywordIndex: KeywordIndex | null
+  keywordIndexRefresh: Promise<KeywordIndex | null>
+  _keywordRebuildTimer: NodeJS.Timeout | null
+  _keywordRebuildState: KeywordRebuildState
+  _crossEncoderStrategy: RerankStrategy | null
+
   constructor() {
     super();
     this.vectorStore = null;
@@ -129,7 +295,7 @@ class RagVector extends EventEmitter {
     this.table = null;
     this.lastRetrievalTrace = null;
     this.keywordIndex = null;
-    this.keywordIndexRefresh = Promise.resolve();
+    this.keywordIndexRefresh = Promise.resolve<KeywordIndex | null>(null);
     this._keywordRebuildTimer = null;
     // Rebuild health: last-known-good may be kept in memory but marked stale for search.
     this._keywordRebuildState = {
@@ -138,9 +304,10 @@ class RagVector extends EventEmitter {
       lastError: null,
       stale: false,
     };
+    this._crossEncoderStrategy = null;
   }
 
-  _clearKeywordRebuildTimer() {
+  _clearKeywordRebuildTimer(): void {
     if (this._keywordRebuildTimer) {
       clearTimeout(this._keywordRebuildTimer);
       this._keywordRebuildTimer = null;
@@ -151,13 +318,13 @@ class RagVector extends EventEmitter {
    * Index used for retrieval. Stale last-known-good is NOT served (vector-only
    * until a successful rebuild), avoiding deleted/outdated keyword hits.
    */
-  getKeywordIndexForSearch() {
+  getKeywordIndexForSearch(): KeywordIndex | null {
     if (!this.keywordIndex) return null
     if (this._keywordRebuildState?.stale) return null
     return this.keywordIndex
   }
 
-  _scheduleKeywordIndexRebuild(reason) {
+  _scheduleKeywordIndexRebuild(reason: string | null | undefined): void {
     if (this._keywordRebuildTimer) return;
     const now = Date.now();
     const delayMs = Math.max(0, this._keywordRebuildState.nextAllowedAtMs - now);
@@ -168,7 +335,7 @@ class RagVector extends EventEmitter {
       } catch (error) {
         console.warn(
           '[rag] background keyword index rebuild failed:',
-          error?.message || error,
+          errorMessage(error),
           reason ? `(${reason})` : '',
         );
       }
@@ -179,8 +346,8 @@ class RagVector extends EventEmitter {
     this._keywordRebuildTimer.unref?.();
   }
 
-  async refreshKeywordIndex({ force = false, reason = null } = {}) {
-    const rebuild = async () => {
+  async refreshKeywordIndex({ force = false, reason = null }: { force?: boolean; reason?: string | null } = {}): Promise<KeywordIndex | null> {
+    const rebuild = async (): Promise<KeywordIndex | null> => {
       const table = this.table;
       if (!table) {
         this._clearKeywordRebuildTimer();
@@ -195,7 +362,7 @@ class RagVector extends EventEmitter {
       }
 
       try {
-        const nextIndex = await buildKeywordIndex({ table });
+        const nextIndex = await buildKeywordIndex({ table }) as KeywordIndex;
         // Atomic replace only after a full successful rebuild.
         if (this.table === table) {
           this.keywordIndex = nextIndex;
@@ -209,7 +376,7 @@ class RagVector extends EventEmitter {
       } catch (error) {
         // Never null out last-known-good, but mark it unusable for search until rebuild.
         this._keywordRebuildState.consecutiveFailures += 1;
-        this._keywordRebuildState.lastError = String(error?.message || error);
+        this._keywordRebuildState.lastError = errorMessage(error);
         this._keywordRebuildState.stale = true;
         const exp = Math.min(this._keywordRebuildState.consecutiveFailures - 1, 5);
         const backoffMs = Math.min(60_000, 1000 * (2 ** exp));
@@ -230,11 +397,11 @@ class RagVector extends EventEmitter {
     return pending;
   }
 
-  async initialize(embeddingConfig) {
+  async initialize(embeddingConfig: EmbeddingConfig = {}): Promise<void> {
     this.embeddings = this.createEmbeddings(embeddingConfig);
 
     try {
-      this.db = await lancedb.connect(this.vectorStoreDirectory);
+      this.db = await lancedb.connect(this.vectorStoreDirectory) as RagDatabase;
       const embeddingDimension = await this.getEmbeddingDimension({
         forceProbe: this.embeddings.config.interfaceType !== 'transformers',
       });
@@ -268,7 +435,7 @@ class RagVector extends EventEmitter {
       }
       await this.refreshKeywordIndex({ force: true, reason: 'initialize' });
       if (this.getKeywordIndexForSearch()) {
-        console.log(`rag_vectors keyword index built: ${this.keywordIndex.chunkCount} chunks`);
+        console.log(`rag_vectors keyword index built: ${this.getKeywordIndexForSearch()!.chunkCount} chunks`);
       } else {
         console.warn(
           'rag_vectors keyword index unavailable after initialize; hybrid will degrade to vector-only',
@@ -283,7 +450,7 @@ class RagVector extends EventEmitter {
     }
   }
 
-  createEmbeddings(embeddingConfig) {
+  createEmbeddings(embeddingConfig: EmbeddingConfig = {}): EmbeddingClient {
     // Eval-only escape hatch: diagnostic index rebuilds may need a remote
     // embedding provider instead of the local transformers.js model. Never
     // set outside an explicit eval run.
@@ -301,7 +468,7 @@ class RagVector extends EventEmitter {
     });
   }
 
-  async addDocuments(docs, { refreshKeywordIndex = true } = {}) {
+  async addDocuments(docs: RagDocument[], { refreshKeywordIndex = true }: { refreshKeywordIndex?: boolean } = {}): Promise<{ type: 'success'; noteId: string; added: number }> {
     if (!docs || !docs.length) throw new Error('No documents provided');
     const noteId = docs[0].metadata.noteId;
     assertSafeNoteId(noteId);
@@ -313,10 +480,10 @@ class RagVector extends EventEmitter {
         const batch = docs.slice(i, i + batchSize);
         const result = await processDocumentsInline({
           docs: batch,
-          embeddingConfig: this.embeddings.config,
-          table: this.table,
-          embeddings: this.embeddings,
-          onProgress: (p) => this.emit('vectorStatus', {
+          embeddingConfig: this.requireEmbeddings().config,
+          table: this.requireTable(),
+          embeddings: this.requireEmbeddings(),
+          onProgress: (p: Record<string, unknown>) => this.emit('vectorStatus', {
             type: 'progress',
             noteId,
             batchStart: i,
@@ -327,7 +494,7 @@ class RagVector extends EventEmitter {
         added += result.added;
         logEvalIndex(`rag_vectors addDocuments wrote batch: noteId=${noteId}, added=${added}/${docs.length}`);
       }
-      this.table = await this.db.openTable(RAG_TABLE_NAME);
+      this.table = await this.requireDatabase().openTable(RAG_TABLE_NAME);
       if (refreshKeywordIndex) {
         await this.refreshKeywordIndex();
       }
@@ -335,12 +502,12 @@ class RagVector extends EventEmitter {
       this.emit('vectorStatus', { type: 'success', noteId, message: 'Documents added successfully' });
       return { type: 'success', noteId, added };
     } catch (error) {
-      this.emit('vectorStatus', { type: 'error', noteId, error: error.message });
+      this.emit('vectorStatus', { type: 'error', noteId, error: errorMessage(error) });
       throw error;
     }
   }
 
-  async addDocumentsCached(docs) {
+  async addDocumentsCached(docs: RagDocument[]): Promise<Record<string, unknown>> {
     if (!docs || !docs.length) {
       throw new Error('No documents provided');
     }
@@ -348,35 +515,35 @@ class RagVector extends EventEmitter {
     const noteId = docs[0].metadata.noteId;
     assertSafeNoteId(noteId);
 
-    const existingRows = await readRowsForNote(this.table, noteId);
+    const existingRows = await readRowsForNote(this.requireTable(), noteId) as RagRow[];
     const {
       cachedDocs,
       metadataChangedDocs,
       changedDocs,
       staleChunkIds,
-    } = splitCachedDocuments(docs, existingRows);
+    } = splitCachedDocuments(docs, existingRows) as CachedSplit;
 
     const metadataWithReusableVectors = metadataChangedDocs.filter((entry) => (
       hasReusableVector(entry.existingRow)
     ));
     const metadataNeedingEmbedding = metadataChangedDocs
       .filter((entry) => !hasReusableVector(entry.existingRow))
-      .map((entry) => entry.doc);
+      .map((entry: { doc: RagDocument }) => entry.doc);
     const docsNeedingEmbedding = [...changedDocs, ...metadataNeedingEmbedding];
 
     // Embed before any destructive deletes so a failed embedding never drops old rows.
-    const embeddedRecords = await embedDocsToRecords(docsNeedingEmbedding, this.embeddings);
-    const reuseRecords = metadataWithReusableVectors.map(makeRecordFromCachedVector);
+    const embeddedRecords = await embedDocsToRecords(docsNeedingEmbedding, this.requireEmbeddings());
+    const reuseRecords = metadataWithReusableVectors.map((entry: { doc: RagDocument; existingRow: RagRow }) => makeRecordFromCachedVector(entry));
     const writeRecords = [...reuseRecords, ...embeddedRecords];
 
     const existingByChunkId = new Map(
       existingRows
-        .filter((row) => typeof row.chunkid === 'string' && row.chunkid)
-        .map((row) => [row.chunkid, row]),
+        .filter((row: RagRow) => typeof row.chunkid === 'string' && row.chunkid)
+        .map((row: RagRow) => [row.chunkid as string, row]),
     );
-    const writeByChunkId = new Map(writeRecords.map((record) => [record.chunkid, record]));
-    const desiredRecords = docs.map((doc) => {
-      const chunkId = doc.metadata?.chunkId;
+    const writeByChunkId = new Map(writeRecords.map((record: RagRecord) => [record.chunkid, record]));
+    const desiredRecords = docs.map((doc: RagDocument) => {
+      const chunkId = doc.metadata.chunkId;
       const next = writeByChunkId.get(chunkId);
       if (next) return next;
       const existing = existingByChunkId.get(chunkId);
@@ -389,13 +556,13 @@ class RagVector extends EventEmitter {
       if (!this.table || typeof this.table.mergeInsert !== 'function') {
         throw new Error('RAG table does not support atomic mergeInsert');
       }
-      await this.table
+      await this.requireTable()
         .mergeInsert(['noteid', 'chunkid'])
         .whenMatchedUpdateAll()
         .whenNotMatchedInsertAll()
         .whenNotMatchedBySourceDelete({ where: buildNoteIdEqualsWhere(noteId) })
         .execute(desiredRecords);
-      this.table = await this.db.openTable(RAG_TABLE_NAME);
+      this.table = await this.requireDatabase().openTable(RAG_TABLE_NAME);
     }
 
     const deletedStaleChunks = staleChunkIds.length;
@@ -425,11 +592,16 @@ class RagVector extends EventEmitter {
   }
 
   // 清理资源（保留接口，但 inferenceClient 由主进程统一管理）
-  async cleanup() {
+  async cleanup(): Promise<void> {
     this._clearKeywordRebuildTimer();
   }
 
-  async performRAG(queryOrQueries, k, noteId = null, options = {}) {
+  async performRAG(
+    queryOrQueries: string | string[],
+    k: number,
+    noteId: string | null = null,
+    options: PerformRagOptions = {},
+  ): Promise<PerformRagResult> {
     options.signal?.throwIfAborted?.()
     const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
     const strategyName = options.rerankStrategyName || 'heuristic'
@@ -439,8 +611,8 @@ class RagVector extends EventEmitter {
     try {
       const rerankStrategy = await this.resolveRerankStrategy(strategyName)
 
-      const onKeywordUnavailable = (error) => {
-        this._scheduleKeywordIndexRebuild(error?.message || 'keyword-unavailable')
+      const onKeywordUnavailable = (error: unknown): void => {
+        this._scheduleKeywordIndexRebuild(errorMessage(error) || 'keyword-unavailable')
       }
 
       // Stale last-known-good is not served: hybrid degrades to vector-only.
@@ -449,7 +621,9 @@ class RagVector extends EventEmitter {
       }
       const keywordIndexForSearch = this.getKeywordIndexForSearch()
 
-      let candidates, trace, stages
+      let candidates: RagCandidate[]
+      let trace: RetrievalTrace
+      let stages: Record<string, RagCandidate[]> | undefined
       if (queries.length <= 1) {
         ({ candidates, trace, stages } = await retrieveHybridCandidates({
           query: queries[0],
@@ -461,7 +635,7 @@ class RagVector extends EventEmitter {
           rerank: true,
           rerankStrategy,
           onKeywordUnavailable,
-        }));
+        }) as RetrievalOutcome);
       } else {
         const { retrieveMultiQuery } = require('./rag/retrieval/multiQueryRetriever')
         ;({ candidates, trace, stages } = await retrieveMultiQuery({
@@ -473,7 +647,7 @@ class RagVector extends EventEmitter {
           keywordIndex: keywordIndexForSearch,
           rerankStrategy,
           onKeywordUnavailable,
-        }))
+        }) as RetrievalOutcome)
       }
 
       if (
@@ -483,11 +657,11 @@ class RagVector extends EventEmitter {
         const expansionStart = Date.now()
         const expanded = await expandCandidates({
           candidates,
-          loadNoteChunks: async (candidateNoteId) => normalizeRows(
-            await readRowsForNoteFiltered(this.table, candidateNoteId),
+          loadNoteChunks: async (candidateNoteId: string) => normalizeRows(
+            await readRowsForNoteFiltered(this.requireTable(), candidateNoteId),
           ),
           options: { ...options, query: queries.join(' ') },
-        })
+        }) as ContextExpansionOutcome
         const expansionMs = Date.now() - expansionStart
         candidates = expanded.candidates
         trace = {
@@ -507,7 +681,7 @@ class RagVector extends EventEmitter {
 
       console.log(`RAG搜索完成（${trace.retriever}，${candidates.length} 个结果）`);
 
-      const results = candidates.map((candidate) => [
+      const results: RagSearchResult[] = candidates.map((candidate): RagSearchResult => [
         {
           pageContent: candidate.pageContent,
           metadata: candidate.metadata,
@@ -531,12 +705,16 @@ class RagVector extends EventEmitter {
     }
   }
 
-  async readNoteRows(noteId) {
-    if (!this.table) throw new Error('RAG vector store is not initialized')
-    return readRowsForNoteFiltered(this.table, noteId)
+  async readNoteRows(noteId: string): Promise<RagRow[]> {
+    return readRowsForNoteFiltered(this.requireTable(), noteId) as Promise<RagRow[]>
   }
 
-  async performKeywordRAG(query, k = 8, noteId = null, options = {}) {
+  async performKeywordRAG(
+    query: string,
+    k = 8,
+    noteId: string | null = null,
+    options: Pick<PerformRagOptions, 'pathPrefix' | 'maxPerNote'> = {},
+  ): Promise<RagSearchResult[]> {
     const keywordIndex = this.getKeywordIndexForSearch()
     if (!this.table || !keywordIndex) {
       if (this._keywordRebuildState.stale) this._scheduleKeywordIndexRebuild('keyword-rag-stale')
@@ -549,31 +727,31 @@ class RagVector extends EventEmitter {
       pathPrefix: options.pathPrefix ?? null,
       maxPerNote: options.maxPerNote ?? null,
       keywordIndex,
-    })
+    }) as RetrievalOutcome
     this.lastRetrievalTrace = trace
-    return candidates.map((candidate) => [
+    return candidates.map((candidate): RagSearchResult => [
       { pageContent: candidate.pageContent, metadata: candidate.metadata },
-      candidate.keywordScore,
+      candidate.keywordScore as number,
     ])
   }
 
-  async resolveRerankStrategy(name) {
+  async resolveRerankStrategy(name: string): Promise<RerankStrategy | null> {
     if (name === 'cross-encoder') {
       if (!this._crossEncoderStrategy) {
         const { createCrossEncoderStrategy } = require('./rag/retrieval/crossEncoderReranker')
         const { createCrossEncoderScoreFn } = require('./rag/retrieval/crossEncoderModel')
         const scoreFn = createCrossEncoderScoreFn()
-        this._crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn })
+        this._crossEncoderStrategy = createCrossEncoderStrategy({ scoreFn }) as RerankStrategy
       }
       return this._crossEncoderStrategy
     }
     return null
   }
 
-  async deleteSavedRagIndex() {
+  async deleteSavedRagIndex(): Promise<void> {
     this._clearKeywordRebuildTimer();
     if (!this.db) {
-      this.db = await lancedb.connect(this.vectorStoreDirectory);
+      this.db = await lancedb.connect(this.vectorStoreDirectory) as RagDatabase;
     }
     const tableNames = await this.db.tableNames();
     if (tableNames.includes(RAG_TABLE_NAME)) {
@@ -585,19 +763,19 @@ class RagVector extends EventEmitter {
     console.log('已删除rag_vectors表');
   }
 
-  async getIndexStatus() {
-    const db = this.db || await lancedb.connect(this.vectorStoreDirectory);
+  async getIndexStatus(): Promise<unknown> {
+    const db = this.db || await lancedb.connect(this.vectorStoreDirectory) as RagDatabase;
     return getRagIndexStatus({ db, vectorStoreDirectory: this.vectorStoreDirectory });
   }
 
-  async removeDocuments(noteId) {
+  async removeDocuments(noteId: string): Promise<void> {
     assertSafeNoteId(noteId);
     console.log(`开始从向量存储中移除noteId为 ${noteId} 的文档`);
-    const initialCount = await this.table.countRows();
+    const initialCount = await this.requireTable().countRows();
 
     try {
-      await this.table.delete(buildNoteIdEqualsWhere(noteId));
-      const finalCount = await this.table.countRows();
+      await this.requireTable().delete(buildNoteIdEqualsWhere(noteId));
+      const finalCount = await this.requireTable().countRows();
       console.log(`删除完成，实际删除的行数：${initialCount - finalCount}`);
 
       await this.refreshKeywordIndex();
@@ -610,12 +788,27 @@ class RagVector extends EventEmitter {
   /**
    * Prefer modelManifest.dims / index profile; probe embed only as last resort.
    */
-  async getEmbeddingDimension({ forceProbe = false } = {}) {
+  async getEmbeddingDimension({ forceProbe = false }: { forceProbe?: boolean } = {}): Promise<number> {
     return resolveEmbeddingDimension({
       embeddings: this.embeddings,
       vectorStoreDirectory: this.vectorStoreDirectory,
       forceProbe,
     })
+  }
+
+  private requireEmbeddings(): EmbeddingClient {
+    if (!this.embeddings) throw new Error('RAG vector store is not initialized')
+    return this.embeddings
+  }
+
+  private requireDatabase(): RagDatabase {
+    if (!this.db) throw new Error('RAG vector store database is not initialized')
+    return this.db
+  }
+
+  private requireTable(): RagTable {
+    if (!this.table) throw new Error('RAG vector store is not initialized')
+    return this.table
   }
 }
 
