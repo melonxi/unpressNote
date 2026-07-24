@@ -70,7 +70,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useGlobalStore } from '@/store'
 import { Left, Right, Refresh, Lock, Info, Loading, ScreenshotTwo, FullScreen, OffScreen } from '@icon-park/vue-next'
@@ -98,8 +98,20 @@ import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 
+interface BrowserWebview {
+  canGoBack: () => boolean
+  canGoForward: () => boolean
+  goBack: () => void
+  goForward: () => void
+  reload: () => void
+}
+
+interface BrowserNavigationEvent {
+  url: string
+}
+
 const globalStore = useGlobalStore()
-const webviewRef = ref(null)
+const webviewRef = ref<BrowserWebview | null>(null)
 const isWebviewReady = ref(false)
 
 // 导航状态
@@ -111,7 +123,7 @@ const currentUrl = ref(globalStore.browserUrl)
 const isHttps = computed(() => currentUrl.value.startsWith('https://'))
 
 // 处理 webview 准备就绪
-const handleDomReady = () => {
+const handleDomReady = (): void => {
   isWebviewReady.value = true
   updateNavigationState()
   
@@ -119,28 +131,28 @@ const handleDomReady = () => {
 }
 
 // 处理新窗口事件
-const handleNewWindow = (e) => {
+const handleNewWindow = (e: BrowserNavigationEvent): void => {
   globalStore.setBrowserUrl(e.url)
 }
 
 // 处理加载状态
-const handleStartLoading = () => {
+const handleStartLoading = (): void => {
   globalStore.setBrowserLoading(true)
 }
 
-const handleStopLoading = () => {
+const handleStopLoading = (): void => {
   globalStore.setBrowserLoading(false)
   updateNavigationState()
 }
 
 // 处理导航事件
-const handleNavigate = (e) => {
+const handleNavigate = (e: BrowserNavigationEvent): void => {
   currentUrl.value = e.url
   updateNavigationState()
 }
 
 // 更新导航状态
-const updateNavigationState = () => {
+const updateNavigationState = (): void => {
   if (webviewRef.value && isWebviewReady.value) {
     canGoBack.value = webviewRef.value.canGoBack()
     canGoForward.value = webviewRef.value.canGoForward()
@@ -148,26 +160,26 @@ const updateNavigationState = () => {
 }
 
 // 导航方法
-const goBack = () => {
+const goBack = (): void => {
   if (webviewRef.value && isWebviewReady.value && canGoBack.value) {
     webviewRef.value.goBack()
   }
 }
 
-const goForward = () => {
+const goForward = (): void => {
   if (webviewRef.value && isWebviewReady.value && canGoForward.value) {
     webviewRef.value.goForward()
   }
 }
 
-const refresh = () => {
+const refresh = (): void => {
   if (webviewRef.value && isWebviewReady.value) {
     webviewRef.value.reload()
   }
 }
 
 // 处理URL导航
-const navigateToUrl = () => {
+const navigateToUrl = (): void => {
   let url = currentUrl.value.trim()
   
   // 如果URL没有协议前缀，添加https://
@@ -184,7 +196,7 @@ const router = useRouter()
 const isClipping = ref(false)
 
 // 添加剪藏方法
-const clipCurrentPage = async () => {
+const clipCurrentPage = async (): Promise<void> => {
   try {
     if (!currentUrl.value) {
       ElMessage.warning('当前页面无法剪藏')
@@ -209,7 +221,7 @@ const clipCurrentPage = async () => {
     ElMessage.success('网页内容已成功剪藏')
   } catch (error) {
     console.error('剪藏失败:', error)
-    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+    ElMessage.error(`剪藏失败: ${error instanceof Error ? error.message : '未知错误'}`)
   } finally {
     isClipping.value = false
   }
@@ -217,7 +229,7 @@ const clipCurrentPage = async () => {
 
 // 添加宽度控制
 const isFullWidth = ref(false)
-const toggleWidth = () => {
+const toggleWidth = (): void => {
   isFullWidth.value = !isFullWidth.value
 }
 </script>
