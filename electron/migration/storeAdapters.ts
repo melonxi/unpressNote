@@ -1,5 +1,6 @@
 import fsp from 'node:fs/promises'
-import lancedb from '@lancedb/lancedb'
+// @lancedb/lancedb 标记了 __esModule 却没有 default 导出，默认导入会得到 undefined，必须用命名空间导入。
+import * as lancedb from '@lancedb/lancedb'
 import { readProfile, writeProfile, type IndexProfile } from '../embedding/indexProfile'
 
 export const STORE_DEFS = {

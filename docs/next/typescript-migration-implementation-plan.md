@@ -2,7 +2,7 @@
 
 版本：v0.1  
 日期：2026-07-24  
-状态：P0–P8 已完成；迁移收口已验证（2026-07-25）
+状态：P0–P8 已完成；收口复检发现 3 个运行期回归，已修复并重新验证（2026-07-25）
 适用范围：renderer、Electron main/preload/worker、共享业务模块、测试与评测脚本  
 相关架构：[Agentic RAG 分阶段施工文档](./agentic-rag-implementation-plan.md)
 
@@ -14,6 +14,24 @@
 - **[已验证]** renderer、Electron 和 scripts 的专用 tsconfig 都在 `strict: true` 下设置 `allowJs: false`；测试命令只匹配 `.test.ts`，不会再静默接受新的 JavaScript 测试。
 - **[已验证]** Electron 从 `dist_electron/` CommonJS 编译产物启动；`electron:build` 已生成 macOS arm64 应用、DMG 与 ZIP。禁用本机签名自动发现后的验证包能在隔离用户数据目录中启动。
 - **[已验证]** `typecheck`、`lint:types`、`lint:core`、`test:ci`、renderer build 和 Electron build 均在收口阶段通过。
+- **[已验证]** 无签名 `.app` 冒烟：主窗口创建成功，rag/note/chat 三个向量库均完成初始化，日志无错误；AI 生成所需的 `dist_electron/src/rag/**` 已随 asar 一同打包。
+
+### 收口复检修正（2026-07-25）
+
+首轮收口把「编译通过」误当成「运行通过」，`.app` 冒烟并未真正执行。复检时实跑安装包，发现并修复了 3 个只在运行期暴露的迁移回归：
+
+1. **主进程启动即崩溃。** `electron/eval/obbase-real-eval-lib.ts` 通过 `require('../../scripts/rag-recall-probe-lib')` 跨目录取共享函数，而 `scripts/` 既不参与 Electron 编译也不进打包白名单。`main.ts` 在建窗前无条件加载该模块，正式包和 `electron:dev` 都会崩溃。修正：把 `isCorpusFile` / `stripObsidianSyntax` 下沉到 `electron/eval/obsidianCorpus.ts`，由 `scripts/rag-recall-probe-lib.ts` 反向再导出，恢复 `scripts/ → electron/` 的单向依赖。
+2. **AI 生成 IPC 无法加载共享 RAG 模块。** `ipcHandlers.ts` 里的 `await import(pathToFileURL(...).href)` 被 tsc 在 CommonJS 目标下降级成 `require('file:///...')`，必然抛 `MODULE_NOT_FOUND`。修正：编译产物本身就是 CommonJS，改为按普通路径 `require()`。
+3. **三处 LanceDB 默认导入取到 `undefined`。** `@lancedb/lancedb` 标记了 `__esModule` 却没有 `default` 导出，`import lancedb from` 经 `__importDefault` 后得到 `undefined`，`noteVector` / `chatVector` / `migration/storeAdapters` 初始化时报 `Cannot read properties of undefined (reading 'connect')`。修正：统一改为 `import * as lancedb from`。
+
+三个问题都属于「类型检查全绿但运行必炸」，因此同步补了两道门禁（见下节），而不是只改代码。
+### 门禁补齐（2026-07-25）
+
+- **CI 现在执行类型检查。** `.github/workflows/ci.yml` 增加 `npm run typecheck`、`npm run lint:types` 与 `npm run build:electron`，与迁移计划「把类型检查纳入 CI」对齐。
+- **`test:ci` 补上 11 个此前从未执行的测试文件。** 新增 `test:runtime`（Electron eval/migration/runtimePaths/worker + 三个评测辅助脚本）与 `test:editor`（AI Rewrite + renderer eval），门禁测试数从 761 增至 852。
+- **`test:gate-coverage`** (`scripts/check-test-gate-coverage.ts`)：枚举仓库全部 `*.test.ts` / `*.spec.ts`，逐一比对 `test:ci` 展开后的 glob，出现未覆盖文件即失败。`slash/index.spec.ts` 是 tiptap 官方示例自带的 Cypress E2E 用例（项目未装 Cypress，`slash/` 也未被任何源码引用），已在脚本内登记豁免并写明原因。
+- **`check:electron-bundle`** (`scripts/check-electron-bundle.ts`)：`build:electron` 的收尾步骤，扫描 `dist_electron` 全部 JS，校验相对 `require`/`import` 均可解析，并检出「`__esModule` 为真但无 `default` 导出」的默认导入。两条规则分别对应上节问题 1 和问题 3，均已用人为注入的坏样本验证过确实会失败。
+
 - **[边界]** 需要真实语料、模型文件或 API 凭据的 RAG/Agent 质量评测仍应在发布前按产品评测流程运行；它们不属于语言迁移的编译、打包或兼容性验证。
 - **[外部阻断]** 本机自动选择的 Apple Development 证书被 macOS 评估为已撤销（`CSSMERR_TP_CERT_REVOKED`），因此正式签名分发需在 Apple 开发者账户中换用有效的 Developer ID / Development 证书；这不影响无签名验证包的迁移运行检查。
 

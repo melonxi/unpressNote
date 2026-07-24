@@ -1,6 +1,5 @@
 const { z } = require('zod')
 const path = require('node:path')
-const { pathToFileURL } = require('node:url')
 const { isCompiledElectronDirectory } = require('../runtimePaths')
 
 const { generateChatCompletion, streamChatCompletion } = require('./generationClient')
@@ -112,18 +111,20 @@ function serializeError(error: unknown): { message: string; name: string; stack?
 
 let cachedDeps: LoadedDependencies | null = null
 
-function loadSharedRagModule(relativePath: string): Promise<RecordValue> {
+// tsc 会把 CommonJS 目标下的动态 import() 降级成 require()，file:// URL 因此无法解析。
+// 编译产物中 dist_electron/src/rag/*.js 本身就是 CommonJS，直接按路径 require 即可。
+function loadSharedRagModule(relativePath: string): RecordValue {
   const extension = isCompiledElectronDirectory(path.dirname(__dirname)) ? 'js' : 'ts'
   const modulePath = path.join(__dirname, '../../src/rag', `${relativePath}.${extension}`)
-  return import(pathToFileURL(modulePath).href)
+  return require(modulePath) as RecordValue
 }
 
 async function loadDeps(): Promise<LoadedDependencies> {
   if (cachedDeps) return cachedDeps
   const aiModule = await import('ai')
-  const standaloneMod = await loadSharedRagModule('query/standalone')
-  const expandMod = await loadSharedRagModule('query/expand')
-  const groundingMod = await loadSharedRagModule('citation/grounding')
+  const standaloneMod = loadSharedRagModule('query/standalone')
+  const expandMod = loadSharedRagModule('query/expand')
+  const groundingMod = loadSharedRagModule('citation/grounding')
   cachedDeps = {
     tool: aiModule.tool,
     stepCountIs: aiModule.stepCountIs,

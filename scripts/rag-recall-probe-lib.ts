@@ -4,6 +4,8 @@ import path from 'node:path'
 
 import { computePointCoverage } from './rag-diagnose-fallback-lib'
 
+export { isCorpusFile, stripObsidianSyntax } from '../electron/eval/obsidianCorpus'
+
 type JsonRecord = Record<string, unknown>
 
 export interface RecallChunk {
@@ -68,29 +70,6 @@ interface EmbeddingCache {
   chunksCount: number
   chunksFingerprint: string
   vectors: unknown[]
-}
-
-const JUNK_DIR_PREFIXES = ['.venv-tools/', '模板/', 'Excalidraw/']
-const JUNK_NAME_PATTERNS = [/首页导航/, /题库/, /\.excalidraw\.md$/i]
-
-export function isCorpusFile(relPath: unknown): boolean {
-  const p = String(relPath || '')
-  if (!p.endsWith('.md')) return false
-  if (JUNK_DIR_PREFIXES.some((prefix) => p.startsWith(prefix) || p.includes('/' + prefix))) return false
-  if (JUNK_NAME_PATTERNS.some((re) => re.test(p))) return false
-  return true
-}
-
-export function stripObsidianSyntax(text: unknown): string {
-  let out = String(text || '')
-  // Remove YAML frontmatter at the very top.
-  out = out.replace(/^---\n[\s\S]*?\n---\n?/, '')
-  // Drop embeds ![[...]] entirely.
-  out = out.replace(/!\[\[[^\]]*\]\]/g, '')
-  // Unwrap wikilinks: [[target|alias]] -> alias, [[target]] -> target.
-  out = out.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
-  out = out.replace(/\[\[([^\]]+)\]\]/g, '$1')
-  return out
 }
 
 export function chunkMarkdown(text: unknown, { maxChars = 1200, minChars = 30 }: { maxChars?: number; minChars?: number } = {}): RecallChunk[] {

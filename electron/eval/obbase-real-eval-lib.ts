@@ -2,12 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-interface RecallProbeLibrary {
-  isCorpusFile(relativePath: string): boolean
-  stripObsidianSyntax(markdown: string): string
-}
-
-const { isCorpusFile, stripObsidianSyntax } = require('../../scripts/rag-recall-probe-lib') as RecallProbeLibrary
+import { isCorpusFile, stripObsidianSyntax } from './obsidianCorpus'
 
 type Environment = NodeJS.ProcessEnv | Record<string, string | undefined>
 
