@@ -1,17 +1,105 @@
-const {
+import {
   deriveAnswerPolicy,
   evaluateEvidenceReadiness,
-} = require('./evidenceReadiness')
-const {
+  type ReadinessLabel,
+  type RetrievalTrace,
+} from './evidenceReadiness'
+import {
   EVIDENCE_STATE_SCHEMA_VERSION,
   hashStable,
   normalizeAnswerPolicy,
   normalizeString,
-} = require('./evidenceContracts')
+} from './evidenceContracts'
+import type { AnswerPolicy, NormalizedKnowledgeScope } from '../../../src/types/evidence'
+import type { EvidenceAttempt, EvidenceLedger, EvidenceLedgerEvidence } from './evidenceLedger'
 
-const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|没有任何|没有一[个条篇项种]|\b(?:all|every|total|none|no\s+(?:notes?|documents?|tasks?|matches?))\b/i
+type RecordValue = Record<string, unknown>
+type CompletenessKind = 'exact-literal' | 'node-enumeration' | 'document-enumeration' | null
+type AssessmentStatus = 'sufficient' | 'partial' | 'no_evidence'
 
-function exactAnchorFromQuestion(question) {
+export interface CompletenessIntent {
+  required: boolean
+  kind: CompletenessKind
+  intentHash?: string
+  subjectHash?: string | null
+}
+
+export interface CompletenessState {
+  required: boolean
+  proven: boolean
+  proofAttemptIds: string[]
+  scopeHash: string | null
+  proofKind?: CompletenessKind
+  truncated: boolean
+  suggestedTool?: string | null
+  reason: string
+}
+
+export interface AssessmentSubgoal {
+  id: string
+  question: string
+}
+
+export interface KnownReadiness extends RecordValue {
+  finalLabel?: unknown
+  label?: unknown
+  finalConfidence?: unknown
+  confidence?: unknown
+  reason?: unknown
+  fastPathReason?: unknown
+  missingAspects?: unknown
+  answerPolicy?: unknown
+  judgeCalls?: unknown
+  judgeUsed?: unknown
+  strategy?: unknown
+  configFingerprint?: unknown
+}
+
+interface AssessmentReadiness extends RecordValue {
+  label: ReadinessLabel | null
+  confidence: number
+  reason: string | null
+  missingAspects: string[]
+  answerPolicy: AnswerPolicy
+  judgeUsed: boolean
+  strategy: string | null
+  configFingerprint: unknown
+  judgeError?: string
+}
+
+export interface EvidenceState extends RecordValue {
+  schemaVersion: number
+  sessionId: string
+  sessionVersion: number
+  status: AssessmentStatus
+  answerPolicy: AnswerPolicy
+  confidence: number
+  aspectCoverage: Array<{ aspectId: string; status: 'covered' | 'missing' | 'partial'; citationIds: number[] }>
+  missingAspects: string[]
+  completeness: CompletenessState
+  suggestedNextActions: Array<{ toolName: string; reason: string }>
+  stopReason: 'sufficient' | 'exhaustive_complete' | 'budget_exhausted' | null
+  cacheKey: string
+  cacheHit: boolean
+}
+
+type Generate = (input: { messages: Array<{ role: 'user'; content: string }>; signal?: AbortSignal | null }) => Promise<{ text?: unknown }>
+
+function isRecord(value: unknown): value is RecordValue {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function asKnownReadiness(value: unknown): KnownReadiness | null {
+  return isRecord(value) ? value as KnownReadiness : null
+}
+
+function isLedger(value: unknown): value is EvidenceLedger {
+  return Boolean(value) && typeof (value as EvidenceLedger).getSnapshot === 'function'
+}
+
+export const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|没有任何|没有一[个条篇项种]|\b(?:all|every|total|none|no\s+(?:notes?|documents?|tasks?|matches?))\b/i
+
+function exactAnchorFromQuestion(question: unknown): string {
   const text = String(question || '')
   if (!/(?:包含|含有|出现|匹配|containing|contains?|matching)/i.test(text)) return ''
   const quoted = text.match(/[`"'“”]([^`"'“”]{1,200})[`"'“”]/)
@@ -20,7 +108,7 @@ function exactAnchorFromQuestion(question) {
   return normalizeString(explicit?.[1])
 }
 
-function inferCompletenessIntent(question) {
+export function inferCompletenessIntent(question: unknown): CompletenessIntent {
   const text = normalizeString(question)
   if (!COMPLETENESS_INTENT.test(text)) return { required: false, kind: null }
   const intentHash = hashStable(text)
@@ -34,7 +122,7 @@ function inferCompletenessIntent(question) {
     }
   }
 
-  const typePatterns = [
+  const typePatterns: Array<[string, RegExp]> = [
     ['taskItem', /任务|待办|tasks?|todos?/i],
     ['table', /表格|tables?/i],
     ['codeBlock', /代码块|code\s*blocks?/i],
@@ -73,19 +161,30 @@ function inferCompletenessIntent(question) {
   return { required: true, kind: null, intentHash, subjectHash: null }
 }
 
-function normalizeSubgoals(question, subgoals = []) {
+export function normalizeSubgoals(question: unknown, subgoals: unknown = []): AssessmentSubgoal[] {
   const normalized = Array.isArray(subgoals)
     ? subgoals
-      .map((goal, index) => ({
-        id: String(goal?.id || `goal-${index + 1}`),
-        question: String(goal?.question || goal?.text || '').trim(),
-      }))
+      .map((goal, index) => {
+        const record = isRecord(goal) ? goal : {}
+        return {
+          id: String(record.id || `goal-${index + 1}`),
+          question: String(record.question || record.text || '').trim(),
+        }
+      })
       .filter((goal) => goal.question)
     : []
   return normalized.length ? normalized : [{ id: 'main', question: String(question || '').trim() }]
 }
 
-function deriveCompleteness({ question, attempts, scope }) {
+export function deriveCompleteness({
+  question,
+  attempts,
+  scope,
+}: {
+  question?: unknown
+  attempts?: unknown
+  scope?: Pick<NormalizedKnowledgeScope, 'scopeHash'> | null
+} = {}): CompletenessState {
   const intent = inferCompletenessIntent(question)
   if (!intent.required) {
     return {
@@ -97,7 +196,7 @@ function deriveCompleteness({ question, attempts, scope }) {
       reason: 'not_required',
     }
   }
-  const matching = (attempts || []).filter((attempt) => {
+  const matching = (Array.isArray(attempts) ? attempts : []).filter((attempt): attempt is EvidenceAttempt => {
     const proof = attempt?.proof
     return proof
       && intent.kind
@@ -112,9 +211,10 @@ function deriveCompleteness({ question, attempts, scope }) {
       && Number.isInteger(attempt.returned)
       && attempt.returned >= 0
   })
-  const groups = new Map()
+  const groups = new Map<string, EvidenceAttempt[]>()
   for (const attempt of matching) {
     const proof = attempt.proof
+    if (!proof) continue
     const key = hashStable({
       kind: proof.kind,
       intentHash: proof.intentHash,
@@ -124,17 +224,17 @@ function deriveCompleteness({ question, attempts, scope }) {
       corpusRevision: proof.corpusRevision,
     })
     if (!groups.has(key)) groups.set(key, [])
-    groups.get(key).push(attempt)
+    groups.get(key)?.push(attempt)
   }
-  let completed = null
-  let partial = null
+  let completed: EvidenceAttempt[] | null = null
+  let partial: { attempts: EvidenceAttempt[]; covered: number } | null = null
   for (const group of groups.values()) {
-    const ordered = [...group].sort((a, b) => a.proof.offset - b.proof.offset)
-    const total = ordered[0]?.total
+    const ordered = [...group].sort((a, b) => a.proof!.offset - b.proof!.offset)
+    const total = ordered[0]?.total ?? null
     let covered = 0
     let valid = ordered.length > 0
     for (const attempt of ordered) {
-      if (attempt.total !== total || attempt.proof.offset !== covered || covered + attempt.returned > total) {
+      if (!attempt.proof || attempt.total !== total || attempt.proof.offset !== covered || total == null || covered + attempt.returned > total) {
         valid = false
         break
       }
@@ -156,7 +256,7 @@ function deriveCompleteness({ question, attempts, scope }) {
     proofKind: intent.kind,
     truncated: !completed && matching.some((attempt) => attempt.truncated === true),
     suggestedTool: !completed && partial?.attempts?.length
-      ? partial.attempts.at(-1).toolName
+      ? partial.attempts.at(-1)?.toolName ?? null
       : null,
     reason: completed
       ? 'bound_paginated_exhaustive_proof'
@@ -166,14 +266,24 @@ function deriveCompleteness({ question, attempts, scope }) {
   }
 }
 
-function statusFromReadiness(readiness, evidenceCount) {
-  const label = readiness?.finalLabel || readiness?.label || null
+function statusFromReadiness(readiness: Pick<AssessmentReadiness, 'label'> | null, evidenceCount: number): AssessmentStatus {
+  const label = readiness?.label || null
   if (!evidenceCount || label === 'no_evidence') return 'no_evidence'
   if (label === 'enough') return 'sufficient'
   return 'partial'
 }
 
-function makeSuggestedActions({ status, readiness, evidence, completeness }) {
+function makeSuggestedActions({
+  status,
+  readiness,
+  evidence,
+  completeness,
+}: {
+  status: AssessmentStatus
+  readiness: AssessmentReadiness & { query?: unknown }
+  evidence: EvidenceLedgerEvidence[]
+  completeness: CompletenessState
+}): Array<{ toolName: string; reason: string }> {
   if (status === 'sufficient' && !completeness.required) return []
   if (completeness.required && !completeness.proven) {
     return completeness.suggestedTool
@@ -193,7 +303,11 @@ function makeSuggestedActions({ status, readiness, evidence, completeness }) {
   return [{ toolName: 'searchKnowledge', reason: '当前证据不足，可换一种表达重新检索' }]
 }
 
-function buildAspectCoverage(subgoals, evidence, status) {
+function buildAspectCoverage(
+  subgoals: AssessmentSubgoal[],
+  evidence: EvidenceLedgerEvidence[],
+  status: AssessmentStatus,
+): EvidenceState['aspectCoverage'] {
   const citationIds = evidence.map((item) => Number(item?.citationId)).filter(Number.isInteger)
   return subgoals.map((subgoal) => ({
     aspectId: subgoal.id,
@@ -202,24 +316,30 @@ function buildAspectCoverage(subgoals, evidence, status) {
   }))
 }
 
-function fromKnownReadiness(knownReadiness, evidenceCount) {
-  const finalLabel = knownReadiness?.finalLabel || knownReadiness?.label || null
+function fromKnownReadiness(knownReadiness: KnownReadiness, evidenceCount: number): AssessmentReadiness {
+  const rawFinalLabel = knownReadiness?.finalLabel || knownReadiness?.label || null
+  const finalLabel: ReadinessLabel | null = rawFinalLabel === 'enough'
+    || rawFinalLabel === 'query_mismatch'
+    || rawFinalLabel === 'ranking_uncertain'
+    || rawFinalLabel === 'no_evidence'
+    ? rawFinalLabel
+    : null
   return {
     label: finalLabel,
     confidence: Number(knownReadiness?.finalConfidence ?? knownReadiness?.confidence ?? 0) || 0,
-    reason: knownReadiness?.reason || knownReadiness?.fastPathReason || null,
-    missingAspects: Array.isArray(knownReadiness?.missingAspects) ? knownReadiness.missingAspects : [],
+    reason: String(knownReadiness?.reason || knownReadiness?.fastPathReason || '') || null,
+    missingAspects: Array.isArray(knownReadiness?.missingAspects) ? knownReadiness.missingAspects.map(String) : [],
     answerPolicy: normalizeAnswerPolicy(
       knownReadiness?.answerPolicy,
       deriveAnswerPolicy({ finalLabel, evidenceCount }),
     ),
     judgeUsed: Boolean(knownReadiness?.judgeCalls || knownReadiness?.judgeUsed),
-    strategy: knownReadiness?.strategy || null,
+    strategy: String(knownReadiness?.strategy || '') || null,
     configFingerprint: knownReadiness?.configFingerprint || null,
   }
 }
 
-async function assessEvidenceState({
+export async function assessEvidenceState({
   question,
   session,
   subgoals = [],
@@ -228,39 +348,49 @@ async function assessEvidenceState({
   generate = null,
   strategy = null,
   signal = null,
-} = {}) {
-  if (!session || typeof session.getSnapshot !== 'function') {
+}: {
+  question?: unknown
+  session?: unknown
+  subgoals?: unknown
+  trace?: RetrievalTrace | null
+  knownReadiness?: unknown
+  generate?: Generate | null
+  strategy?: unknown
+  signal?: AbortSignal | null
+} = {}): Promise<EvidenceState> {
+  if (!isLedger(session)) {
     throw new Error('assessEvidenceState requires an Evidence Ledger session')
   }
   const snapshot = session.getSnapshot()
+  const known = asKnownReadiness(knownReadiness)
   const normalizedGoals = normalizeSubgoals(question, subgoals)
   const cacheKey = hashStable({
     sessionVersion: snapshot.sessionVersion,
     question: String(question || '').trim(),
     subgoals: normalizedGoals,
-    knownReadiness: knownReadiness
+    knownReadiness: known
       ? {
-        label: knownReadiness.finalLabel || knownReadiness.label || null,
-        answerPolicy: knownReadiness.answerPolicy || null,
-        strategy: knownReadiness.strategy || null,
+        label: known.finalLabel || known.label || null,
+        answerPolicy: known.answerPolicy || null,
+        strategy: known.strategy || null,
       }
       : null,
   })
-  const cached = typeof session.getLatestAssessment === 'function' ? session.getLatestAssessment() : null
-  if (cached?.cacheKey === cacheKey) return { ...cached, cacheHit: true }
+  const cached = session.getLatestAssessment()
+  if (cached?.cacheKey === cacheKey) return { ...cached, cacheHit: true } as EvidenceState
 
   const evidence = snapshot.evidence || []
-  let readiness
-  if (knownReadiness) {
-    readiness = fromKnownReadiness(knownReadiness, evidence.length)
+  let readiness: AssessmentReadiness
+  if (known) {
+    readiness = fromKnownReadiness(known, evidence.length)
   } else {
-    const guardedGenerate = typeof generate === 'function' && typeof session.consumeJudge === 'function'
+    const guardedGenerate: Generate | null = typeof generate === 'function'
       ? async (args) => {
         if (!session.consumeJudge()) throw new Error('evidence judge budget exceeded')
         return generate(args)
       }
       : null
-    readiness = await evaluateEvidenceReadiness({
+    const evaluated = await evaluateEvidenceReadiness({
       question,
       rewrittenQuery: question,
       evidence,
@@ -269,10 +399,18 @@ async function assessEvidenceState({
       strategy,
       signal,
     })
-    readiness.answerPolicy = deriveAnswerPolicy({
-      finalLabel: readiness.label,
+    readiness = {
+      ...evaluated,
+      reason: evaluated.reason,
+      missingAspects: evaluated.missingAspects,
+      answerPolicy: deriveAnswerPolicy({
+      finalLabel: evaluated.label,
       evidenceCount: evidence.length,
-    })
+      }),
+      judgeUsed: evaluated.judgeUsed,
+      strategy: evaluated.strategy,
+      configFingerprint: evaluated.configFingerprint,
+    }
   }
 
   const status = statusFromReadiness(readiness, evidence.length)
@@ -281,7 +419,7 @@ async function assessEvidenceState({
     attempts: snapshot.attempts,
     scope: snapshot.scope,
   })
-  const result = {
+  const result: EvidenceState = {
     schemaVersion: EVIDENCE_STATE_SCHEMA_VERSION,
     sessionId: snapshot.sessionId,
     sessionVersion: snapshot.sessionVersion,
@@ -318,7 +456,7 @@ async function assessEvidenceState({
   return result
 }
 
-async function attachEvidenceState(result, {
+export async function attachEvidenceState(result: RecordValue, {
   session,
   question,
   toolName,
@@ -331,8 +469,21 @@ async function attachEvidenceState(result, {
   total = null,
   truncated = null,
   exhaustive = false,
+}: {
+  session?: unknown
+  question?: unknown
+  toolName?: unknown
+  trace?: unknown
+  readiness?: unknown
+  generate?: Generate | null
+  strategy?: unknown
+  signal?: AbortSignal | null
+  attempt?: EvidenceAttempt | null
+  total?: unknown
+  truncated?: unknown
+  exhaustive?: unknown
 } = {}) {
-  if (!session || typeof session.beginAttempt !== 'function') return result
+  if (!isLedger(session)) return result
   const activeAttempt = attempt || session.beginAttempt({
     toolName,
     strategy,
@@ -340,17 +491,18 @@ async function attachEvidenceState(result, {
   })
   const committed = session.commitAttempt(activeAttempt.attemptId, {
     status: result?.status === 'error' ? 'error' : result?.status === 'no_evidence' ? 'no_evidence' : 'ok',
-    evidence: result?.evidence || [],
+    evidence: Array.isArray(result.evidence) ? result.evidence as EvidenceLedgerEvidence[] : [],
     trace,
     total,
-    returned: Array.isArray(result?.evidence) ? result.evidence.length : 0,
+    returned: Array.isArray(result.evidence) ? result.evidence.length : 0,
     truncated,
     exhaustive,
   })
+  const assessmentTrace = isRecord(trace) ? trace as RetrievalTrace : null
   const evidenceState = await assessEvidenceState({
     question,
     session,
-    trace,
+    trace: assessmentTrace,
     knownReadiness: readiness,
     generate,
     strategy,
@@ -361,13 +513,4 @@ async function attachEvidenceState(result, {
     attempt: committed,
     evidenceState,
   }
-}
-
-module.exports = {
-  COMPLETENESS_INTENT,
-  assessEvidenceState,
-  attachEvidenceState,
-  deriveCompleteness,
-  inferCompletenessIntent,
-  normalizeSubgoals,
 }
