@@ -44,7 +44,11 @@ const electronAPI = {
 
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
   onVectorProcessingStatus: (callback) => ipcRenderer.on('vectorProcessingStatus', callback),
-  onClipProgress: (callback) => ipcRenderer.on('clip-progress', callback),
+  onClipProgress: (callback) => {
+    if (typeof callback === 'function') {
+      ipcRenderer.on('clip-progress', callback)
+    }
+  },
 
   // 推理运行时
   inference: {

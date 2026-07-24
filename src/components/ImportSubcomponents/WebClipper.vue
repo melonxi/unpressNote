@@ -6,17 +6,18 @@
   </el-tooltip>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { Warehousing } from '@icon-park/vue-next'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useNoteStore } from '@/store'
 import { htmlToJson } from '@/utils/editor'
 import { ref } from 'vue'
+import type { WebClipProgress } from '@/types/ipc'
 
 const noteStore = useNoteStore()
 const isClipping = ref(false)
 
-const showClipDialog = async () => {
+const showClipDialog = async (): Promise<void> => {
   try {
     const { value: url } = await ElMessageBox.prompt('请输入要剪藏的网页URL', '剪藏网页', {
       confirmButtonText: '确定',
@@ -25,7 +26,7 @@ const showClipDialog = async () => {
     if (url) {
       isClipping.value = true
       
-      const progressHandler = (event, status) => {
+      const progressHandler = (_event: unknown, status: WebClipProgress): void => {
         if (status.status === 'loading') {
           ElMessage({
             type: 'info',
@@ -53,7 +54,8 @@ const showClipDialog = async () => {
     }
   } catch (error) {
     console.error('剪藏失败:', error)
-    ElMessage.error('剪藏失败: ' + (error.message || '未知错误'))
+    const message = error instanceof Error ? error.message : '未知错误'
+    ElMessage.error(`剪藏失败: ${message}`)
   } finally {
     isClipping.value = false
   }

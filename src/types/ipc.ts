@@ -107,6 +107,16 @@ export interface KnowledgeRetrievalProgressEvent {
   [field: string]: unknown
 }
 
+export interface WebClipResult {
+  title?: string | null
+  content: string
+}
+
+export interface WebClipProgress {
+  status: 'loading' | 'error' | string
+  message?: string
+}
+
 export interface McpEnableOptions {
   port?: number
 }
@@ -194,9 +204,9 @@ export interface ElectronAPI {
   hasChatInVectorStore(chatId: string): Promise<unknown>
   deleteSavedChatIndex(): Promise<unknown>
 
-  clipWebContent(url: string): Promise<unknown>
+  clipWebContent(url: string): Promise<WebClipResult>
   onVectorProcessingStatus(callback: LegacyIpcListener): void
-  onClipProgress(callback: LegacyIpcListener): void
+  onClipProgress(callback: ((event: IpcRendererEvent, status: WebClipProgress) => void) | null): void
 
   inference: {
     status(): Promise<unknown>

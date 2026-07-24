@@ -84,3 +84,11 @@ test('preload forwards AI stream events and unsubscribes the original Electron l
     }],
   }])
 })
+
+test('preload ignores a null web-clip progress listener', () => {
+  const { exposedApi, subscriptions } = loadPreload()
+
+  exposedApi.onClipProgress(null)
+
+  assert.equal(subscriptions.some(({ channel }) => channel === 'clip-progress'), false)
+})
