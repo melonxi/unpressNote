@@ -35,8 +35,8 @@
   </el-container>
 </template>
 
-<script setup>
-import { ref, provide, watch, computed, onMounted, onUnmounted } from 'vue'
+<script setup lang="ts">
+import { ref, provide, onMounted, onUnmounted } from 'vue'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
@@ -44,6 +44,8 @@ import NoteInfArea from '../components/NoteInfArea.vue'
 import SearchAll from '../components/SearchAll.vue'
 import { useResizeObserver } from '@vueuse/core'
 import FlashcardsSection from '../components/NoteInfAreaSubcomponents/FlashcardsSection.vue'
+
+type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
 
 // 定义响应式变量
 const noteHeaderHeight = ref('50px')
@@ -56,13 +58,13 @@ const showSidebar = ref(true)
 const showPluginBar = ref(false)
 const showAiHistory = ref(false)
 
-const currentPlugin = ref('aiArea') // 'aiArea', 'noteInfArea', 或 'flashcardsSection'
+const currentPlugin = ref<PluginName>('aiArea')
 
 // 添加搜索对话框状态
 const showSearchDialog = ref(false)
 
 // 添加切换搜索对话框的方法
-const toggleSearch = () => {
+const toggleSearch = (): void => {
   showSearchDialog.value = !showSearchDialog.value
 }
 
@@ -81,22 +83,22 @@ provide('currentPlugin', currentPlugin)
 provide('toggleSearch', toggleSearch)
 
 // 切换函数
-const toggleSidebar = () => {
+const toggleSidebar = (): void => {
   showSidebar.value = !showSidebar.value
 }
 
-const togglePluginBar = () => {
+const togglePluginBar = (): void => {
   showPluginBar.value = !showPluginBar.value
   if (!showPluginBar.value) {
     showAiHistory.value = false
   }
 }
 
-const toggleAiHistory = () => {
+const toggleAiHistory = (): void => {
   showAiHistory.value = !showAiHistory.value
 }
 
-const switchPlugin = (plugin) => {
+const switchPlugin = (plugin: PluginName): void => {
   currentPlugin.value = plugin
 }
 
@@ -111,14 +113,14 @@ const MIN_SIDEBAR_WIDTH = 200
 const MIN_PLUGIN_BAR_WIDTH = 300
 
 // 调整大小函数
-const startResizing = (type, event) => {
+const startResizing = (type: 'sidebar' | 'pluginBar', event: MouseEvent): void => {
   event.preventDefault()
   const startX = event.clientX
   const startWidth = type === 'sidebar' ? sidebarWidth.value : pluginBarWidth.value
 
-  const resize = (mouseMoveEvent) => {
+  const resize = (mouseMoveEvent: MouseEvent): void => {
     const deltaX = mouseMoveEvent.clientX - startX
-    let newWidth
+    let newWidth: number
     if (type === 'sidebar') {
       newWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(window.innerWidth /3, startWidth + deltaX))
       sidebarWidth.value = newWidth
@@ -128,7 +130,7 @@ const startResizing = (type, event) => {
     }
   }
 
-  const stopResizing = () => {
+  const stopResizing = (): void => {
     window.removeEventListener('mousemove', resize)
     window.removeEventListener('mouseup', stopResizing)
     document.body.style.cursor = 'default'
@@ -140,7 +142,7 @@ const startResizing = (type, event) => {
 }
 
 // 替换现有的 window resize 监听代码
-const containerRef = ref(null)
+const containerRef = ref<HTMLElement | null>(null)
 
 // 使用 ResizeObserver 监听容器大小变化
 useResizeObserver(containerRef, (entries) => {
@@ -157,7 +159,7 @@ useResizeObserver(containerRef, (entries) => {
 })
 
 // 添加键盘事件处理函数
-const handleKeyDown = (event) => {
+const handleKeyDown = (event: KeyboardEvent): void => {
   // 修改为不区分大小写的判断
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
     event.preventDefault() // 阻止浏览器默认的查找行为
@@ -180,7 +182,7 @@ onUnmounted(() => {
 })
 
 // 添加新的方法
-const openPluginBar = () => {
+const openPluginBar = (): void => {
   showPluginBar.value = true
   currentPlugin.value = 'aiArea'
 }
