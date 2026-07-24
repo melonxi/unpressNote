@@ -1,17 +1,69 @@
-const { assessEvidenceState } = require('./assessmentEngine')
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { decodeCatalogCursor, encodeCatalogCursor, normalizeCatalog } = require('./knowledgeCatalog')
-const { hashStable } = require('./evidenceContracts')
-const { normalizeRows } = require('./readNote')
+import { assessEvidenceState } from './assessmentEngine'
+import { budgetExceededResult } from './corpusAccessSession'
+import { decodeCatalogCursor, encodeCatalogCursor, normalizeCatalog, type CatalogCursor, type CatalogDocument } from './knowledgeCatalog'
+import { hashStable } from './evidenceContracts'
+import { normalizeRows, type NormalizedNoteRow } from './readNote'
+import type { EvidenceLedger } from './evidenceLedger'
 
-const TOOL_DESCRIPTION = [
+export const TOOL_DESCRIPTION = [
   'Exhaustively scan the frozen in-scope indexed documents for a literal term.',
   'Use it for exact identifiers, numbers, filenames, configuration keys, or short phrases. Regex is intentionally not supported in v1.',
 ].join(' ')
 
-function findLiteralMatches(rows, pattern, caseSensitive) {
+export interface ExactMatch {
+  noteId: string
+  chunkId: string
+  chunkIndex: number
+  headingPath: string[]
+  headingLabel: string
+  blockType: string
+  contentHash: string
+  excerptStart: number
+  excerptEnd: number
+  content: string
+  preview: string
+  noteTitle?: string
+}
+
+interface IndexFreshness {
+  noteId: string
+  documentUpdatedAt: number | null
+  indexedAt: number | null
+  fresh: boolean
+}
+
+interface SearchExactArgs {
+  pattern?: unknown
+  match?: unknown
+  cursor?: unknown
+  limit?: unknown
+}
+
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  max(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+}
+interface ZodNumberSchema {
+  int(): ZodNumberSchema
+  min(value: number): ZodNumberSchema
+  max(value: number): ZodNumberSchema
+  optional(): ZodNumberSchema
+}
+interface ZodEnumSchema { optional(): ZodEnumSchema }
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+  number(): ZodNumberSchema
+  enum(values: readonly string[]): ZodEnumSchema
+}
+interface ReadRowsRagVector { readNoteRows(noteId: string): Promise<unknown> }
+interface SearchExactToolDefinition { description: string; inputSchema: unknown; execute(args: SearchExactArgs): Promise<object> }
+type ToolFactory = (definition: SearchExactToolDefinition) => SearchExactToolDefinition
+
+export function findLiteralMatches(rows: NormalizedNoteRow[], pattern: string, caseSensitive: boolean): ExactMatch[] {
   const needle = caseSensitive ? pattern : pattern.toLowerCase()
-  const matches = []
+  const matches: ExactMatch[] = []
   for (const row of rows) {
     const haystack = caseSensitive ? row.text : row.text.toLowerCase()
     let start = 0
@@ -39,22 +91,30 @@ function findLiteralMatches(rows, pattern, caseSensitive) {
   return matches
 }
 
-function timestampMillis(value) {
+function timestampMillis(value: unknown): number | null {
   if (value == null || String(value).trim() === '') return null
   if (Number.isFinite(Number(value))) return Number(value)
   const parsed = Date.parse(String(value || ''))
   return Number.isFinite(parsed) ? parsed : null
 }
 
-function inspectIndexFreshness(document, rows) {
+export function inspectIndexFreshness(document: CatalogDocument, rows: NormalizedNoteRow[]): IndexFreshness {
   const documentUpdatedAt = timestampMillis(document?.updatedAt)
-  const indexedAtValues = rows.map((row) => timestampMillis(row.timestamp)).filter(Number.isFinite)
+  const indexedAtValues = rows
+    .map((row) => timestampMillis(row.timestamp))
+    .filter((value): value is number => value != null && Number.isFinite(value))
   const indexedAt = indexedAtValues.length ? Math.max(...indexedAtValues) : null
   const fresh = documentUpdatedAt != null && indexedAt != null && indexedAt >= documentUpdatedAt
   return { noteId: document.id, documentUpdatedAt, indexedAt, fresh }
 }
 
-function buildSearchExactTool({ tool, z, session, ragVector, catalog = [] }) {
+export function buildSearchExactTool({ tool, z, session, ragVector, catalog = [] }: {
+  tool: ToolFactory
+  z: ZodLike
+  session: EvidenceLedger
+  ragVector: ReadRowsRagVector
+  catalog?: unknown
+}): SearchExactToolDefinition {
   if (typeof tool !== 'function' || !z || !session || !ragVector || typeof ragVector.readNoteRows !== 'function') {
     throw new Error('buildSearchExactTool requires tool, zod, Evidence Ledger session and ragVector.readNoteRows()')
   }
@@ -74,8 +134,10 @@ function buildSearchExactTool({ tool, z, session, ragVector, catalog = [] }) {
       if (!access.ok) return budgetExceededResult(session)
       const pattern = String(args?.pattern || '')
       const caseSensitive = args?.match === 'case_sensitive'
-      const limit = Number.isInteger(args?.limit) ? args.limit : 30
-      const cursor = args?.cursor ? decodeCatalogCursor(args.cursor) : { offset: 0 }
+      const limit = Number.isInteger(args?.limit) ? Number(args.limit) : 30
+      const cursor: CatalogCursor | null = args?.cursor
+        ? decodeCatalogCursor(args.cursor)
+        : { v: 1, offset: 0 }
       const scanKey = hashStable({ pattern, caseSensitive, corpusRevision: normalizedCatalog.corpusRevision })
       if (!cursor || (cursor.scanKey && cursor.scanKey !== scanKey)) {
         return { status: 'invalid_cursor', count: 0, evidence: [], instruction: '精确检索 cursor 无效或不属于当前模式。' }
@@ -96,8 +158,8 @@ function buildSearchExactTool({ tool, z, session, ragVector, catalog = [] }) {
         },
       })
       try {
-        const allMatches = []
-        const freshness = []
+        const allMatches: ExactMatch[] = []
+        const freshness: IndexFreshness[] = []
         for (const document of normalizedCatalog.documents) {
           const rows = normalizeRows(await ragVector.readNoteRows(document.id))
           freshness.push(inspectIndexFreshness(document, rows))
@@ -147,10 +209,9 @@ function buildSearchExactTool({ tool, z, session, ragVector, catalog = [] }) {
         return { ...result, attempt: committed, evidenceState }
       } catch (error) {
         session.failAttempt(attempt.attemptId, error)
-        return { status: 'error', pattern, count: 0, evidence: [], instruction: `精确检索失败：${error?.message || 'unknown error'}。不要猜测。` }
+        const detail = error instanceof Error ? error.message : String(error)
+        return { status: 'error', pattern, count: 0, evidence: [], instruction: `精确检索失败：${detail || 'unknown error'}。不要猜测。` }
       }
     },
   })
 }
-
-module.exports = { TOOL_DESCRIPTION, buildSearchExactTool, findLiteralMatches, inspectIndexFreshness }
