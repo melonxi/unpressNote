@@ -38,7 +38,7 @@
     "lint:types": "eslint \"src/**/*.{ts,tsx}\" src/env.d.ts electron/types electron/preload.js src/components/Text.vue",
     "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
     "electron:build": "cross-env ELECTRON=true vite build && electron-builder",
-    "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.js' 'electron/aiGeneration/tools/*.test.js' 'src/services/aiGeneration/*.test.{js,ts}'",
+    "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.js' 'electron/aiGeneration/tools/*.test.js' 'src/services/aiGeneration/*.test.{js,ts}' 'src/services/knowledgeRetrieval/*.test.{js,ts}'",
     "test:preload": "node --test electron/preload.test.js",
     "test:embedding": "node --test electron/embedding/*.test.js",
     "test:rag": "tsx --test 'src/rag/**/*.test.{js,ts}'",

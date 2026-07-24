@@ -1,12 +1,34 @@
-function createRequestId() {
+import type {
+  ChatMessage,
+  ElectronAPI,
+  GroundedPolicy,
+  GroundedRetrievalRequest,
+  GroundedRetrievalResult,
+  KnowledgeRetrievalProgressEvent,
+  KnowledgeScope,
+  Unsubscribe,
+} from '@/types/ipc'
+
+export interface RunGroundedRetrievalOptions {
+  profile?: unknown
+  question: string
+  history?: ChatMessage[]
+  scope?: KnowledgeScope | null
+  policy?: GroundedPolicy
+  limits?: Record<string, unknown>
+  signal?: AbortSignal | null
+  onProgress?: ((payload: KnowledgeRetrievalProgressEvent) => void) | null
+}
+
+function createRequestId(): string {
   return `kr_${Date.now()}_${Math.random().toString(36).slice(2)}`
 }
 
-function toPlainIpcData(value) {
-  return JSON.parse(JSON.stringify(value))
+export function toPlainIpcData<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
 }
 
-function ensureApi() {
+function ensureApi(): ElectronAPI['knowledgeRetrieval'] {
   if (!window.electronAPI?.knowledgeRetrieval) {
     throw new Error('Knowledge retrieval IPC API is unavailable')
   }
@@ -22,10 +44,10 @@ export async function runGroundedRetrieval({
   limits = {},
   signal = null,
   onProgress = null,
-}) {
+}: RunGroundedRetrievalOptions): Promise<GroundedRetrievalResult> {
   const api = ensureApi()
   const requestId = createRequestId()
-  const cleanups = []
+  const cleanups: Unsubscribe[] = []
   try {
     if (typeof onProgress === 'function' && typeof api.onProgress === 'function') {
       cleanups.push(api.onProgress((payload) => {
@@ -33,12 +55,12 @@ export async function runGroundedRetrieval({
       }))
     }
     if (signal) {
-      const abort = () => { api.abort?.(requestId) }
+      const abort = (): void => { void api.abort(requestId) }
       signal.addEventListener('abort', abort, { once: true })
       cleanups.push(() => signal.removeEventListener('abort', abort))
       if (signal.aborted) abort()
     }
-    return await api.grounded(toPlainIpcData({
+    const request: GroundedRetrievalRequest = {
       requestId,
       profile,
       question,
@@ -46,7 +68,8 @@ export async function runGroundedRetrieval({
       scope,
       policy,
       limits,
-    }))
+    }
+    return await api.grounded(toPlainIpcData(request))
   } finally {
     cleanups.forEach((cleanup) => cleanup())
   }
