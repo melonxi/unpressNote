@@ -103,6 +103,73 @@ test('streamChatCompletion returns partial text after abort', async () => {
   assert.equal(result.finishReason, 'abort')
 })
 
+test('final guard buffers high-risk grounded output and replaces an unproven completeness claim', async () => {
+  const tokens = []
+  const result = await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: '所有笔记是什么？' }],
+    options: {
+      finalGuard: {
+        enforce: true,
+        citationIds: [1],
+        evidenceState: {
+          answerPolicy: 'answer_supported_parts_only',
+          completeness: { required: true, proven: false },
+        },
+      },
+    },
+    onToken: (token) => tokens.push(token),
+    ai: {
+      streamText: () => ({
+        textStream: ['所有笔记只有这一篇。[1]'],
+        usage: Promise.resolve(null),
+        finishReason: Promise.resolve('stop'),
+      }),
+    },
+    providers,
+  })
+
+  assert.equal(tokens.length, 1)
+  assert.match(tokens[0], /不足以证明/)
+  assert.match(result.text, /不足以证明/)
+  assert.equal(result.guardOutcome.reason, 'unproven_completeness')
+})
+
+test('final guard provider reads the latest Agent evidence state after the tool loop', async () => {
+  const tokens = []
+  let guardReads = 0
+  const result = await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: '所有笔记是什么？' }],
+    options: {
+      finalGuard: () => {
+        guardReads += 1
+        return {
+          enforce: true,
+          citationIds: [1],
+          evidenceState: {
+            answerPolicy: 'answer_supported_parts_only',
+            completeness: { required: true, proven: false },
+          },
+        }
+      },
+    },
+    onToken: (token) => tokens.push(token),
+    ai: {
+      streamText: () => ({
+        textStream: ['所有笔记只有这一篇。[1]'],
+        usage: Promise.resolve(null),
+        finishReason: Promise.resolve('stop'),
+      }),
+    },
+    providers,
+  })
+
+  assert.equal(guardReads, 1)
+  assert.equal(tokens.length, 1)
+  assert.match(result.text, /不足以证明/)
+})
+
 test('streamChatCompletion 不让 options.tools 数组覆盖真正的 tools 对象（回归：toolName=0 bug）', async () => {
   let captured = null
   const realTools = { proposeCreateNote: { description: 'x' }, searchNotes: { description: 'y' } }

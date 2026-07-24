@@ -109,3 +109,28 @@ test('keywordSearchNotes instructions are injected only when the tool is registe
   assert.match(enabled, /判别性字面词/)
   assert.doesNotMatch(disabled, /`keywordSearchNotes`/)
 })
+
+test('v2 agent prompt consistently names searchKnowledge in extension instructions', () => {
+  const prompt = buildAgenticSystemPrompt({
+    knowledgeToolName: 'searchKnowledge',
+    readNoteAvailable: true,
+    keywordSearchAvailable: true,
+  })
+  assert.match(prompt, /searchKnowledge\/readNote/)
+  assert.doesNotMatch(prompt, /\bsearchNotes\b/)
+})
+
+test('queryNodes instructions are visible only when the structured node tool is registered', () => {
+  const enabled = buildAgenticSystemPrompt({ queryNodesAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ queryNodesAvailable: false })
+  assert.match(enabled, /`queryNodes`/)
+  assert.match(enabled, /未完成任务/)
+  assert.doesNotMatch(disabled, /`queryNodes`/)
+})
+
+test('listDocuments instructions are visible only when the document-list tool is registered', () => {
+  const enabled = buildAgenticSystemPrompt({ catalogToolsAvailable: true, listDocumentsAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ catalogToolsAvailable: true, listDocumentsAvailable: false })
+  assert.match(enabled, /`listDocuments`/)
+  assert.doesNotMatch(disabled, /`listDocuments`/)
+})

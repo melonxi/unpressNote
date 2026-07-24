@@ -98,7 +98,7 @@ test('readNote rejects unauthorized note ids and consumes the shared budget', as
   assert.equal(session.followUpsUsed, 0)
 })
 
-test('readNote shares citation ids across calls and blocks the fourth access', async () => {
+test('readNote reuses citation ids across calls and blocks the fourth access', async () => {
   const rows = [makeRow({ chunkIndex: 0, text: 'body' })]
   const session = createCorpusAccessSession({ noteIdHint: 'n1', maxFollowUps: 2 })
   const readNote = buildReadNoteTool({
@@ -113,8 +113,9 @@ test('readNote shares citation ids across calls and blocks the fourth access', a
   const fourth = await readNote.execute({ noteId: 'n1' })
 
   assert.equal(first.evidence[0].citationId, 1)
-  assert.equal(second.evidence[0].citationId, 2)
-  assert.equal(third.evidence[0].citationId, 3)
+  assert.equal(second.evidence[0].citationId, 1)
+  assert.equal(third.evidence[0].citationId, 1)
+  assert.equal(session.citationCount, 1)
   assert.equal(fourth.status, 'budget_exceeded')
 })
 

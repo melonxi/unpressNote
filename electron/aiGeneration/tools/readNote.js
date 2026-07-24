@@ -7,6 +7,7 @@ const {
   stripHeadingPrefix,
 } = require('../../rag/retrieval/contextExpander')
 const { budgetExceededResult } = require('./corpusAccessSession')
+const { attachEvidenceState } = require('./assessmentEngine')
 
 const DEFAULT_MAX_CHARS = 6000
 const DEFAULT_TOC_CHARS = 2000
@@ -24,6 +25,7 @@ function normalizeRows(rows) {
         : [],
       blockType: String(row?.blockType ?? row?.blocktype ?? ''),
       contentHash: String(row?.contentHash ?? row?.contenthash ?? ''),
+      timestamp: Number(row?.timestamp ?? row?.metadata?.timestamp),
       text: String(row?.text ?? row?.pageContent ?? ''),
     }))
     .filter((row) => row.noteId && Number.isFinite(row.chunkIndex) && row.chunkId && row.text)
@@ -195,6 +197,8 @@ function buildReadNoteTool({
   maxChars = DEFAULT_MAX_CHARS,
   tocMaxChars = DEFAULT_TOC_CHARS,
   keywordToolAvailable = false,
+  toolName = 'readNote',
+  toolDescription = 'Read an authorized note at full resolution. Start without sectionId/cursor to receive a table of contents and the first page; use sectionId or the opaque nextCursor to continue.',
 }) {
   if (typeof tool !== 'function' || !z || !ragVector || typeof ragVector.readNoteRows !== 'function') {
     throw new Error('buildReadNoteTool requires tool, zod, session and ragVector.readNoteRows()')
@@ -206,7 +210,7 @@ function buildReadNoteTool({
   })
 
   return tool({
-    description: 'Read an authorized note at full resolution. Start without sectionId/cursor to receive a table of contents and the first page; use sectionId or the opaque nextCursor to continue.',
+    description: toolDescription,
     inputSchema,
     async execute(args) {
       const access = session.consumeAccess()
@@ -257,7 +261,18 @@ function buildReadNoteTool({
         nextState = page.nextState ? { mode: 'global', state: page.nextState } : null
       }
 
-      const evidence = session.mapEvidence(page.evidence.map((item) => evidenceItem(item, model)))
+      const question = session.question || `读取笔记 ${noteId}`
+      session.setQuestion?.(question, { overwrite: false })
+      const attempt = session.beginAttempt({
+        toolName,
+        strategy: 'context',
+        query: question,
+        filters: { noteId, sectionId, cursor: Boolean(args?.cursor) },
+      })
+      const evidence = session.mapEvidence(page.evidence.map((item) => evidenceItem(item, model)), {
+        sourceTool: toolName,
+        attemptId: attempt.attemptId,
+      })
       const result = {
         status: 'ok',
         noteId,
@@ -268,7 +283,7 @@ function buildReadNoteTool({
         evidence,
         count: evidence.length,
         hasMore: Boolean(nextState),
-        instruction: '只基于 readNote 返回的 evidence 回答；引用必须使用有效 citationId 的 [N] 格式。',
+        instruction: `只基于 ${toolName} 返回的 evidence 回答；引用必须使用有效 citationId 的 [N] 格式。`,
         followUpsUsed: session.followUpsUsed,
         maxFollowUps: session.maxFollowUps,
       }
@@ -287,7 +302,15 @@ function buildReadNoteTool({
           bodyState: nextState.bodyState,
         })
       }
-      return result
+      return attachEvidenceState(result, {
+        session,
+        question,
+        toolName,
+        strategy: 'context',
+        attempt,
+        total: model.totalChunks,
+        truncated: Boolean(nextState),
+      })
     },
   })
 }

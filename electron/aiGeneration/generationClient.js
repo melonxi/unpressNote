@@ -1,6 +1,7 @@
 const { randomUUID } = require('node:crypto')
 const { mapModelOptions, normalizeUsage } = require('./modelOptions')
 const { createLanguageModel } = require('./profileAdapters')
+const { validateFinalAnswer } = require('./finalAnswerGuard')
 
 async function loadAi(ai) {
   if (ai) {
@@ -78,8 +79,14 @@ async function streamChatCompletion({
     tools: _appToolNames,
     maxSteps: _appMaxSteps,
     noteId: _appNoteId,
+    finalGuard: appFinalGuard,
+    knowledgeCatalog: _appKnowledgeCatalog,
     ...modelOptionOverrides
   } = options
+
+  const finalGuardProvider = typeof appFinalGuard === 'function' ? appFinalGuard : null
+  const finalGuard = appFinalGuard && typeof appFinalGuard === 'object' ? appFinalGuard : null
+  const guardBuffering = Boolean(finalGuardProvider || finalGuard?.enforce)
 
   const canHardFallback = hardFallbackEnabled && hasTools && typeof tools.readNote?.execute === 'function'
 
@@ -121,7 +128,11 @@ async function streamChatCompletion({
           } catch (error) {
             console.warn('[streamChatCompletion] onToolResult handler threw:', error?.message)
           }
-          if (canHardFallback && result?.toolName === 'searchNotes' && result?.output?.readHint?.requiresRead) {
+          if (
+            canHardFallback
+            && ['searchNotes', 'searchKnowledge'].includes(result?.toolName)
+            && result?.output?.readHint?.requiresRead
+          ) {
             pendingReadHint = result.output.readHint
             buffering = true
           }
@@ -146,7 +157,7 @@ async function streamChatCompletion({
     }
 
     text += token
-    if (buffering) {
+    if (buffering || guardBuffering) {
       bufferedText += token
     } else {
       await onToken?.(token)
@@ -191,13 +202,17 @@ async function streamChatCompletion({
       })
 
       text = ''
+      bufferedText = ''
+      pendingReadHint = null
+      buffering = false
       for await (const token of followUpStream.textStream) {
         if (signal?.aborted) {
           aborted = true
           break
         }
         text += token
-        await onToken?.(token)
+        if (guardBuffering) bufferedText += token
+        else await onToken?.(token)
       }
 
       usage = await Promise.resolve(followUpStream.usage).catch(() => null)
@@ -208,18 +223,48 @@ async function streamChatCompletion({
       console.warn('[streamChatCompletion] readNote hard fallback failed:', error?.message)
       // text 已在主循环里完整累积（buffering 只影响是否实时推给调用方，不影响
       // text 变量本身），这里只需要把没推送过的部分补发给调用方。
-      await flushBuffered()
+      if (!guardBuffering) await flushBuffered()
     }
-  } else {
+  } else if (!guardBuffering) {
     await flushBuffered()
   }
 
-  return buildResult({
+  let guardOutcome = null
+  let resolvedFinalGuard = finalGuard
+  if (!aborted && finalGuardProvider) {
+    try {
+      resolvedFinalGuard = await finalGuardProvider()
+    } catch (error) {
+      console.warn('[streamChatCompletion] final guard provider failed:', error?.message)
+      resolvedFinalGuard = {
+        enforce: true,
+        evidenceState: { answerPolicy: 'abstain_no_evidence' },
+        citationIds: [],
+      }
+    }
+  }
+  if (!aborted && resolvedFinalGuard) {
+    guardOutcome = validateFinalAnswer({
+      answer: text,
+      evidenceState: resolvedFinalGuard.evidenceState,
+      citationIds: resolvedFinalGuard.citationIds,
+    })
+    if (guardOutcome.action === 'safe_replace') {
+      text = guardOutcome.safeAnswer
+    }
+  }
+  if (!aborted && guardBuffering) {
+    bufferedText = ''
+    await onToken?.(text)
+  }
+
+  const result = buildResult({
     text,
     usage,
     finishReason,
     config,
   })
+  return guardOutcome ? { ...result, guardOutcome } : result
 }
 
 module.exports = {

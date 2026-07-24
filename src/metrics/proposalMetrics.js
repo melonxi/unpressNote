@@ -1,3 +1,5 @@
+import { summarizeEvidenceMetrics } from './evidenceMetrics.js'
+
 const MIN_RATE_SAMPLE = 20
 
 function finiteNumber(value) {
@@ -167,6 +169,7 @@ export function buildAnonymousDogfoodingSnapshot({
       agentTurns,
       ...summarizeToolCalls(toolCalls),
       usage,
+      evidence: summarizeEvidenceMetrics({ docChats }),
     },
     proposals: {
       allTime: {

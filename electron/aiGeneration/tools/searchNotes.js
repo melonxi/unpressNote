@@ -1,5 +1,6 @@
 const { runEvidenceGatedSearch } = require('./adaptiveRagController')
 const { budgetExceededResult } = require('./corpusAccessSession')
+const { attachEvidenceState } = require('./assessmentEngine')
 
 const TOOL_DESCRIPTION = [
   'Search the user’s personal notes (TipTap-stored).',
@@ -241,6 +242,9 @@ function buildSearchNotesTool({
   session = null,
   readNoteAvailable = false,
   signal = null,
+  toolName = 'searchNotes',
+  toolDescription = TOOL_DESCRIPTION,
+  allowAutoFallback = true,
 }) {
   if (typeof tool !== 'function') {
     throw new Error('buildSearchNotesTool requires a `tool` factory from the ai package')
@@ -294,8 +298,8 @@ function buildSearchNotesTool({
     }
   }
 
-  function mapToGlobalEvidence(localEvidence) {
-    if (session) return session.mapEvidence(localEvidence)
+  function mapToGlobalEvidence(localEvidence, attemptId = null) {
+    if (session) return session.mapEvidence(localEvidence, { sourceTool: toolName, attemptId })
     return (localEvidence || []).map((item) => {
       const localId = item.citationId
       const globalId = ++globalCitationCounter
@@ -303,7 +307,7 @@ function buildSearchNotesTool({
     })
   }
 
-  async function runBaselineSearch({ query, k, explicitNoteId }) {
+  async function runBaselineSearch({ query, k, explicitNoteId, attemptId = null }) {
     let rewrittenQuery = query
     try {
       const standalone = await standaloneQuery({
@@ -336,7 +340,7 @@ function buildSearchNotesTool({
     const targetNoteId = explicitNoteId ?? noteIdHint ?? null
     const results = await ragVector.performRAG(expandedQueries, k, targetNoteId)
     const localEvidence = toEvidenceList(results, { getNoteTitle })
-    const evidence = mapToGlobalEvidence(localEvidence)
+    const evidence = mapToGlobalEvidence(localEvidence, attemptId)
     const mustPreserveTerms = extractMustPreserveTerms(evidence)
 
     const trace = readTrace()
@@ -356,7 +360,7 @@ function buildSearchNotesTool({
     }
   }
 
-  async function runAdaptiveSearch({ query, k, explicitNoteId }) {
+  async function runAdaptiveSearch({ query, k, explicitNoteId, attemptId = null }) {
     const controllerResult = await runEvidenceGatedSearch({
       question: query,
       k,
@@ -372,9 +376,10 @@ function buildSearchNotesTool({
       getLastTrace,
       deterministicQueryHints: deriveDeterministicQueryHints(query),
       signal,
+      allowFallback: allowAutoFallback,
     })
 
-    const evidence = mapToGlobalEvidence(controllerResult.evidence)
+    const evidence = mapToGlobalEvidence(controllerResult.evidence, attemptId)
     const mustPreserveTerms = extractMustPreserveTerms(evidence)
     const { answerPolicy } = controllerResult.readiness
 
@@ -409,28 +414,53 @@ function buildSearchNotesTool({
   }
 
   return tool({
-    description: [TOOL_DESCRIPTION, readNoteAvailable ? READ_NOTE_DESCRIPTION : ''].filter(Boolean).join(' '),
+    description: [toolDescription, readNoteAvailable ? READ_NOTE_DESCRIPTION : ''].filter(Boolean).join(' '),
     inputSchema,
     async execute(args) {
       const parsed = parseExecuteArgs(args)
+      let attempt = null
       if (session) {
         const access = session.consumeAccess()
         if (!access.ok) return budgetExceededResult(session)
+        // Keep the user's original question as the session intent. Tool query
+        // rewrites may vary between attempts and must not rebind completeness.
+        session.setQuestion?.(parsed.query, { overwrite: false })
+        attempt = session.beginAttempt({
+          toolName,
+          strategy: env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
+            ? 'single-pass'
+            : allowAutoFallback ? 'agent-search-legacy' : 'agent-search',
+          query: parsed.query,
+          filters: { noteId: parsed.explicitNoteId ?? noteIdHint ?? null, k: parsed.k },
+        })
       }
 
-      if (env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1') {
-        const baseline = await runBaselineSearch(parsed)
-        const result = readNoteAvailable ? attachReadHint(baseline, parsed) : baseline
-        return session
-          ? { ...result, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
+      try {
+        const raw = env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
+          ? await runBaselineSearch({ ...parsed, attemptId: attempt?.attemptId ?? null })
+          : await runAdaptiveSearch({ ...parsed, attemptId: attempt?.attemptId ?? null })
+        const result = readNoteAvailable ? attachReadHint(raw, parsed) : raw
+        const withEvidenceState = session
+          ? await attachEvidenceState(result, {
+            session,
+            question: session.question || parsed.query,
+            toolName,
+            trace: result.trace,
+            readiness: result.readiness,
+            strategy: env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
+              ? 'single-pass'
+              : allowAutoFallback ? 'agent-search-legacy' : 'agent-search',
+            signal,
+            attempt,
+          })
           : result
+        return session
+          ? { ...withEvidenceState, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
+          : withEvidenceState
+      } catch (error) {
+        if (attempt) session.failAttempt(attempt.attemptId, error)
+        throw error
       }
-
-      const adaptive = await runAdaptiveSearch(parsed)
-      const result = readNoteAvailable ? attachReadHint(adaptive, parsed) : adaptive
-      return session
-        ? { ...result, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
-        : result
     },
   })
 }

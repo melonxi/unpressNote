@@ -1,0 +1,189 @@
+const { assessEvidenceState } = require('./assessmentEngine')
+const { budgetExceededResult } = require('./corpusAccessSession')
+const { decodeCatalogCursor, encodeCatalogCursor } = require('./knowledgeCatalog')
+const { hashStable, normalizeString } = require('./evidenceContracts')
+
+const NODE_TYPES = [
+  'heading',
+  'paragraph',
+  'taskItem',
+  'listItem',
+  'table',
+  'codeBlock',
+  'blockquote',
+  'image',
+]
+
+const TOOL_DESCRIPTION = [
+  'Enumerate structured blocks from the frozen in-scope node index.',
+  'Use it for questions such as all tasks, unchecked tasks, tables, code blocks, or headings.',
+  'It scans the supplied index exactly and returns total/truncated metadata; continue pagination before claiming a complete list.',
+].join(' ')
+
+function normalizeNodeCatalog(input = []) {
+  const seen = new Set()
+  const nodes = []
+  for (const item of (Array.isArray(input) ? input : [])) {
+    const noteId = normalizeString(item?.noteId)
+    const nodeId = normalizeString(item?.nodeId)
+    const nodeType = normalizeString(item?.nodeType)
+    const key = `${noteId}\u0000${nodeId}`
+    if (!noteId || !nodeId || !NODE_TYPES.includes(nodeType) || seen.has(key)) continue
+    seen.add(key)
+    const headingPath = Array.isArray(item?.headingPath)
+      ? item.headingPath.map(normalizeString).filter(Boolean)
+      : []
+    const text = String(item?.text || '')
+    nodes.push({
+      schemaVersion: 1,
+      noteId,
+      noteTitle: normalizeString(item?.noteTitle) || noteId,
+      nodeId,
+      nodeType,
+      parentNodeId: normalizeString(item?.parentNodeId) || null,
+      headingPath,
+      text,
+      preview: normalizeString(item?.preview) || normalizeString(text).slice(0, 240),
+      taskChecked: typeof item?.taskChecked === 'boolean' ? item.taskChecked : null,
+      contentHash: normalizeString(item?.contentHash),
+      updatedAt: normalizeString(item?.updatedAt) || null,
+    })
+  }
+  nodes.sort((a, b) => (
+    a.noteTitle.localeCompare(b.noteTitle)
+    || a.noteId.localeCompare(b.noteId)
+    || a.nodeId.localeCompare(b.nodeId)
+  ))
+  const corpusRevision = hashStable(nodes.map((node) => [
+    node.noteId,
+    node.nodeId,
+    node.nodeType,
+    node.contentHash,
+    node.updatedAt,
+  ]))
+  return { schemaVersion: 1, nodes, corpusRevision }
+}
+
+function cursorFor({ offset, filtersHash, corpusRevision }) {
+  return encodeCatalogCursor({ v: 1, offset, filtersHash, corpusRevision })
+}
+
+function nodeEvidence(node) {
+  return {
+    noteId: node.noteId,
+    noteTitle: node.noteTitle,
+    chunkId: `node:${node.nodeId}`,
+    nodeId: node.nodeId,
+    nodeIds: [node.nodeId],
+    headingPath: node.headingPath,
+    headingLabel: node.headingPath.join(' / '),
+    blockType: node.nodeType,
+    contentHash: node.contentHash,
+    preview: node.preview,
+    content: node.text || node.preview || `[${node.nodeType}]`,
+  }
+}
+
+function filterNodes(nodes, { types, checked, noteId, textContains } = {}) {
+  const typeSet = Array.isArray(types) && types.length ? new Set(types) : null
+  const needle = normalizeString(textContains).toLowerCase()
+  return nodes.filter((node) => (
+    (!typeSet || typeSet.has(node.nodeType))
+    && (!noteId || node.noteId === noteId)
+    && (checked === undefined || (node.nodeType === 'taskItem' && node.taskChecked === checked))
+    && (!needle || `${node.noteTitle}\n${node.text}`.toLowerCase().includes(needle))
+  ))
+}
+
+function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }) {
+  if (typeof tool !== 'function' || !z || !session) {
+    throw new Error('buildQueryNodesTool requires tool, zod and an Evidence Ledger session')
+  }
+  const catalog = normalizeNodeCatalog(nodeCatalog)
+  const inputSchema = z.object({
+    types: z.array(z.enum(NODE_TYPES)).min(1).max(NODE_TYPES.length).optional(),
+    checked: z.boolean().optional(),
+    noteId: z.string().min(1).optional(),
+    textContains: z.string().min(1).max(200).optional(),
+    cursor: z.string().min(1).optional(),
+    limit: z.number().int().min(1).max(100).optional(),
+  })
+
+  return tool({
+    description: TOOL_DESCRIPTION,
+    inputSchema,
+    async execute(args) {
+      const access = session.consumeAccess()
+      if (!access.ok) return budgetExceededResult(session)
+      const filters = {
+        types: Array.isArray(args?.types) ? [...new Set(args.types)].sort() : [],
+        checked: typeof args?.checked === 'boolean' ? args.checked : undefined,
+        noteId: normalizeString(args?.noteId) || null,
+        textContains: normalizeString(args?.textContains) || null,
+      }
+      const filtersHash = hashStable(filters)
+      const cursor = args?.cursor ? decodeCatalogCursor(args.cursor) : { offset: 0 }
+      if (!cursor || cursor.filtersHash && cursor.filtersHash !== filtersHash || cursor.corpusRevision && cursor.corpusRevision !== catalog.corpusRevision) {
+        return { status: 'invalid_cursor', count: 0, evidence: [], instruction: '节点查询 cursor 无效、筛选条件已变更或索引版本已变化。' }
+      }
+      const limit = Number.isInteger(args?.limit) ? args.limit : 30
+      const matched = filterNodes(catalog.nodes, filters)
+      const page = matched.slice(cursor.offset, cursor.offset + limit)
+      const hasMore = cursor.offset + page.length < matched.length
+      const attempt = session.beginAttempt({
+        toolName: 'queryNodes',
+        strategy: 'structured-node-index',
+        query: session.question || filters.textContains || 'query nodes',
+        filters: { ...filters, offset: cursor.offset, limit, corpusRevision: catalog.corpusRevision },
+        proof: {
+          kind: 'node-enumeration',
+          intentHash: hashStable(session.question || filters.textContains || 'query nodes'),
+          subjectHash: filtersHash,
+          filtersHash,
+          scopeHash: session.scope?.scopeHash,
+          corpusRevision: catalog.corpusRevision,
+          offset: cursor.offset,
+        },
+      })
+      const evidence = session.mapEvidence(page.map(nodeEvidence), {
+        sourceTool: 'queryNodes',
+        attemptId: attempt.attemptId,
+      })
+      const nodes = page.map((node, index) => ({ ...node, citationId: evidence[index]?.citationId || null }))
+      const result = {
+        status: nodes.length ? 'evidence_found' : 'no_evidence',
+        nodes,
+        total: matched.length,
+        returned: nodes.length,
+        truncated: hasMore,
+        exhaustive: true,
+        corpusRevision: catalog.corpusRevision,
+        scopeHash: session.scope?.scopeHash || null,
+        evidence,
+        count: evidence.length,
+        nextCursor: hasMore
+          ? cursorFor({ offset: cursor.offset + page.length, filtersHash, corpusRevision: catalog.corpusRevision })
+          : undefined,
+        instruction: '这是冻结节点索引的完整扫描。只有 total 与 returned 相等且 truncated=false 时才能宣称列出了全部节点。',
+      }
+      const committed = session.commitAttempt(attempt.attemptId, {
+        status: result.status === 'no_evidence' ? 'no_evidence' : 'ok',
+        evidence,
+        total: matched.length,
+        returned: nodes.length,
+        truncated: hasMore,
+        exhaustive: true,
+      })
+      const evidenceState = await assessEvidenceState({ question: session.question, session })
+      return { ...result, attempt: committed, evidenceState }
+    },
+  })
+}
+
+module.exports = {
+  NODE_TYPES,
+  TOOL_DESCRIPTION,
+  buildQueryNodesTool,
+  filterNodes,
+  normalizeNodeCatalog,
+}

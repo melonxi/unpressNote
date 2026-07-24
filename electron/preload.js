@@ -89,6 +89,15 @@ const electronAPI = {
       return () => ipcRenderer.removeListener('aiGeneration:tool-result', listener)
     },
   },
+  knowledgeRetrieval: {
+    grounded: (payload) => ipcRenderer.invoke('knowledgeRetrieval:grounded', payload),
+    abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
+    onProgress: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('knowledgeRetrieval:progress', listener)
+      return () => ipcRenderer.removeListener('knowledgeRetrieval:progress', listener)
+    },
+  },
   mcp: {
     getStatus: () => ipcRenderer.invoke('mcp:getStatus'),
     enable: (options = {}) => ipcRenderer.invoke('mcp:enable', options),

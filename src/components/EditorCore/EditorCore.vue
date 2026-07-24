@@ -127,6 +127,7 @@ import { SearchHighlight } from './extensions/SearchHighlight'
 import NoteOutline from './NoteOutline.vue'
 import CharacterCount from '@tiptap/extension-character-count'
 import { ResizableImage } from './extensions/ResizableImage'
+import { StableNodeId } from './extensions/StableNodeId'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -198,6 +199,9 @@ const editor = useEditor({
   editable: props.editable,
   autofocus: true,
   extensions: [
+    StableNodeId.configure({
+      shouldAllocate: () => !noteStore.isStableNodeIdMigrationSuppressed(props.noteId),
+    }),
     StarterKit.configure({
       codeBlock: false,
       // v3 StarterKit 默认已含 Link / Underline，此处禁用以让位下方的显式配置版本

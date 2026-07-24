@@ -86,10 +86,54 @@ const KEYWORD_SEARCH_PROMPT = [
   '   - keywordSearchNotes 仍无证据时必须停止检索并明确说明没有找到，不能用通用知识补答。',
 ].join('\n')
 
-function buildAgenticSystemPrompt({ readNoteAvailable = true, keywordSearchAvailable = false } = {}) {
+function buildAgenticSystemPrompt({
+  readNoteAvailable = true,
+  keywordSearchAvailable = false,
+  knowledgeToolName = 'searchNotes',
+  assessEvidenceAvailable = false,
+  catalogToolsAvailable = false,
+  listDocumentsAvailable = false,
+  queryNodesAvailable = false,
+} = {}) {
   let prompt = AGENTIC_SYSTEM_PROMPT
-  if (readNoteAvailable) prompt += READ_NOTE_PROMPT
-  if (keywordSearchAvailable) prompt += KEYWORD_SEARCH_PROMPT
+  const replaceKnowledgeToolName = (value) => (knowledgeToolName === 'searchNotes'
+    ? value
+    : value.replace(/\bsearchNotes\b/g, knowledgeToolName))
+  if (knowledgeToolName !== 'searchNotes') {
+    prompt = replaceKnowledgeToolName(prompt)
+  }
+  if (readNoteAvailable) prompt += replaceKnowledgeToolName(READ_NOTE_PROMPT)
+  if (keywordSearchAvailable) prompt += replaceKnowledgeToolName(KEYWORD_SEARCH_PROMPT)
+  if (assessEvidenceAvailable) {
+    prompt += [
+      '',
+      '11. `assessEvidence` 只读评估已经收集的 evidenceState，不会检索或读取新笔记。',
+      '   - 正常情况下工具结果已经自动附带 evidenceState；不要机械地重复调用 assessEvidence。',
+      '   - 只在问题目标变化、多个工具结果难以判断是否覆盖时使用；之后由你决定继续检索、读取上下文或停止。',
+    ].join('\n')
+  }
+  if (catalogToolsAvailable) {
+    const catalogToolInstructions = [
+      '',
+      '12. 扩展知识工具按用途使用，均受同一请求预算约束：',
+      '   - `getContext`：对已有证据中的笔记读取目录、章节或分页上下文；不能用它遍历任意 noteId。',
+      '   - `searchExact`：查找明确的字面词、文件名、数字或配置 key；返回 total/truncated，分页未完成时不能说“全部”。',
+    ]
+    if (listDocumentsAvailable) {
+      catalogToolInstructions.push('   - `listDocuments`：回答“哪些笔记/多少篇”一类文档集合问题；根据其 total、returned、truncated 和 evidenceState 判断能否给完整结论。')
+    }
+    catalogToolInstructions.push('   - 不存在固定顺序。根据 evidenceState 的缺口选择下一工具；预算耗尽或没有新增证据时停止并说明限制。')
+    prompt += catalogToolInstructions.join('\n')
+  }
+  if (queryNodesAvailable) {
+    prompt += [
+      '',
+      '13. `queryNodes` 是冻结节点索引的结构化枚举工具：用于“所有任务 / 未完成任务 / 所有表格 / 所有代码块 / 所有标题”等问题。',
+      '   - 用 `types: ["taskItem"]` 并按需给出 `checked: false` 查询未完成任务；不要用语义检索伪造“所有”。',
+      '   - 返回 total、returned、truncated、corpusRevision 和 citationId。只有分页完成（truncated=false 且 returned=total）时才能说“全部”。',
+      '   - 节点证据中的 nodeId 可用于精确定位；仍只能依据返回 evidence 作答和引用。',
+    ].join('\n')
+  }
   return prompt
 }
 

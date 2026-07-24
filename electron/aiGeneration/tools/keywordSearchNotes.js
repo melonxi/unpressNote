@@ -1,4 +1,5 @@
 const { budgetExceededResult } = require('./corpusAccessSession')
+const { attachEvidenceState } = require('./assessmentEngine')
 
 const TOOL_DESCRIPTION = [
   'Search the user’s notes by exact lexical terms using the local BM25 index.',
@@ -52,6 +53,13 @@ function buildKeywordSearchNotesTool({
       const k = Number.isInteger(args?.k) && args.k > 0 ? args.k : 8
       const noteId = typeof args?.noteId === 'string' && args.noteId ? args.noteId : null
       const pathPrefix = typeof args?.pathPrefix === 'string' && args.pathPrefix ? args.pathPrefix : null
+      session.setQuestion?.(terms, { overwrite: false })
+      const attempt = session.beginAttempt({
+        toolName: 'keywordSearchNotes',
+        strategy: 'keyword-topk',
+        query: terms,
+        filters: { noteId, pathPrefix, k, maxPerNote },
+      })
       let rawResults = []
       try {
         rawResults = await ragVector.performKeywordRAG(terms, k, noteId, {
@@ -59,22 +67,32 @@ function buildKeywordSearchNotesTool({
           maxPerNote,
         })
       } catch (error) {
-        return {
+        const result = {
           status: 'error',
           count: 0,
           evidence: [],
           terms,
           instruction: `精确检索失败：${error?.message || 'unknown error'}。不要猜测答案。`,
         }
+        return attachEvidenceState(result, {
+          session,
+          question: terms,
+          toolName: 'keywordSearchNotes',
+          strategy: 'keyword-topk',
+          attempt,
+        })
       }
 
       const localEvidence = toEvidenceList(rawResults, { getNoteTitle })
-      const evidence = session.mapEvidence(localEvidence)
+      const evidence = session.mapEvidence(localEvidence, {
+        sourceTool: 'keywordSearchNotes',
+        attemptId: attempt.attemptId,
+      })
       let trace = null
       if (typeof getLastTrace === 'function') {
         try { trace = getLastTrace() ?? null } catch { trace = null }
       }
-      return {
+      const result = {
         status: evidence.length ? 'evidence_found' : 'no_evidence',
         terms,
         pathPrefix,
@@ -86,6 +104,14 @@ function buildKeywordSearchNotesTool({
         followUpsUsed: session.followUpsUsed,
         maxFollowUps: session.maxFollowUps,
       }
+      return attachEvidenceState(result, {
+        session,
+        question: terms,
+        toolName: 'keywordSearchNotes',
+        trace,
+        strategy: 'keyword-topk',
+        attempt,
+      })
     },
   })
 }

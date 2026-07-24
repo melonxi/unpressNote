@@ -8,6 +8,7 @@ import { useNoteStore } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '@/services/aiGeneration'
+import { runGroundedRetrieval } from '@/services/knowledgeRetrieval'
 import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
@@ -239,6 +240,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     return {
       fullContent: result.fullContent ?? result.text,
       usageInfo: result.usageInfo,
+      guardOutcome: result.guardOutcome || null,
     }
   }
 
@@ -248,6 +250,28 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
     if (modeOrUseRag === true) return 'forced-rag'
     return 'no-rag'
+  }
+
+  function shouldUseGroundedV2() {
+    if (!window.electronAPI?.knowledgeRetrieval?.grounded) return false
+    // A local emergency rollback is intentionally available before a settings
+    // UI is added: localStorage.aidoc.groundedRagPath = 'legacy'.
+    try {
+      return window.localStorage?.getItem('aidoc.groundedRagPath') !== 'legacy'
+    } catch {
+      return true
+    }
+  }
+
+  function buildKnowledgeCatalogSnapshot() {
+    return Object.values(noteStore.noteTreeMap || {})
+      .filter((note) => !note?.is_trash && note?.is_in_knowledge_base)
+      .map((note) => ({
+        id: String(note.id),
+        title: String(note.title || note.id),
+        parentId: note.parent_id == null ? null : String(note.parent_id),
+        updatedAt: note.updated_at || null,
+      }))
   }
 
   const sendMessage = async (content, modeOrUseRag = false, isEdit = false, noteId = null) => {
@@ -285,36 +309,53 @@ export const useDocChatStore = defineStore('docChat', () => {
       let ragInfo = null
       let citations = []
       if (useRag) {
-        const standalone = await standaloneQuery({
-          question: content,
-          history: toRaw(currentDocChat.value.messages).slice(0, -1),
-          generate: async ({ messages }) => {
-            const result = await generateChatCompletion({
-              profile: currentChatProfile.value,
-              messages,
-            })
-            return { text: result.fullContent ?? result.text ?? '' }
-          },
-        })
-        assistantMessage.standaloneQuery = standalone
+        if (shouldUseGroundedV2()) {
+          const retrieval = await runGroundedRetrieval({
+            profile: currentChatProfile.value,
+            question: content,
+            history: toRaw(currentDocChat.value.messages).slice(0, -1),
+            scope: noteId ? { noteId } : null,
+            limits: { k: 5 },
+            signal: abortController.value.signal,
+          })
+          citations = Array.isArray(retrieval.evidence) ? retrieval.evidence : []
+          assistantMessage.standaloneQuery = { rewritten: retrieval.rewrittenQuery }
+          assistantMessage.queryExpansion = { queries: retrieval.expandedQueries || [] }
+          assistantMessage.evidenceState = retrieval.evidenceState || null
+          assistantMessage.retrievalAttempts = retrieval.attempts || []
+          assistantMessage.retrievalTrace = retrieval.retrievalTrace || null
+        } else {
+          const standalone = await standaloneQuery({
+            question: content,
+            history: toRaw(currentDocChat.value.messages).slice(0, -1),
+            generate: async ({ messages }) => {
+              const result = await generateChatCompletion({
+                profile: currentChatProfile.value,
+                messages,
+              })
+              return { text: result.fullContent ?? result.text ?? '' }
+            },
+          })
+          assistantMessage.standaloneQuery = standalone
 
-        const expansion = await expandQuery({
-          question: standalone.rewritten,
-          generate: async ({ messages }) => {
-            const result = await generateChatCompletion({
-              profile: currentChatProfile.value,
-              messages,
-            })
-            return { text: result.fullContent ?? result.text ?? '' }
-          },
-        })
-        assistantMessage.queryExpansion = expansion
+          const expansion = await expandQuery({
+            question: standalone.rewritten,
+            generate: async ({ messages }) => {
+              const result = await generateChatCompletion({
+                profile: currentChatProfile.value,
+                messages,
+              })
+              return { text: result.fullContent ?? result.text ?? '' }
+            },
+          })
+          assistantMessage.queryExpansion = expansion
 
-        const queriesForRetrieval = expansion.queries
-        const results = await ragStore.performRAG(queriesForRetrieval, 5, noteId)
-        citations = toEvidenceList(results, {
-          getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
-        })
+          const queriesForRetrieval = expansion.queries
+          const results = await ragStore.performRAG(queriesForRetrieval, 5, noteId)
+          citations = toEvidenceList(results, {
+            getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
+          })
+        }
         ragInfo = citations.map((item) => ({
           ...item,
           score: item.score,
@@ -364,8 +405,23 @@ export const useDocChatStore = defineStore('docChat', () => {
       const flushInterval = setInterval(flushBuffer, 100) // 每100ms刷新一次
 
       const requestOptions = useAgentic
-        ? { tools: ['searchNotes', 'readNote'], noteId }
-        : {}
+        ? {
+            tools: ['searchKnowledge', 'readNote'],
+            noteId,
+            knowledgeCatalog: buildKnowledgeCatalogSnapshot(),
+          }
+        : useRag
+          ? {
+              finalGuard: {
+                enforce: Boolean(
+                  assistantMessage.evidenceState?.answerPolicy === 'abstain_no_evidence'
+                  || assistantMessage.evidenceState?.completeness?.required,
+                ),
+                evidenceState: assistantMessage.evidenceState || null,
+                citationIds: citations.map((item) => item.citationId),
+              },
+            }
+          : {}
 
       const requestHooks = useAgentic
         ? {
@@ -395,6 +451,7 @@ export const useDocChatStore = defineStore('docChat', () => {
                 slot.rewrittenQuery = result.rewrittenQuery
                 slot.expandedQueries = result.expandedQueries
                 slot.trace = result.trace || null
+                slot.evidenceState = result.evidenceState || null
               }
 
               // 提案式写工具（里程碑 3）：把提案挂到消息上，等用户在 UI 确认
@@ -432,7 +489,7 @@ export const useDocChatStore = defineStore('docChat', () => {
           }
         : {}
 
-      const { fullContent, usageInfo } = await sendChatRequest(
+      const { fullContent, usageInfo, guardOutcome } = await sendChatRequest(
         messagesForAI,
         async (chunk) => {
           const newContent = chunk.choices[0]?.delta?.content || ''
@@ -448,6 +505,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       assistantMessage.content = fullContent
       assistantMessage.completedAt = new Date().toISOString()
       assistantMessage.usageInfo = usageInfo || null
+      assistantMessage.guardOutcome = guardOutcome || null
       assistantMessage.provider = currentChatProfile.value?.interfaceType
         || currentChatProfile.value?.provider
         || null

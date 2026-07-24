@@ -180,6 +180,9 @@ async function runEvidenceGatedSearch(input) {
     env = process.env,
     now = Date.now,
     signal: parentSignal = null,
+    // Grounded RAG may perform one bounded repair; Agent adapters use the
+    // same primitives but must leave cross-tool decisions to the ReAct loop.
+    allowFallback = true,
   } = input
 
   if (!ragVector || typeof ragVector.performRAG !== 'function') {
@@ -301,7 +304,7 @@ async function runEvidenceGatedSearch(input) {
   const isFinalLabel = initialLabel === 'enough' || initialLabel === 'no_evidence'
   const canAffordFallback = clock.remaining() >= MIN_FALLBACK_BUDGET_MS
 
-  if (!isFinalLabel && fallbackAction !== 'none' && fallbackAction !== 'abstain') {
+  if (allowFallback && !isFinalLabel && fallbackAction !== 'none' && fallbackAction !== 'abstain') {
     if (!canAffordFallback) {
       budgetAbortedFallback = true
       traceWarnings.push({
@@ -431,7 +434,7 @@ async function runEvidenceGatedSearch(input) {
   }
 
   const adaptiveTrace = {
-    policy: 'evidence-gated-v1',
+    policy: allowFallback ? 'evidence-gated-v1' : 'single-pass-v1',
     thresholds: finalThresholds,
     // Flat heuristic defaults kept for older consumers / dashboards.
     thresholdsHeuristicDefault: READINESS_THRESHOLDS,
