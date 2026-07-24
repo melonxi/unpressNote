@@ -117,6 +117,27 @@ export interface WebClipProgress {
   message?: string
 }
 
+export type InferenceModelState = 'ready' | 'missing' | 'partial'
+
+export interface InferenceStatus {
+  embed: InferenceModelState
+  rerank: InferenceModelState
+}
+
+export interface InferenceProgressEvent {
+  stage: string
+  model: string
+  file: string
+  downloadedBytes: number
+  totalBytes: number
+}
+
+export interface RagRebuildProgressEvent {
+  store: string
+  processed: number
+  total: number
+}
+
 export interface McpEnableOptions {
   port?: number
 }
@@ -209,17 +230,17 @@ export interface ElectronAPI {
   onClipProgress(callback: ((event: IpcRendererEvent, status: WebClipProgress) => void) | null): void
 
   inference: {
-    status(): Promise<unknown>
-    ensureReady(): Promise<unknown>
+    status(): Promise<InferenceStatus>
+    ensureReady(): Promise<boolean>
     purge(kind: unknown): Promise<unknown>
     setMirror(mirror: unknown): Promise<unknown>
-    onProgress(callback: PayloadListener<unknown>): Unsubscribe
+    onProgress(callback: PayloadListener<InferenceProgressEvent>): Unsubscribe
   }
 
   rag: {
-    needsRebuild(): Promise<unknown>
-    rebuild(): Promise<unknown>
-    onRebuildProgress(callback: PayloadListener<unknown>): Unsubscribe
+    needsRebuild(): Promise<boolean>
+    rebuild(): Promise<boolean>
+    onRebuildProgress(callback: PayloadListener<RagRebuildProgressEvent>): Unsubscribe
   }
 
   eval: {

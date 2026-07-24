@@ -24,23 +24,33 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, computed, provide } from 'vue'
+import type { InferenceStatus, Unsubscribe } from '@/types/ipc'
 
-const status = ref({ embed: 'unknown', rerank: 'unknown' })
+interface InferenceBanner {
+  visible: boolean
+  type?: 'warning'
+  icon?: string
+  title?: string
+  description?: string
+  action?: { label: string; fn: () => Promise<void> }
+}
+
+const status = ref<InferenceStatus>({ embed: 'missing', rerank: 'missing' })
 const needsRebuild = ref(false)
 const busy = ref(false)
-const downloadPercent = ref(null)
+const downloadPercent = ref<number | null>(null)
 
-let unsubscribeProgress = null
-let unsubscribeRebuildProgress = null
+let unsubscribeProgress: Unsubscribe | null = null
+let unsubscribeRebuildProgress: Unsubscribe | null = null
 
-async function refresh() {
+async function refresh(): Promise<void> {
   try {
     status.value = await window.electronAPI.inference.status()
     needsRebuild.value = await window.electronAPI.rag.needsRebuild()
-  } catch (e) {
-    console.warn('inference status refresh failed:', e.message)
+  } catch (error) {
+    console.warn('inference status refresh failed:', error instanceof Error ? error.message : error)
   }
 }
 
@@ -51,7 +61,7 @@ const ragReady = computed(() =>
 )
 provide('ragReady', ragReady)
 
-const banner = computed(() => {
+const banner = computed<InferenceBanner>(() => {
   if (status.value.embed !== 'ready' || status.value.rerank !== 'ready') {
     return {
       visible: true,
@@ -75,7 +85,7 @@ const banner = computed(() => {
   return { visible: false }
 })
 
-async function onDownload() {
+async function onDownload(): Promise<void> {
   busy.value = true
   downloadPercent.value = 0
   try {
@@ -87,7 +97,7 @@ async function onDownload() {
   }
 }
 
-async function onRebuild() {
+async function onRebuild(): Promise<void> {
   busy.value = true
   try {
     await window.electronAPI.rag.rebuild()
@@ -100,12 +110,12 @@ async function onRebuild() {
 onMounted(() => {
   refresh()
   unsubscribeProgress = window.electronAPI.inference.onProgress((e) => {
-    if (e && e.totalBytes) {
+    if (e.totalBytes) {
       downloadPercent.value = Math.min(100, Math.floor((e.downloadedBytes / e.totalBytes) * 100))
     }
   })
   unsubscribeRebuildProgress = window.electronAPI.rag.onRebuildProgress((e) => {
-    if (e && e.total) {
+    if (e.total) {
       downloadPercent.value = Math.min(100, Math.floor((e.processed / e.total) * 100))
     }
   })
