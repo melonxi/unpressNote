@@ -3,33 +3,128 @@ const path = require('node:path')
 
 const { aggregateAgenticGates } = require('./rag-eval-agentic-lib')
 
-function fmtRate(value) {
+type NumericMetric = number | null | undefined
+
+interface LlmJudgeMetrics {
+  scored: number
+  passRate: NumericMetric
+  correctness: NumericMetric
+  faithfulness: NumericMetric
+  citationSupport: NumericMetric
+}
+
+interface PositiveMetrics {
+  count: number
+  hitRate: NumericMetric
+}
+
+interface NegativeMetrics {
+  count: number
+  toolCallRate: NumericMetric
+}
+
+interface RouterMetrics {
+  scored: number
+  searchDecisionAccuracy: NumericMetric
+  noteAnswerDecisionAccuracy: NumericMetric
+  abstentionAccuracy: NumericMetric
+}
+
+interface AnswerQualityMetrics {
+  scored: number
+  deterministicPassRate: NumericMetric
+  assertionCoverage: NumericMetric
+  citationSupportPassRate: NumericMetric
+  llmJudge: LlmJudgeMetrics
+}
+
+interface ModeSummary {
+  positive: PositiveMetrics
+  negative: NegativeMetrics
+  router: RouterMetrics
+  answerQuality: AnswerQualityMetrics
+}
+
+interface AgenticGateSummary {
+  byMode?: Record<string, Partial<ModeSummary>>
+}
+
+interface AgenticConfig {
+  evalObjectives?: unknown
+  judgeMode?: unknown
+  evalSplit?: unknown
+  skipModes?: unknown
+  reportPath?: unknown
+}
+
+interface AgenticReport {
+  generatedAt?: unknown
+  config?: AgenticConfig
+  perQuestion?: unknown
+}
+
+export interface AgenticReportInput {
+  file?: string
+  report: AgenticReport
+}
+
+interface AgenticReportSummary {
+  file: string
+  path: string | null
+  generatedAt: string | null
+  fixtureCount: number
+  kind: string
+  split: string
+  objectives: string[]
+  judgeMode: string
+  skipModes: unknown[]
+  agentic: ModeSummary
+  forcedRag: ModeSummary
+  summary: AgenticGateSummary
+}
+
+interface CurrentSignals {
+  fullRun: AgenticReportSummary | null
+  router: AgenticReportSummary | null
+  abstention: AgenticReportSummary | null
+  answerQuality: AgenticReportSummary | null
+  llmJudge: AgenticReportSummary | null
+}
+
+export interface AgenticRollup {
+  reports: AgenticReportSummary[]
+  currentSignals: CurrentSignals
+}
+
+function fmtRate(value: NumericMetric): string {
   return value === null || value === undefined ? 'n/a' : `${(value * 100).toFixed(1)}%`
 }
 
-function fmtNumber(value) {
+function fmtNumber(value: unknown): string {
   if (value === null || value === undefined) return 'n/a'
   if (!Number.isFinite(Number(value))) return String(value)
   return Number(value).toFixed(3).replace(/\.?0+$/, '')
 }
 
-function tableRow(cells) {
+function tableRow(cells: unknown[]): string {
   return `| ${cells.map((cell) => String(cell ?? 'n/a')).join(' | ')} |`
 }
 
-function basename(file) {
+function basename(file: unknown): string {
   return path.basename(String(file || 'unknown'))
 }
 
-function objectiveList(config = {}) {
-  return Array.isArray(config.evalObjectives) ? config.evalObjectives : []
+function objectiveList(config: AgenticConfig = {}): string[] {
+  return Array.isArray(config.evalObjectives)
+    ? config.evalObjectives.filter((item): item is string => typeof item === 'string')
+    : []
 }
 
-function classifyReport(config = {}) {
+function classifyReport(config: AgenticConfig = {}): string {
   const objectives = objectiveList(config)
   const hasRouter = objectives.includes('router') || objectives.includes('abstention')
   const hasAnswerQuality = objectives.includes('answer-quality') || objectives.includes('citation-support')
-  const hasLlmJudge = ['llm', 'both'].includes(config.judgeMode)
+  const hasLlmJudge = typeof config.judgeMode === 'string' && ['llm', 'both'].includes(config.judgeMode)
 
   if (hasRouter) return 'router / abstention'
   if (hasAnswerQuality && hasLlmJudge) return 'answer-quality + LLM judge'
@@ -38,34 +133,41 @@ function classifyReport(config = {}) {
   return objectives.join(', ')
 }
 
-function modeSummary(summary, mode) {
-  const modeBlock = summary?.byMode?.[mode] || {}
+function modeSummary(summary: AgenticGateSummary, mode: string): ModeSummary {
+  const modeBlock = summary.byMode?.[mode] || {}
   return {
-    positive: modeBlock.positive || {},
-    negative: modeBlock.negative || {},
-    router: modeBlock.router || {},
-    answerQuality: modeBlock.answerQuality || {},
+    positive: { count: 0, hitRate: null, ...modeBlock.positive },
+    negative: { count: 0, toolCallRate: null, ...modeBlock.negative },
+    router: { scored: 0, searchDecisionAccuracy: null, noteAnswerDecisionAccuracy: null, abstentionAccuracy: null, ...modeBlock.router },
+    answerQuality: {
+      scored: 0,
+      deterministicPassRate: null,
+      assertionCoverage: null,
+      citationSupportPassRate: null,
+      llmJudge: { scored: 0, passRate: null, correctness: null, faithfulness: null, citationSupport: null },
+      ...modeBlock.answerQuality,
+    },
   }
 }
 
-function summarizeAgenticReport({ file, report }) {
+export function summarizeAgenticReport({ file, report }: AgenticReportInput): AgenticReportSummary {
   if (!report || typeof report !== 'object') {
     throw new Error(`Invalid agentic report for ${file || 'unknown file'}`)
   }
   const config = report.config || {}
   const perQuestion = Array.isArray(report.perQuestion) ? report.perQuestion : []
-  const summary = aggregateAgenticGates(perQuestion)
+  const summary = aggregateAgenticGates(perQuestion) as AgenticGateSummary
   const objectives = objectiveList(config)
 
   return {
     file: basename(file || config.reportPath),
-    path: file || config.reportPath || null,
-    generatedAt: report.generatedAt || null,
+    path: file || (typeof config.reportPath === 'string' ? config.reportPath : null),
+    generatedAt: typeof report.generatedAt === 'string' ? report.generatedAt : null,
     fixtureCount: perQuestion.length,
     kind: classifyReport(config),
-    split: config.evalSplit || 'all',
+    split: typeof config.evalSplit === 'string' ? config.evalSplit : 'all',
     objectives,
-    judgeMode: config.judgeMode || 'deterministic',
+    judgeMode: typeof config.judgeMode === 'string' ? config.judgeMode : 'deterministic',
     skipModes: Array.isArray(config.skipModes) ? config.skipModes : [],
     agentic: modeSummary(summary, 'agentic'),
     forcedRag: modeSummary(summary, 'forced-rag'),
@@ -73,19 +175,19 @@ function summarizeAgenticReport({ file, report }) {
   }
 }
 
-function timestampMs(reportSummary) {
+function timestampMs(reportSummary: AgenticReportSummary | null | undefined): number {
   const value = Date.parse(reportSummary?.generatedAt || '')
   return Number.isFinite(value) ? value : 0
 }
 
-function latestReport(reports, predicate) {
+function latestReport(reports: AgenticReportSummary[], predicate: (report: AgenticReportSummary) => boolean): AgenticReportSummary | null {
   return reports
     .filter(predicate)
     .sort((a, b) => timestampMs(b) - timestampMs(a))[0] || null
 }
 
-function reportIdentity(report) {
-  const judge = report.agentic.answerQuality.llmJudge || {}
+function reportIdentity(report: AgenticReportSummary): string {
+  const judge = report.agentic.answerQuality.llmJudge
   return [
     report.generatedAt,
     report.kind,
@@ -103,12 +205,12 @@ function reportIdentity(report) {
   ].join('|')
 }
 
-function reportSpecificity(report) {
+function reportSpecificity(report: AgenticReportSummary): number {
   return report.file === 'latest-agentic-report.json' ? 0 : 1
 }
 
-function dedupeReports(reports) {
-  const byIdentity = new Map()
+function dedupeReports(reports: AgenticReportSummary[]): AgenticReportSummary[] {
+  const byIdentity = new Map<string, AgenticReportSummary>()
   for (const report of reports) {
     const key = reportIdentity(report)
     const existing = byIdentity.get(key)
@@ -119,11 +221,11 @@ function dedupeReports(reports) {
   return [...byIdentity.values()]
 }
 
-function hasRate(value) {
+function hasRate(value: NumericMetric): boolean {
   return value !== null && value !== undefined
 }
 
-function summarizeAgenticReports(reportInputs = []) {
+export function summarizeAgenticReports(reportInputs: AgenticReportInput[] = []): AgenticRollup {
   const reports = dedupeReports(reportInputs.map(summarizeAgenticReport))
     .sort((a, b) => timestampMs(b) - timestampMs(a) || a.file.localeCompare(b.file))
 
@@ -142,13 +244,13 @@ function summarizeAgenticReports(reportInputs = []) {
           && hasRate(report.agentic.router.abstentionAccuracy)
       }),
       answerQuality: latestReport(reports, (report) => hasRate(report.agentic.answerQuality.deterministicPassRate)),
-      llmJudge: latestReport(reports, (report) => report.agentic.answerQuality.llmJudge?.scored > 0),
+      llmJudge: latestReport(reports, (report) => report.agentic.answerQuality.llmJudge.scored > 0),
     },
   }
 }
 
-function currentSignalRows(currentSignals = {}) {
-  const rows = []
+function currentSignalRows(currentSignals: CurrentSignals): unknown[][] {
+  const rows: unknown[][] = []
   const full = currentSignals.fullRun
   rows.push([
     'full agentic',
@@ -198,8 +300,8 @@ function currentSignalRows(currentSignals = {}) {
   return rows
 }
 
-function renderReportMatrix(reports = []) {
-  const lines = []
+function renderReportMatrix(reports: AgenticReportSummary[] = []): string[] {
+  const lines: string[] = []
   lines.push(tableRow([
     'report',
     'kind',
@@ -218,7 +320,7 @@ function renderReportMatrix(reports = []) {
   lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']))
 
   for (const report of reports) {
-    const judge = report.agentic.answerQuality.llmJudge || {}
+    const judge = report.agentic.answerQuality.llmJudge
     lines.push(tableRow([
       report.file,
       report.kind,
@@ -238,7 +340,7 @@ function renderReportMatrix(reports = []) {
   return lines
 }
 
-function renderAgenticRollupMd({ generatedAt, rollup } = {}) {
+export function renderAgenticRollupMd({ generatedAt, rollup }: { generatedAt?: string; rollup?: AgenticRollup } = {}): string {
   const data = rollup || summarizeAgenticReports([])
   const lines = []
   lines.push('# RAG Agentic Eval Rollup')
@@ -266,25 +368,18 @@ function renderAgenticRollupMd({ generatedAt, rollup } = {}) {
   return lines.join('\n')
 }
 
-function discoverAgenticReportPaths(reportDir = 'docs/rag/eval') {
-  return fs.readdirSync(reportDir)
-    .filter((file) => file.startsWith('latest-agentic-report') && file.endsWith('.json'))
-    .map((file) => path.join(reportDir, file))
+export function discoverAgenticReportPaths(reportDir = 'docs/rag/eval'): string[] {
+  return fs.readdirSync(reportDir, { encoding: 'utf8' })
+    .filter((file: string) => file.startsWith('latest-agentic-report') && file.endsWith('.json'))
+    .map((file: string) => path.join(reportDir, file))
     .sort()
 }
 
-function readAgenticReports(reportPaths) {
+export function readAgenticReports(reportPaths: string[]): AgenticReportInput[] {
   return reportPaths.map((reportPath) => ({
     file: reportPath,
     report: JSON.parse(fs.readFileSync(reportPath, 'utf8')),
   }))
 }
 
-module.exports = {
-  classifyReport,
-  discoverAgenticReportPaths,
-  readAgenticReports,
-  renderAgenticRollupMd,
-  summarizeAgenticReport,
-  summarizeAgenticReports,
-}
+export { classifyReport }

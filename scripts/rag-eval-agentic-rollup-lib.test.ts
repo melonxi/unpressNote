@@ -1,13 +1,13 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const {
+import {
   renderAgenticRollupMd,
   summarizeAgenticReport,
   summarizeAgenticReports,
-} = require('./rag-eval-agentic-rollup-lib')
+} from './rag-eval-agentic-rollup-lib'
 
-function agenticModeEval(overrides = {}) {
+function agenticModeEval(overrides: Record<string, unknown> = {}) {
   return {
     isPositive: true,
     evidenceHit: true,
@@ -31,7 +31,17 @@ function agenticModeEval(overrides = {}) {
   }
 }
 
-function makeReport({ file = 'latest-agentic-report.sample.json', generatedAt, config, modes }) {
+function makeReport({
+  file = 'latest-agentic-report.sample.json',
+  generatedAt,
+  config,
+  modes,
+}: {
+  file?: string
+  generatedAt: string
+  config?: Record<string, unknown>
+  modes: Record<string, unknown>
+}) {
   return {
     file,
     report: {
@@ -141,6 +151,9 @@ test('summarizeAgenticReports selects latest current signals by capability', () 
     }),
   ])
 
+  assert.ok(reports.currentSignals.router)
+  assert.ok(reports.currentSignals.answerQuality)
+  assert.ok(reports.currentSignals.llmJudge)
   assert.equal(reports.currentSignals.router.file, 'router-after-fix.json')
   assert.equal(reports.currentSignals.answerQuality.file, 'latest-deterministic.json')
   assert.equal(reports.currentSignals.llmJudge.file, 'old-pro.json')
@@ -168,6 +181,7 @@ test('summarizeAgenticReports deduplicates generic latest report aliases', () =>
 
   assert.equal(rollup.reports.length, 1)
   assert.equal(rollup.reports[0].file, 'latest-agentic-report.deepseek-v4-flash.holdout-answer-quality.after-fix.json')
+  assert.ok(rollup.currentSignals.answerQuality)
   assert.equal(rollup.currentSignals.answerQuality.file, 'latest-agentic-report.deepseek-v4-flash.holdout-answer-quality.after-fix.json')
 })
 

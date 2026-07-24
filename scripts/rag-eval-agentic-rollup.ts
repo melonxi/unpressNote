@@ -1,26 +1,24 @@
 #!/usr/bin/env node
 
-/* eslint-disable no-console */
+import fs from 'node:fs'
+import path from 'node:path'
 
-const fs = require('node:fs')
-const path = require('node:path')
-
-const {
+import {
   discoverAgenticReportPaths,
   readAgenticReports,
   renderAgenticRollupMd,
   summarizeAgenticReports,
-} = require('./rag-eval-agentic-rollup-lib')
+} from './rag-eval-agentic-rollup-lib'
 
-function splitList(value) {
+function splitList(value: unknown): string[] {
   return String(value || '').split(',').map((item) => item.trim()).filter(Boolean)
 }
 
-function ensureParentDir(filePath) {
+function ensureParentDir(filePath: string): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
 }
 
-function resolveConfig(env = process.env) {
+function resolveConfig(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): { reportPaths: string[]; outputPath: string } {
   const reportDir = env.AIDOC_AGENTIC_ROLLUP_DIR || 'docs/rag/eval'
   const reportPaths = splitList(env.AIDOC_AGENTIC_ROLLUP_REPORTS)
   return {
@@ -29,7 +27,7 @@ function resolveConfig(env = process.env) {
   }
 }
 
-function main() {
+function main(): void {
   const config = resolveConfig(process.env)
   const reports = readAgenticReports(config.reportPaths)
   const rollup = summarizeAgenticReports(reports)
@@ -48,6 +46,4 @@ if (require.main === module) {
   main()
 }
 
-module.exports = {
-  resolveConfig,
-}
+export { resolveConfig }

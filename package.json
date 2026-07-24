@@ -58,7 +58,7 @@
     "eval:rag:baseline": "tsx scripts/rag-eval-baseline.ts",
     "eval:rag:retrieval": "tsx scripts/rag-eval-retrieval.js",
     "eval:rag:agentic": "tsx scripts/rag-eval-agentic.js",
-    "eval:rag:agentic-rollup": "tsx scripts/rag-eval-agentic-rollup.js",
+    "eval:rag:agentic-rollup": "tsx scripts/rag-eval-agentic-rollup.ts",
     "eval:rag:obbase-real": "tsx scripts/rag-eval-obbase-real.ts",
     "eval:rag:recall-probe": "tsx scripts/rag-recall-probe.js",
     "eval:rag:fallback": "tsx scripts/rag-diagnose-fallback.js",
