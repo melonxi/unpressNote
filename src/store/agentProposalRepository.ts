@@ -1,13 +1,12 @@
 import Dexie, { type Table } from 'dexie'
 
+import type { McpProposalPayload } from '../types/ipc'
+
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected'
 
-export interface AgentProposalInput {
-  proposalId: string
-  proposedAt?: string
+export interface AgentProposalInput extends Omit<McpProposalPayload, 'proposalStatus'> {
   acceptAttempts?: number
   lastErrorCode?: string | null
-  [field: string]: unknown
 }
 
 export interface AgentProposalRecord extends AgentProposalInput {
@@ -15,6 +14,8 @@ export interface AgentProposalRecord extends AgentProposalInput {
   proposedAt: string
   acceptAttempts: number
   lastErrorCode: string | null
+  createdNoteId?: string
+  resolvedAt?: string
 }
 
 export interface AgentProposalDatabase extends Dexie {

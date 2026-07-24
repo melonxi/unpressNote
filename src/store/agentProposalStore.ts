@@ -1,28 +1,41 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
-import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposal'
+import { executeNoteProposal } from '../services/noteProposals/executeNoteProposal'
 import { useNoteStore } from './noteStore'
-import { createAgentProposalDatabase, createAgentProposalRepository } from './agentProposalRepository'
+import {
+  createAgentProposalDatabase,
+  createAgentProposalRepository,
+  type AgentProposalInput,
+  type AgentProposalRecord,
+} from './agentProposalRepository'
+import type { Unsubscribe } from '../types/ipc'
+
+type ProposalExecutor = (params: {
+  proposal: AgentProposalRecord
+  noteStore: unknown
+}) => Promise<string>
+
+const executeAgentProposal = executeNoteProposal as ProposalExecutor
 
 export const useAgentProposalStore = defineStore('agentProposal', () => {
   const noteStore = useNoteStore()
-  const proposals = ref([])
+  const proposals = ref<AgentProposalRecord[]>([])
   const initialized = ref(false)
   const database = createAgentProposalDatabase()
   const repository = createAgentProposalRepository(database)
-  let unsubscribe = null
+  let unsubscribe: Unsubscribe | null = null
 
   const pendingProposals = computed(() => proposals.value.filter((item) => item.proposalStatus === 'pending'))
   const pendingCount = computed(() => pendingProposals.value.length)
 
-  function upsert(proposal) {
+  function upsert(proposal: AgentProposalRecord) {
     const index = proposals.value.findIndex((item) => item.proposalId === proposal.proposalId)
     if (index === -1) proposals.value.unshift(proposal)
     else proposals.value[index] = proposal
   }
 
-  async function receiveProposal(payload) {
+  async function receiveProposal(payload: AgentProposalInput) {
     try {
       const saved = await repository.putPending(payload)
       upsert(saved)
@@ -53,22 +66,22 @@ export const useAgentProposalStore = defineStore('agentProposal', () => {
     initialized.value = true
   }
 
-  async function accept(proposalId) {
+  async function accept(proposalId: string): Promise<string | null> {
     const proposal = proposals.value.find((item) => item.proposalId === proposalId)
     if (!proposal || proposal.proposalStatus !== 'pending') return proposal?.createdNoteId || null
-    upsert(await repository.recordAttempt(proposalId))
+    upsert((await repository.recordAttempt(proposalId))!)
     try {
-      const createdNoteId = await executeNoteProposal({ proposal, noteStore })
+      const createdNoteId = await executeAgentProposal({ proposal, noteStore })
       const resolved = await repository.resolve(proposalId, 'accepted', { createdNoteId })
       upsert(resolved)
       return createdNoteId
     } catch (error) {
-      upsert(await repository.recordFailure(proposalId, 'execution_failed'))
+      upsert((await repository.recordFailure(proposalId, 'execution_failed'))!)
       throw error
     }
   }
 
-  async function reject(proposalId) {
+  async function reject(proposalId: string): Promise<AgentProposalRecord> {
     const resolved = await repository.resolve(proposalId, 'rejected')
     upsert(resolved)
     return resolved

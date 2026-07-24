@@ -111,9 +111,27 @@ export interface McpEnableOptions {
   port?: number
 }
 
-export interface McpProposalAcknowledgement {
+export type NoteProposalAction = 'createNote' | 'appendToNote' | 'editNote'
+
+/**
+ * Proposal payload delivered from the MCP main-process bridge to the renderer.
+ * Additional proposal metadata is deliberately preserved for forward-compatible
+ * persistence, while fields consumed by the renderer are named explicitly.
+ */
+export interface McpProposalPayload {
   proposalId: string
-  ok: boolean
+  proposalStatus?: 'pending'
+  proposedAt?: string
+  action?: NoteProposalAction
+  source?: string
+  title?: string
+  content?: string
+  targetNoteId?: string
+  originalText?: string
+}
+
+export interface McpProposalAcknowledgement {
+  acknowledged: boolean
 }
 
 export interface InvokeContract {
@@ -226,8 +244,8 @@ export interface ElectronAPI {
     rotateToken(): Promise<unknown>
     getClaudeCodeConfig(): Promise<unknown>
     markProposalInboxReady(): Promise<unknown>
-    ackProposal(proposalId: string, ok: boolean): Promise<unknown>
+    ackProposal(proposalId: string, ok: boolean): Promise<McpProposalAcknowledgement>
     onStatus(callback: PayloadListener<unknown>): Unsubscribe
-    onProposal(callback: PayloadListener<unknown>): Unsubscribe
+    onProposal(callback: PayloadListener<McpProposalPayload>): Unsubscribe
   }
 }

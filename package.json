@@ -44,7 +44,7 @@
     "test:rag": "tsx --test 'src/rag/**/*.test.{js,ts}' 'src/store/ragResultFormatting.test.{js,ts}'",
     "test:rag-retrieval": "node --test electron/RagVector.test.js 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js' 'scripts/rag-diagnose-*.test.js'",
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
-    "lint:core": "eslint electron/aiGeneration electron/embedding electron/knowledge electron/mcp electron/rag electron/security src/metrics src/rag src/services/aiGeneration src/services/noteProposals src/store/agentProposalStore.js src/store/agentProposalRepository.ts",
+    "lint:core": "eslint electron/aiGeneration electron/embedding electron/knowledge electron/mcp electron/rag electron/security src/metrics src/rag src/services/aiGeneration src/services/noteProposals src/store/agentProposalStore.ts src/store/agentProposalRepository.ts",
     "test:security": "node --test electron/security/*.test.js",
     "test:mcp": "tsx --test 'electron/knowledge/*.test.js' 'electron/mcp/*.test.js' 'src/services/noteProposals/*.test.js' 'src/store/agentProposalRepository.test.{js,ts}'",
     "test:metrics": "tsx --test 'src/metrics/*.test.{js,ts}'",
