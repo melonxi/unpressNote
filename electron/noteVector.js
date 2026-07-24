@@ -1,6 +1,8 @@
 const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
 const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const modelManifest = require('./inference/modelManifest');
+const { assertSafeNoteId, buildNoteIdEqualsWhere } = require('./rag/noteIdSql');
+const { resolveEmbeddingDimension } = require('./embedding/embeddingDimension');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -67,13 +69,16 @@ class NoteVectorStore {
     });
   }
 
-    // 添加这个新方法来获取嵌入维度
-    async getEmbeddingDimension() {
-      const testEmbedding = await this.embeddings.embedQuery("测试文本");
-      return testEmbedding.length;
-    }
+  async getEmbeddingDimension({ forceProbe = false } = {}) {
+    return resolveEmbeddingDimension({
+      embeddings: this.embeddings,
+      vectorStoreDirectory: this.vectorStoreDirectory,
+      forceProbe,
+    })
+  }
 
   async addNote(noteId, summary) {
+    assertSafeNoteId(noteId);
     console.log(`开始将笔记 ${noteId} 添加到向量存储中`);
     const vector = await this.embeddings.embedQuery(summary);
     console.log(`笔记摘要嵌入完成，向量长度为：${vector.length}`);
@@ -89,7 +94,8 @@ class NoteVectorStore {
 
   async removeNote(noteId) {
     try {
-      await this.table.delete(`noteid = "${noteId}"`);
+      assertSafeNoteId(noteId);
+      await this.table.delete(buildNoteIdEqualsWhere(noteId));
       console.log('笔记向量删除成功');
     } catch (error) {
       console.error('删除笔记向量时出错：', error);
@@ -99,6 +105,7 @@ class NoteVectorStore {
   
   async updateNote(noteId, newSummary) {
     try {
+      assertSafeNoteId(noteId);
       // 获取新的向量嵌入
       console.log(`开始更新笔记 ${noteId} 的摘要`);
       const newVector = await this.embeddings.embedQuery(newSummary);
@@ -110,7 +117,7 @@ class NoteVectorStore {
       };
       console.log(`准备更新的笔记记录：`, updateRecord);
       await this.table.update({
-        where: `noteid = '${noteId}'`,
+        where: buildNoteIdEqualsWhere(noteId),
         values: {
           vector: newVector,
           content: newSummary
@@ -152,8 +159,9 @@ class NoteVectorStore {
 
   async hasNote(noteId) {
     try {
+      assertSafeNoteId(noteId);
       const results = await this.table.query()
-        .where(`noteid = '${noteId}'`)
+        .where(buildNoteIdEqualsWhere(noteId))
         .limit(1)
         .toArray();
       return results.length > 0;

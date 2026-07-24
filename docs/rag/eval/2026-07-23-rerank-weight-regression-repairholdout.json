@@ -1,0 +1,1029 @@
+{
+  "generatedAt": "2026-07-23T13:43:41.826Z",
+  "vectorStore": "/tmp/unpressnote-obbase-bgem3/LanceDB/ragVectorStore",
+  "weightCandidates": {
+    "baseline": {
+      "rrf": 100,
+      "vectorSimilarity": 1,
+      "tokenOverlap": 4,
+      "headingOverlap": 3,
+      "sourceOverlap": 5,
+      "exactPhrase": 3
+    },
+    "vecBoost10": {
+      "rrf": 100,
+      "vectorSimilarity": 10,
+      "tokenOverlap": 4,
+      "headingOverlap": 3,
+      "sourceOverlap": 5,
+      "exactPhrase": 3
+    },
+    "lexTrim": {
+      "rrf": 100,
+      "vectorSimilarity": 10,
+      "tokenOverlap": 2,
+      "headingOverlap": 1.5,
+      "sourceOverlap": 5,
+      "exactPhrase": 3
+    }
+  },
+  "summary": {
+    "baseline": {
+      "full": 3,
+      "partial": 4,
+      "miss": 9,
+      "fullRate": 0.1875,
+      "sourceHitRate": 0.8125
+    },
+    "vecBoost10": {
+      "full": 1,
+      "partial": 4,
+      "miss": 11,
+      "fullRate": 0.0625,
+      "sourceHitRate": 0.6875
+    },
+    "lexTrim": {
+      "full": 1,
+      "partial": 4,
+      "miss": 11,
+      "fullRate": 0.0625,
+      "sourceHitRate": 0.6875
+    }
+  },
+  "regressions": {
+    "vecBoost10": [
+      {
+        "id": "obbase-005",
+        "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+        "baselineCov": 1,
+        "newCov": 0.4,
+        "delta": -0.6
+      },
+      {
+        "id": "obbase-013",
+        "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+        "baselineCov": 1,
+        "newCov": 0,
+        "delta": -1
+      },
+      {
+        "id": "obbase-016",
+        "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+        "baselineCov": 0.5,
+        "newCov": 0,
+        "delta": -0.5
+      }
+    ],
+    "lexTrim": [
+      {
+        "id": "obbase-005",
+        "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+        "baselineCov": 1,
+        "newCov": 0.4,
+        "delta": -0.6
+      },
+      {
+        "id": "obbase-013",
+        "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+        "baselineCov": 1,
+        "newCov": 0,
+        "delta": -1
+      },
+      {
+        "id": "obbase-016",
+        "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+        "baselineCov": 0.5,
+        "newCov": 0,
+        "delta": -0.5
+      }
+    ]
+  },
+  "perWeightResults": {
+    "baseline": [
+      {
+        "id": "obbase-001",
+        "query": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+        "sourceRel": "01_项目/旅行Agent/interview/agent-loop-design.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/agent-loop-design.md",
+          "01_项目/旅行Agent/copilot_research_phase.md",
+          "01_项目/旅行Agent/agent-interview-question-bank.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/agent-loop-design.md": 1,
+          "01_项目/旅行Agent/copilot_research_phase.md": 1,
+          "01_项目/旅行Agent/agent-interview-question-bank.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-002",
+        "query": "Travel Agent Pro 的上下文工程由哪六层组成？",
+        "sourceRel": "01_项目/旅行Agent/interview/context-engineering.md",
+        "cov": 0.3333333333333333,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/context-engineering.md": 5
+        }
+      },
+      {
+        "id": "obbase-003",
+        "query": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+        "sourceRel": "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+        "cov": 1,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/agent-architecture-design.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md": 2,
+          "01_项目/旅行Agent/interview/agent-architecture-design.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-004",
+        "query": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/01_loop.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 1
+        }
+      },
+      {
+        "id": "obbase-005",
+        "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/02_context.md",
+        "cov": 1,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/02_context.md",
+          "01_项目/旅行Agent/interview/orchestration.md",
+          "01_项目/旅行Agent/interview/prompt-engineering.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 1,
+          "02_Agent学习/知识/nanobot-guides/02_context.md": 1,
+          "01_项目/旅行Agent/interview/orchestration.md": 1,
+          "01_项目/旅行Agent/interview/prompt-engineering.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-006",
+        "query": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/03_memory.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 1,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2
+        }
+      },
+      {
+        "id": "obbase-007",
+        "query": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/04_skills.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/02_context.md",
+          "02_Agent学习/知识/nanobot-guides/04_skills.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/04_skills.md": 3,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 1,
+          "02_Agent学习/知识/nanobot-guides/02_context.md": 1
+        }
+      },
+      {
+        "id": "obbase-008",
+        "query": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/05_subagent.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/context-engineering.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 1,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/interview/context-engineering.md": 1
+        }
+      },
+      {
+        "id": "obbase-009",
+        "query": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/01_loop.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/README.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/01_loop.md": 1,
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md": 3,
+          "02_Agent学习/知识/nanobot-guides/README.md": 1
+        }
+      },
+      {
+        "id": "obbase-010",
+        "query": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 3,
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1
+        }
+      },
+      {
+        "id": "obbase-011",
+        "query": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0.25,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 5
+        }
+      },
+      {
+        "id": "obbase-012",
+        "query": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+        "sourceRel": "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md": 3,
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md": 1,
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md": 1
+        }
+      },
+      {
+        "id": "obbase-013",
+        "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 1,
+        "sourceHit": true,
+        "topRels": [
+          "00_收件箱/Agent 工程实践补强完整版.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "00_收件箱/Agent 工程实践补强完整版.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 1,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-014",
+        "query": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 2
+        }
+      },
+      {
+        "id": "obbase-015",
+        "query": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0.5,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 3,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1
+        }
+      },
+      {
+        "id": "obbase-016",
+        "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0.5,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 4,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1
+        }
+      }
+    ],
+    "vecBoost10": [
+      {
+        "id": "obbase-001",
+        "query": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+        "sourceRel": "01_项目/旅行Agent/interview/agent-loop-design.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/agent-loop-design.md",
+          "01_项目/旅行Agent/copilot_research_phase.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/agent-loop-design.md": 1,
+          "01_项目/旅行Agent/copilot_research_phase.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md": 1
+        }
+      },
+      {
+        "id": "obbase-002",
+        "query": "Travel Agent Pro 的上下文工程由哪六层组成？",
+        "sourceRel": "01_项目/旅行Agent/interview/context-engineering.md",
+        "cov": 0.3333333333333333,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/ultimate-evolution-interview-guide.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/context-engineering.md": 4,
+          "01_项目/旅行Agent/ultimate-evolution-interview-guide.md": 1
+        }
+      },
+      {
+        "id": "obbase-003",
+        "query": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+        "sourceRel": "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+        "cov": 1,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/agent-architecture-design.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md": 2,
+          "01_项目/旅行Agent/interview/agent-architecture-design.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-004",
+        "query": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/01_loop.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 1
+        }
+      },
+      {
+        "id": "obbase-005",
+        "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/02_context.md",
+        "cov": 0.4,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 2,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 2,
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md": 1
+        }
+      },
+      {
+        "id": "obbase-006",
+        "query": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/03_memory.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 2,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 1,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2
+        }
+      },
+      {
+        "id": "obbase-007",
+        "query": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/04_skills.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/02_context.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/04_skills.md": 2,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 2,
+          "02_Agent学习/知识/nanobot-guides/02_context.md": 1
+        }
+      },
+      {
+        "id": "obbase-008",
+        "query": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/05_subagent.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 1,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 4
+        }
+      },
+      {
+        "id": "obbase-009",
+        "query": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/01_loop.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/README.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md": 3,
+          "02_Agent学习/知识/nanobot-guides/01_loop.md": 1,
+          "02_Agent学习/知识/nanobot-guides/README.md": 1
+        }
+      },
+      {
+        "id": "obbase-010",
+        "query": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 3,
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1
+        }
+      },
+      {
+        "id": "obbase-011",
+        "query": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0.25,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 5
+        }
+      },
+      {
+        "id": "obbase-012",
+        "query": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+        "sourceRel": "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md": 3,
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md": 1,
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md": 1
+        }
+      },
+      {
+        "id": "obbase-013",
+        "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "00_收件箱/Agent 工程实践补强完整版.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "02_Agent学习/面试资产/Agent项目研究方法论.md"
+        ],
+        "dominantNoteCounts": {
+          "00_收件箱/Agent 工程实践补强完整版.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "02_Agent学习/面试资产/Agent项目研究方法论.md": 1
+        }
+      },
+      {
+        "id": "obbase-014",
+        "query": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 2
+        }
+      },
+      {
+        "id": "obbase-015",
+        "query": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0.5,
+        "sourceHit": true,
+        "topRels": [
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+        ],
+        "dominantNoteCounts": {
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 2,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1
+        }
+      },
+      {
+        "id": "obbase-016",
+        "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 4,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1
+        }
+      }
+    ],
+    "lexTrim": [
+      {
+        "id": "obbase-001",
+        "query": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+        "sourceRel": "01_项目/旅行Agent/interview/agent-loop-design.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/agent-loop-design.md",
+          "01_项目/旅行Agent/copilot_research_phase.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/agent-loop-design.md": 1,
+          "01_项目/旅行Agent/copilot_research_phase.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/2026-04-04-phase-update-mechanism-deep-dive.md": 1
+        }
+      },
+      {
+        "id": "obbase-002",
+        "query": "Travel Agent Pro 的上下文工程由哪六层组成？",
+        "sourceRel": "01_项目/旅行Agent/interview/context-engineering.md",
+        "cov": 0.3333333333333333,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/interview/context-engineering.md",
+          "01_项目/旅行Agent/copilot_research_phase.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/context-engineering.md": 4,
+          "01_项目/旅行Agent/copilot_research_phase.md": 1
+        }
+      },
+      {
+        "id": "obbase-003",
+        "query": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+        "sourceRel": "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+        "cov": 1,
+        "sourceHit": true,
+        "topRels": [
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+          "01_项目/旅行Agent/interview/agent-architecture-design.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md",
+          "01_项目/旅行Agent/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "01_项目/旅行Agent/interview/tool-lifecycle-design.md": 2,
+          "01_项目/旅行Agent/interview/agent-architecture-design.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1,
+          "01_项目/旅行Agent/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-004",
+        "query": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/01_loop.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 1
+        }
+      },
+      {
+        "id": "obbase-005",
+        "query": "nanobot 的 system prompt 是按什么顺序拼装的？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/02_context.md",
+        "cov": 0.4,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 3,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 2
+        }
+      },
+      {
+        "id": "obbase-006",
+        "query": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/03_memory.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md",
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-memory-system-explained.md": 2,
+          "02_Agent学习/知识/nanobot-guides/agent-memory-design.md": 2,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 1
+        }
+      },
+      {
+        "id": "obbase-007",
+        "query": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/04_skills.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/04_skills.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/04_skills.md": 2,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 2,
+          "02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md": 1
+        }
+      },
+      {
+        "id": "obbase-008",
+        "query": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/05_subagent.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md",
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/agent-core-evaluation.md": 1,
+          "02_Agent学习/知识/nanobot-guides/AGENT_LEARNING_GUIDE.md": 4
+        }
+      },
+      {
+        "id": "obbase-009",
+        "query": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+        "sourceRel": "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+          "02_Agent学习/知识/nanobot-guides/01_loop.md",
+          "02_Agent学习/知识/nanobot-guides/README.md",
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md": 3,
+          "02_Agent学习/知识/nanobot-guides/01_loop.md": 1,
+          "02_Agent学习/知识/nanobot-guides/README.md": 1
+        }
+      },
+      {
+        "id": "obbase-010",
+        "query": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 3,
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1
+        }
+      },
+      {
+        "id": "obbase-011",
+        "query": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0.25,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 5
+        }
+      },
+      {
+        "id": "obbase-012",
+        "query": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+        "sourceRel": "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md",
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md": 3,
+          "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md": 1,
+          "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md": 1
+        }
+      },
+      {
+        "id": "obbase-013",
+        "query": "Agent 原理文章列出的五种常见控制模式是什么？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 0,
+        "sourceHit": false,
+        "topRels": [
+          "00_收件箱/Agent 工程实践补强完整版.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "02_Agent学习/面试资产/Agent项目研究方法论.md",
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+        ],
+        "dominantNoteCounts": {
+          "00_收件箱/Agent 工程实践补强完整版.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "02_Agent学习/面试资产/Agent项目研究方法论.md": 1,
+          "01_项目/旅行Agent/interview/agent-interview-answer-key.md": 1
+        }
+      },
+      {
+        "id": "obbase-014",
+        "query": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+        "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md",
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 1,
+          "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md": 1,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "02_Agent学习/知识/Agent 原理架构与工程实践 - 辅助阅读指南.md": 2
+        }
+      },
+      {
+        "id": "obbase-015",
+        "query": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+        "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+        "cov": 0.5,
+        "sourceHit": true,
+        "topRels": [
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"
+        ],
+        "dominantNoteCounts": {
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1,
+          "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md": 1,
+          "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md": 2
+        }
+      },
+      {
+        "id": "obbase-016",
+        "query": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+        "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+        "cov": 0,
+        "sourceHit": true,
+        "topRels": [
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md"
+        ],
+        "dominantNoteCounts": {
+          "02_Agent学习/知识/为什么 Agent 主循环从不改变.md": 4,
+          "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md": 1
+        }
+      }
+    ]
+  }
+}

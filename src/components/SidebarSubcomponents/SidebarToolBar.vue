@@ -18,11 +18,6 @@
               <Setting theme="outline" />
             </el-button>
           </el-tooltip>
-          <el-tooltip content="同步笔记" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
-            <el-button @click="syncNotes" circle>
-              <UploadOne theme="outline" />
-            </el-button>
-          </el-tooltip>
         </template>
         <template v-else>
           <el-tooltip content="垃圾箱" placement="bottom" :hide-after="0" :show-after="100" :show-arrow="false">
@@ -54,16 +49,8 @@
 
 <script setup>
 import { ref, inject } from 'vue'
-import { UploadOne, AfferentThree, AllApplication, Setting, Delete, FolderFocus, TagOne, Close } from '@icon-park/vue-next'
-import { useNoteStore, useSyncStore } from '@/store'
-import { computed } from 'vue'
-import { ElMessageBox, ElMessage } from 'element-plus'
-import { useRouter } from 'vue-router'
+import { AfferentThree, AllApplication, Setting, Delete, FolderFocus, TagOne, Close } from '@icon-park/vue-next'
 import ImportView from '@/components/ImportSubcomponents/ImportView.vue'
-
-const noteStore = useNoteStore() 
-const syncStore = useSyncStore()
-const router = useRouter()
 
 const props = defineProps({
   isManagementMode: Boolean,
@@ -71,16 +58,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['toggle-management', 'change-management-view'])
-
-const syncNotes = async () => {
-  try {
-    await syncStore.syncWithBackend()
-    ElMessage.success('笔记同步成功')
-  } catch (error) {
-    console.error('Failed to sync notes:', error)
-    ElMessage.error('笔记同步失败')
-  }
-}
 
 const openGlobalSettings = inject('openGlobalSettings')
 

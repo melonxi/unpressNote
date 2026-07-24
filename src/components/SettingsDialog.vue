@@ -30,6 +30,14 @@
                 <el-icon><DataFile theme="outline" /></el-icon>
                 <span>存储设置</span>
               </el-menu-item>
+              <el-menu-item index="mcp">
+                <el-icon><Connection /></el-icon>
+                <span>本地 MCP</span>
+              </el-menu-item>
+              <el-menu-item index="metrics">
+                <el-icon><DataAnalysis /></el-icon>
+                <span>使用指标</span>
+              </el-menu-item>
             </el-menu>
           </div>
 
@@ -38,6 +46,8 @@
               <AISettings v-if="activeMenu === 'ai'" />
               <NoteSettings v-if="activeMenu === 'note'" />
               <StorageSettings v-if="activeMenu === 'storage'" />
+              <McpSettings v-if="activeMenu === 'mcp'" />
+              <DogfoodingMetrics v-if="activeMenu === 'metrics'" />
             </div>
           </div>
         </div>
@@ -48,11 +58,13 @@
 
 <script setup>
 import { ref } from 'vue'
-import { Close } from '@element-plus/icons-vue'
+import { Close, Connection, DataAnalysis } from '@element-plus/icons-vue'
 import { Book, MagicWand, DataFile } from '@icon-park/vue-next'
 import AISettings from './SettingsComponents/AISettings.vue'
 import NoteSettings from './SettingsComponents/NoteSettings.vue'
 import StorageSettings from './SettingsComponents/StorageSettings.vue'
+import McpSettings from './SettingsComponents/McpSettings.vue'
+import DogfoodingMetrics from './SettingsComponents/DogfoodingMetrics.vue'
 
 const visible = ref(false)
 const activeMenu = ref('ai')
@@ -228,4 +240,4 @@ defineExpose({
 .content-container::-webkit-scrollbar-thumb:hover {
   background-color: rgba(55, 53, 47, 0.3);
 }
-</style> 
+</style>

@@ -195,3 +195,131 @@ test('fallback retrieval failure returns conservative evidence when initial evid
   assert.equal(result.readiness.answerPolicy, 'answer_supported_parts_only')
   assert.equal(result.adaptiveTrace.stages[1].fallbackError, 'retrieval down')
 })
+
+test('adaptive trace records prepare mode and stage timings', async () => {
+  const deps = makeDeps({
+    trace: strongTrace(),
+    rewritten: 'RAG embeddingModel embeddingDim',
+    results: [[
+      doc('RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。', { chunkId: 'c1' }),
+      doc('index-profile.json 会校验 embeddingModel 和 embeddingDim。', { chunkId: 'c2' }),
+    ]],
+  })
+  deps.input.ragVector.lastRetrievalTrace = strongTrace()
+  deps.input.question = '短'
+  // Injectables report skipped=true so prepare mode is skip-all.
+  deps.input.standaloneQuery = async ({ question }) => ({ rewritten: question, skipped: true })
+  deps.input.expandQuery = async ({ question }) => ({ queries: [question], skipped: true })
+
+  const result = await runEvidenceGatedSearch(deps.input)
+
+  assert.equal(result.adaptiveTrace.prepare.mode, 'skip-all')
+  assert.equal(typeof result.adaptiveTrace.stageTimings.prepareMs, 'number')
+  assert.equal(typeof result.adaptiveTrace.stageTimings.initialRetrievalMs, 'number')
+  assert.equal(typeof result.adaptiveTrace.stageTimings.totalMs, 'number')
+  assert.ok(result.adaptiveTrace.stageTimings.budgetMs > 0)
+})
+
+test('budget exhaustion skips fallback retrieval', async () => {
+  let t = 0
+  const deps = makeDeps({
+    results: [[doc('citation 相关内容', { chunkId: 'wrong' })]],
+    generateResult: {
+      text: JSON.stringify({
+        label: 'query_mismatch',
+        confidence: 0.8,
+        reason: 'missing term',
+        missingAspects: ['embeddingDim'],
+        followUpQueries: ['embeddingDim rag_vectors'],
+      }),
+    },
+  })
+  deps.input.budgetMs = 80
+  deps.input.now = () => {
+    const value = t
+    t += 25
+    return value
+  }
+
+  const result = await runEvidenceGatedSearch(deps.input)
+
+  assert.equal(result.readiness.budgetAbortedFallback, true)
+  assert.equal(deps.calls.performRAG.length, 1)
+  assert.ok(
+    result.readiness.fallbackAction === 'second-search'
+    || result.readiness.fallbackAction === 'cross-rerank',
+  )
+  assert.ok(result.adaptiveTrace.warnings.some((w) => w.label === 'fallback-budget'))
+  assert.equal(result.readiness.strategy, 'heuristic')
+})
+
+test('wall-clock deadline aborts an in-flight retrieval and propagates signal', async () => {
+  const deps = makeDeps({ results: [[]] })
+  let receivedSignal = null
+  deps.input.budgetMs = 20
+  deps.input.ragVector.performRAG = async (_queries, _k, _noteId, options = {}) => {
+    receivedSignal = options.signal
+    return new Promise((resolve, reject) => {
+      options.signal?.addEventListener('abort', () => reject(options.signal.reason), { once: true })
+    })
+  }
+
+  await assert.rejects(
+    () => runEvidenceGatedSearch(deps.input),
+    (error) => error?.name === 'TimeoutError',
+  )
+  assert.equal(receivedSignal?.aborted, true)
+})
+
+test('with dialog history, prepare uses at most one combined generate for rewrite+expand', async () => {
+  const deps = makeDeps({
+    trace: strongTrace(),
+    results: [[
+      doc('RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。', { chunkId: 'c1' }),
+      doc('index-profile.json 会校验 embeddingModel 和 embeddingDim。', { chunkId: 'c2' }),
+    ]],
+  })
+  deps.input.ragVector.lastRetrievalTrace = strongTrace()
+  deps.input.question = '那 embeddingDim 具体是多少呢？请结合配置说明一下'
+  deps.input.getHistory = () => [
+    { role: 'user', content: 'RAG 的 embedding 模型是什么？' },
+    { role: 'assistant', content: 'bge-m3。' },
+  ]
+  deps.input.generate = async ({ messages }) => {
+    deps.calls.generate.push(messages)
+    // Combined prepare path asks for rewritten+expansions JSON first.
+    const system = messages?.[0]?.content || ''
+    if (system.includes('检索查询准备助手')) {
+      return {
+        text: JSON.stringify({
+          rewritten: 'RAG embeddingModel embeddingDim',
+          expansions: ['RAG embeddingDim 取值', 'embeddingDim index-profile'],
+        }),
+      }
+    }
+    return {
+      text: JSON.stringify({
+        label: 'enough',
+        confidence: 0.9,
+        reason: 'ok',
+        missingAspects: [],
+        followUpQueries: [],
+      }),
+    }
+  }
+  // If sequential path is used incorrectly, these throw.
+  deps.input.standaloneQuery = async () => {
+    throw new Error('standalone should not run when combined succeeds')
+  }
+  deps.input.expandQuery = async () => {
+    throw new Error('expand should not run when combined succeeds')
+  }
+
+  const result = await runEvidenceGatedSearch(deps.input)
+
+  assert.equal(result.adaptiveTrace.prepare.mode, 'combined')
+  assert.equal(result.adaptiveTrace.prepare.generateCalls, 1)
+  assert.equal(result.rewrittenQuery, 'RAG embeddingModel embeddingDim')
+  assert.ok(result.expandedQueries.length >= 2)
+  assert.equal(result.readiness.finalLabel, 'enough')
+})

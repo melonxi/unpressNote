@@ -36,6 +36,22 @@ test('builds an index with one entry per chunk', async () => {
   assert.ok(ki.idToRow.has('a'))
   assert.ok(ki.idToRow.has('b'))
   assert.equal(typeof ki.builtAtMs, 'number')
+  assert.equal(ki.index.inverted, true)
+  assert.ok(ki.bm25.invertedIndex instanceof Map)
+})
+
+test('keyword index stores slim rows without vector payloads', async () => {
+  const table = makeStubTable([
+    makeRow({
+      chunkid: 'a',
+      text: 'Ollama bge-m3',
+      vector: new Array(64).fill(0.5),
+    }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const stored = ki.idToRow.get('a')
+  assert.equal(stored.text, 'Ollama bge-m3')
+  assert.equal(Object.prototype.hasOwnProperty.call(stored, 'vector'), false)
 })
 
 test('skips rows missing chunkid', async () => {
@@ -70,6 +86,63 @@ function makeNow(start = 1000) {
   let t = start
   return () => { const v = t; t += 1; return v }
 }
+
+test('keyword retrieval uses inverted index and does not require full scan', async () => {
+  const table = makeStubTable([
+    makeRow({ chunkid: 'hit', text: 'specialterm appears here once' }),
+    makeRow({ chunkid: 'miss', text: 'unrelated body content about databases' }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const postings = ki.bm25.invertedIndex.get('specialterm')
+  assert.ok(postings.has('hit'))
+  assert.equal(postings.has('miss'), false)
+
+  const { candidates } = await retrieveKeywordCandidates({
+    query: 'specialterm',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+  assert.equal(candidates.length, 1)
+  assert.equal(candidates[0].metadata.chunkId, 'hit')
+})
+
+test('document-side BM25 keeps term frequency multiplicity (no unique before TF)', async () => {
+  const table = makeStubTable([
+    makeRow({
+      chunkid: 'repeat',
+      headingpath: [],
+      text: 'cache cache cache embedding embedding',
+    }),
+    makeRow({
+      chunkid: 'once',
+      headingpath: [],
+      noteid: 'note-2',
+      text: 'cache embedding',
+    }),
+  ])
+  const ki = await buildKeywordIndex({ table })
+  const repeatDoc = ki.bm25.documents.get('repeat')
+  const onceDoc = ki.bm25.documents.get('once')
+  assert.ok(repeatDoc)
+  assert.ok(onceDoc)
+  assert.equal(repeatDoc.termFrequency.get('cache'), 3)
+  assert.equal(repeatDoc.termFrequency.get('embedding'), 2)
+  assert.equal(onceDoc.termFrequency.get('cache'), 1)
+  assert.equal(onceDoc.termFrequency.get('embedding'), 1)
+  // Raw token stream length, not unique-token count.
+  assert.equal(repeatDoc.length, 5)
+  assert.equal(onceDoc.length, 2)
+
+  const { candidates } = await retrieveKeywordCandidates({
+    query: 'cache embedding',
+    k: 5,
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+  assert.equal(candidates[0].metadata.chunkId, 'repeat')
+  assert.ok(candidates[0].keywordScore > candidates[1].keywordScore)
+})
 
 test('retrieves keyword candidates with distance:null and trace retriever:keyword', async () => {
   const table = makeStubTable([

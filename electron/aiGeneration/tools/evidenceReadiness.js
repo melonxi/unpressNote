@@ -1,21 +1,17 @@
+const {
+  READINESS_THRESHOLDS,
+  resolveReadinessThresholds,
+  buildReadinessConfigFingerprint,
+  inferStrategyFromTrace,
+  THRESHOLD_BUNDLE_VERSION,
+  checkReadinessCalibration,
+} = require('./readinessThresholds')
+
 const READINESS_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence']
 const FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain']
 
-// Confident-enough thresholds calibrated from the P10 of the answer-ready
-// multi-query score distribution (54 rows) via rag-calibrate-readiness-thresholds.js.
-// See docs/rag/eval/latest-readiness-threshold-calibration.json. The bootstrap
-// values (6.5 / 1.25 / 1.2) sat above the answer-ready medians and would have
-// driven the confident-enough fast path to ~0, sending every query to the LLM judge.
-const READINESS_THRESHOLDS = {
-  MIN_EVIDENCE_COUNT: 2,
-  MIN_QUERY_TERM_COVERAGE: 0.65,
-  CONFIDENT_TERM_SIGNAL_THRESHOLD: 0.1,
-  TERM_SIGNAL_MARGIN_TOLERANCE: 0.35,
-  CONFIDENT_SCORE_THRESHOLD: 5.0,
-  CONFIDENT_MARGIN_THRESHOLD: 0.05,
-  UNCERTAIN_MARGIN_THRESHOLD: 0.35,
-  LOW_SCORE_THRESHOLD: 4,
-}
+// Score-absolute gates live in readinessThresholds.js and are strategy-specific
+// (heuristic vs cross-encoder). Calibrate with scripts/rag-calibrate-readiness-thresholds.js.
 
 const ANSWER_POLICIES = {
   ANSWER_FROM_EVIDENCE: 'answer_from_evidence',
@@ -149,9 +145,17 @@ function computeTopEvidenceCoverage({ terms, evidence }) {
 
 function combinedTermSignal(candidate) {
   const signals = candidate?.rerankSignals || {}
-  return Number(signals.tokenOverlap || 0)
+  // Heuristic rerank emits lexical features; cross-encoder only emits crossEncoderScore.
+  const lexical = Number(signals.tokenOverlap || 0)
     + Number(signals.headingOverlap || 0)
     + Number(signals.exactPhrase || 0)
+  if (lexical > 0) return lexical
+  if (Number.isFinite(signals.crossEncoderScore)) {
+    // Positive CE logits contribute a soft term-like signal for diagnostics only;
+    // CE confident gate uses CONFIDENT_TERM_SIGNAL_THRESHOLD=0 (see readinessThresholds).
+    return Math.max(0, Number(signals.crossEncoderScore))
+  }
+  return 0
 }
 
 function countDistinctNotes(evidence) {
@@ -163,8 +167,11 @@ function countDistinctNotes(evidence) {
   return ids.size
 }
 
-function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace }) {
-  const t = READINESS_THRESHOLDS
+function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace, strategy = null, thresholds = null }) {
+  const t = thresholds || resolveReadinessThresholds({ strategy, trace })
+  const fingerprint = buildReadinessConfigFingerprint({ strategy: t.strategy, thresholds: t })
+  const calibration = checkReadinessCalibration({ strategy: t.strategy, fingerprint })
+  if (calibration.tracked && !calibration.valid) return false
   if (!Array.isArray(evidence) || evidence.length < t.MIN_EVIDENCE_COUNT) return false
   const candidates = trace && Array.isArray(trace.candidates) ? trace.candidates : null
   if (!candidates || candidates.length === 0) return false
@@ -193,15 +200,21 @@ function hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace }) {
 }
 
 function classifyEvidenceDeterministically(input) {
-  const { rewrittenQuery, question, evidence, trace } = input
-  const t = READINESS_THRESHOLDS
+  const { rewrittenQuery, question, evidence, trace, strategy = null } = input
+  const t = resolveReadinessThresholds({ strategy, trace })
 
   if (!Array.isArray(evidence) || evidence.length === 0) {
     return { label: 'no_evidence', final: true, confidence: 1, reason: 'empty evidence' }
   }
 
-  if (hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace })) {
-    return { label: 'enough', final: true, confidence: 0.9, reason: 'confident evidence' }
+  if (hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace, strategy, thresholds: t })) {
+    return {
+      label: 'enough',
+      final: true,
+      confidence: 0.9,
+      reason: 'confident evidence',
+      strategy: t.strategy,
+    }
   }
 
   const query = rewrittenQuery || question
@@ -214,6 +227,7 @@ function classifyEvidenceDeterministically(input) {
       final: false,
       confidence: 0,
       reason: 'strong query terms absent from evidence',
+      strategy: t.strategy,
     }
   }
 
@@ -230,11 +244,18 @@ function classifyEvidenceDeterministically(input) {
         final: false,
         confidence: 0,
         reason: 'close or low rerank scores',
+        strategy: t.strategy,
       }
     }
   }
 
-  return { label: null, final: false, confidence: 0, reason: 'ambiguous evidence' }
+  return {
+    label: null,
+    final: false,
+    confidence: 0,
+    reason: 'ambiguous evidence',
+    strategy: t.strategy,
+  }
 }
 
 function buildEvidenceReadinessPrompt(input) {
@@ -284,13 +305,27 @@ async function evaluateEvidenceReadiness(input) {
     evidence = [],
     trace = null,
     generate = null,
+    strategy = null,
+    signal = null,
   } = input
+
+  const resolvedStrategy = strategy || inferStrategyFromTrace(trace)
+  const thresholds = resolveReadinessThresholds({ strategy: resolvedStrategy, trace })
+  const configFingerprint = buildReadinessConfigFingerprint({
+    strategy: thresholds.strategy,
+    thresholds,
+  })
+  const calibration = checkReadinessCalibration({
+    strategy: thresholds.strategy,
+    fingerprint: configFingerprint,
+  })
 
   const deterministic = classifyEvidenceDeterministically({
     question,
     rewrittenQuery,
     evidence,
     trace,
+    strategy: resolvedStrategy,
   })
 
   if (deterministic.final) {
@@ -302,6 +337,10 @@ async function evaluateEvidenceReadiness(input) {
       followUpQueries: [],
       judgeUsed: false,
       fastPathReason: deterministic.reason,
+      strategy: thresholds.strategy,
+      thresholds,
+      configFingerprint,
+      calibration,
     }
   }
 
@@ -318,6 +357,10 @@ async function evaluateEvidenceReadiness(input) {
       ...deterministicFallback,
       judgeUsed: false,
       fastPathReason: deterministic.reason,
+      strategy: thresholds.strategy,
+      thresholds,
+      configFingerprint,
+      calibration,
     }
   }
 
@@ -328,18 +371,23 @@ async function evaluateEvidenceReadiness(input) {
     evidence,
     traceSummary: {
       retriever: trace?.retriever ?? null,
+      strategy: thresholds.strategy,
       candidates: Array.isArray(trace?.candidates) ? trace.candidates.length : 0,
     },
     deterministicCandidate: { label: deterministic.label, reason: deterministic.reason },
   })
 
   try {
-    const result = await generate({ messages: [{ role: 'user', content: prompt }] })
+    const result = await generate({ messages: [{ role: 'user', content: prompt }], signal })
     const parsed = parseEvidenceReadiness(result?.text, deterministicFallback)
     return {
       ...parsed,
       judgeUsed: true,
       fastPathReason: null,
+      strategy: thresholds.strategy,
+      thresholds,
+      configFingerprint,
+      calibration,
     }
   } catch (error) {
     return {
@@ -347,6 +395,10 @@ async function evaluateEvidenceReadiness(input) {
       judgeUsed: false,
       judgeError: String(error?.message || error),
       fastPathReason: null,
+      strategy: thresholds.strategy,
+      thresholds,
+      configFingerprint,
+      calibration,
     }
   }
 }
@@ -355,6 +407,10 @@ module.exports = {
   READINESS_LABELS,
   FALLBACK_ACTIONS,
   READINESS_THRESHOLDS,
+  THRESHOLD_BUNDLE_VERSION,
+  resolveReadinessThresholds,
+  buildReadinessConfigFingerprint,
+  inferStrategyFromTrace,
   deriveAnswerPolicy,
   parseEvidenceReadiness,
   classifyEvidenceDeterministically,

@@ -38,7 +38,7 @@ test('agentic prompt preserves exact constraint and mechanism naming requirement
   assert.match(AGENTIC_SYSTEM_PROMPT, /等式/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /必须/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /只能/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /完整短语/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /完整约束短语|强约束短语/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /对应什么防护/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /机制名/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /配置名/)
@@ -46,12 +46,14 @@ test('agentic prompt preserves exact constraint and mechanism naming requirement
   assert.match(AGENTIC_SYSTEM_PROMPT, /一次检索预算/)
 })
 
-test('agentic prompt requires short must-preserve terms to be copied even when paraphrase is natural', () => {
-  assert.match(AGENTIC_SYSTEM_PROMPT, /短词/)
+test('agentic prompt requires structured must-preserve anchors without eval-phrase examples', () => {
+  assert.match(AGENTIC_SYSTEM_PROMPT, /mustPreserveTerms/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /结构化锚点/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /不要用同义改写替代/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /小 chunk 负责找准/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /避免重复计算 embedding/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /答案要点/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /普通中文叙述结论允许自然改写/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /小 chunk 负责找准/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /避免重复计算 embedding/)
+  assert.doesNotMatch(AGENTIC_SYSTEM_PROMPT, /答题要点/)
 })
 
 test('agentic prompt tells model to trust searchNotes readiness fields', () => {

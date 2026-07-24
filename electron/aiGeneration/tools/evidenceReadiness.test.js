@@ -10,10 +10,11 @@ const {
   buildEvidenceReadinessPrompt,
   countDistinctNotes,
 } = require('./evidenceReadiness')
+const { calibrationFingerprintEnvKey } = require('./readinessThresholds')
 
-function traceWithScores(scores) {
+function traceWithScores(scores, { retriever = 'multi-query', noteIds = null } = {}) {
   return {
-    retriever: 'multi-query',
+    retriever,
     candidates: scores.map((score, index) => ({
       rank: index + 1,
       rerankScore: score,
@@ -23,7 +24,7 @@ function traceWithScores(scores) {
         exactPhrase: index === 0 ? 1 : 0,
       },
       sourceRanks: { vector: index + 1, keyword: index + 2 },
-      noteId: `n${index + 1}`,
+      noteId: noteIds ? noteIds[index] : `n${index + 1}`,
       chunkId: `c${index + 1}`,
       headingPath: ['RAG'],
     })),
@@ -115,6 +116,69 @@ test('classifyEvidenceDeterministically returns final enough for confident evide
   assert.equal(result.label, 'enough')
   assert.equal(result.final, true)
   assert.equal(result.reason, 'confident evidence')
+})
+
+test('hasConfidentEnoughEvidence uses strategy-specific score scale from trace.retriever', () => {
+  const evidence = [
+    { content: 'RAG 的 embeddingModel 是 bge-m3，embeddingDim 是 1024。', noteId: 'n1' },
+    { content: 'index-profile.json 会校验 embeddingModel 和 embeddingDim。', noteId: 'n1' },
+  ]
+  const rewrittenQuery = 'RAG embeddingModel embeddingDim'
+  // Score 0.8 is far below heuristic 5.0 but above cross-encoder bootstrap 0.0.
+  // CE candidates only carry crossEncoderScore (no lexical features).
+  const ceTrace = {
+    retriever: 'multi-query-cross-encoder',
+    candidates: [
+      {
+        rank: 1,
+        rerankScore: 0.8,
+        rerankSignals: { crossEncoderScore: 0.8 },
+        noteId: 'n1',
+        chunkId: 'c1',
+      },
+      {
+        rank: 2,
+        rerankScore: 0.2,
+        rerankSignals: { crossEncoderScore: 0.2 },
+        noteId: 'n1',
+        chunkId: 'c2',
+      },
+    ],
+  }
+  const heuristicTrace = traceWithScores([0.8, 0.2], {
+    retriever: 'multi-query',
+    noteIds: ['n1', 'n1'],
+  })
+
+  assert.equal(hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace: ceTrace }), true)
+  assert.equal(hasConfidentEnoughEvidence({ rewrittenQuery, evidence, trace: heuristicTrace }), false)
+})
+
+test('hasConfidentEnoughEvidence disables fast path when adopted fingerprint is stale', () => {
+  const key = calibrationFingerprintEnvKey('cross-encoder')
+  const previous = process.env[key]
+  process.env[key] = 'stale-fingerprint'
+  try {
+    const evidence = [
+      { content: 'RAG embeddingModel embeddingDim', noteId: 'n1' },
+      { content: 'embeddingDim 1024', noteId: 'n1' },
+    ]
+    const trace = {
+      retriever: 'hybrid-cross-encoder',
+      candidates: [
+        { rerankScore: 0.8, rerankSignals: { crossEncoderScore: 0.8 } },
+        { rerankScore: 0.2, rerankSignals: { crossEncoderScore: 0.2 } },
+      ],
+    }
+    assert.equal(hasConfidentEnoughEvidence({
+      rewrittenQuery: 'RAG embeddingModel embeddingDim',
+      evidence,
+      trace,
+    }), false)
+  } finally {
+    if (previous == null) delete process.env[key]
+    else process.env[key] = previous
+  }
 })
 
 test('classifyEvidenceDeterministically does not require natural Chinese paraphrases to match verbatim', () => {

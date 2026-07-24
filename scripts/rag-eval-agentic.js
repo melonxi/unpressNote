@@ -453,6 +453,9 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     && process.env.AIDOC_READNOTE_DISABLE !== '1'
   const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
     && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
+  const hardFallbackEnabled = readNoteAvailable
+    && process.env.AIDOC_READNOTE_HARD_FALLBACK_ENABLE === '1'
+    && process.env.AIDOC_READNOTE_HARD_FALLBACK_DISABLE !== '1'
 
   const searchNotes = buildSearchNotesTool({
     tool: deps.tool,
@@ -507,6 +510,7 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     ],
     tools: { searchNotes, ...(readNote ? { readNote } : {}), ...(keywordSearchNotes ? { keywordSearchNotes } : {}) },
     stopWhen: deps.stepCountIs(maxSteps),
+    hardFallbackEnabled,
     onToken: (token) => { answer += token },
     onToolCall: (call) => {
       toolCalls.push({

@@ -83,7 +83,7 @@ function prepareModel(rawRows) {
     totalChars: renderedRows.reduce((sum, row) => sum + row.content.length, 0),
     renderedRows,
     sections,
-    tocItems: sections.map(({ rows: ignored, ...item }) => item),
+    tocItems: sections.map(({ rows: _rows, ...item }) => item),
   }
 }
 

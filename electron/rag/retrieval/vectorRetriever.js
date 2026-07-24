@@ -2,9 +2,13 @@ const {
   mapRagSearchResultItem,
   normalizeHeadingPath,
 } = require('../../embedding/ragVectorIndex')
+const {
+  NOTE_ID_PATTERN,
+  assertSafeNoteId,
+  buildNoteIdEqualsWhere,
+} = require('../noteIdSql')
 
 const TRACE_PREVIEW_MAX_CHARS = 200
-const NOTE_ID_PATTERN = /^[A-Za-z0-9_\-:]+$/
 
 function buildPreview(text) {
   if (typeof text !== 'string') return ''
@@ -23,13 +27,6 @@ function buildTraceId({ questionId, timestamp }) {
   const stamp = formatYyyymmddUtc(new Date(timestamp))
   const suffix = questionId || String(timestamp)
   return `rt-${stamp}-${suffix}`
-}
-
-function assertSafeNoteId(noteId) {
-  if (noteId == null) return
-  if (typeof noteId !== 'string' || !NOTE_ID_PATTERN.test(noteId)) {
-    throw new Error('noteId contains unsupported characters for RAG retrieval filter')
-  }
 }
 
 async function retrieveVectorCandidates({
@@ -54,7 +51,7 @@ async function retrieveVectorCandidates({
 
   let searchChain = table.search(resolvedVector).distanceType('cosine').limit(k)
   if (noteId) {
-    searchChain = searchChain.where(`noteid = "${noteId}"`)
+    searchChain = searchChain.where(buildNoteIdEqualsWhere(noteId))
   }
 
   const tSearchStart = now()

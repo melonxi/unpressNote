@@ -2,19 +2,22 @@
   <InferenceStatusBanner />
   <router-view></router-view>
   <SettingsDialog ref="globalSettingsDialog" />
+  <AgentProposalInbox />
 </template>
 
 <script setup>
 import { ref, provide, onMounted } from 'vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import InferenceStatusBanner from '@/components/InferenceStatusBanner.vue'
-import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore } from '@/store'
+import AgentProposalInbox from '@/components/AiAreaSubcomponents/AgentProposalInbox.vue'
+import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore, useAgentProposalStore } from '@/store'
 const globalStore = useGlobalStore()
 const noteStore = useNoteStore()
 const aiStore = useAIStore()
 const tagStore = useTagStore()
 const noteOverviewStore = useNoteOverviewStore()
 const docChatStore = useDocChatStore()
+const agentProposalStore = useAgentProposalStore()
 
 
 const globalSettingsDialog = ref(null)
@@ -36,6 +39,7 @@ onMounted(async () => {
       tagStore.fetchTags(),
       docChatStore.initializeDocChats(),
       aiStore.initializeAIChatHistory(),
+      agentProposalStore.initialize(),
     ])
   } catch (error) {
     console.error('Initialization failed:', error)

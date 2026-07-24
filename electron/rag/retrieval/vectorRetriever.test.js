@@ -77,7 +77,7 @@ test('applies where filter only when noteId is supplied', async () => {
   await retrieveVectorCandidates({
     query: 'q', k: 1, noteId: 'note-1', table, embeddings, now: makeNow(),
   })
-  assert.equal(capture.where, 'noteid = "note-1"')
+  assert.equal(capture.where, "noteid = 'note-1'")
 })
 
 test('maps lancedb rows to standard candidates with rank, distance, displaySimilarity, pageContent and metadata', async () => {

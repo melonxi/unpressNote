@@ -91,7 +91,9 @@ test('expandCandidates fills same-section neighbors in chunk order', async () =>
   })
 
   assert.equal(candidates.length, 1)
-  assert.equal(candidates[0], hit)
+  // Expansion returns a new object; input candidate must stay untouched.
+  assert.notEqual(candidates[0], hit)
+  assert.equal(hit.pageContent, '# Section\n\nhit body')
   assert.equal(candidates[0].pageContent, '# Section\n\nleft body\n\nhit body\n\nright body')
   assert.deepEqual(candidates[0].metadata.neighborChunkIds, ['c0', 'c2'])
   assert.equal(candidates[0].metadata.expandedFrom, 'c1')

@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-07-18T12:30:00.000Z",
+  "window": {
+    "days": 30,
+    "from": "2026-06-18T12:30:00.000Z"
+  },
+  "inventory": {
+    "noteCount": 15
+  },
+  "activity": {
+    "agentTurns": 16,
+    "counts": {
+      "searchNotes": 6,
+      "readNote": 0,
+      "keywordSearchNotes": 0,
+      "other": 10
+    },
+    "retrievalLatencyMs": {
+      "n": 6,
+      "p50": 26,
+      "p95": 91
+    },
+    "usage": {
+      "promptTokens": 0,
+      "completionTokens": 0,
+      "totalTokens": 0,
+      "messagesWithUsage": 0
+    }
+  },
+  "proposals": {
+    "allTime": {
+      "overall": {
+        "n": 5,
+        "pending": 0,
+        "accepted": 5,
+        "rejected": 0,
+        "resolved": 5,
+        "acceptAttempts": 5,
+        "failedAttempts": 0,
+        "rates": {
+          "resolvedAcceptance": null,
+          "pending": null,
+          "executionSuccess": null
+        }
+      },
+      "byAction": {
+        "createNote": {
+          "n": 4,
+          "pending": 0,
+          "accepted": 4,
+          "rejected": 0,
+          "resolved": 4,
+          "acceptAttempts": 4,
+          "failedAttempts": 0,
+          "rates": {
+            "resolvedAcceptance": null,
+            "pending": null,
+            "executionSuccess": null
+          }
+        },
+        "appendToNote": {
+          "n": 1,
+          "pending": 0,
+          "accepted": 1,
+          "rejected": 0,
+          "resolved": 1,
+          "acceptAttempts": 1,
+          "failedAttempts": 0,
+          "rates": {
+            "resolvedAcceptance": null,
+            "pending": null,
+            "executionSuccess": null
+          }
+        }
+      },
+      "bySource": {
+        "chat": {
+          "n": 5,
+          "pending": 0,
+          "accepted": 5,
+          "rejected": 0,
+          "resolved": 5,
+          "acceptAttempts": 5,
+          "failedAttempts": 0,
+          "rates": {
+            "resolvedAcceptance": null,
+            "pending": null,
+            "executionSuccess": null
+          }
+        }
+      }
+    },
+    "window": {
+      "overall": {
+        "n": 0,
+        "pending": 0,
+        "accepted": 0,
+        "rejected": 0,
+        "resolved": 0,
+        "acceptAttempts": 0,
+        "failedAttempts": 0,
+        "rates": {
+          "resolvedAcceptance": null,
+          "pending": null,
+          "executionSuccess": null
+        }
+      },
+      "byAction": {},
+      "bySource": {}
+    }
+  },
+  "privacy": {
+    "containsUserText": false,
+    "containsIdentifiers": false,
+    "rateSampleMinimum": 20
+  }
+}

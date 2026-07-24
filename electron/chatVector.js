@@ -1,6 +1,8 @@
 const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
 const { validateVectorTableDimension } = require('./embedding/vectorTableSchema');
 const modelManifest = require('./inference/modelManifest');
+const { assertSafeChatId, buildChatIdEqualsWhere } = require('./rag/noteIdSql');
+const { resolveEmbeddingDimension } = require('./embedding/embeddingDimension');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -68,13 +70,16 @@ class ChatVectorStore {
     });
   }
 
-    // 添加这个新方法来获取嵌入维度
-  async getEmbeddingDimension() {
-    const testEmbedding = await this.embeddings.embedQuery("测试文本");
-    return testEmbedding.length;
+  async getEmbeddingDimension({ forceProbe = false } = {}) {
+    return resolveEmbeddingDimension({
+      embeddings: this.embeddings,
+      vectorStoreDirectory: this.vectorStoreDirectory,
+      forceProbe,
+    })
   }
 
   async addChat(chatId, summary) {
+    assertSafeChatId(chatId);
     console.log(`开始将聊天 ${chatId} 添加到向量存储中`);
     const vector = await this.embeddings.embedQuery(summary);
     console.log(`聊天摘要嵌入完成，向量长度为：${vector.length}`);
@@ -91,7 +96,8 @@ class ChatVectorStore {
   async removeChat(chatId) {
     console.log(`开始从向量存储中移除chatId为 ${chatId} 的聊天记录`);
     try {
-      await this.table.delete(`chatid = "${chatId}"`);
+      assertSafeChatId(chatId);
+      await this.table.delete(buildChatIdEqualsWhere(chatId));
       console.log(`已执行删除操作`);
     } catch (error) {
       console.error('删除聊天记录时出错：', error);
@@ -101,6 +107,7 @@ class ChatVectorStore {
 
   async updateChat(chatId, newSummary) {
     try {
+      assertSafeChatId(chatId);
       // First, create the embedding for the new summary
       console.log(`开始更新聊天 ${chatId} 的摘要`);
       const newVector = await this.embeddings.embedQuery(newSummary);
@@ -113,7 +120,7 @@ class ChatVectorStore {
       console.log(`准备更新的聊天记录：`, newRecord);
       // Update both the vector and content fields where chatid matches
       await this.table.update({
-        where: `chatid = '${chatId}'`,
+        where: buildChatIdEqualsWhere(chatId),
         values: {
           vector: newVector,
           content: newSummary
@@ -151,8 +158,9 @@ class ChatVectorStore {
 
   async hasChat(chatId) {
     try {
+      assertSafeChatId(chatId);
       const results = await this.table.query()
-        .where(`chatid = '${chatId}'`)
+        .where(buildChatIdEqualsWhere(chatId))
         .limit(1)
         .toArray();
       return results.length > 0;

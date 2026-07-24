@@ -49,16 +49,18 @@ test('set 同 key 覆盖并提到末尾', () => {
   assert.strictEqual(c.get('b'), null)
 })
 
-test('stats: hits/misses/size/evictions 计数', () => {
+test('stats: hits/misses counted on get; set only stores', () => {
   const c = createQueryEmbeddingCache({ maxEntries: 2 })
-  c.set('a', [1])           // misses=1
-  c.set('b', [2])           // misses=2
+  c.set('a', [1])
+  c.set('b', [2])
+  assert.strictEqual(c.stats().misses, 0)
   c.get('a')                // hits=1
-  c.get('nope')             // 不计 hit 不计 miss（业务侧 miss 在 set 计入）
-  c.set('c', [3])           // misses=3, evictions=1
+  c.get('nope')             // misses=1
+  c.set('c', [3])           // evictions=1
+  c.get('c')                // hits=2
   const s = c.stats()
-  assert.strictEqual(s.hits, 1)
-  assert.strictEqual(s.misses, 3)
+  assert.strictEqual(s.hits, 2)
+  assert.strictEqual(s.misses, 1)
   assert.strictEqual(s.evictions, 1)
   assert.strictEqual(s.size, 2)
 })

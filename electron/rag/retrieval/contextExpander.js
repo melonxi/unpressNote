@@ -1,3 +1,5 @@
+const { estimateTokens: estimateTokensShared } = require('../tokenEstimate')
+
 const DEFAULT_WINDOW_N = 1
 const DEFAULT_MAX_EXPANDED_TOKENS = 1200
 const DEFAULT_OVERLAP_TOKENS = 60
@@ -17,8 +19,7 @@ const NOTE_LOCAL_GENERIC_CJK_CHARS = new Set([
 ])
 
 function estimateTokens(text) {
-  if (!text) return 0
-  return Math.ceil(String(text).length / 4)
+  return estimateTokensShared(text, { profile: 'generation' })
 }
 
 function normalizeSearchText(value) {
@@ -388,12 +389,14 @@ async function expandCandidates({
   }
 
   const noteCache = new Map()
+  const output = []
 
   for (const hit of list) {
     const noteId = hit?.metadata?.noteId
     try {
       if (!noteId) {
         expansionTrace.perHit.push(makePerHit({ hit, expandFailed: true, error: 'missing noteId' }))
+        output.push(hit)
         continue
       }
 
@@ -403,6 +406,7 @@ async function expandCandidates({
       const rows = noteCache.get(noteId)
       if (!rows.length) {
         expansionTrace.perHit.push(makePerHit({ hit, expandFailed: true, error: 'no rows for note' }))
+        output.push(hit)
         continue
       }
 
@@ -410,6 +414,7 @@ async function expandCandidates({
       const hitRow = getCandidateHitRow(hit, rowsByIndex)
       if (!hitRow) {
         expansionTrace.perHit.push(makePerHit({ hit, expandFailed: false }))
+        output.push(hit)
         continue
       }
 
@@ -446,7 +451,6 @@ async function expandCandidates({
         maxExpandedTokens,
         currentTokenEstimate: budgeted.tokenEstimate,
       })
-      hit.pageContent = [heading, noteLocal.body].filter(Boolean).join('\n\n')
 
       const neighborChunkIds = keptRows
         .filter((item) => item.chunkId !== hitRow.chunkId)
@@ -454,18 +458,24 @@ async function expandCandidates({
       const noteLocalChunkIds = noteLocal.appendedRows.map((item) => item.chunkId)
       const truncated = budgeted.truncated || noteLocal.truncated
 
-      hit.metadata = {
-        ...hit.metadata,
-        expandedFrom: hit.metadata.chunkId,
-        expansionMode,
-        neighborChunkIds,
-        noteLocalExpansion: noteLocalEnabled,
-        noteLocalChunkIds,
-        expansionTruncated: truncated,
+      // Return a new candidate object; never mutate upstream stage snapshots.
+      const expanded = {
+        ...hit,
+        pageContent: [heading, noteLocal.body].filter(Boolean).join('\n\n'),
+        metadata: {
+          ...(hit.metadata || {}),
+          expandedFrom: hit.metadata?.chunkId,
+          expansionMode,
+          neighborChunkIds,
+          noteLocalExpansion: noteLocalEnabled,
+          noteLocalChunkIds,
+          expansionTruncated: truncated,
+        },
       }
+      output.push(expanded)
 
       expansionTrace.perHit.push(makePerHit({
-        hit,
+        hit: expanded,
         expansionMode,
         neighborChunkIds,
         noteLocalChunkIds,
@@ -479,10 +489,11 @@ async function expandCandidates({
         expandFailed: true,
         error: error?.message || String(error),
       }))
+      output.push(hit)
     }
   }
 
-  return { candidates: list, expansionTrace }
+  return { candidates: output, expansionTrace }
 }
 
 module.exports = {

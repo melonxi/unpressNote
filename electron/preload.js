@@ -89,6 +89,25 @@ const electronAPI = {
       return () => ipcRenderer.removeListener('aiGeneration:tool-result', listener)
     },
   },
+  mcp: {
+    getStatus: () => ipcRenderer.invoke('mcp:getStatus'),
+    enable: (options = {}) => ipcRenderer.invoke('mcp:enable', options),
+    disable: () => ipcRenderer.invoke('mcp:disable'),
+    rotateToken: () => ipcRenderer.invoke('mcp:rotateToken'),
+    getClaudeCodeConfig: () => ipcRenderer.invoke('mcp:getClaudeCodeConfig'),
+    markProposalInboxReady: () => ipcRenderer.invoke('mcp:proposalInboxReady'),
+    ackProposal: (proposalId, ok) => ipcRenderer.invoke('mcp:ackProposal', { proposalId, ok }),
+    onStatus: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('mcp:status', listener)
+      return () => ipcRenderer.removeListener('mcp:status', listener)
+    },
+    onProposal: (callback) => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('mcp:proposal', listener)
+      return () => ipcRenderer.removeListener('mcp:proposal', listener)
+    },
+  },
 
 };
 

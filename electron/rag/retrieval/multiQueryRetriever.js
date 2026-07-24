@@ -43,6 +43,7 @@ async function retrieveMultiQuery({
   rerankStrategy = null,
   questionId = null,
   now = () => Date.now(),
+  onKeywordUnavailable = null,
 }) {
   if (!Array.isArray(queries) || queries.length === 0) {
     throw new Error('retrieveMultiQuery requires a non-empty queries array')
@@ -53,6 +54,7 @@ async function retrieveMultiQuery({
       query: queries[0],
       k, noteId, table, embeddings, keywordIndex,
       questionId, rerank: true, rerankStrategy, now,
+      onKeywordUnavailable,
     })
   }
 
@@ -64,6 +66,7 @@ async function retrieveMultiQuery({
       k: HYBRID_OVERFETCH,
       noteId, table, embeddings, keywordIndex,
       questionId, rerank: false, now,
+      onKeywordUnavailable,
     })),
   )
 
@@ -117,6 +120,7 @@ async function retrieveMultiQuery({
         keywordSearchMs: r.trace?.timings?.keywordSearchMs ?? null,
         fuseMs: r.trace?.timings?.fuseMs ?? null,
         totalMs: r.trace?.timings?.totalMs ?? null,
+        degradation: r.trace?.degradation ?? null,
         candidates: r.trace?.candidates ?? [],
       })),
       candidates: reranked.map(composeRerankedCandidateTrace),

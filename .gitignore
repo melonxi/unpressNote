@@ -24,6 +24,10 @@ dist-ssr
 *.sw?
 .worktrees/
 
+# Private job-search artifacts
+docs/*简历*.html
+docs/resume*.html
+
 # Python local artifacts
 __pycache__/
 *.pyc

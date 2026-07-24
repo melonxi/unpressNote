@@ -35,9 +35,9 @@ async function loadDeps() {
   return cachedDeps
 }
 
-function makeToolGenerate(profile) {
-  return async ({ messages }) => {
-    const result = await generateChatCompletion({ profile, messages })
+function makeToolGenerate(profile, requestSignal = null) {
+  return async ({ messages, signal = requestSignal }) => {
+    const result = await generateChatCompletion({ profile, messages, signal })
     return { text: result.text || '' }
   }
 }
@@ -75,6 +75,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
 
     let toolsParam
     let stopWhenParam
+    let hardFallbackParam = false
 
     if (useAgentic) {
       const ragVector = typeof getRagVector === 'function' ? getRagVector() : null
@@ -95,6 +96,9 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           && process.env.AIDOC_READNOTE_DISABLE !== '1'
         const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
           && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
+        const hardFallbackEnabled = readNoteAvailable
+          && process.env.AIDOC_READNOTE_HARD_FALLBACK_ENABLE === '1'
+          && process.env.AIDOC_READNOTE_HARD_FALLBACK_DISABLE !== '1'
         const corpusSession = createCorpusAccessSession({ maxFollowUps: 2, noteIdHint })
 
         const searchNotes = buildSearchNotesTool({
@@ -102,7 +106,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           z,
           ragVector,
           getHistory: () => history,
-          generate: makeToolGenerate(payload.profile),
+          generate: makeToolGenerate(payload.profile, controller.signal),
           standaloneQuery: deps.standaloneQuery,
           expandQuery: deps.expandQuery,
           toEvidenceList: deps.toEvidenceList,
@@ -111,6 +115,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
           session: corpusSession,
           readNoteAvailable,
+          signal: controller.signal,
         })
 
         const readNote = readNoteAvailable
@@ -152,6 +157,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
           ? payload.options.maxSteps
           : 6
         stopWhenParam = typeof deps.stepCountIs === 'function' ? deps.stepCountIs(stepCount) : undefined
+        hardFallbackParam = hardFallbackEnabled
       } catch (error) {
         event.sender.send('aiGeneration:error', { requestId, error: serializeError(error) })
         activeRequests.delete(requestId)
@@ -176,6 +182,7 @@ function registerAiGenerationIpc(ipcMain, { getRagVector, getNoteTitle } = {}) {
       messages: messagesForStream,
       tools: toolsParam,
       stopWhen: stopWhenParam,
+      hardFallbackEnabled: hardFallbackParam,
       signal: controller.signal,
       onToken: (token) => {
         event.sender.send('aiGeneration:chunk', { requestId, token })

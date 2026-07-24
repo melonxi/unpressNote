@@ -1,4 +1,14 @@
-import CryptoJS from 'crypto-js'
+import {
+  estimateTokens as estimateTokensShared,
+  maxScanCharsForTokenBudget,
+} from './tokenEstimate.js'
+import {
+  CONTENT_HASH_HEX_LENGTH,
+  LEGACY_CONTENT_HASH_HEX_LENGTH,
+  isCurrentContentHash,
+  isLegacyContentHash,
+  stableContentHash as stableContentHashShared,
+} from './contentHash.js'
 
 const DEFAULT_OPTIONS = {
   maxTokens: 500,
@@ -24,16 +34,19 @@ const SPLIT_SEPARATORS = [
   ' ',
 ]
 
-export function estimateTokens(text) {
-  if (!text) {
-    return 0
-  }
-
-  return Math.ceil(String(text).length / 4)
+export function estimateTokens(text, options = { profile: 'embedding' }) {
+  return estimateTokensShared(text, options)
 }
 
 export function stableContentHash(text) {
-  return CryptoJS.SHA256(String(text)).toString().slice(0, 8)
+  return stableContentHashShared(text)
+}
+
+export {
+  CONTENT_HASH_HEX_LENGTH,
+  LEGACY_CONTENT_HASH_HEX_LENGTH,
+  isCurrentContentHash,
+  isLegacyContentHash,
 }
 
 export function extractPlainText(node) {
@@ -88,28 +101,71 @@ function setHeadingAtLevel(headingPath, level, text) {
   headingPath.push(text)
 }
 
+/**
+ * Largest end index in [cursor+1, hardCap] such that estimateTokens(slice) <= maxTokens.
+ */
+function findTokenBudgetEnd(text, cursor, maxTokens, hardCap) {
+  let lo = cursor + 1
+  let hi = Math.min(text.length, hardCap)
+  let best = Math.min(text.length, cursor + 1)
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (estimateTokens(text.slice(cursor, mid)) <= maxTokens) {
+      best = mid
+      lo = mid + 1
+    } else {
+      hi = mid - 1
+    }
+  }
+  return best
+}
+
+/**
+ * Smallest start index in segment such that estimateTokens(segment.slice(start)) <= overlapTokens.
+ * Yields the longest suffix still within the overlap token budget (works for CJK and ASCII).
+ */
+function findOverlapSuffixStart(segment, overlapTokens) {
+  if (!segment || overlapTokens <= 0) return segment.length
+  if (estimateTokens(segment) <= overlapTokens) return 0
+  let lo = 0
+  let hi = segment.length
+  let best = segment.length
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1
+    if (estimateTokens(segment.slice(mid)) <= overlapTokens) {
+      best = mid
+      hi = mid - 1
+    } else {
+      lo = mid + 1
+    }
+  }
+  return best
+}
+
 function splitTextWithOverlap(text, maxTokens, overlapTokens) {
   if (estimateTokens(text) <= maxTokens) {
     return [text]
   }
 
-  const maxChars = Math.max(1, maxTokens * 4)
-  const overlapChars = Math.max(0, Math.min(overlapTokens * 4, Math.floor(maxChars / 2)))
-  const minBreakOffset = Math.floor(maxChars / 2)
+  // Scan upper bound assumes lightest density (ASCII); actual cut uses estimateTokens.
+  const maxScanChars = maxScanCharsForTokenBudget(maxTokens, { profile: 'embedding' })
 
   const segments = []
   let cursor = 0
 
   while (cursor < text.length) {
-    const remaining = text.length - cursor
-    if (remaining <= maxChars) {
+    if (estimateTokens(text.slice(cursor)) <= maxTokens) {
       segments.push(text.slice(cursor))
       break
     }
 
-    const window = text.slice(cursor, cursor + maxChars)
-    let breakAt = -1
+    const hardCap = Math.min(text.length, cursor + maxScanChars)
+    let end = findTokenBudgetEnd(text, cursor, maxTokens, hardCap)
+    if (end <= cursor) end = Math.min(text.length, cursor + 1)
 
+    const window = text.slice(cursor, end)
+    const minBreakOffset = Math.max(1, Math.floor(window.length / 2))
+    let breakAt = -1
     for (const sep of SPLIT_SEPARATORS) {
       const idx = window.lastIndexOf(sep)
       if (idx >= minBreakOffset) {
@@ -117,14 +173,14 @@ function splitTextWithOverlap(text, maxTokens, overlapTokens) {
         break
       }
     }
-
-    if (breakAt < 0) {
-      breakAt = maxChars
-    }
+    if (breakAt < 0) breakAt = window.length
 
     segments.push(text.slice(cursor, cursor + breakAt))
 
-    const advance = Math.max(1, breakAt - overlapChars)
+    // Overlap: keep a suffix of this segment whose token estimate ≤ overlapTokens.
+    const segment = text.slice(cursor, cursor + breakAt)
+    const overlapStart = findOverlapSuffixStart(segment, overlapTokens)
+    const advance = Math.max(1, overlapStart)
     cursor += advance
   }
 

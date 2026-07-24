@@ -180,12 +180,56 @@ export const useRagStore = defineStore('rag', () => {
       console.log(`Documents for noteId ${noteId} removed from vector store`);
     } catch (error) {
       console.error('Error removing documents from vector store:', error);
+      throw error;
     }
   }
 
   async function updateDocumentInVectorStore(noteId) {
-    await removeDocumentFromVectorStore(noteId);
-    await addDocumentToVectorStore(noteId);
+    // Prefer cached incremental write (add/replace by chunkId) instead of
+    // whole-note delete-then-add, which loses rows if re-index fails mid-way.
+    if (!globalStore.isVectorStoreInitialized) {
+      await globalStore.initializeVectorStores();
+    }
+
+    const noteContent = await noteStore.getNoteContent(noteId);
+    if (!noteContent) {
+      console.error(`Note content not found for noteId: ${noteId}`);
+      return;
+    }
+
+    const noteTitle = noteStore.noteTreeMap?.[noteId]?.title || 'note'
+    const chunks = chunkTipTapDocument(noteContent, {
+      noteId,
+      source: noteTitle,
+      timestamp: Date.now(),
+    });
+
+    if (!chunks.length) {
+      // Empty note: remove any previous vectors.
+      await removeDocumentFromVectorStore(noteId);
+      return;
+    }
+
+    const docs = chunks.map(chunk => ({
+      pageContent: chunk.pageContent,
+      metadata: {
+        noteId: chunk.metadata.noteId,
+        chunkId: chunk.metadata.chunkId,
+        chunkIndex: chunk.metadata.chunkIndex,
+        headingPath: chunk.metadata.headingPath,
+        blockType: chunk.metadata.blockType,
+        tokenEstimate: chunk.metadata.tokenEstimate,
+        contentHash: chunk.metadata.contentHash,
+        source: chunk.metadata.source,
+        timestamp: chunk.metadata.timestamp,
+      },
+    }));
+
+    if (typeof window.electronAPI.addDocumentToVectorStoreCached === 'function') {
+      await window.electronAPI.addDocumentToVectorStoreCached(docs);
+    } else {
+      await window.electronAPI.addDocumentToVectorStore(docs);
+    }
   }
 
   async function deleteSavedIndex() {

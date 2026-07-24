@@ -88,7 +88,7 @@ test('searchNotes happy path: rewrites + expands + retrieves + shapes evidence',
   assert.match(result.instruction, /精确.*术语/)
   assert.match(result.instruction, /字段名/)
   assert.match(result.instruction, /配置.*key/)
-  assert.match(result.instruction, /约束.*短语/)
+  assert.match(result.instruction, /强约束/)
   assert.match(result.instruction, /逐字/)
   assert.match(result.instruction, /绝对不要/)
   assert.match(result.instruction, /分别.*显式/)
@@ -97,8 +97,8 @@ test('searchNotes happy path: rewrites + expands + retrieves + shapes evidence',
   assert.match(result.instruction, /必须/)
   assert.match(result.instruction, /只能/)
   assert.match(result.instruction, /完整短语/)
-  assert.match(result.instruction, /短词/)
-  assert.match(result.instruction, /不要用同义改写替代/)
+  assert.match(result.instruction, /普通中文叙述结论允许自然改写/)
+  assert.doesNotMatch(result.instruction, /小 chunk 负责找准/)
   assert.equal(result.evidence[0].noteId, 'n1')
   assert.equal(result.evidence[1].noteId, 'n2')
   assert.equal(result.evidence[0].citationId, 1)
@@ -200,7 +200,7 @@ test('searchNotes never promotes model-invented rewrite terms into deterministic
   assert.deepEqual(receivedQueries, [rewritten])
 })
 
-test('extractMustPreserveTerms keeps exact fields, equality constraints, and strong local phrases', () => {
+test('extractMustPreserveTerms keeps structured anchors and online strong-constraint phrases', () => {
   const terms = extractMustPreserveTerms([
     {
       content: [
@@ -216,21 +216,26 @@ test('extractMustPreserveTerms keeps exact fields, equality constraints, and str
     },
   ])
 
+  // Structured anchors: always derived online from evidence.
   assert.ok(terms.includes('contentHash'))
   assert.ok(terms.includes('windowN = 1'))
   assert.ok(terms.includes('maxExpandedTokens = 1200'))
   assert.ok(terms.includes('index-profile.json'))
   assert.ok(terms.includes('embeddingModel'))
   assert.ok(terms.includes('embeddingDim'))
-  assert.ok(terms.includes('避免重复计算 embedding'))
-  assert.ok(terms.includes('headingPath 必须完全相等'))
-  assert.ok(terms.includes('避免跨 section'))
-  assert.ok(terms.includes('拒绝复用旧索引'))
-  assert.ok(terms.includes('跨块'))
-  assert.ok(terms.includes('小 chunk 负责找准'))
-  assert.ok(terms.includes('大上下文负责讲全'))
-  assert.ok(terms.includes('答案要点'))
-  assert.ok(terms.includes('只能补入存在的那个邻块'))
+
+  // Strong-constraint / role patterns still extract local spans from evidence text,
+  // but there is no hard-coded eval-phrase whitelist.
+  assert.ok(terms.some((t) => t.includes('必须') && t.includes('headingPath')))
+  assert.ok(terms.some((t) => t.includes('避免') && t.includes('section')))
+  assert.ok(terms.some((t) => t.includes('拒绝复用')))
+  assert.ok(terms.some((t) => t.includes('只能补入')))
+  assert.ok(terms.some((t) => t.includes('负责')))
+  assert.ok(terms.some((t) => t.includes('要点')))
+
+  // Must not depend on corpus-specific short whitelist entries alone.
+  assert.equal(terms.includes('跨块'), false)
+  assert.equal(terms.includes('答案要点'), false)
 })
 
 test('searchNotes returns mustPreserveTerms and names them in evidence instruction', async () => {
@@ -246,11 +251,13 @@ test('searchNotes returns mustPreserveTerms and names them in evidence instructi
   const result = await tool.execute({ query: 'small-to-big 默认约束是什么？' })
 
   assert.ok(result.mustPreserveTerms.includes('windowN = 1'))
-  assert.ok(result.mustPreserveTerms.includes('headingPath 必须完全相等'))
-  assert.ok(result.mustPreserveTerms.includes('避免跨 section'))
+  assert.ok(result.mustPreserveTerms.some((t) => t.includes('必须') && t.includes('headingPath')))
+  assert.ok(result.mustPreserveTerms.some((t) => t.includes('避免') && t.includes('section')))
   assert.match(result.instruction, /mustPreserveTerms/)
   assert.match(result.instruction, /windowN = 1/)
-  assert.match(result.instruction, /headingPath 必须完全相等/)
+  assert.doesNotMatch(result.instruction, /小 chunk 负责找准/)
+  assert.doesNotMatch(result.instruction, /避免重复计算 embedding/)
+  assert.doesNotMatch(result.instruction, /答案要点/)
 })
 
 test('searchNotes: citationId is globally monotonic across multiple tool calls', async () => {

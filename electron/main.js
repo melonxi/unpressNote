@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
@@ -24,6 +24,15 @@ const {
   checkAnyStoreNeedsRebuild,
   purgeStaleBackupsAfterVerifiedRetrieval,
 } = require('./migration/storeAdapters');
+const {
+  installSessionSecurity,
+  installWebContentsSecurity,
+} = require('./security/sessionSecurity');
+const { createMcpConfigStore } = require('./mcp/configStore');
+const { createMcpController } = require('./mcp/controller');
+const { registerMcpIpc } = require('./mcp/ipc');
+const { createProposalBridge } = require('./mcp/proposalBridge');
+const { createNoteRetrievalService } = require('./knowledge/noteRetrievalService');
 
 // 简易 settings 读写（替代 electron-store 10 的 ESM 限制）
 function settingsPath() {
@@ -41,6 +50,10 @@ function writeSettings(obj) {
 // 单例：在 app.whenReady 阶段创建，整个进程共享
 let modelManager = null;
 let inferenceClient = null;
+let mainWindow = null;
+let mcpController = null;
+let proposalBridge = null;
+let proposalInboxReady = false;
 let retrievalVerifiedThisSession = false;
 
 function markRetrievalSuccess() {
@@ -55,7 +68,7 @@ function markRetrievalSuccess() {
 
 function createWindow () {
   const evalConfig = resolveObbaseRealEvalConfig(process.env);
-  const mainWindow = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     width: 800,
     height: 600,
     webPreferences: {
@@ -107,21 +120,19 @@ function createWindow () {
     notifyVectorStatus(status);
   });
 
-  // 添加 session 配置
-  mainWindow.webContents.session.setPermissionRequestHandler((webContents, permission, callback) => {
-    callback(true)
-  })
-
-  // 添加安全策略配置
-  mainWindow.webContents.session.webRequest.onBeforeSendHeaders((details, callback) => {
-    callback({ requestHeaders: { ...details.requestHeaders } })
-  })
-
-  // 处理证书错误
-  app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
-    event.preventDefault()
-    callback(true)
-  })
+  installSessionSecurity(mainWindow.webContents.session);
+  installWebContentsSecurity(mainWindow.webContents, { preventTopLevelNavigation: true });
+  mainWindow.webContents.on('did-attach-webview', (_event, webContents) => {
+    installSessionSecurity(webContents.session);
+    installWebContentsSecurity(webContents);
+  });
+  mainWindow.webContents.on('did-start-loading', () => {
+    proposalInboxReady = false;
+  });
+  mainWindow.once('closed', () => {
+    proposalInboxReady = false;
+    mainWindow = null;
+  });
 }
 
 
@@ -134,6 +145,33 @@ async function initializeVectorStores(embeddingConfig) {
 app.whenReady().then(() => {
   console.log('App ready');
   createWindow();
+
+  proposalBridge = createProposalBridge({
+    getWindow: () => (proposalInboxReady ? mainWindow : null),
+  });
+  const mcpConfigStore = createMcpConfigStore({
+    filePath: path.join(app.getPath('userData'), 'mcp-settings.json'),
+    safeStorage,
+  });
+  mcpController = createMcpController({
+    configStore: mcpConfigStore,
+    retrievalService: createNoteRetrievalService({ ragVector }),
+    proposalBridge,
+    onStatusChange: (status) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('mcp:status', status);
+      }
+    },
+  });
+  registerMcpIpc(ipcMain, {
+    controller: mcpController,
+    proposalBridge,
+    getWindow: () => mainWindow,
+    markProposalInboxReady: () => { proposalInboxReady = true; },
+  });
+  mcpController.initialize().catch((error) => {
+    console.error('[mcp] failed to initialize:', error.message);
+  });
 
   // 初始化推理运行时（ModelManager + InferenceClient 单例）
   const userDataDir = app.getPath('userData');
@@ -212,6 +250,9 @@ app.whenReady().then(() => {
     // 从RAG向量存储中移除文档
   ipcMain.handle('removeDocumentsFromVectorStore', async (event, noteId) => {
     try {
+      // Boundary validation; RagVector.removeDocuments also asserts.
+      const { assertSafeNoteId } = require('./rag/noteIdSql');
+      assertSafeNoteId(noteId);
       await ragVector.removeDocuments(noteId);
       return true;
     } catch (error) {
@@ -456,32 +497,27 @@ app.whenReady().then(() => {
 
 });
 
-// 修改应用退出前的处理
-app.on('will-quit', async (event) => {
-  console.log('应用程序正在退出，关闭 inferenceClient');
-  try {
-    if (inferenceClient) await inferenceClient.shutdown();
-  } catch (e) {
-    console.error('shutdown error:', e.message);
-  }
+let shutdownStarted = false;
+let shutdownComplete = false;
+app.on('before-quit', (event) => {
+  if (shutdownComplete) return;
+  event.preventDefault();
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  proposalBridge?.close();
+  Promise.allSettled([
+    inferenceClient?.shutdown(),
+    mcpController?.close(),
+  ]).then((results) => {
+    for (const result of results) {
+      if (result.status === 'rejected') console.error('shutdown error:', result.reason?.message || result.reason);
+    }
+    shutdownComplete = true;
+    app.quit();
+  });
 });
 
 // 关闭所有窗口时退出应用
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') app.quit();
 });
-
-// 添加这些安全策略配置
-app.commandLine.appendSwitch('ignore-certificate-errors')
-app.commandLine.appendSwitch('disable-site-isolation-trials')
-
-// 如果还有问题，可以尝试添加这个配置
-app.on('web-contents-created', (event, contents) => {
-  contents.on('will-navigate', (event, navigationUrl) => {
-    // 允许导航
-  })
-  
-  contents.setWindowOpenHandler(({ url }) => {
-    return { action: 'allow' }
-  })
-})

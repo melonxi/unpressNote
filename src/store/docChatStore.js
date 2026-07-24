@@ -11,6 +11,7 @@ import { generateChatCompletion, streamChatCompletion } from '@/services/aiGener
 import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
+import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposal'
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
@@ -406,6 +407,10 @@ export const useDocChatStore = defineStore('docChat', () => {
                   ...result.proposal,
                   proposalStatus: 'pending', // pending | accepted | rejected
                   createdNoteId: null,
+                  proposedAt: new Date().toISOString(),
+                  source: 'chat',
+                  acceptAttempts: 0,
+                  lastErrorCode: null,
                 })
               }
 
@@ -441,6 +446,15 @@ export const useDocChatStore = defineStore('docChat', () => {
       // 清理并执行最后一次更新
       clearInterval(flushInterval)
       assistantMessage.content = fullContent
+      assistantMessage.completedAt = new Date().toISOString()
+      assistantMessage.usageInfo = usageInfo || null
+      assistantMessage.provider = currentChatProfile.value?.interfaceType
+        || currentChatProfile.value?.provider
+        || null
+      assistantMessage.model = currentChatProfile.value?.openaiCompatible?.model
+        || currentChatProfile.value?.openai?.model
+        || currentChatProfile.value?.anthropic?.model
+        || null
       if (useRag || useAgentic) {
         assistantMessage.citationValidation = validateCitations(fullContent, citations)
       }
@@ -529,144 +543,53 @@ export const useDocChatStore = defineStore('docChat', () => {
     return htmlToJson(markdownToHtml(String(markdown ?? '')))
   }
 
-  // 接受"创建笔记"提案 -> noteStore.createNote + 写入转换后的富文本内容
-  const acceptCreateNoteProposal = async (messageId, toolCallId) => {
+  const acceptStoredProposal = async (messageId, toolCallId) => {
     const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
     const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
     if (!proposal || proposal.proposalStatus !== 'pending') return null
 
     try {
-      // 1. 创建笔记（根级），markdown 转 TipTap JSON 后写入正文
-      const newNoteId = await noteStore.createNote(null, proposal.title || '新笔记')
-      if (proposal.content) {
-        const json = await markdownToTipTapJson(proposal.content)
-        await noteStore.updateNoteInEditor(newNoteId, 'content', json)
-      }
-      // 2. 回写提案状态
+      await updateMessageById(messageId, (msg) => {
+        const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
+        if (p?.proposalStatus === 'pending') {
+          p.acceptAttempts = Number(p.acceptAttempts || 0) + 1
+          p.lastErrorCode = null
+        }
+      })
+      const affectedNoteId = await executeNoteProposal({ proposal, noteStore, markdownToTipTapJson })
       await updateMessageById(messageId, (msg) => {
         const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
         if (p) {
           p.proposalStatus = 'accepted'
-          p.createdNoteId = newNoteId
+          p.createdNoteId = affectedNoteId
+          p.resolvedAt = new Date().toISOString()
         }
       })
-      return newNoteId
+      return affectedNoteId
     } catch (error) {
-      console.error('接受创建笔记提案失败:', error)
-      throw error
-    }
-  }
-
-  // 接受"追加到已有笔记"提案 -> 读取现有 TipTap JSON，尾部拼接转换后的新内容
-  const acceptAppendToNoteProposal = async (messageId, toolCallId) => {
-    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
-    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
-    if (!proposal || proposal.proposalStatus !== 'pending') return null
-
-    const targetNoteId = proposal.targetNoteId
-    const targetNote = noteStore.noteTreeMap[targetNoteId]
-    if (!targetNote) {
-      throw new Error('目标笔记不存在（可能已被删除）')
-    }
-
-    try {
-      const existing = await noteStore.getNoteContent(targetNoteId)
-      const fragment = await markdownToTipTapJson(proposal.content)
-      const merged = {
-        ...(existing || { type: 'doc' }),
-        type: 'doc',
-        content: [
-          ...(existing?.content || []),
-          ...(fragment?.content || []),
-        ],
-      }
-      await noteStore.updateNoteInEditor(targetNoteId, 'content', merged)
-
       await updateMessageById(messageId, (msg) => {
         const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
-        if (p) {
-          p.proposalStatus = 'accepted'
-          p.createdNoteId = targetNoteId
+        if (p?.proposalStatus === 'pending') {
+          if (/不存在/.test(error.message)) p.lastErrorCode = 'target_not_found'
+          else if (/出现 \d+ 处/.test(error.message)) p.lastErrorCode = 'ambiguous_match'
+          else if (/定位/.test(error.message)) p.lastErrorCode = 'source_not_found'
+          else p.lastErrorCode = 'execution_failed'
         }
       })
-      return targetNoteId
-    } catch (error) {
-      console.error('接受追加笔记提案失败:', error)
+      console.error('接受笔记提案失败:', error)
       throw error
     }
   }
 
-  // 接受"编辑笔记"提案（里程碑 6 切片 A）-> 用 originalText 在笔记顶层 block 上
-  // 定位唯一匹配范围，替换为转换后的新内容。定位失败/多处命中时明确报错，
-  // 不做模糊猜测（证据过时就不该盲改），由用户手动处理。
-  const acceptEditNoteProposal = async (messageId, toolCallId) => {
-    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
-    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
-    if (!proposal || proposal.proposalStatus !== 'pending') return null
-
-    const targetNoteId = proposal.targetNoteId
-    const targetNote = noteStore.noteTreeMap[targetNoteId]
-    if (!targetNote) {
-      throw new Error('目标笔记不存在（可能已被删除）')
-    }
-
-    try {
-      const existing = await noteStore.getNoteContent(targetNoteId)
-      const { findBlockRange } = await import('@/rag/editing/blockMatch')
-      const match = findBlockRange(existing, proposal.originalText)
-      if (match.status === 'not_found') {
-        throw new Error('未能在笔记中定位要修改的原文（内容可能已被编辑过），请手动修改')
-      }
-      if (match.status === 'ambiguous') {
-        throw new Error(`要修改的原文在笔记中出现 ${match.count} 处，无法确定目标位置，请手动修改`)
-      }
-
-      const fragment = await markdownToTipTapJson(proposal.content)
-      const blocks = existing?.content || []
-      const merged = {
-        ...(existing || { type: 'doc' }),
-        type: 'doc',
-        content: [
-          ...blocks.slice(0, match.start),
-          ...(fragment?.content || []),
-          ...blocks.slice(match.end + 1),
-        ],
-      }
-      await noteStore.updateNoteInEditor(targetNoteId, 'content', merged)
-
-      await updateMessageById(messageId, (msg) => {
-        const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
-        if (p) {
-          p.proposalStatus = 'accepted'
-          p.createdNoteId = targetNoteId
-        }
-      })
-      return targetNoteId
-    } catch (error) {
-      console.error('接受编辑笔记提案失败:', error)
-      throw error
-    }
-  }
-
-  // 统一入口：按提案 action 分发
-  const acceptNoteProposal = async (messageId, toolCallId) => {
-    const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
-    const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
-    if (!proposal) return null
-    if (proposal.action === 'appendToNote') {
-      return acceptAppendToNoteProposal(messageId, toolCallId)
-    }
-    if (proposal.action === 'editNote') {
-      return acceptEditNoteProposal(messageId, toolCallId)
-    }
-    return acceptCreateNoteProposal(messageId, toolCallId)
-  }
+  const acceptCreateNoteProposal = acceptStoredProposal
+  const acceptNoteProposal = acceptStoredProposal
 
   const rejectCreateNoteProposal = async (messageId, toolCallId) => {
     await updateMessageById(messageId, (msg) => {
       const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
       if (p && p.proposalStatus === 'pending') {
         p.proposalStatus = 'rejected'
+        p.resolvedAt = new Date().toISOString()
       }
     })
   }

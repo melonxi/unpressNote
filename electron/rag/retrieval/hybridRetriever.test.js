@@ -343,23 +343,141 @@ test('retrieveHybridCandidates accepts a rerankStrategy and uses it instead of t
   assert.equal(result.trace.retriever, 'hybrid-mock')
 })
 
-test('retrieveHybridCandidates wraps keyword path errors with context', async () => {
+test('retrieveHybridCandidates degrades to vector-only when keyword path fails', async () => {
+  const scheduled = []
+  const result = await retrieveHybridCandidates({
+    query: 'q',
+    k: 1,
+    table: makeStubTable([
+      {
+        text: 'vector hit body',
+        _distance: 0.1,
+        noteid: 'note-1',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'v1',
+        headingpath: [],
+        blocktype: 'paragraph',
+        tokenestimate: 3,
+        contenthash: 'h1',
+      },
+    ]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: {
+      idToRow: new Map(),
+      bm25: {
+        documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
+        docFrequency: new Map(),
+        avgDocLength: 1,
+      },
+    },
+    questionId: 'rag-007',
+    now: makeNow(),
+    onKeywordUnavailable: (error) => scheduled.push(error.message),
+  })
+
+  assert.equal(result.candidates.length, 1)
+  assert.equal(result.candidates[0].metadata.chunkId, 'v1')
+  assert.equal(result.trace.degradation.mode, 'vector-only')
+  assert.match(result.trace.degradation.keywordError, /bm25 broken/)
+  assert.equal(result.stages.keyword.length, 0)
+  assert.equal(result.stages.vector.length, 1)
+  assert.deepEqual(scheduled, ['bm25 broken'])
+})
+
+test('retrieveHybridCandidates degrades to keyword-only when vector path fails', async () => {
+  const brokenTable = {
+    search() {
+      throw new Error('vector search down')
+    },
+  }
+  // Real keyword index so BM25 can return a hit without the vector store.
+  const { buildKeywordIndex } = require('./keywordRetriever')
+  const ki = await buildKeywordIndex({
+    table: {
+      async toArray() {
+        return [{
+          text: 'keyword only hit about cache',
+          noteid: 'note-k',
+          source: 'note',
+          timestamp: 1,
+          chunkindex: 0,
+          chunkid: 'k1',
+          headingpath: [],
+          blocktype: 'paragraph',
+          tokenestimate: 4,
+          contenthash: 'kh',
+        }]
+      },
+    },
+  })
+
+  const result = await retrieveHybridCandidates({
+    query: 'cache',
+    k: 1,
+    table: brokenTable,
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: ki,
+    now: makeNow(),
+  })
+
+  assert.equal(result.candidates.length, 1)
+  assert.equal(result.candidates[0].metadata.chunkId, 'k1')
+  assert.equal(result.trace.degradation.mode, 'keyword-only')
+  assert.match(result.trace.degradation.vectorError, /vector search down/)
+  assert.equal(result.stages.vector.length, 0)
+  assert.equal(result.stages.keyword.length, 1)
+})
+
+test('retrieveHybridCandidates fails only when both branches fail', async () => {
   await assert.rejects(
     () => retrieveHybridCandidates({
-      query: 'q', k: 1,
-      table: makeStubTable([]),
+      query: 'q',
+      k: 1,
+      table: {
+        search() { throw new Error('vector dead') },
+      },
       embeddings: makeStubEmbeddings(),
       keywordIndex: {
         idToRow: new Map(),
         bm25: {
-          documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
+          documents: { size: 1, values: () => { throw new Error('bm25 dead') } },
           docFrequency: new Map(),
           avgDocLength: 1,
         },
       },
-      questionId: 'rag-007',
+      questionId: 'rag-both',
       now: makeNow(),
     }),
-    /RAG keyword retrieval failed for query rag-007: .*bm25 broken/,
+    /RAG hybrid retrieval failed for query rag-both:.*vector dead.*bm25 dead/,
   )
+})
+
+test('retrieveHybridCandidates treats missing keyword index as vector-only degradation', async () => {
+  const result = await retrieveHybridCandidates({
+    query: 'q',
+    k: 1,
+    table: makeStubTable([
+      {
+        text: 'only vector',
+        _distance: 0.05,
+        noteid: 'n',
+        source: 'note',
+        timestamp: 1,
+        chunkindex: 0,
+        chunkid: 'only',
+        headingpath: [],
+        blocktype: 'paragraph',
+        tokenestimate: 2,
+        contenthash: 'h',
+      },
+    ]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: null,
+    now: makeNow(),
+  })
+  assert.equal(result.trace.degradation.mode, 'vector-only')
+  assert.match(result.trace.degradation.keywordError, /unavailable/)
+  assert.equal(result.candidates[0].metadata.chunkId, 'only')
 })

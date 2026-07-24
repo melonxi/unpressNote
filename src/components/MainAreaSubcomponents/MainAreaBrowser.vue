@@ -64,8 +64,7 @@
       @did-stop-loading="handleStopLoading"
       @did-navigate="handleNavigate"
       @did-navigate-in-page="handleNavigate"
-      webpreferences="javascript=yes, nodeIntegration=yes, contextIsolation=no, webSecurity=yes, allowRunningInsecureContent=yes"
-      allowpopups
+      webpreferences="javascript=yes, nodeIntegration=no, contextIsolation=yes, sandbox=yes, webSecurity=yes, allowRunningInsecureContent=no"
       partition="persist:webview"
     ></webview>
   </div>
@@ -311,4 +310,4 @@ const toggleWidth = () => {
     transform: rotate(360deg);
   }
 }
-</style> 
+</style>

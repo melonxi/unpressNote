@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "status": "frozen-completed",
+  "kind": "closure-step3",
+  "frozenAt": "2026-07-23",
+  "sourceFixture": {
+    "path": "docs/rag/eval/2026-07-23-readnote-closure-holdout-source.json",
+    "sha256": "eaceed2a5c86ff00080fc055812e720230950941afcc90bb3cfc124c4dda4698"
+  },
+  "corpus": {
+    "vectorStoreUsedForBaseline": "/tmp/unpressnote-obbase-bgem3/LanceDB/ragVectorStore",
+    "subsetDir": "/tmp/obbase-eval-subset",
+    "totalNotesInSubset": 96,
+    "note": "隔离子集 = 旧 88 篇 dev/repair-holdout 语料 + 本次新增的 8 篇从未参与过任何轮次的笔记，用本地 bge-m3 全量重建（非增量）"
+  },
+  "developmentEvidenceIds": [],
+  "holdoutIds": [
+    "obbase-001",
+    "obbase-002",
+    "obbase-003",
+    "obbase-004",
+    "obbase-005",
+    "obbase-006",
+    "obbase-007",
+    "obbase-008",
+    "obbase-009",
+    "obbase-010",
+    "obbase-011",
+    "obbase-012",
+    "obbase-013",
+    "obbase-014",
+    "obbase-015",
+    "obbase-016"
+  ],
+  "selectionPolicy": "从 690 篇真实语料中排除已用于 59 题 dev set + 16 题 repair-holdout 的 43 篇笔记后，独立挑选 8 篇未参与过任何轮次的笔记，每篇出 2 道『枚举/步骤/字段列举』式问题（16 题），刻意贴合原 bucket-A（chunk 覆盖不到答案点）特征。题目与 answerPoints 冻结后不再修改。",
+  "admissionGate": {
+    "requirement": "≥ 一半 baseline 非 full（top-5）",
+    "result": "PASS",
+    "baselineReport": "docs/rag/eval/2026-07-23-readnote-closure-holdout-retrieval-baseline.json",
+    "summary": {
+      "full": 4,
+      "partial": 5,
+      "miss": 7,
+      "nonFullRate": 0.75,
+      "sourceHitAt5Rate": 1.0
+    },
+    "interpretation": "12/16 (75%) 非 full，且这 12 题在 top-5/10/20 下 sourceHit 全部为 true——正确笔记始终被检索到，缺的是 chunk 没覆盖到枚举点，是典型 bucket-A 场景，不是排序/近邻混淆问题。"
+  },
+  "disciplineNotes": [
+    "题目挑选与 answerPoints 撰写过程中未反向调整 deriveReadHint 的 specificsDemand 正则；写题时发现 2 题（含『类』量词）没有触发正则，按纪律保留原状，不针对新 holdout 反向调参，如实记录为信号层已知缺口。",
+    "baseline 检索使用与 72.9% 原基线相同的方法论（hybrid+rerank pipeline, top-5 coverage），可直接对比口径。"
+  ],
+  "plannedExperiment": {
+    "modes": [
+      "off",
+      "on"
+    ],
+    "offConfig": "AIDOC_READNOTE_ENABLE=1, AIDOC_READNOTE_HARD_FALLBACK_ENABLE 不设置（即关闭）",
+    "onConfig": "AIDOC_READNOTE_ENABLE=1, AIDOC_READNOTE_HARD_FALLBACK_ENABLE=1",
+    "primaryMetric": "fullRate（对齐 72.9% 口径）",
+    "guardrails": [
+      "引用支持率不回归",
+      "弃答正确性不回归"
+    ],
+    "costMetrics": [
+      "延迟",
+      "token 用量"
+    ]
+  },
+  "result": {
+    "status": "inconclusive-zero-triggers",
+    "reason": "hard fallback never engaged in either run: only 3/16 readHint triggers occurred and the model voluntarily called readNote every time (3/3 obedience), so off/on executed the identical code path",
+    "report": "docs/rag/eval/2026-07-23-readnote-closure-step3-report.md"
+  }
+}

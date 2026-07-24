@@ -23,38 +23,26 @@ function uniquePush(items, value) {
 }
 
 function extractStrongPhrases(text) {
+  // Generic online extraction only: no corpus-specific phrase whitelist.
+  // Prefer structured anchors (fields, equations, filenames) over ordinary
+  // Chinese prose; strong constraint patterns still surface local must-copy spans.
   const phrases = []
   const clauses = String(text || '')
     .split(/[。！？!?；;\n]+/)
     .map((item) => item.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
 
-  const exactPhrases = [
-    '避免重复计算 embedding',
-    'headingPath 必须完全相等',
-    '避免跨 section',
-    '拒绝复用旧索引',
-    '拒绝复用',
-    '只能补入存在的那个邻块',
-    '跨块',
-    '小 chunk 负责找准',
-    '大上下文负责讲全',
-    '答案要点',
-    '未变化的 chunk',
+  const strongPatterns = [
+    /[^，,。！？!?；;\n]{0,24}(?:必须|只能|避免|拒绝复用)[^，,。！？!?；;\n]{0,36}/g,
+    /[^，,。！？!?；;\n]{0,8}(?:负责|是用来|是为了|要点|指的是)[^，,。！？!?；;\n]{2,30}/g,
   ]
 
   for (const clause of clauses) {
-    for (const keyword of exactPhrases) {
-      if (clause.includes(keyword)) uniquePush(phrases, keyword)
-    }
-
-    const strongPatterns = [
-      /[^，,。！？!?；;\n]{0,24}(?:必须|只能|避免|拒绝复用)[^，,。！？!?；;\n]{0,36}/,
-      /[^，,。！？!?；;\n]{0,8}(?:负责|是用来|是为了|要点|指的是)[^，,。！？!?；;\n]{2,30}/,
-    ]
     for (const pattern of strongPatterns) {
-      const match = clause.match(pattern)
-      if (match) uniquePush(phrases, match[0])
+      pattern.lastIndex = 0
+      for (const match of clause.matchAll(pattern)) {
+        uniquePush(phrases, match[0].trim())
+      }
     }
   }
 
@@ -149,9 +137,9 @@ function deriveDeterministicQueryHints(query) {
 
 function buildEvidenceInstruction(mustPreserveTerms) {
   const preserveList = mustPreserveTerms.length
-    ? ` 本次证据的 mustPreserveTerms：${mustPreserveTerms.join('；')}。回答相关问题时优先逐字覆盖这些短语。`
+    ? ` 本次证据的 mustPreserveTerms：${mustPreserveTerms.join('；')}。其中的字段名、文件名、配置 key、等式、数字与强约束短语须在回答中逐字出现；不要用同义改写替代这些结构化锚点。`
     : ''
-  return `只基于返回证据回答。必须使用有效 citationId 的方括号格式引用，例如 [1]；不要用 ①/②、项目序号、笔记名或 chunkId 代替 citationId。引用必须直接支撑同一句里的关键事实；不要引用只是相关但不直接支撑该句的证据。证据里的精确技术术语、字段名、文件名、函数名、配置 key、参数名、产品/评估短语、约束短语必须按原文逐字保留，绝对不要改写成同义泛称或意译措辞。证据里的等式、默认值、边界条件、否定条件，或包含"必须"、"只能"、"拒绝复用"这类强约束词的内容，要复制完整短语，包含原有空格、符号和强约束词。mustPreserveTerms 里的每个短词都必须在回答中逐字出现至少一次；不要用同义改写替代。典型例子：必须写"小 chunk 负责找准"，不能写成"小分块负责定位"；必须写"避免重复计算 embedding"，不能写成"避免重复计算向量"；必须写"答案要点"，不能写成"答题要点"。对比、分工、多部分问题、多个条件或边界规则要分别回答每一部分，每个部分都必须明确、显式地回答；不要用合并概括丢掉其中一半。${preserveList}若没有直接支撑某个事实的证据，请删掉该事实或说明证据不足。`
+  return `只基于返回证据回答。必须使用有效 citationId 的方括号格式引用，例如 [1]；不要用 ①/②、项目序号、笔记名或 chunkId 代替 citationId。引用必须直接支撑同一句里的关键事实；不要引用只是相关但不直接支撑该句的证据。证据里的精确技术术语、字段名、文件名、函数名、配置 key、参数名、等式、默认值与数字必须按原文逐字保留，绝对不要改写成同义泛称或意译措辞。证据里包含"必须"、"只能"、"拒绝复用"这类强约束词的边界条件，要复制完整短语，包含原有空格、符号和强约束词。普通中文叙述结论允许自然改写，但不要丢掉证据中的具体事实。对比、分工、多部分问题、多个条件或边界规则要分别回答每一部分，每个部分都必须明确、显式地回答；不要用合并概括丢掉其中一半。${preserveList}若没有直接支撑某个事实的证据，请删掉该事实或说明证据不足。`
 }
 
 function buildConservativeInstruction(mustPreserveTerms) {
@@ -175,7 +163,7 @@ function hintAlignmentScore(question, item) {
 
 function deriveReadHint(question, evidence, { readiness = null, noteIdHint = null } = {}) {
   const text = String(question || '')
-  const specificsDemand = /多少|几个|哪些|从.{0,8}到|阈值|评分|清单|步骤|字段|分别|具体/.test(text)
+  const specificsDemand = /多少|几个|哪些|哪.{0,4}(?:个|层|种|条|项|点|步|阶段)|[三四五六七八九十百]+(?:个|层|种|条|项|点|步|阶段)|从.{0,8}到|阈值|评分|清单|步骤|字段|分别|具体|顺序|流程/.test(text)
   if (!specificsDemand || !Array.isArray(evidence)) return null
   if (
     readiness?.finalLabel === 'no_evidence'
@@ -252,6 +240,7 @@ function buildSearchNotesTool({
   env = process.env,
   session = null,
   readNoteAvailable = false,
+  signal = null,
 }) {
   if (typeof tool !== 'function') {
     throw new Error('buildSearchNotesTool requires a `tool` factory from the ai package')
@@ -382,6 +371,7 @@ function buildSearchNotesTool({
       getNoteTitle,
       getLastTrace,
       deterministicQueryHints: deriveDeterministicQueryHints(query),
+      signal,
     })
 
     const evidence = mapToGlobalEvidence(controllerResult.evidence)

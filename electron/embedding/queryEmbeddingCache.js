@@ -4,7 +4,10 @@ function createQueryEmbeddingCache({ maxEntries = 256 } = {}) {
 
   return {
     get(key) {
-      if (!map.has(key)) return null
+      if (!map.has(key)) {
+        stats.misses += 1
+        return null
+      }
       const v = map.get(key)
       map.delete(key)
       map.set(key, v)
@@ -19,7 +22,6 @@ function createQueryEmbeddingCache({ maxEntries = 256 } = {}) {
         map.delete(oldest)
         stats.evictions += 1
       }
-      stats.misses += 1
     },
     stats() {
       return { ...stats, size: map.size }

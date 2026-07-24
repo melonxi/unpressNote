@@ -2,16 +2,53 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   chunkTipTapDocument,
+  CONTENT_HASH_HEX_LENGTH,
   estimateTokens,
   extractPlainText,
+  isCurrentContentHash,
+  isLegacyContentHash,
   stableContentHash,
 } from './tiptapChunker.js'
 
 const timestamp = 1778064000000
 
-test('estimateTokens uses a lightweight character estimate', () => {
-  assert.equal(estimateTokens('12345678'), 2)
+test('estimateTokens weights CJK denser than ASCII', () => {
   assert.equal(estimateTokens(''), 0)
+  // 8 ASCII letters → 8 * 0.25 = 2
+  assert.equal(estimateTokens('12345678'), 2)
+  // 4 CJK chars → ~4 tokens (not 1 under the old length/4 rule)
+  assert.equal(estimateTokens('中文测试'), 4)
+  assert.ok(estimateTokens('中文测试中文测试') > estimateTokens('abcdefghijklmnop'))
+})
+
+test('CJK split overlap respects overlapTokens (not ASCII char budget)', () => {
+  // 1200 CJK chars ≈ 1200 tokens; maxTokens=500 → need multiple segments.
+  // With token-accurate overlap=60, advance ≈ 440, so ~3 chunks (not 4 with 240-char overlap).
+  const body = '测'.repeat(1200)
+  const doc = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: body }] }],
+  }
+  const chunks = chunkTipTapDocument(doc, {
+    noteId: 'cjk-split',
+    timestamp,
+    maxTokens: 500,
+    overlapTokens: 60,
+  })
+  assert.ok(chunks.length <= 3, `expected <=3 chunks, got ${chunks.length}`)
+  assert.ok(chunks.length >= 2)
+  for (const chunk of chunks) {
+    assert.ok(estimateTokens(chunk.pageContent) <= 520, 'chunk near maxTokens budget')
+  }
+})
+
+test('stableContentHash uses 128-bit hex prefix', () => {
+  const hash = stableContentHash('alpha')
+  assert.equal(hash.length, CONTENT_HASH_HEX_LENGTH)
+  assert.equal(isCurrentContentHash(hash), true)
+  assert.equal(isLegacyContentHash('abcd1234'), true)
+  assert.equal(isLegacyContentHash(hash), false)
+  assert.notEqual(stableContentHash('alpha'), stableContentHash('beta'))
 })
 
 test('extractPlainText reads nested text and hard breaks', () => {

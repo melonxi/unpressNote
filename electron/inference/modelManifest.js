@@ -10,6 +10,7 @@ module.exports = {
     "repo": "Xenova/bge-m3",
     "revision": "4de13258303883538bd53b696b452bf8099f0858",
     "dtype": "q8",
+    "dims": 1024,
     "files": [
       {
         "name": "tokenizer.json",

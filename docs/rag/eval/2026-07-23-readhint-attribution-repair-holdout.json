@@ -1,0 +1,434 @@
+{
+  "summary": {
+    "generatedAt": "2026-07-23T14:07:57.136Z",
+    "totalQuestions": 16,
+    "failureQuestions": 11,
+    "hintTriggeredCount": 6,
+    "hintTriggerRate": 0.375,
+    "hintTriggeredIds": [
+      "obbase-002",
+      "obbase-005",
+      "obbase-010",
+      "obbase-011",
+      "obbase-012",
+      "obbase-015"
+    ],
+    "obedience": {
+      "hintTriggeredCount": 6,
+      "readNoteCalledAmongTriggered": 0,
+      "obedienceRate": 0
+    },
+    "toolCallScan": {
+      "readNoteCalledAnyQuestionAnyMode": false,
+      "keywordCalledAnyQuestionAnyMode": false
+    },
+    "blockReasonBreakdownAmongFailures": {
+      "no_dominant_note_evidence_spread": 6,
+      "triggered": 2,
+      "blocked_by_no_evidence_guard": 2,
+      "blocked_by_specifics_regex_signal_layer_gap": 1
+    },
+    "verdict": "MIXED_SIGNAL_AND_DECISION_LAYER (触发率低且服从率为 0：触发的题上是决策层问题；未触发的失败题里若存在 blocked_by_specifics_regex_signal_layer_gap，说明信号层同样过窄)"
+  },
+  "rows": [
+    {
+      "baselineId": "repair-001",
+      "offId": "obbase-001",
+      "question": "Travel Agent Pro 的 Agent Loop 按 Think-Act-Observe 主线还包含哪些阶段？每个阶段分别做什么？",
+      "sourceRel": "01_项目/旅行Agent/interview/agent-loop-design.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0.75,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "02e50588-a91e-46bb-aa51-47e9b45e516c",
+        "151d4218-c419-4e45-85a5-af6907f061c8",
+        "129520df-4e17-4fa0-a00d-6aaf6160d372",
+        "d8090ec7-29ab-45eb-ab42-0562bda20685",
+        "2b72c9b3-f84f-404f-a7f7-abe1fb409e28"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-002",
+      "offId": "obbase-002",
+      "question": "Travel Agent Pro 的上下文工程由哪六层组成？",
+      "sourceRel": "01_项目/旅行Agent/interview/context-engineering.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "bb7ed6cf-ebfd-4880-8800-efa866c71a05",
+      "hintNoteTitle": "Travel Agent Pro 上下文工程面试问答集",
+      "dominantCandidateNoteIds": [
+        "bb7ed6cf-ebfd-4880-8800-efa866c71a05"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-003",
+      "offId": "obbase-003",
+      "question": "Travel Agent Pro 的 @tool 抽象分别给模型和运行时提供哪些字段？",
+      "sourceRel": "01_项目/旅行Agent/interview/tool-lifecycle-design.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0.5,
+      "readiness": {
+        "initial": "ranking_uncertain",
+        "final": "query_mismatch",
+        "answerPolicy": "answer_supported_parts_only"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "a70b1e5a-cac7-45e7-8095-26f3f27bfa13",
+        "d8090ec7-29ab-45eb-ab42-0562bda20685",
+        "129520df-4e17-4fa0-a00d-6aaf6160d372",
+        "2b72c9b3-f84f-404f-a7f7-abe1fb409e28",
+        "6f261157-b932-447f-a571-34444c592bd2"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-004",
+      "offId": "obbase-004",
+      "question": "nanobot 的 Agent Loop 中，记忆整合、工具调用和进度推送分别是怎样执行的？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/01_loop.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "no_evidence",
+        "final": "no_evidence",
+        "answerPolicy": "abstain_no_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "blocked_by_no_evidence_guard",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "69644c84-c25d-44b6-a464-53fd6ab2d006",
+        "d64d53a5-d8e7-4005-9bef-0753b606e541",
+        "80586a46-c0dc-48a9-9c8a-036366fcedbd"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-005",
+      "offId": "obbase-005",
+      "question": "nanobot 的 system prompt 是按什么顺序拼装的？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/02_context.md",
+      "offAnswerQuality": true,
+      "offCoverage": 1,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "c731cd70-9940-4533-84ff-eca45f69ef48",
+      "hintNoteTitle": "Nanobot Agent 核心架构全览",
+      "dominantCandidateNoteIds": [
+        "c731cd70-9940-4533-84ff-eca45f69ef48",
+        "2e9c40ab-249a-4fe4-aa9e-f2d9b1d6ecd1",
+        "fba53d58-07e6-4d2a-a387-d3ce948f8304",
+        "e581f2d2-6821-4608-b870-345676de9354"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-006",
+      "offId": "obbase-006",
+      "question": "nanobot 的 MEMORY.md 和 HISTORY.md 在记忆系统中有什么区别？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/03_memory.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "no_evidence",
+        "final": "no_evidence",
+        "answerPolicy": "abstain_no_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "blocked_by_no_evidence_guard",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "80586a46-c0dc-48a9-9c8a-036366fcedbd",
+        "e581f2d2-6821-4608-b870-345676de9354",
+        "69644c84-c25d-44b6-a464-53fd6ab2d006"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-007",
+      "offId": "obbase-007",
+      "question": "nanobot 技能发现时 workspace 和 builtin 技能的覆盖优先级是什么？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/04_skills.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "c731cd70-9940-4533-84ff-eca45f69ef48",
+        "1ab24742-beba-4a22-be5f-abc56ec7bb8e",
+        "80586a46-c0dc-48a9-9c8a-036366fcedbd"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-008",
+      "offId": "obbase-008",
+      "question": "nanobot 的子 Agent 为什么不能使用 message 和 spawn_agent？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/05_subagent.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "d64d53a5-d8e7-4005-9bef-0753b606e541",
+        "c731cd70-9940-4533-84ff-eca45f69ef48",
+        "bb7ed6cf-ebfd-4880-8800-efa866c71a05",
+        "75773113-8bf5-4120-96f2-162828d922da"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-009",
+      "offId": "obbase-009",
+      "question": "ReAct Loop 和 Plan-and-Execute 的核心执行差异是什么？",
+      "sourceRel": "02_Agent学习/知识/nanobot-guides/07_agent_loop_patterns.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "d264cbd9-6e53-43c6-a0be-9b2c51f06481",
+        "afb2ce81-98e3-4458-a27e-f8ef2db1e6a5",
+        "885f86fa-f93a-44bd-ae77-5925252922cb",
+        "2df33a29-f465-44a3-b7dc-17cec86c369e"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-010",
+      "offId": "obbase-010",
+      "question": "Prompt Caching 的精确前缀匹配有哪些硬约束？",
+      "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "offAnswerQuality": true,
+      "offCoverage": 1,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "531bac25-db25-4a71-b07a-b90658fc0766",
+      "hintNoteTitle": "Agent Prompt Caching 原理与缓存友好设计",
+      "dominantCandidateNoteIds": [
+        "531bac25-db25-4a71-b07a-b90658fc0766"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-011",
+      "offId": "obbase-011",
+      "question": "为什么 Agent 的新能力通常不需要改主循环？请列出四个接入点。",
+      "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+      "offAnswerQuality": true,
+      "offCoverage": 1,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "d7dcdc21-f94f-44f5-aad6-62f6eeb8ea4b",
+      "hintNoteTitle": "为什么 Agent 主循环从不改变",
+      "dominantCandidateNoteIds": [
+        "d7dcdc21-f94f-44f5-aad6-62f6eeb8ea4b"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-012",
+      "offId": "obbase-012",
+      "question": "LangChain 翻译器项目用哪些消息类型表达对话？意图分类有哪些类别？",
+      "sourceRel": "02_Agent学习/LangChain/翻译器项目/03_langchain_messages.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "6034fa56-6417-4bbc-aac9-1cca7f09b156",
+      "hintNoteTitle": "03 — LangChain 消息系统：和 LLM 对话的语言",
+      "dominantCandidateNoteIds": [
+        "6034fa56-6417-4bbc-aac9-1cca7f09b156",
+        "d7f20565-b643-4dbb-bb3f-31ec15f37991",
+        "07c668d9-1003-4040-8928-35f0a74ef1c7"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-013",
+      "offId": "obbase-013",
+      "question": "Agent 原理文章列出的五种常见控制模式是什么？",
+      "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+      "offAnswerQuality": true,
+      "offCoverage": 1,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "19136ad3-3718-4424-9e48-bc56c1a24d7f",
+        "d3224757-1129-47b0-8bca-d407daf43bde",
+        "eaecacb4-8e43-4ad7-9810-bbabda38ebe3",
+        "1a9fa088-0e75-4c1f-a283-755bdf9a3ef6"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-014",
+      "offId": "obbase-014",
+      "question": "Agent 原理文章的上下文分层中，哪些内容属于常驻、按需加载、运行时注入、记忆层和系统层？",
+      "sourceRel": "04_剪藏/技术文章/你不知道的 Agent：原理、架构与工程实践.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0.6,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "no_dominant_note_evidence_spread",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "531bac25-db25-4a71-b07a-b90658fc0766",
+        "1a9fa088-0e75-4c1f-a283-755bdf9a3ef6",
+        "eaecacb4-8e43-4ad7-9810-bbabda38ebe3",
+        "156d6287-5521-4aa6-893e-fb44c1abd979"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-015",
+      "offId": "obbase-015",
+      "question": "Prompt Caching 的上下文排布应该遵循什么稳定性顺序？",
+      "sourceRel": "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "offAnswerQuality": true,
+      "offCoverage": 1,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": true,
+      "hintReason": "dominant_note_with_specifics_demand",
+      "blockReason": "triggered",
+      "hintNoteId": "531bac25-db25-4a71-b07a-b90658fc0766",
+      "hintNoteTitle": "Agent Prompt Caching 原理与缓存友好设计",
+      "dominantCandidateNoteIds": [
+        "531bac25-db25-4a71-b07a-b90658fc0766"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    },
+    {
+      "baselineId": "repair-016",
+      "offId": "obbase-016",
+      "question": "为什么 Agent 主循环不应该变成一个巨大的状态机？",
+      "sourceRel": "02_Agent学习/知识/为什么 Agent 主循环从不改变.md",
+      "offAnswerQuality": false,
+      "offCoverage": 0,
+      "readiness": {
+        "initial": "enough",
+        "final": "enough",
+        "answerPolicy": "answer_from_evidence"
+      },
+      "hintTriggered": false,
+      "hintReason": null,
+      "blockReason": "blocked_by_specifics_regex_signal_layer_gap",
+      "hintNoteId": null,
+      "hintNoteTitle": null,
+      "dominantCandidateNoteIds": [
+        "d7dcdc21-f94f-44f5-aad6-62f6eeb8ea4b"
+      ],
+      "readNoteCalled": false,
+      "keywordCalled": false
+    }
+  ]
+}

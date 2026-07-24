@@ -64,17 +64,18 @@ function writeProfile(dir, profile) {
     fs.writeFileSync(tmpPath, `${JSON.stringify(profile, null, 2)}\n`)
     fs.renameSync(tmpPath, filePath)
   } catch (error) {
-    primaryError = error
-    throw new Error(`Failed to write index profile at ${filePath}: ${error.message}`)
-  } finally {
-    try {
-      fs.rmSync(tmpPath, { force: true })
-    } catch (cleanupError) {
-      if (!primaryError) {
-        throw cleanupError
-      }
-    }
+    primaryError = new Error(`Failed to write index profile at ${filePath}: ${error.message}`)
   }
+
+  let cleanupError = null
+  try {
+    fs.rmSync(tmpPath, { force: true })
+  } catch (error) {
+    cleanupError = error
+  }
+
+  if (primaryError) throw primaryError
+  if (cleanupError) throw cleanupError
 }
 
 function deleteProfile(dir) {

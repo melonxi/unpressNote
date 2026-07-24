@@ -27,6 +27,14 @@
             <el-icon><DataAll /></el-icon>
             <span>存储设置</span>
           </el-menu-item>
+          <el-menu-item index="mcp">
+            <el-icon><Connection /></el-icon>
+            <span>本地 MCP</span>
+          </el-menu-item>
+          <el-menu-item index="metrics">
+            <el-icon><DataAnalysis /></el-icon>
+            <span>使用指标</span>
+          </el-menu-item>
         </el-menu>
       </div>
 
@@ -35,6 +43,8 @@
         <AISettings v-if="activeMenu === 'ai'" />
         <NoteSettings v-if="activeMenu === 'note'" />
         <StorageSettings v-if="activeMenu === 'storage'" />
+        <McpSettings v-if="activeMenu === 'mcp'" />
+        <DogfoodingMetrics v-if="activeMenu === 'metrics'" />
       </div>
     </div>
   </div>
@@ -43,11 +53,13 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft } from '@element-plus/icons-vue'
+import { ArrowLeft, Connection, DataAnalysis } from '@element-plus/icons-vue'
 import { Monitor, DocumentFolder, DataAll } from '@icon-park/vue-next'
 import AISettings from '@/components/SettingsComponents/AISettings.vue'
 import NoteSettings from '@/components/SettingsComponents/NoteSettings.vue'
 import StorageSettings from '@/components/SettingsComponents/StorageSettings.vue'
+import McpSettings from '@/components/SettingsComponents/McpSettings.vue'
+import DogfoodingMetrics from '@/components/SettingsComponents/DogfoodingMetrics.vue'
 
 const router = useRouter()
 const activeMenu = ref('ai')

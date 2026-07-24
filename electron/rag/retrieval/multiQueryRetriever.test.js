@@ -237,30 +237,31 @@ test('multi-query propagates noteId to per-query hybrid calls (vector path)', as
   })
   assert.equal(tableCapture.searches.length, 2)
   for (const search of tableCapture.searches) {
-    assert.equal(search.where, 'noteid = "note-42"',
+    assert.equal(search.where, "noteid = 'note-42'",
       'each per-query vector search must filter by noteId')
   }
 })
 
-test('multi-query propagates per-query hybrid errors (keyword path)', async () => {
-  await assert.rejects(
-    () => retrieveMultiQuery({
-      queries: ['q1', 'q2'],
-      k: 1,
-      table: makeStubTable([[row('a', 0.1)], [row('b', 0.2)]]),
-      embeddings: makeStubEmbeddings(),
-      keywordIndex: {
-        idToRow: new Map(),
-        bm25: {
-          documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
-          docFrequency: new Map(),
-          avgDocLength: 1,
-        },
+test('multi-query degrades per-query hybrid when keyword path fails', async () => {
+  const result = await retrieveMultiQuery({
+    queries: ['q1', 'q2'],
+    k: 1,
+    table: makeStubTable([[row('a', 0.1)], [row('b', 0.2)]]),
+    embeddings: makeStubEmbeddings(),
+    keywordIndex: {
+      idToRow: new Map(),
+      bm25: {
+        documents: { size: 1, values: () => { throw new Error('bm25 broken') } },
+        docFrequency: new Map(),
+        avgDocLength: 1,
       },
-      now: makeNow(),
-    }),
-    /RAG keyword retrieval failed.*bm25 broken/,
-  )
+    },
+    now: makeNow(),
+  })
+  assert.ok(result.candidates.length >= 1)
+  for (const pt of result.trace.perQueryTraces) {
+    assert.equal(pt.degradation?.mode, 'vector-only')
+  }
 })
 
 test('multi-query trace perQueryTraces includes embed/search/fuse timings per query', async () => {

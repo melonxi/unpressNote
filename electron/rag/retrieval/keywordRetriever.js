@@ -4,10 +4,12 @@ const { buildPreview, buildTraceId } = require('./vectorRetriever')
 
 const DEFAULT_BM25_K1 = 1.2
 const DEFAULT_BM25_B = 0.75
+// Stopwords must match bigramTokenizer output (CJK multi-char → length-2 bigrams only).
+// 3+ character CJK phrases (e.g. 为什么) never appear as tokens and are omitted.
 const DEFAULT_STOPWORDS = new Set([
   '的', '了', '和', '与', '或', '在', '是', '我', '你', '他', '她', '它',
   '这', '那', '有', '把', '给', '从', '到', '里', '上', '下',
-  '什么', '是什', '为什', '为什么', '怎么', '如何', '哪些', '哪里', '多少',
+  '什么', '是什', '为什', '怎么', '如何', '哪些', '哪里', '多少',
   '当前', '现在', '这个', '那个', '一下', '帮我', '请问', '应该', '是否',
   '可以', '能否', '需要', '主要', '如果', '以及', '分别', '大约',
   '今天', '你好', '关于', '里面', '用的', '的是',
@@ -25,6 +27,10 @@ function unique(tokens) {
   return [...new Set(tokens)]
 }
 
+/**
+ * Filter tokens for BM25. Preserves multiplicity so document-side TF is real.
+ * Query-side callers should pass through uniqueQueryTokens after this.
+ */
 function filterKeywordTokens(tokens, stopwords = DEFAULT_STOPWORDS) {
   const filtered = []
   for (const raw of tokens || []) {
@@ -35,7 +41,11 @@ function filterKeywordTokens(tokens, stopwords = DEFAULT_STOPWORDS) {
     if (/^[\p{P}\p{S}\s]+$/u.test(token)) continue
     filtered.push(token)
   }
-  return unique(filtered)
+  return filtered
+}
+
+function uniqueQueryTokens(tokens) {
+  return unique(tokens)
 }
 
 function buildTermFrequency(tokens) {
@@ -80,6 +90,32 @@ function buildKeywordDocumentText(row, { includeSourceMetadata = false } = {}) {
   ].filter(Boolean).join('\n')
 }
 
+/** Drop heavy vector payload; keyword search only needs text + metadata. */
+function slimRowForKeywordIndex(row) {
+  if (!row || typeof row !== 'object') return row
+  return {
+    text: row.text,
+    noteid: row.noteid,
+    source: row.source,
+    timestamp: row.timestamp,
+    chunkindex: row.chunkindex,
+    chunkid: row.chunkid,
+    headingpath: row.headingpath,
+    blocktype: row.blocktype,
+    tokenestimate: row.tokenestimate,
+    contenthash: row.contenthash,
+  }
+}
+
+function addToInvertedIndex(invertedIndex, token, docId) {
+  let postings = invertedIndex.get(token)
+  if (!postings) {
+    postings = new Set()
+    invertedIndex.set(token, postings)
+  }
+  postings.add(docId)
+}
+
 async function buildKeywordIndex({
   table,
   tokenizer = defaultTokenize,
@@ -91,6 +127,7 @@ async function buildKeywordIndex({
   const idToRow = new Map()
   const documents = new Map()
   const docFrequency = new Map()
+  const invertedIndex = new Map()
   let chunkCount = 0
 
   const rows = typeof table.toArray === 'function'
@@ -102,7 +139,7 @@ async function buildKeywordIndex({
   for (const row of rows) {
     const id = row?.chunkid
     if (typeof id !== 'string' || id.length === 0) continue
-    idToRow.set(id, row)
+    idToRow.set(id, slimRowForKeywordIndex(row))
     const tokens = tokenFilter(tokenizer(buildKeywordDocumentText(row, { includeSourceMetadata })))
     if (tokens.length > 0) {
       const termFrequency = buildTermFrequency(tokens)
@@ -113,6 +150,7 @@ async function buildKeywordIndex({
       })
       for (const token of termFrequency.keys()) {
         docFrequency.set(token, (docFrequency.get(token) || 0) + 1)
+        addToInvertedIndex(invertedIndex, token, id)
       }
       chunkCount += 1
     }
@@ -122,7 +160,7 @@ async function buildKeywordIndex({
   const avgDocLength = documents.size > 0 ? totalLength / documents.size : 0
 
   return {
-    index: { type: 'bm25' },
+    index: { type: 'bm25', inverted: true },
     idToRow,
     chunkCount,
     builtAtMs: now(),
@@ -131,11 +169,31 @@ async function buildKeywordIndex({
     bm25: {
       documents,
       docFrequency,
+      invertedIndex,
       avgDocLength,
       k1: bm25.k1 ?? DEFAULT_BM25_K1,
       b: bm25.b ?? DEFAULT_BM25_B,
     },
   }
+}
+
+function collectCandidateDocIds(tokens, invertedIndex, documents) {
+  // Backward compat: indexes built before inverted postings lack the field entirely.
+  if (!invertedIndex) {
+    // Match the historical full scan: iterate document values (may throw if stubbed broken).
+    const ids = []
+    for (const doc of documents.values()) {
+      if (doc?.id != null) ids.push(doc.id)
+    }
+    return ids
+  }
+  const ids = new Set()
+  for (const token of tokens) {
+    const postings = invertedIndex.get(token)
+    if (!postings) continue
+    for (const id of postings) ids.add(id)
+  }
+  return ids
 }
 
 async function retrieveKeywordCandidates({
@@ -151,7 +209,8 @@ async function retrieveKeywordCandidates({
 }) {
   const t0 = now()
   const tokenFilter = keywordIndex.tokenFilter || filterKeywordTokens
-  const tokens = tokenFilter(tokenizer(query || ''))
+  // Dedup belongs on the query side only; document TF keeps multiplicity.
+  const tokens = uniqueQueryTokens(tokenFilter(tokenizer(query || '')))
   const tTok = now()
 
   const staleIds = []
@@ -160,9 +219,12 @@ async function retrieveKeywordCandidates({
   const bm25 = keywordIndex.bm25 || {}
   const documents = bm25.documents || new Map()
   const docFrequency = bm25.docFrequency || new Map()
+  const invertedIndex = bm25.invertedIndex || null
   const docCount = documents.size
   if (tokens.length > 0 && docCount > 0) {
-    for (const doc of documents.values()) {
+    for (const id of collectCandidateDocIds(tokens, invertedIndex, documents)) {
+      const doc = documents.get(id)
+      if (!doc) continue
       const { score, matchedTokenCount } = computeBm25Score({
         queryTokens: tokens,
         doc,
@@ -261,5 +323,7 @@ module.exports = {
   buildKeywordIndex,
   buildKeywordDocumentText,
   filterKeywordTokens,
+  uniqueQueryTokens,
+  slimRowForKeywordIndex,
   retrieveKeywordCandidates,
 }

@@ -1,0 +1,4045 @@
+{
+  "generatedAt": "2026-07-23T14:50:44.206Z",
+  "config": {
+    "vectorStoreDirectory": "/tmp/unpressnote-obbase-bgem3/LanceDB/ragVectorStore",
+    "questionsPath": "docs/rag/eval/2026-07-23-readnote-closure-holdout-source.json",
+    "questionOverridesPath": "docs/rag/eval/obbase-agentic-overrides.json",
+    "splitManifestPath": null,
+    "reportPath": "docs/rag/eval/2026-07-23-readnote-closure-holdout-agentic-on.json",
+    "summaryPath": "docs/rag/eval/2026-07-23-readnote-closure-holdout-agentic-on.md",
+    "embedding": {
+      "interfaceType": "transformers",
+      "model": "bge-m3",
+      "dtype": "q8",
+      "revision": "4de13258303883538bd53b696b452bf8099f0858"
+    },
+    "chatProfile": {
+      "interfaceType": "openaiCompatible",
+      "provider": "AgenticEval",
+      "openaiCompatible": {
+        "model": "deepseek-v4-flash",
+        "baseURL": "https://ark.cn-beijing.volces.com/api/coding/v3",
+        "apiKey": "[redacted]"
+      },
+      "modelOptions": {
+        "temperature": 0
+      }
+    },
+    "judgeMode": "deterministic",
+    "evalSplit": "all",
+    "evalObjectives": [],
+    "judgeProfile": null,
+    "k": 5,
+    "maxSteps": 6,
+    "limit": null,
+    "ids": [],
+    "skipModes": [
+      "forced-rag"
+    ],
+    "adaptiveDisable": false
+  },
+  "perQuestion": [
+    {
+      "id": "obbase-001",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "AgentLoop.run() 的核心循环按 think-act-observe 分为哪几步？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 20214,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 2,
+            "promptTokens": 1144,
+            "completionTokens": 368,
+            "totalTokens": 1512,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记记录，`AgentLoop.run()` 的核心循环是 **think-act-observe** 模式，每个 iteration 走一条协议化路径 [1][3]：\n\n---\n\n### 详细步骤\n\n1. **构造当前 phase 可用工具** — 根据 `plan.phase` 和 `phase3_step` 获取当前可用的工具列表 [1][3]。\n2. **检查 Phase 5 并行",
+          "citationIds": [
+            "1",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "如果有 tool calls，先 append assistant tool_calls message",
+                "循环直到完成、取消或达到 max iteration"
+              ],
+              "missing": [
+                "根据当前 plan.phase 和 phase3_step 获取可用工具",
+                "调用 run_llm_turn()，流式收集文本和 tool calls",
+                "如果没有 tool calls，尝试 state repair hint；没有修复需求则结束",
+                "执行 _execute_tool_batch()，把 tool results append 回消息历史",
+                "执行 detect_phase_transition()，必要时重建 runtime messages 和工具列表"
+              ],
+              "total": 7,
+              "coverage": 0.2857142857142857
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "AgentLoop.run() 核心循环 think-act-observe 步骤",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.95,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 1,
+            "fastPathReason": null,
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "AgentLoop.run() 核心循环 think-act-observe 步骤",
+                  "AgentLoop.run() 中 think-act-observe 主要循环的执行流程",
+                  "如何理解 AgentLoop.run() 的 think-act-observe 核心循环步骤？",
+                  "AgentLoop"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2219,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2219,
+              "initialRetrievalMs": 5823,
+              "initialReadinessMs": 3344,
+              "totalMs": 11386,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 614
+            },
+            "warnings": [],
+            "totalMs": 11386
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-002",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Backtrack 触发后，BacktrackService 具体做了哪些事？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": false,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 18327,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 119,
+            "completionTokens": 151,
+            "totalTokens": 270,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "BacktrackService 的定义在 `backend/phase/backtrack.py`，专门处理\"向后退\"的 phase 更新 [4]。当它被触发后，`execute()` 方法按顺序执行以下步骤：\n\n---\n\n### 1. 校验：只能回退到更早的阶段\n\n```python\nif to_phase >= plan.phase:\n    raise ValueError(\"只能回退到更",
+          "citationIds": [
+            "4",
+            "1",
+            "3",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "更新 plan.phase"
+              ],
+              "missing": [
+                "记录 BacktrackEvent",
+                "清理目标阶段之后的下游产物",
+                "保留 preferences/constraints 这类跨阶段仍有效的信息",
+                "触发 runtime message rebuild，避免旧阶段 tool result 污染新阶段"
+              ],
+              "total": 5,
+              "coverage": 0.2
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": false,
+              "citationIds": [
+                "4",
+                "1",
+                "3",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": false,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "BacktrackService 触发后做了什么",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "BacktrackService 触发后做了什么",
+                  "BacktrackService 被触发后执行了哪些操作",
+                  "BacktrackService 激活后进行了什么处理",
+                  "BacktrackService"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 3773,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 3773,
+              "initialRetrievalMs": 2797,
+              "initialReadinessMs": 1,
+              "totalMs": 6572,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 5428
+            },
+            "warnings": [],
+            "totalMs": 6572
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-003",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "项目定义的统一 LLMErrorCode 有哪五种？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 16284,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 119,
+            "completionTokens": 97,
+            "totalTokens": 216,
+            "complete": false
+          },
+          "evidenceCount": 16,
+          "answerPreview": "根据笔记中的记录，项目定义的统一 `LLMErrorCode` 有以下五种 [1]：\n\n1. **LLM_RATE_LIMITED** — 速率限制错误\n2. **LLM_TRANSIENT_ERROR** — 临时性错误（瞬态）\n3. **LLM_BAD_REQUEST** — 请求参数错误\n4. **LLM_STREAM_INTERRUPTED** — 流式输出中断\n5. **LLM_PROT",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "LLM_RATE_LIMITED",
+                "LLM_TRANSIENT_ERROR",
+                "LLM_BAD_REQUEST",
+                "LLM_STREAM_INTERRUPTED",
+                "LLM_PROTOCOL_ERROR"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "统一 LLMErrorCode 五种",
+              "usedCursor": false,
+              "readHint": {
+                "noteId": "3f2247df-262c-4bf4-82a2-1524712d74a7",
+                "noteTitle": "01_项目/旅行Agent/interview/llm-infrastructure.md",
+                "headingHint": [
+                  "LLM 基础设施面试问答集",
+                  "4. 错误归一化与 Retry / Continue",
+                  "Q：项目如何统一不同 provider 的错误？"
+                ],
+                "requiresRead": true,
+                "reason": "dominant_note_with_specifics_demand"
+              },
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "3f2247df-262c-4bf4-82a2-1524712d74a7",
+              "sectionId": "4. 错误归一化与 Retry / Continue",
+              "usedCursor": false,
+              "evidenceCount": 0,
+              "citationIds": [],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "3f2247df-262c-4bf4-82a2-1524712d74a7",
+              "usedCursor": false,
+              "evidenceCount": 11,
+              "citationIds": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "统一 LLMErrorCode 五种",
+                  "将LLM错误代码归纳为五种类型",
+                  "把LLM错误码统一成五个类别",
+                  "LLMErrorCode"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 1800,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 1800,
+              "initialRetrievalMs": 2824,
+              "initialReadinessMs": 1,
+              "totalMs": 4626,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 7374
+            },
+            "warnings": [],
+            "totalMs": 4626
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-004",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "当前 prefix cache 有哪几个客观短板？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 19248,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 122,
+            "completionTokens": 129,
+            "totalTokens": 251,
+            "complete": false
+          },
+          "evidenceCount": 10,
+          "answerPreview": "根据笔记记录，当前 prefix cache 有 **4 个客观短板**[2]：\n\n---\n\n**1. `build_time_context` 用秒精度时间戳**\n\n`backend/context/manager.py:124` 用 `%H:%M:%S` 写入 system 段的\"当前时间\"。每秒变一次的字段会让 system prefix **每轮都变**，直接破坏 OpenAI 自动 pr",
+          "citationIds": [
+            "2",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "build_time_context 用秒精度时间戳，每秒变一次会破坏 OpenAI 自动 prefix cache 命中",
+                "cached_input_tokens 没接入 SessionStats，测不出真实命中率",
+                "Anthropic 没有显式 cache_control 标注，走默认行为",
+                "成本聚合不区分 cached/uncached，估算成本会系统性偏高"
+              ],
+              "total": 4,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "2",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "prefix cache 短板 缺点 问题 局限",
+              "usedCursor": false,
+              "evidenceCount": 10,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "prefix cache 短板 缺点 问题 局限",
+                  "prefix cache 有哪些不足和缺陷？",
+                  "prefix cache 的局限性和缺点是什么？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 10,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2666,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2666,
+              "initialRetrievalMs": 7239,
+              "initialReadinessMs": 1,
+              "totalMs": 9906,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 2094
+            },
+            "warnings": [],
+            "totalMs": 9906
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-005",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "从用户消息进入到记忆注入 system prompt，Stage 0 到 Stage 4 分别做什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 24546,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 135,
+            "completionTokens": 116,
+            "totalTokens": 251,
+            "complete": false
+          },
+          "evidenceCount": 10,
+          "answerPreview": "根据你的笔记，从用户消息进入到记忆注入 system prompt 的全链路共分 **5 个阶段（Stage 0–4）**，以下逐一说明 [1][2]：\n\n---\n\n### Stage 0 — 硬规则短路（Hard Rule Short-Circuit）\n\n先用词表抽取信号（6 类：history / style / recommend / fact_scope / fact_field / ac",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "Stage 2 retrieval plan：生成 source-aware 检索计划"
+              ],
+              "missing": [
+                "Stage 0 硬规则短路：先用词表抽信号，再按 P1-P6 输出 force_recall/skip_recall/undecided",
+                "Stage 1 LLM gate：只处理 Stage 0 undecided 样本，判断是否需要 recall 并给出 intent_type",
+                "Stage 3 candidate generation：跑 symbolic/semantic/lexical lanes，产出 RecallCandidate 和 evidence_by_id",
+                "Stage 4 reranker：确定性 reranker 根据 rule score + evidence score 过滤、去重、排序、按 source budget 选择"
+              ],
+              "total": 5,
+              "coverage": 0.2
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Stage 0 Stage 1 Stage 2 Stage 3 Stage 4 记忆注入 system prompt 用户消息",
+              "usedCursor": false,
+              "evidenceCount": 10,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Stage 0 Stage 1 Stage 2 Stage 3 Stage 4 记忆注入 system prompt 用户消息",
+                  "Stage 0, Stage 1, Stage 2, Stage 3, Stage 4 的记忆注入过程、系统提示和用户消息是什么？",
+                  "如何在不同阶段（0到4）进行记忆注入，并设定系统提示与用户消息？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 10,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2075,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2075,
+              "initialRetrievalMs": 8976,
+              "initialReadinessMs": 1,
+              "totalMs": 11052,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 948
+            },
+            "warnings": [
+              {
+                "label": "readiness-judge-budget",
+                "error": "skipped LLM judge; remainingMs=949"
+              }
+            ],
+            "totalMs": 11052
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-006",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "v3 memory 只保留哪四类权威记忆？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 14360,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 123,
+            "completionTokens": 131,
+            "totalTokens": 254,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据笔记中的记录，v3 **只保留四类权威记忆**[1]：\n\n1. **profile.json** — 跨行程稳定用户画像，包括 `constraints`、`rejections`、`stable_preferences`、`preference_hypotheses`[1]。\n2. **trip-scoped working_memory.json** — 当前 session/trip 的",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "profile.json：跨行程稳定用户画像",
+                "trip-scoped working_memory.json：当前 session/trip 的短期提醒",
+                "episode_slices.jsonl：从 episode 派生出的可召回片段"
+              ],
+              "missing": [
+                "episodes.jsonl：Phase 7 完成后归档的完整旅行 episode"
+              ],
+              "total": 4,
+              "coverage": 0.75
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "v3 memory 保留 四类 权威记忆",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "v3 memory 保留 四类 权威记忆",
+                  "v3 memory 保存哪四种权威记忆？",
+                  "如何让v3记忆保留四种类型的权威记忆？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 3156,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 3156,
+              "initialRetrievalMs": 3786,
+              "initialReadinessMs": 1,
+              "totalMs": 6943,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 5057
+            },
+            "warnings": [],
+            "totalMs": 6943
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-007",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "如果一次规划失败，debug 的顺序是怎样的七步？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 10162,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 121,
+            "completionTokens": 97,
+            "totalTokens": 218,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记，如果一次规划失败，debug 的七步按 **\"用户可见症状 → 轨迹 → 状态 → 上下文\"** 的顺序进行 [1]：\n\n1. **看 TraceViewer Summary**：成本和耗时是否异常、是否有大量 LLM calls 或 tool calls。\n2. **展开最后一个 high significance iteration**：是否是写工具、validation err",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "看 TraceViewer Summary：成本和耗时是否异常",
+                "展开最后一个 high significance iteration",
+                "看 tool call arguments/result preview",
+                "看 memory_recall 是否误召回、zero-hit、reranker fallback"
+              ],
+              "missing": [
+                "看 state_changes 写入是否符合预期",
+                "看 SSE/InternalTask 的 quality_gate 结果",
+                "如果是上下文污染，查 append-only messages 的 context_epoch 和 rebuild_reason"
+              ],
+              "total": 7,
+              "coverage": 0.5714285714285714
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "一次规划失败 debug 顺序 七步",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "一次规划失败 debug 顺序 七步",
+                  "一次规划失败后调试的七个步骤顺序是什么",
+                  "如何按七步顺序调试一次规划失败的问题"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2408,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2408,
+              "initialRetrievalMs": 2525,
+              "initialReadinessMs": 0,
+              "totalMs": 4933,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 7067
+            },
+            "warnings": [],
+            "totalMs": 4933
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-008",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "项目的测试和评估分哪五层？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 16481,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 121,
+            "completionTokens": 113,
+            "totalTokens": 234,
+            "complete": false
+          },
+          "evidenceCount": 10,
+          "answerPreview": "根据笔记中的记录，项目的测试和评估分为以下五层 [1]：\n\n1. **单元测试** — 验证 plan writer、PhaseRouter、ToolEngine、guardrail、validator、judge、memory reranker 等确定性逻辑。\n\n2. **后端集成测试** — 验证 chat stream、tool call sequence、Phase 5 parallel ",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "单元测试",
+                "后端集成测试",
+                "golden eval",
+                "pass@k stability eval",
+                "reranker-only eval"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "项目的测试和评估 五层 分层",
+              "usedCursor": false,
+              "evidenceCount": 10,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "项目的测试和评估 五层 分层",
+                  "项目的五层测试与评估分层方式",
+                  "如何对项目进行五层分层的测试和评估"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 10,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2184,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2184,
+              "initialRetrievalMs": 6250,
+              "initialReadinessMs": 1,
+              "totalMs": 8435,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 3565
+            },
+            "warnings": [],
+            "totalMs": 8435
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-009",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Phase5Orchestrator.run() 的主流程分哪十步？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 16890,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 126,
+            "completionTokens": 141,
+            "totalTokens": 267,
+            "complete": false
+          },
+          "evidenceCount": 10,
+          "answerPreview": "根据笔记中的记录，`Phase5Orchestrator.run()` 的主流程可以按以下 **10 步** 讲 [1]：\n\n1. **找到 selected_skeleton** —— 定位 Phase 3 锁定的骨架方案。\n2. **用 `split_skeleton_to_day_tasks()` 拆成 `DayTask[]`** —— 把骨架按天拆分成独立的任务单元。\n3. **`_com",
+          "citationIds": [
+            "1",
+            "3"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "找到 selected_skeleton",
+                "用 split_skeleton_to_day_tasks() 拆成 DayTask[]",
+                "构建所有 worker 共享的 shared_prefix",
+                "用 asyncio.Semaphore(max_workers) 并发运行 run_day_worker()",
+                "对失败天重试一次；对全局 error severity issue 做最多一轮 re-dispatch",
+                "加载最新 artifact candidates，做全局验证，暴露 final_dayplans 给 handoff"
+              ],
+              "missing": [
+                "_compile_day_tasks() 注入跨天约束、交通时间、预算和软约束",
+                "创建 run-scoped Phase5CandidateStore",
+                "初始化 worker_statuses，通过 parallel_progress SSE 暴露状态",
+                "收集成功/失败结果；失败率超过一半时返回 warning"
+              ],
+              "total": 10,
+              "coverage": 0.6
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "3"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Phase5Orchestrator.run() 主流程 十步",
+              "usedCursor": false,
+              "evidenceCount": 10,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Phase5Orchestrator.run() 主流程 十步",
+                  "Phase5Orchestrator的run()方法主流程包含哪十个步骤？",
+                  "请说明Phase5Orchestrator.run()主流程的十个步骤。",
+                  "Phase5Orchestrator"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 10,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 1982,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 1982,
+              "initialRetrievalMs": 6464,
+              "initialReadinessMs": 1,
+              "totalMs": 8447,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 3553
+            },
+            "warnings": [],
+            "totalMs": 8447
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-010",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "worker 如果直接写 TravelPlanState 会带来哪四个问题？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 13499,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 122,
+            "completionTokens": 159,
+            "totalTokens": 281,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据笔记中的记录，worker 如果直接写 `TravelPlanState.daily_plans`，会带来以下四个问题 [1]：\n\n1. **并发写冲突** — 多个 worker 并发写同一个共享状态，顺序和覆盖关系不稳定 [1]。\n\n2. **缺少跨天校验** — 单日结果还没经过跨天 POI、交通、预算和节奏校验，直接写入会导致不一致的行程 [1]。\n\n3. **绕过主 AgentLoo",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "多个 worker 并发写同一个共享状态，顺序和覆盖关系不稳定",
+                "单日结果还没经过跨天 POI、交通、预算和节奏校验",
+                "会绕过主 AgentLoop 的 tool result、hook、soft judge、telemetry 和 phase transition",
+                "前端看不到标准工具卡和状态写入事件，trace 也会断层"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "worker 直接写 TravelPlanState 四个问题",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "worker 直接写 TravelPlanState 四个问题",
+                  "worker 直接提出关于TravelPlanState的四个问题",
+                  "请工作人员直接撰写TravelPlanState的四个问题",
+                  "TravelPlanState"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2377,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2377,
+              "initialRetrievalMs": 5072,
+              "initialReadinessMs": 1,
+              "totalMs": 7450,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 4550
+            },
+            "warnings": [],
+            "totalMs": 7450
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-011",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Agent Loop 里工具执行管线共六个阶段，分别是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 30689,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 2,
+            "promptTokens": 1169,
+            "completionTokens": 542,
+            "totalTokens": 1711,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记中记录的内容，Agent Loop 的工具执行管线共 **六个阶段**，按顺序执行如下 [1][2]：\n\n1. **renderToolCall** — 在终端展示将要执行的工具名和参数\n2. **permissionCheck** — 根据工具类型和参数决定是否需要用户确认\n3. **preHook** — 插件系统的前置拦截点\n4. **checkpoint** — 对于破坏性操作",
+          "citationIds": [
+            "1",
+            "2"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "renderToolCall：在终端展示将要执行的工具名和参数",
+                "permissionCheck：根据工具类型和参数决定是否需要用户确认",
+                "preHook：插件系统的前置拦截点",
+                "executeTool：调用实际工具函数",
+                "postHook：插件后置钩子"
+              ],
+              "missing": [
+                "checkpoint：对破坏性操作在执行前快照相关文件状态"
+              ],
+              "total": 6,
+              "coverage": 0.8333333333333334
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "2"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Agent Loop 工具执行管线 六个阶段",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "no_evidence",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0.95,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "missingAspects": [
+              "Agent Loop 工具执行管线的六个阶段的具体内容"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null,
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Agent Loop 工具执行管线 六个阶段",
+                  "Agent Loop 工具执行流程包含哪六个阶段？",
+                  "Agent Loop 中工具执行管线的六个阶段是什么？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "no_evidence",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2611,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2611,
+              "initialRetrievalMs": 4592,
+              "initialReadinessMs": 3448,
+              "totalMs": 10651,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 1349
+            },
+            "warnings": [],
+            "totalMs": 10651
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-012",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "插件系统的 plugin.json 声明了哪六类扩展点？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 24595,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 2,
+            "promptTokens": 1151,
+            "completionTokens": 452,
+            "totalTokens": 1603,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据我在你笔记中查到的记录，`plugin.json` 声明的六类扩展点如下[1]：\n\n1. **skills** — 注入可调用的技能\n2. **agents** — 注入自定义 Agent 定义\n3. **hooks** — 前置/后置钩子\n4. **commands** — 自定义斜杠命令\n5. **mcpServers** — 注入 MCP 服务器，启动时自动连接\n6. **lspServ",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "skills：注入可调用的技能",
+                "agents：注入自定义 Agent 定义",
+                "hooks：前置/后置钩子",
+                "commands：自定义斜杠命令",
+                "mcpServers：注入 MCP 服务器，启动时自动连接",
+                "lspServers：注入 LSP 服务器"
+              ],
+              "missing": [],
+              "total": 6,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "plugin.json 六类扩展点 插件系统",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "no_evidence",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0.95,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "missingAspects": [
+              "plugin.json的六类扩展点定义",
+              "插件系统扩展点分类"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null,
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "plugin.json 六类扩展点 插件系统",
+                  "插件系统中 plugin.json 文件的六类扩展点是什么？",
+                  "如何理解插件系统里 plugin.json 定义的六类扩展点？",
+                  "plugin.json"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "no_evidence",
+                  "confidence": 0.95,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 1812,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 1812,
+              "initialRetrievalMs": 6013,
+              "initialReadinessMs": 3597,
+              "totalMs": 11422,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 578
+            },
+            "warnings": [],
+            "totalMs": 11422
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-013",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Compact 之后必须保留的五类信息是什么？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 25494,
+          "usage": {
+            "calls": 3,
+            "reportedCalls": 2,
+            "promptTokens": 1181,
+            "completionTokens": 409,
+            "totalTokens": 1590,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你笔记中 **\"Compact Instructions 如何保留关键信息\"** 的配置记录，Compact 之后必须保留的五类信息及保留优先级如下 [1]：\n\n1. **架构决策，不得摘要** — 架构决策必须原文保留，不能用摘要改写。\n2. **已修改文件和关键变更** — 记录哪些文件被改了、改了什么。\n3. **验证状态，pass/fail** — 测试或校验的通过/失败结果。\n4. ",
+          "citationIds": [
+            "1",
+            "4"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [],
+              "missing": [
+                "Architecture decisions（绝不能被摘要掉）",
+                "Modified files and their key changes",
+                "Current verification status（pass/fail）",
+                "Open TODOs and rollback notes",
+                "Tool outputs（可以删除，只保留 pass/fail）"
+              ],
+              "total": 5,
+              "coverage": 0
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1",
+                "4"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": false
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Compact 之后必须保留的五类信息",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "no_evidence",
+            "finalLabel": "no_evidence",
+            "finalConfidence": 0.9,
+            "answerPolicy": "abstain_no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "missingAspects": [
+              "Compact操作的定义",
+              "五类信息的具体内容"
+            ],
+            "judgeCalls": 1,
+            "fastPathReason": null,
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Compact 之后必须保留的五类信息",
+                  "Compact操作后必须保留的五种信息类型有哪些？",
+                  "在Compact之后，哪五类信息是必须保留的？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "no_evidence",
+                  "confidence": 0.9,
+                  "judgeUsed": true,
+                  "fastPathReason": null
+                }
+              }
+            ],
+            "finalLabel": "no_evidence",
+            "fallbackAction": "abstain",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 1464,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 1,
+              "expandMs": 1463,
+              "initialRetrievalMs": 5153,
+              "initialReadinessMs": 3759,
+              "totalMs": 10376,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 1624
+            },
+            "warnings": [],
+            "totalMs": 10376
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-014",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Claude Code 内置了哪三个 subagent？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 20567,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 121,
+            "completionTokens": 291,
+            "totalTokens": 412,
+            "complete": false
+          },
+          "evidenceCount": 21,
+          "answerPreview": "根据你的笔记记录，Claude Code 内置了三个 Subagent [1]：\n\n1. **Explore** — 只读扫库，默认跑 Haiku 省成本\n2. **Plan** — 规划调研\n3. **General-purpose** — 通用\n\n此外，也支持自定义 Subagent [1]。",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "Explore：只读扫库，默认跑 Haiku 省成本",
+                "Plan：规划调研",
+                "General-purpose：通用"
+              ],
+              "missing": [],
+              "total": 3,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Claude Code 内置 subagent 三个",
+              "usedCursor": false,
+              "readHint": {
+                "noteId": "ff83e03b-8b55-4629-854a-06f5c62c170b",
+                "noteTitle": "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+                "headingHint": [
+                  "7. Subagents：派一个独立的 Claude 去干一件具体的事"
+                ],
+                "requiresRead": true,
+                "reason": "dominant_note_with_specifics_demand"
+              },
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "ff83e03b-8b55-4629-854a-06f5c62c170b",
+              "sectionId": "7. Subagents：派一个独立的 Claude 去干一件具体的事",
+              "usedCursor": false,
+              "evidenceCount": 0,
+              "citationIds": [],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "ff83e03b-8b55-4629-854a-06f5c62c170b",
+              "usedCursor": false,
+              "evidenceCount": 16,
+              "citationIds": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                15,
+                16,
+                17,
+                18,
+                19,
+                20,
+                21
+              ],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "ff83e03b-8b55-4629-854a-06f5c62c170b",
+              "usedCursor": true,
+              "evidenceCount": 0,
+              "citationIds": [],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Claude Code 内置 subagent 三个",
+                  "Claude Code 内置了三个子代理",
+                  "Claude Code 包含三个 subagent"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 3833,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 3833,
+              "initialRetrievalMs": 3770,
+              "initialReadinessMs": 1,
+              "totalMs": 7604,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 4396
+            },
+            "warnings": [],
+            "totalMs": 7604
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-015",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "Handoff Skill 把交接固定成哪 5 个字段？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 14062,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 122,
+            "completionTokens": 165,
+            "totalTokens": 287,
+            "complete": false
+          },
+          "evidenceCount": 5,
+          "answerPreview": "根据你的笔记记录，Handoff Skill 把交接固定成以下 **5 个字段** [1]：\n\n1. **Task** — 任务\n2. **Context** — 上下文背景\n3. **Scope** — 范围/边界\n4. **Acceptance Criteria** — 验收标准\n5. **Resources** — 资源\n\n> 来源：@xxx111god (Jason Zuo) 开源的 ha",
+          "citationIds": [
+            "1"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "Task",
+                "Context",
+                "Scope",
+                "Acceptance Criteria",
+                "Resources"
+              ],
+              "missing": [],
+              "total": 5,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "1"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "Handoff Skill 交接 5 个字段",
+              "usedCursor": false,
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "Handoff Skill 交接 5 个字段",
+                  "Handoff Skill 交接包含哪五个字段？",
+                  "请列出 Handoff Skill 交接的五个字段。"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 2436,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 2436,
+              "initialRetrievalMs": 5464,
+              "initialReadinessMs": 1,
+              "totalMs": 7901,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 4099
+            },
+            "warnings": [],
+            "totalMs": 7901
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    },
+    {
+      "id": "obbase-016",
+      "category": "?",
+      "evalSplit": "dev",
+      "evalObjectives": [],
+      "question": "社区总结的 session 管理四种需求分别对应什么方案？",
+      "modes": {
+        "agentic": {
+          "isPositive": true,
+          "evidenceHit": true,
+          "toolCalled": true,
+          "toolCallCount": 1,
+          "latencyMs": 14291,
+          "usage": {
+            "calls": 2,
+            "reportedCalls": 1,
+            "promptTokens": 122,
+            "completionTokens": 110,
+            "totalTokens": 232,
+            "complete": false
+          },
+          "evidenceCount": 14,
+          "answerPreview": "证据中包含 `readHint` 提示需要读取完整笔记，让我先读一下全文。\n\n根据你的笔记《OpenClaw Session 管理分析与方案》，社区总结的四种 session 管理需求及对应方案如下 [8]：\n\n| 需求 | 对应方案 |\n|------|---------|\n| **保留上下文切换** | **Handoff Skill**（MD 文档传递） |\n| **多任务并行** | **",
+          "citationIds": [
+            "8",
+            "9",
+            "10",
+            "11",
+            "12",
+            "13"
+          ],
+          "invalidCitationIds": [],
+          "routerEval": {
+            "scored": false
+          },
+          "answerQuality": {
+            "scored": true,
+            "requiredAssertions": {
+              "found": [
+                "保留上下文切换 → Handoff Skill（MD 文档传递）",
+                "多任务并行 → 多 Session + Topic/频道隔离",
+                "长期记忆 → MEMORY.md 文件系统",
+                "简单重置 → /new 或 /reset（不保留）"
+              ],
+              "missing": [],
+              "total": 4,
+              "coverage": 1
+            },
+            "forbiddenAssertions": {
+              "violated": [],
+              "total": 0
+            },
+            "citationSupport": {
+              "expected": "required",
+              "valid": true,
+              "citationIds": [
+                "8",
+                "9",
+                "10",
+                "11",
+                "12",
+                "13"
+              ],
+              "invalidCitationIds": [],
+              "evidenceHit": true,
+              "hasCitation": true
+            },
+            "deterministicPass": true
+          },
+          "toolCalls": [
+            {
+              "toolName": "searchNotes",
+              "query": "session 管理 四种需求 对应 方案",
+              "usedCursor": false,
+              "readHint": {
+                "noteId": "ce8fbb1c-adf0-4640-9b11-36e4290b85c2",
+                "noteTitle": "03_笔记/技术/OpenClaw Session 管理分析与方案.md",
+                "headingHint": [
+                  "🦞 OpenClaw Session 管理分析与方案",
+                  "4️⃣ OpenClaw 原生 API"
+                ],
+                "requiresRead": true,
+                "reason": "dominant_note_with_specifics_demand"
+              },
+              "evidenceCount": 5,
+              "citationIds": [
+                1,
+                2,
+                3,
+                4,
+                5
+              ],
+              "latencyMs": 0
+            },
+            {
+              "toolName": "readNote",
+              "noteId": "ce8fbb1c-adf0-4640-9b11-36e4290b85c2",
+              "usedCursor": false,
+              "evidenceCount": 9,
+              "citationIds": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14
+              ],
+              "latencyMs": 0
+            }
+          ],
+          "readiness": {
+            "initialLabel": "enough",
+            "finalLabel": "enough",
+            "finalConfidence": 0.9,
+            "answerPolicy": "answer_from_evidence",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "missingAspects": [],
+            "judgeCalls": 0,
+            "fastPathReason": "confident evidence",
+            "strategy": "heuristic"
+          },
+          "adaptiveTrace": {
+            "policy": "evidence-gated-v1",
+            "thresholds": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "thresholdsHeuristicDefault": {
+              "strategy": "heuristic",
+              "MIN_EVIDENCE_COUNT": 2,
+              "MIN_QUERY_TERM_COVERAGE": 0.65,
+              "TERM_SIGNAL_MARGIN_TOLERANCE": 0.35,
+              "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+              "CONFIDENT_SCORE_THRESHOLD": 5,
+              "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+              "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+              "LOW_SCORE_THRESHOLD": 4
+            },
+            "configFingerprint": {
+              "hash": "b32294d75e72708b",
+              "payload": {
+                "bundleVersion": 2,
+                "strategy": "heuristic",
+                "thresholds": {
+                  "MIN_EVIDENCE_COUNT": 2,
+                  "MIN_QUERY_TERM_COVERAGE": 0.65,
+                  "CONFIDENT_TERM_SIGNAL_THRESHOLD": 0.1,
+                  "CONFIDENT_SCORE_THRESHOLD": 5,
+                  "CONFIDENT_MARGIN_THRESHOLD": 0.05,
+                  "UNCERTAIN_MARGIN_THRESHOLD": 0.35,
+                  "LOW_SCORE_THRESHOLD": 4
+                },
+                "retrieval": {
+                  "rrfC": 60,
+                  "overfetch": 20,
+                  "rerankWeights": {
+                    "rrf": 100,
+                    "vectorSimilarity": 1,
+                    "tokenOverlap": 4,
+                    "headingOverlap": 3,
+                    "sourceOverlap": 5,
+                    "exactPhrase": 3
+                  }
+                },
+                "models": {
+                  "embedModel": "Xenova/bge-m3",
+                  "embedRevision": "4de13258303883538bd53b696b452bf8099f0858",
+                  "rerankModel": "onnx-community/bge-reranker-base-ONNX",
+                  "rerankRevision": "f131ae72114cb18333648a2ee6b0942849e8ab95"
+                },
+                "flags": {
+                  "sourceMetadata": 0,
+                  "contextExpansionDisable": 0
+                }
+              }
+            },
+            "maxFallbacksPerQuestion": 1,
+            "stages": [
+              {
+                "name": "initial",
+                "queries": [
+                  "session 管理 四种需求 对应 方案",
+                  "session管理的四种需求分别有哪些解决方案？",
+                  "如何针对session管理的四种需求选择对应的方案？"
+                ],
+                "retrievalOptions": {
+                  "rerankStrategyName": "heuristic"
+                },
+                "evidenceCount": 5,
+                "readiness": {
+                  "label": "enough",
+                  "confidence": 0.9,
+                  "judgeUsed": false,
+                  "fastPathReason": "confident evidence"
+                }
+              }
+            ],
+            "finalLabel": "enough",
+            "fallbackAction": "none",
+            "budgetAbortedFallback": false,
+            "prepare": {
+              "mode": "expand-only",
+              "generateCalls": 1,
+              "skipped": {
+                "rewrite": true,
+                "expand": false
+              }
+            },
+            "stageTimings": {
+              "prepareMs": 1862,
+              "prepareMode": "expand-only",
+              "prepareGenerateCalls": 1,
+              "standaloneMs": 0,
+              "expandMs": 1862,
+              "initialRetrievalMs": 1564,
+              "initialReadinessMs": 1,
+              "totalMs": 3427,
+              "budgetMs": 12000,
+              "remainingMsAtEnd": 8573
+            },
+            "warnings": [],
+            "totalMs": 3427
+          },
+          "adaptiveReadiness": {
+            "scored": false
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "byMode": {
+      "agentic": {
+        "positive": {
+          "count": 16,
+          "toolCallRate": 1,
+          "hitRate": 0.9375,
+          "latencyP50": 16890,
+          "latencyP95": 30689
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.4375,
+          "assertionCoverage": 0.6525297619047619,
+          "citationSupportPassRate": 0.9375,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        },
+        "usage": {
+          "scored": 16,
+          "complete": false,
+          "promptTokens": {
+            "total": 6118,
+            "avg": 382.375,
+            "p50": 122,
+            "p95": 1181
+          },
+          "completionTokens": {
+            "total": 3471,
+            "avg": 216.9375,
+            "p50": 141,
+            "p95": 542
+          },
+          "totalTokens": {
+            "total": 9589,
+            "avg": 599.3125,
+            "p50": 267,
+            "p95": 1711
+          }
+        }
+      },
+      "forced-rag": {
+        "positive": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "negative": {
+          "count": 0,
+          "toolCallRate": null,
+          "hitRate": null,
+          "latencyP50": null,
+          "latencyP95": null
+        },
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        },
+        "usage": {
+          "scored": 0,
+          "complete": false,
+          "promptTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          },
+          "completionTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          },
+          "totalTokens": {
+            "total": null,
+            "avg": null,
+            "p50": null,
+            "p95": null
+          }
+        }
+      }
+    },
+    "gates": {
+      "agentic": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 16,
+          "deterministicPassRate": 0.4375,
+          "assertionCoverage": 0.6525297619047619,
+          "citationSupportPassRate": 0.9375,
+          "forbiddenViolationRate": 0,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      },
+      "forced-rag": {
+        "router": {
+          "scored": 0,
+          "searchDecisionAccuracy": null,
+          "noteAnswerDecisionAccuracy": null,
+          "abstentionAccuracy": null
+        },
+        "answerQuality": {
+          "scored": 0,
+          "deterministicPassRate": null,
+          "assertionCoverage": null,
+          "citationSupportPassRate": null,
+          "forbiddenViolationRate": null,
+          "llmJudge": {
+            "scored": 0,
+            "passRate": null,
+            "correctness": null,
+            "faithfulness": null,
+            "citationSupport": null
+          }
+        }
+      }
+    },
+    "bySplit": {
+      "dev": {
+        "agentic": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 16890,
+            "latencyP95": 30689
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.4375,
+            "assertionCoverage": 0.6525297619047619,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 16,
+            "complete": false,
+            "promptTokens": {
+              "total": 6118,
+              "avg": 382.375,
+              "p50": 122,
+              "p95": 1181
+            },
+            "completionTokens": {
+              "total": 3471,
+              "avg": 216.9375,
+              "p50": 141,
+              "p95": 542
+            },
+            "totalTokens": {
+              "total": 9589,
+              "avg": 599.3125,
+              "p50": 267,
+              "p95": 1711
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 0,
+            "complete": false,
+            "promptTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "completionTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "totalTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    },
+    "byObjective": {},
+    "byCategory": {
+      "?": {
+        "agentic": {
+          "positive": {
+            "count": 16,
+            "toolCallRate": 1,
+            "hitRate": 0.9375,
+            "latencyP50": 16890,
+            "latencyP95": 30689
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 16,
+            "deterministicPassRate": 0.4375,
+            "assertionCoverage": 0.6525297619047619,
+            "citationSupportPassRate": 0.9375,
+            "forbiddenViolationRate": 0,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 16,
+            "complete": false,
+            "promptTokens": {
+              "total": 6118,
+              "avg": 382.375,
+              "p50": 122,
+              "p95": 1181
+            },
+            "completionTokens": {
+              "total": 3471,
+              "avg": 216.9375,
+              "p50": 141,
+              "p95": 542
+            },
+            "totalTokens": {
+              "total": 9589,
+              "avg": 599.3125,
+              "p50": 267,
+              "p95": 1711
+            }
+          }
+        },
+        "forced-rag": {
+          "positive": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "negative": {
+            "count": 0,
+            "toolCallRate": null,
+            "hitRate": null,
+            "latencyP50": null,
+            "latencyP95": null
+          },
+          "router": {
+            "scored": 0,
+            "searchDecisionAccuracy": null,
+            "noteAnswerDecisionAccuracy": null,
+            "abstentionAccuracy": null
+          },
+          "answerQuality": {
+            "scored": 0,
+            "deterministicPassRate": null,
+            "assertionCoverage": null,
+            "citationSupportPassRate": null,
+            "forbiddenViolationRate": null,
+            "llmJudge": {
+              "scored": 0,
+              "passRate": null,
+              "correctness": null,
+              "faithfulness": null,
+              "citationSupport": null
+            }
+          },
+          "usage": {
+            "scored": 0,
+            "complete": false,
+            "promptTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "completionTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            },
+            "totalTokens": {
+              "total": null,
+              "avg": null,
+              "p50": null,
+              "p95": null
+            }
+          }
+        }
+      }
+    },
+    "adaptiveReadiness": {
+      "scored": 0,
+      "initialLabelAccuracy": null,
+      "fallbackActionAccuracy": null,
+      "finalLabelAccuracy": null,
+      "byExpectedInitialLabel": {},
+      "confidentEnoughFastPathRate": null,
+      "judgeCallsPerQuestion": {
+        "avg": 0,
+        "max": 0
+      },
+      "toolCallsPerQuestion": {
+        "avg": 1.375,
+        "max": 4
+      },
+      "searchNotesCallsPerQuestion": {
+        "avg": 1,
+        "max": 1
+      },
+      "repeatedSearchRate": 0
+    },
+    "adaptiveOutcome": {
+      "joined": 0,
+      "scored": 0,
+      "deterministicPassDelta": 0,
+      "assertionCoverageDelta": 0,
+      "citationSupportDelta": 0,
+      "abstentionCorrectDelta": null,
+      "latencyDeltaMs": {
+        "p50": null,
+        "p95": null
+      }
+    },
+    "agentic": {
+      "positive": {
+        "count": 16,
+        "toolCallRate": 1,
+        "hitRate": 0.9375,
+        "latencyP50": 16890,
+        "latencyP95": 30689
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 16,
+        "deterministicPassRate": 0.4375,
+        "assertionCoverage": 0.6525297619047619,
+        "citationSupportPassRate": 0.9375,
+        "forbiddenViolationRate": 0,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      },
+      "usage": {
+        "scored": 16,
+        "complete": false,
+        "promptTokens": {
+          "total": 6118,
+          "avg": 382.375,
+          "p50": 122,
+          "p95": 1181
+        },
+        "completionTokens": {
+          "total": 3471,
+          "avg": 216.9375,
+          "p50": 141,
+          "p95": 542
+        },
+        "totalTokens": {
+          "total": 9589,
+          "avg": 599.3125,
+          "p50": 267,
+          "p95": 1711
+        }
+      }
+    },
+    "forced-rag": {
+      "positive": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "negative": {
+        "count": 0,
+        "toolCallRate": null,
+        "hitRate": null,
+        "latencyP50": null,
+        "latencyP95": null
+      },
+      "router": {
+        "scored": 0,
+        "searchDecisionAccuracy": null,
+        "noteAnswerDecisionAccuracy": null,
+        "abstentionAccuracy": null
+      },
+      "answerQuality": {
+        "scored": 0,
+        "deterministicPassRate": null,
+        "assertionCoverage": null,
+        "citationSupportPassRate": null,
+        "forbiddenViolationRate": null,
+        "llmJudge": {
+          "scored": 0,
+          "passRate": null,
+          "correctness": null,
+          "faithfulness": null,
+          "citationSupport": null
+        }
+      },
+      "usage": {
+        "scored": 0,
+        "complete": false,
+        "promptTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        },
+        "completionTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        },
+        "totalTokens": {
+          "total": null,
+          "avg": null,
+          "p50": null,
+          "p95": null
+        }
+      }
+    }
+  }
+}

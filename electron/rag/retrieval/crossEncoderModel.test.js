@@ -5,7 +5,7 @@ const { DEFAULT_MODEL_ID, createCrossEncoderScoreFn } = require('./crossEncoderM
 
 function mockClient(scores) {
   return {
-    rerank: async ({ query, passages }) => ({ scores: scores ?? passages.map(() => 0.42), ms: 1 }),
+    rerank: async ({ passages }) => ({ scores: scores ?? passages.map(() => 0.42), ms: 1 }),
   }
 }
 

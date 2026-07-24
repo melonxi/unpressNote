@@ -3,8 +3,8 @@
   "version": "0.2.0",
   "main": "electron/main.js",
   "build": {
-    "appId": "com.your-app-name",
-    "productName": "unpressnote",
+    "appId": "com.melonxi.unpressnote",
+    "productName": "UnpressNote",
     "files": [
       "dist",
       "electron"
@@ -39,6 +39,12 @@
     "test:rag": "node --test 'src/rag/**/*.test.js'",
     "test:rag-retrieval": "node --test electron/RagVector.test.js 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js' 'scripts/rag-diagnose-*.test.js'",
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
+    "lint:core": "eslint electron/aiGeneration electron/embedding electron/knowledge electron/mcp electron/rag electron/security src/metrics src/rag src/services/aiGeneration src/services/noteProposals src/store/agentProposalStore.js src/store/agentProposalRepository.js",
+    "test:security": "node --test electron/security/*.test.js",
+    "test:mcp": "node --test 'electron/knowledge/*.test.js' 'electron/mcp/*.test.js' 'src/services/noteProposals/*.test.js' src/store/agentProposalStore.test.js",
+    "test:metrics": "node --test 'src/metrics/*.test.js'",
+    "test:ci": "npm run test:rag && npm run test:ai-generation && npm run test:rag-retrieval && npm run test:embedding && npm run test:security && npm run test:mcp && npm run test:metrics",
+    "mcp:smoke": "node scripts/mcp-smoke.js",
     "eval:rag:baseline": "node scripts/rag-eval-baseline.js",
     "eval:rag:retrieval": "node scripts/rag-eval-retrieval.js",
     "eval:rag:agentic": "node scripts/rag-eval-agentic.js",
@@ -52,11 +58,15 @@
     "eval:regen-ep-ref": "node scripts/regen-ep-selfcheck-reference.js"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-vue": "^5.1.4",
     "concurrently": "^9.0.1",
     "cross-env": "^7.0.3",
     "electron": "^32.1.1",
     "electron-builder": "^25.0.5",
+    "eslint": "^9.39.5",
+    "fake-indexeddb": "^6.2.5",
+    "globals": "^16.5.0",
     "less": "^4.2.0",
     "vite": "^5.4.6",
     "vite-plugin-static-copy": "^1.0.6",
@@ -68,14 +78,15 @@
     "@ai-sdk/openai-compatible": "^2.0.46",
     "@benrbray/prosemirror-math": "^1.0.0",
     "@element-plus/icons-vue": "^2.3.1",
+    "@floating-ui/dom": "^1.6.0",
     "@fortawesome/free-solid-svg-icons": "^6.6.0",
     "@fortawesome/vue-fontawesome": "^3.0.8",
     "@huggingface/transformers": "^4.2.0",
     "@icon-park/vue-next": "^1.4.2",
     "@lancedb/lancedb": "^0.12.0",
-    "@mozilla/readability": "^0.5.0",
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@mozilla/readability": "^0.6.0",
     "@pinecone-database/pinecone": "^3.0.3",
-    "@floating-ui/dom": "^1.6.0",
     "@tiptap/extension-bubble-menu": "^3.28.0",
     "@tiptap/extension-character-count": "^3.28.0",
     "@tiptap/extension-code": "^3.28.0",
@@ -109,7 +120,6 @@
     "@vueuse/core": "^11.2.0",
     "ai": "^6.0.175",
     "apache-arrow": "^17.0.0",
-    "axios": "^1.7.7",
     "cheerio": "^1.0.0",
     "chromadb": "^1.9.2",
     "color": "^4.2.3",
@@ -123,7 +133,7 @@
     "fuse.js": "^7.0.0",
     "highlight.js": "^11.10.0",
     "html2canvas": "^1.4.1",
-    "html2pdf.js": "^0.10.2",
+    "html2pdf.js": "^0.14.0",
     "idb": "^8.0.0",
     "jsdom": "^25.0.1",
     "jszip": "^3.10.1",
@@ -134,11 +144,9 @@
     "markdown-it-link-attributes": "^4.0.1",
     "marked": "^14.1.3",
     "mitt": "^3.0.1",
-    "npm": "^10.9.0",
     "pdfjs-dist": "^4.8.69",
     "pinia": "^2.2.2",
     "pinyin-pro": "^3.25.0",
-    "quill": "^2.0.2",
     "quilljs-markdown": "^1.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
@@ -150,16 +158,28 @@
     "turndown": "^7.2.0",
     "uninstall": "^0.0.0",
     "url": "^0.11.4",
-    "uuid": "^10.0.0",
+    "uuid": "^14.0.1",
     "vditor": "^3.10.6",
-    "vue-quilly": "^1.0.5",
     "vue-router": "^4.4.5",
     "vuedraggable": "^4.1.0",
     "zod": "^3.25.76"
   },
-  "description": "Your app description",
+  "description": "Local-first AI note app with evaluated RAG and human-reviewed write proposals.",
   "author": {
-    "name": "Your Name",
-    "email": "your.email@example.com"
+    "name": "melonxi"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/melonxi/unpressNote.git"
+  },
+  "homepage": "https://github.com/melonxi/unpressNote#readme",
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "onnxruntime-node": {
+      "adm-zip": "0.6.0"
+    }
   }
 }

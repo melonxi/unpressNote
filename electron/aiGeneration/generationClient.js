@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto')
 const { mapModelOptions, normalizeUsage } = require('./modelOptions')
 const { createLanguageModel } = require('./profileAdapters')
 
@@ -56,6 +57,7 @@ async function streamChatCompletion({
   onToolResult,
   tools,
   stopWhen,
+  hardFallbackEnabled = false,
   ai,
   providers,
 }) {
@@ -79,6 +81,24 @@ async function streamChatCompletion({
     ...modelOptionOverrides
   } = options
 
+  const canHardFallback = hardFallbackEnabled && hasTools && typeof tools.readNote?.execute === 'function'
+
+  // 硬兜底状态：一旦某个 searchNotes 结果带回 readHint.requiresRead，就把随后
+  // 生成的正文暂存而不直接推给调用方，直到确认模型自己调用了 readNote（此时立即
+  // 补发暂存文本）——或者整个多步循环在没有调用 readNote 的情况下结束，此时由
+  // harness 直接执行 readNote 并另起一次续接调用，暂存的草稿整段丢弃。
+  // 未开启硬兜底时 pendingReadHint 永远不会被置位，行为与旧版完全一致。
+  let pendingReadHint = null
+  let buffering = false
+  let bufferedText = ''
+
+  async function flushBuffered() {
+    if (!bufferedText) return
+    const flushed = bufferedText
+    bufferedText = ''
+    await onToken?.(flushed)
+  }
+
   const stream = streamText({
     model,
     messages,
@@ -101,6 +121,15 @@ async function streamChatCompletion({
           } catch (error) {
             console.warn('[streamChatCompletion] onToolResult handler threw:', error?.message)
           }
+          if (canHardFallback && result?.toolName === 'searchNotes' && result?.output?.readHint?.requiresRead) {
+            pendingReadHint = result.output.readHint
+            buffering = true
+          }
+        }
+        if (pendingReadHint && toolCalls.some((call) => call?.toolName === 'readNote')) {
+          pendingReadHint = null
+          buffering = false
+          await flushBuffered()
         }
       }
       : undefined,
@@ -117,7 +146,11 @@ async function streamChatCompletion({
     }
 
     text += token
-    await onToken?.(token)
+    if (buffering) {
+      bufferedText += token
+    } else {
+      await onToken?.(token)
+    }
 
     if (signal?.aborted) {
       aborted = true
@@ -125,10 +158,61 @@ async function streamChatCompletion({
     }
   }
 
-  const usage = await Promise.resolve(stream.usage).catch(() => null)
-  const finishReason = aborted
+  let usage = await Promise.resolve(stream.usage).catch(() => null)
+  let finishReason = aborted
     ? 'abort'
     : await Promise.resolve(stream.finishReason).catch(() => null)
+
+  if (!aborted && pendingReadHint) {
+    try {
+      const forcedArgs = { noteId: pendingReadHint.noteId }
+      const forcedResult = await tools.readNote.execute(forcedArgs)
+      const toolCallId = `hard-fallback-${randomUUID()}`
+      await onToolCall?.({ toolCallId, toolName: 'readNote', args: forcedArgs })
+      await onToolResult?.({ toolCallId, toolName: 'readNote', output: forcedResult })
+
+      const priorResponse = await Promise.resolve(stream.response).catch(() => null)
+      const priorMessages = Array.isArray(priorResponse?.messages) ? priorResponse.messages : []
+      const followUpMessages = [
+        ...messages,
+        ...priorMessages,
+        { role: 'assistant', content: [{ type: 'tool-call', toolCallId, toolName: 'readNote', input: forcedArgs }] },
+        { role: 'tool', content: [{ type: 'tool-result', toolCallId, toolName: 'readNote', output: { type: 'json', value: forcedResult } }] },
+      ]
+
+      const followUpStream = streamText({
+        model,
+        messages: followUpMessages,
+        tools: hasTools ? tools : undefined,
+        stopWhen: resolvedStopWhen,
+        abortSignal: signal,
+        allowSystemInMessages: true,
+        ...mapModelOptions(profile.modelOptions, modelOptionOverrides),
+      })
+
+      text = ''
+      for await (const token of followUpStream.textStream) {
+        if (signal?.aborted) {
+          aborted = true
+          break
+        }
+        text += token
+        await onToken?.(token)
+      }
+
+      usage = await Promise.resolve(followUpStream.usage).catch(() => null)
+      finishReason = aborted
+        ? 'abort'
+        : await Promise.resolve(followUpStream.finishReason).catch(() => null)
+    } catch (error) {
+      console.warn('[streamChatCompletion] readNote hard fallback failed:', error?.message)
+      // text 已在主循环里完整累积（buffering 只影响是否实时推给调用方，不影响
+      // text 变量本身），这里只需要把没推送过的部分补发给调用方。
+      await flushBuffered()
+    }
+  } else {
+    await flushBuffered()
+  }
 
   return buildResult({
     text,

@@ -1,4 +1,5 @@
 const { createTransformersEmbeddings } = require('./embedding/transformersEmbeddings');
+const { createRemoteEmbeddings } = require('./embedding/remoteEmbeddings');
 const { normalizeDocumentMetadata, processDocumentsInline } = require('./workers/vectorWorker');
 const modelManifest = require('./inference/modelManifest');
 const { writeProfile, deleteProfile } = require('./embedding/indexProfile');
@@ -12,12 +13,16 @@ const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const { expandCandidates, normalizeRows } = require('./rag/retrieval/contextExpander');
 const { getRagIndexStatus } = require('./rag/indexStatus');
 const {
-  buildChangedChunkDeleteWhere,
-  buildStaleChunkDeleteWhere,
+  hasReusableVector,
   readRowsForNote,
   readRowsForNoteFiltered,
   splitCachedDocuments,
 } = require('./rag/chunkCache');
+const {
+  assertSafeNoteId,
+  buildNoteIdEqualsWhere,
+} = require('./rag/noteIdSql');
+const { resolveEmbeddingDimension } = require('./embedding/embeddingDimension');
 const path = require('path');
 const { app } = require('electron');
 const lancedb = require("@lancedb/lancedb");
@@ -47,8 +52,41 @@ function makeRecordFromCachedVector({ doc, existingRow }) {
   };
 }
 
-function hasReusableVector(row) {
-  return Array.isArray(row?.vector) || ArrayBuffer.isView(row?.vector);
+function recordFromExistingRow(row) {
+  const headingPath = Array.isArray(row.headingpath)
+    ? row.headingpath
+    : row.headingpath && typeof row.headingpath[Symbol.iterator] === 'function'
+      ? Array.from(row.headingpath)
+      : []
+  return {
+    vector: row.vector,
+    text: row.text,
+    noteid: row.noteid,
+    source: row.source,
+    timestamp: row.timestamp,
+    chunkindex: row.chunkindex,
+    chunkid: row.chunkid,
+    headingpath: headingPath,
+    blocktype: row.blocktype,
+    tokenestimate: row.tokenestimate,
+    contenthash: row.contenthash,
+  }
+}
+
+async function embedDocsToRecords(docs, embeddings) {
+  if (!docs.length) return []
+  const batchSize = 32
+  const vectors = []
+  for (let i = 0; i < docs.length; i += batchSize) {
+    const batch = docs.slice(i, i + batchSize)
+    const batchVectors = await embeddings.embedDocuments(batch.map((doc) => doc.pageContent))
+    vectors.push(...batchVectors)
+  }
+  return docs.map((doc, index) => ({
+    vector: vectors[index],
+    text: doc.pageContent,
+    ...normalizeDocumentMetadata(doc, index),
+  }))
 }
 
 // 设置 LanceDB 的路径
@@ -93,32 +131,103 @@ class RagVector extends EventEmitter {
     this.lastRetrievalTrace = null;
     this.keywordIndex = null;
     this.keywordIndexRefresh = Promise.resolve();
+    this._keywordRebuildTimer = null;
+    // Rebuild health: last-known-good may be kept in memory but marked stale for search.
+    this._keywordRebuildState = {
+      consecutiveFailures: 0,
+      nextAllowedAtMs: 0,
+      lastError: null,
+      stale: false,
+    };
   }
 
-  async refreshKeywordIndex() {
+  _clearKeywordRebuildTimer() {
+    if (this._keywordRebuildTimer) {
+      clearTimeout(this._keywordRebuildTimer);
+      this._keywordRebuildTimer = null;
+    }
+  }
+
+  /**
+   * Index used for retrieval. Stale last-known-good is NOT served (vector-only
+   * until a successful rebuild), avoiding deleted/outdated keyword hits.
+   */
+  getKeywordIndexForSearch() {
+    if (!this.keywordIndex) return null
+    if (this._keywordRebuildState?.stale) return null
+    return this.keywordIndex
+  }
+
+  _scheduleKeywordIndexRebuild(reason) {
+    if (this._keywordRebuildTimer) return;
+    const now = Date.now();
+    const delayMs = Math.max(0, this._keywordRebuildState.nextAllowedAtMs - now);
+    this._keywordRebuildTimer = setTimeout(async () => {
+      this._keywordRebuildTimer = null;
+      try {
+        await this.refreshKeywordIndex({ reason, force: false });
+      } catch (error) {
+        console.warn(
+          '[rag] background keyword index rebuild failed:',
+          error?.message || error,
+          reason ? `(${reason})` : '',
+        );
+      }
+      if (this.table && (this._keywordRebuildState.stale || !this.keywordIndex)) {
+        this._scheduleKeywordIndexRebuild(reason || 'keyword-retry');
+      }
+    }, delayMs);
+    this._keywordRebuildTimer.unref?.();
+  }
+
+  async refreshKeywordIndex({ force = false, reason = null } = {}) {
     const rebuild = async () => {
       const table = this.table;
       if (!table) {
+        this._clearKeywordRebuildTimer();
         this.keywordIndex = null;
+        this._keywordRebuildState.stale = false;
         return null;
+      }
+
+      const now = Date.now();
+      if (!force && this._keywordRebuildState.nextAllowedAtMs > now) {
+        return this.keywordIndex;
       }
 
       try {
         const nextIndex = await buildKeywordIndex({ table });
+        // Atomic replace only after a full successful rebuild.
         if (this.table === table) {
           this.keywordIndex = nextIndex;
+          this._keywordRebuildState.consecutiveFailures = 0;
+          this._keywordRebuildState.nextAllowedAtMs = 0;
+          this._keywordRebuildState.lastError = null;
+          this._keywordRebuildState.stale = false;
+          this._clearKeywordRebuildTimer();
         }
         return nextIndex;
       } catch (error) {
-        if (this.table === table) {
-          this.keywordIndex = null;
-        }
-        throw error;
+        // Never null out last-known-good, but mark it unusable for search until rebuild.
+        this._keywordRebuildState.consecutiveFailures += 1;
+        this._keywordRebuildState.lastError = String(error?.message || error);
+        this._keywordRebuildState.stale = true;
+        const exp = Math.min(this._keywordRebuildState.consecutiveFailures - 1, 5);
+        const backoffMs = Math.min(60_000, 1000 * (2 ** exp));
+        this._keywordRebuildState.nextAllowedAtMs = Date.now() + backoffMs;
+        console.error(
+          '[rag] keyword index rebuild failed; marking stale (vector-only until rebuild)',
+          this._keywordRebuildState.lastError,
+          reason ? `reason=${reason}` : '',
+          `backoffMs=${backoffMs}`,
+        );
+        // Do not throw: callers (initialize / writes) can continue without keyword.
+        return this.keywordIndex;
       }
     };
 
     const pending = this.keywordIndexRefresh.then(rebuild, rebuild);
-    this.keywordIndexRefresh = pending.catch(() => null);
+    this.keywordIndexRefresh = pending.catch(() => this.keywordIndex);
     return pending;
   }
 
@@ -127,7 +236,9 @@ class RagVector extends EventEmitter {
 
     try {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
-      const embeddingDimension = await this.getEmbeddingDimension();
+      const embeddingDimension = await this.getEmbeddingDimension({
+        forceProbe: this.embeddings.config.interfaceType !== 'transformers',
+      });
       const now = new Date().toISOString();
       const tableNames = await this.db.tableNames();
       const openedExistingTable = tableNames.includes(RAG_TABLE_NAME);
@@ -136,7 +247,6 @@ class RagVector extends EventEmitter {
         this.table = await this.db.openTable(RAG_TABLE_NAME);
       } else {
         console.log('未找到RAG向量存储表，创建新的RAG向量存储表');
-
         console.log(`嵌入维度为：${embeddingDimension}`);
         const schema = createRagVectorSchema(embeddingDimension);
         this.table = await this.db.createEmptyTable(RAG_TABLE_NAME, schema);
@@ -157,8 +267,16 @@ class RagVector extends EventEmitter {
           createRagIndexProfile(this.embeddings.config, embeddingDimension, now),
         );
       }
-      await this.refreshKeywordIndex();
-      console.log(`rag_vectors keyword index built: ${this.keywordIndex.chunkCount} chunks`);
+      await this.refreshKeywordIndex({ force: true, reason: 'initialize' });
+      if (this.getKeywordIndexForSearch()) {
+        console.log(`rag_vectors keyword index built: ${this.keywordIndex.chunkCount} chunks`);
+      } else {
+        console.warn(
+          'rag_vectors keyword index unavailable after initialize; hybrid will degrade to vector-only',
+          this._keywordRebuildState.lastError || '',
+        );
+        this._scheduleKeywordIndexRebuild('initialize-retry');
+      }
       console.log("rag_vectors表初始化完成");
     } catch (error) {
       console.error('初始化LanceDB时出错：', error);
@@ -167,6 +285,16 @@ class RagVector extends EventEmitter {
   }
 
   createEmbeddings(embeddingConfig) {
+    // Eval-only escape hatch: diagnostic index rebuilds may need a remote
+    // embedding provider instead of the local transformers.js model. Never
+    // set outside an explicit eval run.
+    if (process.env.AIDOC_EVAL_REMOTE_EMBEDDING === '1') {
+      return createRemoteEmbeddings({
+        baseURL: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_BASE_URL,
+        apiKey: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_API_KEY,
+        model: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_MODEL,
+      });
+    }
     return createTransformersEmbeddings({
       ...embeddingConfig,
       revision: modelManifest.embed.revision,
@@ -177,6 +305,7 @@ class RagVector extends EventEmitter {
   async addDocuments(docs, { refreshKeywordIndex = true } = {}) {
     if (!docs || !docs.length) throw new Error('No documents provided');
     const noteId = docs[0].metadata.noteId;
+    assertSafeNoteId(noteId);
     try {
       const batchSize = getAddDocumentsBatchSize();
       logEvalIndex(`rag_vectors addDocuments start: noteId=${noteId}, docs=${docs.length}, batchSize=${batchSize}`);
@@ -218,72 +347,91 @@ class RagVector extends EventEmitter {
     }
 
     const noteId = docs[0].metadata.noteId;
+    assertSafeNoteId(noteId);
+
     const existingRows = await readRowsForNote(this.table, noteId);
-    const { cachedDocs, metadataChangedDocs, changedDocs } = splitCachedDocuments(docs, existingRows);
-    const incomingHashes = new Set(docs.map((doc) => doc.metadata.contentHash));
-    const staleRows = existingRows.filter((row) => !incomingHashes.has(row.contenthash));
+    const {
+      cachedDocs,
+      metadataChangedDocs,
+      changedDocs,
+      staleChunkIds,
+    } = splitCachedDocuments(docs, existingRows);
 
-    if (staleRows.length > 0) {
-      await this.table.delete(buildStaleChunkDeleteWhere(noteId, incomingHashes));
-    }
-
-    const metadataWithReusableVectors = metadataChangedDocs.filter((entry) => hasReusableVector(entry.existingRow));
+    const metadataWithReusableVectors = metadataChangedDocs.filter((entry) => (
+      hasReusableVector(entry.existingRow)
+    ));
     const metadataNeedingEmbedding = metadataChangedDocs
       .filter((entry) => !hasReusableVector(entry.existingRow))
       .map((entry) => entry.doc);
     const docsNeedingEmbedding = [...changedDocs, ...metadataNeedingEmbedding];
 
-    const changedHashes = new Set([
-      ...docsNeedingEmbedding.map((doc) => doc.metadata.contentHash),
-      ...metadataWithReusableVectors.map((entry) => entry.doc.metadata.contentHash),
-    ]);
-    if (changedHashes.size > 0) {
-      await this.table.delete(buildChangedChunkDeleteWhere(noteId, changedHashes));
-    }
+    // Embed before any destructive deletes so a failed embedding never drops old rows.
+    const embeddedRecords = await embedDocsToRecords(docsNeedingEmbedding, this.embeddings);
+    const reuseRecords = metadataWithReusableVectors.map(makeRecordFromCachedVector);
+    const writeRecords = [...reuseRecords, ...embeddedRecords];
 
-    if (metadataWithReusableVectors.length > 0) {
-      await this.table.add(metadataWithReusableVectors.map(makeRecordFromCachedVector));
+    const existingByChunkId = new Map(
+      existingRows
+        .filter((row) => typeof row.chunkid === 'string' && row.chunkid)
+        .map((row) => [row.chunkid, row]),
+    );
+    const writeByChunkId = new Map(writeRecords.map((record) => [record.chunkid, record]));
+    const desiredRecords = docs.map((doc) => {
+      const chunkId = doc.metadata?.chunkId;
+      const next = writeByChunkId.get(chunkId);
+      if (next) return next;
+      const existing = existingByChunkId.get(chunkId);
+      if (existing) return recordFromExistingRow(existing);
+      throw new Error(`Missing target record for chunkId ${String(chunkId)}`);
+    });
+
+    const didMutate = writeRecords.length > 0 || staleChunkIds.length > 0;
+    if (didMutate) {
+      if (!this.table || typeof this.table.mergeInsert !== 'function') {
+        throw new Error('RAG table does not support atomic mergeInsert');
+      }
+      await this.table
+        .mergeInsert(['noteid', 'chunkid'])
+        .whenMatchedUpdateAll()
+        .whenNotMatchedInsertAll()
+        .whenNotMatchedBySourceDelete({ where: buildNoteIdEqualsWhere(noteId) })
+        .execute(desiredRecords);
       this.table = await this.db.openTable(RAG_TABLE_NAME);
     }
 
-    if (docsNeedingEmbedding.length === 0) {
-      if (staleRows.length > 0 || metadataWithReusableVectors.length > 0 || !this.keywordIndex) {
-        await this.refreshKeywordIndex();
+    const deletedStaleChunks = staleChunkIds.length;
+    if (didMutate || !this.keywordIndex || this._keywordRebuildState.stale) {
+      await this.refreshKeywordIndex({ force: true, reason: 'addDocumentsCached' });
+      if (this._keywordRebuildState.stale) {
+        this._scheduleKeywordIndexRebuild('post-write-stale');
       }
-      return {
-        type: 'success',
-        noteId,
-        totalChunks: docs.length,
-        cachedChunks: cachedDocs.length,
-        indexedChunks: metadataWithReusableVectors.length,
-        embeddedChunks: 0,
-        metadataUpdatedChunks: metadataWithReusableVectors.length,
-        deletedStaleChunks: staleRows.length,
-        message: metadataWithReusableVectors.length > 0
-          ? 'Chunk metadata updated without re-embedding'
-          : 'All chunks already indexed',
-      };
     }
 
-    const result = await this.addDocuments(docsNeedingEmbedding, { refreshKeywordIndex: false });
-    await this.refreshKeywordIndex();
     return {
-      ...result,
+      type: 'success',
+      noteId,
       totalChunks: docs.length,
       cachedChunks: cachedDocs.length,
-      indexedChunks: docsNeedingEmbedding.length + metadataWithReusableVectors.length,
+      indexedChunks: writeRecords.length,
       embeddedChunks: docsNeedingEmbedding.length,
       metadataUpdatedChunks: metadataWithReusableVectors.length,
-      deletedStaleChunks: staleRows.length,
+      deletedStaleChunks,
+      keywordIndexStale: Boolean(this._keywordRebuildState.stale),
+      message: docsNeedingEmbedding.length === 0 && metadataWithReusableVectors.length > 0
+        ? 'Chunk metadata updated without re-embedding'
+        : docsNeedingEmbedding.length === 0
+          ? 'All chunks already indexed'
+          : 'Documents added successfully',
     };
   }
 
   // 清理资源（保留接口，但 inferenceClient 由主进程统一管理）
   async cleanup() {
-    // no-op: worker_threads 已取消，inferenceClient 由 main.js 在 will-quit 阶段 shutdown
+    this._clearKeywordRebuildTimer();
   }
 
   async performRAG(queryOrQueries, k, noteId = null, options = {}) {
+    options.signal?.throwIfAborted?.()
     const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
     const strategyName = options.rerankStrategyName || 'heuristic'
     console.log(
@@ -291,6 +439,16 @@ class RagVector extends EventEmitter {
     );
     try {
       const rerankStrategy = await this.resolveRerankStrategy(strategyName)
+
+      const onKeywordUnavailable = (error) => {
+        this._scheduleKeywordIndexRebuild(error?.message || 'keyword-unavailable')
+      }
+
+      // Stale last-known-good is not served: hybrid degrades to vector-only.
+      if (this._keywordRebuildState.stale) {
+        this._scheduleKeywordIndexRebuild('search-while-stale')
+      }
+      const keywordIndexForSearch = this.getKeywordIndexForSearch()
 
       let candidates, trace, stages
       if (queries.length <= 1) {
@@ -300,9 +458,10 @@ class RagVector extends EventEmitter {
           noteId,
           table: this.table,
           embeddings: this.embeddings,
-          keywordIndex: this.keywordIndex,
+          keywordIndex: keywordIndexForSearch,
           rerank: true,
           rerankStrategy,
+          onKeywordUnavailable,
         }));
       } else {
         const { retrieveMultiQuery } = require('./rag/retrieval/multiQueryRetriever')
@@ -312,8 +471,9 @@ class RagVector extends EventEmitter {
           noteId,
           table: this.table,
           embeddings: this.embeddings,
-          keywordIndex: this.keywordIndex,
+          keywordIndex: keywordIndexForSearch,
           rerankStrategy,
+          onKeywordUnavailable,
         }))
       }
 
@@ -341,6 +501,8 @@ class RagVector extends EventEmitter {
           },
         }
       }
+
+      options.signal?.throwIfAborted?.()
 
       this.lastRetrievalTrace = trace;
 
@@ -376,14 +538,18 @@ class RagVector extends EventEmitter {
   }
 
   async performKeywordRAG(query, k = 8, noteId = null, options = {}) {
-    if (!this.table || !this.keywordIndex) throw new Error('RAG keyword index is not initialized')
+    const keywordIndex = this.getKeywordIndexForSearch()
+    if (!this.table || !keywordIndex) {
+      if (this._keywordRebuildState.stale) this._scheduleKeywordIndexRebuild('keyword-rag-stale')
+      throw new Error('RAG keyword index is not initialized')
+    }
     const { candidates, trace } = await retrieveKeywordCandidates({
       query,
       k,
       noteId,
       pathPrefix: options.pathPrefix ?? null,
       maxPerNote: options.maxPerNote ?? null,
-      keywordIndex: this.keywordIndex,
+      keywordIndex,
     })
     this.lastRetrievalTrace = trace
     return candidates.map((candidate) => [
@@ -406,6 +572,7 @@ class RagVector extends EventEmitter {
   }
 
   async deleteSavedRagIndex() {
+    this._clearKeywordRebuildTimer();
     if (!this.db) {
       this.db = await lancedb.connect(this.vectorStoreDirectory);
     }
@@ -425,11 +592,12 @@ class RagVector extends EventEmitter {
   }
 
   async removeDocuments(noteId) {
+    assertSafeNoteId(noteId);
     console.log(`开始从向量存储中移除noteId为 ${noteId} 的文档`);
     const initialCount = await this.table.countRows();
 
     try {
-      await this.table.delete(`noteid = "${noteId}"`);
+      await this.table.delete(buildNoteIdEqualsWhere(noteId));
       const finalCount = await this.table.countRows();
       console.log(`删除完成，实际删除的行数：${initialCount - finalCount}`);
 
@@ -440,56 +608,15 @@ class RagVector extends EventEmitter {
     }
   }
 
-  // 添加这个新方法来获取入维度
-  async getEmbeddingDimension() {
-    // 使用一个简单的文本来获取嵌入维度
-    const testEmbedding = await this.embeddings.embedQuery("测试文本");
-    return testEmbedding.length;
-  }
-
-  // 新增方法：按条件过滤文档
-  async filterDocuments(condition) {
-    const results = await this.table.filter(condition).execute();
-    return results;
-  }
-
-  // 新增方法：更新文档
-  async updateDocuments(condition, updates) {
-    await this.table.update(condition, updates);
-    await this.refreshKeywordIndex();
-  }
-
-  // 新增方法：获取表的统计信息
-  async getTableStats() {
-    return await this.table.stats();
-  }
-
-  // 新增方法：执行复杂查询
-  async executeQuery(query) {
-    return await this.table.query(query).execute();
-  }
-
-  // 新增方法：计算余弦相似度
-  cosineSimilarity(vecA, vecB) {
-    // 确保两个向量都是数组
-    const arrayA = Array.isArray(vecA) ? vecA : Object.values(vecA);
-    const arrayB = Array.isArray(vecB) ? vecB : Object.values(vecB);
-
-    if (arrayA.length !== arrayB.length) {
-      console.error('向量长度不匹配:', arrayA.length, arrayB.length);
-      return 0; // 或者抛出一个错误
-    }
-
-    const dotProduct = arrayA.reduce((sum, a, i) => sum + a * arrayB[i], 0);
-    const magnitudeA = Math.sqrt(arrayA.reduce((sum, a) => sum + a * a, 0));
-    const magnitudeB = Math.sqrt(arrayB.reduce((sum, b) => sum + b * b, 0));
-
-    if (magnitudeA === 0 || magnitudeB === 0) {
-      console.error('向量大小为零');
-      return 0; // 避免除以零
-    }
-
-    return dotProduct / (magnitudeA * magnitudeB);
+  /**
+   * Prefer modelManifest.dims / index profile; probe embed only as last resort.
+   */
+  async getEmbeddingDimension({ forceProbe = false } = {}) {
+    return resolveEmbeddingDimension({
+      embeddings: this.embeddings,
+      vectorStoreDirectory: this.vectorStoreDirectory,
+      forceProbe,
+    })
   }
 }
 
