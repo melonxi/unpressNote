@@ -11,22 +11,17 @@
     },
     "rootDir": ".",
     "outDir": "dist_electron",
-    "allowJs": true,
-    "checkJs": false,
+    "allowJs": false,
     "declaration": false,
     "sourceMap": true,
     "noEmit": false
   },
   "include": [
-    "electron/**/*.js",
     "electron/**/*.ts",
-    "src/rag/**/*.js",
     "src/rag/**/*.ts"
   ],
   "exclude": [
-    "electron/**/*.test.js",
     "electron/**/*.test.ts",
-    "src/rag/**/*.test.js",
     "src/rag/**/*.test.ts",
     "dist",
     "dist_electron",

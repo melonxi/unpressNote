@@ -5,13 +5,22 @@
     "moduleResolution": "Node",
     "lib": ["ES2022", "DOM"],
     "types": ["node", "electron"],
-    "checkJs": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    },
+    "allowJs": false,
     "noEmit": true
   },
   "include": [
-    "electron/preload.ts",
-    "electron/aiGeneration/tools/evidenceContracts.js",
-    "electron/types/**/*.ts"
+    "electron/**/*.ts",
+    "src/rag/**/*.ts"
   ],
-  "exclude": ["dist", "dist_electron", "node_modules"]
+  "exclude": [
+    "electron/**/*.test.ts",
+    "src/rag/**/*.test.ts",
+    "dist",
+    "dist_electron",
+    "node_modules"
+  ]
 }
