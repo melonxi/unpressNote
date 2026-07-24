@@ -1,17 +1,17 @@
-const { normalizeProposalArgs } = require('../../aiGeneration/tools/proposeCreateNote')
+import { normalizeProposalArgs } from '../../aiGeneration/tools/proposeCreateNote'
 
-function createProposeCreateNoteHandler({ proposalBridge }) {
+interface ProposalBridge {
+  enqueue(proposal: Record<string, unknown>): Promise<{ proposalId: string }>
+}
+
+export function createProposeCreateNoteHandler({ proposalBridge }: { proposalBridge?: ProposalBridge } = {}) {
   if (!proposalBridge || typeof proposalBridge.enqueue !== 'function') {
     throw new Error('createProposeCreateNoteHandler requires proposalBridge.enqueue')
   }
-  return async (args) => {
+  return async (args: unknown) => {
     const proposal = normalizeProposalArgs(args)
     if (!proposal.title || !proposal.content) throw new Error('title and content are required')
-    const queued = await proposalBridge.enqueue({
-      action: 'createNote',
-      source: 'mcp',
-      ...proposal,
-    })
+    const queued = await proposalBridge.enqueue({ action: 'createNote', source: 'mcp', ...proposal })
     return {
       status: 'queued_for_review',
       proposalId: queued.proposalId,
@@ -20,5 +20,3 @@ function createProposeCreateNoteHandler({ proposalBridge }) {
     }
   }
 }
-
-module.exports = { createProposeCreateNoteHandler }
