@@ -152,8 +152,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { defineProps, defineEmits, ref, inject } from 'vue';
+import type { Editor } from '@tiptap/core'
 import { ElButton, ElTooltip, ElDropdown, ElDropdownItem, ElDropdownMenu } from 'element-plus';
 import { 
   AlignTextLeft, 
@@ -185,49 +186,41 @@ import {
 } from '@icon-park/vue-next';
 import '@icon-park/vue-next/styles/index.css';
 
-const props = defineProps({
-  editor: {
-    type: Object,
-    required: true,
-  },
-  isSearchActive: {
-    type: Boolean,
-    default: false
-  },
-  isOutlineActive: {
-    type: Boolean,
-    default: false
-  }
-});
+defineProps<{
+  editor: Editor
+  isSearchActive?: boolean
+  isOutlineActive?: boolean
+}>()
 
-const emit = defineEmits([
-  'add-image', 
-  'add-image-from-file', 
-  'undo', 
-  'redo', 
-  'export', 
-  'toggle-search', 
-  'toggle-outline'
-])
+const emit = defineEmits<{
+  'add-image': []
+  'add-image-from-file': [file: File]
+  undo: []
+  redo: []
+  export: [format: string]
+  'toggle-search': []
+  'toggle-outline': []
+}>()
 
-const fileInput = ref(null);
+const fileInput = ref<HTMLInputElement | null>(null)
 
-const triggerFileUpload = () => {
-  fileInput.value.click();
-};
+const triggerFileUpload = (): void => {
+  fileInput.value?.click()
+}
 
-const handleFileUpload = (event) => {
-  const file = event.target.files[0];
+const handleFileUpload = (event: Event): void => {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
   if (file) {
-    emit('add-image-from-file', file);
+    emit('add-image-from-file', file)
   }
   // Reset file input
-  event.target.value = '';
-};
+  input.value = ''
+}
 
-const handleExport = (command) => {
-  emit('export', command);
-};
+const handleExport = (command: string): void => {
+  emit('export', command)
+}
 
 </script>
 
