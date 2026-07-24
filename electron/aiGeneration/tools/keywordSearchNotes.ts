@@ -1,21 +1,67 @@
-const { budgetExceededResult } = require('./corpusAccessSession')
-const { attachEvidenceState } = require('./assessmentEngine')
+import { budgetExceededResult } from './corpusAccessSession'
+import { attachEvidenceState } from './assessmentEngine'
+import type { EvidenceLedger, EvidenceLedgerEvidence } from './evidenceLedger'
 
-const TOOL_DESCRIPTION = [
+export const TOOL_DESCRIPTION = [
   'Search the user’s notes by exact lexical terms using the local BM25 index.',
   'Use this only for distinctive literal terms, numbers, filenames, config keys, or short phrases',
   'when semantic search is off-target; use searchNotes for vague or conceptual questions.',
   'Do not use it repeatedly for the same question. It shares the request follow-up budget with readNote.',
 ].join(' ')
 
-function buildInstruction(evidence) {
+function buildInstruction(evidence: EvidenceLedgerEvidence[]): string {
   if (!evidence.length) {
     return '没有找到包含这些精确字面词的笔记证据。不要用通用知识补答，也不要猜测。'
   }
   return '只基于 keywordSearchNotes 返回的 evidence 回答；精确术语、文件名、数字、配置 key 和否定条件必须逐字保留。引用必须使用有效 citationId 的 [N] 格式；如果需要全文，再对已命中的 noteId 调用 readNote。'
 }
 
-function buildKeywordSearchNotesTool({
+interface ZodStringSchema {
+  min(length: number): ZodStringSchema
+  max(length: number): ZodStringSchema
+  optional(): ZodStringSchema
+  describe(description: string): ZodStringSchema
+}
+
+interface ZodNumberSchema {
+  int(): ZodNumberSchema
+  min(value: number): ZodNumberSchema
+  max(value: number): ZodNumberSchema
+  optional(): ZodNumberSchema
+  describe(description: string): ZodNumberSchema
+}
+
+interface ZodLike {
+  object(shape: Record<string, unknown>): unknown
+  string(): ZodStringSchema
+  number(): ZodNumberSchema
+}
+
+interface KeywordSearchArgs {
+  terms?: unknown
+  k?: unknown
+  pathPrefix?: unknown
+  noteId?: unknown
+}
+
+interface KeywordRagVector {
+  performKeywordRAG(
+    terms: string,
+    k: number,
+    noteId: string | null,
+    options: { pathPrefix: string | null; maxPerNote: number },
+  ): Promise<unknown>
+}
+
+interface KeywordToolDefinition {
+  description: string
+  inputSchema: unknown
+  execute(args: KeywordSearchArgs): Promise<object>
+}
+
+type ToolFactory = (definition: KeywordToolDefinition) => KeywordToolDefinition
+
+export function buildKeywordSearchNotesTool({
   tool,
   z,
   ragVector,
@@ -24,7 +70,16 @@ function buildKeywordSearchNotesTool({
   getLastTrace = null,
   session,
   maxPerNote = 2,
-}) {
+}: {
+  tool: ToolFactory
+  z: ZodLike
+  ragVector: KeywordRagVector
+  toEvidenceList: (results: unknown, options: { getNoteTitle: (noteId: unknown) => string }) => unknown
+  getNoteTitle?: (noteId: unknown) => string
+  getLastTrace?: (() => unknown) | null
+  session: EvidenceLedger
+  maxPerNote?: number
+}): KeywordToolDefinition {
   if (typeof tool !== 'function' || !z || !ragVector || typeof ragVector.performKeywordRAG !== 'function') {
     throw new Error('buildKeywordSearchNotesTool requires tool, zod and ragVector.performKeywordRAG()')
   }
@@ -50,7 +105,7 @@ function buildKeywordSearchNotesTool({
       if (!access.ok) return budgetExceededResult(session)
 
       const terms = String(args?.terms || '').trim()
-      const k = Number.isInteger(args?.k) && args.k > 0 ? args.k : 8
+      const k = Number.isInteger(args?.k) && Number(args.k) > 0 ? Number(args.k) : 8
       const noteId = typeof args?.noteId === 'string' && args.noteId ? args.noteId : null
       const pathPrefix = typeof args?.pathPrefix === 'string' && args.pathPrefix ? args.pathPrefix : null
       session.setQuestion?.(terms, { overwrite: false })
@@ -60,19 +115,20 @@ function buildKeywordSearchNotesTool({
         query: terms,
         filters: { noteId, pathPrefix, k, maxPerNote },
       })
-      let rawResults = []
+      let rawResults: unknown = []
       try {
         rawResults = await ragVector.performKeywordRAG(terms, k, noteId, {
           pathPrefix,
           maxPerNote,
         })
       } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error)
         const result = {
           status: 'error',
           count: 0,
           evidence: [],
           terms,
-          instruction: `精确检索失败：${error?.message || 'unknown error'}。不要猜测答案。`,
+          instruction: `精确检索失败：${detail || 'unknown error'}。不要猜测答案。`,
         }
         return attachEvidenceState(result, {
           session,
@@ -114,9 +170,4 @@ function buildKeywordSearchNotesTool({
       })
     },
   })
-}
-
-module.exports = {
-  TOOL_DESCRIPTION,
-  buildKeywordSearchNotesTool,
 }
