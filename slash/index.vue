@@ -4,44 +4,35 @@
   </div>
 </template>
 
-<script>
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, shallowRef } from 'vue'
 import StarterKit from '@tiptap/starter-kit'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 
-import Commands from './commands.js'
-import suggestion from './suggestion.js'
+import Commands from './commands'
+import suggestion from './suggestion'
 
-export default {
-  components: {
-    EditorContent,
-  },
+const editor = shallowRef<Editor | null>(null)
 
-  data() {
-    return {
-      editor: null,
-    }
-  },
+onMounted(() => {
+  editor.value = new Editor({
+    extensions: [
+      StarterKit,
+      Commands.configure({
+        suggestion,
+      }),
+    ],
+    content: `
+      <p>Type a slash</p>
+      <p></p>
+      <p></p>
+    `,
+  })
+})
 
-  mounted() {
-    this.editor = new Editor({
-      extensions: [
-        StarterKit,
-        Commands.configure({
-          suggestion,
-        }),
-      ],
-      content: `
-        <p>Type a slash</p>
-        <p></p>
-        <p></p>
-      `,
-    })
-  },
-
-  beforeUnmount() {
-    this.editor.destroy()
-  },
-}
+onBeforeUnmount(() => {
+  editor.value?.destroy()
+})
 </script>
 
 <style lang="scss">

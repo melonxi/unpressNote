@@ -9,7 +9,7 @@ configureQuietNativeLogging(process.env)
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
 const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { generateChatCompletion } = require('../electron/aiGeneration/generationClient')
-const { buildChatProfile } = require('./rag-eval-agentic')
+const { buildChatProfile } = require('./rag-eval-agentic.ts')
 
 import {
   type RecallChunk,

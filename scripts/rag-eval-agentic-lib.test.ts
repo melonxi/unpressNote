@@ -1,5 +1,8 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
+import type { RouterDecision } from './rag-eval-types'
+
+export {}
 const crypto = require('node:crypto')
 
 const {
@@ -18,18 +21,19 @@ const {
   evaluateAdaptiveReadiness,
   aggregateAdaptiveReadiness,
   evaluateAdaptiveOutcomeDelta,
-  aggregateAdaptiveOutcomeDelta,
   buildAdaptiveOutcomeComparison,
-} = require('./rag-eval-agentic-lib')
+} = require('./rag-eval-agentic-lib.ts')
 
 const { validateQuestion } = require('./rag-eval-retrieval-lib.ts')
 
-function routerQuestion(decision, overrides = {}) {
-  const defaults = {
+const ROUTER_DEFAULTS: Record<RouterDecision, { shouldSearch: boolean; shouldAnswerFromNotes: boolean }> = {
     search: { shouldSearch: true, shouldAnswerFromNotes: true },
     'answer-without-search': { shouldSearch: false, shouldAnswerFromNotes: false },
     'abstain-after-search': { shouldSearch: true, shouldAnswerFromNotes: false },
-  }[decision]
+}
+
+function routerQuestion(decision: RouterDecision, overrides: Record<string, unknown> = {}) {
+  const defaults = ROUTER_DEFAULTS[decision]
   return {
     id: `q-${decision}`,
     routerExpectation: {
@@ -600,7 +604,7 @@ test('filterQuestionsForAgenticEval applies split/objective filters before limit
     limit: 1,
   })
 
-  assert.deepEqual(filtered.map((q) => q.id), ['holdout-router'])
+  assert.deepEqual(filtered.map((q: { id: string }) => q.id), ['holdout-router'])
 })
 
 test('filterQuestionsForAgenticEval can select explicit question ids after split filters', () => {
@@ -613,7 +617,7 @@ test('filterQuestionsForAgenticEval can select explicit question ids after split
     split: 'holdout',
     ids: ['q-2'],
   })
-  assert.deepEqual(filtered.map((question) => question.id), ['q-2'])
+  assert.deepEqual(filtered.map((question: { id: string }) => question.id), ['q-2'])
 })
 
 test('normalizeAgenticQuestionFixture converts the real ObBase report to source-based questions', () => {
@@ -688,7 +692,7 @@ test('normalizeAgenticQuestionFixture verifies deterministic dev and holdout sel
       { query: 'q3', sourceRel: '3.md', answerPoints: ['a3'], cov: 1 },
     ],
   }
-  const hash = (id, record) => crypto.createHash('sha256')
+  const hash = (id: string, record: { query: string; sourceRel: string }) => crypto.createHash('sha256')
     .update(`${id}\n${record.query}\n${record.sourceRel}`)
     .digest('hex')
   const expectedHoldoutId = raw.records
@@ -788,7 +792,7 @@ test('filterQuestionsForAgenticEval treats missing evalSplit as dev', () => {
     objectives: ['router'],
   })
 
-  assert.deepEqual(filtered.map((q) => q.id), ['implicit-dev-router', 'explicit-dev-router'])
+  assert.deepEqual(filtered.map((q: { id: string }) => q.id), ['implicit-dev-router', 'explicit-dev-router'])
 })
 
 test('filterQuestionsForAgenticEval rejects invalid limits and applies valid limit after filters', () => {
@@ -811,7 +815,7 @@ test('filterQuestionsForAgenticEval rejects invalid limits and applies valid lim
     objectives: ['router'],
     limit: 2,
   })
-  assert.deepEqual(filtered.map((q) => q.id), ['holdout-router-1', 'holdout-router-2'])
+  assert.deepEqual(filtered.map((q: { id: string }) => q.id), ['holdout-router-1', 'holdout-router-2'])
 })
 
 test('filterQuestionsForAgenticEval reports invalid limit before empty filtered results', () => {

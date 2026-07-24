@@ -4,7 +4,7 @@
 
 ## 为什么要写题集
 
-`scripts/rag-eval-retrieval.js` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 72 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness / by-category 数字上；同时让 router / abstention / answer judge 有稳定验收数据。
+`scripts/rag-eval-retrieval.ts` 已经能跑 10 条 retriever 对比，fixture 也从占位题扩到了 72 条真实问题。继续维护题集的价值在于：让每次 retrieval / rerank / query rewrite / context expansion 改造都能落到可比较的 Recall@k / MRR / precision@k / nDCG@k / MAP@k / answer readiness / by-category 数字上；同时让 router / abstention / answer judge 有稳定验收数据。
 
 写题集 = 把"我们建好了基建"变成"我们的检索 Recall@5 是 X.YY，topK 证据的答案要点覆盖率是 Y.YY"。
 
@@ -23,7 +23,7 @@
 | **I. 跨块上下文 / small-to-big** | 当前 9 条 | 命中来源本身正确，但答案要点分散在同 section 相邻 chunk；检验 `*+expand` 是否提升 PointCov |
 | **X. 非知识库请求** | 当前 16 条 | 不应触发知识库引用的通用问题；其中 2 条是应先搜再拒答的 abstention 验收题 |
 
-当前 72 条已经足够让 `summary.byCategory` 与 `summary.expectations` 出现可解释差异。继续扩题时优先补薄弱类别和真实失败案例，而不是重复同类 query；每次扩 hard slice 后运行 `node --test scripts/rag-eval-baseline.test.js`，确保 C/F/G/I、graded judgments、hard negatives、holdout、routerExpectation 和 answerJudge 不倒退。
+当前 72 条已经足够让 `summary.byCategory` 与 `summary.expectations` 出现可解释差异。继续扩题时优先补薄弱类别和真实失败案例，而不是重复同类 query；每次扩 hard slice 后运行 `tsx --test scripts/rag-eval-baseline.test.ts`，确保 C/F/G/I、graded judgments、hard negatives、holdout、routerExpectation 和 answerJudge 不倒退。
 
 ## 字段速查
 

@@ -1,7 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 
-const { aggregateAgenticGates } = require('./rag-eval-agentic-lib')
+const { aggregateAgenticGates } = require('./rag-eval-agentic-lib.ts')
 
 type NumericMetric = number | null | undefined
 

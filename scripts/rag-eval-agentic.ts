@@ -1,10 +1,17 @@
 #!/usr/bin/env node
 
-/* eslint-disable no-console */
+import type { EvalObjective, EvalSplit, EvaluationQuestion } from './rag-eval-types'
+import type { ChatMessage } from '../src/types/ipc'
+import type {
+  EvidenceItem as GroundedEvidenceItem,
+  GroundedMessagesOptions,
+} from '../src/rag/citation/grounding'
 
 const fs = require('node:fs')
 const path = require('node:path')
 const crypto = require('node:crypto')
+
+export {}
 const { z } = require('zod')
 
 const { configureQuietNativeLogging } = require('./rag-eval-native-logging')
@@ -47,15 +54,223 @@ const {
   parseObjectiveFilter,
   parseSplitFilter,
   renderAgenticSummaryMd,
-} = require('./rag-eval-agentic-lib')
+} = require('./rag-eval-agentic-lib.ts')
 
 const shutdownGuard = createShutdownGuard()
 
-function sha256(content) {
+type UnknownRecord = Record<string, unknown>
+type JudgeMode = 'deterministic' | 'llm' | 'both'
+
+interface ProviderSettings extends UnknownRecord {
+  model?: string
+  baseURL?: string
+  apiKey?: string
+}
+
+interface ChatProfile extends UnknownRecord {
+  interfaceType: string
+  provider: string
+  openaiCompatible?: ProviderSettings
+  openai?: ProviderSettings
+  anthropic?: ProviderSettings
+  modelOptions: { temperature: number }
+}
+
+interface EmbeddingProfile {
+  interfaceType: string
+  model: string
+  dtype: string
+  revision?: string
+}
+
+interface AgenticConfig {
+  vectorStoreDirectory: string
+  questionsPath: string
+  questionOverridesPath: string | null
+  splitManifestPath: string | null
+  reportPath: string
+  summaryPath: string
+  embedding: EmbeddingProfile
+  chatProfile: ChatProfile
+  judgeMode: JudgeMode
+  evalSplit: EvalSplit | 'all'
+  evalObjectives: EvalObjective[]
+  judgeProfile: ChatProfile | null
+  k: number
+  maxSteps: number
+  limit: number | null
+  ids: string[]
+  skipModes: string[]
+  adaptiveDisable: boolean
+}
+
+interface TokenUsage extends UnknownRecord {
+  promptTokens?: unknown
+  completionTokens?: unknown
+  totalTokens?: unknown
+}
+
+interface UsageSnapshot {
+  calls: number
+  reportedCalls: number
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  complete: boolean
+}
+
+interface UsageAccumulator {
+  add(usage: unknown): void
+  snapshot(): UsageSnapshot
+}
+
+interface LanceTable {
+  query(): { limit(limit: number): { toArray(): Promise<unknown[]> } }
+  countRows(): Promise<number>
+}
+
+interface EmbeddingClient {
+  embedQuery(query: string): Promise<number[]>
+}
+
+interface InferenceSetup {
+  embeddings: EmbeddingClient
+  shutdown: () => Promise<void> | void
+  manifest: { embed: { dtype: string; revision?: string } }
+}
+
+interface KeywordIndex {
+  idToRow: Map<unknown, UnknownRecord>
+}
+
+interface RagRow extends UnknownRecord {
+  noteId?: string
+}
+
+interface RagCandidate extends UnknownRecord {
+  pageContent: string
+  metadata: UnknownRecord
+  keywordScore?: number
+  distance?: number
+}
+
+interface RagOptions extends UnknownRecord {
+  pathPrefix?: string | null
+  maxPerNote?: number | null
+  rerankStrategyName?: string
+  expandContext?: boolean
+}
+
+type RagResult = [{ pageContent: string; metadata: UnknownRecord }, number | undefined]
+
+interface RagVectorAdapter {
+  lastRetrievalTrace: unknown
+  noteTitleById?: Map<string, string>
+  readNoteRows(noteId: string): Promise<unknown>
+  performKeywordRAG(query: string, k?: number, noteId?: string | null, options?: RagOptions): Promise<RagResult[]>
+  performRAG(queryOrQueries: string | string[], k: number, noteId?: string | null, options?: RagOptions): Promise<RagResult[]>
+}
+
+type EvidenceItem = GroundedEvidenceItem
+
+interface CitationValidation {
+  citationIds: number[]
+  usedCitations: EvidenceItem[]
+  invalidCitationIds: number[]
+}
+
+interface CompletionResponse {
+  text: string
+  usage?: TokenUsage
+}
+
+interface StreamResponse extends CompletionResponse {}
+
+interface AgentToolCall extends UnknownRecord {
+  toolCallId: string | null
+  toolName: string | null
+  args: UnknownRecord | null
+  startedAt: number
+  endedAt?: number
+  evidenceCount?: number
+  citationIds?: unknown[]
+  readHint?: unknown
+  readiness?: unknown
+  adaptiveTrace?: unknown
+}
+
+interface AgenticModeResult extends UnknownRecord {
+  mode: string
+  latencyMs: number
+  toolCalls: AgentToolCall[]
+  evidence: EvidenceItem[]
+  answer: string
+  usage: UsageSnapshot
+  citationValidation: CitationValidation
+  readiness?: unknown
+  adaptiveTrace?: unknown
+}
+
+interface ForcedRagModeResult extends UnknownRecord {
+  mode: 'forced-rag'
+  latencyMs: number
+  rewrittenQuery: string
+  expandedQueries: string[]
+  evidence: EvidenceItem[]
+  answer: string
+  usage: UsageSnapshot
+  toolCalls: UnknownRecord[]
+  citationValidation: CitationValidation
+}
+
+interface EsmDependencies {
+  tool: unknown
+  stepCountIs: (maxSteps: number) => unknown
+  standaloneQuery(args: { question: string; history: unknown[]; generate: (args: { messages: unknown }) => Promise<{ text: string }> }): Promise<{ rewritten?: string } | null>
+  expandQuery(args: { question: string; generate: (args: { messages: unknown }) => Promise<{ text: string }> }): Promise<{ queries?: string[] } | null>
+  toEvidenceList(results: unknown, options?: { getNoteTitle?: (noteId: string) => string }): EvidenceItem[]
+  buildGroundedMessages(args: GroundedMessagesOptions): ChatMessage[]
+  validateCitations(answer: unknown, evidence: readonly EvidenceItem[]): CitationValidation
+}
+
+interface PerQuestionEntry {
+  id: string
+  category: unknown
+  evalSplit: EvalSplit
+  evalObjectives: EvalObjective[]
+  question: string
+  modes: Record<string, UnknownRecord>
+}
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value))
+}
+
+function isEvidenceItem(value: unknown): value is EvidenceItem {
+  if (!isRecord(value)) return false
+  return typeof value.citationId === 'number'
+    && typeof value.noteId === 'string'
+    && typeof value.chunkId === 'string'
+    && typeof value.chunkIndex === 'number'
+    && Array.isArray(value.headingPath)
+    && typeof value.headingLabel === 'string'
+    && typeof value.blockType === 'string'
+    && typeof value.contentHash === 'string'
+    && typeof value.noteTitle === 'string'
+    && typeof value.score === 'number'
+    && typeof value.preview === 'string'
+    && typeof value.content === 'string'
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+function sha256(content: string | Buffer): string {
   return crypto.createHash('sha256').update(content).digest('hex')
 }
 
-function createUsageAccumulator() {
+function createUsageAccumulator(): UsageAccumulator {
   const totals = {
     calls: 0,
     reportedCalls: 0,
@@ -64,21 +279,22 @@ function createUsageAccumulator() {
     totalTokens: 0,
   }
   return {
-    add(usage) {
+    add(usage: unknown) {
       totals.calls += 1
-      const isReportedTokenCount = (value) => (
+      const isReportedTokenCount = (value: unknown): boolean => (
         value !== null
         && value !== undefined
         && value !== ''
         && Number.isFinite(Number(value))
         && Number(value) >= 0
       )
-      const promptTokens = Number(usage?.promptTokens)
-      const completionTokens = Number(usage?.completionTokens)
-      const explicitTotalTokens = Number(usage?.totalTokens)
-      const hasPrompt = isReportedTokenCount(usage?.promptTokens)
-      const hasCompletion = isReportedTokenCount(usage?.completionTokens)
-      const hasTotal = isReportedTokenCount(usage?.totalTokens)
+      const record = isRecord(usage) ? usage as TokenUsage : {}
+      const promptTokens = Number(record.promptTokens)
+      const completionTokens = Number(record.completionTokens)
+      const explicitTotalTokens = Number(record.totalTokens)
+      const hasPrompt = isReportedTokenCount(record.promptTokens)
+      const hasCompletion = isReportedTokenCount(record.completionTokens)
+      const hasTotal = isReportedTokenCount(record.totalTokens)
       if (!hasPrompt && !hasCompletion && !hasTotal) return
       totals.reportedCalls += 1
       if (hasPrompt) totals.promptTokens += promptTokens
@@ -96,36 +312,44 @@ function createUsageAccumulator() {
   }
 }
 
-function resolveOptionalPath(targetPath) {
+function resolveOptionalPath(targetPath: string | null | undefined): string | null {
   if (!targetPath) return null
   return path.isAbsolute(targetPath) ? targetPath : path.join(process.cwd(), targetPath)
 }
 
-function readQuestions(questionsPath, overridesPath = null, splitManifestPath = null) {
+function readQuestions(
+  questionsPath: string,
+  overridesPath: string | null = null,
+  splitManifestPath: string | null = null,
+): EvaluationQuestion[] {
   const absolute = path.isAbsolute(questionsPath) ? questionsPath : path.join(process.cwd(), questionsPath)
   const fixtureBuffer = fs.readFileSync(absolute)
-  const raw = JSON.parse(fixtureBuffer.toString('utf8'))
-  let overrides = null
-  let overridesBuffer = null
+  const raw: unknown = JSON.parse(fixtureBuffer.toString('utf8'))
+  let overrides: unknown = null
+  let overridesBuffer: Buffer | null = null
   if (overridesPath) {
     const overridesAbsolute = resolveOptionalPath(overridesPath)
     if (fs.existsSync(overridesAbsolute)) {
-      overridesBuffer = fs.readFileSync(overridesAbsolute)
-      overrides = JSON.parse(overridesBuffer.toString('utf8'))
+      const loadedOverrides = fs.readFileSync(overridesAbsolute)
+      overridesBuffer = loadedOverrides
+      overrides = JSON.parse(loadedOverrides.toString('utf8'))
     }
   }
-  let splitManifest = null
+  let splitManifest: UnknownRecord | null = null
   const splitManifestAbsolute = resolveOptionalPath(splitManifestPath)
   if (splitManifestAbsolute && fs.existsSync(splitManifestAbsolute)) {
-    splitManifest = JSON.parse(fs.readFileSync(splitManifestAbsolute, 'utf8'))
+    const parsed: unknown = JSON.parse(fs.readFileSync(splitManifestAbsolute, 'utf8'))
+    splitManifest = isRecord(parsed) ? parsed : null
   }
 
-  if (Array.isArray(raw.records) && splitManifest) {
-    const expectedFixtureSha = splitManifest?.sourceFixture?.sha256
+  if (isRecord(raw) && Array.isArray(raw.records) && splitManifest) {
+    const sourceFixture = isRecord(splitManifest.sourceFixture) ? splitManifest.sourceFixture : {}
+    const expectedFixtureSha = sourceFixture.sha256
     if (expectedFixtureSha && sha256(fixtureBuffer) !== expectedFixtureSha) {
       throw new Error('Frozen agentic source fixture hash mismatch; create a new split manifest instead of mutating the holdout')
     }
-    const expectedOracleSha = splitManifest?.developmentOracle?.sha256
+    const developmentOracle = isRecord(splitManifest.developmentOracle) ? splitManifest.developmentOracle : {}
+    const expectedOracleSha = developmentOracle.sha256
     if (expectedOracleSha && (!overridesBuffer || sha256(overridesBuffer) !== expectedOracleSha)) {
       throw new Error('Frozen agentic development oracle hash mismatch; existing results are no longer comparable')
     }
@@ -137,19 +361,19 @@ function readQuestions(questionsPath, overridesPath = null, splitManifestPath = 
   )
 }
 
-function ensureReportDir(reportPath) {
+function ensureReportDir(reportPath: string): string {
   const absolute = path.isAbsolute(reportPath) ? reportPath : path.join(process.cwd(), reportPath)
   fs.mkdirSync(path.dirname(absolute), { recursive: true })
   return absolute
 }
 
-function writeFile(targetPath, content) {
+function writeFile(targetPath: string, content: string): string {
   const absolute = ensureReportDir(targetPath)
   fs.writeFileSync(absolute, content)
   return absolute
 }
 
-function resolveAgenticConfig(env = process.env) {
+function resolveAgenticConfig(env: NodeJS.ProcessEnv = process.env): AgenticConfig {
   const vectorStoreDirectory = env.AIDOC_RAG_VECTOR_STORE
   if (!vectorStoreDirectory) {
     throw new Error(
@@ -200,7 +424,7 @@ function resolveAgenticConfig(env = process.env) {
       dtype: 'q8',
     },
     chatProfile: buildChatProfile(profileType, { baseUrl, apiKey, model }),
-    judgeMode,
+    judgeMode: judgeMode as JudgeMode,
     evalSplit: parseSplitFilter(env.AIDOC_AGENTIC_EVAL_SPLIT),
     evalObjectives: parseObjectiveFilter(env.AIDOC_AGENTIC_EVAL_OBJECTIVES),
     judgeProfile: buildJudgeProfile(env),
@@ -214,7 +438,7 @@ function resolveAgenticConfig(env = process.env) {
   }
 }
 
-function parseAgenticLimit(value) {
+function parseAgenticLimit(value: unknown): number | null {
   if (value === undefined || value === null || value === '') return null
   const limit = Number(value)
   if (!Number.isFinite(limit) || limit <= 0) {
@@ -223,7 +447,10 @@ function parseAgenticLimit(value) {
   return limit
 }
 
-function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
+function buildChatProfile(
+  profileType: string,
+  { baseUrl, apiKey, model }: { baseUrl?: string; apiKey?: string; model?: string },
+): ChatProfile {
   if (profileType === 'openaiCompatible') {
     return {
       interfaceType: 'openaiCompatible',
@@ -251,7 +478,7 @@ function buildChatProfile(profileType, { baseUrl, apiKey, model }) {
   throw new Error(`Unsupported AIDOC_AGENTIC_PROFILE_TYPE: ${profileType}`)
 }
 
-function buildJudgeProfile(env = process.env) {
+function buildJudgeProfile(env: NodeJS.ProcessEnv = process.env): ChatProfile | null {
   const hasJudgeEnv = [
     'AIDOC_AGENTIC_JUDGE_PROFILE_TYPE',
     'AIDOC_AGENTIC_JUDGE_MODEL',
@@ -267,9 +494,17 @@ function buildJudgeProfile(env = process.env) {
   })
 }
 
-function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
+function makeRagVectorAdapter({
+  table,
+  embeddings,
+  keywordIndex,
+}: {
+  table: LanceTable
+  embeddings: EmbeddingClient
+  keywordIndex: KeywordIndex
+}): RagVectorAdapter {
   const heuristicStrategy = createHeuristicStrategy()
-  let crossEncoderStrategy = null
+  let crossEncoderStrategy: unknown = null
   const getCrossEncoderStrategy = () => {
     if (!crossEncoderStrategy) {
       const scoreFn = createCrossEncoderScoreFn({ inferenceClient: null })
@@ -278,12 +513,12 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
     return crossEncoderStrategy
   }
 
-  const adapter = {
+  const adapter: RagVectorAdapter = {
     lastRetrievalTrace: null,
-    async readNoteRows(noteId) {
+    async readNoteRows(noteId: string) {
       return readRowsForNoteFiltered(table, noteId)
     },
-    async performKeywordRAG(query, k = 8, noteId = null, options = {}) {
+    async performKeywordRAG(query: string, k = 8, noteId: string | null = null, options: RagOptions = {}) {
       const { candidates, trace } = await retrieveKeywordCandidates({
         query,
         k,
@@ -293,19 +528,19 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
         keywordIndex,
       })
       adapter.lastRetrievalTrace = trace
-      return candidates.map((candidate) => [
+      return (candidates as RagCandidate[]).map((candidate) => [
         { pageContent: candidate.pageContent, metadata: candidate.metadata },
         candidate.keywordScore,
       ])
     },
-    async performRAG(queryOrQueries, k, noteId = null, options = {}) {
+    async performRAG(queryOrQueries: string | string[], k: number, noteId: string | null = null, options: RagOptions = {}) {
       const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
       const rerankStrategy = options.rerankStrategyName === 'cross-encoder'
         ? getCrossEncoderStrategy()
         : heuristicStrategy
 
-      let candidates
-      let trace
+      let candidates: RagCandidate[]
+      let trace: UnknownRecord
       if (queries.length <= 1) {
         ;({ candidates, trace } = await retrieveHybridCandidates({
           query: queries[0],
@@ -334,9 +569,10 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
       if (options.expandContext !== false) {
         const { candidates: expanded, expansionTrace } = await expandCandidates({
           candidates,
-          loadNoteChunks: async (candidateNoteId) => {
+          loadNoteChunks: async (candidateNoteId: string) => {
             const rows = await table.query().limit(await table.countRows()).toArray()
-            return normalizeRows(rows).filter((row) => row.noteId === candidateNoteId)
+            const normalizedRows = normalizeRows(rows) as RagRow[]
+            return normalizedRows.filter((row) => row.noteId === candidateNoteId)
           },
           options: { ...options, query: queries.join(' ') },
         })
@@ -354,7 +590,7 @@ function makeRagVectorAdapter({ table, embeddings, keywordIndex }) {
   return adapter
 }
 
-async function loadEsmDeps() {
+async function loadEsmDeps(): Promise<EsmDependencies> {
   const aiModule = await import('ai')
   const standaloneMod = await import('../src/rag/query/standalone.js')
   const expandMod = await import('../src/rag/query/expand.js')
@@ -370,11 +606,21 @@ async function loadEsmDeps() {
   }
 }
 
-async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
+async function runForcedRag({
+  question,
+  chatProfile,
+  ragVectorAdapter,
+  deps,
+}: {
+  question: EvaluationQuestion
+  chatProfile: ChatProfile
+  ragVectorAdapter: RagVectorAdapter
+  deps: EsmDependencies
+}): Promise<ForcedRagModeResult> {
   const t0 = Date.now()
   const usage = createUsageAccumulator()
-  const generate = async ({ messages }) => {
-    const r = await generateChatCompletion({ profile: chatProfile, messages })
+  const generate = async ({ messages }: { messages: unknown }) => {
+    const r: CompletionResponse = await generateChatCompletion({ profile: chatProfile, messages })
     usage.add(r.usage)
     return { text: r.text || '' }
   }
@@ -387,7 +633,7 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
       generate,
     })
     if (standalone?.rewritten) rewritten = standalone.rewritten.trim() || rewritten
-  } catch (e) {
+  } catch {
     /* silent */
   }
 
@@ -395,13 +641,13 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
   try {
     const expansion = await deps.expandQuery({ question: rewritten, generate })
     if (Array.isArray(expansion?.queries) && expansion.queries.length) queries = expansion.queries
-  } catch (e) {
+  } catch {
     /* silent */
   }
 
   const results = await ragVectorAdapter.performRAG(queries, 5, null)
   const evidence = deps.toEvidenceList(results, {
-    getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
+    getNoteTitle: (id: string) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
   })
 
   const messages = deps.buildGroundedMessages({
@@ -411,10 +657,10 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
   })
 
   let answer = ''
-  const stream = await streamChatCompletion({
+  const stream: StreamResponse = await streamChatCompletion({
     profile: chatProfile,
     messages,
-    onToken: (token) => { answer += token },
+    onToken: (token: string) => { answer += token },
   })
   usage.add(stream.usage)
 
@@ -439,11 +685,23 @@ async function runForcedRag({ question, chatProfile, ragVectorAdapter, deps }) {
   }
 }
 
-async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSteps }) {
+async function runAgentic({
+  question,
+  chatProfile,
+  ragVectorAdapter,
+  deps,
+  maxSteps,
+}: {
+  question: EvaluationQuestion
+  chatProfile: ChatProfile
+  ragVectorAdapter: RagVectorAdapter
+  deps: EsmDependencies
+  maxSteps: number
+}): Promise<AgenticModeResult> {
   const t0 = Date.now()
   const usage = createUsageAccumulator()
-  const generate = async ({ messages }) => {
-    const r = await generateChatCompletion({ profile: chatProfile, messages })
+  const generate = async ({ messages }: { messages: unknown }) => {
+    const r: CompletionResponse = await generateChatCompletion({ profile: chatProfile, messages })
     usage.add(r.usage)
     return { text: r.text || '' }
   }
@@ -467,7 +725,7 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     expandQuery: deps.expandQuery,
     toEvidenceList: deps.toEvidenceList,
     noteIdHint: null,
-    getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
+    getNoteTitle: (id: string) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
     getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
     env: process.env,
     session: corpusSession,
@@ -490,19 +748,19 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
         z,
         ragVector: ragVectorAdapter,
         toEvidenceList: deps.toEvidenceList,
-        getNoteTitle: (id) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
+        getNoteTitle: (id: string) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
         getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
         session: corpusSession,
       })
     : null
 
-  const toolCalls = []
-  const accumulatedEvidence = []
+  const toolCalls: AgentToolCall[] = []
+  const accumulatedEvidence: EvidenceItem[] = []
   let answer = ''
   let latestReadiness = null
   let latestAdaptiveTrace = null
 
-  const stream = await streamChatCompletion({
+  const stream: StreamResponse = await streamChatCompletion({
     profile: chatProfile,
     messages: [
       { role: 'system', content: buildAgenticSystemPrompt({ readNoteAvailable, keywordSearchAvailable }) },
@@ -511,23 +769,24 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
     tools: { searchNotes, ...(readNote ? { readNote } : {}), ...(keywordSearchNotes ? { keywordSearchNotes } : {}) },
     stopWhen: deps.stepCountIs(maxSteps),
     hardFallbackEnabled,
-    onToken: (token) => { answer += token },
-    onToolCall: (call) => {
+    onToken: (token: string) => { answer += token },
+    onToolCall: (call: UnknownRecord) => {
       toolCalls.push({
-        toolCallId: call.toolCallId ?? call.id ?? null,
-        toolName: call.toolName ?? call.name ?? null,
-        args: call.args ?? call.input ?? null,
+        toolCallId: call.toolCallId == null ? null : String(call.toolCallId ?? call.id),
+        toolName: call.toolName == null ? null : String(call.toolName ?? call.name),
+        args: isRecord(call.args) ? call.args : isRecord(call.input) ? call.input : null,
         startedAt: Date.now(),
       })
     },
-    onToolResult: (result) => {
+    onToolResult: (result: UnknownRecord) => {
       const slot = toolCalls.find((c) => c.toolCallId === (result.toolCallId ?? result.id))
-      const out = result.output ?? result.result ?? null
+      const rawOutput = result.output ?? result.result ?? null
+      const out = isRecord(rawOutput) ? rawOutput : null
       if (slot) {
         slot.endedAt = Date.now()
         slot.evidenceCount = Array.isArray(out?.evidence) ? out.evidence.length : 0
         slot.citationIds = Array.isArray(out?.evidence)
-          ? out.evidence.map((item) => item?.citationId).filter((id) => id !== null && id !== undefined)
+          ? out.evidence.filter(isRecord).map((item) => item.citationId).filter((id) => id !== null && id !== undefined)
           : []
         slot.readHint = out?.readHint || null
         slot.readiness = out?.readiness || null
@@ -536,7 +795,7 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
       if (out?.readiness) latestReadiness = out.readiness
       if (out?.adaptiveTrace) latestAdaptiveTrace = out.adaptiveTrace
       if (Array.isArray(out?.evidence)) {
-        accumulatedEvidence.push(...out.evidence)
+        accumulatedEvidence.push(...out.evidence.filter(isEvidenceItem))
       }
     },
   })
@@ -558,35 +817,40 @@ async function runAgentic({ question, chatProfile, ragVectorAdapter, deps, maxSt
   }
 }
 
-function redactProfile(profile) {
-  if (!profile) return profile
+function redactProfile(profile: ChatProfile): ChatProfile {
   const redacted = { ...profile }
-  for (const key of ['openaiCompatible', 'openai', 'anthropic']) {
-    if (!redacted[key]) continue
-    redacted[key] = { ...redacted[key] }
-    if (Object.prototype.hasOwnProperty.call(redacted[key], 'apiKey')) {
-      redacted[key].apiKey = '[redacted]'
+  for (const key of ['openaiCompatible', 'openai', 'anthropic'] as const) {
+    const provider = redacted[key]
+    if (!provider) continue
+    redacted[key] = { ...provider }
+    if (Object.prototype.hasOwnProperty.call(provider, 'apiKey')) {
+      redacted[key] = { ...redacted[key], apiKey: '[redacted]' }
     }
   }
   return redacted
 }
 
-function redactAgenticConfig(config) {
+function redactAgenticConfig(config: AgenticConfig): AgenticConfig {
   const chatProfile = redactProfile(config.chatProfile)
-  const judgeProfile = redactProfile(config.judgeProfile)
+  const judgeProfile = config.judgeProfile ? redactProfile(config.judgeProfile) : null
   return { ...config, chatProfile, judgeProfile }
 }
 
-function pctStr(value) {
+function pctStr(value: number | null | undefined): string {
   return value == null ? 'n/a' : `${(value * 100).toFixed(1)}%`
 }
 
-function buildJudgeEvidencePreview(evidence = []) {
+function buildJudgeEvidencePreview(evidence: unknown = []): Array<{
+  citationId: unknown
+  noteId: unknown
+  chunkId: unknown
+  preview: string
+}> {
   if (!Array.isArray(evidence)) return []
-  return evidence.slice(0, 8).map((item) => {
-    const previewSource = item?.preview !== undefined && item?.preview !== null
+  return evidence.slice(0, 8).filter(isRecord).map((item) => {
+    const previewSource = item.preview !== undefined && item.preview !== null
       ? item.preview
-      : item?.content
+      : item.content
     return {
       citationId: item?.citationId ?? null,
       noteId: item?.noteId ?? null,
@@ -596,16 +860,22 @@ function buildJudgeEvidencePreview(evidence = []) {
   })
 }
 
-function readJudgeScore(parsed, key) {
-  const value = parsed?.[key]
+function readJudgeScore(parsed: UnknownRecord, key: string): number {
+  const value = parsed[key]
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 1) {
     throw new Error(`${key} must be a finite number in [0, 1]`)
   }
   return value
 }
 
-function normalizeLlmJudgeResult(parsed) {
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+function normalizeLlmJudgeResult(parsed: unknown): {
+  correctness: number
+  faithfulness: number
+  citationSupport: number
+  passes: boolean
+  reason: string
+} {
+  if (!isRecord(parsed)) {
     throw new Error('LLM judge response must be a JSON object')
   }
   const correctness = readJudgeScore(parsed, 'correctness')
@@ -626,7 +896,15 @@ function normalizeLlmJudgeResult(parsed) {
   }
 }
 
-async function runLlmJudge({ question, modeResult, chatProfile }) {
+async function runLlmJudge({
+  question,
+  modeResult,
+  chatProfile,
+}: {
+  question: EvaluationQuestion
+  modeResult: { evidence?: unknown; answer?: unknown; citationValidation?: unknown }
+  chatProfile: ChatProfile
+}): Promise<UnknownRecord | null> {
   if (!question?.answerJudge) return null
 
   try {
@@ -663,7 +941,7 @@ async function runLlmJudge({ question, modeResult, chatProfile }) {
     const parsed = JSON.parse(response.text)
     return normalizeLlmJudgeResult(parsed)
   } catch (error) {
-    return { judgeError: error?.message || String(error) }
+    return { judgeError: errorMessage(error) }
   }
 }
 
@@ -677,7 +955,7 @@ async function main() {
   validateQuestions(questions)
   questions = filterQuestionsForAgenticEval(questions, config)
 
-  const { embeddings, shutdown, manifest } = await setupEvalInferenceClient()
+  const { embeddings, shutdown, manifest }: InferenceSetup = await setupEvalInferenceClient()
   shutdownGuard.setShutdown(shutdown)
   config.embedding = {
     interfaceType: 'transformers',
@@ -698,8 +976,8 @@ async function main() {
   if (!tableNames.includes(RAG_TABLE_NAME)) {
     throw new Error(`RAG vector table ${RAG_TABLE_NAME} not found in ${config.vectorStoreDirectory}.`)
   }
-  const table = await db.openTable(RAG_TABLE_NAME)
-  const keywordIndex = await buildKeywordIndex({ table })
+  const table: LanceTable = await db.openTable(RAG_TABLE_NAME)
+  const keywordIndex: KeywordIndex = await buildKeywordIndex({ table })
   const ragVectorAdapter = makeRagVectorAdapter({ table, embeddings, keywordIndex })
   ragVectorAdapter.noteTitleById = new Map()
   for (const row of keywordIndex.idToRow.values()) {
@@ -713,12 +991,12 @@ async function main() {
   const runForced = !config.skipModes.includes('forced-rag')
   const runAgent = !config.skipModes.includes('agentic')
 
-  const perQuestion = []
+  const perQuestion: PerQuestionEntry[] = []
   let qi = 0
   for (const question of questions) {
     qi += 1
     process.stdout.write(`[${qi}/${questions.length}] ${question.id} ${question.question.slice(0, 50)}…\n`)
-    const entry = {
+    const entry: PerQuestionEntry = {
       id: question.id,
       category: getCategory(question),
       evalSplit: question.evalSplit || 'dev',
@@ -744,7 +1022,7 @@ async function main() {
         })
         entry.modes['forced-rag'].rewrittenQuery = result.rewrittenQuery
       } catch (error) {
-        console.error(`  forced-rag failed for ${question.id}:`, error.message)
+        console.error(`  forced-rag failed for ${question.id}:`, errorMessage(error))
         entry.modes['forced-rag'] = evaluateQuestionErrorResult({ question, error })
       }
     }
@@ -767,7 +1045,7 @@ async function main() {
           modeResult: result,
           ...(llmJudge ? { llmJudge } : {}),
         })
-        entry.modes[agenticModeKey].toolCalls = (result.toolCalls || []).map((c) => ({
+        entry.modes[agenticModeKey].toolCalls = (result.toolCalls || []).map((c: AgentToolCall) => ({
           toolName: c.toolName,
           query: c.args?.query,
           noteId: c.args?.noteId,
@@ -779,7 +1057,7 @@ async function main() {
           latencyMs: c.endedAt && c.startedAt ? c.endedAt - c.startedAt : null,
         }))
       } catch (error) {
-        console.error(`  ${agenticModeKey} failed for ${question.id}:`, error.message)
+        console.error(`  ${agenticModeKey} failed for ${question.id}:`, errorMessage(error))
         entry.modes[agenticModeKey] = evaluateQuestionErrorResult({ question, error })
       }
     }
@@ -810,9 +1088,9 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch(async (err) => {
+  main().catch(async (err: unknown) => {
     await shutdownGuard.shutdownOnce()
-    console.error('Agentic eval failed:', err.stack || err.message || err)
+    console.error('Agentic eval failed:', err instanceof Error ? (err.stack || err.message) : err)
     process.exit(1)
   })
 }

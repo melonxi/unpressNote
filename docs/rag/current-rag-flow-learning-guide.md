@@ -879,8 +879,8 @@ ragStore.rebuildRagIndex()
 **检索 / 答案质量评估**（黄金题集驱动）：
 
 ```text
-scripts/rag-eval-retrieval.js    Hit@K / Recall@K / MRR / latency by category
-scripts/rag-eval-agentic.js      Answer readiness / Point coverage / Citation correctness
+scripts/rag-eval-retrieval.ts    Hit@K / Recall@K / MRR / latency by category
+scripts/rag-eval-agentic.ts      Answer readiness / Point coverage / Citation correctness
 docs/rag/eval/baseline-questions.json
 docs/rag/eval/AUTHORING.md
 ```
@@ -890,9 +890,9 @@ docs/rag/eval/AUTHORING.md
 **推理运行时性能 / 一致性评估**：
 
 ```text
-scripts/eval-perf-baseline.js              latency 基线（含 Group B 微批 / cache hit 测段）
-scripts/eval-rerank-batch-vs-single.js     rerank batch vs single 一致性 + speedup
-scripts/eval-inference-helper.js           共用的 setupEvalInferenceClient（独立 worker，不污染主进程）
+scripts/eval-perf-baseline.ts              latency 基线（含 Group B 微批 / cache hit 测段）
+scripts/eval-rerank-batch-vs-single.ts     rerank batch vs single 一致性 + speedup
+scripts/eval-inference-helper.ts           共用的 setupEvalInferenceClient（独立 worker，不污染主进程）
 ```
 
 `eval-perf-baseline.js` 头部记录的阈值（reranker = `onnx-community/bge-reranker-base-ONNX` q8，CPU-only）：
@@ -1088,7 +1088,7 @@ agentic 的优势是模型可以跳过不需要检索的问题，也可以在证
 2. 然后读 `electron/inference/inferenceClient.js` — 看 `embed` 的微批入队 + `flushBatchNow` + worker exit 清理。
 3. 然后读 `electron/inference/inferenceWorker.js` — 看 `handleEmbed` / `handleRerank` 怎么调 transformers.pipeline。
 4. 然后读 `electron/inference/modelManager.js` — 看 SHA256 + revision + partial 断点 + purgeStaleRepos。
-5. 用 `node scripts/eval-perf-baseline.js` 跑一遍，对照末尾 diagnostics 输出验证你的理解。
+5. 用 `npm run eval:perf` 跑一遍，对照末尾 diagnostics 输出验证你的理解。
 6. 调 batch / cache 行为：临时设 `INFERENCE_BATCH_DISABLE=1` 或 `EMBED_QUERY_CACHE_DISABLE=1` 跑 perf-baseline 看对照。
 
 ## 13. 常见误解
@@ -1181,4 +1181,3 @@ TipTap 笔记
 1. **索引线**决定"系统知道什么"（chunking 质量 + embedding 一致性）。
 2. **问答线**决定"系统怎样把知道的内容找出来并可信地说出来"（query 改写 + 混合检索 + rerank + 引用校验）。
 3. **推理运行时层**决定"两者的延迟与吞吐上限"（单 worker FIFO + 微批 + LRU + manifest 锁定）。
-

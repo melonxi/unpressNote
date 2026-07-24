@@ -45,7 +45,7 @@ test('configureQuietNativeLogging can be disabled for native log debugging', () 
 
 test('eval runners configure native logging before loading LanceDB', () => {
   const repoRoot = path.join(__dirname, '..')
-  for (const scriptName of ['rag-eval-retrieval.ts', 'rag-eval-agentic.js']) {
+  for (const scriptName of ['rag-eval-retrieval.ts', 'rag-eval-agentic.ts']) {
     const source = fs.readFileSync(path.join(repoRoot, 'scripts', scriptName), 'utf8')
     const configureIndex = source.indexOf('configureQuietNativeLogging(process.env)')
     const lancedbRequireIndex = source.indexOf("require('@lancedb/lancedb')")

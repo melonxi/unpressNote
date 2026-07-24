@@ -33,7 +33,7 @@ const { createHeuristicStrategy } = require('../electron/rag/retrieval/rerankStr
 const { createCrossEncoderStrategy } = require('../electron/rag/retrieval/crossEncoderReranker')
 const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEncoderModel')
 const { generateChatCompletion } = require('../electron/aiGeneration/generationClient')
-const { buildChatProfile } = require('./rag-eval-agentic')
+const { buildChatProfile } = require('./rag-eval-agentic.ts')
 
 const shutdownGuard = createShutdownGuard()
 

@@ -45,7 +45,7 @@ const { createCrossEncoderScoreFn } = require('../electron/rag/retrieval/crossEn
 const { expandCandidates } = require('../electron/rag/retrieval/contextExpander')
 const { runEvidenceGatedSearch } = require('../electron/aiGeneration/tools/adaptiveRagController')
 const { generateChatCompletion } = require('../electron/aiGeneration/generationClient')
-const { buildChatProfile } = require('./rag-eval-agentic')
+const { buildChatProfile } = require('./rag-eval-agentic.ts')
 
 const shutdownGuard = createShutdownGuard()
 

@@ -322,12 +322,12 @@ type KnowledgeToolResultV1<T> = {
 现有文件：
 
 - [`package.json`](../../package.json)：统一测试和评测命令；
-- [`scripts/rag-eval-agentic.js`](../../scripts/rag-eval-agentic.js)：Agent 回答评测；
+- [`scripts/rag-eval-agentic.ts`](../../scripts/rag-eval-agentic.ts)：Agent 回答评测；
 - [`scripts/rag-eval-retrieval.ts`](../../scripts/rag-eval-retrieval.ts)：检索指标；
-- [`scripts/rag-eval-agentic-lib.js`](../../scripts/rag-eval-agentic-lib.js)：question fixture、citation、abstention 等评分；
+- [`scripts/rag-eval-agentic-lib.ts`](../../scripts/rag-eval-agentic-lib.ts)：question fixture、citation、abstention 等评分；
 - [`scripts/rag-eval-retrieval-lib.ts`](../../scripts/rag-eval-retrieval-lib.ts)：检索 fixture 与 objective 校验；
-- [`scripts/eval-perf-baseline.js`](../../scripts/eval-perf-baseline.js)：性能基线；
-- [`scripts/rag-calibrate-readiness-thresholds.js`](../../scripts/rag-calibrate-readiness-thresholds.js)：readiness 阈值校准。
+- [`scripts/eval-perf-baseline.ts`](../../scripts/eval-perf-baseline.ts)：性能基线；
+- [`scripts/rag-calibrate-readiness-thresholds.ts`](../../scripts/rag-calibrate-readiness-thresholds.ts)：readiness 阈值校准。
 
 **[建议新增]**：
 

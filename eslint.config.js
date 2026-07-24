@@ -83,7 +83,7 @@ module.exports = [
     rules: typeScriptRules,
   },
   {
-    files: ['src/components/Text.vue'],
+    files: ['src/components/Text.vue', 'slash/**/*.vue'],
     languageOptions: {
       parser: vueParser,
       parserOptions: {

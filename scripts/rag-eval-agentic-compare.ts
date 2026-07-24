@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 const {
   buildAdaptiveOutcomeComparison,
-} = require('./rag-eval-agentic-lib') as {
+} = require('./rag-eval-agentic-lib.ts') as {
   buildAdaptiveOutcomeComparison(input: { adaptiveReport: unknown; baselineReport: unknown }): {
     joinedCount: number
     summary: { deterministicPassDelta: unknown; assertionCoverageDelta: unknown }

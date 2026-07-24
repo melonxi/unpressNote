@@ -12,7 +12,7 @@ const {
   normalizeLlmJudgeResult,
   readQuestions,
   resolveAgenticConfig,
-} = require('./rag-eval-agentic')
+} = require('./rag-eval-agentic.ts')
 function baseEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {
     AIDOC_RAG_VECTOR_STORE: '/tmp/aidoc-vector-store',
