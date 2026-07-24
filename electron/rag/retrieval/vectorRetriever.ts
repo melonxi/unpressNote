@@ -1,11 +1,6 @@
 import { mapRagSearchResultItem, normalizeHeadingPath } from '../../embedding/ragVectorIndex'
+import { NOTE_ID_PATTERN, assertSafeNoteId, buildNoteIdEqualsWhere } from '../noteIdSql'
 import type { RagCandidate, RagMetadata } from './types'
-
-const { NOTE_ID_PATTERN, assertSafeNoteId, buildNoteIdEqualsWhere } = require('../noteIdSql') as {
-  NOTE_ID_PATTERN: RegExp
-  assertSafeNoteId(noteId?: string | null): void
-  buildNoteIdEqualsWhere(noteId: string): string
-}
 
 export const TRACE_PREVIEW_MAX_CHARS = 200
 
