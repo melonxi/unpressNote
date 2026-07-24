@@ -14,14 +14,14 @@
   </div>
 </template>
 
-<script setup>
-import { inject } from 'vue'
+<script setup lang="ts">
+import { inject, ref, type Ref } from 'vue'
 import AiHistoryToolBar from './AiHistorySubcomponents/AiHistoryToolBar.vue'
 import AiHistoryList from './AiHistorySubcomponents/AiHistoryList.vue'
 import AiHistoryStatusBar from './AiHistorySubcomponents/AiHistoryStatusBar.vue'
 
-const noteHeaderHeight = inject('noteHeaderHeight')
-const noteFooterHeight = inject('noteFooterHeight')
+const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
+const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
 </script>
 
 <style scoped>

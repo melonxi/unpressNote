@@ -5,7 +5,7 @@
   <AgentProposalInbox />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, provide, onMounted } from 'vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import InferenceStatusBanner from '@/components/InferenceStatusBanner.vue'
@@ -20,7 +20,7 @@ const docChatStore = useDocChatStore()
 const agentProposalStore = useAgentProposalStore()
 
 
-const globalSettingsDialog = ref(null)
+const globalSettingsDialog = ref<InstanceType<typeof SettingsDialog> | null>(null)
 
 // 提供一个全局方法来打开设置
 provide('openGlobalSettings', () => {

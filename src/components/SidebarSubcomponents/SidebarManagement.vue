@@ -4,17 +4,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import SidebarTrash from './SidebarTrash.vue'
 import SidebarTag from './SidebarTags.vue'
 import SidebarFavorites from './SidebarFavorites.vue'
 
-const props = defineProps({
-  currentView: {
-    type: String,
-    required: true
-  }
+const props = defineProps<{
+  currentView: string
 })
 
 const currentComponent = computed(() => {
