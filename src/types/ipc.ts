@@ -1,0 +1,233 @@
+import type { IpcRendererEvent } from 'electron'
+
+/**
+ * Renderer、preload 和 Electron main 共用的 IPC 类型边界。
+ *
+ * 这里刻意只描述已存在的通道和结构，不改变 channel 名、序列化方式或运行时行为。
+ * 外部模型、数据库和文件读取结果仍会在各自的运行时 normalizer 中被校验。
+ */
+
+export type Unsubscribe = () => void
+
+export type ChatRole = 'system' | 'user' | 'assistant'
+
+export interface ChatMessage {
+  role: ChatRole
+  content: string
+}
+
+export interface TokenUsage {
+  promptTokens?: number
+  completionTokens?: number
+  totalTokens?: number
+}
+
+export interface ChatGenerationResult {
+  text: string
+  usage?: TokenUsage | null
+  [field: string]: unknown
+}
+
+export interface GenerateRequest {
+  profile?: unknown
+  messages: ChatMessage[]
+  options?: Record<string, unknown>
+}
+
+export interface StreamRequest extends GenerateRequest {
+  requestId: string
+}
+
+export interface StreamStartResponse {
+  requestId: string
+}
+
+export interface SerializedIpcError {
+  message: string
+  name?: string
+  stack?: string
+}
+
+export interface AiChunkEvent {
+  requestId: string
+  token: string
+}
+
+export interface AiDoneEvent {
+  requestId: string
+  result: ChatGenerationResult
+}
+
+export interface AiErrorEvent {
+  requestId: string
+  error: SerializedIpcError
+}
+
+export interface AiToolCallEvent {
+  requestId: string
+  toolCallId: string | null
+  toolName: string | null
+  args: unknown
+}
+
+export interface AiToolResultEvent {
+  requestId: string
+  toolCallId: string | null
+  toolName: string | null
+  result: unknown
+}
+
+export interface KnowledgeScope {
+  kind?: 'note' | 'document_set' | 'knowledge_base'
+  noteId?: string
+  documentIds?: string[]
+  excludeTrash?: boolean
+  requireKnowledgeBase?: boolean
+  corpusRevision?: string
+}
+
+export type GroundedPolicy = 'adaptive-grounded' | 'single-pass'
+
+export interface GroundedRetrievalRequest {
+  requestId: string
+  profile?: unknown
+  question: string
+  history?: ChatMessage[]
+  scope?: KnowledgeScope | null
+  policy?: GroundedPolicy
+  limits?: Record<string, unknown>
+}
+
+export interface GroundedRetrievalResult {
+  [field: string]: unknown
+}
+
+export interface KnowledgeRetrievalProgressEvent {
+  requestId: string
+  [field: string]: unknown
+}
+
+export interface McpEnableOptions {
+  port?: number
+}
+
+export interface McpProposalAcknowledgement {
+  proposalId: string
+  ok: boolean
+}
+
+export interface InvokeContract {
+  'aiGeneration:generate': {
+    request: GenerateRequest
+    response: ChatGenerationResult
+  }
+  'aiGeneration:stream': {
+    request: StreamRequest
+    response: StreamStartResponse
+  }
+  'aiGeneration:abort': {
+    request: string
+    response: boolean
+  }
+  'knowledgeRetrieval:grounded': {
+    request: GroundedRetrievalRequest
+    response: GroundedRetrievalResult
+  }
+}
+
+export interface EventContract {
+  'aiGeneration:chunk': AiChunkEvent
+  'aiGeneration:done': AiDoneEvent
+  'aiGeneration:error': AiErrorEvent
+  'aiGeneration:tool-call': AiToolCallEvent
+  'aiGeneration:tool-result': AiToolResultEvent
+  'knowledgeRetrieval:progress': KnowledgeRetrievalProgressEvent
+}
+
+export type PayloadListener<TPayload> = (payload: TPayload) => void
+
+export type LegacyIpcListener<TPayload = unknown> = (event: IpcRendererEvent, payload: TPayload) => void
+
+/**
+ * The current preload surface. Legacy vector/index APIs remain `unknown` at the
+ * process boundary until their concrete payload contracts are migrated in P2.
+ */
+export interface ElectronAPI {
+  initializeVectorStores(config: unknown): Promise<unknown>
+
+  addDocumentToVectorStore(docs: unknown): Promise<unknown>
+  addDocumentToVectorStoreCached(docs: unknown): Promise<unknown>
+  removeDocumentsFromVectorStore(noteId: string): Promise<unknown>
+  performRAG(query: unknown, k: number, noteId?: string | null, options?: Record<string, unknown>): Promise<unknown>
+  deleteSavedRagIndex(): Promise<unknown>
+  getRagIndexStatus(): Promise<unknown>
+
+  addNoteToVectorStore(noteId: string, summary: string): Promise<unknown>
+  removeNoteFromVectorStore(noteId: string): Promise<unknown>
+  updateNoteToVectorStore(noteId: string, summary: string): Promise<unknown>
+  searchSimilarNotes(query: string, k: number): Promise<unknown>
+  hasNoteInVectorStore(noteId: string): Promise<unknown>
+  deleteSavedNoteIndex(): Promise<unknown>
+
+  addChatToVectorStore(chatId: string, summary: string): Promise<unknown>
+  removeChatFromVectorStore(chatId: string): Promise<unknown>
+  updateChatToVectorStore(chatId: string, summary: string): Promise<unknown>
+  searchSimilarChats(query: string, k: number): Promise<unknown>
+  hasChatInVectorStore(chatId: string): Promise<unknown>
+  deleteSavedChatIndex(): Promise<unknown>
+
+  clipWebContent(url: string): Promise<unknown>
+  onVectorProcessingStatus(callback: LegacyIpcListener): void
+  onClipProgress(callback: LegacyIpcListener): void
+
+  inference: {
+    status(): Promise<unknown>
+    ensureReady(): Promise<unknown>
+    purge(kind: unknown): Promise<unknown>
+    setMirror(mirror: unknown): Promise<unknown>
+    onProgress(callback: PayloadListener<unknown>): Unsubscribe
+  }
+
+  rag: {
+    needsRebuild(): Promise<unknown>
+    rebuild(): Promise<unknown>
+    onRebuildProgress(callback: PayloadListener<unknown>): Unsubscribe
+  }
+
+  eval: {
+    getConfig(): Promise<unknown>
+    scanObbaseCorpus(): Promise<unknown>
+    readTextFile(targetPath: string): Promise<unknown>
+    writeTextFile(targetPath: string, content: string): Promise<unknown>
+    finish(payload: unknown): Promise<unknown>
+  }
+
+  aiGeneration: {
+    generate(payload: GenerateRequest): Promise<ChatGenerationResult>
+    stream(payload: StreamRequest): Promise<StreamStartResponse>
+    abort(requestId: string): Promise<boolean>
+    onChunk(callback: PayloadListener<AiChunkEvent>): Unsubscribe
+    onDone(callback: PayloadListener<AiDoneEvent>): Unsubscribe
+    onError(callback: PayloadListener<AiErrorEvent>): Unsubscribe
+    onToolCall(callback: PayloadListener<AiToolCallEvent>): Unsubscribe
+    onToolResult(callback: PayloadListener<AiToolResultEvent>): Unsubscribe
+  }
+
+  knowledgeRetrieval: {
+    grounded(payload: GroundedRetrievalRequest): Promise<GroundedRetrievalResult>
+    abort(requestId: string): Promise<boolean>
+    onProgress(callback: PayloadListener<KnowledgeRetrievalProgressEvent>): Unsubscribe
+  }
+
+  mcp: {
+    getStatus(): Promise<unknown>
+    enable(options?: McpEnableOptions): Promise<unknown>
+    disable(): Promise<unknown>
+    rotateToken(): Promise<unknown>
+    getClaudeCodeConfig(): Promise<unknown>
+    markProposalInboxReady(): Promise<unknown>
+    ackProposal(proposalId: string, ok: boolean): Promise<unknown>
+    onStatus(callback: PayloadListener<unknown>): Unsubscribe
+    onProposal(callback: PayloadListener<unknown>): Unsubscribe
+  }
+}

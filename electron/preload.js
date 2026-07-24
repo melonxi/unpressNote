@@ -1,5 +1,22 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+/**
+ * @template TPayload
+ * @param {string} channel
+ * @param {import('../src/types/ipc').PayloadListener<TPayload>} callback
+ * @returns {import('../src/types/ipc').Unsubscribe}
+ */
+function subscribe(channel, callback) {
+  /**
+   * @param {import('electron').IpcRendererEvent} _event
+   * @param {TPayload} payload
+   */
+  const listener = (_event, payload) => callback(payload)
+  ipcRenderer.on(channel, listener)
+  return () => ipcRenderer.removeListener(channel, listener)
+}
+
+/** @type {import('../src/types/ipc').ElectronAPI} */
 const electronAPI = {
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
   
@@ -35,22 +52,14 @@ const electronAPI = {
     ensureReady: () => ipcRenderer.invoke('inference:ensureReady'),
     purge: (kind) => ipcRenderer.invoke('inference:purge', kind),
     setMirror: (mirror) => ipcRenderer.invoke('inference:setMirror', mirror),
-    onProgress: (callback) => {
-      const listener = (_event, payload) => callback(payload)
-      ipcRenderer.on('inference:progress', listener)
-      return () => ipcRenderer.removeListener('inference:progress', listener)
-    },
+    onProgress: (callback) => subscribe('inference:progress', callback),
   },
 
   // 索引重建
   rag: {
     needsRebuild: () => ipcRenderer.invoke('rag:needsRebuild'),
     rebuild: () => ipcRenderer.invoke('rag:rebuild'),
-    onRebuildProgress: (callback) => {
-      const listener = (_event, payload) => callback(payload)
-      ipcRenderer.on('rag:rebuildProgress', listener)
-      return () => ipcRenderer.removeListener('rag:rebuildProgress', listener)
-    },
+    onRebuildProgress: (callback) => subscribe('rag:rebuildProgress', callback),
   },
   eval: {
     getConfig: () => ipcRenderer.invoke('eval:getConfig'),
@@ -63,40 +72,16 @@ const electronAPI = {
     generate: (payload) => ipcRenderer.invoke('aiGeneration:generate', payload),
     stream: (payload) => ipcRenderer.invoke('aiGeneration:stream', payload),
     abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
-    onChunk: (callback) => {
-      const listener = (event, payload) => callback(payload)
-      ipcRenderer.on('aiGeneration:chunk', listener)
-      return () => ipcRenderer.removeListener('aiGeneration:chunk', listener)
-    },
-    onDone: (callback) => {
-      const listener = (event, payload) => callback(payload)
-      ipcRenderer.on('aiGeneration:done', listener)
-      return () => ipcRenderer.removeListener('aiGeneration:done', listener)
-    },
-    onError: (callback) => {
-      const listener = (event, payload) => callback(payload)
-      ipcRenderer.on('aiGeneration:error', listener)
-      return () => ipcRenderer.removeListener('aiGeneration:error', listener)
-    },
-    onToolCall: (callback) => {
-      const listener = (event, payload) => callback(payload)
-      ipcRenderer.on('aiGeneration:tool-call', listener)
-      return () => ipcRenderer.removeListener('aiGeneration:tool-call', listener)
-    },
-    onToolResult: (callback) => {
-      const listener = (event, payload) => callback(payload)
-      ipcRenderer.on('aiGeneration:tool-result', listener)
-      return () => ipcRenderer.removeListener('aiGeneration:tool-result', listener)
-    },
+    onChunk: (callback) => subscribe('aiGeneration:chunk', callback),
+    onDone: (callback) => subscribe('aiGeneration:done', callback),
+    onError: (callback) => subscribe('aiGeneration:error', callback),
+    onToolCall: (callback) => subscribe('aiGeneration:tool-call', callback),
+    onToolResult: (callback) => subscribe('aiGeneration:tool-result', callback),
   },
   knowledgeRetrieval: {
     grounded: (payload) => ipcRenderer.invoke('knowledgeRetrieval:grounded', payload),
     abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
-    onProgress: (callback) => {
-      const listener = (_event, payload) => callback(payload)
-      ipcRenderer.on('knowledgeRetrieval:progress', listener)
-      return () => ipcRenderer.removeListener('knowledgeRetrieval:progress', listener)
-    },
+    onProgress: (callback) => subscribe('knowledgeRetrieval:progress', callback),
   },
   mcp: {
     getStatus: () => ipcRenderer.invoke('mcp:getStatus'),
@@ -106,16 +91,8 @@ const electronAPI = {
     getClaudeCodeConfig: () => ipcRenderer.invoke('mcp:getClaudeCodeConfig'),
     markProposalInboxReady: () => ipcRenderer.invoke('mcp:proposalInboxReady'),
     ackProposal: (proposalId, ok) => ipcRenderer.invoke('mcp:ackProposal', { proposalId, ok }),
-    onStatus: (callback) => {
-      const listener = (_event, payload) => callback(payload)
-      ipcRenderer.on('mcp:status', listener)
-      return () => ipcRenderer.removeListener('mcp:status', listener)
-    },
-    onProposal: (callback) => {
-      const listener = (_event, payload) => callback(payload)
-      ipcRenderer.on('mcp:proposal', listener)
-      return () => ipcRenderer.removeListener('mcp:proposal', listener)
-    },
+    onStatus: (callback) => subscribe('mcp:status', callback),
+    onProposal: (callback) => subscribe('mcp:proposal', callback),
   },
 
 };
@@ -123,12 +100,16 @@ const electronAPI = {
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);
 
 window.addEventListener('DOMContentLoaded', () => {
+  /**
+   * @param {string} selector
+   * @param {string} text
+   */
   const replaceText = (selector, text) => {
     const element = document.getElementById(selector)
     if (element) element.innerText = text
   }
 
   for (const dependency of ['chrome', 'node', 'electron']) {
-    replaceText(`${dependency}-version`, process.versions[dependency])
+    replaceText(`${dependency}-version`, process.versions[dependency] ?? '')
   }
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, inject } from 'vue'
+import { computed } from 'vue'
 import MarkdownIt from 'markdown-it'
 import MdKatex from '@vscode/markdown-it-katex'
 import mila from 'markdown-it-link-attributes'
@@ -35,8 +35,6 @@ md.use(mila, {
 })
 
 md.use(MdKatex)
-
-const wrapperClasses = computed(() => ['markdown-body', props.text ? 'leading-relaxed' : ''])
 
 const renderedContent = computed(() => {
   const escapedText = escapeBrackets(escapeDollarNumber(props.text))
