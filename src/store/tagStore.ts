@@ -1,20 +1,39 @@
 import { defineStore } from 'pinia'
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 import { ref, computed } from 'vue'
 import { useAIStore } from './aiChatStore'
 import { ElMessage } from 'element-plus'
 
 // Define tags database
-const db = new Dexie('TagsDB')
+interface TagInput {
+  name: string
+}
+
+interface TagRecord extends TagInput {
+  id: number
+}
+
+interface NoteTagRecord {
+  id?: number
+  noteId: string
+  tagId: number
+}
+
+interface TagsDatabase extends Dexie {
+  tags: Table<TagRecord, number, TagInput>
+  noteTags: Table<NoteTagRecord, number>
+}
+
+const db = new Dexie('TagsDB') as TagsDatabase
 db.version(3).stores({
   tags: '++id, name',
   noteTags: '++id, [noteId+tagId], noteId, tagId'
 })
 
 export const useTagStore = defineStore('tags', () => {
-  const tags = ref([]);
+  const tags = ref<TagRecord[]>([])
 
-  async function fetchTags() {
+  async function fetchTags(): Promise<void> {
     try {
       tags.value = await db.tags.toArray();
     } catch (error) {
@@ -23,7 +42,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function addTag(tag) {
+  async function addTag(tag: TagInput): Promise<TagRecord> {
     try {
       const normalizedName = tag.name.toLowerCase().trim();
       
@@ -41,7 +60,7 @@ export const useTagStore = defineStore('tags', () => {
         ...tag,
         name: tag.name.trim()
       });
-      const newTag = { ...tag, id };
+      const newTag: TagRecord = { ...tag, id }
       tags.value.push(newTag);
       return newTag;
     } catch (error) {
@@ -50,7 +69,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function updateTag(tag) {
+  async function updateTag(tag: TagRecord): Promise<void> {
     try {
       await db.tags.put(tag);
       const index = tags.value.findIndex(t => t.id === tag.id);
@@ -63,7 +82,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function deleteTag(tagId) {
+  async function deleteTag(tagId: number): Promise<void> {
     try {
       // 首先删除所有与该标签相关的笔记-标签关联
       await db.noteTags
@@ -82,7 +101,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function addTagToNote(noteId, tagId) {
+  async function addTagToNote(noteId: string, tagId: number): Promise<TagRecord[]> {
     try {
       // 检查是否已经存在该标签关联
       const existingNoteTag = await db.noteTags
@@ -103,7 +122,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function removeTagFromNote(noteId, tagId) {
+  async function removeTagFromNote(noteId: string, tagId: number): Promise<TagRecord[]> {
     try {
       await db.noteTags.where({ noteId, tagId }).delete();
       return await getTagsForNote(noteId);
@@ -113,7 +132,7 @@ export const useTagStore = defineStore('tags', () => {
     }
   }
 
-  async function getTagsForNote(noteId) {
+  async function getTagsForNote(noteId: string): Promise<TagRecord[]> {
     try {
       const noteTags = await db.noteTags.where({ noteId }).toArray();
       const tagIds = noteTags.map(nt => nt.tagId);
@@ -128,12 +147,16 @@ export const useTagStore = defineStore('tags', () => {
   const aiStore = useAIStore()
 
   // 新增：用于存储每个笔记的建议标签
-  const suggestedTagsMap = ref({})
+  const suggestedTagsMap = ref<Record<string, string[]>>({})
 
   // 新增：根据当前笔记 ID 获取建议标签的计算属性
-  const currentSuggestedTags = computed(() => (noteId) => suggestedTagsMap.value[noteId] || [])
+  const currentSuggestedTags = computed(() => (noteId: string) => suggestedTagsMap.value[noteId] || [])
 
-  async function generateSuggestedTags(noteId, extractedText, existingTags) {
+  async function generateSuggestedTags(
+    noteId: string,
+    extractedText: string,
+    existingTags: TagRecord[],
+  ): Promise<string[]> {
     try {
       const existingTagsString = existingTags.map(tag => tag.name).join(', ');
       const prompt = `根据以下笔记内容，生成5-10个相关的标签。标签应该高度总结概括信息，至少包含三级标签，比如对于一篇介绍模型训练技术的笔记，可以生成“人工智能”,“大模型”,“预训练技术”等标签。每个标签应该是一个单词或短语，用逗号分隔。请确保生成的标签与已存在的标签不重复。
@@ -147,7 +170,7 @@ ${existingTagsString}
 请生成新的、不重复的标签：`
 
       const { response } = await aiStore.singleTurnConversation(prompt)
-      const suggestedTags = response.split(',').map(tag => tag.trim())
+      const suggestedTags = response.split(',').map((tag) => tag.trim())
       const filteredTags = suggestedTags.filter(tag => !existingTags.some(existingTag => existingTag.name.toLowerCase() === tag.toLowerCase()))
       
       // 将生成的建议标签存储到 suggestedTagsMap 中
@@ -160,7 +183,7 @@ ${existingTagsString}
     }
   }
 
-  async function getAllTags() {
+  async function getAllTags(): Promise<TagRecord[]> {
     try {
       return await db.tags.toArray()
     } catch (error) {
@@ -169,7 +192,7 @@ ${existingTagsString}
     }
   }
 
-  async function getAllNoteTags() {
+  async function getAllNoteTags(): Promise<NoteTagRecord[]> {
     try {
       return await db.noteTags.toArray()
     } catch (error) {
@@ -179,11 +202,11 @@ ${existingTagsString}
   }
 
   // 新增：清除特定笔记的建议标签
-  function clearSuggestedTags(noteId) {
+  function clearSuggestedTags(noteId: string) {
     delete suggestedTagsMap.value[noteId]
   }
 
-  async function batchDeleteTags(tagIds) {
+  async function batchDeleteTags(tagIds: number[]): Promise<void> {
     try {
       // 删除所有选中标签的笔记关联
       await db.noteTags
@@ -205,7 +228,7 @@ ${existingTagsString}
     }
   }
 
-  async function clearAllTagStore() {
+  async function clearAllTagStore(): Promise<void> {
     try {
       // 清空所有笔记-标签关联
       await db.noteTags.clear();
