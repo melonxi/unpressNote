@@ -1,30 +1,36 @@
-const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js')
-const { createMcpExpressApp } = require('@modelcontextprotocol/sdk/server/express.js')
-const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js')
-const { z } = require('zod')
+import type { Server as HttpServer } from 'node:http'
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { createMcpExpressApp } from '@modelcontextprotocol/sdk/server/express.js'
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
+import { z } from 'zod'
+import { createMcpSecurityMiddleware } from './security'
+import { createReadNoteHandler } from './tools/readNote'
+import { createSearchNotesHandler } from './tools/searchNotes'
+import { createProposeCreateNoteHandler } from './tools/proposeCreateNote'
 
-const { createMcpSecurityMiddleware } = require('./security')
-const { createReadNoteHandler } = require('./tools/readNote')
-const { createSearchNotesHandler } = require('./tools/searchNotes')
-const { createProposeCreateNoteHandler } = require('./tools/proposeCreateNote')
+export const MCP_HOST = '127.0.0.1'
+type RecordValue = Record<string, unknown>
+interface RetrievalService { search(args: unknown): Promise<RecordValue>; read(args: unknown): Promise<RecordValue> }
+interface ProposalBridge { enqueue(args: RecordValue): Promise<{ proposalId: string }> }
+interface LocalRequest { body?: unknown }
+interface LocalResponse { once(event: 'close', listener: () => void): void; headersSent: boolean; writableEnded: boolean; status(code: number): LocalResponse; json(value: RecordValue): unknown }
+interface LocalApp { use(handler: unknown): void; post(path: string, handler: (request: LocalRequest, response: LocalResponse) => Promise<void>): void; get(path: string, handler: (request: LocalRequest, response: LocalResponse) => unknown): void; delete(path: string, handler: (request: LocalRequest, response: LocalResponse) => unknown): void; listen(port: number, host: string, listener: () => void): HttpServer }
 
-const MCP_HOST = '127.0.0.1'
-
-function toolResult(value) {
+export function toolResult(value: RecordValue) {
   return {
-    content: [{ type: 'text', text: JSON.stringify(value) }],
+    content: [{ type: 'text' as const, text: JSON.stringify(value) }],
     structuredContent: value,
   }
 }
 
-function toolError(error) {
+function toolError(error: unknown) {
   return {
     isError: true,
-    content: [{ type: 'text', text: String(error?.message || 'Tool execution failed') }],
+    content: [{ type: 'text' as const, text: error instanceof Error ? error.message : 'Tool execution failed' }],
   }
 }
 
-function createMcpToolServer({ retrievalService, proposalBridge }) {
+export function createMcpToolServer({ retrievalService, proposalBridge }: { retrievalService: RetrievalService; proposalBridge: ProposalBridge }) {
   const server = new McpServer({ name: 'unpressnote', version: '0.2.0' })
   const searchNotes = createSearchNotesHandler({ retrievalService })
   const readNote = createReadNoteHandler({ retrievalService })
@@ -72,29 +78,32 @@ function createMcpToolServer({ retrievalService, proposalBridge }) {
   return server
 }
 
-function createMcpHttpServer({
+export function createMcpHttpServer({
   port,
   token,
   retrievalService,
   proposalBridge,
   host = MCP_HOST,
   allowEphemeralPort = false,
-} = {}) {
+}: { port?: unknown; token?: unknown; retrievalService?: RetrievalService; proposalBridge?: ProposalBridge; host?: string; allowEphemeralPort?: boolean } = {}) {
   if (host !== MCP_HOST) throw new Error('MCP server may only bind to 127.0.0.1')
+  if (!retrievalService || !proposalBridge) throw new Error('MCP server requires retrieval and proposal dependencies')
+  const requiredRetrievalService = retrievalService
+  const requiredProposalBridge = proposalBridge
   const normalizedPort = Number(port)
   if ((!allowEphemeralPort || normalizedPort !== 0) && (!Number.isInteger(normalizedPort) || normalizedPort < 1024 || normalizedPort > 65535)) {
     throw new Error('MCP port must be between 1024 and 65535')
   }
   if (!token) throw new Error('MCP bearer token is required')
 
-  const app = createMcpExpressApp({ host, allowedHosts: ['127.0.0.1', 'localhost'] })
-  const activeTransports = new Set()
-  let httpServer = null
-  let boundPort = null
+  const app = createMcpExpressApp({ host, allowedHosts: ['127.0.0.1', 'localhost'] }) as unknown as LocalApp
+  const activeTransports = new Set<StreamableHTTPServerTransport>()
+  let httpServer: HttpServer | null = null
+  let boundPort: number | null = null
 
   app.use(createMcpSecurityMiddleware({ token, port: normalizedPort }))
   app.post('/mcp', async (req, res) => {
-    const mcpServer = createMcpToolServer({ retrievalService, proposalBridge })
+    const mcpServer = createMcpToolServer({ retrievalService: requiredRetrievalService, proposalBridge: requiredProposalBridge })
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined })
     activeTransports.add(transport)
     let cleanedUp = false
@@ -108,7 +117,7 @@ function createMcpHttpServer({
     res.once('close', cleanup)
     try {
       await mcpServer.connect(transport)
-      await transport.handleRequest(req, res, req.body)
+      await transport.handleRequest(req as never, res as never, req.body)
     } catch (_error) {
       if (!res.headersSent) {
         res.status(500).json({ jsonrpc: '2.0', error: { code: -32603, message: 'Internal server error' }, id: null })
@@ -127,10 +136,11 @@ function createMcpHttpServer({
   return {
     async start() {
       if (httpServer) return { host, port: boundPort }
-      await new Promise((resolve, reject) => {
+      await new Promise<void>((resolve, reject) => {
         const candidate = app.listen(normalizedPort, host, () => {
           httpServer = candidate
-          boundPort = candidate.address().port
+          const address = candidate.address()
+          boundPort = address && typeof address !== 'string' ? address.port : normalizedPort
           resolve()
         })
         candidate.once('error', reject)
@@ -144,11 +154,9 @@ function createMcpHttpServer({
         const server = httpServer
         httpServer = null
         boundPort = null
-        await new Promise((resolve) => server.close(() => resolve()))
+        await new Promise<void>((resolve) => server.close(() => resolve()))
       }
     },
     getStatus: () => ({ running: Boolean(httpServer), host, port: boundPort }),
   }
 }
-
-module.exports = { createMcpHttpServer, createMcpToolServer, MCP_HOST, toolResult }
