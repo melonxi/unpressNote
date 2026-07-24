@@ -21,7 +21,38 @@ const VECTOR_STORE = '/tmp/unpressnote-obbase-bgem3/LanceDB/ragVectorStore'
 const QUESTIONS_PATH = path.join(__dirname, '..', 'docs/rag/eval/obbase-agentic-repair-holdout-source.json')
 const IMPORTED_PREFIX = '[ObBase Eval] '
 
-function stripPrefix(source) {
+interface RerankedCandidate {
+  pageContent?: unknown
+  metadata?: { noteId?: unknown }
+}
+
+interface WeightResult {
+  id: string
+  query: string
+  sourceRel: string | null
+  cov: number
+  sourceHit: boolean
+  topRels: Array<string | null>
+  dominantNoteCounts: Record<string, number>
+}
+
+interface WeightSummary {
+  full: number
+  partial: number
+  miss: number
+  fullRate: number
+  sourceHitRate: number
+}
+
+interface RegressionChange {
+  id: string
+  query: string
+  baselineCov: number
+  newCov: number
+  delta: number
+}
+
+function stripPrefix(source: unknown): string {
   const s = String(source || '')
   return s.startsWith(IMPORTED_PREFIX) ? s.slice(IMPORTED_PREFIX.length) : s
 }
@@ -53,7 +84,9 @@ async function main() {
   const questions = JSON.parse(fs.readFileSync(QUESTIONS_PATH, 'utf8')).records
   const FOCUS_INDEXES = new Set([0, 6, 8]) // obbase-001 / 007 / 009 (0-indexed)
 
-  const perWeightResults = Object.fromEntries(Object.keys(WEIGHT_CANDIDATES).map((name) => [name, []]))
+  const perWeightResults: Record<string, WeightResult[]> = Object.fromEntries(
+    Object.keys(WEIGHT_CANDIDATES).map((name) => [name, []]),
+  )
 
   for (let i = 0; i < questions.length; i += 1) {
     const q = questions[i]
@@ -71,12 +104,12 @@ async function main() {
 
     for (const [name, weights] of Object.entries(WEIGHT_CANDIDATES)) {
       const reranked = rerankCandidates({ query: q.query, candidates: fusedPool, k: 5, weights })
-      const top5 = reranked.map((c) => ({ pageContent: c.pageContent, metadata: c.metadata }))
+      const top5 = reranked.map((c: RerankedCandidate) => ({ pageContent: c.pageContent, metadata: c.metadata }))
       const cov = computeCoverageFromResults(q.answerPoints, top5)
-      const topRels = reranked.map((c) => relByNoteId.get(String(c.metadata?.noteId || '')) || null)
+      const topRels = reranked.map((c: RerankedCandidate) => relByNoteId.get(String(c.metadata?.noteId || '')) || null)
       const sourceHit = q.sourceRel ? topRels.includes(q.sourceRel) : false
-      const dominantNoteCounts = {}
-      for (const c of reranked) {
+      const dominantNoteCounts: Record<string, number> = {}
+      for (const c of reranked as RerankedCandidate[]) {
         const rel = relByNoteId.get(String(c.metadata?.noteId || '')) || 'unknown'
         dominantNoteCounts[rel] = (dominantNoteCounts[rel] || 0) + 1
       }
@@ -87,7 +120,7 @@ async function main() {
   }
 
   console.log('\n=== 汇总（16 题）===')
-  const summary = {}
+  const summary: Record<string, WeightSummary> = {}
   for (const [name, results] of Object.entries(perWeightResults)) {
     const full = results.filter((r) => r.cov >= 1).length
     const partial = results.filter((r) => r.cov > 0 && r.cov < 1).length
@@ -109,7 +142,7 @@ async function main() {
 
   console.log('\n=== 相对 baseline 的逐题变化（16 题全量，检查回归）===')
   const baseline = perWeightResults.baseline
-  const regressions = {}
+  const regressions: Record<string, RegressionChange[]> = {}
   for (const [name, results] of Object.entries(perWeightResults)) {
     if (name === 'baseline') continue
     const changes = []
@@ -132,7 +165,10 @@ async function main() {
   await shutdown()
 }
 
-main().catch((err) => {
-  console.error('FAILED:', err.stack || err.message)
+main().catch((err: unknown) => {
+  const message = err instanceof Error ? err.stack || err.message : String(err)
+  console.error('FAILED:', message)
   process.exit(1)
 })
+
+export {}
