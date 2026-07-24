@@ -891,7 +891,9 @@ export const useNoteStore = defineStore('notes', () => {
       closeNote(noteId);
     } catch (error) {
       console.error(`删除笔记失败，ID: ${noteId}，错误:`, error);
-      ElMessage.error('删除笔记失败');
+      if (typeof document !== 'undefined') {
+        ElMessage.error('删除笔记失败')
+      }
     }
   }
 
@@ -976,10 +978,14 @@ export const useNoteStore = defineStore('notes', () => {
       await syncNotesToDatabase();
       closeNote(noteId);
 
-      ElMessage.success('笔记已移入垃圾箱');
+      if (typeof document !== 'undefined') {
+        ElMessage.success('笔记已移入垃圾箱')
+      }
     } catch (error) {
       console.error('移动笔记到垃圾箱失败:', error);
-      ElMessage.error('移动笔记到垃圾箱失败');
+      if (typeof document !== 'undefined') {
+        ElMessage.error('移动笔记到垃圾箱失败')
+      }
     }
   }
 

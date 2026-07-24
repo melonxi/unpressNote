@@ -1,14 +1,16 @@
 import { defineStore } from 'pinia'
 import { ref, computed,toRaw, nextTick } from 'vue'
-import Dexie from 'dexie'
+import Dexie, { type Table } from 'dexie'
 import { ElMessage } from 'element-plus'
 
+import type { AiToolCallEvent, AiToolResultEvent, ChatMessage } from '@/types/ipc'
 import { useSettingsStore } from './settingsStore'
-import { useNoteStore } from './noteStore'
+import { useNoteStore, type NoteTreeItem } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
-import { generateChatCompletion, streamChatCompletion } from '@/services/aiGeneration'
-import { runGroundedRetrieval } from '@/services/knowledgeRetrieval'
+import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
+import { runGroundedRetrieval } from '../services/knowledgeRetrieval/ipcClient'
+import type { UsageInfo } from '../services/aiGeneration/ipcClient'
 import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
@@ -16,7 +18,185 @@ import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposa
 
 import { v4 as uuidv4 } from 'uuid';  // 确保已经导入 uuid
 
-const db = new Dexie('DocChatDB')
+type DocChatId = string
+type NoteId = string
+type ChatMode = 'agentic' | 'forced-rag' | 'no-rag'
+type TimerHandle = ReturnType<typeof setTimeout>
+
+interface EvidenceState {
+  answerPolicy?: string
+  completeness?: { required?: boolean; [field: string]: unknown } | null
+  [field: string]: unknown
+}
+
+interface Citation {
+  citationId: string | number
+  score?: number
+  preview?: string
+  content?: string
+  noteId?: string
+  noteTitle?: string
+  [field: string]: unknown
+}
+
+interface Proposal {
+  toolCallId: string
+  proposalStatus: 'pending' | 'accepted' | 'rejected'
+  action?: string
+  title?: string
+  content?: string
+  targetNoteId?: string
+  originalText?: string
+  createdNoteId: string | null
+  proposedAt: string
+  resolvedAt?: string
+  source: string
+  acceptAttempts: number
+  lastErrorCode: string | null
+  [field: string]: unknown
+}
+
+interface ToolCallTrace {
+  toolCallId: string | null
+  toolName: string | null
+  args: unknown
+  status: 'running' | 'done'
+  startedAt: number
+  endedAt?: number
+  evidenceCount?: number
+  evidence?: Citation[]
+  noteTitle?: string | null
+  rewrittenQuery?: string
+  expandedQueries?: string[]
+  trace?: unknown
+  evidenceState?: EvidenceState | null
+}
+
+interface DocChatMessage extends ChatMessage {
+  id?: string
+  isRag?: boolean
+  chatMode?: ChatMode
+  streaming?: boolean
+  standaloneQuery?: { rewritten?: string; [field: string]: unknown }
+  queryExpansion?: { queries: string[]; [field: string]: unknown }
+  evidenceState?: EvidenceState | null
+  retrievalAttempts?: unknown[]
+  retrievalTrace?: unknown
+  ragInfo?: Citation[]
+  citations?: Citation[]
+  toolCalls?: ToolCallTrace[]
+  proposals?: Proposal[]
+  completedAt?: string
+  usageInfo?: UsageInfo | null
+  guardOutcome?: unknown
+  provider?: string | null
+  model?: string | null
+  citationValidation?: unknown
+}
+
+interface DocChatRecord {
+  id: DocChatId
+  title: string
+  messages: DocChatMessage[]
+  created_at: string
+  updated_at: string
+  summary: string
+  lastSummarizedMessageCount?: number
+  isInVectorStore?: boolean
+}
+
+interface ChatNoteAssociation {
+  id?: number
+  chatId: DocChatId
+  noteId: NoteId
+}
+
+interface DocChatDatabase extends Dexie {
+  docChats: Table<DocChatRecord, DocChatId>
+  chatNoteAssociations: Table<ChatNoteAssociation, number>
+}
+
+interface StreamChunk {
+  choices: Array<{ delta: { content?: string } }>
+}
+
+interface ToolResultPayload {
+  toolCallId: string | null
+  result: {
+    evidence?: Citation[]
+    noteTitle?: string
+    rewrittenQuery?: string
+    expandedQueries?: string[]
+    trace?: unknown
+    evidenceState?: EvidenceState | null
+    status?: string
+    proposal?: Omit<Proposal, 'toolCallId' | 'proposalStatus' | 'createdNoteId' | 'proposedAt' | 'source' | 'acceptAttempts' | 'lastErrorCode'>
+  }
+}
+
+interface GroundedRetrievalPayload {
+  evidence?: Citation[]
+  rewrittenQuery?: string
+  expandedQueries?: string[]
+  evidenceState?: EvidenceState | null
+  attempts?: unknown[]
+  retrievalTrace?: unknown
+}
+
+interface SendChatHooks {
+  onToolCall?: (call: AiToolCallEvent) => Promise<void> | void
+  onToolResult?: (payload: AiToolResultEvent) => Promise<void> | void
+}
+
+interface SendChatResult {
+  fullContent: string
+  usageInfo: UsageInfo | null
+  guardOutcome: unknown
+}
+
+interface ProposalNoteStore {
+  noteTreeMap: Record<string, unknown>
+  createNote(parentId?: string | null, title?: string): Promise<string>
+  getNoteContent(noteId: string): Promise<Record<string, unknown>>
+  updateNoteInEditor(noteId: string, field: 'content', content: Record<string, unknown>): Promise<void>
+}
+
+interface SimilarNoteMatch {
+  pageContent?: unknown
+  metadata?: { noteId?: unknown }
+}
+
+interface SimilarNoteResult {
+  id: string
+  score: number
+  title: string
+  content: string
+}
+
+function getErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
+const toEvidenceListWithTitles = toEvidenceList as unknown as (
+  results: unknown,
+  options: { getNoteTitle: (noteId: string) => string },
+) => Citation[]
+const buildGroundedChatMessages = buildGroundedMessages as (options: {
+  history: ChatMessage[]
+  question: string
+  evidence: Citation[]
+}) => ChatMessage[]
+const validateChatCitations = validateCitations as (
+  answer: string,
+  evidence: Citation[],
+) => unknown
+const executeStoredNoteProposal = executeNoteProposal as unknown as (options: {
+  proposal: Proposal
+  noteStore: ProposalNoteStore
+  markdownToTipTapJson: (markdown: string) => Promise<Record<string, unknown>>
+}) => Promise<string>
+
+const db = new Dexie('DocChatDB') as DocChatDatabase
 db.version(3).stores({
   docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary, isInVectorStore',
   chatNoteAssociations: '++id, chatId, noteId'
@@ -28,31 +208,31 @@ export const useDocChatStore = defineStore('docChat', () => {
   const ragStore = useRagStore()
   const globalStore = useGlobalStore()  // 新增这行
 
-  const docChats = ref([])
-  const currentDocChatId = ref(null)
-  const currentDocChat = ref(null)
+  const docChats = ref<DocChatRecord[]>([])
+  const currentDocChatId = ref<DocChatId | null>(null)
+  const currentDocChat = ref<DocChatRecord | null>(null)
   const isInitialized = ref(false)
   const isGenerating = ref(false)
   const isInterrupted = ref(false)
-  const abortController = ref(null)
+  const abortController = ref<AbortController | null>(null)
 
   const currentChatProfile = computed(() => settingsStore.currentChatProfile)
 
-  const selectedDocChats = ref([])
+  const selectedDocChats = ref<DocChatId[]>([])
   const isSelectionMode = ref(false)
 
   // 新增 RAG 聊天相关的状态和方法
   //const isRagChatInitialized = ref(false)
-  const ragChatMessages = ref([])
+  const ragChatMessages = ref<DocChatMessage[]>([])
 
   // 在 store 中添加暂停状态
   const isPaused = ref(false)
 
   // 添加向量库状态的响应式引用
-  const vectorStoreStatus = ref(new Set())
+  const vectorStoreStatus = ref(new Set<DocChatId>())
 
   // 检查聊天是否在向量库中的计算属性
-  const isInVectorStore = computed(() => (chatId) => {
+  const isInVectorStore = computed(() => (chatId: DocChatId): boolean => {
     return vectorStoreStatus.value.has(chatId)
   })
 
@@ -61,7 +241,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   //1.1 更新Set 
   //1.2 更新docChats数组
   //2. 保存到数据库
-  async function updateVectorStoreStatus(chatId, status) {
+  async function updateVectorStoreStatus(chatId: DocChatId, status: boolean): Promise<void> {
     try {
       const newSet = new Set(vectorStoreStatus.value)
       if (status) {
@@ -93,12 +273,12 @@ export const useDocChatStore = defineStore('docChat', () => {
   // 1. 从数据库中获取所有聊天记录
   // 2. 检查每个聊天记录是否在向量库中
   // 3. 使用updateVectorStoreStatus将向量库状态更新到内存和数据库
-  async function initializeVectorStoreStatus() {
+  async function initializeVectorStoreStatus(): Promise<void> {
     try {
       const chats = await db.docChats.toArray()
       for (const chat of chats) {
         const isInVector = await window.electronAPI.hasChatInVectorStore(chat.id)
-        await updateVectorStoreStatus(chat.id, isInVector)
+        await updateVectorStoreStatus(chat.id, Boolean(isInVector))
       }
     } catch (error) {
       console.error('Failed to initialize vector store status:', error)
@@ -107,7 +287,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   // 初始化聊天记录
   // 1. 从数据库中获取所有聊天记录
   // 2. 使用initializeVectorStoreStatus初始化向量库状态
-  async function initializeDocChats() {
+  async function initializeDocChats(): Promise<void> {
     if (!isInitialized.value) {
       try {
         const storedDocChats = await db.docChats.toArray()
@@ -124,9 +304,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function createNewDocChat() {
+  async function createNewDocChat(): Promise<DocChatRecord> {
     const now = new Date();
-    const newDocChat = {
+    const newDocChat: DocChatRecord = {
       id: uuidv4(),
       title: `新建聊天 ${now.toLocaleString()}`,
       messages: [],
@@ -156,17 +336,17 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  function setCurrentDocChat(docChatId) {
+  function setCurrentDocChat(docChatId: DocChatId | null): void {
     if (currentDocChatId.value && currentDocChatId.value !== docChatId) {
       summarizeAndUpdateDocChat(currentDocChatId.value)
     }
     currentDocChatId.value = docChatId
-    currentDocChat.value = docChatId ? docChats.value.find(chat => chat.id === docChatId) : null
+    currentDocChat.value = docChatId ? docChats.value.find(chat => chat.id === docChatId) || null : null
   }
 
-  async function saveDocChat(docChat) {
+  async function saveDocChat(docChat: DocChatRecord): Promise<void> {
     try {
-      const clonedDocChat = JSON.parse(JSON.stringify(docChat))
+      const clonedDocChat = JSON.parse(JSON.stringify(docChat)) as DocChatRecord
       if (clonedDocChat.lastSummarizedMessageCount === undefined) {
         clonedDocChat.lastSummarizedMessageCount = 0
       }
@@ -177,9 +357,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function addMessageToCurrentDocChat(message) {
+  async function addMessageToCurrentDocChat(message: DocChatMessage): Promise<void> {
     if (currentDocChat.value) {
-      const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
+      const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value)) as DocChatRecord
       updatedDocChat.messages.push(message)
       updatedDocChat.updated_at = new Date().toISOString()
       await saveDocChat(updatedDocChat)
@@ -191,7 +371,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function updateDocChatTitle(docChatId, newTitle) {
+  async function updateDocChatTitle(docChatId: DocChatId, newTitle: string): Promise<void> {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (docChat) {
       docChat.title = newTitle
@@ -199,7 +379,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function deleteDocChat(docChatId) {
+  async function deleteDocChat(docChatId: DocChatId): Promise<void> {
     try {
       await window.electronAPI.removeChatFromVectorStore(docChatId)
       await updateVectorStoreStatus(docChatId, false)
@@ -217,7 +397,13 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  const sendChatRequest = async (messages, onChunk, signal, options = {}, hooks = {}) => {
+  const sendChatRequest = async (
+    messages: ChatMessage[],
+    onChunk: (chunk: StreamChunk) => void | Promise<void>,
+    signal: AbortSignal,
+    options: Record<string, unknown> = {},
+    hooks: SendChatHooks = {},
+  ): Promise<SendChatResult> => {
     if (!currentChatProfile.value) {
       throw new Error('未选择 AI 配置文件。请在设置中选择一个配置文件。')
     }
@@ -244,7 +430,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  function resolveChatMode(modeOrUseRag) {
+  function resolveChatMode(modeOrUseRag: ChatMode | boolean): ChatMode {
     if (modeOrUseRag === 'agentic' || modeOrUseRag === 'forced-rag' || modeOrUseRag === 'no-rag') {
       return modeOrUseRag
     }
@@ -252,7 +438,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     return 'no-rag'
   }
 
-  function shouldUseGroundedV2() {
+  function shouldUseGroundedV2(): boolean {
     if (!window.electronAPI?.knowledgeRetrieval?.grounded) return false
     // A local emergency rollback is intentionally available before a settings
     // UI is added: localStorage.aidoc.groundedRagPath = 'legacy'.
@@ -263,7 +449,12 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  function buildKnowledgeCatalogSnapshot() {
+  function buildKnowledgeCatalogSnapshot(): Array<{
+    id: string
+    title: string
+    parentId: string | null
+    updatedAt: string | null
+  }> {
     return Object.values(noteStore.noteTreeMap || {})
       .filter((note) => !note?.is_trash && note?.is_in_knowledge_base)
       .map((note) => ({
@@ -274,7 +465,12 @@ export const useDocChatStore = defineStore('docChat', () => {
       }))
   }
 
-  const sendMessage = async (content, modeOrUseRag = false, isEdit = false, noteId = null) => {
+  const sendMessage = async (
+    content: string,
+    modeOrUseRag: ChatMode | boolean = false,
+    isEdit = false,
+    noteId: NoteId | null = null,
+  ): Promise<DocChatMessage | null | undefined> => {
     if (!currentDocChat.value) return
 
     const mode = resolveChatMode(modeOrUseRag)
@@ -286,7 +482,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
     // 只有在非编辑模式下才添加用户消息
     if (!isEdit) {
-      const userMessage = { role: 'user', content: content, isRag: isRagMessage, chatMode: mode }
+      const userMessage: DocChatMessage = { role: 'user', content, isRag: isRagMessage, chatMode: mode }
       await addMessageToCurrentDocChat(userMessage)
     }
 
@@ -296,7 +492,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       abortController.value = new AbortController()
 
       // 创建新的 assistant 消息
-      const assistantMessage = {
+      const assistantMessage: DocChatMessage = {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         role: 'assistant',
         content: '',
@@ -306,8 +502,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       }
 
       // 准备RAG上下文
-      let ragInfo = null
-      let citations = []
+      let ragInfo: Citation[] | null = null
+      let citations: Citation[] = []
       if (useRag) {
         if (shouldUseGroundedV2()) {
           const retrieval = await runGroundedRetrieval({
@@ -318,17 +514,18 @@ export const useDocChatStore = defineStore('docChat', () => {
             limits: { k: 5 },
             signal: abortController.value.signal,
           })
-          citations = Array.isArray(retrieval.evidence) ? retrieval.evidence : []
-          assistantMessage.standaloneQuery = { rewritten: retrieval.rewrittenQuery }
-          assistantMessage.queryExpansion = { queries: retrieval.expandedQueries || [] }
-          assistantMessage.evidenceState = retrieval.evidenceState || null
-          assistantMessage.retrievalAttempts = retrieval.attempts || []
-          assistantMessage.retrievalTrace = retrieval.retrievalTrace || null
+          const groundedRetrieval = retrieval as GroundedRetrievalPayload
+          citations = Array.isArray(groundedRetrieval.evidence) ? groundedRetrieval.evidence : []
+          assistantMessage.standaloneQuery = { rewritten: groundedRetrieval.rewrittenQuery }
+          assistantMessage.queryExpansion = { queries: groundedRetrieval.expandedQueries || [] }
+          assistantMessage.evidenceState = groundedRetrieval.evidenceState || null
+          assistantMessage.retrievalAttempts = groundedRetrieval.attempts || []
+          assistantMessage.retrievalTrace = groundedRetrieval.retrievalTrace || null
         } else {
           const standalone = await standaloneQuery({
             question: content,
             history: toRaw(currentDocChat.value.messages).slice(0, -1),
-            generate: async ({ messages }) => {
+            generate: async ({ messages }: { messages: ChatMessage[] }) => {
               const result = await generateChatCompletion({
                 profile: currentChatProfile.value,
                 messages,
@@ -340,7 +537,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
           const expansion = await expandQuery({
             question: standalone.rewritten,
-            generate: async ({ messages }) => {
+            generate: async ({ messages }: { messages: ChatMessage[] }) => {
               const result = await generateChatCompletion({
                 profile: currentChatProfile.value,
                 messages,
@@ -352,7 +549,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
           const queriesForRetrieval = expansion.queries
           const results = await ragStore.performRAG(queriesForRetrieval, 5, noteId)
-          citations = toEvidenceList(results, {
+          citations = toEvidenceListWithTitles(results, {
             getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
           })
         }
@@ -372,9 +569,9 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 准备发送给 AI 的消息
       const historyMessages = toRaw(currentDocChat.value.messages).slice(0, -1)
-      let messagesForAI
+      let messagesForAI: ChatMessage[]
       if (useRag) {
-        messagesForAI = buildGroundedMessages({
+        messagesForAI = buildGroundedChatMessages({
           history: historyMessages,
           question: content,
           evidence: citations,
@@ -423,10 +620,11 @@ export const useDocChatStore = defineStore('docChat', () => {
             }
           : {}
 
-      const requestHooks = useAgentic
+      const requestHooks: SendChatHooks = useAgentic
         ? {
-            onToolCall: async (call) => {
-              assistantMessage.toolCalls.push({
+            onToolCall: async (call: AiToolCallEvent) => {
+              const toolCalls = assistantMessage.toolCalls || (assistantMessage.toolCalls = [])
+              toolCalls.push({
                 toolCallId: call.toolCallId,
                 toolName: call.toolName,
                 args: call.args,
@@ -435,11 +633,14 @@ export const useDocChatStore = defineStore('docChat', () => {
               })
               await updateLastMessage(assistantMessage)
             },
-            onToolResult: async (payload) => {
-              const slot = assistantMessage.toolCalls.find(
+            onToolResult: async (payload: AiToolResultEvent) => {
+              const toolCalls = assistantMessage.toolCalls || (assistantMessage.toolCalls = [])
+              const slot = toolCalls.find(
                 (c) => c.toolCallId === payload.toolCallId,
               )
-              const result = payload.result || {}
+              const result = (payload.result && typeof payload.result === 'object'
+                ? payload.result
+                : {}) as ToolResultPayload['result']
               const evidence = Array.isArray(result.evidence) ? result.evidence : []
 
               if (slot) {
@@ -460,7 +661,7 @@ export const useDocChatStore = defineStore('docChat', () => {
                   assistantMessage.proposals = []
                 }
                 assistantMessage.proposals.push({
-                  toolCallId: payload.toolCallId,
+                  toolCallId: payload.toolCallId || '',
                   ...result.proposal,
                   proposalStatus: 'pending', // pending | accepted | rejected
                   createdNoteId: null,
@@ -514,7 +715,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         || currentChatProfile.value?.anthropic?.model
         || null
       if (useRag || useAgentic) {
-        assistantMessage.citationValidation = validateCitations(fullContent, citations)
+        assistantMessage.citationValidation = validateChatCitations(fullContent, citations)
       }
       assistantMessage.streaming = false // 移除streaming标记
       await updateLastMessage(assistantMessage)
@@ -522,7 +723,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       return assistantMessage
     } catch (error) {
       console.error('Error in sendMessage:', error)
-      if (error.name === 'AbortError') {
+      if (error instanceof Error && error.name === 'AbortError') {
         return null
       }
       throw error
@@ -533,7 +734,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 优化消息更新逻辑
-  const updateLastMessage = async (message) => {
+  const updateLastMessage = async (message: DocChatMessage): Promise<void> => {
     if (!currentDocChat.value) return
 
     const docChatId = currentDocChat.value.id
@@ -542,7 +743,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (docChat) {
       // 创建消息的深拷贝
-      const updatedMessage = JSON.parse(JSON.stringify(message))
+      const updatedMessage = JSON.parse(JSON.stringify(message)) as DocChatMessage
       
       // 更新最后一条消息
       docChat.messages = [
@@ -568,7 +769,10 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 通用：更新某条历史消息（按 id 定位），用于提案接受/放弃后回写状态。
-  const updateMessageById = async (messageId, mutate) => {
+  const updateMessageById = async (
+    messageId: string,
+    mutate: (message: DocChatMessage) => void,
+  ): Promise<void> => {
     if (!currentDocChat.value) return
     const docChatId = currentDocChat.value.id
     const docChat = docChats.value.find((c) => c.id === docChatId)
@@ -576,7 +780,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const idx = docChat.messages.findIndex((m) => m.id === messageId)
     if (idx === -1) return
 
-    const updated = JSON.parse(JSON.stringify(docChat.messages[idx]))
+    const updated = JSON.parse(JSON.stringify(docChat.messages[idx])) as DocChatMessage
     mutate(updated)
     docChat.messages = [
       ...docChat.messages.slice(0, idx),
@@ -596,26 +800,30 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   // 里程碑 3：agent 写入提案的执行层。提案在主进程只生成、不写入；
   // 写入发生在这里，用户确认后。content 是 markdown，须转成 TipTap JSON 再落库。
-  const markdownToTipTapJson = async (markdown) => {
+  const markdownToTipTapJson = async (markdown: string): Promise<Record<string, unknown>> => {
     const { markdownToHtml, htmlToJson } = await import('@/utils/editor')
-    return htmlToJson(markdownToHtml(String(markdown ?? '')))
+    return htmlToJson(markdownToHtml(String(markdown ?? ''))) as Record<string, unknown>
   }
 
-  const acceptStoredProposal = async (messageId, toolCallId) => {
+  const acceptStoredProposal = async (messageId: string, toolCallId: string): Promise<string | null> => {
     const message = currentDocChat.value?.messages?.find((m) => m.id === messageId)
     const proposal = message?.proposals?.find((p) => p.toolCallId === toolCallId)
     if (!proposal || proposal.proposalStatus !== 'pending') return null
 
     try {
-      await updateMessageById(messageId, (msg) => {
+      await updateMessageById(messageId, (msg: DocChatMessage) => {
         const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
         if (p?.proposalStatus === 'pending') {
           p.acceptAttempts = Number(p.acceptAttempts || 0) + 1
           p.lastErrorCode = null
         }
       })
-      const affectedNoteId = await executeNoteProposal({ proposal, noteStore, markdownToTipTapJson })
-      await updateMessageById(messageId, (msg) => {
+      const affectedNoteId = await executeStoredNoteProposal({
+        proposal,
+        noteStore: noteStore as unknown as ProposalNoteStore,
+        markdownToTipTapJson,
+      })
+      await updateMessageById(messageId, (msg: DocChatMessage) => {
         const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
         if (p) {
           p.proposalStatus = 'accepted'
@@ -625,12 +833,13 @@ export const useDocChatStore = defineStore('docChat', () => {
       })
       return affectedNoteId
     } catch (error) {
-      await updateMessageById(messageId, (msg) => {
+      const errorMessage = getErrorMessage(error)
+      await updateMessageById(messageId, (msg: DocChatMessage) => {
         const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
         if (p?.proposalStatus === 'pending') {
-          if (/不存在/.test(error.message)) p.lastErrorCode = 'target_not_found'
-          else if (/出现 \d+ 处/.test(error.message)) p.lastErrorCode = 'ambiguous_match'
-          else if (/定位/.test(error.message)) p.lastErrorCode = 'source_not_found'
+          if (/不存在/.test(errorMessage)) p.lastErrorCode = 'target_not_found'
+          else if (/出现 \d+ 处/.test(errorMessage)) p.lastErrorCode = 'ambiguous_match'
+          else if (/定位/.test(errorMessage)) p.lastErrorCode = 'source_not_found'
           else p.lastErrorCode = 'execution_failed'
         }
       })
@@ -642,8 +851,8 @@ export const useDocChatStore = defineStore('docChat', () => {
   const acceptCreateNoteProposal = acceptStoredProposal
   const acceptNoteProposal = acceptStoredProposal
 
-  const rejectCreateNoteProposal = async (messageId, toolCallId) => {
-    await updateMessageById(messageId, (msg) => {
+  const rejectCreateNoteProposal = async (messageId: string, toolCallId: string): Promise<void> => {
+    await updateMessageById(messageId, (msg: DocChatMessage) => {
       const p = msg.proposals?.find((x) => x.toolCallId === toolCallId)
       if (p && p.proposalStatus === 'pending') {
         p.proposalStatus = 'rejected'
@@ -652,8 +861,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     })
   }
 
-  async function generateTitleFromSummary(summary) {
-    const titlePrompt = [
+  async function generateTitleFromSummary(summary: string): Promise<string> {
+    const titlePrompt: ChatMessage[] = [
       {
         role: 'system',
         content: '你是一个标题生成专家。请为给定的聊天内容总结生成一个简短、具体且有信息量的标题。标题应该：\n1. 不超过20个字\n2. 突出对话的核心主题\n3. 避免使用"关于"、"讨论"等无意义的词'
@@ -688,12 +897,12 @@ export const useDocChatStore = defineStore('docChat', () => {
   // 5. 更新docChat的lastSummarizedMessageCount
   // 6. 保存docChat到数据库
   // 7. 使用updateVectorStoreStatus更新向量库状态
-  async function summarizeAndUpdateDocChat(docChatId, force = false) {
+  async function summarizeAndUpdateDocChat(docChatId: DocChatId, force = false): Promise<void> {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
 
     // 检查是否有新消息需要总结，除非force为true
-    if (!force && docChat.messages.length <= docChat.lastSummarizedMessageCount) {
+    if (!force && docChat.messages.length <= (docChat.lastSummarizedMessageCount ?? 0)) {
         console.log('No new messages to summarize')
         return
     }
@@ -732,7 +941,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         await saveDocChat(updatedDocChat)
 
         // 处理向量库更新
-        const isInVector = await window.electronAPI.hasChatInVectorStore(docChatId)
+        const isInVector = Boolean(await window.electronAPI.hasChatInVectorStore(docChatId))
         try {
             if (isInVector) {
                 await window.electronAPI.updateChatToVectorStore(docChatId, summary)
@@ -753,7 +962,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function generateDocChatSummary(messages) {
+  async function generateDocChatSummary(messages: DocChatMessage[]): Promise<string> {
     // 预处理消息
     const processedContent = preprocessMessagesForSummary(messages)
     console.log('预处理后的消息:', processedContent);
@@ -761,7 +970,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     // 设置最大输出字符数（约等于tokens的1/4）
     const MAX_SUMMARY_LENGTH = 50;
 
-    const summaryMessages = [
+    const summaryMessages: ChatMessage[] = [
       {
         role: 'system',
         content: `你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。你的回答必须控在${MAX_SUMMARY_LENGTH}个字符以内，如果超过会被截断。`
@@ -795,7 +1004,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  function preprocessMessagesForSummary(messages) {
+  function preprocessMessagesForSummary(messages: DocChatMessage[]): string {
     let result = ''
     
     // 遍历消息，每次处理两条消息（一问一答）
@@ -815,7 +1024,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     return result.trim()
   }
 
-  const stopGeneration = async () => {
+  const stopGeneration = async (): Promise<void> => {
     if (abortController.value) {
       console.log('Triggering generation interruption')
       abortController.value.abort()
@@ -824,7 +1033,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       
       // 删除最后一条未完成的消息
       if (currentDocChat.value && currentDocChat.value.messages.length > 0) {
-        const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value))
+        const updatedDocChat = JSON.parse(JSON.stringify(currentDocChat.value)) as DocChatRecord
         updatedDocChat.messages.pop() // 移除最后一条消息
         await saveDocChat(updatedDocChat)
         currentDocChat.value = updatedDocChat
@@ -849,11 +1058,11 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  function setSelectedDocChats(chatIds) {
+  function setSelectedDocChats(chatIds: DocChatId[]): void {
     selectedDocChats.value = chatIds
   }
 
-  async function batchDeleteDocChats(chatIds) {
+  async function batchDeleteDocChats(chatIds: DocChatId[]): Promise<void> {
     try {
       for (const chatId of chatIds) {
         // 从向量库中删除聊天记录
@@ -877,13 +1086,13 @@ export const useDocChatStore = defineStore('docChat', () => {
   //  }
   //}
 
-  const sendRagChatMessage = async (message) => {
+  const sendRagChatMessage = async (message: string): Promise<DocChatMessage> => {
     // 使用 globalStore 检查向量存储是否已初始化
     if (!globalStore.isVectorStoreInitialized) {
       await globalStore.initializeVectorStores()
     }
 
-    const userMessage = { role: 'user', content: message }
+    const userMessage: DocChatMessage = { role: 'user', content: message }
     ragChatMessages.value.push(userMessage)
 
     try {
@@ -891,7 +1100,15 @@ export const useDocChatStore = defineStore('docChat', () => {
       console.log("当前的模型是：", currentChatProfile)
       const contextResults = await ragStore.performRAG(message)
       const context = Array.isArray(contextResults)
-        ? contextResults.map(([doc]) => doc.pageContent).join('\n\n')
+        ? contextResults
+          .map((result) => {
+            const doc = Array.isArray(result) ? result[0] : null
+            if (!doc || typeof doc !== 'object') return ''
+            const pageContent = (doc as { pageContent?: unknown }).pageContent
+            return typeof pageContent === 'string' ? pageContent : ''
+          })
+          .filter(Boolean)
+          .join('\n\n')
         : String(contextResults || '')
 
       const result = await generateChatCompletion({
@@ -909,7 +1126,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       })
       const response = result.fullContent ?? result.text
 
-      const assistantMessage = { role: 'assistant', content: response }
+      const assistantMessage: DocChatMessage = { role: 'assistant', content: response }
       ragChatMessages.value.push(assistantMessage)
 
       return assistantMessage
@@ -920,19 +1137,23 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 增：获取与聊天关笔记
-  async function getAssociatedNotes(chatId) {
+  async function getAssociatedNotes(chatId: DocChatId): Promise<NoteTreeItem[]> {
     const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
-    return associations.map(assoc => noteStore.noteTreeMap[assoc.noteId]).filter(Boolean)
+    return associations
+      .map(assoc => noteStore.noteTreeMap[assoc.noteId])
+      .filter((note): note is NoteTreeItem => Boolean(note))
   }
 
   // 新增：获取与笔记关联的聊天
-  async function getAssociatedChats(noteId) {
+  async function getAssociatedChats(noteId: NoteId): Promise<DocChatRecord[]> {
     const associations = await db.chatNoteAssociations.where('noteId').equals(noteId).toArray()
-    return associations.map(assoc => docChats.value.find(chat => chat.id === assoc.chatId)).filter(Boolean)
+    return associations
+      .map(assoc => docChats.value.find(chat => chat.id === assoc.chatId))
+      .filter((chat): chat is DocChatRecord => Boolean(chat))
   }
 
   // 新增：关联聊天和笔记
-  async function associateChatWithNote(chatId, noteId) {
+  async function associateChatWithNote(chatId: DocChatId, noteId: NoteId): Promise<void> {
     const existing = await isChatLinkedToNote(chatId, noteId)
     if (!existing) {
       await db.chatNoteAssociations.add({ chatId, noteId })
@@ -943,7 +1164,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 新增：解除聊天和笔记的关联
-  async function disassociateChatFromNote(chatId, noteId) {
+  async function disassociateChatFromNote(chatId: DocChatId, noteId: NoteId): Promise<void> {
     try {
       // 从数据库中删除关联
       await db.chatNoteAssociations.where({ chatId, noteId }).delete()
@@ -959,7 +1180,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 新增方法：搜索相似笔记
-  async function searchSimilarNotes(chatId) {
+  async function searchSimilarNotes(chatId: DocChatId): Promise<SimilarNoteResult[]> {
     const docChat = docChats.value.find(c => c.id === chatId)
     if (!docChat || !docChat.summary) {
       console.log('No summary available for this chat')
@@ -967,31 +1188,37 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
 
     try {
-      const similarNotes = await window.electronAPI.searchSimilarNotes(docChat.summary, 5)
-      return similarNotes.map(([note, score]) => ({
-        id: note.metadata.noteId,
-        score: 1 - score, // 将距离转换为相似度分数
-        title: noteStore.noteTreeMap[note.metadata.noteId]?.title || 'Unknown Note',
-        content: note.pageContent
-      }))
+      const result = await window.electronAPI.searchSimilarNotes(docChat.summary, 5)
+      const similarNotes = Array.isArray(result) ? result as Array<[SimilarNoteMatch, number]> : []
+      return similarNotes.flatMap(([note, score]) => {
+        const noteId = typeof note.metadata?.noteId === 'string' ? note.metadata.noteId : null
+        const content = typeof note.pageContent === 'string' ? note.pageContent : ''
+        if (!noteId) return []
+        return [{
+          id: noteId,
+          score: 1 - score, // 将距离转换为相似度分数
+          title: noteStore.noteTreeMap[noteId]?.title || 'Unknown Note',
+          content,
+        }]
+      })
     } catch (error) {
       console.error('Error searching similar notes:', error)
       return []
     }
   }
 
-  async function isChatLinkedToNote(chatId, noteId) {
+  async function isChatLinkedToNote(chatId: DocChatId, noteId: NoteId): Promise<boolean> {
     const association = await db.chatNoteAssociations.where({ chatId, noteId }).first()
     return !!association
   }
 
   // 获取与特定聊天关联的所有笔记ID
-  async function getAssociatedNoteIds(chatId) {
+  async function getAssociatedNoteIds(chatId: DocChatId): Promise<NoteId[]> {
     const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
     return associations.map(assoc => assoc.noteId)
   }
 
-  async function deleteAssociationsForNote(noteId) {
+  async function deleteAssociationsForNote(noteId: NoteId): Promise<void> {
     try {
       await db.chatNoteAssociations.where('noteId').equals(noteId).delete()
       console.log(`Deleted all chat associations for note ${noteId}`)
@@ -1002,7 +1229,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 添加更新聊天消息的方法
-  async function updateChatMessages(chatId, messages) {
+  async function updateChatMessages(chatId: DocChatId, messages: DocChatMessage[]): Promise<DocChatRecord> {
     try {
       const docChat = docChats.value.find(chat => chat.id === chatId)
       if (!docChat) {
@@ -1028,12 +1255,12 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  async function generateFollowUpQuestions() {
+  async function generateFollowUpQuestions(): Promise<unknown[]> {
     if (!currentDocChat.value || currentDocChat.value.messages.length === 0) {
       return []
     }
 
-    const messages = [
+    const messages: ChatMessage[] = [
       {
         role: 'system',
         content: '基于之前的对话内容生成3个可以继续深入讨论的问题。以JSON数组格式返回，每个问题对象包含question字段。格式示例：[{"question":"问题1"},{"question":"问题2"},{"question":"问题3"}]'
@@ -1064,22 +1291,23 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 添加暂停和继续方法
-  const pauseGeneration = () => {
+  const pauseGeneration = (): void => {
     isPaused.value = true
   }
 
-  const resumeGeneration = () => {
+  const resumeGeneration = (): void => {
     isPaused.value = false
   }
 
-  async function toggleVectorStore(chatId) {
+  async function toggleVectorStore(chatId: DocChatId): Promise<void> {
+    let isInVector = false
     try {
       const chat = docChats.value.find(c => c.id === chatId)
       if (!chat) {
         throw new Error('Chat not found')
       }
 
-      const isInVector = vectorStoreStatus.value.has(chatId)
+      isInVector = vectorStoreStatus.value.has(chatId)
       
       if (!isInVector) {
         await summarizeAndUpdateDocChat(chatId, true)
@@ -1098,49 +1326,11 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 添加防抖相关状态
-  const pendingUpdates = ref(new Set())
-  const saveTimeouts = ref({})  // 用于存储每个聊天的超时标识符
-
-  // 内部防抖函数实现
-  const debounce = (func, wait) => {
-    let timeoutId = null
-    return (...args) => {
-      if (timeoutId) {
-        clearTimeout(timeoutId)
-      }
-      timeoutId = setTimeout(() => {
-        func.apply(null, args)
-        timeoutId = null
-      }, wait)
-      return timeoutId
-    }
-  }
-
-  // 内存中更新消息
-  const updateMessageInMemory = (docChatId, message) => {
-    const docChat = docChats.value.find(c => c.id === docChatId)
-    if (docChat) {
-      // 创建新的消息数组以触发响应式
-      docChat.messages = [
-        ...docChat.messages.slice(0, -1),
-        { ...message }
-      ]
-      
-      if (currentDocChat.value?.id === docChatId) {
-        // 确保触发响应式更新
-        currentDocChat.value = { ...docChat }
-      }
-      
-      // 更新 docChats 数组以确保响应式
-      const index = docChats.value.findIndex(c => c.id === docChatId)
-      if (index !== -1) {
-        docChats.value[index] = { ...docChat }
-      }
-    }
-  }
+  const pendingUpdates = ref(new Set<DocChatId>())
+  const saveTimeouts = ref<Record<DocChatId, TimerHandle | undefined>>({})
 
   // 创防抖的保存函数
-  const saveDocChatDebounced = (docChatId) => {
+  const saveDocChatDebounced = (docChatId: DocChatId): void => {
     // 清除之前的超时
     if (saveTimeouts.value[docChatId]) {
       clearTimeout(saveTimeouts.value[docChatId])
@@ -1151,7 +1341,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       try {
         const docChat = docChats.value.find(c => c.id === docChatId)
         if (docChat) {
-          const clonedDocChat = JSON.parse(JSON.stringify(docChat))
+          const clonedDocChat = JSON.parse(JSON.stringify(docChat)) as DocChatRecord
           await db.docChats.put(clonedDocChat)
           pendingUpdates.value.delete(docChatId)
         }
@@ -1164,10 +1354,10 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 确保退出前保存所有更改
-  const saveAllPendingUpdates = async () => {
+  const saveAllPendingUpdates = async (): Promise<void> => {
     // 清除所有待处理的超时
-    Object.values(saveTimeouts.value).forEach(timeoutId => {
-      clearTimeout(timeoutId)
+    Object.values(saveTimeouts.value).forEach((timeoutId) => {
+      if (timeoutId) clearTimeout(timeoutId)
     })
     saveTimeouts.value = {}
 
@@ -1175,7 +1365,7 @@ export const useDocChatStore = defineStore('docChat', () => {
     const promises = Array.from(pendingUpdates.value).map(async (docChatId) => {
       const docChat = docChats.value.find(c => c.id === docChatId)
       if (docChat) {
-        const clonedDocChat = JSON.parse(JSON.stringify(docChat))
+        const clonedDocChat = JSON.parse(JSON.stringify(docChat)) as DocChatRecord
         await db.docChats.put(clonedDocChat)
       }
     })
@@ -1184,12 +1374,14 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 在组件卸载或窗口关闭前保存
-  window.addEventListener('beforeunload', async (event) => {
-    if (pendingUpdates.value.size > 0) {
-      event.preventDefault()
-      await saveAllPendingUpdates()
-    }
-  })
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeunload', (event) => {
+      if (pendingUpdates.value.size > 0) {
+        event.preventDefault()
+        void saveAllPendingUpdates()
+      }
+    })
+  }
 
   // 清空所有数据的方法
   async function clearAllDocChatsStore() {
@@ -1217,8 +1409,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       pendingUpdates.value.clear()
       
       // 4. 清除所有待处理的保存操作
-      Object.values(saveTimeouts.value).forEach(timeoutId => {
-        clearTimeout(timeoutId)
+      Object.values(saveTimeouts.value).forEach((timeoutId) => {
+        if (timeoutId) clearTimeout(timeoutId)
       })
       saveTimeouts.value = {}
 
@@ -1239,7 +1431,7 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   // 清空指定时间范围内的数据
-  async function clearDataInRange(startDate, endDate) {
+  async function clearDataInRange(startDate: Date, endDate: Date): Promise<void> {
     try {
       const chatsToDelete = docChats.value.filter(chat => {
         const chatDate = new Date(chat.created_at)
@@ -1268,7 +1460,8 @@ export const useDocChatStore = defineStore('docChat', () => {
       docChats.value = docChats.value.filter(chat => !chatsToDelete.includes(chat))
 
       // 如果当前聊天在删除范围内，重置当前聊天
-      if (currentDocChat.value && chatsToDelete.find(chat => chat.id === currentDocChat.value.id)) {
+      const activeChatId = currentDocChat.value?.id
+      if (activeChatId && chatsToDelete.some(chat => chat.id === activeChatId)) {
         currentDocChat.value = null
         currentDocChatId.value = null
       }
