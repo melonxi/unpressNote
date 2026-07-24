@@ -6,7 +6,7 @@ import {
   collectDogfoodingData,
   percentile,
   summarizeProposals,
-} from './proposalMetrics.js'
+} from './proposalMetrics'
 
 const now = new Date('2026-07-18T12:00:00.000Z')
 

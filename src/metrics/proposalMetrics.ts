@@ -1,35 +1,133 @@
-import { summarizeEvidenceMetrics } from './evidenceMetrics'
+import {
+  summarizeEvidenceMetrics,
+  type EvidenceChatMessageLike,
+  type EvidenceDocChatLike,
+  type EvidenceToolCallLike,
+} from './evidenceMetrics'
 
 const MIN_RATE_SAMPLE = 20
 
-function finiteNumber(value) {
+type ProposalAction = 'createNote' | 'appendToNote' | 'editNote' | 'other'
+type ProposalSource = 'mcp' | 'chat' | 'legacy'
+
+interface UsageInfoLike {
+  prompt_tokens?: unknown
+  promptTokens?: unknown
+  completion_tokens?: unknown
+  completionTokens?: unknown
+  total_tokens?: unknown
+  totalTokens?: unknown
+}
+
+interface ToolCallLike extends EvidenceToolCallLike {
+  [field: string]: unknown
+  toolName?: unknown
+  trace?: { timings?: { totalMs?: unknown } }
+  startedAt?: unknown
+  endedAt?: unknown
+}
+
+interface ProposalLike {
+  proposalId?: unknown
+  toolCallId?: unknown
+  source?: unknown
+  action?: unknown
+  proposalStatus?: unknown
+  resolvedAt?: unknown
+  acceptAttempts?: unknown
+  proposedAt?: unknown
+  [field: string]: unknown
+}
+
+interface ChatMessageLike extends EvidenceChatMessageLike {
+  [field: string]: unknown
+  role?: string
+  chatMode?: string
+  toolCalls?: ToolCallLike[]
+  proposals?: ProposalLike[]
+  usageInfo?: UsageInfoLike
+}
+
+interface DocChatLike extends EvidenceDocChatLike {
+  messages?: ChatMessageLike[]
+}
+
+interface NormalizedProposal extends ProposalLike {
+  source: ProposalSource
+  action: ProposalAction
+}
+
+interface UsageSummary {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+  messagesWithUsage: number
+}
+
+export interface ProposalSummary {
+  n: number
+  pending: number
+  accepted: number
+  rejected: number
+  resolved: number
+  acceptAttempts: number
+  failedAttempts: number
+  rates: {
+    resolvedAcceptance: number | null
+    pending: number | null
+    executionSuccess: number | null
+  }
+}
+
+export interface DogfoodingData {
+  agentTurns: number
+  proposals: NormalizedProposal[]
+  toolCalls: ToolCallLike[]
+  usage: UsageSummary
+}
+
+function finiteNumber(value: unknown): number {
   const number = Number(value)
   return Number.isFinite(number) ? number : 0
 }
 
-function normalizeAction(value) {
-  return ['createNote', 'appendToNote', 'editNote'].includes(value) ? value : 'other'
+function normalizeAction(value: unknown): ProposalAction {
+  return value === 'createNote' || value === 'appendToNote' || value === 'editNote'
+    ? value
+    : 'other'
 }
 
-function normalizeSource(value) {
+function normalizeSource(value: unknown): ProposalSource {
   return value === 'mcp' ? 'mcp' : value === 'chat' ? 'chat' : 'legacy'
 }
 
-function proposalKey(proposal, fallback) {
+function proposalKey(proposal: ProposalLike, fallback: string): string {
   return String(proposal.proposalId || proposal.toolCallId || fallback)
 }
 
-function preferResolved(current, candidate) {
+function proposalStatus(proposal: ProposalLike): string {
+  return typeof proposal.proposalStatus === 'string' ? proposal.proposalStatus : 'pending'
+}
+
+function preferResolved(
+  current: NormalizedProposal | undefined,
+  candidate: NormalizedProposal,
+): NormalizedProposal {
   if (!current) return candidate
-  if (current.proposalStatus === 'pending' && candidate.proposalStatus !== 'pending') return candidate
+  if (proposalStatus(current) === 'pending' && proposalStatus(candidate) !== 'pending') return candidate
   if (candidate.resolvedAt && !current.resolvedAt) return candidate
   return current
 }
 
-export function collectDogfoodingData({ docChats = [], mcpProposals = [] } = {}) {
-  const proposalMap = new Map()
-  const toolCalls = []
-  const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0, messagesWithUsage: 0 }
+export function collectDogfoodingData(
+  { docChats = [], mcpProposals = [] }: {
+    docChats?: DocChatLike[]
+    mcpProposals?: ProposalLike[]
+  } = {},
+): DogfoodingData {
+  const proposalMap = new Map<string, NormalizedProposal>()
+  const toolCalls: ToolCallLike[] = []
+  const usage: UsageSummary = { promptTokens: 0, completionTokens: 0, totalTokens: 0, messagesWithUsage: 0 }
   let agentTurns = 0
 
   for (const [chatIndex, chat] of docChats.entries()) {
@@ -38,7 +136,7 @@ export function collectDogfoodingData({ docChats = [], mcpProposals = [] } = {})
       if (message.chatMode === 'agentic' || Array.isArray(message.toolCalls)) agentTurns += 1
       for (const call of message.toolCalls || []) toolCalls.push(call)
       for (const [proposalIndex, proposal] of (message.proposals || []).entries()) {
-        const normalized = {
+        const normalized: NormalizedProposal = {
           ...proposal,
           source: normalizeSource(proposal.source || 'chat'),
           action: normalizeAction(proposal.action),
@@ -57,7 +155,7 @@ export function collectDogfoodingData({ docChats = [], mcpProposals = [] } = {})
   }
 
   for (const [index, proposal] of mcpProposals.entries()) {
-    const normalized = {
+    const normalized: NormalizedProposal = {
       ...proposal,
       source: 'mcp',
       action: normalizeAction(proposal.action || 'createNote'),
@@ -69,12 +167,12 @@ export function collectDogfoodingData({ docChats = [], mcpProposals = [] } = {})
   return { agentTurns, proposals: [...proposalMap.values()], toolCalls, usage }
 }
 
-function visibleRate(numerator, denominator) {
+function visibleRate(numerator: number, denominator: number): number | null {
   return denominator >= MIN_RATE_SAMPLE ? numerator / denominator : null
 }
 
-export function summarizeProposals(proposals = []) {
-  const summary = {
+export function summarizeProposals(proposals: readonly ProposalLike[] = []): ProposalSummary {
+  const summary: ProposalSummary = {
     n: proposals.length,
     pending: 0,
     accepted: 0,
@@ -89,7 +187,7 @@ export function summarizeProposals(proposals = []) {
     },
   }
   for (const proposal of proposals) {
-    const status = proposal.proposalStatus || 'pending'
+    const status = proposalStatus(proposal)
     if (status === 'accepted') summary.accepted += 1
     else if (status === 'rejected') summary.rejected += 1
     else summary.pending += 1
@@ -106,8 +204,11 @@ export function summarizeProposals(proposals = []) {
   return summary
 }
 
-function groupProposals(proposals, field) {
-  const groups = {}
+function groupProposals(
+  proposals: readonly ProposalLike[],
+  field: 'action' | 'source',
+): Record<string, ProposalSummary> {
+  const groups: Record<string, ProposalLike[]> = {}
   for (const proposal of proposals) {
     const key = field === 'action' ? normalizeAction(proposal.action) : normalizeSource(proposal.source)
     if (!groups[key]) groups[key] = []
@@ -116,20 +217,23 @@ function groupProposals(proposals, field) {
   return Object.fromEntries(Object.entries(groups).map(([key, items]) => [key, summarizeProposals(items)]))
 }
 
-export function percentile(values, percentileValue) {
+export function percentile(values: readonly unknown[], percentileValue: number): number | null {
   const sorted = values.map(Number).filter(Number.isFinite).sort((a, b) => a - b)
   if (!sorted.length) return null
   const rank = Math.max(0, Math.ceil(percentileValue * sorted.length) - 1)
   return sorted[Math.min(rank, sorted.length - 1)]
 }
 
-function summarizeToolCalls(toolCalls) {
+function summarizeToolCalls(toolCalls: readonly ToolCallLike[]) {
   const counts = { searchNotes: 0, readNote: 0, keywordSearchNotes: 0, other: 0 }
-  const retrievalLatencies = []
+  const retrievalLatencies: number[] = []
   for (const call of toolCalls) {
-    const name = Object.hasOwn(counts, call.toolName) ? call.toolName : 'other'
+    const toolName = typeof call.toolName === 'string' ? call.toolName : ''
+    const name: keyof typeof counts = Object.hasOwn(counts, toolName)
+      ? toolName as keyof typeof counts
+      : 'other'
     counts[name] += 1
-    if (['searchNotes', 'readNote', 'keywordSearchNotes'].includes(call.toolName)) {
+    if (['searchNotes', 'readNote', 'keywordSearchNotes'].includes(toolName)) {
       const traceMs = Number(call.trace?.timings?.totalMs)
       const elapsedMs = Number(call.endedAt) - Number(call.startedAt)
       if (Number.isFinite(traceMs) && traceMs >= 0) retrievalLatencies.push(traceMs)
@@ -152,12 +256,18 @@ export function buildAnonymousDogfoodingSnapshot({
   noteCount = 0,
   windowDays = 30,
   now = new Date(),
+}: {
+  docChats?: DocChatLike[]
+  mcpProposals?: ProposalLike[]
+  noteCount?: unknown
+  windowDays?: number
+  now?: Date
 } = {}) {
   const generatedAt = new Date(now).toISOString()
   const { agentTurns, proposals, toolCalls, usage } = collectDogfoodingData({ docChats, mcpProposals })
   const cutoffMs = new Date(now).getTime() - windowDays * 24 * 60 * 60 * 1000
   const windowProposals = proposals.filter((proposal) => {
-    const proposedMs = Date.parse(proposal.proposedAt)
+    const proposedMs = Date.parse(String(proposal.proposedAt || ''))
     return Number.isFinite(proposedMs) && proposedMs >= cutoffMs
   })
   return {

@@ -3,32 +3,32 @@
  * user text, titles, citations, note ids, paths, or tool arguments here.
  */
 
-interface EvidenceStateLike {
+export interface EvidenceStateLike {
   status?: string
   assessmentTrace?: { judgeUsed?: boolean }
   completeness?: { required?: boolean; proven?: boolean }
 }
 
-interface ToolCallLike {
+export interface EvidenceToolCallLike {
   evidenceState?: EvidenceStateLike
 }
 
-interface GuardOutcomeLike {
+export interface GuardOutcomeLike {
   action?: string
   [field: string]: unknown
 }
 
-interface ChatMessageLike {
+export interface EvidenceChatMessageLike {
   role?: string
   chatMode?: string
-  toolCalls?: ToolCallLike[]
+  toolCalls?: EvidenceToolCallLike[]
   evidenceState?: EvidenceStateLike
   retrievalAttempts?: unknown[]
   guardOutcome?: GuardOutcomeLike
 }
 
-interface DocChatLike {
-  messages?: (ChatMessageLike | null | undefined)[]
+export interface EvidenceDocChatLike {
+  messages?: (EvidenceChatMessageLike | null | undefined)[]
 }
 
 export interface EvidenceMetricsSummary {
@@ -49,7 +49,7 @@ function isKnownEvidenceStatus(value: string | undefined): value is KnownEvidenc
 }
 
 export function summarizeEvidenceMetrics(
-  { docChats = [] }: { docChats?: (DocChatLike | null | undefined)[] } = {},
+  { docChats = [] }: { docChats?: (EvidenceDocChatLike | null | undefined)[] } = {},
 ): EvidenceMetricsSummary {
   const summary: EvidenceMetricsSummary = {
     turns: 0,
