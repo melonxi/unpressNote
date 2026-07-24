@@ -21,7 +21,7 @@ import {
   headingPrefix,
   renderList,
   renderTable,
-} from '../chunking/tiptapChunker.js'
+} from '../chunking/tiptapChunker'
 
 export interface BlockRangeMatch {
   status: 'ok'

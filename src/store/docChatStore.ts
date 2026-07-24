@@ -11,7 +11,12 @@ import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
 import { runGroundedRetrieval } from '../services/knowledgeRetrieval/ipcClient'
 import type { UsageInfo } from '../services/aiGeneration/ipcClient'
-import { buildGroundedMessages, toEvidenceList, validateCitations } from '@/rag/citation/grounding'
+import {
+  buildGroundedMessages,
+  toEvidenceList,
+  validateCitations,
+  type EvidenceItem,
+} from '@/rag/citation/grounding'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
 import { executeNoteProposal } from '@/services/noteProposals/executeNoteProposal'
@@ -29,19 +34,7 @@ export interface EvidenceState {
   [field: string]: unknown
 }
 
-export interface Citation {
-  citationId: string | number
-  score?: number
-  preview?: string
-  content?: string
-  noteId?: string
-  noteTitle?: string
-  chunkId?: string
-  chunkIndex?: number
-  headingLabel?: string
-  headingPath?: string[]
-  [field: string]: unknown
-}
+export type Citation = EvidenceItem
 
 export interface Proposal {
   toolCallId: string
@@ -132,8 +125,8 @@ export interface DocChatMessage extends ChatMessage {
   isRag?: boolean
   chatMode?: ChatMode
   streaming?: boolean
-  standaloneQuery?: { rewritten?: string; [field: string]: unknown }
-  queryExpansion?: { queries: string[]; [field: string]: unknown }
+  standaloneQuery?: { rewritten?: string }
+  queryExpansion?: { queries: string[] }
   evidenceState?: EvidenceState | null
   retrievalAttempts?: unknown[]
   retrievalTrace?: unknown
@@ -236,19 +229,9 @@ function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
-const toEvidenceListWithTitles = toEvidenceList as unknown as (
-  results: unknown,
-  options: { getNoteTitle: (noteId: string) => string },
-) => Citation[]
-const buildGroundedChatMessages = buildGroundedMessages as (options: {
-  history: ChatMessage[]
-  question: string
-  evidence: Citation[]
-}) => ChatMessage[]
-const validateChatCitations = validateCitations as (
-  answer: string,
-  evidence: Citation[],
-) => CitationValidation
+const toEvidenceListWithTitles = toEvidenceList
+const buildGroundedChatMessages = buildGroundedMessages
+const validateChatCitations = validateCitations
 const executeStoredNoteProposal = executeNoteProposal as unknown as (options: {
   proposal: Proposal
   noteStore: ProposalNoteStore

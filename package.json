@@ -1,13 +1,13 @@
 {
   "name": "unpressnote",
   "version": "0.2.0",
-  "main": "electron/main.js",
+  "main": "dist_electron/electron/main.js",
   "build": {
     "appId": "com.melonxi.unpressnote",
     "productName": "UnpressNote",
     "files": [
       "dist",
-      "electron"
+      "dist_electron"
     ],
     "directories": {
       "buildResources": "resources"
@@ -38,13 +38,13 @@
     "clean:electron": "node -e \"require('node:fs').rmSync('dist_electron', { recursive: true, force: true })\"",
     "build:electron": "npm run clean:electron && tsc -p tsconfig.electron.build.json",
     "lint:types": "eslint \"src/**/*.{ts,tsx}\" src/env.d.ts electron/types electron/preload.js src/components/Text.vue",
-    "electron:dev": "concurrently \"vite\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron .\"",
-    "electron:build": "cross-env ELECTRON=true vite build && electron-builder",
+    "electron:dev": "npm run build:electron && concurrently -k \"vite\" \"tsc -w -p tsconfig.electron.build.json\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron dist_electron/electron/main.js\"",
+    "electron:build": "cross-env ELECTRON=true vite build && npm run build:electron && electron-builder",
     "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.js' 'electron/aiGeneration/tools/*.test.js' 'src/services/aiGeneration/*.test.{js,ts}' 'src/services/knowledgeRetrieval/*.test.{js,ts}'",
     "test:preload": "node --test electron/preload.test.js",
     "test:embedding": "node --test electron/embedding/*.test.js",
     "test:rag": "tsx --test 'src/rag/**/*.test.{js,ts}' 'src/store/ragResultFormatting.test.{js,ts}'",
-    "test:rag-retrieval": "node --test electron/RagVector.test.js 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js' 'scripts/rag-diagnose-*.test.js'",
+    "test:rag-retrieval": "tsx --test electron/RagVector.test.js 'electron/rag/**/*.test.js' 'scripts/rag-eval-*.test.js' 'scripts/rag-diagnose-*.test.js'",
     "test:rag-cross-rerank": "node --test 'electron/rag/retrieval/crossEncoder*.test.js'",
     "lint:core": "eslint electron/aiGeneration electron/embedding electron/knowledge electron/mcp electron/rag electron/security src/metrics src/rag src/services/aiGeneration src/services/noteProposals src/store/agentProposalStore.ts src/store/agentProposalRepository.ts src/store/ragStore.ts src/store/searchStore.ts src/store/settingsStore.ts src/store/aiChatStore.ts src/store/tagStore.ts src/store/noteOverviewStore.ts src/store/noteStore.ts src/store/docChatStore.ts",
     "test:security": "node --test electron/security/*.test.js",

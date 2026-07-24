@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { standaloneQuery } from './standalone.js'
+import { standaloneQuery } from './standalone'
+import type { QueryGenerationRequest } from './types'
 
 function neverGenerate() {
   throw new Error('generate must not be called in this scenario')
@@ -50,8 +51,8 @@ test('skips LLM when question is empty or whitespace', async () => {
 })
 
 test('returns rewritten text from generate on a single-turn case', async () => {
-  let receivedMessages = null
-  const generate = async ({ messages }) => {
+  let receivedMessages: QueryGenerationRequest['messages'] = []
+  const generate = async ({ messages }: QueryGenerationRequest) => {
     receivedMessages = messages
     return { text: 'standalone form of the question' }
   }
@@ -118,7 +119,7 @@ test('falls back to original question when generate returns null/undefined text'
 })
 
 test('keeps only the last 4 user/assistant turns by default', async () => {
-  let captured = null
+  let captured: QueryGenerationRequest['messages'] = []
   const history = []
   for (let i = 0; i < 12; i++) {
     history.push({ role: i % 2 === 0 ? 'user' : 'assistant', content: `turn-${i}` })
@@ -140,7 +141,7 @@ test('keeps only the last 4 user/assistant turns by default', async () => {
 })
 
 test('honors a custom maxHistoryTurns override', async () => {
-  let captured = null
+  let captured: QueryGenerationRequest['messages'] = []
   const history = []
   for (let i = 0; i < 8; i++) {
     history.push({ role: i % 2 === 0 ? 'user' : 'assistant', content: `m-${i}` })
@@ -159,8 +160,8 @@ test('honors a custom maxHistoryTurns override', async () => {
 })
 
 test('drops oldest messages first when over maxHistoryChars', async () => {
-  let captured = null
-  const big = (label) => ({ role: 'user', content: `${label} ` + 'x'.repeat(400) })
+  let captured: QueryGenerationRequest['messages'] = []
+  const big = (label: string) => ({ role: 'user' as const, content: `${label} ` + 'x'.repeat(400) })
   const history = [
     big('OLDEST'),
     big('mid1'),
@@ -192,7 +193,7 @@ test('skips when char cap drops everything (single oversized message)', async ()
 })
 
 test('prompt structure: system message plus user prompt with history block', async () => {
-  let captured = null
+  let captured: QueryGenerationRequest['messages'] = []
   await standaloneQuery({
     question: '它和 e5 怎么比？',
     history: [

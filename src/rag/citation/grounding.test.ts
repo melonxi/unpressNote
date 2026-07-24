@@ -6,7 +6,7 @@ import {
   parseCitationMarkers,
   validateCitations,
   toEvidenceList,
-} from './grounding.js'
+} from './grounding'
 
 const retrievalResults = [
   [
@@ -77,18 +77,22 @@ test('buildGroundedMessages includes numbered evidence and citation instructions
     question: '现在 embedding 用什么？',
     evidence,
   })
+  const lastMessage = messages.at(-1)
+  const systemMessage = messages.at(-2)
+  assert.ok(lastMessage)
+  assert.ok(systemMessage)
 
-  assert.equal(messages.at(-1).role, 'user')
-  assert.equal(messages.at(-1).content, '现在 embedding 用什么？')
-  assert.match(messages.at(-2).content, /\[1\] note-embedding/)
-  assert.match(messages.at(-2).content, /\[2\] note-hybrid/)
-  assert.match(messages.at(-2).content, /必须在关键结论后使用引用编号/)
-  assert.match(messages.at(-2).content, /直接支撑/)
-  assert.match(messages.at(-2).content, /只.*相关.*不.*支撑/)
-  assert.match(messages.at(-2).content, /有效.*citationId/)
-  assert.match(messages.at(-2).content, /方括号/)
-  assert.match(messages.at(-2).content, /不要用.*①/)
-  assert.match(messages.at(-2).content, /如果证据不足/)
+  assert.equal(lastMessage.role, 'user')
+  assert.equal(lastMessage.content, '现在 embedding 用什么？')
+  assert.match(systemMessage.content, /\[1\] note-embedding/)
+  assert.match(systemMessage.content, /\[2\] note-hybrid/)
+  assert.match(systemMessage.content, /必须在关键结论后使用引用编号/)
+  assert.match(systemMessage.content, /直接支撑/)
+  assert.match(systemMessage.content, /只.*相关.*不.*支撑/)
+  assert.match(systemMessage.content, /有效.*citationId/)
+  assert.match(systemMessage.content, /方括号/)
+  assert.match(systemMessage.content, /不要用.*①/)
+  assert.match(systemMessage.content, /如果证据不足/)
 })
 
 test('parseCitationMarkers extracts unique numeric citation markers in order', () => {

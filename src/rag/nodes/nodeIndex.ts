@@ -6,7 +6,7 @@ import {
   normalizeWhitespace,
   renderList,
   renderTable,
-} from '../chunking/tiptapChunker.js'
+} from '../chunking/tiptapChunker'
 import { isStableBlockNode, normalizeNodeId } from './stableNodeIds'
 
 export const NODE_INDEX_SCHEMA_VERSION = 1

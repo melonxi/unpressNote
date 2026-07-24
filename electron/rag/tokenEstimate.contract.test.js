@@ -6,7 +6,7 @@ const { pathToFileURL } = require('node:url')
 const cjs = require('./tokenEstimate')
 
 test('CJS and ESM tokenEstimate mirrors stay in lockstep', async () => {
-  const esmPath = path.join(__dirname, '../../src/rag/chunking/tokenEstimate.js')
+  const esmPath = path.join(__dirname, '../../src/rag/chunking/tokenEstimate.ts')
   const esm = await import(pathToFileURL(esmPath).href)
 
   const samples = [

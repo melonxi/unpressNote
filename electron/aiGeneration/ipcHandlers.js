@@ -1,4 +1,7 @@
 const { z } = require('zod')
+const path = require('node:path')
+const { pathToFileURL } = require('node:url')
+const { isCompiledElectronDirectory } = require('../runtimePaths')
 
 const { generateChatCompletion, streamChatCompletion } = require('./generationClient')
 const { buildSearchKnowledgeTool } = require('./tools/searchKnowledge')
@@ -25,12 +28,19 @@ function serializeError(error) {
 }
 
 let cachedDeps = null
+
+function loadSharedRagModule(relativePath) {
+  const extension = isCompiledElectronDirectory(path.dirname(__dirname)) ? 'js' : 'ts'
+  const modulePath = path.join(__dirname, '../../src/rag', `${relativePath}.${extension}`)
+  return import(pathToFileURL(modulePath).href)
+}
+
 async function loadDeps() {
   if (cachedDeps) return cachedDeps
   const aiModule = await import('ai')
-  const standaloneMod = await import('../../src/rag/query/standalone.js')
-  const expandMod = await import('../../src/rag/query/expand.js')
-  const groundingMod = await import('../../src/rag/citation/grounding.js')
+  const standaloneMod = await loadSharedRagModule('query/standalone')
+  const expandMod = await loadSharedRagModule('query/expand')
+  const groundingMod = await loadSharedRagModule('citation/grounding')
   cachedDeps = {
     tool: aiModule.tool,
     stepCountIs: aiModule.stepCountIs,

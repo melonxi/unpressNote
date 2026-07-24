@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { expandQuery } from './expand.js'
+import { expandQuery } from './expand'
+import type { QueryGenerationRequest } from './types'
 
 function neverGenerate() {
   throw new Error('generate must not be called in this scenario')
@@ -59,8 +60,8 @@ test('honors a custom minLength override', async () => {
 })
 
 test('happy path: 2 rewrites returned by default count=2', async () => {
-  let receivedMessages = null
-  const generate = async ({ messages }) => {
+  let receivedMessages: QueryGenerationRequest['messages'] = []
+  const generate = async ({ messages }: QueryGenerationRequest) => {
     receivedMessages = messages
     return { text: 'bge-m3 在多语言场景下的优势？\n相对 e5，bge-m3 的中英文表现如何？' }
   }
@@ -246,7 +247,7 @@ test('returns rewrites=[] with error=null when LLM only echoes the original (cas
 })
 
 test('prompt structure: system message includes count, user prompt has 原问题/改写 markers', async () => {
-  let captured = null
+  let captured: QueryGenerationRequest['messages'] = []
   await expandQuery({
     question: 'bge-m3 在中英文场景下的优势是什么？',
     generate: async ({ messages }) => { captured = messages; return { text: 'r1\nr2' } },
@@ -265,7 +266,7 @@ test('prompt structure: system message includes count, user prompt has 原问题
 })
 
 test('count override propagates into system prompt', async () => {
-  let captured = null
+  let captured: QueryGenerationRequest['messages'] = []
   await expandQuery({
     question: 'bge-m3 在中英文场景下的优势是什么？',
     generate: async ({ messages }) => { captured = messages; return { text: 'r1\nr2\nr3' } },

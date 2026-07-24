@@ -8,7 +8,7 @@ import {
   isCurrentContentHash,
   isLegacyContentHash,
   stableContentHash,
-} from './tiptapChunker.js'
+} from './tiptapChunker'
 
 const timestamp = 1778064000000
 
@@ -407,8 +407,8 @@ test('chunkTipTapDocument keeps overlap between consecutive split chunks', () =>
 
   let foundOverlap = false
   for (let i = 1; i < chunks.length; i++) {
-    const prevMarkers = chunks[i - 1].pageContent.match(/Marker\d+/g) || []
-    const currMarkers = chunks[i].pageContent.match(/Marker\d+/g) || []
+    const prevMarkers: string[] = [...(chunks[i - 1].pageContent.match(/Marker\d+/g) ?? [])]
+    const currMarkers: string[] = [...(chunks[i].pageContent.match(/Marker\d+/g) ?? [])]
     if (prevMarkers.some(m => currMarkers.includes(m))) {
       foundOverlap = true
       break
