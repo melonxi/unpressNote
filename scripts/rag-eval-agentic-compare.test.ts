@@ -1,7 +1,7 @@
-const test = require('node:test')
-const assert = require('node:assert/strict')
+import test from 'node:test'
+import assert from 'node:assert/strict'
 
-const { resolveConfig } = require('./rag-eval-agentic-compare')
+import { resolveConfig } from './rag-eval-agentic-compare'
 
 test('resolveConfig requires adaptive and baseline reports', () => {
   assert.throws(() => resolveConfig({}), /ADAPTIVE_REPORT/)

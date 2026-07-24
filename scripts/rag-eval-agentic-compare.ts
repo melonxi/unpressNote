@@ -1,23 +1,30 @@
 #!/usr/bin/env node
 
-/* eslint-disable no-console */
-
-const fs = require('node:fs')
-const path = require('node:path')
+import fs from 'node:fs'
+import path from 'node:path'
 const {
   buildAdaptiveOutcomeComparison,
-} = require('./rag-eval-agentic-lib')
+} = require('./rag-eval-agentic-lib') as {
+  buildAdaptiveOutcomeComparison(input: { adaptiveReport: unknown; baselineReport: unknown }): {
+    joinedCount: number
+    summary: { deterministicPassDelta: unknown; assertionCoverageDelta: unknown }
+  }
+}
 
-function readJson(filePath) {
+function readJson(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'))
 }
 
-function writeJson(filePath, value) {
+function writeJson(filePath: string, value: unknown): void {
   fs.mkdirSync(path.dirname(filePath), { recursive: true })
   fs.writeFileSync(filePath, `${JSON.stringify(value, null, 2)}\n`)
 }
 
-function resolveConfig(env = process.env) {
+export function resolveConfig(env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env): {
+  adaptivePath: string
+  baselinePath: string
+  outputPath: string
+} {
   const adaptivePath = env.AIDOC_AGENTIC_COMPARE_ADAPTIVE_REPORT
   const baselinePath = env.AIDOC_AGENTIC_COMPARE_BASELINE_REPORT
   const outputPath = env.AIDOC_AGENTIC_COMPARE_OUTPUT || 'docs/rag/eval/latest-agentic-adaptive-comparison.json'
@@ -26,7 +33,7 @@ function resolveConfig(env = process.env) {
   return { adaptivePath, baselinePath, outputPath }
 }
 
-function main() {
+function main(): void {
   const config = resolveConfig(process.env)
   const comparison = buildAdaptiveOutcomeComparison({
     adaptiveReport: readJson(config.adaptivePath),
@@ -42,5 +49,3 @@ function main() {
 if (require.main === module) {
   main()
 }
-
-module.exports = { resolveConfig }
