@@ -499,7 +499,7 @@ async function generateAndSyncSummary() {
 /* 添加向量库图标样式 */
 .knowledge-base-icon {
   margin-left: 8px;
-  color: #4CAF50;
+  color: var(--success);
   font-size: 14px;
 }
 

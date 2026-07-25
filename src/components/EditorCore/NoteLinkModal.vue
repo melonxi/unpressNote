@@ -109,7 +109,7 @@ const placeholder = computed(() => {
   border-radius: 8px;
   box-shadow: 0 2px 8px color-mix(in oklch, var(--foreground) 15%, transparent);
   padding: 4px;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   display: flex;
   align-items: center;
   margin-top: 8px;

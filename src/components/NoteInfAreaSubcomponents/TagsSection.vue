@@ -726,7 +726,7 @@ function handleTagEditCancel() {
   border-radius: 4px;
   max-height: 200px;
   overflow-y: auto;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   box-shadow: var(--el-box-shadow-light);
 }
 
@@ -756,7 +756,7 @@ function handleTagEditCancel() {
   top: 48px;
   right: 16px;
   width: 300px;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
 }
 
 .search-results {
@@ -886,7 +886,7 @@ function handleTagEditCancel() {
   border-radius: 4px;
   max-height: 200px;
   overflow-y: auto;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   box-shadow: var(--el-box-shadow-light);
   margin-top: 4px;
 }
@@ -926,7 +926,7 @@ function handleTagEditCancel() {
   top: 28px;  /* 调整下拉框位置 */
   left: 0;
   min-width: 200px;  /* 确保下拉框有足够宽度 */
-  z-index: 1000;
+  z-index: var(--z-dropdown);
 }
 
 /* 修改 tag-input-wrapper 的样式 */
@@ -951,7 +951,7 @@ function handleTagEditCancel() {
   position: absolute;
   left: 0;
   top: 0;
-  z-index: 2;
+  z-index: var(--z-local);
   margin: 0;  /* 移除之前的 margin */
   width: 120px;
 }

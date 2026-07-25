@@ -90,7 +90,7 @@ function finishEditing(): void {
   align-items: center;
   height: 100%;
   font-size: 16px;
-  color: #999;
+  color: var(--foreground-40);
 }
 
 .editing-section {

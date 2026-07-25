@@ -87,7 +87,7 @@ const setFloat = (newFloat: ImageFloat): void => {
   position: absolute;
   width: 10px;
   height: 10px;
-  background-color: white;
+  background-color: var(--background);
   border: 1px solid blue;
 }
 

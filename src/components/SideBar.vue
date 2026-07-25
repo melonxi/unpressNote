@@ -79,7 +79,7 @@ function changeManagementView(view: string): void {
 
 <style scoped>
 .sidebar {
-  z-index: 2;
+  z-index: var(--z-local);
   height: 100%;
   overflow: hidden;
   display: flex;
@@ -123,8 +123,8 @@ function changeManagementView(view: string): void {
   background: linear-gradient(
     to right,
     transparent,
-    var(--border-color, #e0e0e0) 10%,
-    var(--border-color, #e0e0e0) 90%,
+    var(--border) 10%,
+    var(--border) 90%,
     transparent
   );
   margin: 0 16px;

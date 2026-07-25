@@ -94,6 +94,16 @@ const MAP: Record<string, string> = {
   '555555': 'var(--foreground-70)',
   'adb5bd': 'var(--foreground-40)',
 
+  // Element Plus 默认色板的语义淡底与文字色
+  'fde2e2': 'color-mix(in oklch, var(--destructive) 16%, var(--background))',
+  'c45656': 'var(--destructive-text)',
+  'e1f3d8': 'color-mix(in oklch, var(--success) 20%, var(--background))',
+  'b3e19d': 'color-mix(in oklch, var(--success) 35%, var(--background))',
+  'f0f9eb': 'color-mix(in oklch, var(--success) 10%, var(--background))',
+  '529b2e': 'var(--success-text)',
+  'f0f9ff': 'color-mix(in oklch, var(--accent) 8%, var(--background))',
+  'fafbfc': 'var(--foreground-2)',
+
   // Tiptap lowlight 示例的代码着色，归入 --code-* 系列
   '616161': 'var(--code-comment)',
   'f98181': 'var(--code-keyword)',

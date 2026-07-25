@@ -1258,7 +1258,7 @@ ul[data-type="taskList"] {
 }
 
 .image-input-container {
-  background-color: white;
+  background-color: var(--background);
   padding: 24px;
   border-radius: 3px;
   box-shadow: color-mix(in oklch, var(--foreground) 5%, transparent) 0px 0px 0px 1px, color-mix(in oklch, var(--foreground) 10%, transparent) 0px 3px 6px, color-mix(in oklch, var(--foreground) 20%, transparent) 0px 9px 24px;
@@ -1284,9 +1284,9 @@ ul[data-type="taskList"] {
     padding: 8px 14px;
     cursor: pointer;
     background-color: var(--accent);
-    color: white;
+    color: var(--background);
     border: none;
-    border-radius: 3px;
+    border-radius: var(--radius);
     font-size: 14px;
     font-weight: 500;
     transition: background-color 0.2s;
@@ -1570,7 +1570,7 @@ ul[data-type="taskList"] {
       transform: translateX(-50%);
       font-size: 12px;
       background-color: var(--foreground);
-      color: white;
+      color: var(--background);
       padding: 2px 6px;
       border-radius: 4px;
       opacity: 0;

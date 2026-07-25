@@ -102,7 +102,7 @@ defineExpose({
 .hashtag-suggestion-list {
   padding: 0.2em;
   border: 1px solid var(--foreground-10);
-  background: white;
+  background: var(--background);
   border-radius: 0.2em;
   box-shadow: 0 0 0.5em color-mix(in oklch, var(--foreground) 10%, transparent);
 }

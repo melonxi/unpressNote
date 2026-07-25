@@ -29,7 +29,7 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 
 <style scoped>
 .ai-history {
-  z-index: 2;
+  z-index: var(--z-local);
   height: 100%;
   overflow: hidden;
   display: flex;

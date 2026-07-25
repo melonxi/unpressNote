@@ -1345,13 +1345,13 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .note-proposal-card {
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--foreground-10);
   border-radius: 8px;
   padding: 10px 12px;
   margin-bottom: 8px;
-  background: #fafbfc;
+  background: var(--foreground-2);
 
-  &.is-accepted { border-color: #b3e19d; background: #f0f9eb; }
+  &.is-accepted { border-color: color-mix(in oklch, var(--success) 35%, var(--background)); background: color-mix(in oklch, var(--success) 10%, var(--background)); }
   &.is-rejected { opacity: 0.55; }
 }
 
@@ -1369,28 +1369,28 @@ const isMarkdown = (text: string): boolean => {
   font-weight: normal;
   padding: 1px 8px;
   border-radius: 10px;
-  background: #67c23a;
-  color: #fff;
+  background: var(--success);
+  color: var(--background);
 
-  &.pending { background: #e6a23c; }
-  &.rejected { background: #909399; }
+  &.pending { background: var(--info); }
+  &.rejected { background: var(--foreground-40); }
 }
 
 .proposal-reason {
   font-size: 12px;
-  color: #909399;
+  color: var(--foreground-40);
   margin-top: 4px;
 }
 
 .proposal-content-preview {
   margin-top: 6px;
   font-size: 12px;
-  color: #606266;
+  color: var(--foreground-60);
   white-space: pre-wrap;
   max-height: 120px;
   overflow-y: auto;
-  background: #fff;
-  border: 1px solid #ebeef5;
+  background: var(--background);
+  border: 1px solid var(--foreground-10);
   border-radius: 4px;
   padding: 6px 8px;
 }
@@ -1400,25 +1400,25 @@ const isMarkdown = (text: string): boolean => {
   max-height: 180px;
 
   .diff-del {
-    background: #fde2e2;
-    color: #c45656;
+    background: color-mix(in oklch, var(--destructive) 16%, var(--background));
+    color: var(--destructive-text);
     text-decoration: line-through;
   }
   .diff-ins {
-    background: #e1f3d8;
-    color: #529b2e;
+    background: color-mix(in oklch, var(--success) 20%, var(--background));
+    color: var(--success-text);
   }
   .diff-block-old {
-    background: #fde2e2;
-    color: #c45656;
+    background: color-mix(in oklch, var(--destructive) 16%, var(--background));
+    color: var(--destructive-text);
     text-decoration: line-through;
     border-radius: 3px;
     padding: 2px 4px;
     margin-bottom: 6px;
   }
   .diff-block-new {
-    background: #e1f3d8;
-    color: #529b2e;
+    background: color-mix(in oklch, var(--success) 20%, var(--background));
+    color: var(--success-text);
     border-radius: 3px;
     padding: 2px 4px;
   }
@@ -1437,9 +1437,9 @@ const isMarkdown = (text: string): boolean => {
   font-size: 12px;
   cursor: pointer;
 
-  &.accept { background: #409eff; color: #fff; }
+  &.accept { background: var(--accent); color: var(--background); }
   &.accept:hover { opacity: 0.85; }
-  &.reject { background: #f0f2f5; color: #606266; }
+  &.reject { background: var(--foreground-3); color: var(--foreground-60); }
 }
 
 .proposal-created {
@@ -1449,7 +1449,7 @@ const isMarkdown = (text: string): boolean => {
 .proposal-link {
   border: none;
   background: none;
-  color: #409eff;
+  color: var(--accent);
   font-size: 12px;
   cursor: pointer;
   padding: 0;
@@ -1458,11 +1458,11 @@ const isMarkdown = (text: string): boolean => {
 .tool-call-trace {
   margin: 6px 0 8px;
   padding: 6px 10px;
-  background: var(--bg-secondary, #f5f7fa);
-  border-left: 3px solid var(--primary, #409eff);
+  background: var(--bg-secondary, var(--foreground-3));
+  border-left: 3px solid var(--primary, var(--accent));
   border-radius: 4px;
   font-size: 12px;
-  color: var(--text-secondary, #606266);
+  color: var(--text-secondary, var(--foreground-60));
 }
 
 .tool-call-row {
@@ -1479,23 +1479,23 @@ const isMarkdown = (text: string): boolean => {
 
 .tool-call-name {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--primary, #409eff);
+  color: var(--primary, var(--accent));
 }
 
 .tool-call-query {
   font-style: italic;
-  color: var(--text-primary, #303133);
+  color: var(--text-primary, var(--foreground));
 }
 
 .tool-call-meta {
-  color: var(--text-secondary, #909399);
+  color: var(--text-secondary, var(--foreground-40));
   font-size: 11px;
 }
 
 .trace-toggle {
   background: transparent;
-  border: 1px solid var(--border, #dcdfe6);
-  color: var(--primary, #409eff);
+  border: 1px solid var(--border, var(--foreground-10));
+  color: var(--primary, var(--accent));
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 4px;
@@ -1504,17 +1504,17 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .trace-toggle:hover {
-  background: var(--bg-hover, #ecf5ff);
+  background: var(--bg-hover, color-mix(in oklch, var(--accent) 10%, var(--background)));
 }
 
 .trace-panel {
   margin-top: 6px;
   padding: 8px 10px;
-  background: var(--bg-primary, #fff);
-  border: 1px dashed var(--border, #dcdfe6);
+  background: var(--bg-primary, var(--background));
+  border: 1px dashed var(--border, var(--foreground-10));
   border-radius: 4px;
   font-size: 11px;
-  color: var(--text-primary, #303133);
+  color: var(--text-primary, var(--foreground));
 }
 
 .trace-meta-row,
@@ -1528,25 +1528,25 @@ const isMarkdown = (text: string): boolean => {
 
 .trace-tag {
   padding: 1px 6px;
-  background: var(--bg-secondary, #f5f7fa);
+  background: var(--bg-secondary, var(--foreground-3));
   border-radius: 3px;
 }
 
 .trace-timings span {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-secondary, #606266);
+  color: var(--text-secondary, var(--foreground-60));
 }
 
 .trace-fusion {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: var(--text-secondary, #606266);
+  color: var(--text-secondary, var(--foreground-60));
 }
 
 .trace-section-title {
   font-weight: 600;
   margin-top: 6px;
   margin-bottom: 4px;
-  color: var(--text-primary, #303133);
+  color: var(--text-primary, var(--foreground));
 }
 
 .trace-subqueries ul {
@@ -1560,7 +1560,7 @@ const isMarkdown = (text: string): boolean => {
 
 .trace-subqueries .sub-meta {
   margin-left: 6px;
-  color: var(--text-secondary, #909399);
+  color: var(--text-secondary, var(--foreground-40));
 }
 
 .trace-cand-table {
@@ -1571,7 +1571,7 @@ const isMarkdown = (text: string): boolean => {
 
 .trace-cand-table th,
 .trace-cand-table td {
-  border-bottom: 1px solid var(--border-light, #ebeef5);
+  border-bottom: 1px solid var(--border-light, var(--foreground-10));
   padding: 3px 6px;
   text-align: left;
   vertical-align: top;
@@ -1579,8 +1579,8 @@ const isMarkdown = (text: string): boolean => {
 
 .trace-cand-table th {
   font-weight: 600;
-  color: var(--text-secondary, #606266);
-  background: var(--bg-secondary, #fafafa);
+  color: var(--text-secondary, var(--foreground-60));
+  background: var(--bg-secondary, var(--foreground-2));
 }
 
 .trace-cand-table .cand-source,
@@ -1597,7 +1597,7 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .trace-cand-table .cand-cited {
-  background: var(--bg-success-light, #f0f9ff);
+  background: var(--bg-success-light, color-mix(in oklch, var(--accent) 8%, var(--background)));
   font-weight: 500;
 }
 
@@ -1641,7 +1641,7 @@ const isMarkdown = (text: string): boolean => {
   border-radius: 8px;
   padding: 16px;
   margin: 16px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
   transition: all 0.3s ease;
 
 }
@@ -1934,7 +1934,7 @@ h4.rag-note-title {
   margin-left: 16px;
   margin-right: 16px;
   margin-bottom: 16px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
   font-size: 14px;
 }
 
@@ -2043,7 +2043,7 @@ h4.rag-note-title {
   border-color: var(--primary-color);
   color: var(--primary-color);
   transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .question-tag:active {

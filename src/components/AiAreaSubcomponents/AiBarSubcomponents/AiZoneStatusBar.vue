@@ -112,7 +112,7 @@ function getProfileLabel(profile: AiProfile): string {
 
 .status-item {
   font-size: 12px;
-  color: #666;
+  color: var(--foreground-60);
 }
 
 .profile-select {
@@ -125,7 +125,7 @@ function getProfileLabel(profile: AiProfile): string {
 }
 
 .knowledge-base-icon {
-  color: #67C23A;
+  color: var(--success);
 }
 
 .knowledge-base-icon-disabled {

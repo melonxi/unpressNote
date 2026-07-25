@@ -132,8 +132,8 @@ onUnmounted(() => {
 
 .button:hover,
 .button.active {
-  background-color: #d0d0d0;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  background-color: var(--foreground-20);
+  box-shadow: var(--shadow-minimal);
 }
 
 /* 添加渐隐动画 */

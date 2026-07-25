@@ -256,7 +256,7 @@ const confirmBatchUnfavorite = async () => {
   font-size: 18px;
   cursor: pointer;
   margin-left: 8px;
-  color: #ffd700; /* 金色 */
+  color: var(--info);
   flex-shrink: 0;
 }
 

@@ -31,7 +31,7 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 .ai-bar {
   height: 100%;
   overflow: hidden;
-  z-index: 2;
+  z-index: var(--z-local);
   display: flex;
   flex-direction: column;
   transition: width 0.2s ease-out;

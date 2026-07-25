@@ -142,7 +142,7 @@ watch(() => props.editor, (newEditor) => {
   background-color: var(--background-color-page);
   border: 1px solid var(--el-border-color-lighter);
   box-shadow: 0 2px 12px color-mix(in oklch, var(--foreground) 10%, transparent);
-  z-index: 1002;
+  z-index: var(--z-dropdown);
   border-radius: 8px;
   backdrop-filter: blur(50px);
   background-color: rgba(var(--background-color-page), 0.95);

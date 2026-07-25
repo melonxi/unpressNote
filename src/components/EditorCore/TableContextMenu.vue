@@ -161,7 +161,7 @@ const menuPosition = computed<CSSProperties>(() => {
   border-radius: 8px;
   box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
   padding: 4px;
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   min-width: 200px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
   max-height: calc(100% - 20px);

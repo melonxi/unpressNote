@@ -765,7 +765,7 @@ const createRootNote = async () => {
 
 .favorite-icon {
   margin-left: 5px;
-  color: #ffd700; /* 金色 */
+  color: var(--info);
   font-size: 18px;
 }
 
@@ -776,7 +776,7 @@ const createRootNote = async () => {
 }
 
 .el-dropdown-item .el-icon.is-favorite {
-  color: #ffd700; /* 金色 */
+  color: var(--info);
 }
 
 :deep(.el-tree-node__content:hover) .favorite-icon {
@@ -789,7 +789,7 @@ const createRootNote = async () => {
 
 .knowledge-base-icon {
   margin-left: 5px;
-  color: #4CAF50; /* 绿色 */
+  color: var(--success);
   font-size: 14px;
 }
 

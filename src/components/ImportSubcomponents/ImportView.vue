@@ -399,12 +399,12 @@ defineExpose({
 
 .status-text {
   margin-top: 10px;
-  color: #409EFF;
+  color: var(--accent);
   font-size: 14px;
 }
 
 .status-text.error {
-  color: #F56C6C;
+  color: var(--destructive);
 }
 
 .el-progress {

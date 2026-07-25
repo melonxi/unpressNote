@@ -440,7 +440,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 
 .knowledge-base-icon {
   margin-left: 5px;
-  color: #4CAF50; /* 绿色 */
+  color: var(--success);
   font-size: 16px;
   flex-shrink: 0;
   visibility: visible; /* 确保图标始终可见 */

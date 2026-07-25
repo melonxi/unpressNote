@@ -70,7 +70,7 @@
     "eval:rerank-batch": "tsx scripts/eval-rerank-batch-vs-single.ts",
     "eval:perf": "tsx scripts/eval-perf-baseline.ts",
     "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.ts",
-    "lint:css": "tsx scripts/check-css-tokens.ts",
+    "lint:css": "tsx scripts/check-css-tokens.ts --strict",
     "baseline:capture": "tsx scripts/capture-design-baseline.ts"
   },
   "devDependencies": {

@@ -44,7 +44,7 @@
       background-repeat: no-repeat;
       background-size: contain;
       background-position: center;
-      z-index: 10; // Ensure it's above other content
+      z-index: var(--z-local); // Ensure it's above other content
     }
 
     .content {

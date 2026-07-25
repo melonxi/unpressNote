@@ -105,7 +105,7 @@ const resizeImage = (event: Event): void => {
   align-items: center;
   justify-content: center;
   box-shadow: 0 1px 3px color-mix(in oklch, var(--foreground) 10%, transparent);
-  z-index: 1000;
+  z-index: var(--z-dropdown);
   margin-bottom: 10px;
 }
 

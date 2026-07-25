@@ -98,7 +98,7 @@ const handleConfirm = (): void => {
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 3000;
+  z-index: var(--z-modal);
 }
 
 .custom-prompt-modal {
