@@ -239,10 +239,9 @@ const toggleWidth = (): void => {
   width: 50%;  
   flex-shrink: 0;
   overflow: hidden;
-  background: var(--background-color);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  border-left: 1px solid var(--el-border-color-light);
+  background: var(--background);
+  border-radius: var(--radius);
+  border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   transition: width 0.3s ease;

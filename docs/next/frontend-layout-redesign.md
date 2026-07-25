@@ -37,7 +37,7 @@ App.vue
 | 4 | 布局状态靠 12 个 `provide` 散播 | `NoteView.vue:72-109` | 无单一事实来源，跨组件改状态困难 |
 | 5 | 宽度不持久化 | `NoteView.vue:53-55` 硬编码 ref | 重启回到 300/600 |
 | 6 | 手写 resizer | `NoteView.vue:116-142` | 3px 热区偏窄；`.resizer` 用 absolute 但无定位值，靠 DOM 顺序 |
-| 7 | Browser / LinkPreview 与编辑器并列 | `MainArea.vue:14-19` | 三者挤在 content-wrapper，非标签页语义 |
+| 7 | ~~Browser / LinkPreview 与编辑器并列~~ | `MainArea.vue:14-19` | **判断有误，见 §6 的 P3.5 修订**：LinkPreview 是死代码，Browser 的分屏形态是合理设计 |
 | 8 | AiHistory 是 AiArea 内的 200px 侧栏 | `AiArea.vue` | 在 600px 里勉强，栏宽收窄后放不下 |
 | 9 | AgentProposalInbox 是全局浮层 | `App.vue:5` | 与它所属的笔记割裂 |
 | 10 | Management 覆盖在笔记列表上方 | `SideBar.vue` `showManagement` | 收藏/标签/回收站与笔记树是遮挡关系而非平级 |
@@ -190,11 +190,34 @@ interface LayoutState {
 | 3.2 | 抽 `PanelShell.vue`（圆角/阴影/间距）+ 接入 Reka UI `Splitter` 替换手写 resizer | 1 天 | 拖拽手感改善，8px 热区 |
 | 3.3 | 拆分右栏：PluginBar → 上下文栏 + AI 栏两个独立面板 | 1.5 天 | 两者可同屏，问题 1 解决 |
 | 3.4 | 消除重复渲染：删 MainArea 内的 NoteInfArea、删 Flashcards 独立插件、AgentProposalInbox 移入上下文栏 | 1 天 | 问题 2/3/9 解决 |
-| 3.5 | Browser / LinkPreview 纳入标签页体系 | 1 天 | 问题 7 解决 |
+| 3.5 | ~~Browser / LinkPreview 纳入标签页体系~~ → 改为删除死代码 | 0.2 天 | 见下方修订说明 |
 | 3.6 | 响应式降级 + `userCollapsed`/`autoCollapsed` 双标志 + 持久化 | 1 天 | 按 §3.3 断点表逐档验证；重启保持 |
 | | **合计** | **6.5 天** | |
 
 导航栏的分段化改造（问题 10）和 AiHistory 抽屉化（问题 8）体量较小，可并入 3.3 / 3.4。
+
+### P3.5 修订说明（实施中发现）
+
+原计划把 Browser 与 LinkPreview「纳入标签页体系」。实施时查证发现前提不成立：
+
+- **LinkPreview 是死代码。** `showLinkPreview` 声明为 `ref(false)`，全仓库没有任何赋值，
+  旁边的注释「添加缺失的变量」表明它只是为了让模板不报错而补的占位。该分支永远不会渲染。
+- **Browser 的分屏是合理设计，不该改标签页。** 它是 `width: 50%` 与编辑器并排，
+  服务于剪藏场景——左边看网页、右边记笔记。改成标签页会失去「边看边记」的能力，
+  属于功能倒退。
+
+原判断来自只读 `MainArea.vue` 模板看到三者并列，未查证各自的实际形态。
+修订后的 3.5 = 删除 LinkPreview 死代码 + 保留 Browser 分屏，并把浏览器区
+与直角设计系统冲突的 8px 圆角对齐到 token。
+
+### 实施中一并修正的其他文档判断
+
+| 原文问题编号 | 修订 |
+|---|---|
+| 问题 2「NoteInfArea 双处渲染」 | 更准确的说法是：插件栏那一处是**无法触达的死分支**（无人调用 `switchPlugin('noteInfArea')`），真实入口一直是 MainArea 内部的底部横向面板 |
+| 问题 3「FlashcardsSection 双重身份」 | 它**从来不是** NoteInfArea 的 section，只是被放在该目录下当独立插件用；真正的问题是目录归属与实际使用不符 |
+| §4.2 提案作为 NoteInfArea 的 section | 提案不依附当前笔记，而 NoteInfArea 受 `v-if="currentNote"` 约束，故改为置于上下文栏顶部、与 sections 平级 |
+| §3.3 `< 780px` 导航抽屉化 | 主进程已设 `minWidth: 780`，该档不可达，未实现 |
 
 ---
 

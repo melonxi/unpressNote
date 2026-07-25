@@ -6,9 +6,6 @@
     <el-main class="main-content">
       <div class="content-wrapper">
         <MainAreaNoteEditor class="editor" ref="editorRef" />
-        <div v-if="showLinkPreview" class="link-preview-area">
-          <Text :text="linkContent" />
-        </div>
         <MainAreaBrowser />
       </div>
     </el-main>
@@ -25,7 +22,6 @@ import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
 import { useResizeObserver } from '@vueuse/core'
-import Text from './Text.vue'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
@@ -70,10 +66,6 @@ provide('toggleEditorWidth', (): void => {
     editorWidth.value = 'default'
   }
 })
-
-// 添加缺失的变量
-const showLinkPreview = ref(false)
-const linkContent = ref('')
 </script>
 
 <style scoped>
@@ -152,10 +144,4 @@ const linkContent = ref('')
   min-width: 0;
 }
 
-.link-preview-area {
-  width: 50%;
-  padding: 16px;
-  border-left: 1px solid var(--el-border-color-light);
-  overflow-y: auto;
-}
 </style>
