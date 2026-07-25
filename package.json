@@ -69,7 +69,9 @@
     "eval:rag:corpus-access": "tsx scripts/rag-diagnose-corpus-access.ts",
     "eval:rerank-batch": "tsx scripts/eval-rerank-batch-vs-single.ts",
     "eval:perf": "tsx scripts/eval-perf-baseline.ts",
-    "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.ts"
+    "eval:regen-ep-ref": "tsx scripts/regen-ep-selfcheck-reference.ts",
+    "lint:css": "tsx scripts/check-css-tokens.ts",
+    "baseline:capture": "tsx scripts/capture-design-baseline.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
