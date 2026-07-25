@@ -37,6 +37,11 @@ import SidebarToolBar from './SidebarSubcomponents/SidebarToolBar.vue'
 import SidebarNoteList from './SidebarSubcomponents/SidebarNoteList.vue'
 import SidebarStatus from './SidebarSubcomponents/SidebarStatusBar.vue'
 import SidebarManagement from './SidebarSubcomponents/SidebarManagement.vue'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
+
+const layoutStore = useLayoutStore()
+const { noteFooterHeight, noteHeaderHeight, showSidebar, sidebarWidth } = storeToRefs(layoutStore)
 
 const noteStore = useNoteStore()
 
@@ -46,10 +51,6 @@ const currentManagementView = ref('trash') // Default to trash view
 
 provide('dataLoaded', dataLoaded)
 
-inject<Ref<boolean>>('showSidebar', ref(true))
-const sidebarWidth = inject<Ref<number>>('sidebarWidth', ref(300))
-const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
 
 onMounted(async () => {
   await fetchData()

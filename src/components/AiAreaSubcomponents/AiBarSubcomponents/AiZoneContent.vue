@@ -78,10 +78,12 @@ import { useNoteStore } from '@/store/noteStore'
 import { ElMessage, ElInput, ElButton } from 'element-plus'
 import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
 import Text from '@/components/Text.vue'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
 
-const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
-const showAiHistory = inject<Ref<boolean>>('showAiHistory', ref(true))
+const layoutStore = useLayoutStore()
+const { noteFooterHeight, noteHeaderHeight, showAiHistory } = storeToRefs(layoutStore)
+
 
 const aiStore = useAIStore()
 const docChatStore = useDocChatStore()

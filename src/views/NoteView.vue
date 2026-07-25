@@ -36,7 +36,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, provide, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
+import { storeToRefs } from 'pinia'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
@@ -44,75 +45,21 @@ import NoteInfArea from '../components/NoteInfArea.vue'
 import SearchAll from '../components/SearchAll.vue'
 import { useResizeObserver } from '@vueuse/core'
 import FlashcardsSection from '../components/NoteInfAreaSubcomponents/FlashcardsSection.vue'
+import { useLayoutStore } from '@/store'
 
-type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
+// 布局状态已收编到 layoutStore，此处不再 provide —— 子组件直接用 store。
+const layoutStore = useLayoutStore()
+const {
+  sidebarWidth,
+  pluginBarWidth,
+  aiHistoryWidth,
+  showSidebar,
+  showPluginBar,
+  showAiHistory,
+  showSearchDialog,
+  currentPlugin,
+} = storeToRefs(layoutStore)
 
-// 定义响应式变量
-const noteHeaderHeight = ref('50px')
-const noteFooterHeight = ref('30px')
-const sidebarWidth = ref(300)
-const pluginBarWidth = ref(600)
-const aiHistoryWidth = ref(200)
-
-const showSidebar = ref(true)
-const showPluginBar = ref(false)
-const showAiHistory = ref(false)
-
-const currentPlugin = ref<PluginName>('aiArea')
-
-// 添加搜索对话框状态
-const showSearchDialog = ref(false)
-
-// 添加切换搜索对话框的方法
-const toggleSearch = (): void => {
-  showSearchDialog.value = !showSearchDialog.value
-}
-
-// 提供变量给子组件
-provide('noteHeaderHeight', noteHeaderHeight)
-provide('noteFooterHeight', noteFooterHeight)
-
-provide('sidebarWidth', sidebarWidth)
-provide('pluginBarWidth', pluginBarWidth)
-
-provide('showSidebar', showSidebar)
-provide('showPluginBar', showPluginBar)
-provide('showAiHistory', showAiHistory)
-
-provide('currentPlugin', currentPlugin)
-provide('toggleSearch', toggleSearch)
-
-// 切换函数
-const toggleSidebar = (): void => {
-  showSidebar.value = !showSidebar.value
-}
-
-const togglePluginBar = (): void => {
-  showPluginBar.value = !showPluginBar.value
-  if (!showPluginBar.value) {
-    showAiHistory.value = false
-  }
-}
-
-const toggleAiHistory = (): void => {
-  showAiHistory.value = !showAiHistory.value
-}
-
-const switchPlugin = (plugin: PluginName): void => {
-  currentPlugin.value = plugin
-}
-
-// 提供切换函数给子组件
-provide('toggleSidebar', toggleSidebar)
-provide('togglePluginBar', togglePluginBar)
-provide('toggleAiHistory', toggleAiHistory)
-provide('switchPlugin', switchPlugin)
-
-// 添加常量
-const MIN_SIDEBAR_WIDTH = 200
-const MIN_PLUGIN_BAR_WIDTH = 300
-
-// 调整大小函数
 const startResizing = (type: 'sidebar' | 'pluginBar', event: MouseEvent): void => {
   event.preventDefault()
   const startX = event.clientX
@@ -120,13 +67,10 @@ const startResizing = (type: 'sidebar' | 'pluginBar', event: MouseEvent): void =
 
   const resize = (mouseMoveEvent: MouseEvent): void => {
     const deltaX = mouseMoveEvent.clientX - startX
-    let newWidth: number
     if (type === 'sidebar') {
-      newWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(window.innerWidth /3, startWidth + deltaX))
-      sidebarWidth.value = newWidth
-    } else if (type === 'pluginBar') {
-      newWidth = Math.max(MIN_PLUGIN_BAR_WIDTH, Math.min(window.innerWidth *2/ 3, startWidth - deltaX))
-      pluginBarWidth.value = newWidth
+      layoutStore.setSidebarWidth(startWidth + deltaX, window.innerWidth / 3)
+    } else {
+      layoutStore.setPluginBarWidth(startWidth - deltaX, window.innerWidth * 2 / 3)
     }
   }
 
@@ -141,54 +85,29 @@ const startResizing = (type: 'sidebar' | 'pluginBar', event: MouseEvent): void =
   document.body.style.cursor = 'col-resize'
 }
 
-// 替换现有的 window resize 监听代码
 const containerRef = ref<HTMLElement | null>(null)
 
-// 使用 ResizeObserver 监听容器大小变化
 useResizeObserver(containerRef, (entries) => {
-  const entry = entries[0]
-  const { width } = entry.contentRect
-  
-  // 计算最大宽度限
-  const maxSidebarWidth = width /3
-  const maxPluginBarWidth = width *2/ 3
-  
-  // 调整宽度
-  sidebarWidth.value = Math.min(sidebarWidth.value, maxSidebarWidth)
-  pluginBarWidth.value = Math.min(pluginBarWidth.value, maxPluginBarWidth)
+  layoutStore.clampToContainer(entries[0].contentRect.width)
 })
 
-// 添加键盘事件处理函数
 const handleKeyDown = (event: KeyboardEvent): void => {
-  // 修改为不区分大小写的判断
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
-    event.preventDefault() // 阻止浏览器默认的查找行为
+    event.preventDefault()
     showSearchDialog.value = true
   }
-  // ESC 键关闭搜索框逻辑保持不变
   if (event.key === 'Escape' && showSearchDialog.value) {
     showSearchDialog.value = false
   }
 }
 
-// 组件挂载时添加事件监听
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
 })
 
-// 组件卸载时除事件监听
 onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
 })
-
-// 添加新的方法
-const openPluginBar = (): void => {
-  showPluginBar.value = true
-  currentPlugin.value = 'aiArea'
-}
-
-// 提供给子组件
-provide('openPluginBar', openPluginBar)
 </script>
 
 <style scoped>

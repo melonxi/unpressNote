@@ -33,6 +33,8 @@ const SCENES: Scene[] = [
   { name: '02-sidebar-management', clicks: ['i-icon-all-application'] },
   { name: '03-plugin-ai',         clicks: ['i-icon-brain'] },
   { name: '04-plugin-flashcards', clicks: ['i-icon-flashlamp'] },
+  // 内置浏览器默认加载 bing.com，页面内容随时间变化，因此本场景每次截图都会有差异。
+  // 做 diff 评审时只看面板框架，不要把网页区域的变化当成回归。
   { name: '05-browser',           clicks: ['i-icon-browser'] },
   { name: '06-search',            clicks: ['i-icon-search'], settleMs: 600 },
   { name: '07-settings',          clicks: ['i-icon-setting'], settleMs: 900 },

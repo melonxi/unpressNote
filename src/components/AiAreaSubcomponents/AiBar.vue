@@ -19,9 +19,12 @@ import { inject, ref, type Ref } from 'vue'
 import AiZoneToolBar from './AiBarSubcomponents/AiZoneToolBar.vue'
 import DocChatContent from './AiBarSubcomponents/DocChatContent.vue'
 import AiZoneStatusBar from './AiBarSubcomponents/AiZoneStatusBar.vue'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
 
-const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
+const layoutStore = useLayoutStore()
+const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
+
 </script>
 
 <style scoped>

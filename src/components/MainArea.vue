@@ -32,9 +32,12 @@ import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
 import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
 import Text from './Text.vue'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
 
-const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
+const layoutStore = useLayoutStore()
+const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
+
 
 const isInfoAreaVisible = ref(false)
 

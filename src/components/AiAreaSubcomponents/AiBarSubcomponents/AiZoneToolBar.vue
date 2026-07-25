@@ -43,9 +43,12 @@ import { Add as IconAdd } from '@icon-park/vue-next'
 import { useDocChatStore } from '@/store/docChatStore'
 import { storeToRefs } from 'pinia'
 import { ElMessage } from 'element-plus'
+import { useLayoutStore } from '@/store'
 
-const showAiHistory = inject<Ref<boolean>>('showAiHistory', computed(() => false))
-const toggleAiHistory = inject<() => void>('toggleAiHistory', () => {})
+const layoutStore = useLayoutStore()
+const { showAiHistory } = storeToRefs(layoutStore)
+const toggleAiHistory = layoutStore.toggleAiHistory
+
 
 const docChatStore = useDocChatStore()
 const { docChats } = storeToRefs(docChatStore)

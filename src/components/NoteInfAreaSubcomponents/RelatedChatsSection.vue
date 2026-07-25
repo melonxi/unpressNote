@@ -118,6 +118,11 @@ import { useNoteStore } from '@/store/noteStore'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { Communication, Left, LinkOne, Unlink, Plus, MoreOne } from '@icon-park/vue-next'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
+
+const layoutStore = useLayoutStore()
+const openPluginBar = layoutStore.openPluginBar
 
 interface FoundChat {
   id: string
@@ -169,7 +174,6 @@ const foundChats = ref<FoundChat[]>([])
 
 const isCreatingChat = ref(false)
 
-const openPluginBar = inject<() => void>('openPluginBar', () => {})
 
 const fetchRelatedChats = async () => {
   if (currentNoteId.value) {

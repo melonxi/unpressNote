@@ -183,16 +183,18 @@ import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlam
 import { ElMessageBox} from 'element-plus'
 import { Close } from '@element-plus/icons-vue'
 import { useGlobalStore } from '@/store'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
+
+const layoutStore = useLayoutStore()
+const { currentPlugin, showPluginBar, showSidebar } = storeToRefs(layoutStore)
+const switchPlugin = layoutStore.switchPlugin
+const togglePluginBar = layoutStore.togglePluginBar
+const toggleSearch = layoutStore.toggleSearch
+const toggleSidebar = layoutStore.toggleSidebar
 
 type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
 
-const showSidebar = inject<Ref<boolean>>('showSidebar', ref(false))
-const showPluginBar = inject<Ref<boolean>>('showPluginBar', ref(false))
-const toggleSidebar = inject<() => void>('toggleSidebar', () => {})
-const togglePluginBar = inject<() => void>('togglePluginBar', () => {})
-const switchPlugin = inject<(plugin: PluginName) => void>('switchPlugin', () => {})
-const toggleSearch = inject<() => void>('toggleSearch', () => {})
-const currentPlugin = inject<Ref<PluginName>>('currentPlugin', ref('aiArea'))
 
 // 先获取注入的值和方法
 const editorWidth = inject<Ref<string>>('editorWidth', ref('default'))

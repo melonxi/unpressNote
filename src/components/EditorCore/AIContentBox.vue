@@ -67,6 +67,11 @@ import { ElMessage } from 'element-plus';
 import emitter from '@/utils/eventBus'
 import { useNoteStore } from '@/store/noteStore'
 import { useDocChatStore } from '@/store/docChatStore'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
+
+const layoutStore = useLayoutStore()
+const openPluginBar = layoutStore.openPluginBar
 
 const props = defineProps<{
   show?: boolean
@@ -191,7 +196,6 @@ watch(() => props.initialPrompt, (newPrompt) => {
 
 const noteStore = useNoteStore()
 const docChatStore = useDocChatStore()
-const openPluginBar = inject<() => void>('openPluginBar', () => {})
 
 const copyToDocChat = async (): Promise<void> => {
   if (!prompt.value.trim()) {

@@ -53,7 +53,7 @@
     "test:security": "tsx --test 'electron/security/*.test.ts'",
     "test:mcp": "tsx --test 'electron/knowledge/*.test.ts' 'electron/mcp/*.test.ts' 'src/services/noteProposals/*.test.ts' 'src/store/agentProposalRepository.test.ts'",
     "test:metrics": "tsx --test 'src/metrics/*.test.ts'",
-    "test:store": "tsx --tsconfig tsconfig.renderer.json --test 'src/store/promptStore.test.ts' 'src/store/globalStore.test.ts' 'src/store/settingsStore.test.ts' 'src/store/aiChatStore.test.ts' 'src/store/tagStore.test.ts' 'src/store/noteOverviewStore.test.ts' 'src/store/noteStore.test.ts'",
+    "test:store": "tsx --tsconfig tsconfig.renderer.json --test 'src/store/promptStore.test.ts' 'src/store/globalStore.test.ts' 'src/store/settingsStore.test.ts' 'src/store/aiChatStore.test.ts' 'src/store/tagStore.test.ts' 'src/store/noteOverviewStore.test.ts' 'src/store/noteStore.test.ts' 'src/store/layoutStore.test.ts'",
     "test:runtime": "tsx --test 'electron/runtimePaths.test.ts' 'electron/eval/*.test.ts' 'electron/migration/*.test.ts' 'electron/workers/*.test.ts' 'scripts/eval-inference-helper.test.ts' 'scripts/rag-calibrate-readiness-thresholds.test.ts' 'scripts/rag-recall-probe-lib.test.ts'",
     "test:editor": "tsx --tsconfig tsconfig.renderer.json --test 'src/components/EditorCore/extensions/AiRewrite/*.test.ts' 'src/eval/*.test.ts'",
     "test:gate-coverage": "tsx scripts/check-test-gate-coverage.ts",

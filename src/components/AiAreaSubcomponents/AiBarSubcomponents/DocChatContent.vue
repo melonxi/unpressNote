@@ -610,10 +610,12 @@ import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
 import { diffWords, tokenize, type DiffSegment } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
+import { storeToRefs } from 'pinia'
+import { useLayoutStore } from '@/store'
 
-const noteHeaderHeight = inject<Ref<string>>('noteHeaderHeight', ref('50px'))
-const noteFooterHeight = inject<Ref<string>>('noteFooterHeight', ref('30px'))
-const showAiHistory = inject<Ref<boolean>>('showAiHistory', ref(true))
+const layoutStore = useLayoutStore()
+const { noteFooterHeight, noteHeaderHeight, showAiHistory } = storeToRefs(layoutStore)
+
 
 const docChatStore = useDocChatStore()
 const noteStore = useNoteStore()
