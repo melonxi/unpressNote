@@ -400,7 +400,7 @@ defineExpose({
 .status-text {
   margin-top: 10px;
   color: var(--accent);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .status-text.error {

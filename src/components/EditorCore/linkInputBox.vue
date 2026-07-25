@@ -118,7 +118,7 @@ input {
   padding: 6px 12px;
   border: 1px solid var(--foreground-10);
   border-radius: 4px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   outline: none;
   transition: all 0.3s;
   margin-right: 4px;
@@ -134,7 +134,7 @@ input:focus {
   border: none;
   border-radius: 4px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--foreground-60);
   transition: all 0.3s;
 }

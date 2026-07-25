@@ -286,12 +286,12 @@ const toggleWidth = (): void => {
 
 .secure-icon {
   color: var(--el-color-success);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 .insecure-icon {
   color: var(--el-color-warning);
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 /* 调整按钮大小 */
@@ -302,7 +302,7 @@ const toggleWidth = (): void => {
 }
 
 :deep(.i-icon) {
-  font-size: 16px;
+  font-size: var(--text-base);
   display: flex;
   align-items: center;
   justify-content: center;

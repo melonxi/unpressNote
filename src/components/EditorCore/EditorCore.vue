@@ -1009,7 +1009,7 @@ if (typeof window !== 'undefined') {
   box-shadow: var(--shadow-medium);
 
   .ai-rewrite-review-hint {
-    font-size: 13px;
+    font-size: var(--text-sm);
     color: var(--foreground-60);
   }
 
@@ -1017,7 +1017,7 @@ if (typeof window !== 'undefined') {
     border: none;
     border-radius: 6px;
     padding: 5px 14px;
-    font-size: 13px;
+    font-size: var(--text-sm);
     cursor: pointer;
     transition: opacity 0.15s;
 
@@ -1270,7 +1270,7 @@ ul[data-type="taskList"] {
     width: 300px;
     border: 1px solid var(--foreground-20);
     border-radius: 3px;
-    font-size: 14px;
+    font-size: var(--text-sm);
     transition: border-color 0.2s;
 
     &:focus {
@@ -1287,7 +1287,7 @@ ul[data-type="taskList"] {
     color: var(--background);
     border: none;
     border-radius: var(--radius);
-    font-size: 14px;
+    font-size: var(--text-sm);
     font-weight: 500;
     transition: background-color 0.2s;
     margin-left: 8px;
@@ -1320,7 +1320,7 @@ ul[data-type="taskList"] {
       background: none;
       border: none;
       color: var(--code-bg);
-      font-size: 14px;
+      font-size: var(--text-sm);
       font-weight: 500;
       padding: 2px 6px;
       margin: 0 2px;
@@ -1469,7 +1469,7 @@ ul[data-type="taskList"] {
       color: var(--background);
       padding: 8px 12px;
       border-radius: 4px;
-      font-size: 12px;
+      font-size: var(--text-xs);
       z-index: var(--z-tooltip);
 
       white-space: pre-wrap;
@@ -1511,7 +1511,7 @@ ul[data-type="taskList"] {
         color: var(--background);
         padding: 5px 10px;
         border-radius: 4px;
-        font-size: 12px;
+        font-size: var(--text-xs);
         white-space: nowrap;
         z-index: var(--z-tooltip);
       }
@@ -1557,7 +1557,7 @@ ul[data-type="taskList"] {
 
     &::before {
       content: 'Tab ->';
-      font-size: 12px;
+      font-size: var(--text-xs);
       margin-right: 4px;
       opacity: 0.5;
     }
@@ -1568,7 +1568,7 @@ ul[data-type="taskList"] {
       top: -20px;
       left: 50%;
       transform: translateX(-50%);
-      font-size: 12px;
+      font-size: var(--text-xs);
       background-color: var(--foreground);
       color: var(--background);
       padding: 2px 6px;

@@ -110,7 +110,7 @@ onUnmounted(() => {
   gap: 4px;
   margin-left: 15px;
   margin-right: 15px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--el-text-color-secondary);
 }
 

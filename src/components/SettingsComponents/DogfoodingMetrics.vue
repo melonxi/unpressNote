@@ -172,11 +172,11 @@ h2 {
 
 .metric-grid span {
   color: var(--foreground-50);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .metric-grid strong {
-  font-size: 22px;
+  font-size: var(--text-lg);
 }
 
 .section {

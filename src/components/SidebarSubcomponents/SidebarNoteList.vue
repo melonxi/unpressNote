@@ -689,7 +689,7 @@ const createRootNote = async () => {
 
 .custom-tree-icon {
   margin-right: 8px;
-  font-size: 16px;
+  font-size: var(--text-base);
   color: var(--gray-5);
 }
 
@@ -724,7 +724,7 @@ const createRootNote = async () => {
 }
 
 .action-icon {
-  font-size: 16px;
+  font-size: var(--text-base);
   color: var(--gray-5);
   cursor: pointer;
   margin-left: 8px;
@@ -749,12 +749,12 @@ const createRootNote = async () => {
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 100%;
 }
 
 .empty-state .el-icon {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   margin-bottom: 8px;
 }
 
@@ -766,12 +766,12 @@ const createRootNote = async () => {
 .favorite-icon {
   margin-left: 5px;
   color: var(--info);
-  font-size: 18px;
+  font-size: var(--text-md);
 }
 
 .el-dropdown-item .el-icon {
   margin-right: 5px;
-  font-size: 16px;
+  font-size: var(--text-base);
   vertical-align: middle;
 }
 
@@ -790,7 +790,7 @@ const createRootNote = async () => {
 .knowledge-base-icon {
   margin-left: 5px;
   color: var(--success);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* Ensure favorite and knowledge base icons are always visible */
@@ -807,7 +807,7 @@ const createRootNote = async () => {
 }
 
 .custom-tree-node .el-icon {
-  font-size: 16px; /* 调整大小以匹配其他图标 */
+  font-size: var(--text-base); /* 调整大小以匹配其他图标 */
 }
 
 .node-label {

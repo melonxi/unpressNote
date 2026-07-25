@@ -357,7 +357,7 @@ const createAndLinkNewChat = async () => {
 }
 
 .section-title {
-  font-size: 16px;
+  font-size: var(--text-base);
   font-weight: bold;
   color: var(--el-text-color-primary);
   margin: 0 0 0 8px;
@@ -479,7 +479,7 @@ const createAndLinkNewChat = async () => {
 }
 
 .summary-header h4 {
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--el-text-color-primary);
   margin: 0;
   line-height: 1.2;
@@ -509,7 +509,7 @@ const createAndLinkNewChat = async () => {
 
 .summary-actions .el-button {
   padding: 6px 10px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 /* 滚动条样式 */

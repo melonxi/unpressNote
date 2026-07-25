@@ -633,7 +633,7 @@ watch(prompt, (newPrompt) => {
   border-radius: 4px;
   padding: 12px;
   background-color: var(--background);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* 响应式设计 */
@@ -698,7 +698,7 @@ watch(prompt, (newPrompt) => {
 
 .compact-checkbox {
   :deep(.el-checkbox__label) {
-    font-size: 13px;
+    font-size: var(--text-sm);
     line-height: 1;
   }
   margin-bottom: 0;

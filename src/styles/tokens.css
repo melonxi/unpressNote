@@ -70,6 +70,20 @@
   --surface: var(--background);
   --overlay: oklch(from var(--foreground) l c h / 0.45);
 
+  /* ===== 字号标度 =====
+     旧的 xxxsmall…xxxlarge 九档实际几乎没人用（全项目仅 23 处），组件都在直接
+     写 px，散出 10/11/12/13/14/16/18/20/22/24/28/32 共十二个值。这里收敛为
+     九档并以 15px 为基准（设计系统 §3），旧名保留为别名，见 global.css。 */
+  --text-2xs: 11px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 15px;
+  --text-md: 17px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 28px;
+  --text-3xl: 32px;
+
   /* ===== 排版 ===== */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
                "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;

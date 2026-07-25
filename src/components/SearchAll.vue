@@ -620,7 +620,7 @@ watch(() => props.modelValue, async (newValue) => {
 }
 
 .result-title {
-  font-size: 16px;
+  font-size: var(--text-base);
   font-weight: bold;
   color: var(--el-text-color-primary);
 }
@@ -632,23 +632,23 @@ watch(() => props.modelValue, async (newValue) => {
 }
 
 .result-match-type {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--el-text-color-secondary);
 }
 
 .result-score {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--el-text-color-secondary);
 }
 
 .result-path {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--el-text-color-secondary);
   margin: 4px 0;
 }
 
 .result-preview {
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--el-text-color-regular);
   margin-top: 8px;
   line-height: 1.5;

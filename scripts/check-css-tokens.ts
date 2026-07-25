@@ -23,13 +23,16 @@ const Z_INDEX = /z-index\s*:\s*(-?\d+)/g
 // rgb()/rgba() 里直接写数字的字面色。基于 token 的 rgba(var(--foreground-rgb), .06) 合法，
 // 因此只匹配左括号后紧跟数字的形式。
 const RGB_LITERAL = /\brgba?\(\s*\d/g
+// 裸 px 字号。字号标度收敛后必须走 token，否则档位很快又会散开。
+// em/rem/% 与 inherit 属于相对写法，不在此列。
+const FONT_SIZE_PX = /font-size\s*:\s*\d+px/g
 // 颜色关键字。只在 color / background 类属性上判定，避免误伤 border-style: none 之类。
 const COLOR_KEYWORD = /(?:^|[\s;{])(?:color|background|background-color|border-color|fill|stroke)\s*:\s*(white|black)\b/g
 
 interface Violation {
   file: string
   line: number
-  kind: 'hex' | 'z-index' | 'rgb' | 'keyword'
+  kind: 'hex' | 'z-index' | 'rgb' | 'keyword' | 'font-size'
   text: string
 }
 
@@ -81,6 +84,9 @@ function scanFile(absolutePath: string): Violation[] {
       for (const hit of line.matchAll(RGB_LITERAL)) {
         violations.push({ file: relativePath, line: lineNumber, kind: 'rgb', text: hit[0] })
       }
+      for (const hit of line.matchAll(FONT_SIZE_PX)) {
+        violations.push({ file: relativePath, line: lineNumber, kind: 'font-size', text: hit[0] })
+      }
       for (const hit of line.matchAll(COLOR_KEYWORD)) {
         violations.push({ file: relativePath, line: lineNumber, kind: 'keyword', text: hit[1] })
       }
@@ -102,9 +108,10 @@ function main(): void {
   const zCount = violations.filter((v) => v.kind === 'z-index').length
   const rgbCount = violations.filter((v) => v.kind === 'rgb').length
   const keywordCount = violations.filter((v) => v.kind === 'keyword').length
+  const fontCount = violations.filter((v) => v.kind === 'font-size').length
 
   if (violations.length === 0) {
-    console.log('设计系统护栏通过：样式中无字面色值，无裸 z-index。')
+    console.log('设计系统护栏通过：样式中无字面色值、无裸 z-index、无裸 px 字号。')
     return
   }
 
@@ -117,7 +124,7 @@ function main(): void {
 
   const ranked = [...byFile.entries()].sort((a, b) => b[1].length - a[1].length)
   console.log(`裸 hex ${hexCount} 处，字面 rgb/rgba ${rgbCount} 处，颜色关键字 ${keywordCount} 处，`
-    + `裸 z-index ${zCount} 处，分布在 ${byFile.size} 个文件。`)
+    + `裸 z-index ${zCount} 处，裸 px 字号 ${fontCount} 处，分布在 ${byFile.size} 个文件。`)
   console.log('\n违规最多的 15 个文件：')
   for (const [file, list] of ranked.slice(0, 15)) {
     console.log(`  ${String(list.length).padStart(4)}  ${file}`)

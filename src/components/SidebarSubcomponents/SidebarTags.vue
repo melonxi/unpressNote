@@ -206,12 +206,12 @@ const confirmBatchDelete = (): void => {
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 100%;
 }
 
 .empty-state .el-icon {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   margin-bottom: 8px;
 }
 
@@ -266,7 +266,7 @@ const confirmBatchDelete = (): void => {
   flex: 1;
   margin: 0 10px;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .selection-mode .el-button {

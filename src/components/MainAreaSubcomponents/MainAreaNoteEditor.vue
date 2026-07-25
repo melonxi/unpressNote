@@ -158,12 +158,12 @@ const createRootNote = async (): Promise<void> => {
 }
 
 .welcome-page h1 {
-  font-size: 24px;
+  font-size: var(--text-xl);
   margin-bottom: 20px;
 }
 
 .welcome-page p {
-  font-size: 16px;
+  font-size: var(--text-base);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -185,7 +185,7 @@ const createRootNote = async (): Promise<void> => {
 }
 
 .inline-button :deep(.i-icon) {
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 :deep(.ProseMirror) {

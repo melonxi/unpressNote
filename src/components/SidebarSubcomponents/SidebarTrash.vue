@@ -310,7 +310,7 @@ const confirmBatchDelete = async () => {
 }
 
 .action-icon {
-  font-size: 16px;
+  font-size: var(--text-base);
   cursor: pointer;
   margin-left: 8px;
   flex-shrink: 0;
@@ -327,12 +327,12 @@ const confirmBatchDelete = async () => {
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 100%;
 }
 
 .empty-state .el-icon {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   margin-bottom: 8px;
 }
 

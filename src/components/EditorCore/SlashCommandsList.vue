@@ -235,7 +235,7 @@ export default defineComponent({
 }
 
 .item-icon {
-  font-size: 16px;
+  font-size: var(--text-base);
   color: var(--foreground-60);
   margin-bottom: 2px;
   transition: all 0.3s;
@@ -247,7 +247,7 @@ export default defineComponent({
 }
 
 .item-title {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--foreground);
   font-weight: 500;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
@@ -265,11 +265,11 @@ export default defineComponent({
   }
 
   .item-icon {
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
 
   .item-title {
-    font-size: 11px;
+    font-size: var(--text-2xs);
   }
 }
 
@@ -278,7 +278,7 @@ export default defineComponent({
   padding: 12px;
   text-align: center;
   color: var(--foreground);
-  font-size: 12px;
+  font-size: var(--text-xs);
   width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }

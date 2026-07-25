@@ -153,7 +153,7 @@ defineExpose({ refresh, status, needsRebuild, ragReady })
   color: var(--destructive-text);
 }
 
-.banner-icon { font-size: 16px; }
+.banner-icon { font-size: var(--text-base); }
 .banner-body { flex: 1; }
 .banner-title { font-weight: 600; }
 .banner-desc { opacity: 0.85; margin-top: 2px; }

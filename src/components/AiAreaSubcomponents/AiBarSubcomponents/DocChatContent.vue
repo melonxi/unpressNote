@@ -1336,7 +1336,7 @@ const isMarkdown = (text: string): boolean => {
 
 <style scoped>
 .chat-mode-segmented {
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 /* AI 创建笔记提案卡片（里程碑 3） */
@@ -1360,12 +1360,12 @@ const isMarkdown = (text: string): boolean => {
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .proposal-badge {
   margin-left: auto;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   font-weight: normal;
   padding: 1px 8px;
   border-radius: 10px;
@@ -1377,14 +1377,14 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .proposal-reason {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--foreground-40);
   margin-top: 4px;
 }
 
 .proposal-content-preview {
   margin-top: 6px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--foreground-60);
   white-space: pre-wrap;
   max-height: 120px;
@@ -1434,7 +1434,7 @@ const isMarkdown = (text: string): boolean => {
   border: none;
   border-radius: 4px;
   padding: 4px 14px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   cursor: pointer;
 
   &.accept { background: var(--accent); color: var(--background); }
@@ -1450,7 +1450,7 @@ const isMarkdown = (text: string): boolean => {
   border: none;
   background: none;
   color: var(--accent);
-  font-size: 12px;
+  font-size: var(--text-xs);
   cursor: pointer;
   padding: 0;
 }
@@ -1461,7 +1461,7 @@ const isMarkdown = (text: string): boolean => {
   background: var(--bg-secondary, var(--foreground-3));
   border-left: 3px solid var(--primary, var(--accent));
   border-radius: 4px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--text-secondary, var(--foreground-60));
 }
 
@@ -1489,14 +1489,14 @@ const isMarkdown = (text: string): boolean => {
 
 .tool-call-meta {
   color: var(--text-secondary, var(--foreground-40));
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .trace-toggle {
   background: transparent;
   border: 1px solid var(--border, var(--foreground-10));
   color: var(--primary, var(--accent));
-  font-size: 11px;
+  font-size: var(--text-2xs);
   padding: 2px 8px;
   border-radius: 4px;
   cursor: pointer;
@@ -1513,7 +1513,7 @@ const isMarkdown = (text: string): boolean => {
   background: var(--bg-primary, var(--background));
   border: 1px dashed var(--border, var(--foreground-10));
   border-radius: 4px;
-  font-size: 11px;
+  font-size: var(--text-2xs);
   color: var(--text-primary, var(--foreground));
 }
 
@@ -1566,7 +1566,7 @@ const isMarkdown = (text: string): boolean => {
 .trace-cand-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 11px;
+  font-size: var(--text-2xs);
 }
 
 .trace-cand-table th,
@@ -1620,7 +1620,7 @@ const isMarkdown = (text: string): boolean => {
 .empty-chat-prompt h3 {
   color: var(--text-primary);
   margin: 0;
-  font-size: 18px;
+  font-size: var(--text-md);
 }
 
 .empty-chat-prompt p {
@@ -1653,13 +1653,13 @@ const isMarkdown = (text: string): boolean => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .summary-card p {
   margin: 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -1702,7 +1702,7 @@ const isMarkdown = (text: string): boolean => {
 
 .message-role {
   font-weight: bold;
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .message-content {
@@ -1862,7 +1862,7 @@ h4.rag-note-title {
 
 /* 调整图标大小和位置 */
 .rag-switch :deep(.el-switch__icon) {
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 14px;
   width: 14px;
 }
@@ -1935,7 +1935,7 @@ h4.rag-note-title {
   margin-right: 16px;
   margin-bottom: 16px;
   box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .notes-container {
@@ -1995,7 +1995,7 @@ h4.rag-note-title {
 .section-header h5 {
   margin: 0;
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 /* 添加总结加载状态样式 */
@@ -2007,7 +2007,7 @@ h4.rag-note-title {
 }
 
 .summary-loading .el-icon {
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 /* 添加旋转动画样式 */
@@ -2072,7 +2072,7 @@ h4.rag-note-title {
 
 /* 调整下拉菜单样式 */
 :deep(.el-select-dropdown__item) {
-  font-size: 14px;
+  font-size: var(--text-sm);
   padding: 6px 12px;
 }
 

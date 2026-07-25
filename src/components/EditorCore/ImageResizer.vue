@@ -115,7 +115,7 @@ const resizeImage = (event: Event): void => {
 }
 
 .image-scale-value {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--foreground);
 }
 

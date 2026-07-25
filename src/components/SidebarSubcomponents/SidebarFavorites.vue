@@ -253,7 +253,7 @@ const confirmBatchUnfavorite = async () => {
 }
 
 .action-icon {
-  font-size: 18px;
+  font-size: var(--text-md);
   cursor: pointer;
   margin-left: 8px;
   color: var(--info);
@@ -271,12 +271,12 @@ const confirmBatchUnfavorite = async () => {
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 100%;
 }
 
 .empty-state .el-icon {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   margin-bottom: 8px;
 }
 

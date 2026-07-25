@@ -314,7 +314,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 .chat-icon,
 .action-icon {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 .chat-icon {
@@ -337,7 +337,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 
 .el-dropdown-item .el-icon {
   margin-right: 5px;
-  font-size: 16px;
+  font-size: var(--text-base);
   vertical-align: middle;
 }
 
@@ -417,7 +417,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
   padding: 0 20px;
   height: 40px;
   line-height: 40px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--gray-5);
   transition: all 0.3s;
 }
@@ -441,7 +441,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 .knowledge-base-icon {
   margin-left: 5px;
   color: var(--success);
-  font-size: 16px;
+  font-size: var(--text-base);
   flex-shrink: 0;
   visibility: visible; /* 确保图标始终可见 */
 }
@@ -451,7 +451,7 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 .action-icon,
 .knowledge-base-icon {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: var(--text-base);
 }
 
 /* 确保图标在hover时保持可见 */
@@ -466,12 +466,12 @@ const { isInVectorStore } = storeToRefs(docChatStore)
   align-items: center;
   flex: 1;
   color: var(--el-text-color-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   height: 100%;
 }
 
 .empty-state .el-icon {
-  font-size: 32px;
+  font-size: var(--text-3xl);
   margin-bottom: 8px;
 }
 
@@ -489,6 +489,6 @@ const { isInVectorStore } = storeToRefs(docChatStore)
 
 /* 确保图标大小一致 */
 .search-container :deep(.el-input__prefix) {
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 </style>

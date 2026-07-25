@@ -158,7 +158,7 @@ watch(() => props.editor, (newEditor) => {
 
 .outline-header h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-sm);
   color: var(--el-text-color-primary);
   display: flex;
   align-items: center;
@@ -179,7 +179,7 @@ watch(() => props.editor, (newEditor) => {
 
 .outline-item {
   padding: 6px 16px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--el-text-color-regular);
   cursor: pointer;
   transition: all 0.3s;
@@ -189,7 +189,7 @@ watch(() => props.editor, (newEditor) => {
 }
 
 .heading-level {
-  font-size: 11px;
+  font-size: var(--text-2xs);
   padding: 2px 4px;
   background-color: var(--el-fill-color);
   border-radius: 4px;
@@ -211,7 +211,7 @@ watch(() => props.editor, (newEditor) => {
   padding: 16px;
   text-align: center;
   color: var(--el-text-color-secondary);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .heading-text {

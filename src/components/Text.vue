@@ -104,7 +104,7 @@ window.handleMarkdownLink = (url) => {
   background-color: transparent;
   color: var(--code-fg);
   padding: 0;
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
