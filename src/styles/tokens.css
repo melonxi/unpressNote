@@ -128,6 +128,22 @@
   --z-floating-menu: 400;
   --z-splash: 600;
 
+  /* ===== 代码高亮 =====
+     语法着色需要多个可区分的色相，属功能性需求而非品牌表达，6 色系统里
+     只有 4 个彩色不够用，强行映射会让代码失去可读性。因此单列一组 token。
+     代码块固定深色（VS Code 风格），明暗主题下都成立，故不随 .dark 变化。 */
+  --code-bg: oklch(0.22 0.005 270);
+  --code-inline-bg: oklch(0.28 0.005 270);
+  --code-header-bg: oklch(0.25 0.005 270);
+  --code-border: oklch(0.33 0.005 270);
+  --code-fg: oklch(0.86 0.005 270);
+  --code-keyword: oklch(0.72 0.12 250);
+  --code-string: oklch(0.78 0.10 50);
+  --code-comment: oklch(0.65 0.10 140);
+  --code-function: oklch(0.87 0.11 95);
+  --code-number: oklch(0.85 0.09 140);
+  --code-class: oklch(0.80 0.11 175);
+
   /* ===== 动效 ===== */
   --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration-fast: 0.16s;

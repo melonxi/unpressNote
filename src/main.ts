@@ -10,6 +10,13 @@ import { useTheme } from './composables/useTheme'
 import './styles/tokens.css'
 import 'element-plus/dist/index.css'
 import './styles/element-plus-theme.css'
+// Markdown 渲染：github-markdown-css 提供排版，随后由 markdown-theme.css
+// 把颜色改写为设计系统 token。此前这两份样式是从 CDN @import 的，
+// 离线时会整个失效——对本地优先的笔记应用是硬伤，且 KaTeX 的 CDN 版本
+// （0.15.6）与本地依赖（0.16.x）也不一致。
+import 'katex/dist/katex.min.css'
+import 'github-markdown-css/github-markdown-light.css'
+import './styles/markdown-theme.css'
 import './styles/global.css'
 
 // 主题需在挂载前解析，否则首帧会闪一下浅色再切到深色。

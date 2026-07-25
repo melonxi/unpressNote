@@ -81,53 +81,50 @@ window.handleMarkdownLink = (url) => {
 </template>
 
 <style>
-@import url(https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.15.6/katex.min.css);
-@import url(https://cdnjs.cloudflare.com/ajax/libs/github-markdown-css/5.1.0/github-markdown.min.css);
-
 .markdown-body {
   background-color: transparent;
-  font-size: 14px;
+  font-size: var(--font-size-xsmall);
 }
 
 .markdown-body pre {
-  background-color: #1e1e1e; /* VS Code 深色主题背景色 */
-  border-radius: 6px;
+  background-color: var(--code-bg);
+  border-radius: var(--radius);
   margin-bottom: 16px;
 }
 
 .markdown-body code {
-  background-color: #2c2c2c; /* 稍微亮一点的背景色用于内联代码 */
-  color: #d4d4d4; /* VS Code 默认文本颜色 */
+  background-color: var(--code-inline-bg);
+  color: var(--code-fg);
   padding: 0.2em 0.4em;
-  border-radius: 3px;
+  border-radius: var(--radius);
   font-family: 'Consolas', 'Courier New', monospace; /* VS Code 默认字体 */
 }
 
 .markdown-body pre code {
   background-color: transparent;
-  color: #d4d4d4; /* 保持与 VS Code 一致的文本颜色 */
+  color: var(--code-fg);
   padding: 0;
   font-size: 14px;
   line-height: 1.5;
 }
 
 /* 添加一些语法高亮样式 */
-.hljs-keyword { color: #569cd6; }
-.hljs-string { color: #ce9178; }
-.hljs-comment { color: #6a9955; }
-.hljs-function { color: #dcdcaa; }
-.hljs-number { color: #b5cea8; }
-.hljs-class { color: #4ec9b0; }
+.hljs-keyword { color: var(--code-keyword); }
+.hljs-string { color: var(--code-string); }
+.hljs-comment { color: var(--code-comment); }
+.hljs-function { color: var(--code-function); }
+.hljs-number { color: var(--code-number); }
+.hljs-class { color: var(--code-class); }
 
 /* 调整代码块头部样式 */
 .code-block-header {
-  background-color: #252526; /* 稍微亮一点的背景色 */
-  border-bottom: 1px solid #3c3c3c;
-  border-top-left-radius: 6px;
-  border-top-right-radius: 6px;
+  background-color: var(--code-header-bg);
+  border-bottom: 1px solid var(--code-border);
+  border-top-left-radius: var(--radius);
+  border-top-right-radius: var(--radius);
 }
 
 .code-block-wrapper {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-minimal);
 }
 </style>

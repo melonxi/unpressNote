@@ -157,6 +157,7 @@
     "element-plus": "^2.8.4",
     "flexsearch": "^0.7.43",
     "fuse.js": "^7.0.0",
+    "github-markdown-css": "^5.9.0",
     "highlight.js": "^11.10.0",
     "html2canvas": "^1.4.1",
     "html2pdf.js": "^0.14.0",
