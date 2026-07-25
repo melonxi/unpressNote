@@ -71,7 +71,7 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const openPluginBar = layoutStore.openPluginBar
+const openPluginBar = layoutStore.openChat
 
 const props = defineProps<{
   show?: boolean

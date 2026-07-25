@@ -22,27 +22,43 @@
       </PanelShell>
     </SplitterPanel>
 
-    <PanelSash v-if="showPluginBar" />
+    <PanelSash v-if="showContext" />
 
     <SplitterPanel
-      v-if="showPluginBar"
+      v-if="showContext"
       :order="3"
       size-unit="px"
-      :default-size="pluginBarWidth"
-      :min-size="PLUGIN_BAR_MIN_WIDTH"
-      @resize="onPluginBarResize"
+      :default-size="contextWidth"
+      :min-size="CONTEXT_MIN_WIDTH"
+      :max-size="CONTEXT_MAX_WIDTH"
+      @resize="onContextResize"
+    >
+      <PanelShell :edge="showChat ? 'none' : 'right'">
+        <div class="side-panel">
+          <NoteInfArea />
+        </div>
+      </PanelShell>
+    </SplitterPanel>
+
+    <PanelSash v-if="showChat" />
+
+    <SplitterPanel
+      v-if="showChat"
+      :order="4"
+      size-unit="px"
+      :default-size="chatWidth"
+      :min-size="CHAT_MIN_WIDTH"
+      :max-size="CHAT_MAX_WIDTH"
+      @resize="onChatResize"
     >
       <PanelShell edge="right">
-        <div class="plugin-bar">
+        <div class="side-panel">
           <AiArea
-            v-show="currentPlugin === 'aiArea'"
-            :aiAreaWidth="pluginBarWidth"
+            :aiAreaWidth="chatWidth"
             :aiHistoryWidth="aiHistoryWidth"
             :showAiHistory="showAiHistory"
             @updateAiHistoryWidth="aiHistoryWidth = $event"
           />
-          <NoteInfArea v-show="currentPlugin === 'noteInfArea'" />
-          <FlashcardsSection v-show="currentPlugin === 'flashcardsSection'" />
         </div>
       </PanelShell>
     </SplitterPanel>
@@ -63,34 +79,39 @@ import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
 import NoteInfArea from '../components/NoteInfArea.vue'
 import SearchAll from '../components/SearchAll.vue'
-import FlashcardsSection from '../components/NoteInfAreaSubcomponents/FlashcardsSection.vue'
 import PanelShell from '../components/layout/PanelShell.vue'
 import PanelSash from '../components/layout/PanelSash.vue'
 import { useLayoutStore } from '@/store'
-import { PLUGIN_BAR_MIN_WIDTH, SIDEBAR_MIN_WIDTH } from '@/store/layoutStore'
+import {
+  CHAT_MAX_WIDTH,
+  CHAT_MIN_WIDTH,
+  CONTEXT_MAX_WIDTH,
+  CONTEXT_MIN_WIDTH,
+  EDITOR_MIN_WIDTH,
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from '@/store/layoutStore'
 
 // 布局状态已收编到 layoutStore，此处不再 provide —— 子组件直接用 store。
 const layoutStore = useLayoutStore()
 const {
   sidebarWidth,
-  pluginBarWidth,
+  contextWidth,
+  chatWidth,
   aiHistoryWidth,
   showSidebar,
-  showPluginBar,
+  showContext,
+  showChat,
   showAiHistory,
   showSearchDialog,
-  currentPlugin,
 } = storeToRefs(layoutStore)
 
-const SIDEBAR_MAX_WIDTH = 480
-/** 编辑器最小宽度，见 docs/next/frontend-layout-redesign.md §3.2 */
-const EDITOR_MIN_WIDTH = 440
-
-/** 侧栏或插件栏收起时，主面板就接管了那一侧的窗口边缘，圆角要跟着变大。 */
+/** 侧栏或右侧面板收起时，主面板就接管了那一侧的窗口边缘，圆角要跟着变大。 */
 const mainPanelEdge = computed<'left' | 'right' | 'both' | 'none'>(() => {
-  if (!showSidebar.value && !showPluginBar.value) return 'both'
+  const rightOccupied = showContext.value || showChat.value
+  if (!showSidebar.value && !rightOccupied) return 'both'
   if (!showSidebar.value) return 'left'
-  if (!showPluginBar.value) return 'right'
+  if (!rightOccupied) return 'right'
   return 'none'
 })
 
@@ -98,8 +119,12 @@ function onSidebarResize(size: number): void {
   sidebarWidth.value = Math.round(size)
 }
 
-function onPluginBarResize(size: number): void {
-  pluginBarWidth.value = Math.round(size)
+function onContextResize(size: number): void {
+  contextWidth.value = Math.round(size)
+}
+
+function onChatResize(size: number): void {
+  chatWidth.value = Math.round(size)
 }
 
 const containerRef = ref<HTMLElement | null>(null)
@@ -141,7 +166,7 @@ onUnmounted(() => {
   background-color: var(--foreground-3);
 }
 
-.plugin-bar {
+.side-panel {
   height: 100%;
   overflow: hidden;
 }

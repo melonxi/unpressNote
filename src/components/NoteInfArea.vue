@@ -12,7 +12,7 @@
     </transition>
   </div>
   <div v-else class="empty-state">
-    <p>No note selected</p>
+    <p>未选择笔记</p>
   </div>
 </template>
 
@@ -23,6 +23,7 @@ import { useNoteStore } from '@/store/noteStore'
 import SummarySection from './NoteInfAreaSubcomponents/SummarySection.vue'
 import RelatedChatsSection from './NoteInfAreaSubcomponents/RelatedChatsSection.vue'
 import TagsSection from './NoteInfAreaSubcomponents/TagsSection.vue'
+import FlashcardsSection from './NoteInfAreaSubcomponents/FlashcardsSection.vue'
 
 const noteStore = useNoteStore()
 const currentNoteId = computed(() => noteStore.currentNoteId)
@@ -31,7 +32,7 @@ const currentNote = computed(() => (
 ))
 
 interface NoteInfoSection {
-  name: 'summary' | 'tags' | 'relatedChats'
+  name: 'summary' | 'tags' | 'flashcards' | 'relatedChats'
   title: string
   component: Component
 }
@@ -39,6 +40,7 @@ interface NoteInfoSection {
 const sections = ref<NoteInfoSection[]>([
   { name: 'summary', title: '总结', component: markRaw(SummarySection) },
   { name: 'tags', title: '标签', component: markRaw(TagsSection) },
+  { name: 'flashcards', title: '闪卡', component: markRaw(FlashcardsSection) },
   { name: 'relatedChats', title: '相关对话', component: markRaw(RelatedChatsSection) },
 ])
 

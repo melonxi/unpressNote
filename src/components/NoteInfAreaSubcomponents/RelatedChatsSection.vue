@@ -122,7 +122,7 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const openPluginBar = layoutStore.openPluginBar
+const openPluginBar = layoutStore.openChat
 
 interface FoundChat {
   id: string

@@ -148,8 +148,8 @@
         :show-arrow="false"
       >
         <el-button
-          @click="openFlashcards"
-          :class="{ 'is-active': showPluginBar && currentPlugin === 'flashcardsSection' }"
+          @click="toggleContext"
+          :class="{ 'is-active': showContext }"
           circle
         >
           <flashlamp theme="outline" />
@@ -164,8 +164,8 @@
         :show-arrow="false"
       >
         <el-button
-          @click="openAiChat"
-          :class="{ 'is-active': showPluginBar && currentPlugin === 'aiArea' }"
+          @click="toggleChat"
+          :class="{ 'is-active': showChat }"
           circle
         >
           <brain theme="outline" />
@@ -187,14 +187,11 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const { currentPlugin, showPluginBar, showSidebar } = storeToRefs(layoutStore)
-const switchPlugin = layoutStore.switchPlugin
-const togglePluginBar = layoutStore.togglePluginBar
+const { showChat, showContext, showSidebar } = storeToRefs(layoutStore)
+const toggleChat = layoutStore.toggleChat
+const toggleContext = layoutStore.toggleContext
 const toggleSearch = layoutStore.toggleSearch
 const toggleSidebar = layoutStore.toggleSidebar
-
-type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
-
 
 // 先获取注入的值和方法
 const editorWidth = inject<Ref<string>>('editorWidth', ref('default'))
@@ -309,14 +306,7 @@ const switchTab = async (tab: { props: { name?: string | number } }) => {
 }
 
 const toggleDocChat = () => {
-  if (!showPluginBar.value) {
-    // 如果插件栏是关闭的，则打开它并切换到 AI 区域
-    togglePluginBar()
-    switchPlugin('aiArea')
-  } else {
-    // 如果插件栏已经打开，则关闭它
-    togglePluginBar()
-  }
+  toggleChat()
 }
 
 const handleCommand = async (command: unknown) => {
@@ -364,33 +354,6 @@ const handleCommand = async (command: unknown) => {
   }
 }
 
-const openAiChat = () => {
-  if (!showPluginBar.value) {
-    // 插件栏关闭时，打开并切换到 AI 聊天
-    togglePluginBar()
-    switchPlugin('aiArea')
-  } else if (currentPlugin.value === 'aiArea') {
-    // 当前已是 AI 聊天时，关闭插件栏
-    togglePluginBar()
-  } else {
-    // 插件栏打开但不是 AI 聊天时，切换到 AI 聊天
-    switchPlugin('aiArea')
-  }
-}
-
-const openFlashcards = () => {
-  if (!showPluginBar.value) {
-    // 插件栏关闭时，打开并切换到闪卡
-    togglePluginBar()
-    switchPlugin('flashcardsSection')
-  } else if (currentPlugin.value === 'flashcardsSection') {
-    // 当前已是闪卡时，关闭插件栏
-    togglePluginBar()
-  } else {
-    // 插件栏打开但不是闪卡时，切换到闪卡
-    switchPlugin('flashcardsSection')
-  }
-}
 
 const globalStore = useGlobalStore()
 

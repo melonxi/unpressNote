@@ -12,44 +12,73 @@ import { defineStore } from 'pinia'
  * 设计见 docs/next/frontend-layout-redesign.md §5。
  */
 
-export type PluginName = 'aiArea' | 'noteInfArea' | 'flashcardsSection'
-
 const STORAGE_KEY = 'layoutState'
 
 /** 与 docs/next/frontend-layout-redesign.md §3.2 的尺寸规格一致。 */
-export const SIDEBAR_MIN_WIDTH = 200
-export const PLUGIN_BAR_MIN_WIDTH = 300
+export const SIDEBAR_MIN_WIDTH = 240
+export const SIDEBAR_MAX_WIDTH = 400
+export const CONTEXT_MIN_WIDTH = 240
+export const CONTEXT_MAX_WIDTH = 420
+export const CHAT_MIN_WIDTH = 320
+export const CHAT_MAX_WIDTH = 640
+export const EDITOR_MIN_WIDTH = 440
 
 interface PersistedLayout {
   sidebarWidth: number
-  pluginBarWidth: number
+  contextWidth: number
+  chatWidth: number
   aiHistoryWidth: number
   showSidebar: boolean
-  showPluginBar: boolean
-  currentPlugin: PluginName
+  showContext: boolean
+  showChat: boolean
 }
 
 const DEFAULTS: PersistedLayout = {
-  sidebarWidth: 300,
-  pluginBarWidth: 600,
+  sidebarWidth: 280,
+  contextWidth: 280,
+  chatWidth: 400,
   aiHistoryWidth: 200,
   showSidebar: true,
-  showPluginBar: false,
-  currentPlugin: 'aiArea',
+  showContext: false,
+  showChat: false,
 }
 
+function numberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
+function booleanOr(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+/**
+ * 读取持久化布局。
+ *
+ * 兼容 P3.3 之前的旧格式：那时右侧是单个「插件栏」，用 currentPlugin 在
+ * AI 对话 / 笔记信息 / 闪卡之间三选一。现在拆成上下文与对话两个独立面板，
+ * 旧的 pluginBarWidth 归给对话栏，showPluginBar 则按当时选中的插件归位。
+ */
 function loadPersisted(): PersistedLayout {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return { ...DEFAULTS }
-    const parsed = JSON.parse(raw) as Partial<PersistedLayout>
+    const parsed = JSON.parse(raw) as Record<string, unknown>
+
+    const legacyPluginBarOpen = booleanOr(parsed.showPluginBar, false)
+    const legacyPlugin = typeof parsed.currentPlugin === 'string' ? parsed.currentPlugin : null
+    const legacyWidth = typeof parsed.pluginBarWidth === 'number' ? parsed.pluginBarWidth : null
+
     return {
-      sidebarWidth: typeof parsed.sidebarWidth === 'number' ? parsed.sidebarWidth : DEFAULTS.sidebarWidth,
-      pluginBarWidth: typeof parsed.pluginBarWidth === 'number' ? parsed.pluginBarWidth : DEFAULTS.pluginBarWidth,
-      aiHistoryWidth: typeof parsed.aiHistoryWidth === 'number' ? parsed.aiHistoryWidth : DEFAULTS.aiHistoryWidth,
-      showSidebar: typeof parsed.showSidebar === 'boolean' ? parsed.showSidebar : DEFAULTS.showSidebar,
-      showPluginBar: typeof parsed.showPluginBar === 'boolean' ? parsed.showPluginBar : DEFAULTS.showPluginBar,
-      currentPlugin: parsed.currentPlugin ?? DEFAULTS.currentPlugin,
+      sidebarWidth: numberOr(parsed.sidebarWidth, DEFAULTS.sidebarWidth),
+      contextWidth: numberOr(parsed.contextWidth, DEFAULTS.contextWidth),
+      chatWidth: numberOr(parsed.chatWidth, legacyWidth ?? DEFAULTS.chatWidth),
+      aiHistoryWidth: numberOr(parsed.aiHistoryWidth, DEFAULTS.aiHistoryWidth),
+      showSidebar: booleanOr(parsed.showSidebar, DEFAULTS.showSidebar),
+      showContext: booleanOr(
+        parsed.showContext,
+        legacyPluginBarOpen && legacyPlugin !== null && legacyPlugin !== 'aiArea',
+      ),
+      showChat: booleanOr(parsed.showChat, legacyPluginBarOpen && legacyPlugin === 'aiArea'),
     }
   } catch {
     return { ...DEFAULTS }
@@ -65,63 +94,63 @@ export const useLayoutStore = defineStore('layout', () => {
   const noteFooterHeight = ref('30px')
 
   const sidebarWidth = ref(persisted.sidebarWidth)
-  const pluginBarWidth = ref(persisted.pluginBarWidth)
+  const contextWidth = ref(persisted.contextWidth)
+  const chatWidth = ref(persisted.chatWidth)
   const aiHistoryWidth = ref(persisted.aiHistoryWidth)
 
   const showSidebar = ref(persisted.showSidebar)
-  const showPluginBar = ref(persisted.showPluginBar)
+  const showContext = ref(persisted.showContext)
+  const showChat = ref(persisted.showChat)
   const showAiHistory = ref(false)   // 会话内状态，不持久化
   const showSearchDialog = ref(false)
-
-  const currentPlugin = ref<PluginName>(persisted.currentPlugin)
 
   function toggleSidebar(): void {
     showSidebar.value = !showSidebar.value
   }
 
-  function togglePluginBar(): void {
-    showPluginBar.value = !showPluginBar.value
-    if (!showPluginBar.value) showAiHistory.value = false
+  /** 笔记上下文栏（摘要 / 标签 / 闪卡 / 相关对话）。 */
+  function toggleContext(): void {
+    showContext.value = !showContext.value
+  }
+
+  /** AI 对话栏。与上下文栏彼此独立，可同屏。 */
+  function toggleChat(): void {
+    showChat.value = !showChat.value
+    if (!showChat.value) showAiHistory.value = false
+  }
+
+  function openChat(): void {
+    showChat.value = true
   }
 
   function toggleAiHistory(): void {
     showAiHistory.value = !showAiHistory.value
   }
 
-  function switchPlugin(plugin: PluginName): void {
-    currentPlugin.value = plugin
-  }
-
-  function openPluginBar(): void {
-    showPluginBar.value = true
-    currentPlugin.value = 'aiArea'
-  }
-
   function toggleSearch(): void {
     showSearchDialog.value = !showSearchDialog.value
   }
 
-  function setSidebarWidth(width: number, maxWidth: number): void {
-    sidebarWidth.value = Math.max(SIDEBAR_MIN_WIDTH, Math.min(maxWidth, width))
+  function setSidebarWidth(width: number): void {
+    sidebarWidth.value = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, width))
   }
 
-  function setPluginBarWidth(width: number, maxWidth: number): void {
-    pluginBarWidth.value = Math.max(PLUGIN_BAR_MIN_WIDTH, Math.min(maxWidth, width))
+  function setContextWidth(width: number): void {
+    contextWidth.value = Math.max(CONTEXT_MIN_WIDTH, Math.min(CONTEXT_MAX_WIDTH, width))
   }
 
-  /** 容器尺寸变化时收敛宽度上限，避免面板超出可视区。 */
-  function clampToContainer(containerWidth: number): void {
-    sidebarWidth.value = Math.min(sidebarWidth.value, containerWidth / 3)
-    pluginBarWidth.value = Math.min(pluginBarWidth.value, containerWidth * 2 / 3)
+  function setChatWidth(width: number): void {
+    chatWidth.value = Math.max(CHAT_MIN_WIDTH, Math.min(CHAT_MAX_WIDTH, width))
   }
 
   const snapshot = computed<PersistedLayout>(() => ({
     sidebarWidth: sidebarWidth.value,
-    pluginBarWidth: pluginBarWidth.value,
+    contextWidth: contextWidth.value,
+    chatWidth: chatWidth.value,
     aiHistoryWidth: aiHistoryWidth.value,
     showSidebar: showSidebar.value,
-    showPluginBar: showPluginBar.value,
-    currentPlugin: currentPlugin.value,
+    showContext: showContext.value,
+    showChat: showChat.value,
   }))
 
   let persistTimer: ReturnType<typeof setTimeout> | null = null
@@ -140,22 +169,23 @@ export const useLayoutStore = defineStore('layout', () => {
     noteHeaderHeight,
     noteFooterHeight,
     sidebarWidth,
-    pluginBarWidth,
+    contextWidth,
+    chatWidth,
     aiHistoryWidth,
     showSidebar,
-    showPluginBar,
+    showContext,
+    showChat,
     showAiHistory,
     showSearchDialog,
-    currentPlugin,
     toggleSidebar,
-    togglePluginBar,
+    toggleContext,
+    toggleChat,
+    openChat,
     toggleAiHistory,
     toggleSearch,
-    switchPlugin,
-    openPluginBar,
     setSidebarWidth,
-    setPluginBarWidth,
-    clampToContainer,
+    setContextWidth,
+    setChatWidth,
   }
 })
 

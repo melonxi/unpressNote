@@ -11,11 +11,6 @@
         </div>
         <MainAreaBrowser />
       </div>
-      <transition name="slide-fade">
-        <div v-if="isInfoAreaVisible" class="info-area">
-          <NoteInfArea />
-        </div>
-      </transition>
     </el-main>
     <el-footer :height="noteFooterHeight" class="main-footer">
       <MainAreaStatusBar />
@@ -29,7 +24,6 @@ import MainAreaTabBar from './MainAreaSubcomponents/MainAreaTabBar.vue'
 import MainAreaNoteEditor from './MainAreaSubcomponents/MainAreaNoteEditor.vue'
 import MainAreaStatusBar from './MainAreaSubcomponents/MainAreaStatusBar.vue'
 import MainAreaBrowser from './MainAreaSubcomponents/MainAreaBrowser.vue'
-import NoteInfArea from './NoteInfArea.vue'
 import { useResizeObserver } from '@vueuse/core'
 import Text from './Text.vue'
 import { storeToRefs } from 'pinia'
@@ -39,15 +33,10 @@ const layoutStore = useLayoutStore()
 const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 
 
-const isInfoAreaVisible = ref(false)
 
-const toggleInfoArea = (): void => {
-  isInfoAreaVisible.value = !isInfoAreaVisible.value
-}
+
 
 // 注入搜索相关方法
-provide('isInfoAreaVisible', isInfoAreaVisible)
-provide('toggleInfoArea', toggleInfoArea)
 
 const mainAreaRef = ref<HTMLElement | null>(null)
 const editorRef = ref<(ComponentPublicInstance & { $el: HTMLElement }) | null>(null)
@@ -61,9 +50,7 @@ useResizeObserver(mainAreaRef, (entries) => {
   if (editorRef.value?.$el) {
     const headerHeight = parseFloat(noteHeaderHeight.value)
     const footerHeight = parseFloat(noteFooterHeight.value)
-    const infoAreaHeight = isInfoAreaVisible.value ? 200 : 0
-    
-    const availableHeight = height - headerHeight - footerHeight - infoAreaHeight
+    const availableHeight = height - headerHeight - footerHeight
     editorRef.value.$el.style.height = `${availableHeight}px`
   }
 })

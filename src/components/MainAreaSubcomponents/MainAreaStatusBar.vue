@@ -37,15 +37,18 @@
 
 <script setup lang="ts">
 import { computed, inject, ref, onMounted, onUnmounted, type Ref } from 'vue'
-import { useNoteStore, useGlobalStore } from '@/store'
+import { storeToRefs } from 'pinia'
+import { useNoteStore, useGlobalStore, useLayoutStore } from '@/store'
 import { Info as InfoIcon, Save as SaveIcon, Edit as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
 import { ElTooltip } from 'element-plus'
 
 const noteStore = useNoteStore()
 const globalStore = useGlobalStore()
 
-const isInfoAreaVisible = inject<Ref<boolean>>('isInfoAreaVisible', ref(false))
-const toggleInfoArea = inject<() => void>('toggleInfoArea', () => {})
+// 笔记信息已从编辑器下方的横向面板迁到右侧的上下文栏，这里改为切换该栏。
+const layoutStore = useLayoutStore()
+const { showContext: isInfoAreaVisible } = storeToRefs(layoutStore)
+const toggleInfoArea = layoutStore.toggleContext
 
 const statusMessage = computed(() => {
   return noteStore.currentNote ? `${noteStore.currentNote.title}` : ''

@@ -31,15 +31,17 @@ interface Scene {
 }
 
 const SCENES: Scene[] = [
-  { name: '01-main',              clicks: [] },
+  { name: '01-main',               clicks: [] },
   { name: '02-sidebar-management', clicks: ['i-icon-all-application'] },
-  { name: '03-plugin-ai',         clicks: ['i-icon-brain'] },
-  { name: '04-plugin-flashcards', clicks: ['i-icon-flashlamp'] },
+  { name: '03-chat',               clicks: ['i-icon-brain'] },
+  { name: '04-context',            clicks: ['i-icon-flashlamp'] },
+  // 上下文栏与对话栏同屏 —— 改造前二者互斥，这是四栏布局要解决的头号问题。
+  { name: '05-context-and-chat',   clicks: ['i-icon-flashlamp', 'i-icon-brain'] },
   // 内置浏览器默认加载 bing.com，页面内容随时间变化，因此本场景每次截图都会有差异。
   // 做 diff 评审时只看面板框架，不要把网页区域的变化当成回归。
-  { name: '05-browser',           clicks: ['i-icon-browser'] },
-  { name: '06-search',            clicks: ['i-icon-search'], settleMs: 600 },
-  { name: '07-settings',          clicks: ['i-icon-setting'], settleMs: 900 },
+  { name: '06-browser',            clicks: ['i-icon-browser'] },
+  { name: '07-search',             clicks: ['i-icon-search'], settleMs: 600 },
+  { name: '08-settings',           clicks: ['i-icon-setting'], settleMs: 900 },
 ]
 
 function httpGet(url: string): Promise<string> {
