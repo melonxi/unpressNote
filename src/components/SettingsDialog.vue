@@ -242,6 +242,6 @@ defineExpose({
 }
 
 .content-container::-webkit-scrollbar-thumb:hover {
-  background-color: var(--foreground-30);
+  background-color: var(--foreground-subtle);
 }
 </style>

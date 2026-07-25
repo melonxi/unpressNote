@@ -1378,7 +1378,7 @@ const isMarkdown = (text: string): boolean => {
 
 .proposal-reason {
   font-size: var(--text-xs);
-  color: var(--foreground-40);
+  color: var(--foreground-muted);
   margin-top: 4px;
 }
 

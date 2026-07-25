@@ -293,7 +293,7 @@ const handleInsert = (): void => {
   padding: 8px 12px;
   
   &:hover, &:focus {
-    border-color: var(--foreground-30);
+    border-color: var(--foreground-subtle);
   }
 }
 
@@ -301,7 +301,7 @@ const handleInsert = (): void => {
   font-size: var(--text-sm);
   
   &::placeholder {
-    color: var(--foreground-40);
+    color: var(--foreground-muted);
   }
 }
 

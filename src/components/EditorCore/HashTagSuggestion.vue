@@ -119,6 +119,6 @@ defineExpose({
 
 .is-new {
   font-style: italic;
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
 }
 </style>

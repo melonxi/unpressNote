@@ -47,9 +47,9 @@
 
   /* ===== 文字 ===== */
   --el-text-color-primary: var(--foreground);
-  --el-text-color-regular: var(--foreground-70);
-  --el-text-color-secondary: var(--foreground-50);
-  --el-text-color-placeholder: var(--foreground-40);
+  --el-text-color-regular: var(--foreground-80);
+  --el-text-color-secondary: var(--foreground-muted);
+  --el-text-color-placeholder: var(--foreground-subtle);
   --el-text-color-disabled: var(--foreground-30);
 
   /* ===== 边框 ===== */
@@ -84,7 +84,7 @@
 
   /* ===== 禁用态：统一用 opacity，不改色 ===== */
   --el-disabled-bg-color: transparent;
-  --el-disabled-text-color: var(--foreground-30);
+  --el-disabled-text-color: var(--foreground-subtle);
   --el-disabled-border-color: var(--foreground-10);
 }
 
@@ -103,6 +103,34 @@
 .el-message,
 .el-notification {
   z-index: var(--z-overlay) !important;
+}
+
+/* EP 分段控件未选中项默认用白字，在浅色底上几乎不可见（实测 1.14:1）。 */
+.el-segmented {
+  --el-segmented-color: var(--foreground-muted);
+  --el-segmented-bg-color: var(--foreground-5);
+  --el-segmented-item-selected-color: var(--background);
+  --el-segmented-item-selected-bg-color: var(--accent);
+  --el-segmented-item-hover-color: var(--foreground);
+  --el-segmented-item-hover-bg-color: var(--foreground-10);
+}
+
+.el-segmented__item-label {
+  color: inherit;
+}
+
+/* 分页选中项：EP 默认用硬编码白字，暗色下压在 accent 上只有 3.40:1。 */
+.el-pagination {
+  --el-pagination-button-color: var(--foreground-muted);
+  --el-pagination-hover-color: var(--accent);
+}
+
+.el-pagination .el-pager li.is-active,
+.el-pagination .el-pager li.is-active.number {
+  /* EP 自带 .el-pager li.is-active{color:var(--el-color-white)}，特异性与本规则相同，
+     靠加 .el-pagination 前缀提高一级才能压住。 */
+  background-color: var(--accent);
+  color: var(--background);
 }
 
 /* 焦点环统一为设计系统的 1px ring，替换 EP 默认的 2px 主色描边。 */
@@ -190,7 +218,7 @@
 .el-button.is-disabled:hover {
   opacity: 0.4;
   background-color: transparent;
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
 }
 
 .el-button--primary.is-disabled,

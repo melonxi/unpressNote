@@ -186,7 +186,7 @@ const menuPosition = computed<CSSProperties>(() => {
 .group-title {
   font-size: var(--text-2xs);
   font-weight: 500;
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
   padding: 2px 6px;
   margin-bottom: 2px;
 }

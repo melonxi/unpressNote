@@ -153,7 +153,7 @@ const handleConfirm = (): void => {
     border-radius: 4px;
     
     &:hover, &:focus {
-      border-color: var(--foreground-30);
+      border-color: var(--foreground-subtle);
     }
   }
 
@@ -162,7 +162,7 @@ const handleConfirm = (): void => {
     font-size: var(--text-sm);
     
     &::placeholder {
-      color: var(--foreground-40);
+      color: var(--foreground-muted);
     }
   }
 }

@@ -30,6 +30,8 @@ jobs:
       - run: npm run lint:core
       - run: npm run lint:types
       - run: npm run lint:css
+      # lint:contrast 需要启动真实 Electron 逐场景取色，而本 job 设了
+      # ELECTRON_SKIP_BINARY_DOWNLOAD，故不在此运行；改为本地发版前手动执行。
       - run: npm run test:ci
       - run: npm run build
       - run: npm run build:electron

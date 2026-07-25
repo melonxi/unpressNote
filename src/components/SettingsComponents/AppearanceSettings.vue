@@ -70,7 +70,7 @@ h3 {
 
 .setting-desc,
 .current-state {
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
   font-size: var(--font-size-xxsmall);
 }
 

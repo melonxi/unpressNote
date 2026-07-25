@@ -128,7 +128,7 @@ h2 {
 }
 
 .subtitle, .setting-row p {
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
 }
 
 .setting-row {

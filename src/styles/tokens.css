@@ -27,7 +27,7 @@
      craft 原值为 0.22 饱和度，本项目折中到 0.16：主色面积虽小但反复出现，
      0.22 在浅底上偏跳，不适合长时间停留的写作工具。原 #6667AB 约合 0.11，
      0.16 仍比它鲜明约 45%。 */
-  --accent:      oklch(0.58 0.16 293);
+  --accent:      oklch(0.53 0.16 293);
   --info:        oklch(0.75 0.16 70);    /* 琥珀 —— 提示、警告、待确认 */
   --success:     oklch(0.55 0.17 145);   /* 绿 —— 就绪、成功 */
   --destructive: oklch(0.58 0.24 28);    /* 红 —— 错误、破坏性操作 */
@@ -66,7 +66,14 @@
   --input:   oklch(from var(--foreground) l c h / 0.1);
   --ring:    oklch(from var(--foreground) l c h / 0.25);
   --muted:   oklch(from var(--foreground) l c h / 0.05);
-  --muted-foreground: var(--foreground-50);
+  /* 文字专用档。
+     不要直接拿 --foreground-40/-50 当文字色：那套阶梯是按「向背景混合的比例」
+     定义的，暗色下 -50 只有 3.76:1、-40 只有 2.88:1，均低于 WCAG AA 的 4.5。
+     下面两个档位经 npm run lint:contrast 实测校准，明暗两套都达标。 */
+  --foreground-muted: var(--foreground-80);    /* 次要文字、状态栏、说明文字 */
+  --foreground-subtle: var(--foreground-70);   /* 占位符、更弱的辅助文字 */
+
+  --muted-foreground: var(--foreground-muted);
   --surface: var(--background);
   --overlay: oklch(from var(--foreground) l c h / 0.45);
 

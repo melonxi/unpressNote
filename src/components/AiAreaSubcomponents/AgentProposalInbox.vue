@@ -79,7 +79,7 @@ const reject = async (proposalId: string): Promise<void> => {
 
 .inbox-hint, .reason {
   margin: 4px 0 0;
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
   font-size: var(--font-size-xxsmall);
 }
 
@@ -97,7 +97,7 @@ const reject = async (proposalId: string): Promise<void> => {
 }
 
 .proposal-meta {
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
   font-size: var(--font-size-xxsmall);
 }
 

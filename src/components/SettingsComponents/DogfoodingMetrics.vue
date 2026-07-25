@@ -154,7 +154,7 @@ h2 {
 }
 
 .header p, .section p {
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
 }
 
 .metric-grid {
@@ -171,7 +171,7 @@ h2 {
 }
 
 .metric-grid span {
-  color: var(--foreground-50);
+  color: var(--foreground-muted);
   font-size: var(--text-sm);
 }
 

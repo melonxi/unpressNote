@@ -1051,7 +1051,7 @@ if (typeof window !== 'undefined') {
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
-  color: var(--foreground-40);
+  color: var(--foreground-muted);
   content: attr(data-placeholder);
   float: left;
   height: 0;

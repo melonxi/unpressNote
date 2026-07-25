@@ -1051,13 +1051,13 @@ const handleStopWordInputConfirm = () => {
   cursor: not-allowed;
   background-color: var(--foreground-3);
   border-color: var(--foreground-10);
-  color: var(--foreground-40);
+  color: var(--foreground-muted);
 }
 
 :deep(.el-button.is-disabled:hover) {
   background-color: var(--foreground-3);
   border-color: var(--foreground-10);
-  color: var(--foreground-40);
+  color: var(--foreground-muted);
 }
 
 /* Notion-style overrides */
@@ -1168,7 +1168,7 @@ const handleStopWordInputConfirm = () => {
 
 .action-button:hover {
   background-color: var(--foreground-3);
-  border-color: var(--foreground-30);
+  border-color: var(--foreground-subtle);
 }
 
 .edit-button {
@@ -1244,7 +1244,7 @@ const handleStopWordInputConfirm = () => {
 
 /* Radio按钮样式优化 */
 :deep(.el-radio__inner) {
-  border-color: var(--foreground-30);
+  border-color: var(--foreground-subtle);
 }
 
 :deep(.el-radio__input.is-checked .el-radio__inner) {
