@@ -28,6 +28,8 @@ interface Scene {
   clicks: string[]
   /** 截图前额外等待毫秒 */
   settleMs?: number
+  /** 是否以深色主题截图 */
+  dark?: boolean
 }
 
 const SCENES: Scene[] = [
@@ -42,7 +44,15 @@ const SCENES: Scene[] = [
   { name: '06-browser',            clicks: ['i-icon-browser'] },
   { name: '07-search',             clicks: ['i-icon-search'], settleMs: 600 },
   { name: '08-settings',           clicks: ['i-icon-setting'], settleMs: 900 },
+
+  // 深色主题。设计系统的暗色只靠 <html>.dark 驱动，其余由 tokens.css 的
+  // color-mix 公式自动重算，因此这里直接加 class 即可，无需走设置页。
+  { name: '11-main-dark',          clicks: [], dark: true },
+  { name: '12-context-and-chat-dark', clicks: ['i-icon-flashlamp', 'i-icon-brain'], dark: true },
+  { name: '13-settings-dark',      clicks: ['i-icon-setting'], settleMs: 900, dark: true },
 ]
+
+const APPLY_DARK = `document.documentElement.classList.add('dark'); document.documentElement.style.colorScheme = 'dark';`
 
 function httpGet(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -185,6 +195,11 @@ async function main(): Promise<void> {
         mobile: false,
       })
       await delay(BOOT_SETTLE_MS)
+
+      if (scene.dark) {
+        await session.evaluate(APPLY_DARK)
+        await delay(400)
+      }
 
       for (const iconClass of scene.clicks) {
         await session.evaluate(clickScript(iconClass))

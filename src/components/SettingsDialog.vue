@@ -22,6 +22,10 @@
                 <el-icon><MagicWand theme="outline" /></el-icon>
                 <span>AI 设置</span>
               </el-menu-item>
+              <el-menu-item index="appearance">
+                <el-icon><Platte theme="outline" /></el-icon>
+                <span>外观</span>
+              </el-menu-item>
               <el-menu-item index="note">
                 <el-icon><Book theme="outline" /></el-icon>
                 <span>笔记设置</span>
@@ -44,6 +48,7 @@
           <div class="settings-content">
             <div class="content-container">
               <AISettings v-if="activeMenu === 'ai'" />
+              <AppearanceSettings v-if="activeMenu === 'appearance'" />
               <NoteSettings v-if="activeMenu === 'note'" />
               <StorageSettings v-if="activeMenu === 'storage'" />
               <McpSettings v-if="activeMenu === 'mcp'" />
@@ -59,8 +64,9 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Close, Connection, DataAnalysis } from '@element-plus/icons-vue'
-import { Book, MagicWand, DataFile } from '@icon-park/vue-next'
+import { Book, MagicWand, DataFile, Platte } from '@icon-park/vue-next'
 import AISettings from './SettingsComponents/AISettings.vue'
+import AppearanceSettings from './SettingsComponents/AppearanceSettings.vue'
 import NoteSettings from './SettingsComponents/NoteSettings.vue'
 import StorageSettings from './SettingsComponents/StorageSettings.vue'
 import McpSettings from './SettingsComponents/McpSettings.vue'

@@ -130,28 +130,48 @@ defineExpose({ refresh, status, needsRebuild, ragReady })
 </script>
 
 <style scoped>
+/**
+ * 语义色一律走 token：info（琥珀）承担提示/警告，destructive 承担错误。
+ * 底色用 color-mix 向 background 混合而非写死浅黄，这样暗色下会自动变成深琥珀，
+ * 而不是在深色界面上留一块刺眼的浅色横幅。
+ */
 .inference-banner {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: #fff7e6;
-  border-bottom: 1px solid #ffd591;
-  color: #874d00;
-  font-size: 13px;
+  background: color-mix(in oklch, var(--info) 14%, var(--background));
+  border-bottom: 1px solid color-mix(in oklch, var(--info) 40%, var(--background));
+  color: var(--info-text);
+  font-size: var(--font-size-xxsmall);
 }
+
 .inference-banner.type-error {
-  background: #fff1f0;
-  border-bottom-color: #ffa39e;
-  color: #a8071a;
+  background: color-mix(in oklch, var(--destructive) 12%, var(--background));
+  border-bottom-color: color-mix(in oklch, var(--destructive) 35%, var(--background));
+  color: var(--destructive-text);
 }
+
 .banner-icon { font-size: 16px; }
 .banner-body { flex: 1; }
 .banner-title { font-weight: 600; }
 .banner-desc { opacity: 0.85; margin-top: 2px; }
 .banner-progress { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.banner-progress .bar { flex: 1; height: 6px; background: rgba(0,0,0,0.08); border-radius: 3px; overflow: hidden; }
-.banner-progress .fill { height: 100%; background: #faad14; transition: width 200ms ease; }
+
+.banner-progress .bar {
+  flex: 1;
+  height: 6px;
+  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.banner-progress .fill {
+  height: 100%;
+  background: var(--info);
+  transition: width var(--duration-base) var(--ease-standard);
+}
+
 .banner-progress .pct { font-variant-numeric: tabular-nums; min-width: 36px; text-align: right; }
 </style>
