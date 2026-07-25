@@ -52,6 +52,7 @@ default: "bg-foreground text-background hover:bg-foreground/90"
 
 | 文件 | 作用 |
 |---|---|
+| [产品体验审计与路线](./frontend-ux-audit-and-roadmap.md) | **层次更高，建议先读**：哪些该复刻、产品层有什么问题、第一步做什么 |
 | 本文件 | 设计规格的唯一事实来源 |
 | [布局重设计](./frontend-layout-redesign.md) | 四栏布局的推导与实施记录，含 5 处实施中修正的判断 |
 | [对齐实施计划](./frontend-craft-alignment-plan.md) | 分阶段计划、决策记录、§3.5 返工清单 |
