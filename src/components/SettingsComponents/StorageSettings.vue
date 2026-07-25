@@ -322,12 +322,12 @@ onMounted(() => {
 
 .settings-card {
   border-radius: 8px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 2px color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .settings-card :deep(.el-card__header) {
   padding: 12px 16px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--foreground-10);
 }
 
 .settings-card :deep(.el-card__body) {
@@ -407,7 +407,7 @@ h3 {
 }
 
 :deep(.el-button--danger.is-plain) {
-  background-color: rgba(245, 108, 108, 0.05);
+  background-color: color-mix(in oklch, var(--destructive) 8%, var(--background));
 }
 
 :deep(.el-button--danger.is-plain:hover) {

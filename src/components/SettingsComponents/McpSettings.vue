@@ -128,7 +128,7 @@ h2 {
 }
 
 .subtitle, .setting-row p {
-  color: #6b7280;
+  color: var(--foreground-50);
 }
 
 .setting-row {
@@ -137,7 +137,7 @@ h2 {
   justify-content: space-between;
   gap: 20px;
   padding: 12px 0;
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid var(--foreground-5);
 }
 
 .setting-row p {
@@ -153,7 +153,7 @@ h2 {
 }
 
 .status-line code {
-  color: #374151;
+  color: var(--foreground-80);
 }
 
 .actions {

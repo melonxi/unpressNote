@@ -80,7 +80,7 @@ const handleMenuSelect = (index: string): void => {
   display: flex;
   flex-direction: column;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  color: #37352f;
+  color: var(--foreground);
 }
 
 .settings-header {
@@ -102,11 +102,11 @@ const handleMenuSelect = (index: string): void => {
 
 .settings-sidebar {
   width: 200px;
-  border-right: 1px solid #eaeaea;
-  background-color: #ffffff;
+  border-right: 1px solid var(--foreground-10);
+  background-color: var(--background);
   border-radius: 8px;
   padding: 8px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px color-mix(in oklch, var(--foreground) 5%, transparent);
 }
 
 .settings-menu {
@@ -118,23 +118,23 @@ const handleMenuSelect = (index: string): void => {
   flex: 1;
   overflow: auto;
   padding: 20px;
-  background-color: #fafafa;
+  background-color: var(--foreground-2);
   border-radius: 8px;
-  border: 1px solid #eaeaea;
+  border: 1px solid var(--foreground-10);
 }
 
 .notion-button {
-  background-color: #f5f5f5;
-  border: 1px solid #e0e0e0;
+  background-color: var(--foreground-3);
+  border: 1px solid var(--foreground-10);
   border-radius: 3px;
-  color: #37352f;
+  color: var(--foreground);
   padding: 8px 12px;
   font-size: 14px;
   transition: background-color 0.3s;
 }
 
 .notion-button:hover {
-  background-color: #e0e0e0;
+  background-color: var(--foreground-10);
 }
 
 :deep(.el-menu-item) {
@@ -150,13 +150,13 @@ const handleMenuSelect = (index: string): void => {
 }
 
 :deep(.el-menu-item.is-active) {
-  background-color: #f5f5f5;
-  color: #37352f;
+  background-color: var(--foreground-3);
+  color: var(--foreground);
   font-weight: 500;
 }
 
 :deep(.el-menu-item:hover) {
-  background-color: #f5f5f5 !important;
+  background-color: var(--foreground-3) !important;
 }
 
 :deep(.el-menu-item i) {

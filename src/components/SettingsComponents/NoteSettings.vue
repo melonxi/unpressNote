@@ -17,7 +17,7 @@
   padding-left: 12px;
   padding-right: 12px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  color: #37352f;
+  color: var(--foreground);
 }
 
 .settings-section {
@@ -27,7 +27,7 @@
 h3 {
   margin-bottom: 24px;
   font-size: 1.2em;
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
   font-weight: 500;
 }
 </style>

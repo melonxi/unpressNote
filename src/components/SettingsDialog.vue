@@ -100,24 +100,22 @@ defineExpose({
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 15, 15, 0.6);
+  background-color: var(--overlay);
   backdrop-filter: blur(2px);
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 9999;
+  z-index: var(--z-modal);
 }
 
 .settings-modal {
-  background: white;
-  border-radius: 12px;
+  background: var(--background);
+  border-radius: var(--panel-radius-inner);
   width: 90%;
   max-width: 1500px;
   height: 85vh;
   position: relative;
-  box-shadow: rgba(15, 15, 15, 0.05) 0px 0px 0px 1px, 
-              rgba(15, 15, 15, 0.1) 0px 3px 6px, 
-              rgba(15, 15, 15, 0.2) 0px 9px 24px;
+  box-shadow: var(--shadow-medium);
   animation: modalFadeIn 0.2s ease-out;
   overflow: hidden;
 }
@@ -141,7 +139,7 @@ defineExpose({
 
 .settings-header {
   padding: 14px 20px;
-  border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+  border-bottom: 1px solid var(--border);
 }
 
 .header-left {
@@ -153,7 +151,7 @@ defineExpose({
 .header-title {
   font-size: 16px;
   font-weight: 500;
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
   margin: 0;
 }
 
@@ -161,8 +159,8 @@ defineExpose({
   padding: 4px;
   border: none;
   background: transparent;
-  color: rgb(55, 53, 47);
-  border-radius: 3px;
+  color: var(--foreground);
+  border-radius: var(--radius);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -171,7 +169,7 @@ defineExpose({
 }
 
 .close-button:hover {
-  background-color: rgba(55, 53, 47, 0.08);
+  background-color: var(--foreground-5);
 }
 
 .settings-layout {
@@ -183,15 +181,15 @@ defineExpose({
 
 .settings-sidebar {
   width: 200px;
-  border-right: 1px solid rgba(55, 53, 47, 0.09);
+  border-right: 1px solid var(--border);
   padding: 12px 8px;
 }
 
 .settings-content {
   flex: 1;
   overflow: hidden;
-  background-color: rgb(251, 251, 250);
-  border-bottom-right-radius: 12px;
+  background-color: var(--foreground-2);
+  border-bottom-right-radius: var(--panel-radius-inner);
 }
 
 .content-container {
@@ -208,25 +206,25 @@ defineExpose({
 :deep(.el-menu-item) {
   height: 36px;
   line-height: 36px;
-  border-radius: 4px;
+  border-radius: var(--radius);
   margin: 2px 0;
   padding: 0 12px;
 }
 
 :deep(.el-menu-item.is-active) {
-  background-color: rgba(55, 53, 47, 0.08);
-  color: rgb(55, 53, 47);
+  background-color: var(--foreground-5);
+  color: var(--foreground);
   font-weight: 500;
 }
 
 :deep(.el-menu-item:hover) {
-  background-color: rgba(55, 53, 47, 0.06) !important;
+  background-color: var(--foreground-3) !important;
 }
 
 :deep(.el-menu-item i) {
   font-size: 16px;
   margin-right: 8px;
-  color: rgb(55, 53, 47, 0.8);
+  color: var(--foreground-80);
 }
 
 /* 自定义滚动条样式 */
@@ -239,11 +237,11 @@ defineExpose({
 }
 
 .content-container::-webkit-scrollbar-thumb {
-  background-color: rgba(55, 53, 47, 0.2);
+  background-color: var(--foreground-20);
   border-radius: 4px;
 }
 
 .content-container::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(55, 53, 47, 0.3);
+  background-color: var(--foreground-30);
 }
 </style>

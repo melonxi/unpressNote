@@ -32,7 +32,7 @@
           :data="paginatedChatProfiles"
           style="width: 100%"
           :max-height="tableMaxHeight"
-          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+          :header-cell-style="{ background: 'var(--background)', color: 'var(--foreground)', fontWeight: 'bold' }"
         >
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
@@ -130,7 +130,7 @@
           :data="paginatedAutocompleteProfiles"
           style="width: 100%"
           :max-height="tableMaxHeight"
-          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+          :header-cell-style="{ background: 'var(--background)', color: 'var(--foreground)', fontWeight: 'bold' }"
         >
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
@@ -228,7 +228,7 @@
           :data="paginatedEmbeddingProfiles"
           style="width: 100%"
           :max-height="tableMaxHeight"
-          :header-cell-style="{ background: '#ffffff', color: '#37352f', fontWeight: 'bold' }"
+          :header-cell-style="{ background: 'var(--background)', color: 'var(--foreground)', fontWeight: 'bold' }"
         >
           <el-table-column prop="interfaceType" label="接口类型" />
           <el-table-column prop="provider" label="提供商" />
@@ -936,7 +936,7 @@ const handleStopWordInputConfirm = () => {
   padding-left: 12px;
   padding-right: 12px;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
-  color: #37352f;
+  color: var(--foreground);
 }
 
 .search-and-add {
@@ -1003,7 +1003,7 @@ const handleStopWordInputConfirm = () => {
 
 .el-table {
   margin-bottom: 20px;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--foreground-10);
   border-radius: 3px;
 }
 
@@ -1022,7 +1022,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-table__row:hover) {
-  background-color: #f5f5f5;
+  background-color: var(--foreground-3);
 }
 
 .action-buttons {
@@ -1037,27 +1037,27 @@ const handleStopWordInputConfirm = () => {
   font-size: 12px;
   border-radius: 3px;
   transition: all 0.2s ease;
-  background-color: #ffffff;
-  border: 1px solid #e0e0e0;
-  color: #37352f;
+  background-color: var(--background);
+  border: 1px solid var(--foreground-10);
+  color: var(--foreground);
 }
 
 .action-button:hover {
-  background-color: #f5f5f5;
+  background-color: var(--foreground-3);
 }
 
 :deep(.el-button.is-disabled) {
   opacity: 0.5;
   cursor: not-allowed;
-  background-color: #f5f5f5;
-  border-color: #e0e0e0;
-  color: #999;
+  background-color: var(--foreground-3);
+  border-color: var(--foreground-10);
+  color: var(--foreground-40);
 }
 
 :deep(.el-button.is-disabled:hover) {
-  background-color: #f5f5f5;
-  border-color: #e0e0e0;
-  color: #999;
+  background-color: var(--foreground-3);
+  border-color: var(--foreground-10);
+  color: var(--foreground-40);
 }
 
 /* Notion-style overrides */
@@ -1078,17 +1078,17 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-table th) {
-  background-color: #ffffff;
+  background-color: var(--background);
   font-weight: bold;
-  color: #37352f;
+  color: var(--foreground);
 }
 
 :deep(.el-table td) {
-  color: #37352f;
+  color: var(--foreground);
 }
 
 :deep(.el-table--striped .el-table__body tr.el-table__row--striped td) {
-  background-color: #f9f9f9;
+  background-color: var(--foreground-2);
 }
 
 /* Add new styles */
@@ -1105,7 +1105,7 @@ const handleStopWordInputConfirm = () => {
 /* 更新标签页样式 */
 :deep(.el-tabs__header) {
   margin-bottom: 16px;
-  border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+  border-bottom: 1px solid var(--border);
 }
 
 :deep(.el-tabs__nav-wrap::after) {
@@ -1114,7 +1114,7 @@ const handleStopWordInputConfirm = () => {
 
 :deep(.el-tabs__item) {
   font-size: 14px;
-  color: rgba(55, 53, 47, 0.65);
+  color: var(--foreground-60);
   padding: 0 16px;
   height: 36px;
   line-height: 36px;
@@ -1122,23 +1122,23 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-tabs__item:hover) {
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
 }
 
 :deep(.el-tabs__item.is-active) {
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
   font-weight: 500;
 }
 
 :deep(.el-tabs__active-bar) {
-  background-color: rgb(55, 53, 47);
+  background-color: var(--foreground);
   height: 2px;
 }
 
 /* 更新表格式 */
 :deep(.el-table) {
-  --el-table-border-color: rgba(55, 53, 47, 0.09);
-  --el-table-header-bg-color: rgba(55, 53, 47, 0.03);
+  --el-table-border-color: var(--border);
+  --el-table-header-bg-color: var(--foreground-3);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -1147,7 +1147,7 @@ const handleStopWordInputConfirm = () => {
   background-color: var(--el-table-header-bg-color);
   border-bottom: 1px solid var(--el-table-border-color);
   font-weight: 500;
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
   padding: 8px 0;
 }
 
@@ -1162,33 +1162,33 @@ const handleStopWordInputConfirm = () => {
   padding: 0 12px;
   border-radius: 4px;
   font-size: 13px;
-  border: 1px solid rgba(55, 53, 47, 0.16);
+  border: 1px solid var(--foreground-20);
   transition: all 0.2s ease;
 }
 
 .action-button:hover {
-  background-color: rgba(55, 53, 47, 0.04);
-  border-color: rgba(55, 53, 47, 0.24);
+  background-color: var(--foreground-3);
+  border-color: var(--foreground-30);
 }
 
 .edit-button {
-  color: #1a73e8;
-  border-color: #1a73e8;
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .edit-button:hover {
-  background-color: rgba(26, 115, 232, 0.04);
-  border-color: #1a73e8;
+  background-color: color-mix(in oklch, var(--accent) 6%, var(--background));
+  border-color: var(--accent);
 }
 
 .delete-button {
-  color: #d93025;
-  border-color: #d93025;
+  color: var(--destructive);
+  border-color: var(--destructive);
 }
 
 .delete-button:hover {
-  background-color: rgba(217, 48, 37, 0.04);
-  border-color: #d93025;
+  background-color: color-mix(in oklch, var(--destructive) 6%, var(--background));
+  border-color: var(--destructive);
 }
 
 /* 更新搜索框和添加按钮样式 */
@@ -1199,15 +1199,15 @@ const handleStopWordInputConfirm = () => {
 :deep(.el-input__wrapper) {
   margin-right: 3px;
   border-radius: 6px;
-  box-shadow: 0 0 0 1px rgba(55, 53, 47, 0.16);
+  box-shadow: 0 0 0 1px var(--foreground-20);
 }
 
 :deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px rgba(55, 53, 47, 0.24);
+  box-shadow: 0 0 0 1px var(--foreground-30);
 }
 
 :deep(.el-input__wrapper.is-focus) {
-  box-shadow: 0 0 0 2px rgba(55, 53, 47, 0.16);
+  box-shadow: 0 0 0 2px var(--foreground-20);
 }
 
 .add-icon-button {
@@ -1239,21 +1239,21 @@ const handleStopWordInputConfirm = () => {
 
 :deep(.el-empty__description) {
   margin-top: 16px;
-  color: rgba(55, 53, 47, 0.65);
+  color: var(--foreground-60);
 }
 
 /* Radio按钮样式优化 */
 :deep(.el-radio__inner) {
-  border-color: rgba(55, 53, 47, 0.24);
+  border-color: var(--foreground-30);
 }
 
 :deep(.el-radio__input.is-checked .el-radio__inner) {
-  border-color: rgb(55, 53, 47);
-  background: rgb(55, 53, 47);
+  border-color: var(--foreground);
+  background: var(--foreground);
 }
 
 :deep(.el-radio__label) {
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
 }
 
 /* 添加单选按钮组样式 */
@@ -1269,7 +1269,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-radio__label) {
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
 }
 
 .required-section,
@@ -1277,24 +1277,24 @@ const handleStopWordInputConfirm = () => {
   margin-bottom: 24px;
   padding: 16px;
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--background);
 }
 
 .required-section {
-  border: 1px solid rgba(55, 53, 47, 0.16);
+  border: 1px solid var(--foreground-20);
 }
 
 .optional-section {
-  border: 1px dashed rgba(55, 53, 47, 0.16);
+  border: 1px dashed var(--foreground-20);
 }
 
 .section-title {
   font-size: 14px;
   font-weight: 500;
-  color: rgb(55, 53, 47);
+  color: var(--foreground);
   margin-bottom: 16px;
   padding-bottom: 8px;
-  border-bottom: 1px solid rgba(55, 53, 47, 0.09);
+  border-bottom: 1px solid var(--border);
   cursor: pointer;
   display: flex;
   justify-content: space-between;
@@ -1315,7 +1315,7 @@ const handleStopWordInputConfirm = () => {
 
 /* 更新表单项样式 */
 :deep(.el-form-item.is-required .el-form-item__label::before) {
-  color: #ff4d4f;
+  color: var(--destructive);
 }
 
 :deep(.el-form-item.is-required) {
@@ -1325,7 +1325,7 @@ const handleStopWordInputConfirm = () => {
 /* 添加必填项视觉提示 */
 .required-section :deep(.el-form-item.is-required) .el-form-item__label::after {
   content: " (必填)";
-  color: #ff4d4f;
+  color: var(--destructive);
   font-size: 12px;
 }
 
@@ -1345,10 +1345,10 @@ const handleStopWordInputConfirm = () => {
 .value-display {
   min-width: 45px;
   padding: 2px 8px;
-  background-color: #f5f5f5;
+  background-color: var(--foreground-3);
   border-radius: 4px;
   font-size: 12px;
-  color: #606266;
+  color: var(--foreground-60);
   text-align: center;
   flex-shrink: 0; /* 防止数值显示被压缩 */
 }
@@ -1377,7 +1377,7 @@ const handleStopWordInputConfirm = () => {
 
 .form-item-tip {
   font-size: 12px;
-  color: rgba(55, 53, 47, 0.65);
+  color: var(--foreground-60);
   margin-top: 4px;
   line-height: 1.4;
   padding-left: 2px;
@@ -1395,7 +1395,7 @@ const handleStopWordInputConfirm = () => {
 
 /* 可选配置区域的样优化 */
 .optional-section {
-  background-color: #fafafa;  /* 轻微的背景色区分 */
+  background-color: var(--foreground-2);  /* 轻微的背景色区分 */
   padding: 20px;
   border-radius: 8px;
 }
@@ -1444,7 +1444,7 @@ const handleStopWordInputConfirm = () => {
   left: 0;
   bottom: -20px;  /* 向下偏移以显示在内容下方 */
   font-size: 12px;
-  color: rgba(55, 53, 47, 0.65);
+  color: var(--foreground-60);
   line-height: 1.4;
   padding-left: 2px;
   width: 100%;  /* 确保提示文字占满宽度 */
