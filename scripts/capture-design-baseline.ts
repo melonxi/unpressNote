@@ -19,6 +19,8 @@ const DEBUG_PORT = 9223
 const USER_DATA_DIR = path.join(os.tmpdir(), 'aidoc-design-baseline')
 /** store 初始化 + 首屏渲染稳定所需时间 */
 const BOOT_SETTLE_MS = 7000
+/** 基线视口。取设计目标尺寸，需容纳四栏全开（见布局设计 §3.2 的 1270px 下限）。 */
+const VIEWPORT = { width: 1440, height: 900 }
 
 interface Scene {
   name: string
@@ -172,6 +174,14 @@ async function main(): Promise<void> {
       )
 
       session = await CdpSession.connect(await waitForTarget(port))
+      // 固定视口，让基线尺寸与主进程的默认窗口大小解耦——否则调整 BrowserWindow
+      // 尺寸就会让新旧基线不可比。deviceScaleFactor 取 1，避免 Retina 下出 2x 图。
+      await session.send('Emulation.setDeviceMetricsOverride', {
+        width: VIEWPORT.width,
+        height: VIEWPORT.height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      })
       await delay(BOOT_SETTLE_MS)
 
       for (const iconClass of scene.clicks) {

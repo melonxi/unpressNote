@@ -115,8 +115,13 @@ function markRetrievalSuccess(): void {
 function createWindow (): void {
   const evalConfig = resolveObbaseRealEvalConfig(process.env);
   const window = new BrowserWindow({
-    width: 800,
-    height: 600,
+    // 800×600 是 Electron 的默认值，从未调整过，但三栏布局（侧栏 200 + 编辑器 440
+    // + 插件栏 300 + 间距）最少需要约 960px，导致面板被迫压缩、内容溢出。
+    // 尺寸依据见 docs/next/frontend-layout-redesign.md §3.2/§3.3。
+    width: 1440,
+    height: 900,
+    minWidth: 780,
+    minHeight: 600,
     webPreferences: {
       preload: resolvePreloadPath(__dirname),
       contextIsolation: true,

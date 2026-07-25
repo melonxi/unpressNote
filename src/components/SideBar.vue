@@ -1,5 +1,5 @@
 <template>
-  <el-aside :width="`${sidebarWidth}px`" class="sidebar">
+  <el-aside width="100%" class="sidebar">
     <el-container class="sidebar-container">
       <el-header :height="noteHeaderHeight" class="sidebar-header">
         <SidebarToolBar 
@@ -41,7 +41,8 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const { noteFooterHeight, noteHeaderHeight, showSidebar, sidebarWidth } = storeToRefs(layoutStore)
+// 宽度现由外层 SplitterPanel 控制，本组件填满即可。
+const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 
 const noteStore = useNoteStore()
 

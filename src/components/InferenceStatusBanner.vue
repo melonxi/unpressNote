@@ -132,6 +132,7 @@ defineExpose({ refresh, status, needsRebuild, ragReady })
 <style scoped>
 .inference-banner {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
