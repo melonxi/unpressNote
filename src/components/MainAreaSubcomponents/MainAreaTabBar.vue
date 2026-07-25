@@ -141,19 +141,22 @@
       </el-tooltip>
 
       <el-tooltip
-        content="闪卡"
+        content="笔记信息"
         placement="bottom"
         :hide-after="0"
         :show-after="100"
         :show-arrow="false"
       >
-        <el-button
-          @click="toggleContext"
-          :class="{ 'is-active': showContext }"
-          circle
-        >
-          <flashlamp theme="outline" />
-        </el-button>
+        <!-- 提案徽标：上下文栏收起时，外部 Agent 提交的待确认提案否则无从发现 -->
+        <el-badge :value="pendingProposalCount" :hidden="pendingProposalCount === 0" :offset="[-4, 4]">
+          <el-button
+            @click="toggleContext"
+            :class="{ 'is-active': showContext }"
+            circle
+          >
+            <flashlamp theme="outline" />
+          </el-button>
+        </el-badge>
       </el-tooltip>
 
       <el-tooltip
@@ -177,7 +180,7 @@
 
 <script setup lang="ts">
 import { computed, inject, ref, type Ref } from 'vue'
-import { useNoteStore} from '@/store'
+import { useNoteStore, useAgentProposalStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser } from '@icon-park/vue-next'
 import { ElMessageBox} from 'element-plus'
@@ -190,6 +193,9 @@ const layoutStore = useLayoutStore()
 const { showChat, showContext, showSidebar } = storeToRefs(layoutStore)
 const toggleChat = layoutStore.toggleChat
 const toggleContext = layoutStore.toggleContext
+
+const agentProposalStore = useAgentProposalStore()
+const pendingProposalCount = computed(() => agentProposalStore.pendingCount)
 const toggleSearch = layoutStore.toggleSearch
 const toggleSidebar = layoutStore.toggleSidebar
 

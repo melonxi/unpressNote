@@ -34,8 +34,11 @@
       @resize="onContextResize"
     >
       <PanelShell :edge="showChat ? 'none' : 'right'">
-        <div class="side-panel">
-          <NoteInfArea />
+        <div class="side-panel side-panel--stacked">
+          <AgentProposalInbox />
+          <div class="side-panel__scroll">
+            <NoteInfArea />
+          </div>
         </div>
       </PanelShell>
     </SplitterPanel>
@@ -78,6 +81,7 @@ import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
 import AiArea from '../components/AiArea.vue'
 import NoteInfArea from '../components/NoteInfArea.vue'
+import AgentProposalInbox from '../components/AiAreaSubcomponents/AgentProposalInbox.vue'
 import SearchAll from '../components/SearchAll.vue'
 import PanelShell from '../components/layout/PanelShell.vue'
 import PanelSash from '../components/layout/PanelSash.vue'
@@ -169,6 +173,18 @@ onUnmounted(() => {
 .side-panel {
   height: 100%;
   overflow: hidden;
+}
+
+/* 提案区固定在顶部，笔记信息区自己滚动。 */
+.side-panel--stacked {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-panel__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .main-area {

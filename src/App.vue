@@ -2,14 +2,12 @@
   <InferenceStatusBanner />
   <router-view></router-view>
   <SettingsDialog ref="globalSettingsDialog" />
-  <AgentProposalInbox />
 </template>
 
 <script setup lang="ts">
 import { ref, provide, onMounted } from 'vue'
 import SettingsDialog from '@/components/SettingsDialog.vue'
 import InferenceStatusBanner from '@/components/InferenceStatusBanner.vue'
-import AgentProposalInbox from '@/components/AiAreaSubcomponents/AgentProposalInbox.vue'
 import { useNoteStore, useAIStore, useNoteOverviewStore, useTagStore, useDocChatStore, useGlobalStore, useAgentProposalStore } from '@/store'
 const globalStore = useGlobalStore()
 const noteStore = useNoteStore()
