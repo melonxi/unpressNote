@@ -44,7 +44,68 @@ default: "bg-foreground text-background hover:bg-foreground/90"
 
 浅色下黑底白字，深色下白底黑字。v0.1 把所有主操作做成紫色，是错的。
 
-### 0.2 边界
+### 0.2 接手须知（从这里开始）
+
+**只读这一个文件就能开工。** 下面是全部你需要知道的坐标。
+
+#### 相关文件
+
+| 文件 | 作用 |
+|---|---|
+| 本文件 | 设计规格的唯一事实来源 |
+| [布局重设计](./frontend-layout-redesign.md) | 四栏布局的推导与实施记录，含 5 处实施中修正的判断 |
+| [对齐实施计划](./frontend-craft-alignment-plan.md) | 分阶段计划、决策记录、§3.5 返工清单 |
+| `src/styles/tokens.css` | token 实现，改色改尺寸都在这里 |
+| `src/styles/element-plus-theme.css` | Element Plus 适配层，EP 组件的视觉都由它决定 |
+| `src/styles/global.css` | 旧变量 → token 的兼容别名层，各屏改造完可整体删除 |
+| `src/styles/markdown-theme.css` | markdown 渲染的配色（排版沿用 github-markdown-css） |
+
+#### 三道护栏，改完必须全绿
+
+```bash
+npm run lint:css        # 字面色值 / 裸 z-index / 裸 px 字号，--strict，已在 CI
+npm run lint:contrast   # WCAG AA，启动真实 Electron 逐场景取色，本地跑
+npm run baseline:capture -- --out docs/design-xxx   # 11 个场景截图，含明暗
+```
+
+`docs/design-baseline/`（改造前）与 `docs/design-current/`（当前）是成对的 1440×900 对照图。
+改动视觉后重截 `design-current` 做 diff 评审。
+
+⚠️ `lint:contrast` 不在 CI —— 它要启动真实 Electron，而 CI 的 core job 设了
+`ELECTRON_SKIP_BINARY_DOWNLOAD`。发版前手动跑。
+
+#### 当前状态一句话
+
+**token 层已落地，组件形态还没有。** 色彩/阴影/层级/面板几何/暗色/字号标度都已生效，
+但按钮、输入框、菜单这些**组件长什么样**基本还是 Element Plus 原样。
+差距清单见 §12，返工优先级见实施计划 §3.5。
+
+#### 四条硬约束
+
+1. **不引入 Tailwind。** 本项目是 Vue 3 + Element Plus，§1 的 rem 换算结果要以 px 写进 token。
+2. **Element Plus 的上限约七成。** 变量能改色彩与圆角，改不动间距节奏和交互细节。
+   要完全对齐需换 shadcn-vue（基于 reka-ui，已装但目前只用了 Splitter）。
+3. **彩色混中性色必须 `in oklab`。** 见 §2.3，用 oklch 会绕色相。
+4. **别直接拿 `--foreground-40/-50` 当文字色。** 见 §7.2，暗色下不满足 WCAG AA。
+
+#### 想查证 craft 原始规格时
+
+```bash
+gh repo clone craft-ai-agents/craft-agents-oss /tmp/craft-oss -- --depth=1
+```
+
+| 要找什么 | 去哪 |
+|---|---|
+| token 定义 | `packages/ui/src/styles/index.css` |
+| 组件规格（72 个） | `apps/electron/src/renderer/components/ui/*.tsx` |
+| 浮层样式、阴影全集 | `apps/electron/src/renderer/index.css:536-730` |
+| 面板几何常量 | `apps/electron/src/renderer/components/app-shell/panel-constants.ts` |
+| 动效参数 | `packages/ui/src/components/ui/Island.tsx` |
+| 编辑器排版（尚未借鉴） | `packages/ui/src/components/markdown/tiptap-editor.css` |
+
+**读组件规格时切记先换算**：craft 根字号是 15px，`h-9` 是 33.75px 不是 36px（§1）。
+
+### 0.3 边界
 
 craft 是 **agent 工作台**（多会话、任务看板），UnpressNote 是**本地优先的 AI 笔记应用**。**借鉴其设计系统与视觉语言，不借鉴其信息架构**。属于 agent 形态的部分（workspace 切换、多面板堆叠、kanban）明确不做，理由见 §10.3。
 
