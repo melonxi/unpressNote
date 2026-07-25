@@ -1,415 +1,448 @@
 # UnpressNote 前端设计系统（对齐 Craft Agents）
 
-版本：v0.1
+版本：v0.2
 日期：2026-07-25
-来源参考：[craft-ai-agents/craft-agents-oss](https://github.com/craft-ai-agents/craft-agents-oss) @ Apache-2.0，commit 取自 2026-07-24 的 `main`
-适用范围：`src/` 下全部 Vue 组件、`src/styles/`、Element Plus 主题层
-配套文档：[前端对齐实施计划](./frontend-craft-alignment-plan.md)
+来源：[craft-ai-agents/craft-agents-oss](https://github.com/craft-ai-agents/craft-agents-oss) @ Apache-2.0
+配套：[布局重设计](./frontend-layout-redesign.md) · [对齐实施计划](./frontend-craft-alignment-plan.md)
+
+> **v0.2 是一次重写。** v0.1 基于对 craft 的粗略阅读，导致两处关键误读，已在 §0.1 勘误。
+> 本版每条规格都标注了出处文件，凡是推断而非直接摘录的都会写明。
 
 ---
 
-## 0. 这份文档要解决什么
+## 0. 怎么读这份文档
 
-当前前端的问题不是「组件不够」，而是**没有设计系统**：`src/styles/global.css` 里是 60 多个手工调出来的 hex 值（`--gray-1` 到 `--gray-5`、`--primary-light/dark`、`--hover-primary`…），彼此没有推导关系。改一个主色要手动调二十处，加暗色模式等于重写一遍色板。
+### 0.1 v0.1 的两处误读（务必先看）
 
-Craft Agents 的做法正相反：**6 个基色 + 数学推导出全部层级**。这份文档把它的推导规则提取出来，改写成 UnpressNote 能直接用的形式。
+**误读一：把 `--radius: 0` 当成"组件全直角"。**
 
-### 0.1 必须先说清楚的边界
+craft 的 `packages/ui/src/styles/index.css:142` 确实写着 `--radius: 0rem`，但那是 **shadcn 的变量**，只作用于显式引用 `var(--radius)` 的地方。而它的组件用的是 Tailwind 内置的圆角标度：
 
-Craft Agents 是 **agent 工作台**（多会话并行、任务看板、消息网关），核心对象是 session；UnpressNote 是**本地优先的 AI 笔记应用**，核心对象是 note。两者信息架构不同，**不能整体照搬**。
+```tsx
+// apps/electron/src/renderer/components/ui/button.tsx
+"... rounded-md ..."
+// apps/electron/src/renderer/components/ui/input.tsx
+"flex h-9 w-full rounded-md border border-foreground/15 ..."
+```
 
-具体到可借鉴程度：
+craft **没有覆盖** `--radius-md`（Tailwind 默认 `0.375rem`）。所以它的按钮和输入框是**圆角**，不是直角。v0.1 据此把全项目组件圆角归零，是错的。
 
-| 层次 | 可借鉴度 | 说明 |
-|---|---|---|
-| 设计 token（色彩/阴影/层级/排版） | **完全可借鉴** | 纯 CSS 变量，框架无关，可 1:1 移植 |
-| 布局几何（面板间距/圆角嵌套/resize） | **高** | 你的 SideBar/MainArea/NoteInfArea 与它的 LeftSidebar/MainContentPanel/RightSidebar 是同构的 |
-| 动效规格（时长/缓动/弹性） | **高** | 数值可直接抄，实现换成 Vue Transition 或 @vueuse/motion |
-| 编辑器交互 | **高** | **双方都用 Tiptap**，扩展思路甚至部分逻辑可移植 |
-| 通用组件外观（按钮/输入/菜单/对话框） | 中 | 视觉规格可抄，实现要重写（React+Radix → Vue） |
-| 信息架构（多会话、看板、workspace 切换） | **低** | 属于 agent 工作台形态，笔记应用套上去是错配 |
-| 具体业务组件 | **不借鉴** | automations / messaging / browser 等与本项目无关 |
+**误读二：把 accent 当主按钮色。**
 
-**结论：借鉴 token 层和布局层，不借鉴信息架构层。**
+craft 自己的 token 注释（`packages/ui/src/styles/index.css:16`）：
 
-### 0.2 技术可行性
+```
+- accent: Brand purple (highlights, Auto mode)
+```
 
-Craft 的 token 层重度使用 `oklch()`、`color-mix()` 和相对颜色语法 `oklch(from var(--x) l c h / 0.05)`。支持情况：
+accent 是**高亮色**。主按钮用的是 foreground：
 
-| 特性 | 最低 Chromium | 本项目 |
-|---|---|---|
-| `oklch()` | 111 | ✅ |
-| `color-mix()` | 111 | ✅ |
-| 相对颜色语法 `oklch(from ...)` | 119 | ✅ |
+```tsx
+// button.tsx
+default: "bg-foreground text-background hover:bg-foreground/90"
+```
 
-本项目 Electron 32.3.3 → Chromium 128，**三项全部支持**，且 Electron 是单一确定的运行时，不存在浏览器兼容包袱。这是能直接抄 token 层的前提。
+浅色下黑底白字，深色下白底黑字。v0.1 把所有主操作做成紫色，是错的。
 
----
+### 0.2 边界
 
-## 1. 视觉语言原则
-
-从 Craft 的实现里提炼出的七条，按重要性排序：
-
-1. **6 色封顶。** 全应用只有 background、foreground、accent、info、success、destructive 六个基色。其余全部由这六个推导。禁止再引入第七个 hex 值。
-2. **层级靠混合，不靠新色。** 需要「浅一点的灰」时用 `color-mix(in oklch, var(--foreground) 5%, var(--background))`，不新增 `--gray-6`。
-3. **两种变体语义分明。** `/50` 是 alpha 透明（用于边框、hover、遮罩，会透出底下内容）；`-50` 是向背景混合的实色（用于需要不透明的场合）。混用会在叠加时出现脏色。
-4. **组件直角，容器圆角。** 组件级 `--radius: 0`，但面板级有 10px / 14px 圆角。这个反差是 Craft 视觉辨识度的主要来源——内部锐利、外壳柔和。
-5. **阴影承担边界职责。** 不用 1px border 描边，而是多层 box-shadow，第一层是 `0 0 0 1px rgba(foreground-rgb, 0.06)` 的 ring。暗色模式下阴影不透明度翻倍（0.08 → 0.15）。
-6. **暗色是一等公民。** `.dark` class 切换，六个基色各给一套值，其余推导公式完全复用。
-7. **z-index 语义化。** 从 `--z-base` 到 `--z-splash` 共 16 档，禁止裸写数字。
+craft 是 **agent 工作台**（多会话、任务看板），UnpressNote 是**本地优先的 AI 笔记应用**。**借鉴其设计系统与视觉语言，不借鉴其信息架构**。属于 agent 形态的部分（workspace 切换、多面板堆叠、kanban）明确不做，理由见 §10.3。
 
 ---
 
-## 2. Token 层（可直接落地）
+## 1. 尺寸基准：1rem = 15px
 
-以下内容替换 `src/styles/global.css` 的色彩部分。**这一段是本文档最可直接执行的产出，逐字粘贴即可生效。**
-
-### 2.1 基色与推导
+这是整个体系的地基，必须先立。
 
 ```css
-:root {
-  /* === 6 基色 === */
-  --background:  oklch(0.98 0.003 265);
-  --foreground:  oklch(0.185 0.01 270);
-  --accent:      oklch(0.58 0.22 293);   /* 紫 —— 品牌色、主操作 */
-  --info:        oklch(0.75 0.16 70);    /* 琥珀 —— 提示、待确认 */
-  --success:     oklch(0.55 0.17 145);   /* 绿 —— 就绪、成功 */
-  --destructive: oklch(0.58 0.24 28);    /* 红 —— 错误、破坏性操作 */
+/* packages/ui/src/styles/index.css:143, 288-290 */
+--font-size-base: 15px;
+html { font-size: var(--font-size-base); }
+```
 
-  /* === RGB 副本（阴影 ring 用，CSS 无法从 oklch 直接取 rgb 分量） === */
-  --foreground-rgb:  38, 36, 42;
-  --accent-rgb:      104, 78, 133;
-  --info-rgb:        180, 120, 40;
-  --success-rgb:     34, 120, 60;
-  --destructive-rgb: 180, 60, 50;
+craft 把根字号设为 15px，因此**所有 Tailwind 的 rem 类都按 15 换算**，而不是通常的 16：
 
-  /* === 文字变体（向 foreground 混合以保证对比度） === */
-  --success-text:     color-mix(in oklab, var(--success) 50%, var(--foreground));
-  --destructive-text: color-mix(in oklab, var(--destructive) 50%, var(--foreground));
-  --info-text:        color-mix(in oklab, var(--info) 50%, var(--foreground));
+| 类 | rem | 实际 px |
+|---|---|---:|
+| `h-8` | 2 | **30** |
+| `h-9` | 2.25 | **33.75** |
+| `h-10` | 2.5 | **37.5** |
+| `text-xs` | 0.75 | **11.25** |
+| `text-sm` | 0.875 | **13.13** |
+| `text-base` | 1 | **15** |
+| `rounded-sm` | 0.25 | **3.75** |
+| `rounded-md` | 0.375 | **5.63** |
+| `rounded-lg` | 0.5 | **7.5** |
+| `px-3` | 0.75 | **11.25** |
+| `py-1.5` | 0.375 | **5.63** |
+| `py-2` | 0.5 | **7.5** |
+| `gap-2` | 0.5 | **7.5** |
 
-  /* === 实色阶梯（向 background 混合） === */
-  --foreground-2:  color-mix(in oklch, var(--foreground) 2%,  var(--background));
-  --foreground-3:  color-mix(in oklch, var(--foreground) 3%,  var(--background));
-  --foreground-5:  color-mix(in oklch, var(--foreground) 5%,  var(--background));
-  --foreground-10: color-mix(in oklch, var(--foreground) 10%, var(--background));
-  --foreground-20: color-mix(in oklch, var(--foreground) 20%, var(--background));
-  --foreground-30: color-mix(in oklch, var(--foreground) 30%, var(--background));
-  --foreground-40: color-mix(in oklch, var(--foreground) 40%, var(--background));
-  --foreground-50: color-mix(in oklch, var(--foreground) 50%, var(--background));
-  --foreground-60: color-mix(in oklch, var(--foreground) 60%, var(--background));
-  --foreground-70: color-mix(in oklch, var(--foreground) 70%, var(--background));
-  --foreground-80: color-mix(in oklch, var(--foreground) 80%, var(--background));
-  --foreground-90: color-mix(in oklch, var(--foreground) 90%, var(--background));
-  --foreground-95: color-mix(in oklch, var(--foreground) 95%, var(--background));
+**本项目不引入 Tailwind**，因此这些值要以 px 形式写进 token（§7）。若日后引入 Tailwind，改设根字号即可自动对齐。
 
-  /* === 语义别名 === */
-  --border:  oklch(from var(--foreground) l c h / 0.05);
-  --input:   oklch(from var(--foreground) l c h / 0.1);
-  --ring:    oklch(from var(--foreground) l c h / 0.25);
-  --muted:   oklch(from var(--foreground) l c h / 0.05);
-  --muted-foreground: var(--foreground-50);
-  --surface: var(--background);
+---
 
-  /* === 排版 === */
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
-               "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  --font-size-base: 15px;
+## 2. 色彩系统
 
-  /* === 几何 === */
-  --radius: 0rem;
-  --spacing: 0.25rem;
+### 2.1 六个基色及其用途
 
-  /* === 阴影不透明度 === */
-  --shadow-border-opacity: 0.08;
-  --shadow-blur-opacity: 0.06;
-}
+```css
+/* packages/ui/src/styles/index.css:33-42 */
+--background:  oklch(0.98 0.003 265);   /* 浅色面 */
+--foreground:  oklch(0.185 0.01 270);   /* 文字与图标，也是主按钮底色 */
+--accent:      oklch(0.58 0.22 293);    /* 品牌紫：高亮、特定模式标识 */
+--info:        oklch(0.75 0.16 70);     /* 琥珀：提示、警告 */
+--success:     oklch(0.55 0.17 145);    /* 绿：已连接、完成 */
+--destructive: oklch(0.58 0.24 28);     /* 红：错误、失败 */
+```
 
+**用途是规格的一部分，不能只抄色值**：
+
+| 色 | craft 的用法 | 不该拿来做什么 |
+|---|---|---|
+| `foreground` | 文字、图标、**主按钮底** | — |
+| `accent` | 高亮、模式标识 | ❌ 不是主按钮色 |
+| `info` | 警告横幅、Ask 模式 | — |
+| `success` | 连接成功、勾选 | — |
+| `destructive` | 错误、破坏性操作 | — |
+
+### 2.2 两类变体，语义不同
+
+```
+/50  = 50% alpha（透明）—— 边框、hover、遮罩，会透出底下内容
+-50  = 向 background 混合 50%（实色）—— 需要不透明的场合
+```
+
+混用会在叠加时出现脏色。
+
+### 2.3 混合的插值空间（踩过坑）
+
+```css
+/* 中性色之间：oklch，色相差异可忽略 */
+--foreground-5: color-mix(in oklch, var(--foreground) 5%, var(--background));
+
+/* 彩色与中性色之间：必须 oklab */
+--success-text: color-mix(in oklab, var(--success) 50%, var(--foreground));
+```
+
+`oklch` 会沿**最短弧**插值色相。琥珀（70°）混向背景（265°）时最短路径是逆时针绕过 0°，14% 处直接落进紫色区——本项目的推理横幅曾因此整块变紫。`oklab` 是笛卡尔空间，不做色相插值。
+
+### 2.4 阶梯
+
+`--foreground-2/3/5/10/20/30/40/50/60/70/80/90/95`，均为 `color-mix(in oklch, foreground N%, background)`。
+
+⚠️ **不要直接拿低档当文字色**。本项目实测：暗色下 `-50` 只有 3.76:1、`-40` 只有 2.88:1，均低于 WCAG AA。应另设文字专用档（§7.2）。
+
+### 2.5 暗色
+
+只需重声明六个基色 + RGB 副本 + 阴影不透明度；阶梯与语义别名是基于 `var()` 的公式，会自动重算。
+
+```css
 .dark {
-  --background:  oklch(0.2 0.005 270);
-  --foreground:  oklch(0.92 0.005 270);
-  --accent:      oklch(0.65 0.20 293);
-  --info:        oklch(0.70 0.16 70);
-  --success:     oklch(0.60 0.17 145);
-  --destructive: oklch(0.70 0.19 22);
-
-  --foreground-rgb:  227, 226, 229;
-  --accent-rgb:      118, 92, 147;
-  --info-rgb:        200, 140, 60;
-  --success-rgb:     50, 140, 80;
-  --destructive-rgb: 200, 80, 70;
-
-  --shadow-border-opacity: 0.15;
-  --shadow-blur-opacity: 0.12;
-
-  /* 阶梯与语义别名全部复用 :root 的公式，无需重写 —— 
-     color-mix 会自动用新的 foreground/background 重新计算。
-     唯一需要重声明的是上面这些不能推导的量。 */
+  --background: oklch(0.2 0.005 270);
+  --foreground: oklch(0.92 0.005 270);
+  --accent:     oklch(0.65 0.20 293);
+  --shadow-border-opacity: 0.15;   /* 浅色 0.08 */
+  --shadow-blur-opacity: 0.12;     /* 浅色 0.06 */
 }
-```
-
-> **注意暗色模式的省力点**：`--foreground-*` 阶梯和 `--border` / `--input` / `--ring` 在 `.dark` 里**不需要重写**，因为它们是基于 `var(--foreground)` 和 `var(--background)` 的公式，基色一换就自动重算。Craft 原文件里重复写了一遍是冗余（它需要兼容 Tailwind 的 `@theme inline` 静态提取）；我们没有这个约束，可以省掉一半。
-
-### 2.2 阴影
-
-```css
-:root {
-  --shadow-minimal:
-    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
-    rgba(0,0,0, var(--shadow-blur-opacity)) 0 1px 1px -0.5px,
-    rgba(0,0,0, var(--shadow-blur-opacity)) 0 3px 3px -1.5px;
-
-  --shadow-flat:
-    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px;
-
-  --shadow-medium:
-    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
-    rgba(0,0,0,0.06) 0 1px 1px -0.5px,
-    rgba(0,0,0,0.06) 0 3px 3px -1.5px,
-    rgba(0,0,0,0.06) 0 6px 6px -3px,
-    rgba(0,0,0,0.04) 0 12px 12px -6px;
-
-  --shadow-hero:
-    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
-    rgba(0,0,0,0.06) 0 1px 1px -0.5px,
-    rgba(0,0,0,0.06) 0 3px 3px -1.5px,
-    rgba(0,0,0,0.06) 0 6px 6px -3px,
-    rgba(0,0,0,0.04) 0 12px 12px -6px,
-    rgba(0,0,0,0.03) 0 24px 32px -12px,
-    rgba(0,0,0,0.02) 0 48px 64px -24px;
-}
-```
-
-用途约定：`--shadow-flat` 用于列表项/内联卡片；`--shadow-minimal` 用于下拉、popover；`--shadow-medium` 用于面板、对话框；`--shadow-hero` 只用于启动页和全屏浮层。
-
-### 2.3 层级
-
-```css
-:root {
-  --z-base: 0;        --z-local: 10;      --z-sticky: 20;
-  --z-titlebar: 40;   --z-panel: 50;      --z-dropdown: 100;
-  --z-tooltip: 150;   --z-modal: 200;     --z-overlay: 300;
-  --z-fullscreen: 350;
-  --z-floating-backdrop: 390;  --z-floating-menu: 400;
-  --z-splash: 600;
-}
-```
-
-Element Plus 的 popper 默认 z-index 从 2000 起跳，需要在初始化时压到本标度内，见 §5.2。
-
-### 2.4 滚动条
-
-```css
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
-
-/* 悬停才显形的滚动条：给父元素加 .group */
-.scrollbar-hover::-webkit-scrollbar { width: 4px; }
-.scrollbar-hover::-webkit-scrollbar-thumb { background: transparent; }
-.group:hover .scrollbar-hover::-webkit-scrollbar-thumb { background: var(--border); }
 ```
 
 ---
 
-## 3. 旧变量映射表
+## 3. 圆角
 
-`src/styles/global.css` 现有变量到新 token 的对应关系。**迁移时逐条替换，替换完删除旧变量**，不要长期并存。
+**两套变量并存，别混淆**：
 
-| 旧变量 | 新 token | 备注 |
+| 变量 | 值 | 作用范围 |
 |---|---|---|
-| `--white` / `--surface-color` | `var(--background)` | |
-| `--gray-1` `#F8F9FA` | `var(--foreground-2)` | |
-| `--gray-2` `#E9ECEF` | `var(--foreground-5)` | |
-| `--gray-3` `#DEE2E6` | `var(--foreground-10)` | |
-| `--gray-4` `#CED4DA` | `var(--foreground-20)` | |
-| `--gray-5` `#373232` | `var(--foreground-90)` | |
-| `--text-primary` `#32323C` | `var(--foreground)` | |
-| `--text-secondary` `#78787E` | `var(--foreground-50)` | |
-| `--text-inverted` | `var(--background)` | 暗色下自动反转，不必再手工指定 |
-| `--border-color` `#C8C8DC` | `var(--border)` | |
-| `--border-color-dark` | `var(--foreground-20)` | |
-| `--primary-color` `#6667AB` | `var(--accent)` | 色相 285→293 基本一致，**饱和度由 0.11 提到 0.22**，会明显更鲜艳 |
-| `--primary-light` | `color-mix(in oklch, var(--accent) 60%, var(--background))` | |
-| `--primary-dark` / `--hover-primary` | `color-mix(in oklch, var(--accent) 85%, var(--foreground))` | |
-| `--background-color` `#F0F2FF` | `var(--background)` | 旧值带蓝调，新值近中性，观感会变干净 |
-| `--background-color-page` | `var(--foreground-2)` | |
-| `--hover-background` | `var(--foreground-5)` | |
-| `--error-color` | `var(--destructive)` | |
-| `--success-color` | `var(--success)` | |
-| `--warning-color` | `var(--info)` | **注意**：Craft 用 `info`（琥珀）表达警告，没有独立 warning |
-| `--info-color` `#00BCD4` | — | **废弃**。青色不在 6 色系统内，原用途归并到 `--accent` 或 `--info` |
-| `--secondary-color` 系列 | — | **废弃**。次要动作用 `--foreground-5` 底 + `--foreground` 字 |
-| `--font-size-*` 九档 | 见下 | |
+| `--radius` | `0rem` | shadcn 组件中显式引用 `var(--radius)` 的地方 |
+| Tailwind `--radius-sm/md/lg` | 未覆盖，用默认 | 组件类 `rounded-sm/md/lg` |
 
-字号从九档命名制改为基于 15px 的相对标度：
+实际观感由后者决定：
 
-| 旧 | 新 | rem |
-|---|---|---|
-| `--font-size-xxxsmall` 10px | `--text-2xs` | 0.667rem |
-| `--font-size-xxsmall` 12px | `--text-xs` | 0.8rem |
-| `--font-size-xsmall` 14px | `--text-sm` | 0.933rem |
-| `--font-size-small` 16px | `--text-base` | 1rem（=15px，**基准变小 1px**） |
-| `--font-size-medium` 18px | `--text-md` | 1.2rem |
-| `--font-size-large` 20px | `--text-lg` | 1.333rem |
-| `--font-size-xlarge` 24px | `--text-xl` | 1.6rem |
-| `--font-size-xxlarge` 28px | `--text-2xl` | 1.867rem |
-| `--font-size-xxxlarge` 32px | `--text-3xl` | 2.133rem |
+| 元素 | 类 | px（15 基准） |
+|---|---|---:|
+| 按钮、输入框、选择器、badge | `rounded-md` | 5.63 |
+| 下拉项、kbd | `rounded-sm` | 3.75 |
+| tabs 容器 | `rounded-lg` | 7.5 |
+| 浮层（dialog/popover/dropdown） | `.popover-styled` | **8**（写死） |
+| switch | `rounded-full` | 全圆 |
+| 面板外壳 | 见 §10.1 | 14 / 10 |
 
 ---
 
-## 4. 布局系统
+## 4. 阴影
 
-### 4.1 面板几何
-
-Craft 的常量（`apps/electron/src/renderer/components/app-shell/panel-constants.ts`），可直接采用：
+不用 `border` 描边，第一层 ring 承担边界职责。
 
 ```css
-:root {
-  --panel-gap: 6px;          /* 相邻面板间距 */
-  --panel-edge-inset: 6px;   /* 最外层面板到窗口边缘 */
-  --panel-radius-edge: 14px; /* 贴窗口边缘的圆角（macOS 原生圆角更大；Win/Linux 用 8px） */
-  --panel-radius-inner: 10px;/* 面板之间的内部圆角 */
-  --panel-min-width: 440px;  /* 内容面板最小宽度 */
-  --sash-hit-width: 8px;     /* resize 热区宽度 */
-  --sash-line-width: 2px;    /* resize 视觉线宽 */
+/* 浮层统一样式，apps/electron/src/renderer/index.css:714-728 */
+.popover-styled {
+  background: var(--background);
+  color: var(--foreground);
+  border-radius: 8px;
+  border: none;
+  box-shadow:
+    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
+    rgba(0,0,0, calc(var(--shadow-blur-opacity) * 0.67)) 0 1px 1px -0.5px,
+    rgba(0,0,0, calc(var(--shadow-blur-opacity) * 0.67)) 0 3px 3px 0,
+    rgba(0,0,0, calc(var(--shadow-blur-opacity) * 0.33)) 0 6px 6px 0,
+    rgba(0,0,0, calc(var(--shadow-blur-opacity) * 0.33)) 0 12px 12px 0,
+    rgba(0,0,0, calc(var(--shadow-blur-opacity) * 0.33)) 0 24px 24px 0;
 }
 ```
 
-非 macOS 平台把 `--panel-radius-edge` 覆盖为 8px（Craft 用 `isMac` 判断，我们可以在 `document.documentElement` 上挂 `data-platform`）。
-
-**关键细节**：sash 插在两个 flex item 之间时，flex gap 会生效两次（item↔sash、sash↔item），所以 sash 两侧要用 `margin: -3px`（即 `-(gap/2)`）拉回，才能让视觉间距精确等于 6px。这个坑 Craft 在注释里专门写了。
-
-### 4.2 与现有布局的对应
-
-```
-Craft                      UnpressNote 现状              动作
-─────────────────────────────────────────────────────────────────
-LeftSidebar             ↔  SideBar.vue                  面板化改造
-NavigatorPanel          ↔  SidebarNoteList.vue          并入左栏或独立面板
-MainContentPanel        ↔  MainArea.vue                 面板化 + 圆角
-RightSidebar            ↔  NoteInfArea.vue              面板化 + 可折叠
-（chat 在主面板内）      ↔  AiArea.vue                   保持，改用新 token
-TopBar                  ↔  MainAreaTabBar.vue           视觉对齐
-```
-
-结构本身是同构的，**不需要重排信息架构**，主要工作是把「贴边填满」的排版改成「带间距的圆角面板」。
-
-### 4.3 不采用的部分
-
-- **PanelStackContainer 的多面板堆叠**：Craft 用它支持同屏多 session 并行，笔记应用没有这个需求，采用会徒增复杂度（该文件 274 行 + AppShell 3911 行的状态管理）。
-- **WorkspaceSwitcher / CompactWorkspaceSwitcher**：多工作区切换，本项目无对应概念。
-- **Kanban / ActiveTasksBar**：agent 任务编排 UI。
+要点：**层数多、每层很淡、不透明度随主题变**。craft 另有 `shadow-thin / minimal / middle / medium / strong / hero / tinted / dragging / panel-focused` 一整套（`index.css:590-728`），按浮起高度递进。
 
 ---
 
-## 5. 组件规范
+## 5. 层级
 
-### 5.1 基础规格
+```css
+--z-base:0  --z-local:10  --z-sticky:20  --z-titlebar:40  --z-panel:50
+--z-dropdown:100  --z-tooltip:150  --z-modal:200  --z-overlay:300
+--z-fullscreen:350  --z-floating-backdrop:390  --z-floating-menu:400
+--z-island:400  --z-island-popover:410  --z-splash:600
+```
 
-| 元素 | 规格 |
+并通过 `@theme inline` 暴露成 `z-panel`、`z-modal` 等工具类（`index.css:452-455`），组件里不写数字。
+
+---
+
+## 6. 组件规格
+
+以下均摘自 `apps/electron/src/renderer/components/ui/`，px 值按 15 基准换算。
+
+### 6.1 按钮 `button.tsx`
+
+基础：
+```
+inline-flex items-center justify-center gap-2 whitespace-nowrap
+rounded-md text-sm font-medium transition-colors select-none
+focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring
+disabled:pointer-events-none disabled:opacity-50
+[&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:pointer-events-none
+```
+
+| 变体 | 规格 |
 |---|---|
-| 按钮高度 | 28px（紧凑）/ 32px（默认）/ 40px（主操作） |
-| 圆角 | 组件 0，面板 10/14px，滚动条 thumb 4px |
-| 边框 | 不用 `border`，用 `box-shadow: var(--shadow-flat)` |
-| 焦点环 | `outline: none` + `box-shadow: 0 0 0 1px var(--ring)` |
-| 主按钮 | 底 `var(--accent)`，字 `var(--background)` |
-| 次按钮 | 底 `var(--foreground-5)`，字 `var(--foreground)` |
-| 危险按钮 | 底 `var(--destructive)`，字 `var(--background)` |
-| 输入框 | 底 `var(--background)`，`box-shadow: 0 0 0 1px var(--input)` |
-| 禁用态 | `opacity: 0.4`，不改色 |
+| `default` | `bg-foreground text-background hover:bg-foreground/90` |
+| `destructive` | `bg-destructive text-destructive-foreground hover:bg-destructive/90` |
+| `outline` | `border border-foreground/15 bg-background hover:bg-foreground/3` |
+| `secondary` | `bg-foreground/5 text-foreground hover:bg-foreground/10` |
+| `ghost` | `hover:bg-foreground/3` |
+| `link` | `text-foreground underline-offset-4 hover:underline` |
 
-### 5.2 Element Plus 适配
+| 尺寸 | 规格 | 高度 px |
+|---|---|---:|
+| `default` | `h-9 px-4 py-2` | 33.75 |
+| `sm` | `h-8 rounded-md px-3 text-xs` | 30 |
+| `lg` | `h-10 rounded-md px-8` | 37.5 |
+| `icon` | `size-9` | 33.75 见方 |
 
-这是**最大的技术决策点**。47 个 Vue 文件在用 Element Plus，全量引入了 `element-plus/dist/index.css`。EP 的默认视觉（4px 圆角、蓝色主色、自带阴影体系、z-index 2000 起跳）与本设计系统冲突。
+### 6.2 输入框 `input.tsx` / `textarea.tsx`
 
-三条路线：
+```
+h-9 w-full rounded-md border border-foreground/15 bg-transparent px-3 py-1
+text-base md:text-sm transition-colors
+placeholder:text-muted-foreground
+focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground/30
+disabled:cursor-not-allowed disabled:opacity-50
+```
 
-| 方案 | 做法 | 成本 | 能对齐到什么程度 |
-|---|---|---|---|
-| **A. 变量覆盖** | 用 EP 的 CSS 变量映射到新 token | 低（2–3 天） | 七成。EP 的圆角/间距/交互细节仍在 |
-| **B. 全量替换** | 自研组件逐个替换 EP | 高（4–6 周） | 十成 |
-| **C. 冻结 + 渐进退役**（推荐） | 存量 EP 先做 A；新组件一律自研；按屏幕逐个退役 | 中，可分摊 | 随时间趋近十成 |
+textarea 另有 `min-h-16 py-2 shadow-xs dark:bg-foreground/5 field-sizing-content`。
 
-方案 A 的覆盖层示例：
+**注意底色是 `bg-transparent`，边框 `foreground/15`**——不是实色底 + 阴影。
+
+### 6.3 选择器 `select.tsx`
+
+```
+h-9 w-full rounded-md border border-foreground/15 bg-transparent px-3 py-2 text-sm
+focus:ring-1 focus:ring-foreground/30  disabled:opacity-50
+```
+
+与 input 同规格，仅内部布局不同。
+
+### 6.4 浮层 `dialog` / `popover` / `dropdown-menu`
+
+三者内容区都挂 `.popover-styled`（§4），差异只在定位与动画：
+
+- 遮罩：`fixed inset-0 z-modal bg-black/50`
+- dialog 内容：`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-modal grid gap-4 p-6 max-w-[calc(100%-2rem)]`
+- 菜单项：`rounded-sm py-1.5 pr-2 pl-8 text-sm focus:bg-foreground/5 data-[disabled]:opacity-50`
+- 危险项：`data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10`
+
+### 6.5 其他
+
+| 组件 | 关键规格 |
+|---|---|
+| `badge` | `rounded-md border px-2.5 py-0.5 text-xs font-semibold`；default 为 `bg-foreground text-background shadow hover:bg-foreground/80`；secondary 为 `bg-foreground/5` |
+| `switch` | 轨 `h-[1.15rem] w-8 rounded-full`，选中 `bg-foreground`、未选中 `bg-foreground/15`（暗色 `/12`）；柄 `size-4 rounded-full bg-background` |
+| `tabs` | 容器 `h-9 rounded-lg bg-muted p-1`；项 `rounded-md px-3 py-1 text-sm`，选中 `data-[state=active]:bg-background` |
+| `kbd` | `h-5 min-w-5 rounded-sm px-1 text-xs font-medium bg-muted text-muted-foreground` |
+
+---
+
+## 7. 状态模式（这是"像不像"的关键）
+
+craft 的层次感来自**成体系的 alpha 台阶**，而不是几个固定色：
+
+| 场景 | 值 |
+|---|---|
+| 幽灵按钮 hover | `foreground/3` |
+| 次要按钮底 | `foreground/5` |
+| 次要按钮 hover | `foreground/10` |
+| 菜单项 focus | `foreground/5` |
+| 输入框边框 | `foreground/15` |
+| switch 未选中轨 | `foreground/15` |
+| 输入框聚焦环 | `ring-1 ring-foreground/30` |
+| 按钮聚焦环 | `ring-1 ring-ring`（`ring` = `foreground/25`） |
+| 实色按钮 hover | 本色 `/90` |
+| badge hover | 本色 `/80` |
+| **禁用** | `opacity-50`（不改色） |
+
+在 craft 的 72 个 UI 组件里，这些台阶的实际出现频次（`grep -o "foreground/N"`）：
+
+```
+foreground/5   45 次   ← 主力：次要按钮底、菜单项 focus
+foreground/10  20 次   ← hover 加深
+foreground/30  13 次   ← 输入类聚焦环
+foreground/3   10 次   ← 幽灵按钮 hover，最轻的一档
+foreground/15   9 次   ← 边框
+foreground/25   2 次   ← --ring
+foreground/90   1 次   ← 实色按钮 hover
+foreground/80   1 次   ← badge hover
+```
+
+可见层次几乎全靠 `3 / 5 / 10 / 15` 四档撑起来——**都很淡**。这是 craft 观感克制的直接原因，
+也是本项目当前用固定色阶（`--foreground-5/10/20`）显得"块状感重"的对照点。
+
+### 7.1 焦点环统一为 1px
+
+`focus-visible:ring-1`，非 2px。`--ring-width: 1px`、`--ring-offset: 0px`。
+
+### 7.2 文字色（本项目补充，非 craft 原文）
+
+craft 用 `text-muted-foreground`（= `--foreground-50`）作次要文字。本项目实测该档在暗色下仅 3.76:1，不满足 WCAG AA，故另设：
 
 ```css
-:root {
-  --el-color-primary: var(--accent);
-  --el-color-success: var(--success);
-  --el-color-warning: var(--info);
-  --el-color-danger:  var(--destructive);
-  --el-color-error:   var(--destructive);
-  --el-bg-color:            var(--background);
-  --el-bg-color-overlay:    var(--background);
-  --el-text-color-primary:  var(--foreground);
-  --el-text-color-regular:  var(--foreground-70);
-  --el-text-color-secondary:var(--foreground-50);
-  --el-border-color:        var(--border);
-  --el-border-color-light:  var(--foreground-5);
-  --el-border-radius-base:  0;
-  --el-border-radius-small: 0;
-  --el-fill-color-blank:    var(--background);
-}
+--foreground-muted: var(--foreground-80);    /* 次要文字 */
+--foreground-subtle: var(--foreground-70);   /* 占位符 */
 ```
 
-z-index 需要在 `main.ts` 初始化时压入本标度：
-
-```ts
-app.use(ElementPlus, { zIndex: 100 })  // 对齐 --z-dropdown
-```
-
-EP 的暗色模式依赖 `html.dark` class，与本设计系统的 `.dark` 约定一致，需额外 `import 'element-plus/theme-chalk/dark/css-vars.css'`。
-
-### 5.3 动效规格
-
-Craft 的 Island 组件（`packages/ui/src/components/ui/Island.tsx`）定义的主规格：
-
-```
-duration:        0.4s
-spring bounce:   0.2
-入场缩放:         0.25 → 1
-入场模糊:         7px → 0
-内容缓动:         cubic-bezier(0.2, 0.8, 0.2, 1)
-```
-
-Vue 侧实现建议：布局位移用 CSS `transition`（`transition: all 0.4s cubic-bezier(0.2,0.8,0.2,1)`）；需要弹性的浮层用 `@vueuse/motion` 的 spring preset。**不建议为此引入 GSAP**——规格里只有一个 spring 和一条 cubic-bezier，CSS + 一个轻量库足够。
+这是**有意偏离**，原因是可访问性；craft 未做此校准。
 
 ---
 
-## 6. 可直接移植的 Tiptap 资产
-
-双方都用 Tiptap，这是整个借鉴里代码复用度最高的部分。Craft 侧相关文件：
+## 8. 动效
 
 ```
-packages/ui/src/components/markdown/tiptap-editor.css
-packages/ui/src/components/markdown/extensions/animated-task-item.css
+duration:      0.4s
+spring bounce: 0.2
+入场缩放:       0.25 → 1
+入场模糊:       7px → 0
+内容缓动:       cubic-bezier(0.2, 0.8, 0.2, 1)
 ```
 
-`animated-task-item` 是任务项勾选时的动画扩展，本项目的 flashcards / 任务列表可直接借鉴其 CSS 与扩展结构（注意 Apache-2.0 需保留 NOTICE 归属）。
+出处 `packages/ui/src/components/ui/Island.tsx:94-101,135`。组件级过渡多为 `transition-colors`；浮层用 `animate-in/out` + `fade-0` + `zoom-95` + `slide-in-from-*-2`。
 
 ---
 
-## 7. 验收标准
+## 9. 排版
 
-设计系统落地的完成定义：
+```css
+--font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, ...;
+--font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+--font-size-base: 15px;
+```
 
-1. `src/styles/global.css` 中不存在裸 hex 值（`--foreground-rgb` 等 RGB 副本除外）。
-2. 全局搜索 `#[0-9a-fA-F]{6}` 在 `src/**/*.vue` 的 `<style>` 块中零命中。
-3. 明暗两套主题下，所有屏幕对比度符合 WCAG AA（正文 4.5:1，大字 3:1）。
-4. z-index 裸数字在 `src/` 下零命中。
-5. 切换 `.dark` class 后无需刷新，全应用即时响应。
+组件默认 `text-sm`（13.13px），正文 `text-base`（15px），辅助 `text-xs`（11.25px）。字重只用 `font-medium`(500) 与 `font-semibold`(600)。
 
 ---
 
-## 8. 许可与归属
+## 10. 布局
 
-Craft Agents 采用 Apache-2.0。本项目若直接复制其 CSS 或代码片段，需要：
+### 10.1 面板几何
 
-- 保留原始版权声明；
-- 在项目 `NOTICE` 文件中标注来源；
-- 修改过的文件注明「基于 craft-agents-oss 修改」。
+```
+PANEL_GAP            6px    相邻面板间距
+PANEL_EDGE_INSET     6px    最外层面板到窗口边缘
+RADIUS_EDGE          14px (macOS) / 8px  贴窗口边缘的角
+RADIUS_INNER         10px   面板之间的角
+PANEL_MIN_WIDTH      440px  内容面板最小宽度
+SASH_HIT_WIDTH       8px    拖拽热区
+SASH_LINE_WIDTH      2px    视觉线
+```
 
-本文档中的 token 数值属于「设计规格」，重新表述与改写不构成代码复制，但**直接粘贴 CSS 块的部分建议按上述要求归属**。
+出处 `apps/electron/src/renderer/components/app-shell/panel-constants.ts`。
+
+**坑**：sash 作为 flex item 插在两个面板之间时，父级 gap 会生效两次，需在 sash 两侧各加 `-(gap/2)` 负 margin 才能让视觉间距精确等于 6px。
+
+### 10.2 内外圆角反差
+
+贴窗口边缘用 14px、面板之间用 10px、组件用 5.63px——**由外向内递减**。这个反差是 craft 视觉辨识度的主要来源。
+
+### 10.3 明确不采用
+
+| craft 的 | 不采用的原因 |
+|---|---|
+| `PanelStackContainer` 多面板堆叠 | 服务于多 session 并行，笔记应用无此需求 |
+| workspace 切换器 | 本项目无多工作区概念 |
+| kanban / ActiveTasksBar | agent 任务编排 UI |
+| shader 背景（`@paper-design/shaders`） | 与笔记应用的安静基调不符 |
+
+---
+
+## 11. 落到本项目
+
+本项目是 **Vue 3 + Element Plus**，没有 Tailwind。落地方式：
+
+1. **token 层**（§2/§3/§4/§5）→ `src/styles/tokens.css`，纯 CSS 变量，可 1:1 移植。
+2. **组件规格**（§6/§7）→ 两条路：
+   - 存量 Element Plus：在 `src/styles/element-plus-theme.css` 用 EP 变量逼近，上限约七成——EP 的间距节奏与交互细节改不动。
+   - 新组件：用 **shadcn-vue**（基于 reka-ui，与 craft 同为 shadcn 体系），组件类名与变体结构可逐条对照移植。
+3. **rem 基准**：不引入 Tailwind 时，§1 的换算结果直接以 px 写进 token。
+
+### 11.1 EP 变量对照（关键项）
+
+| craft 规格 | EP 变量 |
+|---|---|
+| 主按钮 `bg-foreground text-background` | `--el-button-bg-color: var(--foreground)`；`--el-button-text-color: var(--background)` |
+| 圆角 5.63px | `--el-border-radius-base` |
+| 输入框透明底 + `foreground/15` 边框 | `--el-fill-color-blank: transparent`；`--el-border-color: oklch(from var(--foreground) l c h / 0.15)` |
+| 组件高度 33.75px | `--el-component-size` |
+| 禁用 `opacity-50` | 需额外规则，EP 默认改色不改透明度 |
+
+⚠️ EP 部分规则（如 `.el-pager li.is-active{color:var(--el-color-white)}`）与覆盖规则特异性相同，需提高一级选择器才压得住。
+
+---
+
+## 12. 现状与差距
+
+### 已落地
+
+- §2 色彩（含 oklab 修正）、§4 阴影、§5 层级、§10.1 面板几何
+- 暗色双主题、字面色值与裸 px 字号清零、WCAG AA 明暗全达标
+
+### 未落地（v0.1 误读所致，需返工）
+
+| 项 | 当前 | 应为 |
+|---|---|---|
+| 组件圆角 | 0 | 5.63px（`rounded-md`） |
+| 主按钮 | accent 紫底 | `foreground` 底 + `background` 字 |
+| accent 用途 | 主操作色 | 高亮 / 模式标识 |
+| 输入框 | EP 实色底 + shadow | 透明底 + `foreground/15` 边框 |
+| 组件高度 | 32/28/40 | 33.75/30/37.5 |
+| 按钮变体 | 4 种 EP type | 6 种（含 outline/ghost/link） |
+| 状态 alpha 台阶 | 固定档位 | §7 的 `/3 /5 /10 /15 /30 /80 /90` 体系 |
+| 禁用态 | `opacity: 0.4` | `opacity: 0.5` |
+
+### 未开始
+
+§8 动效、Tiptap 编辑器排版（`packages/ui/src/components/markdown/tiptap-editor.css`）、间距节奏统一。
+
+---
+
+## 13. 许可
+
+craft-agents-oss 为 Apache-2.0。直接复制其 CSS 或代码片段需保留版权声明、在 `NOTICE` 标注来源、并在修改过的文件注明"基于 craft-agents-oss 修改"。本文档中的数值属设计规格，重新表述不构成代码复制。
