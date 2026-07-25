@@ -1,0 +1,113 @@
+/**
+ * Element Plus 主题覆盖层 —— 把 EP 的内置变量映射到设计系统 token。
+ *
+ * 必须在 `element-plus/dist/index.css` 之后引入，否则会被 EP 默认值覆盖。
+ *
+ * 这是 C 路线（冻结 + 渐进退役）的第一步：存量 EP 组件先靠变量对齐视觉，
+ * 新组件一律自研，各屏改造时逐个退役 EP。详见
+ * docs/next/frontend-craft-alignment-plan.md。
+ *
+ * 已知限制：变量覆盖只能对齐色彩与圆角，EP 的间距节奏、交互细节和部分
+ * 硬编码阴影仍与设计系统有差异。这是 A 方案「七成还原」的边界所在。
+ */
+
+:root {
+  /* ===== 主色 ===== */
+  --el-color-primary: var(--accent);
+  --el-color-primary-light-3: color-mix(in oklch, var(--accent) 70%, var(--background));
+  --el-color-primary-light-5: color-mix(in oklch, var(--accent) 50%, var(--background));
+  --el-color-primary-light-7: color-mix(in oklch, var(--accent) 30%, var(--background));
+  --el-color-primary-light-8: color-mix(in oklch, var(--accent) 20%, var(--background));
+  --el-color-primary-light-9: color-mix(in oklch, var(--accent) 10%, var(--background));
+  --el-color-primary-dark-2: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+
+  /* ===== 语义色 ===== */
+  --el-color-success: var(--success);
+  --el-color-success-light-9: color-mix(in oklch, var(--success) 10%, var(--background));
+  --el-color-warning: var(--info);
+  --el-color-warning-light-9: color-mix(in oklch, var(--info) 10%, var(--background));
+  --el-color-danger: var(--destructive);
+  --el-color-danger-light-9: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --el-color-error: var(--destructive);
+  --el-color-error-light-9: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --el-color-info: var(--foreground-50);
+  --el-color-info-light-9: var(--foreground-5);
+
+  /* ===== 背景与填充 ===== */
+  --el-bg-color: var(--background);
+  --el-bg-color-page: var(--foreground-2);
+  --el-bg-color-overlay: var(--background);
+  --el-fill-color: var(--foreground-5);
+  --el-fill-color-light: var(--foreground-3);
+  --el-fill-color-lighter: var(--foreground-2);
+  --el-fill-color-extra-light: var(--foreground-2);
+  --el-fill-color-dark: var(--foreground-10);
+  --el-fill-color-darker: var(--foreground-20);
+  --el-fill-color-blank: var(--background);
+
+  /* ===== 文字 ===== */
+  --el-text-color-primary: var(--foreground);
+  --el-text-color-regular: var(--foreground-70);
+  --el-text-color-secondary: var(--foreground-50);
+  --el-text-color-placeholder: var(--foreground-40);
+  --el-text-color-disabled: var(--foreground-30);
+
+  /* ===== 边框 ===== */
+  --el-border-color: var(--border);
+  --el-border-color-light: var(--foreground-5);
+  --el-border-color-lighter: var(--foreground-3);
+  --el-border-color-extra-light: var(--foreground-2);
+  --el-border-color-dark: var(--foreground-20);
+  --el-border-color-darker: var(--foreground-30);
+
+  /* ===== 圆角：全直角，与设计系统的组件级 --radius: 0 一致 ===== */
+  --el-border-radius-base: var(--radius);
+  --el-border-radius-small: var(--radius);
+  --el-border-radius-round: var(--radius);
+  --el-border-radius-circle: 50%;   /* 圆形头像等确实需要正圆，保留 */
+
+  /* ===== 阴影 ===== */
+  --el-box-shadow: var(--shadow-medium);
+  --el-box-shadow-light: var(--shadow-minimal);
+  --el-box-shadow-lighter: var(--shadow-flat);
+  --el-box-shadow-dark: var(--shadow-hero);
+
+  /* ===== 遮罩 ===== */
+  --el-overlay-color: var(--overlay);
+  --el-overlay-color-light: var(--overlay);
+  --el-overlay-color-lighter: var(--overlay);
+  --el-mask-color: oklch(from var(--background) l c h / 0.9);
+
+  /* ===== 排版 ===== */
+  --el-font-family: var(--font-sans);
+  --el-font-size-base: var(--font-size-xsmall);
+
+  /* ===== 禁用态：统一用 opacity，不改色 ===== */
+  --el-disabled-bg-color: transparent;
+  --el-disabled-text-color: var(--foreground-30);
+  --el-disabled-border-color: var(--foreground-10);
+}
+
+/* EP 的浮层默认 z-index 从 2000 起跳，会盖过设计系统的层级标度。
+   app.use(ElementPlus, { zIndex: 100 }) 负责运行时基准，这里兜住写死的部分。 */
+.el-popper,
+.el-select__popper,
+.el-dropdown__popper {
+  z-index: var(--z-dropdown) !important;
+}
+
+.el-overlay {
+  z-index: var(--z-modal) !important;
+}
+
+.el-message,
+.el-notification {
+  z-index: var(--z-overlay) !important;
+}
+
+/* 焦点环统一为设计系统的 1px ring，替换 EP 默认的 2px 主色描边。 */
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus,
+.el-select .el-input.is-focus .el-input__wrapper {
+  box-shadow: 0 0 0 1px var(--ring) inset !important;
+}

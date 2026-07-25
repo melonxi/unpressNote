@@ -1,0 +1,161 @@
+/**
+ * UnpressNote 设计系统 —— Token 层
+ *
+ * 规范见 docs/next/frontend-design-system.md
+ * 色彩体系借鉴 craft-agents-oss (Apache-2.0)：6 个基色 + color-mix 推导全部层级。
+ *
+ * 三条铁律：
+ *   1. 全应用只有 6 个基色，其余一律推导，不新增第七个字面色值。
+ *   2. `/50` 是 alpha 透明（边框、hover、遮罩）；`-50` 是向背景混合的实色。混用会脏。
+ *   3. z-index 一律走标度，不裸写数字。
+ *
+ * 运行时前提：Electron 32 / Chromium 128，oklch、color-mix、相对颜色语法均已支持。
+ */
+
+:root {
+  /* ===== 6 基色 ===== */
+  --background:  oklch(0.98 0.003 265);
+  --foreground:  oklch(0.185 0.01 270);
+  --accent:      oklch(0.58 0.22 293);   /* 紫 —— 品牌色、主操作 */
+  --info:        oklch(0.75 0.16 70);    /* 琥珀 —— 提示、警告、待确认 */
+  --success:     oklch(0.55 0.17 145);   /* 绿 —— 就绪、成功 */
+  --destructive: oklch(0.58 0.24 28);    /* 红 —— 错误、破坏性操作 */
+
+  /* ===== RGB 副本 =====
+     阴影 ring 需要 rgba() 分量，而 CSS 无法从 oklch 直接取 rgb，只能另存一份。 */
+  --foreground-rgb:  38, 36, 42;
+  --accent-rgb:      104, 78, 133;
+  --info-rgb:        180, 120, 40;
+  --success-rgb:     34, 120, 60;
+  --destructive-rgb: 180, 60, 50;
+
+  /* ===== 文字变体 =====
+     语义色直接当文字色对比度不足，向 foreground 混合后再用。 */
+  --success-text:     color-mix(in oklab, var(--success) 50%, var(--foreground));
+  --destructive-text: color-mix(in oklab, var(--destructive) 50%, var(--foreground));
+  --info-text:        color-mix(in oklab, var(--info) 50%, var(--foreground));
+
+  /* ===== 实色阶梯 ===== */
+  --foreground-2:  color-mix(in oklch, var(--foreground) 2%,  var(--background));
+  --foreground-3:  color-mix(in oklch, var(--foreground) 3%,  var(--background));
+  --foreground-5:  color-mix(in oklch, var(--foreground) 5%,  var(--background));
+  --foreground-10: color-mix(in oklch, var(--foreground) 10%, var(--background));
+  --foreground-20: color-mix(in oklch, var(--foreground) 20%, var(--background));
+  --foreground-30: color-mix(in oklch, var(--foreground) 30%, var(--background));
+  --foreground-40: color-mix(in oklch, var(--foreground) 40%, var(--background));
+  --foreground-50: color-mix(in oklch, var(--foreground) 50%, var(--background));
+  --foreground-60: color-mix(in oklch, var(--foreground) 60%, var(--background));
+  --foreground-70: color-mix(in oklch, var(--foreground) 70%, var(--background));
+  --foreground-80: color-mix(in oklch, var(--foreground) 80%, var(--background));
+  --foreground-90: color-mix(in oklch, var(--foreground) 90%, var(--background));
+  --foreground-95: color-mix(in oklch, var(--foreground) 95%, var(--background));
+
+  /* ===== 语义别名 ===== */
+  --border:  oklch(from var(--foreground) l c h / 0.05);
+  --input:   oklch(from var(--foreground) l c h / 0.1);
+  --ring:    oklch(from var(--foreground) l c h / 0.25);
+  --muted:   oklch(from var(--foreground) l c h / 0.05);
+  --muted-foreground: var(--foreground-50);
+  --surface: var(--background);
+  --overlay: oklch(from var(--foreground) l c h / 0.45);
+
+  /* ===== 排版 ===== */
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  /* global.css 一直在用 --font-family 但从未定义过，字体因此回退到浏览器默认。此处补上。 */
+  --font-family: var(--font-sans);
+
+  /* ===== 几何 ===== */
+  --radius: 0;          /* 组件级直角 */
+  --radius-sm: 0;
+  --spacing: 0.25rem;
+
+  /* ===== 面板几何（P3 布局改造使用） ===== */
+  --panel-gap: 6px;
+  --panel-edge-inset: 6px;
+  --panel-radius-edge: 14px;   /* 非 macOS 平台覆盖为 8px，见下方 [data-platform] */
+  --panel-radius-inner: 10px;
+  --panel-min-width: 440px;
+  --sash-hit-width: 8px;
+  --sash-line-width: 2px;
+
+  /* ===== 阴影 =====
+     不用 1px border 描边，第一层 ring 承担边界职责。 */
+  --shadow-border-opacity: 0.08;
+  --shadow-blur-opacity: 0.06;
+
+  --shadow-flat:
+    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px;
+
+  --shadow-minimal:
+    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
+    rgba(0, 0, 0, var(--shadow-blur-opacity)) 0 1px 1px -0.5px,
+    rgba(0, 0, 0, var(--shadow-blur-opacity)) 0 3px 3px -1.5px;
+
+  --shadow-medium:
+    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
+    rgba(0, 0, 0, 0.06) 0 1px 1px -0.5px,
+    rgba(0, 0, 0, 0.06) 0 3px 3px -1.5px,
+    rgba(0, 0, 0, 0.06) 0 6px 6px -3px,
+    rgba(0, 0, 0, 0.04) 0 12px 12px -6px;
+
+  --shadow-hero:
+    rgba(var(--foreground-rgb), 0.06) 0 0 0 1px,
+    rgba(0, 0, 0, 0.06) 0 1px 1px -0.5px,
+    rgba(0, 0, 0, 0.06) 0 3px 3px -1.5px,
+    rgba(0, 0, 0, 0.06) 0 6px 6px -3px,
+    rgba(0, 0, 0, 0.04) 0 12px 12px -6px,
+    rgba(0, 0, 0, 0.03) 0 24px 32px -12px,
+    rgba(0, 0, 0, 0.02) 0 48px 64px -24px;
+
+  /* ===== 层级标度 ===== */
+  --z-base: 0;
+  --z-local: 10;
+  --z-sticky: 20;
+  --z-titlebar: 40;
+  --z-panel: 50;
+  --z-dropdown: 100;
+  --z-tooltip: 150;
+  --z-modal: 200;
+  --z-overlay: 300;
+  --z-fullscreen: 350;
+  --z-floating-backdrop: 390;
+  --z-floating-menu: 400;
+  --z-splash: 600;
+
+  /* ===== 动效 ===== */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 0.16s;
+  --duration-base: 0.24s;
+  --duration-slow: 0.4s;
+}
+
+/* macOS 原生窗口圆角更大；其余平台收窄。 */
+:root[data-platform="win32"],
+:root[data-platform="linux"] {
+  --panel-radius-edge: 8px;
+}
+
+/**
+ * 暗色模式。
+ * 只需重声明 6 个基色 + RGB 副本 + 阴影不透明度——
+ * 阶梯与语义别名都是基于 var(--foreground)/var(--background) 的公式，会自动重算。
+ */
+.dark {
+  --background:  oklch(0.2 0.005 270);
+  --foreground:  oklch(0.92 0.005 270);
+  --accent:      oklch(0.65 0.20 293);
+  --info:        oklch(0.70 0.16 70);
+  --success:     oklch(0.60 0.17 145);
+  --destructive: oklch(0.70 0.19 22);
+
+  --foreground-rgb:  227, 226, 229;
+  --accent-rgb:      118, 92, 147;
+  --info-rgb:        200, 140, 60;
+  --success-rgb:     50, 140, 80;
+  --destructive-rgb: 200, 80, 70;
+
+  --shadow-border-opacity: 0.15;
+  --shadow-blur-opacity: 0.12;
+}
