@@ -139,3 +139,71 @@ test('迁移旧格式：插件栏本来就是关的，两侧都不展开', () =>
   assert.equal(store.showContext, false)
   assert.equal(store.showChat, false)
 })
+
+test('视口够宽时不施加任何自动降级', () => {
+  const { store } = setupStore(JSON.stringify({ showContext: true, showChat: true }))
+  store.applyViewportWidth(1440)
+  assert.equal(store.showContext, true)
+  assert.equal(store.showChat, true)
+})
+
+test('视口收窄按固定优先级逐档收起：先上下文，再对话', () => {
+  const { store } = setupStore(JSON.stringify({ showContext: true, showChat: true }))
+
+  store.applyViewportWidth(1100)
+  assert.equal(store.showContext, false, '1000–1270 档应收起上下文栏')
+  assert.equal(store.showChat, true, '此档对话栏仍保留')
+
+  store.applyViewportWidth(900)
+  assert.equal(store.showContext, false)
+  assert.equal(store.showChat, false, '<1000 档两栏都收起')
+})
+
+test('视口恢复后还原自动收起的面板', () => {
+  const { store } = setupStore(JSON.stringify({ showContext: true, showChat: true }))
+  store.applyViewportWidth(900)
+  store.applyViewportWidth(1440)
+  assert.equal(store.showContext, true)
+  assert.equal(store.showChat, true)
+})
+
+test('自动降级不覆盖用户的手动折叠', () => {
+  // 用户主动收起了对话栏，只开着上下文栏
+  const { store } = setupStore(JSON.stringify({ showContext: true, showChat: false }))
+
+  store.applyViewportWidth(900)   // 两栏都被自动收起
+  store.applyViewportWidth(1440)  // 视口恢复
+
+  assert.equal(store.showContext, true, '自动收起的应当还原')
+  assert.equal(store.showChat, false, '用户手动收起的不应被自动还原')
+})
+
+test('窄视口下用户手动展开后，同档内的后续 resize 不再把它收回去', () => {
+  const { store } = setupStore(JSON.stringify({ showContext: true }))
+
+  store.applyViewportWidth(1100)
+  assert.equal(store.showContext, false)
+
+  store.toggleContext()           // 用户在窄窗口下坚持要看上下文
+  assert.equal(store.showContext, true)
+
+  store.applyViewportWidth(1080)  // 同一档内的抖动
+  assert.equal(store.showContext, true, '档位未变时不应重复施加降级')
+})
+
+test('持久化的是用户意图而非当前可见性', async () => {
+  const { storage, store } = setupStore(JSON.stringify({ showContext: true, chatWidth: 400 }))
+
+  store.applyViewportWidth(900)   // 自动收起，但这不是用户的选择
+  assert.equal(store.showContext, false)
+  // 触发一次真实写入，否则读到的还是种子值 —— 持久化是 debounce 300ms 的
+  store.setChatWidth(480)
+  await new Promise((resolve) => setTimeout(resolve, 400))
+
+  const persisted = JSON.parse(String(storage.getItem('layoutState'))) as {
+    showContext: boolean
+    chatWidth: number
+  }
+  assert.equal(persisted.chatWidth, 480, '确认这次读到的是新写入的内容')
+  assert.equal(persisted.showContext, true, '窗口太窄导致的收起不应被记成用户偏好')
+})

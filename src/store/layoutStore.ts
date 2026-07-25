@@ -98,29 +98,83 @@ export const useLayoutStore = defineStore('layout', () => {
   const chatWidth = ref(persisted.chatWidth)
   const aiHistoryWidth = ref(persisted.aiHistoryWidth)
 
-  const showSidebar = ref(persisted.showSidebar)
-  const showContext = ref(persisted.showContext)
-  const showChat = ref(persisted.showChat)
+  // 折叠状态分两层：userCollapsed 是用户的显式意图（持久化），
+  // autoCollapsed 是窗口太窄时的临时降级（不持久化）。
+  // 二者分开记录，窗口重新变宽时才能只还原自动收起的、而不覆盖用户的选择。
+  const sidebarUserCollapsed = ref(!persisted.showSidebar)
+  const contextUserCollapsed = ref(!persisted.showContext)
+  const chatUserCollapsed = ref(!persisted.showChat)
+
+  const sidebarAutoCollapsed = ref(false)
+  const contextAutoCollapsed = ref(false)
+  const chatAutoCollapsed = ref(false)
+
+  const showSidebar = computed(() => !sidebarUserCollapsed.value && !sidebarAutoCollapsed.value)
+  const showContext = computed(() => !contextUserCollapsed.value && !contextAutoCollapsed.value)
+  const showChat = computed(() => !chatUserCollapsed.value && !chatAutoCollapsed.value)
+
   const showAiHistory = ref(false)   // 会话内状态，不持久化
   const showSearchDialog = ref(false)
 
   function toggleSidebar(): void {
-    showSidebar.value = !showSidebar.value
+    const nextVisible = !showSidebar.value
+    sidebarUserCollapsed.value = !nextVisible
+    // 用户显式打开时清掉自动降级，否则点了没反应
+    if (nextVisible) sidebarAutoCollapsed.value = false
   }
 
-  /** 笔记上下文栏（摘要 / 标签 / 闪卡 / 相关对话）。 */
+  /** 笔记上下文栏（摘要 / 标签 / 闪卡 / 相关对话 / 提案）。 */
   function toggleContext(): void {
-    showContext.value = !showContext.value
+    const nextVisible = !showContext.value
+    contextUserCollapsed.value = !nextVisible
+    if (nextVisible) contextAutoCollapsed.value = false
   }
 
   /** AI 对话栏。与上下文栏彼此独立，可同屏。 */
   function toggleChat(): void {
-    showChat.value = !showChat.value
-    if (!showChat.value) showAiHistory.value = false
+    const nextVisible = !showChat.value
+    chatUserCollapsed.value = !nextVisible
+    if (nextVisible) chatAutoCollapsed.value = false
+    if (!nextVisible) showAiHistory.value = false
   }
 
   function openChat(): void {
-    showChat.value = true
+    chatUserCollapsed.value = false
+    chatAutoCollapsed.value = false
+  }
+
+  /**
+   * 视口宽度分档。见 docs/next/frontend-layout-redesign.md §3.3。
+   *
+   * 注意主进程设了 minWidth: 780，所以「导航抽屉化」那一档实际不可达，
+   * 这里只保留三档。
+   */
+  const TIER_ALL = 2      // ≥1270：四栏全开
+  const TIER_NO_CONTEXT = 1 // 1000–1270：收起上下文栏
+  const TIER_EDITOR_ONLY = 0 // <1000：上下文与对话都收起
+
+  function tierOf(width: number): number {
+    if (width >= 1270) return TIER_ALL
+    if (width >= 1000) return TIER_NO_CONTEXT
+    return TIER_EDITOR_ONLY
+  }
+
+  let lastTier: number | null = null
+
+  /**
+   * 按视口宽度调整自动降级。
+   *
+   * 只在跨档时生效，档内不重复施加 —— 否则用户在窄窗口下手动展开某栏后，
+   * 下一次 resize 事件会立刻把它又收起来。
+   */
+  function applyViewportWidth(width: number): void {
+    const tier = tierOf(width)
+    if (tier === lastTier) return
+    lastTier = tier
+
+    contextAutoCollapsed.value = tier < TIER_ALL
+    chatAutoCollapsed.value = tier < TIER_NO_CONTEXT
+    sidebarAutoCollapsed.value = false
   }
 
   function toggleAiHistory(): void {
@@ -148,9 +202,9 @@ export const useLayoutStore = defineStore('layout', () => {
     contextWidth: contextWidth.value,
     chatWidth: chatWidth.value,
     aiHistoryWidth: aiHistoryWidth.value,
-    showSidebar: showSidebar.value,
-    showContext: showContext.value,
-    showChat: showChat.value,
+    showSidebar: !sidebarUserCollapsed.value,
+    showContext: !contextUserCollapsed.value,
+    showChat: !chatUserCollapsed.value,
   }))
 
   let persistTimer: ReturnType<typeof setTimeout> | null = null
@@ -181,6 +235,7 @@ export const useLayoutStore = defineStore('layout', () => {
     toggleContext,
     toggleChat,
     openChat,
+    applyViewportWidth,
     toggleAiHistory,
     toggleSearch,
     setSidebarWidth,

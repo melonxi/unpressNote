@@ -76,6 +76,7 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useResizeObserver } from '@vueuse/core'
 import { SplitterGroup, SplitterPanel } from 'reka-ui'
 import SideBar from '../components/SideBar.vue'
 import MainArea from '../components/MainArea.vue'
@@ -132,6 +133,11 @@ function onChatResize(size: number): void {
 }
 
 const containerRef = ref<HTMLElement | null>(null)
+
+// 窗口变窄时按固定优先级自动收起面板，见 layoutStore.applyViewportWidth。
+useResizeObserver(containerRef, (entries) => {
+  layoutStore.applyViewportWidth(entries[0].contentRect.width)
+})
 
 const handleKeyDown = (event: KeyboardEvent): void => {
   if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
