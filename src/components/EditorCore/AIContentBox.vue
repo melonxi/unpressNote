@@ -243,7 +243,7 @@ const handleInsert = (): void => {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--overlay);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -251,13 +251,13 @@ const handleInsert = (): void => {
 }
 
 .ai-content-box__inner {
-  background-color: #ffffff;
+  background-color: var(--background);
   padding: 24px;
   border-radius: 12px;
   width: 680px;  /* 调整宽度 */
   max-width: 90vw;
   max-height: 85vh;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px color-mix(in oklch, var(--foreground) 8%, transparent);
   display: flex;
   flex-direction: column;
   gap: 16px;  /* 统一间距 */
@@ -268,14 +268,14 @@ const handleInsert = (): void => {
   justify-content: space-between;
   align-items: center;
   padding-bottom: 16px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--foreground-5);
 }
 
 .ai-content-box__header h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--foreground);
 }
 
 .close-button {
@@ -288,12 +288,12 @@ const handleInsert = (): void => {
 /* 输入框样式优化 */
 :deep(.el-textarea__wrapper) {
   box-shadow: none !important;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--foreground-10);
   border-radius: 4px;
   padding: 8px 12px;
   
   &:hover, &:focus {
-    border-color: #b3b3b3;
+    border-color: var(--foreground-30);
   }
 }
 
@@ -301,7 +301,7 @@ const handleInsert = (): void => {
   font-size: 14px;
   
   &::placeholder {
-    color: #999;
+    color: var(--foreground-40);
   }
 }
 
@@ -325,13 +325,13 @@ const handleInsert = (): void => {
   min-height: 200px;
   max-height: calc(85vh - 200px);
   overflow-y: auto;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--foreground-10);
   border-radius: 4px;
   padding: 16px;
-  background-color: #fafafa;
+  background-color: var(--foreground-2);
   font-size: 14px;
   line-height: 1.6;
-  color: #333;
+  color: var(--foreground);
   
   /* 添加滚动条样式 */
   &::-webkit-scrollbar {
@@ -339,7 +339,7 @@ const handleInsert = (): void => {
   }
   
   &::-webkit-scrollbar-thumb {
-    background-color: #d9d9d9;
+    background-color: var(--foreground-20);
     border-radius: 3px;
   }
   

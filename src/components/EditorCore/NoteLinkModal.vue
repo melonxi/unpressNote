@@ -105,9 +105,9 @@ const placeholder = computed(() => {
 <style scoped>
 .link-input-overlay {
   position: absolute;
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px color-mix(in oklch, var(--foreground) 15%, transparent);
   padding: 4px;
   z-index: 1000;
   display: flex;
@@ -118,7 +118,7 @@ const placeholder = computed(() => {
 input {
   width: 250px;
   padding: 6px 12px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--foreground-10);
   border-radius: 4px;
   font-size: 14px;
   outline: none;
@@ -127,7 +127,7 @@ input {
 }
 
 input:focus {
-  border-color: #409EFF;
+  border-color: var(--accent);
 }
 
 .cancel-button {
@@ -137,11 +137,11 @@ input:focus {
   border-radius: 4px;
   cursor: pointer;
   font-size: 14px;
-  color: #606266;
+  color: var(--foreground-60);
   transition: all 0.3s;
 }
 
 .cancel-button:hover {
-  background-color: #e6e8eb;
+  background-color: var(--foreground-5);
 }
 </style>

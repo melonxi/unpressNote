@@ -227,7 +227,7 @@ const handleExport = (command: string): void => {
 <style lang="scss" scoped>
 .editor-toolbar {
   --icon-size: 20px;
-  --icon-color: #333;
+  --icon-color: var(--foreground);
   --button-padding: 8px;
   --button-gap: 4px;
 

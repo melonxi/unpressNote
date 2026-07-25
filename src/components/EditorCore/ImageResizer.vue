@@ -98,13 +98,13 @@ const resizeImage = (event: Event): void => {
 <style scoped>
 .image-resizer {
   position: relative;
-  background-color: rgba(255, 255, 255, 0.8);
+  background-color: color-mix(in oklch, var(--background) 80%, transparent);
   padding: 5px;
   border-radius: 5px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px color-mix(in oklch, var(--foreground) 10%, transparent);
   z-index: 1000;
   margin-bottom: 10px;
 }
@@ -116,7 +116,7 @@ const resizeImage = (event: Event): void => {
 
 .image-scale-value {
   font-size: 12px;
-  color: #333;
+  color: var(--foreground);
 }
 
 input[type="range"] {
@@ -124,7 +124,7 @@ input[type="range"] {
   width: 100%;
   height: 5px;
   border-radius: 5px;  
-  background: #d3d3d3;
+  background: var(--foreground-20);
   outline: none;
   opacity: 0.7;
   transition: opacity .2s;
@@ -140,7 +140,7 @@ input[type="range"]::-webkit-slider-thumb {
   width: 15px;
   height: 15px;
   border-radius: 50%; 
-  background: #4285f4;
+  background: var(--accent);
   cursor: pointer;
 }
 
@@ -148,7 +148,7 @@ input[type="range"]::-moz-range-thumb {
   width: 15px;
   height: 15px;
   border-radius: 50%;
-  background: #4285f4;
+  background: var(--accent);
   cursor: pointer;
 }
 </style>

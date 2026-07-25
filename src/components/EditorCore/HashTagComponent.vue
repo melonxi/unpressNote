@@ -18,9 +18,9 @@ defineProps(nodeViewProps)
 }
 
 .hashtag {
-  background-color: #e1f5fe;
-  color: #0288d1;
-  border-radius: 3px;
+  background-color: color-mix(in oklch, var(--accent) 12%, var(--background));
+  color: var(--accent);
+  border-radius: var(--radius);
   padding: 2px 4px;
   margin: 0 1px;
   font-weight: 500;
@@ -29,12 +29,12 @@ defineProps(nodeViewProps)
 }
 
 .hashtag:hover {
-  background-color: #b3e5fc;
-  color: #01579b;
+  background-color: color-mix(in oklch, var(--accent) 22%, var(--background));
+  color: color-mix(in oklch, var(--accent) 85%, var(--foreground));
 }
 
 .hashtag-suggestion {
-  background-color: #fff9c4;
-  color: #fbc02d;
+  background-color: color-mix(in oklch, var(--info) 18%, var(--background));
+  color: var(--info-text);
 }
 </style>

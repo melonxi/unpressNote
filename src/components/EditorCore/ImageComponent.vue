@@ -61,12 +61,12 @@ const resizeImage = (size: 'small' | 'medium' | 'large' | 'original'): void => {
   position: absolute;
   top: 100%;
   left: 0;
-  background: white;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 5px;
-  z-index: 10;
-  box-shadow: 0 2px 12px 0 rgba(0,0,0,.1);
+  z-index: var(--z-local);
+  box-shadow: 0 2px 12px 0 color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .image-controls .el-button-group {

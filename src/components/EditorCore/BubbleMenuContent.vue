@@ -637,9 +637,9 @@ const selectedNoteLinkText = ref('');
 .bubble-menu-content {
   display: inline-flex;
   align-items: center;
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
   padding: 4px;
   white-space: nowrap;
   overflow-x: visible;
@@ -657,18 +657,18 @@ const selectedNoteLinkText = ref('');
   margin: 0 2px;
   border: none;
   background-color: transparent;
-  color: #606266;
+  color: var(--foreground-60);
   font-size: 16px;
   cursor: pointer;
   transition: all 0.3s;
 
   &:hover {
-    background-color: #e6e8eb;
+    background-color: var(--foreground-5);
   }
 
   &.is-active {
-    color: #409EFF;
-    background-color: #ecf5ff;
+    color: var(--accent);
+    background-color: color-mix(in oklch, var(--accent) 10%, var(--background));
   }
 
   &:disabled {
@@ -684,7 +684,7 @@ const selectedNoteLinkText = ref('');
 }
 
 .ai-dropdown-menu {
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border: none;
   border-radius: 8px;
   padding: 4px;
@@ -722,7 +722,7 @@ const selectedNoteLinkText = ref('');
 }
 
 .unset-color {
-  border: 1px solid #ccc;
+  border: 1px solid var(--foreground-20);
 }
 
 .edit-button {
@@ -764,7 +764,7 @@ const selectedNoteLinkText = ref('');
 
   &:hover {
     opacity: 1;
-    background-color: rgba(0, 0, 0, 0.05);
+    background-color: color-mix(in oklch, var(--foreground) 5%, transparent);
     border-radius: 4px;
   }
 
@@ -792,7 +792,7 @@ const selectedNoteLinkText = ref('');
 .separator {
   width: 1px;
   height: 20px;
-  background-color: #dcdfe6;
+  background-color: var(--foreground-10);
   margin: 0 4px;
 }
 
@@ -801,7 +801,7 @@ const selectedNoteLinkText = ref('');
   align-items: center !important;
   justify-content: flex-end !important;
   padding: 8px 12px !important;
-  border-top: 1px solid #ebeef5;
+  border-top: 1px solid var(--foreground-10);
   margin-top: 4px;
   
   .add-command-button {
@@ -813,12 +813,12 @@ const selectedNoteLinkText = ref('');
     gap: 4px;
     background: transparent;
     border: none;
-    color: #409EFF;
+    color: var(--accent);
     padding: 4px 8px;
     border-radius: 4px;
     
     &:hover {
-      background-color: #ecf5ff;
+      background-color: color-mix(in oklch, var(--accent) 10%, var(--background));
     }
   }
   
@@ -832,7 +832,7 @@ const selectedNoteLinkText = ref('');
   transition: all 0.3s ease;
   
   &:hover {
-    background-color: #f0f2f5;
+    background-color: var(--foreground-3);
   }
 }
 </style>

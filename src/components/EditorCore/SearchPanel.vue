@@ -317,7 +317,7 @@ onUnmounted(() => {
   flex-direction: column;
   background-color: var(--background-color-page);
   border: 1px solid var(--el-border-color-lighter);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 2px 12px color-mix(in oklch, var(--foreground) 10%, transparent);
   z-index: 10000;
   border-radius: 8px;
   backdrop-filter: blur(50px);
@@ -437,12 +437,12 @@ onUnmounted(() => {
 }
 
 :deep(.search-highlight) {
-  background-color: rgba(255, 213, 0, 0.4);
+  background-color: color-mix(in oklch, var(--info) 40%, transparent);
   border-radius: 2px;
 }
 
 :deep(.search-highlight-active) {
-  background-color: rgba(255, 213, 0, 0.8);
+  background-color: color-mix(in oklch, var(--info) 80%, transparent);
 }
 
 .flex-spacer {

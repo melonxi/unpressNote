@@ -94,7 +94,7 @@ const handleConfirm = (): void => {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(0, 0, 0, 0.5);
+  background-color: var(--overlay);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -102,9 +102,9 @@ const handleConfirm = (): void => {
 }
 
 .custom-prompt-modal {
-  background-color: #ffffff;
+  background-color: var(--background);
   border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px color-mix(in oklch, var(--foreground) 8%, transparent);
   padding: 20px;
   width: 460px;
   max-width: 90vw;
@@ -116,14 +116,14 @@ const handleConfirm = (): void => {
   align-items: center;
   margin-bottom: 16px;
   padding-bottom: 12px;
-  border-bottom: 1px solid #f0f0f0;
+  border-bottom: 1px solid var(--foreground-5);
 }
 
 .custom-prompt-modal__header h3 {
   margin: 0;
   font-size: 16px;
   font-weight: 500;
-  color: #1a1a1a;
+  color: var(--foreground);
 }
 
 .close-button {
@@ -142,18 +142,18 @@ const handleConfirm = (): void => {
     padding: 0;
     line-height: 1.5;
     font-size: 14px;
-    color: #666;
+    color: var(--foreground-60);
     margin-bottom: 4px;
   }
 
   .el-input__wrapper,
   .el-textarea__wrapper {
     box-shadow: none !important;
-    border: 1px solid #e0e0e0;
+    border: 1px solid var(--foreground-10);
     border-radius: 4px;
     
     &:hover, &:focus {
-      border-color: #b3b3b3;
+      border-color: var(--foreground-30);
     }
   }
 
@@ -162,7 +162,7 @@ const handleConfirm = (): void => {
     font-size: 14px;
     
     &::placeholder {
-      color: #999;
+      color: var(--foreground-40);
     }
   }
 }

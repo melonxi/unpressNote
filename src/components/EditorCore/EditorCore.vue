@@ -988,7 +988,7 @@ if (typeof window !== 'undefined') {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: #ffffff;
+  background-color: var(--background);
   position: relative;
 }
 
@@ -998,19 +998,19 @@ if (typeof window !== 'undefined') {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 50;
+  z-index: var(--z-panel);
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  background: #ffffff;
-  border: 1px solid #e0e0e0;
+  background: var(--background);
+  border: 1px solid var(--foreground-10);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-medium);
 
   .ai-rewrite-review-hint {
     font-size: 13px;
-    color: #666;
+    color: var(--foreground-60);
   }
 
   .ai-rewrite-btn {
@@ -1024,13 +1024,13 @@ if (typeof window !== 'undefined') {
     &:hover { opacity: 0.85; }
 
     &--accept {
-      background: #2ecc71;
-      color: #fff;
+      background: var(--success);
+      color: var(--background);
     }
 
     &--reject {
-      background: #f0f0f0;
-      color: #555;
+      background: var(--foreground-5);
+      color: var(--foreground-70);
     }
   }
 }
@@ -1051,7 +1051,7 @@ if (typeof window !== 'undefined') {
 }
 
 .ProseMirror p.is-editor-empty:first-child::before {
-  color: #adb5bd;
+  color: var(--foreground-40);
   content: attr(data-placeholder);
   float: left;
   height: 0;
@@ -1073,10 +1073,10 @@ h4, h5, h6 { font-size: 1em; margin-top: 1.4em; }
 
 /* 代码和预格式化文本样式 */
 code {
-  background-color: rgba(175, 184, 193, 0.2);
-  color: #24292f;
+  background-color: var(--foreground-10);
+  color: var(--foreground);
   padding: 0.2em 0.4em;
-  border-radius: 6px;
+  border-radius: var(--radius);
   font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
   font-size: 85%;
   break-inside: avoid;
@@ -1085,22 +1085,16 @@ code {
 }
 
 code:hover {
-  background-color: rgba(175, 184, 193, 0.3);
+  background-color: var(--foreground-20);
 }
 
-.dark-theme code {
-  background-color: rgba(110, 118, 129, 0.4);
-  color: #c9d1d9;
-}
-
-.dark-theme code:hover {
-  background-color: rgba(110, 118, 129, 0.5);
-}
+/* 原先这里是 .dark-theme code，但全项目从未有元素挂过该类，规则永远不生效。
+   现由上面的 foreground 阶梯统一处理，明暗自动适配，无需单独分支。 */
 
 pre {
-  background: #0D0D0D;
-  border-radius: 0.5rem;
-  color: #FFF;
+  background: var(--code-bg);
+  border-radius: var(--radius);
+  color: var(--code-fg);
   font-family: 'JetBrainsMono', monospace;
   padding: 0.75rem 1rem;
 
@@ -1113,7 +1107,7 @@ pre {
 
   .hljs-comment,
   .hljs-quote {
-    color: #616161;
+    color: var(--code-comment);
   }
 
   .hljs-variable,
@@ -1126,7 +1120,7 @@ pre {
   .hljs-name,
   .hljs-selector-id,
   .hljs-selector-class {
-    color: #F98181;
+    color: var(--code-keyword);
   }
 
   .hljs-number,
@@ -1136,23 +1130,23 @@ pre {
   .hljs-literal,
   .hljs-type,
   .hljs-params {
-    color: #FBBC88;
+    color: var(--code-number);
   }
 
   .hljs-string,
   .hljs-symbol,
   .hljs-bullet {
-    color: #B9F18D;
+    color: var(--code-string);
   }
 
   .hljs-title,
   .hljs-section {
-    color: #FAF594;
+    color: var(--code-function);
   }
 
   .hljs-keyword,
   .hljs-selector-tag {
-    color: #70CFF8;
+    color: color-mix(in oklch, var(--accent) 45%, var(--background));
   }
 
   .hljs-emphasis {
@@ -1166,21 +1160,21 @@ pre {
 
 /* 其他样式 */
 mark {
-  background-color: rgba(255, 212, 0, 0.14);
+  background-color: color-mix(in oklch, var(--info) 18%, transparent);
   border-radius: 2px;
   padding: 0 2px;
 }
 
 blockquote {
-  border-left: 3px solid rgba(55, 53, 47, 0.16);
+  border-left: 3px solid var(--foreground-20);
   padding-left: 1em;
-  color: rgba(55, 53, 47, 0.6);
+  color: var(--foreground-60);
   margin: 1em 0;
 }
 
 hr {
   border: none;
-  border-top: 1px solid rgba(55, 53, 47, 0.09);
+  border-top: 1px solid var(--border);
   margin: 2em 0;
 }
 
@@ -1221,7 +1215,7 @@ ul[data-type="taskList"] {
       cursor: pointer;
       width: 16px;
       height: 16px;
-      border: 2px solid rgba(55, 53, 47, 0.16);
+      border: 2px solid var(--foreground-20);
       border-radius: 3px;
       background-color: transparent;
       transition: all 0.2s;
@@ -1232,8 +1226,8 @@ ul[data-type="taskList"] {
       -moz-appearance: none;
 
       &:checked {
-        background-color: rgb(46, 170, 220);
-        border-color: rgb(46, 170, 220);
+        background-color: var(--accent);
+        border-color: var(--accent);
       }
     }
 
@@ -1256,31 +1250,31 @@ ul[data-type="taskList"] {
   left: 0;
   right: 0;
   bottom: 0;
-  background-color: rgba(15, 15, 15, 0.6);
+  background-color: var(--overlay);
   display: flex;
   justify-content: center;
   align-items: center;
-  z-index: 3000;
+  z-index: var(--z-modal);
 }
 
 .image-input-container {
   background-color: white;
   padding: 24px;
   border-radius: 3px;
-  box-shadow: rgba(15, 15, 15, 0.05) 0px 0px 0px 1px, rgba(15, 15, 15, 0.1) 0px 3px 6px, rgba(15, 15, 15, 0.2) 0px 9px 24px;
+  box-shadow: color-mix(in oklch, var(--foreground) 5%, transparent) 0px 0px 0px 1px, color-mix(in oklch, var(--foreground) 10%, transparent) 0px 3px 6px, color-mix(in oklch, var(--foreground) 20%, transparent) 0px 9px 24px;
   position: relative;
-  z-index: 3001;
+  z-index: calc(var(--z-modal) + 1);
 
   input {
     padding: 8px 12px;
     width: 300px;
-    border: 1px solid rgba(55, 53, 47, 0.16);
+    border: 1px solid var(--foreground-20);
     border-radius: 3px;
     font-size: 14px;
     transition: border-color 0.2s;
 
     &:focus {
-      border-color: rgb(46, 170, 220);
+      border-color: var(--accent);
       outline: none;
     }
   }
@@ -1289,7 +1283,7 @@ ul[data-type="taskList"] {
   button {
     padding: 8px 14px;
     cursor: pointer;
-    background-color: rgb(46, 170, 220);
+    background-color: var(--accent);
     color: white;
     border: none;
     border-radius: 3px;
@@ -1299,15 +1293,15 @@ ul[data-type="taskList"] {
     margin-left: 8px;
 
     &:hover {
-      background-color: rgb(6, 156, 205);
+      background-color: color-mix(in oklch, var(--accent) 55%, var(--background));
     }
 
     &:last-child {
-      background-color: rgba(55, 53, 47, 0.08);
-      color: rgb(55, 53, 47);
+      background-color: var(--foreground-5);
+      color: var(--foreground);
 
       &:hover {
-        background-color: rgba(55, 53, 47, 0.12);
+        background-color: var(--foreground-10);
       }
     }
   }
@@ -1316,16 +1310,16 @@ ul[data-type="taskList"] {
 .ProseMirror {
   .bubble-menu {
     display: flex;
-    background-color: #ffffff;
+    background-color: var(--background);
     border-radius: 5px;
-    box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 3px 5px color-mix(in oklch, var(--foreground) 10%, transparent);
     padding: 5px;
     transition: opacity 0.3s;
 
     &__button {
       background: none;
       border: none;
-      color: #0D0D0D;
+      color: var(--code-bg);
       font-size: 14px;
       font-weight: 500;
       padding: 2px 6px;
@@ -1335,11 +1329,11 @@ ul[data-type="taskList"] {
       transition: background-color 0.2s;
 
       &:hover {
-        background-color: #f1f3f5;
+        background-color: var(--foreground-3);
       }
 
       &.is-active {
-        background-color: #e9ecef;
+        background-color: var(--foreground-10);
       }
     }
   }
@@ -1349,7 +1343,7 @@ ul[data-type="taskList"] {
   max-width: 100%;
   height: auto;
   &.ProseMirror-selectednode {
-    outline: 2px solid #4285f4;
+    outline: 2px solid var(--accent);
   }
 }
 
@@ -1362,7 +1356,7 @@ ul[data-type="taskList"] {
     width: 100%;
 
     td, th {
-      border: 2px solid #ced4da;
+      border: 2px solid var(--foreground-20);
       box-sizing: border-box;
       min-width: 1em;
       padding: 3px 5px;
@@ -1375,13 +1369,13 @@ ul[data-type="taskList"] {
     }
 
     th {
-      background-color: #f1f3f5;
+      background-color: var(--foreground-3);
       font-weight: bold;
       text-align: left;
     }
 
     .selectedCell:after {
-      background: rgba(200, 200, 255, 0.4);
+      background: color-mix(in oklch, var(--accent) 25%, transparent);
       content: '';
       left: 0;
       right: 0;
@@ -1389,11 +1383,11 @@ ul[data-type="taskList"] {
       bottom: 0;
       pointer-events: none;
       position: absolute;
-      z-index: 2;
+      z-index: var(--z-local);
     }
 
     .column-resize-handle {
-      background-color: #adf;
+      background-color: color-mix(in oklch, var(--accent) 30%, var(--background));
       bottom: -2px;
       position: absolute;
       right: -2px;
@@ -1403,11 +1397,11 @@ ul[data-type="taskList"] {
       cursor: col-resize;
 
       &:hover {
-        background-color: #68b5fb;
+        background-color: color-mix(in oklch, var(--accent) 55%, var(--background));
       }
 
       &:active {
-        background-color: #2196f3;
+        background-color: var(--accent);
       }
     }
 
@@ -1443,7 +1437,7 @@ ul[data-type="taskList"] {
     left: -2px;
     width: 4px;
     height: 1em;
-    border-left: 4px solid #ff9500;
+    border-left: 4px solid var(--info);
     border-radius: 2px;
     animation: ProseMirror-cursor-blink 0.8s steps(2, start) infinite;
   }
@@ -1457,7 +1451,7 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   span[data-note-id] {
-    color: #000000;
+    color: var(--foreground);
     cursor: pointer;
     position: relative;
     border-radius: 4px;
@@ -1472,11 +1466,11 @@ ul[data-type="taskList"] {
       transform: translate(-50%, -100%);
       margin-top: -8px;
       background-color: var(--gray-5);
-      color: #fff;
+      color: var(--background);
       padding: 8px 12px;
       border-radius: 4px;
       font-size: 12px;
-      z-index: 10000;
+      z-index: var(--z-tooltip);
 
       white-space: pre-wrap;
       word-wrap: break-word;
@@ -1485,7 +1479,7 @@ ul[data-type="taskList"] {
       max-height: 150px;
       overflow-y: auto;
 
-      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--shadow-minimal);
       transition: opacity 0.3s;
     }
 
@@ -1498,13 +1492,13 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   .editor-link {
-    color: #2196f3;
+    color: var(--accent);
     text-decoration: underline;
     cursor: pointer;
     position: relative;
 
     &:hover {
-      color: #1976d2;
+      color: var(--accent);
 
       &::after {
         content: attr(href);
@@ -1513,13 +1507,13 @@ ul[data-type="taskList"] {
         top: var(--tooltip-y, 0);
         transform: translate(-50%, -100%);
         margin-top: -8px;
-        background-color: #333;
-        color: #fff;
+        background-color: var(--foreground);
+        color: var(--background);
         padding: 5px 10px;
         border-radius: 4px;
         font-size: 12px;
         white-space: nowrap;
-        z-index: 10000;
+        z-index: var(--z-tooltip);
       }
     }
 
@@ -1533,23 +1527,23 @@ ul[data-type="taskList"] {
 .ProseMirror {
   // AI 改写 diff 预览（reviewing 阶段）：红色删除线标将被删的原文，绿色高亮标新增
   .ai-rewrite-del {
-    background-color: rgba(255, 76, 76, 0.14);
-    color: #c0392b;
+    background-color: color-mix(in oklch, var(--destructive) 18%, transparent);
+    color: var(--destructive-text);
     text-decoration: line-through;
-    text-decoration-color: rgba(192, 57, 43, 0.7);
+    text-decoration-color: var(--destructive-text);
   }
 
   .ai-rewrite-ins {
-    background-color: rgba(46, 204, 113, 0.18);
-    color: #1e8449;
+    background-color: color-mix(in oklch, var(--success) 22%, transparent);
+    color: var(--success-text);
     border-radius: 2px;
     padding: 0 1px;
   }
 
   .tiptap-completion-placeholder {
     display: inline-block;
-    color: #666;
-    background-color: rgba(0, 0, 0, 0.05);
+    color: var(--foreground-60);
+    background-color: color-mix(in oklch, var(--foreground) 5%, transparent);
     padding: 0 4px;
     border-radius: 2px;
     user-select: none;
@@ -1557,7 +1551,7 @@ ul[data-type="taskList"] {
     margin: 0 2px;
 
     &:hover {
-      background-color: rgba(0, 0, 0, 0.08);
+      background-color: var(--foreground-5);
       opacity: 0.8;
     }
 
@@ -1575,14 +1569,14 @@ ul[data-type="taskList"] {
       left: 50%;
       transform: translateX(-50%);
       font-size: 12px;
-      background-color: #333;
+      background-color: var(--foreground);
       color: white;
       padding: 2px 6px;
       border-radius: 4px;
       opacity: 0;
       transition: opacity 0.2s;
       pointer-events: none;
-      z-index: 1000;
+      z-index: var(--z-tooltip);
     }
 
     &:hover::after {
@@ -1593,17 +1587,17 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   .search-highlight {
-    background-color: rgba(255, 213, 0, 0.4);
+    background-color: color-mix(in oklch, var(--info) 40%, transparent);
     border-radius: 2px;
     transition: background-color 0.2s;
 
     &:hover {
-      background-color: rgba(255, 213, 0, 0.6);
+      background-color: color-mix(in oklch, var(--info) 60%, transparent);
     }
   }
 
   .search-highlight-active {
-    background-color: rgba(255, 213, 0, 0.8);
+    background-color: color-mix(in oklch, var(--info) 80%, transparent);
   }
 }
 </style>

@@ -601,9 +601,9 @@ watch(prompt, (newPrompt) => {
 }
 
 .ai-writer-container {
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
   padding: 12px;
 }
 
@@ -629,10 +629,10 @@ watch(prompt, (newPrompt) => {
 .generated-text {
   max-height: calc(100vh - 440px); /* 调整这个值以适应您的布局 */
   overflow-y: auto;
-  border: 1px solid #e0e0e0;
+  border: 1px solid var(--foreground-10);
   border-radius: 4px;
   padding: 12px;
-  background-color: #ffffff;
+  background-color: var(--background);
   font-size: 14px;
 }
 
@@ -691,9 +691,9 @@ watch(prompt, (newPrompt) => {
   padding-bottom: 0;
   padding-left: 6px;
   padding-right: 6px;
-  background-color: #ffffff;
+  background-color: var(--background);
   border-radius: 4px;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--foreground-10);
 }
 
 .compact-checkbox {

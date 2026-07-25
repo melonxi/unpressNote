@@ -157,9 +157,9 @@ const menuPosition = computed<CSSProperties>(() => {
 <style lang="scss" scoped>
 .table-context-menu {
   position: absolute;
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
   padding: 4px;
   z-index: 1000;
   min-width: 200px;
@@ -186,7 +186,7 @@ const menuPosition = computed<CSSProperties>(() => {
 .group-title {
   font-size: 11px;
   font-weight: 500;
-  color: #6b7280;
+  color: var(--foreground-50);
   padding: 2px 6px;
   margin-bottom: 2px;
 }
@@ -200,18 +200,18 @@ const menuPosition = computed<CSSProperties>(() => {
   border: none;
   cursor: pointer;
   font-size: 12px;
-  color: #37352f;
+  color: var(--foreground);
   transition: background-color 0.1s ease;
   line-height: 1.5;
   margin-bottom: 0;
 }
 
 .table-context-menu button:hover {
-  background-color: #e6e8eb;
+  background-color: var(--foreground-5);
 }
 
 .table-context-menu button:active {
-  background-color: rgba(55, 53, 47, 0.16);
+  background-color: var(--foreground-20);
 }
 
 .table-context-menu button:not(:last-child) {
@@ -221,7 +221,7 @@ const menuPosition = computed<CSSProperties>(() => {
 .separator {
   width: 100%;
   height: 1px;
-  background-color: #dcdfe6;
+  background-color: var(--foreground-10);
   margin: 4px 0;
 }
 </style>

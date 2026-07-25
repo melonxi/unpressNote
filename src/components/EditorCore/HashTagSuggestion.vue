@@ -101,10 +101,10 @@ defineExpose({
 <style scoped>
 .hashtag-suggestion-list {
   padding: 0.2em;
-  border: 1px solid #ddd;
+  border: 1px solid var(--foreground-10);
   background: white;
   border-radius: 0.2em;
-  box-shadow: 0 0 0.5em rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0 0.5em color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .hashtag-suggestion-item {
@@ -114,11 +114,11 @@ defineExpose({
 
 .hashtag-suggestion-item.is-selected,
 .hashtag-suggestion-item:hover {
-  background-color: #f0f0f0;
+  background-color: var(--foreground-5);
 }
 
 .is-new {
   font-style: italic;
-  color: #888;
+  color: var(--foreground-50);
 }
 </style>

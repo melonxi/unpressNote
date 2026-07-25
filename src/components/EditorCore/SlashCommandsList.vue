@@ -207,9 +207,9 @@ export default defineComponent({
   grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
   gap: 4px;
   padding: 8px;
-  background-color: #f5f7fa;
+  background-color: var(--foreground-3);
   border-radius: 8px;
-  box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
   width: auto;
   max-width: 400px;
 }
@@ -229,26 +229,26 @@ export default defineComponent({
 
 .grid-item:hover,
 .grid-item.selected {
-  background-color: #e6e8eb;
+  background-color: var(--foreground-5);
   transform: translateY(-1px);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
 }
 
 .item-icon {
   font-size: 16px;
-  color: #606266;
+  color: var(--foreground-60);
   margin-bottom: 2px;
   transition: all 0.3s;
 }
 
 .grid-item:hover .item-icon {
-  color: #409EFF;
+  color: var(--accent);
   transform: scale(1.05);
 }
 
 .item-title {
   font-size: 12px;
-  color: #37352f;
+  color: var(--foreground);
   font-weight: 500;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
 }
@@ -277,7 +277,7 @@ export default defineComponent({
   grid-column: 1 / -1;
   padding: 12px;
   text-align: center;
-  color: #37352f;
+  color: var(--foreground);
   font-size: 12px;
   width: 100%;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
