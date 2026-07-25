@@ -18,7 +18,7 @@ defineProps(nodeViewProps)
 }
 
 .hashtag {
-  background-color: color-mix(in oklch, var(--accent) 12%, var(--background));
+  background-color: color-mix(in oklab, var(--accent) 12%, var(--background));
   color: var(--accent);
   border-radius: var(--radius);
   padding: 2px 4px;
@@ -29,12 +29,12 @@ defineProps(nodeViewProps)
 }
 
 .hashtag:hover {
-  background-color: color-mix(in oklch, var(--accent) 22%, var(--background));
-  color: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+  background-color: color-mix(in oklab, var(--accent) 22%, var(--background));
+  color: color-mix(in oklab, var(--accent) 85%, var(--foreground));
 }
 
 .hashtag-suggestion {
-  background-color: color-mix(in oklch, var(--info) 18%, var(--background));
+  background-color: color-mix(in oklab, var(--info) 18%, var(--background));
   color: var(--info-text);
 }
 </style>

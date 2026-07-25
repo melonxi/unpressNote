@@ -668,7 +668,7 @@ const selectedNoteLinkText = ref('');
 
   &.is-active {
     color: var(--accent);
-    background-color: color-mix(in oklch, var(--accent) 10%, var(--background));
+    background-color: color-mix(in oklab, var(--accent) 10%, var(--background));
   }
 
   &:disabled {
@@ -818,7 +818,7 @@ const selectedNoteLinkText = ref('');
     border-radius: 4px;
     
     &:hover {
-      background-color: color-mix(in oklch, var(--accent) 10%, var(--background));
+      background-color: color-mix(in oklab, var(--accent) 10%, var(--background));
     }
   }
   

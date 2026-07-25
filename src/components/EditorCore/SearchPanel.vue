@@ -437,12 +437,12 @@ onUnmounted(() => {
 }
 
 :deep(.search-highlight) {
-  background-color: color-mix(in oklch, var(--info) 40%, transparent);
+  background-color: color-mix(in oklab, var(--info) 40%, transparent);
   border-radius: 2px;
 }
 
 :deep(.search-highlight-active) {
-  background-color: color-mix(in oklch, var(--info) 80%, transparent);
+  background-color: color-mix(in oklab, var(--info) 80%, transparent);
 }
 
 .flex-spacer {

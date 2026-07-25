@@ -1,6 +1,13 @@
 /**
  * UnpressNote 设计系统 —— Token 层
  *
+ * ⚠ color-mix 的插值空间不能随手选：
+ *   - 中性色之间（foreground ↔ background）用 in oklch，色相差异可忽略。
+ *   - 彩色与中性色之间（accent/info/success/destructive ↔ background）必须用
+ *     in oklab。oklch 会沿最短弧插值色相，琥珀(70°) 混向背景(265°) 时会绕过 0°，
+ *     14% 处直接落到紫色区 —— 推理状态横幅曾因此整块变紫。
+ *     oklab 是笛卡尔空间，不做色相插值，不会绕行。
+ *
  * 规范见 docs/next/frontend-design-system.md
  * 色彩体系借鉴 craft-agents-oss (Apache-2.0)：6 个基色 + color-mix 推导全部层级。
  *

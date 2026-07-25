@@ -33,8 +33,8 @@
   /* 品牌色。原 #6667AB 约合 oklch(0.52 0.11 285)，色相与 accent 的 293 基本一致，
      但饱和度从 0.11 提到 0.22，观感会明显更鲜艳。 */
   --primary-color: var(--accent);
-  --primary-light: color-mix(in oklch, var(--accent) 60%, var(--background));
-  --primary-dark: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+  --primary-light: color-mix(in oklab, var(--accent) 60%, var(--background));
+  --primary-dark: color-mix(in oklab, var(--accent) 85%, var(--foreground));
 
   /* 次要色系已废弃：6 色系统内没有独立的 secondary，次要动作统一用中性底 + 前景字。 */
   --secondary-color: var(--foreground-40);
@@ -66,28 +66,28 @@
   --border-color-dark: var(--foreground-20);
 
   /* 交互态 */
-  --hover-primary: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+  --hover-primary: color-mix(in oklab, var(--accent) 85%, var(--foreground));
   --hover-secondary: var(--foreground-20);
   --hover-background: var(--foreground-5);
 
   /* 语义色 */
   --error-color: var(--destructive);
-  --error-light: color-mix(in oklch, var(--destructive) 50%, var(--background));
+  --error-light: color-mix(in oklab, var(--destructive) 50%, var(--background));
   --error-dark: var(--destructive-text);
 
   --success-color: var(--success);
-  --success-light: color-mix(in oklch, var(--success) 50%, var(--background));
+  --success-light: color-mix(in oklab, var(--success) 50%, var(--background));
   --success-dark: var(--success-text);
 
   /* 6 色系统里没有独立 warning，警告语义归入 info（琥珀）。 */
   --warning-color: var(--info);
-  --warning-light: color-mix(in oklch, var(--info) 40%, var(--background));
+  --warning-light: color-mix(in oklab, var(--info) 40%, var(--background));
   --warning-dark: var(--info-text);
 
   /* 原 --info-color 是青色 #00BCD4，不在 6 色系统内。信息语义归入 accent。 */
   --info-color: var(--accent);
-  --info-light: color-mix(in oklch, var(--accent) 40%, var(--background));
-  --info-dark: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+  --info-light: color-mix(in oklab, var(--accent) 40%, var(--background));
+  --info-dark: color-mix(in oklab, var(--accent) 85%, var(--foreground));
 
   /* 按钮 */
   --button-primary-bg: var(--accent);
@@ -137,38 +137,6 @@ html, body {
 
 * {
   box-sizing: border-box;
-}
-
-.el-button {
-  background-color: transparent;
-  border: none;
-  color: var(--gray-5);
-  transition: all 0.3s;
-  padding: 0;
-  border-radius: var(--radius);
-}
-
-.el-button:hover {
-  background-color: var(--gray-3) !important;
-  color: var(--gray-5) !important;
-}
-
-.el-button:active,
-.el-button.is-active {
-  background-color: var(--gray-3) !important;
-  color: var(--gray-5) !important;
-}
-
-.el-button.is-disabled {
-  background-color: transparent !important;
-  color: var(--text-disabled) !important;
-}
-
-.el-button.is-circle {
-  border-radius: var(--radius);
-  padding: 0;
-  min-width: 32px;
-  min-height: 32px;
 }
 
 .toolbar-buttons.button-group {

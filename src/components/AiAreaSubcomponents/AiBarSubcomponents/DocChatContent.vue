@@ -1351,7 +1351,7 @@ const isMarkdown = (text: string): boolean => {
   margin-bottom: 8px;
   background: var(--foreground-2);
 
-  &.is-accepted { border-color: color-mix(in oklch, var(--success) 35%, var(--background)); background: color-mix(in oklch, var(--success) 10%, var(--background)); }
+  &.is-accepted { border-color: color-mix(in oklab, var(--success) 35%, var(--background)); background: color-mix(in oklab, var(--success) 10%, var(--background)); }
   &.is-rejected { opacity: 0.55; }
 }
 
@@ -1400,16 +1400,16 @@ const isMarkdown = (text: string): boolean => {
   max-height: 180px;
 
   .diff-del {
-    background: color-mix(in oklch, var(--destructive) 16%, var(--background));
+    background: color-mix(in oklab, var(--destructive) 16%, var(--background));
     color: var(--destructive-text);
     text-decoration: line-through;
   }
   .diff-ins {
-    background: color-mix(in oklch, var(--success) 20%, var(--background));
+    background: color-mix(in oklab, var(--success) 20%, var(--background));
     color: var(--success-text);
   }
   .diff-block-old {
-    background: color-mix(in oklch, var(--destructive) 16%, var(--background));
+    background: color-mix(in oklab, var(--destructive) 16%, var(--background));
     color: var(--destructive-text);
     text-decoration: line-through;
     border-radius: 3px;
@@ -1417,7 +1417,7 @@ const isMarkdown = (text: string): boolean => {
     margin-bottom: 6px;
   }
   .diff-block-new {
-    background: color-mix(in oklch, var(--success) 20%, var(--background));
+    background: color-mix(in oklab, var(--success) 20%, var(--background));
     color: var(--success-text);
     border-radius: 3px;
     padding: 2px 4px;
@@ -1504,7 +1504,7 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .trace-toggle:hover {
-  background: var(--bg-hover, color-mix(in oklch, var(--accent) 10%, var(--background)));
+  background: var(--bg-hover, color-mix(in oklab, var(--accent) 10%, var(--background)));
 }
 
 .trace-panel {
@@ -1597,7 +1597,7 @@ const isMarkdown = (text: string): boolean => {
 }
 
 .trace-cand-table .cand-cited {
-  background: var(--bg-success-light, color-mix(in oklch, var(--accent) 8%, var(--background)));
+  background: var(--bg-success-light, color-mix(in oklab, var(--accent) 8%, var(--background)));
   font-weight: 500;
 }
 

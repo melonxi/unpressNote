@@ -141,15 +141,15 @@ defineExpose({ refresh, status, needsRebuild, ragReady })
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  background: color-mix(in oklch, var(--info) 14%, var(--background));
-  border-bottom: 1px solid color-mix(in oklch, var(--info) 40%, var(--background));
+  background: color-mix(in oklab, var(--info) 14%, var(--background));
+  border-bottom: 1px solid color-mix(in oklab, var(--info) 40%, var(--background));
   color: var(--info-text);
   font-size: var(--font-size-xxsmall);
 }
 
 .inference-banner.type-error {
-  background: color-mix(in oklch, var(--destructive) 12%, var(--background));
-  border-bottom-color: color-mix(in oklch, var(--destructive) 35%, var(--background));
+  background: color-mix(in oklab, var(--destructive) 12%, var(--background));
+  border-bottom-color: color-mix(in oklab, var(--destructive) 35%, var(--background));
   color: var(--destructive-text);
 }
 

@@ -1146,7 +1146,7 @@ pre {
 
   .hljs-keyword,
   .hljs-selector-tag {
-    color: color-mix(in oklch, var(--accent) 45%, var(--background));
+    color: color-mix(in oklab, var(--accent) 45%, var(--background));
   }
 
   .hljs-emphasis {
@@ -1160,7 +1160,7 @@ pre {
 
 /* 其他样式 */
 mark {
-  background-color: color-mix(in oklch, var(--info) 18%, transparent);
+  background-color: color-mix(in oklab, var(--info) 18%, transparent);
   border-radius: 2px;
   padding: 0 2px;
 }
@@ -1293,7 +1293,7 @@ ul[data-type="taskList"] {
     margin-left: 8px;
 
     &:hover {
-      background-color: color-mix(in oklch, var(--accent) 55%, var(--background));
+      background-color: color-mix(in oklab, var(--accent) 55%, var(--background));
     }
 
     &:last-child {
@@ -1375,7 +1375,7 @@ ul[data-type="taskList"] {
     }
 
     .selectedCell:after {
-      background: color-mix(in oklch, var(--accent) 25%, transparent);
+      background: color-mix(in oklab, var(--accent) 25%, transparent);
       content: '';
       left: 0;
       right: 0;
@@ -1387,7 +1387,7 @@ ul[data-type="taskList"] {
     }
 
     .column-resize-handle {
-      background-color: color-mix(in oklch, var(--accent) 30%, var(--background));
+      background-color: color-mix(in oklab, var(--accent) 30%, var(--background));
       bottom: -2px;
       position: absolute;
       right: -2px;
@@ -1397,7 +1397,7 @@ ul[data-type="taskList"] {
       cursor: col-resize;
 
       &:hover {
-        background-color: color-mix(in oklch, var(--accent) 55%, var(--background));
+        background-color: color-mix(in oklab, var(--accent) 55%, var(--background));
       }
 
       &:active {
@@ -1527,14 +1527,14 @@ ul[data-type="taskList"] {
 .ProseMirror {
   // AI 改写 diff 预览（reviewing 阶段）：红色删除线标将被删的原文，绿色高亮标新增
   .ai-rewrite-del {
-    background-color: color-mix(in oklch, var(--destructive) 18%, transparent);
+    background-color: color-mix(in oklab, var(--destructive) 18%, transparent);
     color: var(--destructive-text);
     text-decoration: line-through;
     text-decoration-color: var(--destructive-text);
   }
 
   .ai-rewrite-ins {
-    background-color: color-mix(in oklch, var(--success) 22%, transparent);
+    background-color: color-mix(in oklab, var(--success) 22%, transparent);
     color: var(--success-text);
     border-radius: 2px;
     padding: 0 1px;
@@ -1587,17 +1587,17 @@ ul[data-type="taskList"] {
 
 .ProseMirror {
   .search-highlight {
-    background-color: color-mix(in oklch, var(--info) 40%, transparent);
+    background-color: color-mix(in oklab, var(--info) 40%, transparent);
     border-radius: 2px;
     transition: background-color 0.2s;
 
     &:hover {
-      background-color: color-mix(in oklch, var(--info) 60%, transparent);
+      background-color: color-mix(in oklab, var(--info) 60%, transparent);
     }
   }
 
   .search-highlight-active {
-    background-color: color-mix(in oklch, var(--info) 80%, transparent);
+    background-color: color-mix(in oklab, var(--info) 80%, transparent);
   }
 }
 </style>

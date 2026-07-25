@@ -14,22 +14,22 @@
 :root {
   /* ===== 主色 ===== */
   --el-color-primary: var(--accent);
-  --el-color-primary-light-3: color-mix(in oklch, var(--accent) 70%, var(--background));
-  --el-color-primary-light-5: color-mix(in oklch, var(--accent) 50%, var(--background));
-  --el-color-primary-light-7: color-mix(in oklch, var(--accent) 30%, var(--background));
-  --el-color-primary-light-8: color-mix(in oklch, var(--accent) 20%, var(--background));
-  --el-color-primary-light-9: color-mix(in oklch, var(--accent) 10%, var(--background));
-  --el-color-primary-dark-2: color-mix(in oklch, var(--accent) 85%, var(--foreground));
+  --el-color-primary-light-3: color-mix(in oklab, var(--accent) 70%, var(--background));
+  --el-color-primary-light-5: color-mix(in oklab, var(--accent) 50%, var(--background));
+  --el-color-primary-light-7: color-mix(in oklab, var(--accent) 30%, var(--background));
+  --el-color-primary-light-8: color-mix(in oklab, var(--accent) 20%, var(--background));
+  --el-color-primary-light-9: color-mix(in oklab, var(--accent) 10%, var(--background));
+  --el-color-primary-dark-2: color-mix(in oklab, var(--accent) 85%, var(--foreground));
 
   /* ===== 语义色 ===== */
   --el-color-success: var(--success);
-  --el-color-success-light-9: color-mix(in oklch, var(--success) 10%, var(--background));
+  --el-color-success-light-9: color-mix(in oklab, var(--success) 10%, var(--background));
   --el-color-warning: var(--info);
-  --el-color-warning-light-9: color-mix(in oklch, var(--info) 10%, var(--background));
+  --el-color-warning-light-9: color-mix(in oklab, var(--info) 10%, var(--background));
   --el-color-danger: var(--destructive);
-  --el-color-danger-light-9: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --el-color-danger-light-9: color-mix(in oklab, var(--destructive) 10%, var(--background));
   --el-color-error: var(--destructive);
-  --el-color-error-light-9: color-mix(in oklch, var(--destructive) 10%, var(--background));
+  --el-color-error-light-9: color-mix(in oklab, var(--destructive) 10%, var(--background));
   --el-color-info: var(--foreground-50);
   --el-color-info-light-9: var(--foreground-5);
 
@@ -110,4 +110,90 @@
 .el-textarea__inner:focus,
 .el-select .el-input.is-focus .el-input__wrapper {
   box-shadow: 0 0 0 1px var(--ring) inset !important;
+}
+
+/* =============================================================================
+   组件形态规格（设计系统 §5.1）
+
+   此前 global.css 用一条 .el-button 规则把所有按钮压成透明底灰字 —— 那是为
+   工具栏的图标按钮写的，却连带压平了主操作按钮，"开始下载"这类按钮因此看起来
+   像普通文字。这里按语义分层重建：实色按钮保留 EP 的 type 语义，
+   图标/文字按钮才走透明底。
+============================================================================= */
+
+:root {
+  /* 高度三档：紧凑 / 默认 / 主操作 */
+  --el-component-size-small: 28px;
+  --el-component-size: 32px;
+  --el-component-size-large: 40px;
+}
+
+/* --- 实色按钮：主 / 危险 / 语义色 --- */
+.el-button--primary {
+  --el-button-bg-color: var(--accent);
+  --el-button-border-color: var(--accent);
+  --el-button-text-color: var(--background);
+  --el-button-hover-bg-color: color-mix(in oklab, var(--accent) 85%, var(--foreground));
+  --el-button-hover-border-color: var(--el-button-hover-bg-color);
+  --el-button-active-bg-color: var(--el-button-hover-bg-color);
+}
+
+.el-button--danger {
+  --el-button-bg-color: var(--destructive);
+  --el-button-border-color: var(--destructive);
+  --el-button-text-color: var(--background);
+  --el-button-hover-bg-color: color-mix(in oklab, var(--destructive) 85%, var(--foreground));
+  --el-button-hover-border-color: var(--el-button-hover-bg-color);
+}
+
+.el-button--success {
+  --el-button-bg-color: var(--success);
+  --el-button-border-color: var(--success);
+  --el-button-text-color: var(--background);
+}
+
+.el-button--warning {
+  --el-button-bg-color: var(--info);
+  --el-button-border-color: var(--info);
+  --el-button-text-color: var(--background);
+}
+
+/* --- 默认按钮：透明底，hover 才显形 ---
+   项目里大量按钮既没写 type 也没加 circle/text，实际都是图标按钮；
+   给它们实色底会平白多出一片灰块，因此默认保持透明。 */
+.el-button:not([class*='el-button--']),
+.el-button.is-circle,
+.el-button.is-text,
+.el-button.is-link {
+  background-color: transparent;
+  border: none;
+  color: var(--foreground-70);
+}
+
+.el-button:not([class*='el-button--']):hover,
+.el-button.is-circle:hover,
+.el-button.is-text:hover,
+.el-button.is-link:hover,
+.el-button.is-active {
+  background-color: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.el-button.is-circle {
+  min-width: var(--el-component-size);
+  min-height: var(--el-component-size);
+  padding: 0;
+}
+
+/* --- 禁用态：统一降透明度，不改色 --- */
+.el-button.is-disabled,
+.el-button.is-disabled:hover {
+  opacity: 0.4;
+  background-color: transparent;
+  color: var(--foreground-50);
+}
+
+.el-button--primary.is-disabled,
+.el-button--danger.is-disabled {
+  opacity: 0.4;
 }

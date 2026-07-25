@@ -26,7 +26,6 @@
       <el-button 
         class="inline-button" 
         @click="createRootNote" 
-        type="primary" 
         size="small"
       >
         <file-addition theme="outline" />
@@ -175,6 +174,14 @@ const createRootNote = async (): Promise<void> => {
   padding: 6px;
   height: 24px;
   width: 24px;
+  /* 内联在说明文字里，用 accent 着色保证可发现性，但不做成实色块 —— 
+     正文中的实色按钮过重，会盖过它旁边的说明文字。 */
+  color: var(--accent);
+}
+
+.inline-button:hover {
+  background-color: color-mix(in oklab, var(--accent) 12%, var(--background));
+  color: var(--accent);
 }
 
 .inline-button :deep(.i-icon) {

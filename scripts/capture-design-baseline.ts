@@ -66,6 +66,24 @@ function httpGet(url: string): Promise<string> {
 
 const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+/**
+ * 删除临时 userData。
+ *
+ * 进程刚被 kill 时文件句柄可能尚未释放，直接 rmSync 会抛 ENOTEMPTY
+ * （浏览器场景创建的 Partitions/webview 尤其容易命中），故重试几次。
+ * 临时目录残留不影响正确性，重试耗尽后放行即可。
+ */
+async function removeUserDataDir(): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      fs.rmSync(USER_DATA_DIR, { recursive: true, force: true })
+      return
+    } catch {
+      await delay(500)
+    }
+  }
+}
+
 async function waitForTarget(port: number, timeoutMs = 60000): Promise<string> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
@@ -162,14 +180,14 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
-  fs.rmSync(USER_DATA_DIR, { recursive: true, force: true })
+  await removeUserDataDir()
   fs.mkdirSync(outDir, { recursive: true })
 
   // 每个场景重启一次应用。原因：Page.reload 会让 file:// + hash 路由的渲染进程
   // 白屏（实测截出的是空白页），而纯 DOM 复位又漏不掉散在各组件局部 ref 里的状态。
   // 重启最慢但唯一可靠。
   for (const [index, scene] of SCENES.entries()) {
-    fs.rmSync(USER_DATA_DIR, { recursive: true, force: true })
+    await removeUserDataDir()
     // 每个场景换一个端口。共用端口时，若上一个实例尚未完全退出，新实例会绑定失败，
     // 而 waitForTarget 会连回那个残留实例，导致所有场景在同一个窗口上累积状态。
     const port = DEBUG_PORT + index
@@ -224,7 +242,7 @@ async function main(): Promise<void> {
     }
   }
 
-  fs.rmSync(USER_DATA_DIR, { recursive: true, force: true })
+  await removeUserDataDir()
   console.log(`\n已截取 ${SCENES.length} 个场景到 ${path.relative(REPO_ROOT, outDir)}/`)
 }
 

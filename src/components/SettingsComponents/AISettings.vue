@@ -1177,7 +1177,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 .edit-button:hover {
-  background-color: color-mix(in oklch, var(--accent) 6%, var(--background));
+  background-color: color-mix(in oklab, var(--accent) 6%, var(--background));
   border-color: var(--accent);
 }
 
@@ -1187,7 +1187,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 .delete-button:hover {
-  background-color: color-mix(in oklch, var(--destructive) 6%, var(--background));
+  background-color: color-mix(in oklab, var(--destructive) 6%, var(--background));
   border-color: var(--destructive);
 }
 

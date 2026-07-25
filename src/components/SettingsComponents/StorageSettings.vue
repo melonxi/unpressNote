@@ -407,7 +407,7 @@ h3 {
 }
 
 :deep(.el-button--danger.is-plain) {
-  background-color: color-mix(in oklch, var(--destructive) 8%, var(--background));
+  background-color: color-mix(in oklab, var(--destructive) 8%, var(--background));
 }
 
 :deep(.el-button--danger.is-plain:hover) {
