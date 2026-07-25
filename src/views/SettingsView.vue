@@ -129,7 +129,7 @@ const handleMenuSelect = (index: string): void => {
   border-radius: 3px;
   color: var(--foreground);
   padding: 8px 12px;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   transition: background-color 0.3s;
 }
 
@@ -146,7 +146,7 @@ const handleMenuSelect = (index: string): void => {
   margin: 4px 0;
   border-radius: 6px;
   padding: 0 12px;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 :deep(.el-menu-item.is-active) {
@@ -160,7 +160,7 @@ const handleMenuSelect = (index: string): void => {
 }
 
 :deep(.el-menu-item i) {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   margin-right: 4px;
 }
 </style>

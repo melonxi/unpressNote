@@ -393,7 +393,7 @@ onUnmounted(() => {
 
 .search-stats {
   color: var(--el-text-color-secondary);
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 .search-results {
@@ -406,7 +406,7 @@ onUnmounted(() => {
 .search-result-item {
   padding: 6px 16px;
   cursor: pointer;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   color: var(--el-text-color-regular);
   transition: all 0.3s;
 }
@@ -422,7 +422,7 @@ onUnmounted(() => {
 }
 
 .match-context {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   line-height: 1.4;
 }
 

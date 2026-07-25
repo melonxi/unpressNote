@@ -121,7 +121,7 @@ const handleConfirm = (): void => {
 
 .custom-prompt-modal__header h3 {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: 500;
   color: var(--foreground);
 }
@@ -141,7 +141,7 @@ const handleConfirm = (): void => {
   .el-form-item__label {
     padding: 0;
     line-height: 1.5;
-    font-size: var(--text-sm);
+    font-size: var(--app-text-sm);
     color: var(--foreground-60);
     margin-bottom: 4px;
   }
@@ -159,7 +159,7 @@ const handleConfirm = (): void => {
 
   .el-input__inner,
   .el-textarea__inner {
-    font-size: var(--text-sm);
+    font-size: var(--app-text-sm);
     
     &::placeholder {
       color: var(--foreground-muted);
@@ -176,7 +176,7 @@ const handleConfirm = (): void => {
 
 /* 优化按钮样式 */
 :deep(.el-button) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   height: 32px;
   padding: 0 16px;
 }

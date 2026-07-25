@@ -383,7 +383,7 @@ onMounted(async () => {
 <style scoped>
 .section-card {
   background-color: transparent;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   height: 100vh;
   display: flex;
   flex-direction: column;
@@ -472,7 +472,7 @@ onMounted(async () => {
 
 .flashcard-item .flashcard-question,
 .flashcard-item .flashcard-answer {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   line-height: 1.3;
   margin-bottom: 8px;
 }
@@ -544,7 +544,7 @@ onMounted(async () => {
 
 .flashcard-content {
   text-align: center;
-  font-size: var(--text-xs); 
+  font-size: var(--app-text-xs); 
   line-height: 1.3; 
   overflow-y: auto;  /* 添加垂直滚动 */
   max-height: 100%;  /* 限制最大高度 */
@@ -613,7 +613,7 @@ onMounted(async () => {
   position: absolute;
   top: 8px;
   right: 8px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   padding: 2px 6px;
   background-color: var(--el-color-primary-light-5);
   color: var(--el-color-primary);

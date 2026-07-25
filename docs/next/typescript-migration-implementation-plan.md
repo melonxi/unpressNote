@@ -6,7 +6,7 @@
 适用范围：renderer、Electron main/preload/worker、共享业务模块、测试与评测脚本  
 相关架构：[Agentic RAG 分阶段施工文档](./agentic-rag-implementation-plan.md)
 
-当前已完成范围覆盖 renderer IPC client、AI/RAG 服务、Pinia Store、Dexie 边界、全部 Vue SFC、Electron main/preload/worker、测试、评测与诊断脚本。运行源码已不再保留 `.js`；根目录仅保留 `vite.config.js`、`eslint.config.js` 两个构建配置，以及不可编辑的第三方 `public/pdf-worker/pdf.worker.min.mjs`。
+当前已完成范围覆盖 renderer IPC client、AI/RAG 服务、Pinia Store、Dexie 边界、全部 Vue SFC、Electron main/preload/worker、测试、评测与诊断脚本。运行源码已不再保留 `.js`；根目录仅保留 `vite.config.mjs`（引入 Tailwind 后改为 ESM，因 `@tailwindcss/vite` 是 ESM-only）、`eslint.config.js` 两个构建配置，以及不可编辑的第三方 `public/pdf-worker/pdf.worker.min.mjs`。
 
 ### 实施完成记录（2026-07-25）
 

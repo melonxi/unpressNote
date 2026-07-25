@@ -82,7 +82,10 @@ npm run baseline:capture -- --out docs/design-xxx   # 11 个场景截图，含�
 
 #### 四条硬约束
 
-1. **不引入 Tailwind。** 本项目是 Vue 3 + Element Plus，§1 的 rem 换算结果要以 px 写进 token。
+1. **Tailwind 4 已引入，但刻意不含 preflight。** 见 `src/styles/tailwind.css`。
+   preflight 会清 margin/padding/border、把 ol/ul 的 list-style 归零、img 改 display:block，
+   会直接冲击 Element Plus 与现有组件。Tailwind 4 分层发布，只取 theme 与 utilities 即可。
+   根字号已设为 15px，因此 `h-9`、`rounded-md` 等类与 craft 规格逐一对应。
 2. **Element Plus 的上限约七成。** 变量能改色彩与圆角，改不动间距节奏和交互细节。
    要完全对齐需换 shadcn-vue（基于 reka-ui，已装但目前只用了 Splitter）。
 3. **彩色混中性色必须 `in oklab`。** 见 §2.3，用 oklch 会绕色相。
@@ -139,7 +142,14 @@ craft 把根字号设为 15px，因此**所有 Tailwind 的 rem 类都按 15 换
 | `py-2` | 0.5 | **7.5** |
 | `gap-2` | 0.5 | **7.5** |
 
-**本项目不引入 Tailwind**，因此这些值要以 px 形式写进 token（§7）。若日后引入 Tailwind，改设根字号即可自动对齐。
+**本项目已引入 Tailwind 4 并把根字号设为 15px**（`src/styles/global.css` 的 `html` 规则），
+因此上表的类可直接使用，取值与 craft 一致。实测：`rounded-sm` 3.75px、`rounded-md` 5.625px、
+`rounded-lg` 7.5px、`h-9` 33.75px、`px-3` 11.25px。
+
+⚠️ **唯一有意偏离的是字号**：本项目标度为中文做过本地化，比 craft 大 5~6%
+（`text-sm` = 14px 而非 13.13px）。中文字形笔画密，13px 偏小。
+自有标度命名为 `--app-text-*` 以与 Tailwind 命名空间分离，再由 `tailwind.css` 的
+`@theme` 显式把 `--text-*` 指过去——两组名字本来就会撞，与其让它悄悄生效不如写明白。
 
 ---
 
@@ -459,10 +469,23 @@ SASH_LINE_WIDTH      2px    视觉线
 本项目是 **Vue 3 + Element Plus**，没有 Tailwind。落地方式：
 
 1. **token 层**（§2/§3/§4/§5）→ `src/styles/tokens.css`，纯 CSS 变量，可 1:1 移植。
-2. **组件规格**（§6/§7）→ 两条路：
-   - 存量 Element Plus：在 `src/styles/element-plus-theme.css` 用 EP 变量逼近，上限约七成——EP 的间距节奏与交互细节改不动。
-   - 新组件：用 **shadcn-vue**（基于 reka-ui，与 craft 同为 shadcn 体系），组件类名与变体结构可逐条对照移植。
-3. **rem 基准**：不引入 Tailwind 时，§1 的换算结果直接以 px 写进 token。
+2. **Tailwind 接入层** → `src/styles/tailwind.css`，把 token 经 `@theme inline` 暴露成工具类。
+   用 `inline` 是为了让工具类引用 `var(--x)` 而非复制其值——只有这样切换 `.dark` 时
+   `bg-foreground` 之类才会跟着重算。有了它就能直接写 craft 那套 `/3 /5 /10 /15` alpha 台阶。
+3. **组件规格**（§6/§7）→ 两条路并行：
+   - 存量 Element Plus：`src/styles/element-plus-theme.css` 用 EP 变量逼近，上限约七成——
+     EP 的间距节奏与交互细节改不动。
+   - 新组件：用 **shadcn-vue**（基于 reka-ui，与 craft 同为 shadcn 体系），
+     组件类名与变体结构可逐条对照移植，不必再手工翻译成 CSS。
+
+### 11.0 为什么引入 Tailwind
+
+v0.1 曾把「不引入 Tailwind」列为硬约束，但那条约束没有论证过，且与同一份文档推荐
+shadcn-vue 自相矛盾（shadcn-vue 的 dependencies 里就有 tailwindcss）。
+
+真正的理由是**消除翻译层**：craft 的规格本身就是 Tailwind 类名，不引入就得逐条手工译成
+CSS，而 v0.1 的两处误读恰恰发生在翻译环节。§7 那套 alpha 台阶有 8 档、遍布 72 个组件，
+手写意味着上百条 `oklch(from ...)`；用原子类则是 `bg-foreground/5` 一句。
 
 ### 11.1 EP 变量对照（关键项）
 

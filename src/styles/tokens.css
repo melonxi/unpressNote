@@ -81,15 +81,15 @@
      旧的 xxxsmall…xxxlarge 九档实际几乎没人用（全项目仅 23 处），组件都在直接
      写 px，散出 10/11/12/13/14/16/18/20/22/24/28/32 共十二个值。这里收敛为
      九档并以 15px 为基准（设计系统 §3），旧名保留为别名，见 global.css。 */
-  --text-2xs: 11px;
-  --text-xs: 12px;
-  --text-sm: 14px;
-  --text-base: 15px;
-  --text-md: 17px;
-  --text-lg: 20px;
-  --text-xl: 24px;
-  --text-2xl: 28px;
-  --text-3xl: 32px;
+  --app-text-2xs: 11px;
+  --app-text-xs: 12px;
+  --app-text-sm: 14px;
+  --app-text-base: 15px;
+  --app-text-md: 17px;
+  --app-text-lg: 20px;
+  --app-text-xl: 24px;
+  --app-text-2xl: 28px;
+  --app-text-3xl: 32px;
 
   /* ===== 排版 ===== */
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -99,8 +99,11 @@
   --font-family: var(--font-sans);
 
   /* ===== 几何 ===== */
-  --radius: 0;          /* 组件级直角 */
-  --radius-sm: 0;
+  /* 组件圆角。
+     注意与 Tailwind 的 --radius-sm/md/lg 是两套东西：本变量供 Element Plus 覆盖层
+     使用，Tailwind 那套供 rounded-* 工具类使用（设计系统 §3）。
+     craft 的按钮/输入框实为 rounded-md = 5.63px，本项目当前仍是直角，属待返工项。 */
+  --radius: 0;
   --spacing: 0.25rem;
 
   /* ===== 面板几何（P3 布局改造使用） ===== */

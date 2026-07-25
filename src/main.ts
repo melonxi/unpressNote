@@ -8,6 +8,9 @@ import { useTheme } from './composables/useTheme'
 // 样式引入顺序有意义：token 先定义，随后 EP 原样式，再用主题层覆盖它，
 // 最后是应用全局样式。调换顺序会让 EP 的默认值盖回来。
 import './styles/tokens.css'
+// Tailwind 必须在 tokens 之后：其 @theme inline 引用的是 tokens 里的变量名。
+// 该文件刻意不含 preflight，理由见文件头注释。
+import './styles/tailwind.css'
 import 'element-plus/dist/index.css'
 import './styles/element-plus-theme.css'
 // Markdown 渲染：github-markdown-css 提供排版，随后由 markdown-theme.css

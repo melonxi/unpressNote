@@ -341,14 +341,14 @@ onMounted(() => {
 h3 {
   margin: 0;
   margin-bottom: 8px;
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: 500;
   color: var(--el-text-color-primary);
 }
 
 .section-description {
   margin: 0;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   color: var(--el-text-color-secondary);
   line-height: 1.4;
 }
@@ -364,7 +364,7 @@ h3 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px 16px;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 .status-item {
@@ -395,7 +395,7 @@ h3 {
   padding: 10px 12px;
   border-radius: 6px;
   background: var(--el-fill-color-light);
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   line-height: 1.6;
 }
 

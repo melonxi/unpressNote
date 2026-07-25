@@ -89,7 +89,7 @@ function finishEditing(): void {
   justify-content: center;
   align-items: center;
   height: 100%;
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   color: var(--foreground-muted);
 }
 

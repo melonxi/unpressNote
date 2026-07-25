@@ -108,6 +108,13 @@
   flex-direction: column;
 }
 
+html {
+  /* 对齐 craft 的根字号，使 Tailwind 的 rem 类与其规格一一对应：
+     h-9 = 33.75px、rounded-md = 5.63px、text-sm = 13.13px（设计系统 §1）。
+     全项目仅 3 处使用 rem，改动影响极小。 */
+  font-size: var(--app-text-base);
+}
+
 html, body {
   margin: 0;
   padding: 0;

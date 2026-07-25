@@ -354,7 +354,7 @@ async function generateAndSyncSummary() {
 }
 
 .section-title {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: bold;
   color: var(--el-text-color-primary);
   margin: 0 0 0 8px;
@@ -442,7 +442,7 @@ async function generateAndSyncSummary() {
 }
 
 .generate-btn {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   padding: 6px 10px;
 }
 
@@ -456,7 +456,7 @@ async function generateAndSyncSummary() {
 }
 
 .summary-header h4 {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   color: var(--el-text-color-primary);
   margin: 0; /* 移除标题的默认边距 */
   line-height: 1.2; /* 减小行高 */
@@ -471,7 +471,7 @@ async function generateAndSyncSummary() {
 /* 如果按钮太拥挤，可以调整按钮的大小 */
 .summary-actions .el-button {
   padding: 6px 10px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 /* ... 其他样式保持不变 ... */
@@ -500,7 +500,7 @@ async function generateAndSyncSummary() {
 .knowledge-base-icon {
   margin-left: 8px;
   color: var(--success);
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 /* 确保图标垂直对齐 */

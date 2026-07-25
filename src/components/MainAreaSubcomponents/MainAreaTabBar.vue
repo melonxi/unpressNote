@@ -439,7 +439,7 @@ const globalStore = useGlobalStore()
   transition: all 0.3s;
   border-radius: 4px;
   margin-right: 4px;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   display: flex;
   align-items: center;
 }
@@ -457,7 +457,7 @@ const globalStore = useGlobalStore()
 :deep(.el-icon-close) {
   width: 14px;
   height: 14px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   line-height: 14px;
   border-radius: 50%;
   transition: all 0.3s;
@@ -483,7 +483,7 @@ const globalStore = useGlobalStore()
 
 :deep(.el-tabs__nav-prev i),
 :deep(.el-tabs__nav-next i) {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 
@@ -519,12 +519,12 @@ const globalStore = useGlobalStore()
 
 /* 添加新的样式以调整图标大小 */
 :deep(.i-icon) {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
 }
 
 :deep(.el-dropdown-menu__item .i-icon) {
   margin-right: 5px;
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   vertical-align: middle;
 }
 
@@ -546,7 +546,7 @@ const globalStore = useGlobalStore()
 }
 
 :deep(.i-icon) {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -574,7 +574,7 @@ const globalStore = useGlobalStore()
 }
 
 .close-icon {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   opacity: 0.6;
   cursor: pointer;
   margin-left: 8px;
@@ -612,7 +612,7 @@ const globalStore = useGlobalStore()
 }
 
 :deep(.i-icon) {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
 }
 
 .truncated-title {

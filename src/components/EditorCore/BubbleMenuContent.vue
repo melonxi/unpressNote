@@ -658,7 +658,7 @@ const selectedNoteLinkText = ref('');
   border: none;
   background-color: transparent;
   color: var(--foreground-60);
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   cursor: pointer;
   transition: all 0.3s;
 
@@ -707,7 +707,7 @@ const selectedNoteLinkText = ref('');
 
 .el-dropdown-menu {
   .el-dropdown-item {
-    font-size: var(--text-sm);
+    font-size: var(--app-text-sm);
     padding: 8px 16px;
   }
 }

@@ -142,7 +142,7 @@ h2 {
 
 .setting-row p {
   margin: 4px 0 0;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 .status-line, .actions {

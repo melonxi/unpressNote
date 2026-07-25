@@ -542,14 +542,14 @@ function handleTagEditCancel() {
 }
 
 .section-title {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: bold;
   color: var(--el-text-color-primary);
   margin: 0 0 0 8px;
 }
 
 .generate-btn {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   padding: 6px 10px;
 }
 
@@ -613,7 +613,7 @@ function handleTagEditCancel() {
 }
 
 .tags-header h4 {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   color: var(--el-text-color-primary);
   margin: 0;
   line-height: 1.2;

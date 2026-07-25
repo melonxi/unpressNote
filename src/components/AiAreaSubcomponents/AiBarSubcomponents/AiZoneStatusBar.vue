@@ -111,7 +111,7 @@ function getProfileLabel(profile: AiProfile): string {
 }
 
 .status-item {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   color: var(--foreground-60);
 }
 

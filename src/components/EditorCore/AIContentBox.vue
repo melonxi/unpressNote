@@ -273,7 +273,7 @@ const handleInsert = (): void => {
 
 .ai-content-box__header h3 {
   margin: 0;
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: 500;
   color: var(--foreground);
 }
@@ -298,7 +298,7 @@ const handleInsert = (): void => {
 }
 
 :deep(.el-textarea__inner) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   
   &::placeholder {
     color: var(--foreground-muted);
@@ -314,7 +314,7 @@ const handleInsert = (): void => {
 
 /* 按钮样式统一 */
 :deep(.el-button) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   height: 32px;
   padding: 0 16px;
   border-radius: 4px;
@@ -329,7 +329,7 @@ const handleInsert = (): void => {
   border-radius: 4px;
   padding: 16px;
   background-color: var(--foreground-2);
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   line-height: 1.6;
   color: var(--foreground);
   

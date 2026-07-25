@@ -956,7 +956,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-table) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 :deep(.el-table td) {
@@ -970,22 +970,22 @@ const handleStopWordInputConfirm = () => {
 .action-button {
   margin: 0 2px;
   padding: 2px 6px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 :deep(.el-pagination) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 :deep(.el-tag) {
   height: 22px;
   line-height: 20px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 :deep(.el-radio) {
   margin-right: 0;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
 }
 
 :deep(.el-radio__label) {
@@ -997,7 +997,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-form-item__label) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   padding-right: 8px;
 }
 
@@ -1034,7 +1034,7 @@ const handleStopWordInputConfirm = () => {
 .action-button {
   margin: 0 4px;
   padding: 4px 8px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   border-radius: 3px;
   transition: all 0.2s ease;
   background-color: var(--background);
@@ -1113,7 +1113,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 :deep(.el-tabs__item) {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   color: var(--foreground-60);
   padding: 0 16px;
   height: 36px;
@@ -1161,7 +1161,7 @@ const handleStopWordInputConfirm = () => {
   height: 28px;
   padding: 0 12px;
   border-radius: 4px;
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   border: 1px solid var(--foreground-20);
   transition: all 0.2s ease;
 }
@@ -1289,7 +1289,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 .section-title {
-  font-size: var(--text-sm);
+  font-size: var(--app-text-sm);
   font-weight: 500;
   color: var(--foreground);
   margin-bottom: 16px;
@@ -1326,7 +1326,7 @@ const handleStopWordInputConfirm = () => {
 .required-section :deep(.el-form-item.is-required) .el-form-item__label::after {
   content: " (必填)";
   color: var(--destructive);
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
 }
 
 /* 添加新的样式 */
@@ -1347,7 +1347,7 @@ const handleStopWordInputConfirm = () => {
   padding: 2px 8px;
   background-color: var(--foreground-3);
   border-radius: 4px;
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   color: var(--foreground-60);
   text-align: center;
   flex-shrink: 0; /* 防止数值显示被压缩 */
@@ -1376,7 +1376,7 @@ const handleStopWordInputConfirm = () => {
 }
 
 .form-item-tip {
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   color: var(--foreground-60);
   margin-top: 4px;
   line-height: 1.4;
@@ -1443,7 +1443,7 @@ const handleStopWordInputConfirm = () => {
   position: absolute;
   left: 0;
   bottom: -20px;  /* 向下偏移以显示在内容下方 */
-  font-size: var(--text-xs);
+  font-size: var(--app-text-xs);
   color: var(--foreground-60);
   line-height: 1.4;
   padding-left: 2px;

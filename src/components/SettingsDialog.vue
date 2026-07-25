@@ -149,7 +149,7 @@ defineExpose({
 }
 
 .header-title {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   font-weight: 500;
   color: var(--foreground);
   margin: 0;
@@ -222,7 +222,7 @@ defineExpose({
 }
 
 :deep(.el-menu-item i) {
-  font-size: var(--text-base);
+  font-size: var(--app-text-base);
   margin-right: 8px;
   color: var(--foreground-80);
 }

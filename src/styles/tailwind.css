@@ -1,0 +1,85 @@
+/**
+ * Tailwind 4 接入层。
+ *
+ * 目的不是"用 Tailwind 重写样式"，而是消除翻译层：craft 的组件规格本身就是
+ * Tailwind 类名（`bg-foreground/5`、`h-9 rounded-md border-foreground/15`），
+ * 引入之后可以逐条移植，而不必手工译成 CSS —— 设计系统 v0.1 的两处误读
+ * 恰恰发生在翻译环节。
+ *
+ * ⚠️ 刻意不引入 preflight。
+ * Tailwind 的重置层会清掉所有 margin/padding/border、把 ol/ul 的 list-style 归零、
+ * 将 img/svg 改成 display:block、把按钮背景置为透明 —— 这些会直接冲击
+ * Element Plus 与现有组件样式。Tailwind 4 分层发布（theme / preflight / utilities
+ * 三个独立文件），因此只取 theme 与 utilities 即可。
+ *
+ * 必须在 tokens.css 之后引入：下面的 @theme inline 引用的是那里定义的变量名。
+ */
+
+@layer theme, base, components, utilities;
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@source "../**/*.{vue,ts}";
+
+/**
+ * 把设计系统 token 暴露成 Tailwind 工具类。
+ *
+ * 用 `inline` 是为了让工具类直接引用 var(--x) 而非复制其值 —— 只有这样，
+ * 切换 .dark 时 bg-foreground 之类才会跟着重算。
+ *
+ * 有了 --color-foreground，就能写 bg-foreground/5、text-foreground/70，
+ * 即 craft 那套 /3 /5 /10 /15 alpha 台阶（设计系统 §7）。
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-destructive: var(--destructive);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--foreground-muted);
+
+  /* 实色阶梯：需要不透明底色时用它，与 /alpha 的透明变体语义不同（§2.2） */
+  --color-foreground-2: var(--foreground-2);
+  --color-foreground-3: var(--foreground-3);
+  --color-foreground-5: var(--foreground-5);
+  --color-foreground-10: var(--foreground-10);
+  --color-foreground-20: var(--foreground-20);
+  --color-foreground-30: var(--foreground-30);
+  --color-foreground-50: var(--foreground-50);
+  --color-foreground-70: var(--foreground-70);
+  --color-foreground-80: var(--foreground-80);
+
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* 字号：显式把 Tailwind 的 text-* 指向本项目标度。
+     这两组名字本来就会撞（tokens.css 的 :root 未分层，优先级高于 @layer theme），
+     与其让它悄悄生效，不如写明白。
+     本项目标度为中文做过本地化，比 craft 的 rem 标度大 5~6%：中文字形笔画密，
+     13.13px 偏小。移植 craft 规格时 text-sm 会得到 14px 而非 13.13px，是有意为之。 */
+  --text-xs: var(--app-text-xs);
+  --text-sm: var(--app-text-sm);
+  --text-base: var(--app-text-base);
+  --text-lg: var(--app-text-lg);
+  --text-xl: var(--app-text-xl);
+  --text-2xl: var(--app-text-2xl);
+  --text-3xl: var(--app-text-3xl);
+
+  /* 层级标度暴露成 z-panel / z-modal 等，组件里不再写数字（§5） */
+  --z-index-base: var(--z-base);
+  --z-index-local: var(--z-local);
+  --z-index-sticky: var(--z-sticky);
+  --z-index-titlebar: var(--z-titlebar);
+  --z-index-panel: var(--z-panel);
+  --z-index-dropdown: var(--z-dropdown);
+  --z-index-tooltip: var(--z-tooltip);
+  --z-index-modal: var(--z-modal);
+  --z-index-overlay: var(--z-overlay);
+}
