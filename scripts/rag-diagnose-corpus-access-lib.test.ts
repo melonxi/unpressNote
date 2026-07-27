@@ -41,7 +41,7 @@ function row({
   }
 }
 
-test('normalizeIndexRows preserves readNote citation metadata and sorts chunks', () => {
+test('normalizeIndexRows preserves getContext citation metadata and sorts chunks', () => {
   const rows = normalizeIndexRows([
     row({ chunkIndex: 2, text: 'second' }),
     row({ chunkIndex: 1, text: 'first' }),
@@ -102,7 +102,7 @@ test('paginateRenderedRows can continue inside a chunk larger than one page', ()
   assert.equal(second.hasMore, false)
 })
 
-test('readNote oracle can recover answer points with a section jump under two follow-ups', () => {
+test('getContext oracle can recover answer points with a section jump under two follow-ups', () => {
   const rows = [
     row({ chunkIndex: 0, headingPath: ['Intro'], text: `# Intro\n\n${'x'.repeat(200)}` }),
     row({ chunkIndex: 1, headingPath: ['Target'], text: '# Target\n\nneedle-one and needle-two' }),

@@ -88,7 +88,7 @@ window.handleMarkdownLink = (url) => {
 
 .markdown-body pre {
   background-color: var(--code-bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   margin-bottom: 16px;
 }
 
@@ -96,7 +96,7 @@ window.handleMarkdownLink = (url) => {
   background-color: var(--code-inline-bg);
   color: var(--code-fg);
   padding: 0.2em 0.4em;
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   font-family: 'Consolas', 'Courier New', monospace; /* VS Code 默认字体 */
 }
 
@@ -120,8 +120,8 @@ window.handleMarkdownLink = (url) => {
 .code-block-header {
   background-color: var(--code-header-bg);
   border-bottom: 1px solid var(--code-border);
-  border-top-left-radius: var(--radius);
-  border-top-right-radius: var(--radius);
+  border-top-left-radius: var(--radius-component);
+  border-top-right-radius: var(--radius-component);
 }
 
 .code-block-wrapper {

@@ -21,6 +21,8 @@ const lancedb = require('@lancedb/lancedb')
 
 const { createShutdownGuard } = require('./eval-shutdown-guard')
 const { setupEvalInferenceClient } = require('./eval-inference-helper')
+const { createRemoteEmbeddings } = require('../electron/embedding/remoteEmbeddings')
+const localEmbeddingManifest = require('../electron/inference/modelManifest')
 const { RAG_TABLE_NAME } = require('../electron/embedding/ragVectorIndex')
 const { buildKeywordIndex } = require('../electron/rag/retrieval/keywordRetriever')
 const { retrieveKeywordCandidates } = require('../electron/rag/retrieval/keywordRetriever')
@@ -33,11 +35,34 @@ const { expandCandidates, normalizeRows } = require('../electron/rag/retrieval/c
 const { readRowsForNoteFiltered } = require('../electron/rag/chunkCache')
 
 const { generateChatCompletion, streamChatCompletion } = require('../electron/aiGeneration/generationClient')
-const { buildSearchNotesTool } = require('../electron/aiGeneration/tools/searchNotes')
+const { buildSearchKnowledgeTool } = require('../electron/aiGeneration/tools/searchKnowledge')
 const { buildKeywordSearchNotesTool } = require('../electron/aiGeneration/tools/keywordSearchNotes')
-const { buildReadNoteTool } = require('../electron/aiGeneration/tools/readNote')
+const { buildGetContextTool } = require('../electron/aiGeneration/tools/getContext')
+const { buildSearchExactTool } = require('../electron/aiGeneration/tools/searchExact')
+const { buildListDocumentsTool } = require('../electron/aiGeneration/tools/listDocuments')
+const { normalizeCatalog } = require('../electron/aiGeneration/tools/knowledgeCatalog')
 const { createCorpusAccessSession } = require('../electron/aiGeneration/tools/corpusAccessSession')
+const { resolveAgenticTaskBudgetProfile } = require('../electron/aiGeneration/tools/taskBudgetProfile')
+const { deriveCompleteness } = require('../electron/aiGeneration/tools/assessmentEngine')
+const { buildProposeCreateNoteTool } = require('../electron/aiGeneration/tools/proposeCreateNote')
+const { buildProposeAppendToNoteTool } = require('../electron/aiGeneration/tools/proposeAppendToNote')
+const { buildProposeEditNoteTool } = require('../electron/aiGeneration/tools/proposeEditNote')
 const { buildAgenticSystemPrompt } = require('../electron/aiGeneration/agenticPrompt')
+const {
+  createAgenticPrepareStep,
+  deriveAgentAnswerPolicy,
+  resolveAgenticContractVersion,
+  resolveAgenticStepCount,
+} = require('../electron/aiGeneration/ipcHandlers')
+const {
+  appendCheckpoint,
+  initializeRunState,
+  writeRunProgress,
+} = require('./rag-eval-run-state.ts')
+const {
+  aggregateAgentTrace,
+  evaluateAgentTrace,
+} = require('./rag-eval-agentic-trace.ts')
 
 const {
   validateQuestions,
@@ -102,6 +127,12 @@ interface AgenticConfig {
   ids: string[]
   skipModes: string[]
   adaptiveDisable: boolean
+  runDirectory: string
+  resume: boolean
+  questionTimeoutMs: number
+  shardCount: number
+  shardIndex: number
+  unlimitedBudget: boolean
 }
 
 interface TokenUsage extends UnknownRecord {
@@ -139,6 +170,22 @@ interface InferenceSetup {
   manifest: { embed: { dtype: string; revision?: string } }
 }
 
+async function setupAgenticEvalInference(): Promise<InferenceSetup> {
+  if (process.env.AIDOC_EVAL_REMOTE_EMBEDDING === '1') {
+    const remote = createRemoteEmbeddings({
+      baseURL: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_BASE_URL,
+      apiKey: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_API_KEY,
+      model: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_MODEL,
+    })
+    return {
+      embeddings: remote,
+      shutdown: async () => {},
+      manifest: localEmbeddingManifest,
+    }
+  }
+  return await setupEvalInferenceClient()
+}
+
 interface KeywordIndex {
   idToRow: Map<unknown, UnknownRecord>
 }
@@ -159,6 +206,7 @@ interface RagOptions extends UnknownRecord {
   maxPerNote?: number | null
   rerankStrategyName?: string
   expandContext?: boolean
+  returnTrace?: boolean
 }
 
 type RagResult = [{ pageContent: string; metadata: UnknownRecord }, number | undefined]
@@ -166,9 +214,14 @@ type RagResult = [{ pageContent: string; metadata: UnknownRecord }, number | und
 interface RagVectorAdapter {
   lastRetrievalTrace: unknown
   noteTitleById?: Map<string, string>
-  readNoteRows(noteId: string): Promise<unknown>
+  readIndexedNoteRows(noteId: string): Promise<unknown>
   performKeywordRAG(query: string, k?: number, noteId?: string | null, options?: RagOptions): Promise<RagResult[]>
-  performRAG(queryOrQueries: string | string[], k: number, noteId?: string | null, options?: RagOptions): Promise<RagResult[]>
+  performRAG(
+    queryOrQueries: string | string[],
+    k: number,
+    noteId?: string | null,
+    options?: RagOptions,
+  ): Promise<RagResult[] | { results: RagResult[]; trace: unknown; stages: UnknownRecord }>
 }
 
 type EvidenceItem = GroundedEvidenceItem
@@ -184,7 +237,10 @@ interface CompletionResponse {
   usage?: TokenUsage
 }
 
-interface StreamResponse extends CompletionResponse {}
+interface StreamResponse extends CompletionResponse {
+  finishReason?: unknown
+  guardOutcome?: unknown
+}
 
 interface AgentToolCall extends UnknownRecord {
   toolCallId: string | null
@@ -194,9 +250,11 @@ interface AgentToolCall extends UnknownRecord {
   endedAt?: number
   evidenceCount?: number
   citationIds?: unknown[]
-  readHint?: unknown
-  readiness?: unknown
-  adaptiveTrace?: unknown
+  execution?: unknown
+  queryExecution?: unknown
+  contextTargets?: unknown
+  observation?: unknown
+  observationSummary?: UnknownRecord
 }
 
 interface AgenticModeResult extends UnknownRecord {
@@ -209,6 +267,10 @@ interface AgenticModeResult extends UnknownRecord {
   citationValidation: CitationValidation
   readiness?: unknown
   adaptiveTrace?: unknown
+  steps: UnknownRecord[]
+  finishReason: unknown
+  timedOut: boolean
+  guardOutcome?: unknown
 }
 
 interface ForcedRagModeResult extends UnknownRecord {
@@ -260,6 +322,38 @@ function isEvidenceItem(value: unknown): value is EvidenceItem {
     && typeof value.score === 'number'
     && typeof value.preview === 'string'
     && typeof value.content === 'string'
+}
+
+/**
+ * The V3 tool contract intentionally exposes a compact model observation.
+ * Convert that observation back to the evaluator's grounded evidence shape so
+ * citation validation measures the same IDs the model saw, rather than
+ * silently dropping all V3 evidence for missing retrieval-only metadata.
+ */
+function v3ObservationItemToEvidence(value: unknown): EvidenceItem | null {
+  if (!isRecord(value)) return null
+  const citationId = Number(value.citationId)
+  const noteId = typeof value.noteId === 'string' ? value.noteId : ''
+  const anchor = isRecord(value.anchor) ? value.anchor : {}
+  const chunkId = typeof anchor.chunkId === 'string' ? anchor.chunkId : ''
+  if (!Number.isInteger(citationId) || citationId <= 0 || !noteId || !chunkId) return null
+  const content = typeof value.text === 'string' ? value.text : ''
+  const noteTitle = typeof value.noteTitle === 'string' ? value.noteTitle : noteId
+  const headingLabel = typeof value.location === 'string' ? value.location : ''
+  return {
+    citationId,
+    noteId,
+    chunkId,
+    chunkIndex: 0,
+    headingPath: [],
+    headingLabel,
+    blockType: '',
+    contentHash: '',
+    noteTitle,
+    score: 0,
+    preview: content,
+    content,
+  }
 }
 
 function errorMessage(error: unknown): string {
@@ -435,7 +529,44 @@ function resolveAgenticConfig(env: NodeJS.ProcessEnv = process.env): AgenticConf
     ids: (env.AIDOC_AGENTIC_IDS || '').split(',').map((value) => value.trim()).filter(Boolean),
     skipModes: (env.AIDOC_AGENTIC_SKIP_MODES || '').split(',').map((s) => s.trim()).filter(Boolean),
     adaptiveDisable: env.AIDOC_RAG_ADAPTIVE_DISABLE === '1',
+    runDirectory: env.AIDOC_AGENTIC_RUN_DIR
+      || `${env.AIDOC_AGENTIC_REPORT || 'docs/rag/eval/latest-agentic-report.json'}.run`,
+    resume: env.AIDOC_AGENTIC_RESUME !== '0',
+    questionTimeoutMs: parsePositiveNumber(
+      'AIDOC_AGENTIC_QUESTION_TIMEOUT_MS',
+      env.AIDOC_AGENTIC_QUESTION_TIMEOUT_MS,
+      120000,
+    ),
+    shardCount: parsePositiveNumber(
+      'AIDOC_AGENTIC_SHARD_COUNT',
+      env.AIDOC_AGENTIC_SHARD_COUNT,
+      1,
+    ),
+    shardIndex: parseNonNegativeInteger(
+      'AIDOC_AGENTIC_SHARD_INDEX',
+      env.AIDOC_AGENTIC_SHARD_INDEX,
+      0,
+    ),
+    unlimitedBudget: env.AIDOC_AGENTIC_UNLIMITED_BUDGET === '1',
   }
+}
+
+function parsePositiveNumber(name: string, value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') return fallback
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    throw new Error(`${name} must be a positive finite number, got ${String(value)}`)
+  }
+  return Math.floor(parsed)
+}
+
+function parseNonNegativeInteger(name: string, value: unknown, fallback: number): number {
+  if (value === undefined || value === null || value === '') return fallback
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`${name} must be a non-negative integer, got ${String(value)}`)
+  }
+  return parsed
 }
 
 function parseAgenticLimit(value: unknown): number | null {
@@ -515,7 +646,7 @@ function makeRagVectorAdapter({
 
   const adapter: RagVectorAdapter = {
     lastRetrievalTrace: null,
-    async readNoteRows(noteId: string) {
+    async readIndexedNoteRows(noteId: string) {
       return readRowsForNoteFiltered(table, noteId)
     },
     async performKeywordRAG(query: string, k = 8, noteId: string | null = null, options: RagOptions = {}) {
@@ -541,8 +672,9 @@ function makeRagVectorAdapter({
 
       let candidates: RagCandidate[]
       let trace: UnknownRecord
+      let stages: UnknownRecord = {}
       if (queries.length <= 1) {
-        ;({ candidates, trace } = await retrieveHybridCandidates({
+        ;({ candidates, trace, stages } = await retrieveHybridCandidates({
           query: queries[0],
           k,
           noteId,
@@ -553,7 +685,7 @@ function makeRagVectorAdapter({
           rerankStrategy,
         }))
       } else {
-        ;({ candidates, trace } = await retrieveMultiQuery({
+        ;({ candidates, trace, stages } = await retrieveMultiQuery({
           queries,
           k,
           noteId,
@@ -581,10 +713,13 @@ function makeRagVectorAdapter({
       }
 
       adapter.lastRetrievalTrace = trace
-      return candidates.map((c) => [
+      const results: RagResult[] = candidates.map((c): RagResult => [
         { pageContent: c.pageContent, metadata: c.metadata },
         c.distance,
       ])
+      return options.returnTrace
+        ? { results, trace, stages: { ...stages, final: candidates } }
+        : results
     },
   }
   return adapter
@@ -611,18 +746,27 @@ async function runForcedRag({
   chatProfile,
   ragVectorAdapter,
   deps,
+  questionTimeoutMs,
 }: {
   question: EvaluationQuestion
   chatProfile: ChatProfile
   ragVectorAdapter: RagVectorAdapter
   deps: EsmDependencies
+  questionTimeoutMs: number
 }): Promise<ForcedRagModeResult> {
   const t0 = Date.now()
   const usage = createUsageAccumulator()
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), questionTimeoutMs)
+  timeout.unref?.()
   const generate = async ({ messages }: { messages: unknown }) => {
-    const r: CompletionResponse = await generateChatCompletion({ profile: chatProfile, messages })
-    usage.add(r.usage)
-    return { text: r.text || '' }
+    const result: CompletionResponse = await generateChatCompletion({
+      profile: chatProfile,
+      messages,
+      signal: controller.signal,
+    })
+    usage.add(result.usage)
+    return { text: result.text || '' }
   }
 
   let rewritten = question.question
@@ -660,11 +804,13 @@ async function runForcedRag({
   const stream: StreamResponse = await streamChatCompletion({
     profile: chatProfile,
     messages,
+    signal: controller.signal,
     onToken: (token: string) => { answer += token },
   })
   usage.add(stream.usage)
 
   const t1 = Date.now()
+  clearTimeout(timeout)
   const citationValidation = deps.validateCitations(stream.text || answer, evidence)
 
   return {
@@ -685,63 +831,137 @@ async function runForcedRag({
   }
 }
 
+function summarizeToolObservation(value: unknown): UnknownRecord {
+  const output = isRecord(value) ? value : {}
+  const data = isRecord(output.data) ? output.data : {}
+  const items = Array.isArray(data.items)
+    ? data.items
+    : Array.isArray(output.evidence)
+      ? output.evidence
+      : []
+  return {
+    status: data.status ?? output.status ?? null,
+    coverage: data.coverage ?? output.coverage ?? null,
+    count: data.count ?? output.count ?? items.length,
+    complete: data.complete ?? output.complete ?? null,
+    hasMore: data.hasMore ?? output.hasMore ?? null,
+    hasCursor: Boolean(data.nextCursor ?? output.nextCursor),
+    stopReason: data.limits && isRecord(data.limits)
+      ? data.limits.stopReason ?? null
+      : output.stopReason ?? null,
+    warningCount: Array.isArray(data.warnings)
+      ? data.warnings.length
+      : Array.isArray(output.warnings)
+        ? output.warnings.length
+        : 0,
+    noteIds: [...new Set(items.map((item) => {
+      const record = isRecord(item) ? item : {}
+      return String(record.noteId || '')
+    }).filter(Boolean))],
+    citationIds: items.map((item) => {
+      const record = isRecord(item) ? item : {}
+      return record.citationId
+    }).filter((item) => item !== undefined && item !== null),
+  }
+}
+
 async function runAgentic({
   question,
   chatProfile,
   ragVectorAdapter,
+  catalog,
   deps,
   maxSteps,
+  questionTimeoutMs,
+  unlimitedBudget,
 }: {
   question: EvaluationQuestion
   chatProfile: ChatProfile
   ragVectorAdapter: RagVectorAdapter
+  catalog: unknown[]
   deps: EsmDependencies
   maxSteps: number
+  questionTimeoutMs: number
+  unlimitedBudget: boolean
 }): Promise<AgenticModeResult> {
   const t0 = Date.now()
   const usage = createUsageAccumulator()
-  const generate = async ({ messages }: { messages: unknown }) => {
-    const r: CompletionResponse = await generateChatCompletion({ profile: chatProfile, messages })
-    usage.add(r.usage)
-    return { text: r.text || '' }
-  }
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), questionTimeoutMs)
 
-  const corpusSession = createCorpusAccessSession({ maxFollowUps: 2, noteIdHint: null })
-  const readNoteAvailable = process.env.AIDOC_READNOTE_ENABLE === '1'
-    && process.env.AIDOC_READNOTE_DISABLE !== '1'
-  const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
+  const normalizedCatalog = normalizeCatalog(catalog)
+  const taskBudgetProfile = resolveAgenticTaskBudgetProfile(question.question)
+  const effectiveBudgets = unlimitedBudget
+    ? {
+        maxToolCalls: 1_000_000,
+        maxFollowUps: 999_999,
+        maxRetrievalAttempts: 1_000_000,
+        maxJudgeCalls: 1_000_000,
+        maxContextReads: 1_000_000,
+        maxEnumerationPages: 1_000_000,
+        maxReadTokens: 1_000_000_000,
+        maxFailedAttempts: 1_000_000,
+        maxConsecutiveNoProgress: 1_000_000,
+        deadlineMs: null,
+      }
+    : taskBudgetProfile.budgets
+  const corpusSession = createCorpusAccessSession({
+    noteIdHint: null,
+    question: question.question,
+    catalog: normalizedCatalog.documents,
+    scope: {
+      kind: 'document_set',
+      documentIds: normalizedCatalog.documents.map((document: { id: string }) => document.id),
+      corpusRevision: normalizedCatalog.corpusRevision,
+    },
+    budgetProfile: {
+      id: unlimitedBudget ? 'unlimited_eval' : taskBudgetProfile.id,
+      reason: unlimitedBudget
+        ? '评测覆盖：取消语料工具预算，仅保留 Agent 步数与单题超时'
+        : taskBudgetProfile.reason,
+    },
+    budgets: effectiveBudgets,
+  })
+  const contractVersion = resolveAgenticContractVersion(process.env.AIDOC_AGENTIC_RAG_CONTRACT)
+  const contextToolAvailable = process.env.AIDOC_GET_CONTEXT_DISABLE !== '1'
+  const keywordSearchAvailable = contractVersion === 'v2'
+    && process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
     && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
-  const hardFallbackEnabled = readNoteAvailable
-    && process.env.AIDOC_READNOTE_HARD_FALLBACK_ENABLE === '1'
-    && process.env.AIDOC_READNOTE_HARD_FALLBACK_DISABLE !== '1'
 
-  const searchNotes = buildSearchNotesTool({
+  const searchKnowledge = buildSearchKnowledgeTool({
     tool: deps.tool,
     z,
     ragVector: ragVectorAdapter,
-    getHistory: () => [],
-    generate,
-    standaloneQuery: deps.standaloneQuery,
-    expandQuery: deps.expandQuery,
     toEvidenceList: deps.toEvidenceList,
-    noteIdHint: null,
     getNoteTitle: (id: string) => ragVectorAdapter.noteTitleById?.get(String(id)) || id,
-    getLastTrace: () => ragVectorAdapter.lastRetrievalTrace ?? null,
-    env: process.env,
     session: corpusSession,
-    readNoteAvailable,
+    signal: controller.signal,
+    contractVersion,
   })
-
-  const readNote = readNoteAvailable
-    ? buildReadNoteTool({
+  const getContext = contextToolAvailable
+    ? buildGetContextTool({
         tool: deps.tool,
         z,
         ragVector: ragVectorAdapter,
         session: corpusSession,
-        keywordToolAvailable: keywordSearchAvailable,
+        contractVersion,
       })
     : null
-
+  const searchExact = buildSearchExactTool({
+    tool: deps.tool,
+    z,
+    ragVector: ragVectorAdapter,
+    catalog: normalizedCatalog.documents,
+    session: corpusSession,
+    contractVersion,
+  })
+  const listDocuments = buildListDocumentsTool({
+    tool: deps.tool,
+    z,
+    catalog: normalizedCatalog.documents,
+    session: corpusSession,
+    contractVersion,
+  })
   const keywordSearchNotes = keywordSearchAvailable
     ? buildKeywordSearchNotesTool({
         tool: deps.tool,
@@ -753,57 +973,158 @@ async function runAgentic({
         session: corpusSession,
       })
     : null
+  const proposeCreateNote = buildProposeCreateNoteTool({ tool: deps.tool, z })
+  const proposeAppendToNote = buildProposeAppendToNoteTool({
+    tool: deps.tool,
+    z,
+    isTargetAuthorized: (noteId: string) => corpusSession.isAuthorized(noteId),
+  })
+  const proposeEditNote = buildProposeEditNoteTool({
+    tool: deps.tool,
+    z,
+    isTargetAuthorized: (noteId: string) => corpusSession.isAuthorized(noteId),
+    isOriginalTextAuthorized: (noteId: string, originalText: string) => (
+      corpusSession.getEvidence().some((item: { noteId?: unknown; content?: unknown }) => (
+        item.noteId === noteId && String(item.content || '').includes(originalText)
+      ))
+    ),
+  })
 
   const toolCalls: AgentToolCall[] = []
+  const steps: UnknownRecord[] = []
   const accumulatedEvidence: EvidenceItem[] = []
   let answer = ''
-  let latestReadiness = null
-  let latestAdaptiveTrace = null
-
-  const stream: StreamResponse = await streamChatCompletion({
-    profile: chatProfile,
-    messages: [
-      { role: 'system', content: buildAgenticSystemPrompt({ readNoteAvailable, keywordSearchAvailable }) },
-      { role: 'user', content: question.question },
-    ],
-    tools: { searchNotes, ...(readNote ? { readNote } : {}), ...(keywordSearchNotes ? { keywordSearchNotes } : {}) },
-    stopWhen: deps.stepCountIs(maxSteps),
-    hardFallbackEnabled,
-    onToken: (token: string) => { answer += token },
-    onToolCall: (call: UnknownRecord) => {
-      toolCalls.push({
-        toolCallId: call.toolCallId == null ? null : String(call.toolCallId ?? call.id),
-        toolName: call.toolName == null ? null : String(call.toolName ?? call.name),
-        args: isRecord(call.args) ? call.args : isRecord(call.input) ? call.input : null,
-        startedAt: Date.now(),
-      })
-    },
-    onToolResult: (result: UnknownRecord) => {
-      const slot = toolCalls.find((c) => c.toolCallId === (result.toolCallId ?? result.id))
-      const rawOutput = result.output ?? result.result ?? null
-      const out = isRecord(rawOutput) ? rawOutput : null
-      if (slot) {
-        slot.endedAt = Date.now()
-        slot.evidenceCount = Array.isArray(out?.evidence) ? out.evidence.length : 0
-        slot.citationIds = Array.isArray(out?.evidence)
-          ? out.evidence.filter(isRecord).map((item) => item.citationId).filter((id) => id !== null && id !== undefined)
-          : []
-        slot.readHint = out?.readHint || null
-        slot.readiness = out?.readiness || null
-        slot.adaptiveTrace = out?.adaptiveTrace || null
-      }
-      if (out?.readiness) latestReadiness = out.readiness
-      if (out?.adaptiveTrace) latestAdaptiveTrace = out.adaptiveTrace
-      if (Array.isArray(out?.evidence)) {
-        accumulatedEvidence.push(...out.evidence.filter(isEvidenceItem))
-      }
-    },
+  const agentTools = {
+    searchKnowledge,
+    ...(getContext ? { getContext } : {}),
+    searchExact,
+    listDocuments,
+    ...(keywordSearchNotes ? { keywordSearchNotes } : {}),
+    proposeCreateNote,
+    proposeAppendToNote,
+    proposeEditNote,
+  }
+  const activeTools = Object.keys(agentTools)
+  const prepareStep = createAgenticPrepareStep({
+    session: corpusSession,
+    initialTools: activeTools,
+    surfaceRequiresPrivateKnowledge: process.env.AIDOC_AGENTIC_FORCE_FIRST_TOOL === '1',
   })
+  const agentFinalGuard = () => {
+    const snapshot = corpusSession.getSnapshot()
+    const completeness = deriveCompleteness({
+      question: snapshot.question,
+      attempts: snapshot.attempts,
+      scope: snapshot.scope,
+      freshness: snapshot.freshness,
+    })
+    const answerPolicy = deriveAgentAnswerPolicy(snapshot, completeness)
+    return {
+      enforce: true,
+      evidenceState: {
+        answerPolicy,
+        completeness,
+        freshness: snapshot.freshness,
+        budget: snapshot.budget,
+      },
+      citationIds: snapshot.evidence
+        .map((item: { citationId?: unknown }) => Number(item?.citationId))
+        .filter(Number.isInteger),
+      evidence: snapshot.evidence,
+    }
+  }
+
+  let stream: StreamResponse
+  try {
+    stream = await streamChatCompletion({
+      profile: chatProfile,
+      messages: [
+        {
+          role: 'system',
+          content: buildAgenticSystemPrompt({
+            contextToolAvailable,
+            keywordSearchAvailable,
+            knowledgeToolName: 'searchKnowledge',
+            contractVersion,
+            activeToolNames: activeTools,
+          }),
+        },
+        { role: 'user', content: question.question },
+      ],
+      options: { finalGuard: agentFinalGuard },
+      tools: agentTools,
+      activeTools,
+      prepareStep,
+      stopWhen: deps.stepCountIs(unlimitedBudget
+        ? maxSteps
+        : resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)),
+      signal: controller.signal,
+      onToken: (token: string) => { answer += token },
+      onToolCall: (call: UnknownRecord) => {
+        toolCalls.push({
+          toolCallId: call.toolCallId == null ? null : String(call.toolCallId ?? call.id),
+          toolName: call.toolName == null ? null : String(call.toolName ?? call.name),
+          args: isRecord(call.args) ? call.args : isRecord(call.input) ? call.input : null,
+          startedAt: Date.now(),
+        })
+      },
+      onToolResult: (result: UnknownRecord) => {
+        const slot = toolCalls.find((call) => call.toolCallId === (result.toolCallId ?? result.id))
+        const rawOutput = result.output ?? result.result ?? null
+        const out = isRecord(rawOutput) ? rawOutput : null
+        const outData = isRecord(out?.data) ? out.data : null
+        const v3Items = Array.isArray(outData?.items) ? outData.items as unknown[] : []
+        const resultEvidence = Array.isArray(out?.evidence)
+          ? out.evidence
+          : v3Items.map(v3ObservationItemToEvidence)
+            .filter((item): item is EvidenceItem => item !== null)
+        if (slot) {
+          slot.endedAt = Date.now()
+          slot.evidenceCount = resultEvidence.length
+          slot.citationIds = resultEvidence
+            .filter(isRecord)
+            .map((item) => item.citationId)
+            .filter((id) => id !== null && id !== undefined)
+          slot.execution = out?.execution || null
+          slot.queryExecution = out?.queryExecution || null
+          slot.contextTargets = out?.contextTargets || null
+          slot.observation = rawOutput
+          slot.observationSummary = summarizeToolObservation(rawOutput)
+        }
+        if (resultEvidence.length) accumulatedEvidence.push(...resultEvidence.filter(isEvidenceItem))
+      },
+      onStepFinish: (event: UnknownRecord) => {
+        const calls = Array.isArray(event.toolCalls) ? event.toolCalls : []
+        const results = Array.isArray(event.toolResults) ? event.toolResults : []
+        steps.push({
+          index: steps.length,
+          endedAt: Date.now(),
+          toolCalls: calls.map((value) => {
+            const call = isRecord(value) ? value : {}
+            return {
+              toolCallId: call.toolCallId ?? call.id ?? null,
+              toolName: call.toolName ?? call.name ?? null,
+              args: call.args ?? call.input ?? null,
+            }
+          }),
+          toolResults: results.map((value) => {
+            const result = isRecord(value) ? value : {}
+            return {
+              toolCallId: result.toolCallId ?? result.id ?? null,
+              toolName: result.toolName ?? null,
+              observation: summarizeToolObservation(result.output ?? result.result),
+            }
+          }),
+        })
+      },
+    })
+  } finally {
+    clearTimeout(timeout)
+  }
   usage.add(stream.usage)
 
   const t1 = Date.now()
   const citationValidation = deps.validateCitations(stream.text || answer, accumulatedEvidence)
-
   return {
     mode: 'agentic',
     latencyMs: t1 - t0,
@@ -812,8 +1133,13 @@ async function runAgentic({
     answer: stream.text || answer,
     usage: usage.snapshot(),
     citationValidation,
-    readiness: latestReadiness,
-    adaptiveTrace: latestAdaptiveTrace,
+    readiness: null,
+    adaptiveTrace: null,
+    contractVersion,
+    steps,
+    finishReason: stream.finishReason,
+    timedOut: controller.signal.aborted,
+    guardOutcome: stream.guardOutcome,
   }
 }
 
@@ -947,6 +1273,11 @@ async function runLlmJudge({
 
 async function main() {
   const config = resolveAgenticConfig(process.env)
+  if (config.shardIndex >= config.shardCount) {
+    throw new Error(
+      `AIDOC_AGENTIC_SHARD_INDEX (${config.shardIndex}) must be smaller than AIDOC_AGENTIC_SHARD_COUNT (${config.shardCount})`,
+    )
+  }
   let questions = readQuestions(
     config.questionsPath,
     config.questionOverridesPath,
@@ -954,14 +1285,51 @@ async function main() {
   )
   validateQuestions(questions)
   questions = filterQuestionsForAgenticEval(questions, config)
+  questions = questions.filter((_question, index) => index % config.shardCount === config.shardIndex)
 
-  const { embeddings, shutdown, manifest }: InferenceSetup = await setupEvalInferenceClient()
+  const runState = initializeRunState({
+    runDirectory: config.runDirectory,
+    identity: {
+      questionsPath: path.resolve(config.questionsPath),
+      questionsSha256: sha256(fs.readFileSync(config.questionsPath)),
+      model: config.chatProfile.openaiCompatible?.model
+        || config.chatProfile.openai?.model
+        || config.chatProfile.anthropic?.model
+        || null,
+      provider: config.chatProfile.provider,
+      contractVersion: resolveAgenticContractVersion(process.env.AIDOC_AGENTIC_RAG_CONTRACT),
+      judgeMode: config.judgeMode,
+      skipModes: config.skipModes,
+      maxSteps: config.maxSteps,
+      questionTimeoutMs: config.questionTimeoutMs,
+      shardCount: config.shardCount,
+      shardIndex: config.shardIndex,
+    },
+    questionIds: questions.map((question) => question.id),
+    resume: config.resume,
+  })
+  writeRunProgress(runState.progressPath, {
+    status: 'initializing',
+    completed: runState.completedById.size,
+    total: questions.length,
+    currentQuestionId: null,
+  })
+
+  const { embeddings, shutdown, manifest }: InferenceSetup = await setupAgenticEvalInference()
   shutdownGuard.setShutdown(shutdown)
+  const usingRemoteEmbeddings = process.env.AIDOC_EVAL_REMOTE_EMBEDDING === '1'
   config.embedding = {
     interfaceType: 'transformers',
-    model: 'bge-m3',
+    // The remote embedding mode is an explicit eval-only escape hatch.  It must
+    // retain the exact model identity stored when the fixture index was built,
+    // otherwise the profile guard correctly rejects a compatible 1024-d index.
+    model: usingRemoteEmbeddings
+      ? (process.env.AIDOC_EVAL_REMOTE_EMBEDDING_MODEL || 'bge-m3')
+      : 'bge-m3',
     dtype: manifest.embed.dtype,
-    revision: manifest.embed.revision,
+    revision: usingRemoteEmbeddings
+      ? (process.env.AIDOC_EVAL_REMOTE_EMBEDDING_INDEX_REVISION || 'unknown')
+      : manifest.embed.revision,
   }
 
   const probeVector = await embeddings.embedQuery('agentic eval probe')
@@ -980,10 +1348,23 @@ async function main() {
   const keywordIndex: KeywordIndex = await buildKeywordIndex({ table })
   const ragVectorAdapter = makeRagVectorAdapter({ table, embeddings, keywordIndex })
   ragVectorAdapter.noteTitleById = new Map()
+  const catalogRows: unknown[] = []
   for (const row of keywordIndex.idToRow.values()) {
     const noteId = String(row?.noteid ?? '')
-    const source = String(row?.source ?? '').replace(/^\[ObBase Eval\]\s*/, '')
+    const source = String(row?.source ?? '')
     if (noteId && source) ragVectorAdapter.noteTitleById.set(noteId, source)
+    if (noteId && source) {
+      catalogRows.push({
+        id: noteId,
+        title: source,
+        // The isolated fixture is built and queried as one immutable index;
+        // matching revisions allow exhaustive tools to make freshness-safe
+        // statements during the E2E run.
+        sourceRevision: `agentic-eval:${noteId}`,
+        indexRevision: `agentic-eval:${noteId}`,
+        freshnessStatus: 'fresh',
+      })
+    }
   }
 
   const deps = await loadEsmDeps()
@@ -995,7 +1376,19 @@ async function main() {
   let qi = 0
   for (const question of questions) {
     qi += 1
+    const resumedEntry = runState.completedById.get(question.id)
+    if (resumedEntry) {
+      process.stdout.write(`[${qi}/${questions.length}] ${question.id} (resume)\n`)
+      perQuestion.push(resumedEntry as unknown as PerQuestionEntry)
+      continue
+    }
     process.stdout.write(`[${qi}/${questions.length}] ${question.id} ${question.question.slice(0, 50)}…\n`)
+    writeRunProgress(runState.progressPath, {
+      status: 'running',
+      completed: perQuestion.length,
+      total: questions.length,
+      currentQuestionId: question.id,
+    })
     const entry: PerQuestionEntry = {
       id: question.id,
       category: getCategory(question),
@@ -1007,7 +1400,13 @@ async function main() {
 
     if (runForced) {
       try {
-        const result = await runForcedRag({ question, chatProfile: config.chatProfile, ragVectorAdapter, deps })
+        const result = await runForcedRag({
+          question,
+          chatProfile: config.chatProfile,
+          ragVectorAdapter,
+          deps,
+          questionTimeoutMs: config.questionTimeoutMs,
+        })
         const llmJudge = ['llm', 'both'].includes(config.judgeMode)
           ? await runLlmJudge({
             question,
@@ -1021,6 +1420,14 @@ async function main() {
           ...(llmJudge ? { llmJudge } : {}),
         })
         entry.modes['forced-rag'].rewrittenQuery = result.rewrittenQuery
+        entry.modes['forced-rag'].expandedQueries = result.expandedQueries
+        entry.modes['forced-rag'].trace = {
+          answer: result.answer,
+          evidence: result.evidence,
+          toolCalls: result.toolCalls,
+          rewrittenQuery: result.rewrittenQuery,
+          expandedQueries: result.expandedQueries,
+        }
       } catch (error) {
         console.error(`  forced-rag failed for ${question.id}:`, errorMessage(error))
         entry.modes['forced-rag'] = evaluateQuestionErrorResult({ question, error })
@@ -1031,7 +1438,14 @@ async function main() {
       const agenticModeKey = config.adaptiveDisable ? 'agentic-baseline' : 'agentic'
       try {
         const result = await runAgentic({
-          question, chatProfile: config.chatProfile, ragVectorAdapter, deps, maxSteps: config.maxSteps,
+          question,
+          chatProfile: config.chatProfile,
+          ragVectorAdapter,
+          catalog: catalogRows,
+          deps,
+          maxSteps: config.maxSteps,
+          questionTimeoutMs: config.questionTimeoutMs,
+          unlimitedBudget: config.unlimitedBudget,
         })
         const llmJudge = ['llm', 'both'].includes(config.judgeMode)
           ? await runLlmJudge({
@@ -1047,15 +1461,36 @@ async function main() {
         })
         entry.modes[agenticModeKey].toolCalls = (result.toolCalls || []).map((c: AgentToolCall) => ({
           toolName: c.toolName,
+          args: c.args,
           query: c.args?.query,
+          queries: c.args?.queries,
           noteId: c.args?.noteId,
           sectionId: c.args?.sectionId,
           usedCursor: Boolean(c.args?.cursor),
-          readHint: c.readHint || undefined,
+          execution: c.execution || undefined,
+          queryExecution: c.queryExecution || undefined,
+          contextTargets: c.contextTargets || undefined,
           evidenceCount: c.evidenceCount,
           citationIds: c.citationIds,
           latencyMs: c.endedAt && c.startedAt ? c.endedAt - c.startedAt : null,
+          observation: c.observationSummary,
         }))
+        entry.modes[agenticModeKey].traceQuality = evaluateAgentTrace({
+          expectation: question.traceExpectation,
+          toolCalls: result.toolCalls,
+          timedOut: result.timedOut,
+          finishReason: result.finishReason,
+        })
+        entry.modes[agenticModeKey].trace = {
+          contractVersion: result.contractVersion,
+          answer: result.answer,
+          evidence: result.evidence,
+          toolCalls: result.toolCalls,
+          steps: result.steps,
+          finishReason: result.finishReason,
+          timedOut: result.timedOut,
+          guardOutcome: result.guardOutcome,
+        }
       } catch (error) {
         console.error(`  ${agenticModeKey} failed for ${question.id}:`, errorMessage(error))
         entry.modes[agenticModeKey] = evaluateQuestionErrorResult({ question, error })
@@ -1063,24 +1498,48 @@ async function main() {
     }
 
     perQuestion.push(entry)
+    appendCheckpoint(runState.entriesPath, entry)
+    writeRunProgress(runState.progressPath, {
+      status: 'running',
+      completed: perQuestion.length,
+      total: questions.length,
+      currentQuestionId: null,
+    })
   }
 
   const summary = aggregateAgenticGates(perQuestion)
+  const traceSummary = aggregateAgentTrace(perQuestion)
   const generatedAt = new Date().toISOString()
-  const report = { generatedAt, config: redactAgenticConfig(config), perQuestion, summary }
+  const report = {
+    generatedAt,
+    runManifest: runState.manifest,
+    config: redactAgenticConfig(config),
+    perQuestion,
+    summary,
+    traceSummary,
+  }
   const reportPath = writeFile(config.reportPath, `${JSON.stringify(report, null, 2)}\n`)
   const summaryMd = renderAgenticSummaryMd({ generatedAt, perQuestion, summary })
   const summaryPath = writeFile(config.summaryPath, `${summaryMd}\n`)
+  writeRunProgress(runState.progressPath, {
+    status: 'done',
+    completed: perQuestion.length,
+    total: questions.length,
+    currentQuestionId: null,
+    reportPath,
+    summaryPath,
+  })
 
   console.log('\n=== Agentic Eval Headline ===')
   console.log(`forced-rag positive: tool=${pctStr(summary.byMode['forced-rag']?.positive.toolCallRate)}, hit=${pctStr(summary.byMode['forced-rag']?.positive.hitRate)}`)
   console.log(`agentic    positive: tool=${pctStr(summary.byMode.agentic?.positive.toolCallRate)}, hit=${pctStr(summary.byMode.agentic?.positive.hitRate)}`)
   console.log(`forced-rag negative: tool=${pctStr(summary.byMode['forced-rag']?.negative.toolCallRate)}`)
-  console.log(`agentic    negative: tool=${pctStr(summary.byMode.agentic?.negative.toolCallRate)}  (lower = better)`)
+  console.log(`agentic non-positive: tool=${pctStr(summary.byMode.agentic?.negative.toolCallRate)}  (mixed no-search and abstain-after-search set)`)
   if (summary.gates.agentic) {
     console.log(`agentic router: search=${pctStr(summary.gates.agentic.router.searchDecisionAccuracy)}, note-answer=${pctStr(summary.gates.agentic.router.noteAnswerDecisionAccuracy)}, abstention=${pctStr(summary.gates.agentic.router.abstentionAccuracy)}`)
     console.log(`agentic answer: pass=${pctStr(summary.gates.agentic.answerQuality.deterministicPassRate)}, citations=${pctStr(summary.gates.agentic.answerQuality.citationSupportPassRate)}`)
   }
+  console.log(`agentic trace: tools=${traceSummary.totalToolCalls}, duplicate=${pctStr(traceSummary.duplicateCallRate as number)}, timeouts=${traceSummary.timeoutCount}`)
   console.log('')
   console.log(`Report:  ${reportPath}`)
   console.log(`Summary: ${summaryPath}`)

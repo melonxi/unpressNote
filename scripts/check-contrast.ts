@@ -13,23 +13,68 @@ import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
+import { linkInferenceModels } from './inference-model-fixture'
 
 const REPO_ROOT = path.resolve(__dirname, '..')
 const DEBUG_PORT = 9350
 const USER_DATA_DIR = path.join(os.tmpdir(), 'aidoc-contrast-audit')
+
+/**
+ * Electron 可执行文件的真实路径。
+ *
+ * **不能 spawn `node_modules/.bin/electron`** —— 那是个 Node 包装脚本，它把真正的
+ * Electron 二进制 fork 成自己的子进程，于是 `child.kill()` 只杀掉包装脚本，主进程
+ * 连同渲染/GPU 进程全部变成孤儿。曾实测到 111 个残留进程、合计约 7.8GB。
+ * `path.txt` 是 electron 包自己定位二进制用的文件，跨平台正确。
+ */
+function resolveElectronBinary(): string {
+  const executable = fs.readFileSync(path.join(REPO_ROOT, 'node_modules/electron/path.txt'), 'utf8').trim()
+  const binary = path.join(REPO_ROOT, 'node_modules/electron/dist', executable)
+  if (!fs.existsSync(binary)) throw new Error(`未找到 Electron 可执行文件：${binary}`)
+  return binary
+}
+
+const ELECTRON_BINARY = resolveElectronBinary()
 const BOOT_SETTLE_MS = 7000
 const VIEWPORT = { width: 1440, height: 900 }
 
 /** 每个场景：进入前要点的图标类名 + 是否深色 */
-interface Scene { name: string; clicks: string[]; dark?: boolean }
+interface Scene { name: string; clicks: string[]; route?: string; dark?: boolean }
 
+/**
+ * 场景表按 v0.2 布局重排（窄导航条 + 模式 + 两栏）。
+ *
+ * 旧表里的「上下文+对话」在 v0.2 下不存在：会话是独占第三栏的模式，上下文
+ * 抽屉只属于笔记模式，二者不可能同屏。拆成「笔记+抽屉」与「会话」两个场景，
+ * 并新增「提案」—— 提案模式的两个面板是 v0.2 新建组件，此前完全没有被审计过。
+ */
 const SCENES: Scene[] = [
   { name: '主界面（浅）', clicks: [] },
-  { name: '上下文+对话（浅）', clicks: ['i-icon-flashlamp', 'i-icon-brain'] },
-  { name: '设置（浅）', clicks: ['i-icon-setting'] },
+  { name: '笔记+抽屉（浅）', clicks: ['lucide-panel-right'] },
+  { name: '会话（浅）', clicks: ['lucide-message-circle'] },
+  { name: '提案（浅）', clicks: ['lucide-inbox'] },
+  { name: '设置（浅）', clicks: ['lucide-settings'] },
+  { name: '长文编辑器（浅）', clicks: [], route: '/eval/editor-workspace' },
+  { name: '全局搜索（浅）', clicks: [], route: '/eval/search-workspace' },
+  { name: '笔记列表+信息栏（浅）', clicks: [], route: '/eval/sidebar-info-workspace' },
+  { name: '统一反馈层（浅）', clicks: [], route: '/eval/feedback-layer' },
+  { name: '垃圾箱（浅）', clicks: ['lucide-layout-grid'], route: '/eval/management-workspace' },
+  { name: '收藏夹（浅）', clicks: ['lucide-layout-grid', 'lucide-folder-heart'], route: '/eval/management-workspace' },
+  { name: '标签管理（浅）', clicks: ['lucide-layout-grid', 'lucide-tag'], route: '/eval/management-workspace' },
+  { name: 'Agent 活动区展开（浅）', clicks: ['activity-toggle__chevron'], route: '/eval/agent-workspace' },
   { name: '主界面（深）', clicks: [], dark: true },
-  { name: '上下文+对话（深）', clicks: ['i-icon-flashlamp', 'i-icon-brain'], dark: true },
-  { name: '设置（深）', clicks: ['i-icon-setting'], dark: true },
+  { name: '笔记+抽屉（深）', clicks: ['lucide-panel-right'], dark: true },
+  { name: '会话（深）', clicks: ['lucide-message-circle'], dark: true },
+  { name: '提案（深）', clicks: ['lucide-inbox'], dark: true },
+  { name: '设置（深）', clicks: ['lucide-settings'], dark: true },
+  { name: '长文编辑器（深）', clicks: [], route: '/eval/editor-workspace', dark: true },
+  { name: '全局搜索（深）', clicks: [], route: '/eval/search-workspace', dark: true },
+  { name: '笔记列表+信息栏（深）', clicks: [], route: '/eval/sidebar-info-workspace', dark: true },
+  { name: '统一反馈层（深）', clicks: [], route: '/eval/feedback-layer', dark: true },
+  { name: '垃圾箱（深）', clicks: ['lucide-layout-grid'], route: '/eval/management-workspace', dark: true },
+  { name: '收藏夹（深）', clicks: ['lucide-layout-grid', 'lucide-folder-heart'], route: '/eval/management-workspace', dark: true },
+  { name: '标签管理（深）', clicks: ['lucide-layout-grid', 'lucide-tag'], route: '/eval/management-workspace', dark: true },
+  { name: 'Agent 活动区展开（深）', clicks: ['activity-toggle__chevron'], route: '/eval/agent-workspace', dark: true },
 ]
 
 interface Finding {
@@ -272,22 +317,35 @@ async function main(): Promise<void> {
     process.exit(1)
   }
 
+  // 没有模型时那条「未就绪」横幅会顶掉版面、还会被当成待审文字取样进来。
+  if (!linkInferenceModels(USER_DATA_DIR)) {
+    console.warn('⚠ 未找到已下载的推理模型，审计样本里会多出一条「模型未就绪」横幅。')
+  }
+
   let total = 0
   for (const [index, scene] of SCENES.entries()) {
     await removeUserDataDir()
+    // 目录刚被清空，模型链接要跟着重建。
+    linkInferenceModels(USER_DATA_DIR)
     const port = DEBUG_PORT + index
     let child: ChildProcess | null = null
     let session: Cdp | null = null
     try {
-      child = spawn(path.join(REPO_ROOT, 'node_modules/.bin/electron'),
+      child = spawn(ELECTRON_BINARY,
         [mainPath, `--remote-debugging-port=${port}`, `--user-data-dir=${USER_DATA_DIR}`],
         { cwd: REPO_ROOT, stdio: 'ignore' })
       session = await Cdp.connect(await waitForTarget(port))
       await session.send('Emulation.setDeviceMetricsOverride', { ...VIEWPORT, deviceScaleFactor: 1, mobile: false })
       await delay(BOOT_SETTLE_MS)
+      if (scene.route) {
+        await session.evaluate(`window.location.hash = ${JSON.stringify(`#${scene.route}`)}`)
+        await delay(700)
+      }
       if (scene.dark) {
-        await session.evaluate(`document.documentElement.classList.add('dark')`)
+        await session.evaluate(`document.documentElement.classList.add('dark'); document.documentElement.style.colorScheme = 'dark'`)
         await delay(400)
+      } else {
+        await session.evaluate(`document.documentElement.classList.remove('dark'); document.documentElement.style.colorScheme = 'light'`)
       }
       for (const icon of scene.clicks) { await session.evaluate(clickScript(icon)); await delay(600) }
       await delay(500)
@@ -304,9 +362,12 @@ async function main(): Promise<void> {
       session?.close()
       if (child) {
         const running = child
-        const exited = new Promise<void>((resolve) => running.once('exit', () => resolve()))
+        const exited = new Promise<'exited'>((resolve) => running.once('exit', () => resolve('exited')))
         running.kill('SIGKILL')
-        await Promise.race([exited, delay(10000)])
+        const outcome = await Promise.race([exited, delay(10000).then(() => 'timeout' as const)])
+        if (outcome === 'timeout') {
+          console.warn(`  ⚠ ${scene.name}: Electron (pid ${running.pid}) 未在 10s 内退出，可能残留进程`)
+        }
       }
     }
   }

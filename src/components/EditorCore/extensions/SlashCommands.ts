@@ -122,6 +122,9 @@ export const SlashCommands = Extension.create<SlashCommandsOptions>({
                 interactive: true,
                 trigger: 'manual',
                 placement: 'bottom-start',
+                offset: [0, 8],
+                maxWidth: 'none',
+                theme: 'aidoc-editor',
               })
             },
 

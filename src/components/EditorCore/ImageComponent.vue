@@ -63,7 +63,7 @@ const resizeImage = (size: 'small' | 'medium' | 'large' | 'original'): void => {
   left: 0;
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   padding: 5px;
   z-index: var(--z-local);
   box-shadow: 0 2px 12px 0 color-mix(in oklch, var(--foreground) 10%, transparent);

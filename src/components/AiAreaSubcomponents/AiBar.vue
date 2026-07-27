@@ -34,10 +34,9 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
   z-index: var(--z-local);
   display: flex;
   flex-direction: column;
-  transition: width 0.2s ease-out;
-  will-change: width;
   flex-grow: 1;
   width: 100%;
+  background: var(--background);
 }
 
 .ai-bar-container {
@@ -49,7 +48,8 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 .ai-bar-header {
   display: flex;
   align-items: center;
-  padding: 0 var(--padding);
+  padding: 0;
+  border-bottom: 1px solid var(--foreground-5);
 }
 
 .ai-bar-main {
@@ -63,6 +63,8 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 .ai-bar-footer {
   display: flex;
   align-items: center;
-  padding: 0 var(--padding);
+  padding: 0 0.9rem;
+  border-top: 1px solid var(--foreground-5);
+  background: var(--foreground-2);
 }
 </style>

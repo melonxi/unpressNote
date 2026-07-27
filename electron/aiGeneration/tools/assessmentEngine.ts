@@ -11,7 +11,12 @@ import {
   normalizeString,
 } from './evidenceContracts'
 import type { AnswerPolicy, NormalizedKnowledgeScope } from '../../../src/types/evidence'
-import type { EvidenceAttempt, EvidenceLedger, EvidenceLedgerEvidence } from './evidenceLedger'
+import type {
+  EvidenceAttempt,
+  EvidenceLedger,
+  EvidenceLedgerEvidence,
+  RetrievalFreshness,
+} from './evidenceLedger'
 
 type RecordValue = Record<string, unknown>
 type CompletenessKind = 'exact-literal' | 'node-enumeration' | 'document-enumeration' | null
@@ -20,6 +25,7 @@ type AssessmentStatus = 'sufficient' | 'partial' | 'no_evidence'
 export interface CompletenessIntent {
   required: boolean
   kind: CompletenessKind
+  coverage?: 'count' | 'items'
   intentHash?: string
   subjectHash?: string | null
 }
@@ -27,6 +33,7 @@ export interface CompletenessIntent {
 export interface CompletenessState {
   required: boolean
   proven: boolean
+  coverage?: 'count' | 'items'
   proofAttemptIds: string[]
   scopeHash: string | null
   proofKind?: CompletenessKind
@@ -77,8 +84,10 @@ export interface EvidenceState extends RecordValue {
   aspectCoverage: Array<{ aspectId: string; status: 'covered' | 'missing' | 'partial'; citationIds: number[] }>
   missingAspects: string[]
   completeness: CompletenessState
+  freshness: RetrievalFreshness
   suggestedNextActions: Array<{ toolName: string; reason: string }>
   stopReason: 'sufficient' | 'exhaustive_complete' | 'budget_exhausted' | null
+  budgetExhaustedReason: string | null
   cacheKey: string
   cacheHit: boolean
 }
@@ -97,28 +106,44 @@ function isLedger(value: unknown): value is EvidenceLedger {
   return Boolean(value) && typeof (value as EvidenceLedger).getSnapshot === 'function'
 }
 
-export const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|没有任何|没有一[个条篇项种]|\b(?:all|every|total|none|no\s+(?:notes?|documents?|tasks?|matches?))\b/i
+export const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|没有任何|没有一[个条篇项种]|不存在|未发现|未找到|找不到|零个|0\s*个|\b(?:all|every|total|none|zero|not\s+found|does\s+not\s+exist|no\s+(?:notes?|documents?|tasks?|matches?))\b/i
 
 function exactAnchorFromQuestion(question: unknown): string {
   const text = String(question || '')
-  if (!/(?:包含|含有|出现|匹配|containing|contains?|matching)/i.test(text)) return ''
+  const hasLiteralIntent = /(?:包含|含有|出现|匹配|不存在|未发现|未找到|找不到|containing|contains?|matching|not\s+found|does\s+not\s+exist)/i.test(text)
+  if (!hasLiteralIntent) return ''
   const quoted = text.match(/[`"'“”]([^`"'“”]{1,200})[`"'“”]/)
   if (quoted?.[1]) return normalizeString(quoted[1])
-  const explicit = text.match(/(?:包含|含有|出现|匹配|containing|contains?|matching)\s*[:：]?\s*([A-Za-z_][A-Za-z0-9_.:/-]{1,199})/i)
-  return normalizeString(explicit?.[1])
+  const explicitAfter = text.match(/(?:包含|含有|出现|匹配|不存在|未发现|未找到|找不到|containing|contains?|matching|not\s+found)\s*[:：]?\s*([A-Za-z_][A-Za-z0-9_.:/-]{1,199})/i)
+  if (explicitAfter?.[1]) return normalizeString(explicitAfter[1])
+  const explicitBefore = text.match(/([A-Za-z_][A-Za-z0-9_.:/-]{1,199})\s*(?:是否)?(?:不存在|未发现|未找到|找不到|does\s+not\s+exist|was\s+not\s+found)/i)
+  return normalizeString(explicitBefore?.[1])
 }
 
 export function inferCompletenessIntent(question: unknown): CompletenessIntent {
   const text = normalizeString(question)
   if (!COMPLETENESS_INTENT.test(text)) return { required: false, kind: null }
   const intentHash = hashStable(text)
+  const coverage = /多少[篇个条项种]|几个|几篇|数量|数目|\bhow\s+many\b|\bnumber\s+of\b|\btotal\s+count\b/i.test(text)
+    ? 'count'
+    : 'items'
   const exactAnchor = exactAnchorFromQuestion(text)
   if (exactAnchor) {
     return {
       required: true,
       kind: 'exact-literal',
+      coverage,
       intentHash,
       subjectHash: hashStable(exactAnchor.toLowerCase()),
+    }
+  }
+  if (/(?:笔记|文档|文章|notes?|documents?|articles?).*(?:标题|titles?)/i.test(text)) {
+    return {
+      required: true,
+      kind: 'document-enumeration',
+      coverage,
+      intentHash,
+      subjectHash: hashStable({ titleContains: '', parentId: '' }),
     }
   }
 
@@ -146,6 +171,7 @@ export function inferCompletenessIntent(question: unknown): CompletenessIntent {
     return {
       required: true,
       kind: 'node-enumeration',
+      coverage,
       intentHash,
       subjectHash: hashStable(filters),
     }
@@ -154,6 +180,7 @@ export function inferCompletenessIntent(question: unknown): CompletenessIntent {
     return {
       required: true,
       kind: 'document-enumeration',
+      coverage,
       intentHash,
       subjectHash: hashStable({ titleContains: '', parentId: '' }),
     }
@@ -180,16 +207,19 @@ export function deriveCompleteness({
   question,
   attempts,
   scope,
+  freshness,
 }: {
   question?: unknown
   attempts?: unknown
   scope?: Pick<NormalizedKnowledgeScope, 'scopeHash'> | null
+  freshness?: Pick<RetrievalFreshness, 'tracked' | 'status'> | null
 } = {}): CompletenessState {
   const intent = inferCompletenessIntent(question)
   if (!intent.required) {
     return {
       required: false,
       proven: false,
+      coverage: intent.coverage,
       proofAttemptIds: [],
       scopeHash: scope?.scopeHash || null,
       truncated: false,
@@ -228,7 +258,11 @@ export function deriveCompleteness({
   }
   let completed: EvidenceAttempt[] | null = null
   let partial: { attempts: EvidenceAttempt[]; covered: number } | null = null
-  for (const group of groups.values()) {
+  if (intent.coverage === 'count') {
+    const countProof = matching.find((attempt) => attempt.proof?.offset === 0)
+    if (countProof) completed = [countProof]
+  }
+  for (const group of completed ? [] : groups.values()) {
     const ordered = [...group].sort((a, b) => a.proof!.offset - b.proof!.offset)
     const total = ordered[0]?.total ?? null
     let covered = 0
@@ -248,17 +282,25 @@ export function deriveCompleteness({
     if (!partial || covered > partial.covered) partial = { attempts: ordered, covered }
   }
   const proofAttemptIds = completed ? completed.map((attempt) => attempt.attemptId) : []
+  const freshnessVerified = intent.kind === 'document-enumeration'
+    || !freshness?.tracked
+    || freshness.status === 'fresh'
   return {
     required: true,
-    proven: Boolean(completed),
-    proofAttemptIds,
+    proven: Boolean(completed) && freshnessVerified,
+    coverage: intent.coverage,
+    proofAttemptIds: freshnessVerified ? proofAttemptIds : [],
     scopeHash: scope?.scopeHash || null,
     proofKind: intent.kind,
     truncated: !completed && matching.some((attempt) => attempt.truncated === true),
     suggestedTool: !completed && partial?.attempts?.length
       ? partial.attempts.at(-1)?.toolName ?? null
       : null,
-    reason: completed
+    reason: completed && !freshnessVerified
+      ? 'unverified_index_freshness'
+      : completed && intent.coverage === 'count'
+        ? 'exhaustive_count_proof'
+      : completed
       ? 'bound_paginated_exhaustive_proof'
       : intent.kind
         ? 'missing_bound_exhaustive_proof'
@@ -413,35 +455,77 @@ export async function assessEvidenceState({
     }
   }
 
-  const status = statusFromReadiness(readiness, evidence.length)
+  const evidenceUsesUnverifiedIndex = snapshot.freshness.tracked && evidence.some((item) => (
+    item.freshnessStatus !== 'fresh'
+    && !item.provenance?.some((entry) => entry.sourceTool === 'listDocuments')
+  ))
+  const evidenceDocumentIds = [...new Set(evidence.map((item) => item.noteId).filter(Boolean))]
+  const unverifiedEvidenceDocumentIds = [...new Set(evidence
+    .filter((item) => item.freshnessStatus !== 'fresh')
+    .map((item) => item.noteId)
+    .filter(Boolean))]
+  const assessedFreshness: RetrievalFreshness = {
+    ...snapshot.freshness,
+    evidenceDocumentIds,
+    unverifiedEvidenceDocumentIds,
+  }
+  const status = evidenceUsesUnverifiedIndex
+    ? 'partial'
+    : statusFromReadiness(readiness, evidence.length)
   const completeness = deriveCompleteness({
     question,
     attempts: snapshot.attempts,
     scope: snapshot.scope,
+    freshness: assessedFreshness,
   })
+  const answerPolicy = completeness.proven
+    ? 'answer_from_evidence'
+    : evidenceUsesUnverifiedIndex
+      ? 'answer_supported_parts_only'
+      : readiness.answerPolicy
+  const freshnessWarning = evidenceUsesUnverifiedIndex
+    ? ['引用证据来自尚未确认同步完成的索引，回答必须明确标注这一限制']
+    : []
+  const budgetExhausted = snapshot.budget.exhausted === true
+  const budgetWarning = budgetExhausted
+    ? [`任务预算已耗尽（${snapshot.budget.exhaustionReason || 'unknown'}）；未覆盖部分不能解释为知识库中不存在相关内容`]
+    : []
   const result: EvidenceState = {
     schemaVersion: EVIDENCE_STATE_SCHEMA_VERSION,
     sessionId: snapshot.sessionId,
     sessionVersion: snapshot.sessionVersion,
     status,
-    answerPolicy: readiness.answerPolicy,
-    confidence: Math.max(0, Math.min(1, Number(readiness.confidence) || 0)),
+    answerPolicy,
+    confidence: Math.min(
+      evidenceUsesUnverifiedIndex ? 0.5 : 1,
+      Math.max(0, Number(readiness.confidence) || 0),
+    ),
     aspectCoverage: buildAspectCoverage(normalizedGoals, evidence, status),
-    missingAspects: readiness.missingAspects || (status === 'partial' ? ['当前证据不足以完整回答'] : []),
+    missingAspects: [
+      ...(readiness.missingAspects || (status === 'partial' ? ['当前证据不足以完整回答'] : [])),
+      ...freshnessWarning,
+      ...budgetWarning,
+    ],
     completeness,
-    suggestedNextActions: makeSuggestedActions({
-      status,
-      readiness: { ...readiness, query: question },
-      evidence,
-      completeness,
-    }),
-    stopReason: status === 'sufficient' && !completeness.required
+    freshness: assessedFreshness,
+    suggestedNextActions: budgetExhausted
+      ? []
+      : makeSuggestedActions({
+          status,
+          readiness: { ...readiness, query: question },
+          evidence,
+          completeness,
+        }),
+    stopReason: status === 'sufficient' && !completeness.required && !evidenceUsesUnverifiedIndex
       ? 'sufficient'
       : completeness.proven
         ? 'exhaustive_complete'
-        : snapshot.budget.toolCallsRemaining <= 0
+        : budgetExhausted
           ? 'budget_exhausted'
           : null,
+    budgetExhaustedReason: budgetExhausted
+      ? snapshot.budget.exhaustionReason
+      : null,
     budget: snapshot.budget,
     assessmentTrace: {
       judgeUsed: Boolean(readiness.judgeUsed),
@@ -511,6 +595,7 @@ export async function attachEvidenceState(result: RecordValue, {
   return {
     ...result,
     attempt: committed,
+    freshness: evidenceState.freshness,
     evidenceState,
   }
 }

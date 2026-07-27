@@ -2,8 +2,7 @@ import { defineStore } from 'pinia'
 import Dexie, { type Table } from 'dexie'
 import { ref, computed } from 'vue'
 import { useAIStore } from './aiChatStore'
-import { ElMessage } from 'element-plus'
-
+import { toast } from '@/services/feedback'
 // Define tags database
 interface TagInput {
   name: string
@@ -52,7 +51,7 @@ export const useTagStore = defineStore('tags', () => {
         .first();
       
       if (existingTag) {
-        ElMessage.warning('标签已存在');
+        toast.warning('标签已存在');
         return existingTag;
       }
       
@@ -109,7 +108,7 @@ export const useTagStore = defineStore('tags', () => {
         .first();
       
       if (existingNoteTag) {
-        ElMessage.warning('该标签已添加到笔记中');
+        toast.warning('该标签已添加到笔记中');
         return await getTagsForNote(noteId);
       }
       
@@ -242,7 +241,7 @@ ${existingTagsString}
       // 清空建议标签缓存
       suggestedTagsMap.value = {};
       
-      ElMessage.success('标签数据已清空');
+      toast.success('标签数据已清空');
     } catch (error) {
       console.error('Failed to clear tags data:', error);
       throw error;

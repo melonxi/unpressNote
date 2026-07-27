@@ -1,119 +1,52 @@
 <template>
   <div class="chat-content">
-    <!-- 修改总结卡片，添加加载状态 -->
-    <div v-show="showSummaryCard" class="summary-card">
-      <h4>对话总结</h4>
-      <div v-if="isSummarizing" class="summary-loading">
-        <el-icon class="is-loading"><loading /></el-icon>
-        <span>正在生成总结...</span>
-      </div>
-      <div v-else>
-        <Text :text="currentDocChat?.summary || '暂无总结'" />
-      </div>
-    </div>
-
-    <!-- 移动到这里：笔记区域 -->
-    <div class="notes-area">
-      <div v-show="showNotesArea" class="notes-content">
-        <div v-if="hasAnyNotes" class="notes-container">
-          <div class="notes-section">
-            <div class="section-header">
-              <h5>笔记列表</h5>
-              <el-button 
-                v-if="similarNotes.length > initialDisplayCount"
-                @click="toggleShowAllSimilarNotes" 
-                size="small"
-                text
-              >
-                {{ showAllSimilarNotes ? '收起' : '展开全部' }}
-              </el-button>
-            </div>
-            <div class="tags-container">
-              <!-- 关联笔记 -->
-              <el-tag
-                v-for="note in associatedNotes"
-                :key="`associated-${note.id}`"
-                @click="openAssociatedNote(note.id)"
-                class="note-tag associated-note-tag"
-                type="success"
-              >
-                {{ note.title }}
-                <el-button
-                  class="link-button"
-                  @click.stop="disassociateNote(note.id)"
-                  :icon="Unlink"
-                  size="small"
-                />
-              </el-tag>
-              
-              <!-- 相似笔记 -->
-              <el-tag
-                v-for="note in displayedSimilarNotes"
-                :key="`similar-${note.id}`"
-                @click="openAssociatedNote(note.id)"
-                class="note-tag similar-note-tag"
-                type="info"
-              >
-                {{ note.title }} ({{ note.score.toFixed(3) }})
-                <el-button
-                  v-if="!isNoteAssociated(note.id)"
-                  class="link-button"
-                  @click.stop="associateNote(note.id)"
-                  :icon="LinkOne"
-                  size="small"
-                />
-              </el-tag>
-            </div>
-          </div>
-        </div>
-        
-        <!-- 无内容提示 -->
-        <div v-else class="no-notes-message">
-          暂无关联或相似笔记
-        </div>
-      </div>
-    </div>
-
     <div class="messages" ref="messagesContainer">
       <template v-if="currentMessages.length">
         <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
           <div class="message-content">
-            <div class="message-header">
-              <span class="message-role">{{ message.role === 'user' ? '用户' : 'AI' }}</span>
-              <div class="message-actions">
-                <template v-if="message.role === 'assistant'">
-                  <el-tag
-                    v-if="message.chatMode === 'agentic'"
-                    size="small"
-                    type="primary"
-                  >🤖 Agent</el-tag>
-                  <el-tag
-                    v-else-if="message.isRag"
-                    size="small"
-                    type="success"
-                  >RAG</el-tag>
-                  <el-button
-                    size="small"
-                    @click="copyMessageContent(message.content)"
-                    :icon="CopyDocument"
-                    circle
-                  />
-                  <el-button
-                    size="small"
-                    @click="createNoteFromMessage(message.content)"
-                    :icon="FileAdditionOne"
-                    circle
-                  />
-                </template>
-                <template v-if="message.role === 'user'">
-                  <el-button
-                    size="small"
-                    @click="startEditing(index, message)"
-                    :icon="Edit"
-                    circle
-                  />
-                </template>
-              </div>
+            <!-- 不渲染「你 / Unpress」角色标签：craft 靠对齐 + 气泡形态区分说话人，
+                 每条消息顶一行标签会把长对话撑散。操作按钮改为悬停浮出，
+                 与 craft 助手气泡右上角的 pop-out 按钮同一形态。 -->
+            <div class="message-actions">
+              <template v-if="message.role === 'assistant'">
+                <span
+                  v-if="message.chatMode === 'agentic'"
+                  class="message-mode"
+                >自动</span>
+                <span
+                  v-else-if="message.isRag"
+                  class="message-mode"
+                >检索</span>
+                <button
+                  class="message-action"
+                  type="button"
+                  title="复制回答"
+                  aria-label="复制回答"
+                  @click="copyMessageContent(message.content)"
+                >
+                  <Copy />
+                </button>
+                <button
+                  class="message-action"
+                  type="button"
+                  title="存为笔记"
+                  aria-label="存为笔记"
+                  @click="createNoteFromMessage(message.content)"
+                >
+                  <FilePlus />
+                </button>
+              </template>
+              <template v-if="message.role === 'user'">
+                <button
+                  class="message-action"
+                  type="button"
+                  title="编辑并重发"
+                  aria-label="编辑并重发"
+                  @click="startEditing(index, message)"
+                >
+                  <Pencil />
+                </button>
+              </template>
             </div>
             <template v-if="editingIndex === index">
               <div class="edit-message-container">
@@ -140,29 +73,53 @@
                 v-if="message.role === 'assistant' && Array.isArray(message.toolCalls) && message.toolCalls.length"
                 class="tool-call-trace"
               >
+                <!-- craft TurnCard 的折叠头：chevron + 步数徽标 + 一行摘要。
+                     默认折叠，展开状态按会话持久化。 -->
+                <button
+                  class="activity-toggle"
+                  type="button"
+                  :aria-expanded="isActivityExpanded(message, index)"
+                  @click="toggleActivityExpanded(message, index)"
+                >
+                  <span
+                    class="activity-toggle__chevron"
+                    :class="{ 'is-open': isActivityExpanded(message, index) }"
+                    aria-hidden="true"
+                  ><ArrowRight /></span>
+                  <span class="activity-toggle__count">{{ message.toolCalls.length }}</span>
+                  <span class="activity-toggle__preview">{{ activityPreview(message) }}</span>
+                </button>
+
                 <div
                   v-for="(call, callIdx) in message.toolCalls"
+                  v-show="isActivityExpanded(message, index)"
                   :key="call.toolCallId || callIdx"
                   class="tool-call-block"
                 >
                   <div class="tool-call-row">
-                    <span class="tool-call-icon">{{ call.status === 'done' ? '✅' : (call.toolName === 'readNote' ? '📖' : '🔍') }}</span>
-                    <span class="tool-call-name">{{ call.toolName === 'readNote' ? '阅读笔记' : call.toolName }}</span>
-                    <span v-if="call.toolName === 'readNote'" class="tool-call-query">《{{ call.noteTitle || call.args?.noteId }}》</span>
-                    <span v-else-if="call.args?.query" class="tool-call-query">"{{ call.args.query }}"</span>
-                    <span v-if="call.status === 'done'" class="tool-call-meta">
-                      → {{ call.toolName === 'readNote' ? `已读取 ${call.evidenceCount} 条` : `${call.evidenceCount} 条证据` }}
-                      <span v-if="call.startedAt && call.endedAt">
-                        ({{ call.endedAt - call.startedAt }}ms)
-                      </span>
+                    <!-- craft 的 ActivityStatusIcon：w-3 h-3 的状态图标，
+                         而不是一个纯装饰的圆点 —— 完成/进行中要能一眼分辨。 -->
+                    <span class="tool-call-status" :class="{ 'is-done': call.status === 'done' }">
+                      <CircleCheck v-if="call.status === 'done'" />
+                      <LoaderCircle v-else class="rotating-icon" />
                     </span>
-                    <span v-else class="tool-call-meta">检索中…</span>
+                    <span class="tool-call-name">{{ formatToolName(call.toolName) }}</span>
+                    <span v-if="call.toolName === 'getContext'" class="tool-call-query">《{{ call.noteTitle || call.args?.noteId }}》</span>
+                    <span v-else-if="call.args?.query" class="tool-call-query">{{ call.args.query }}</span>
+                    <span v-if="call.status === 'done'" class="tool-call-meta">
+                      {{ call.toolName === 'getContext' ? `已读取 ${call.evidenceCount || 0} 条` : `${call.evidenceCount || 0} 条来源` }}
+                    </span>
+                    <span
+                      v-if="call.status === 'done' && call.startedAt && call.endedAt"
+                      class="tool-call-meta is-duration"
+                    >{{ formatDuration(call.endedAt - call.startedAt) }}</span>
+                    <span v-if="call.status !== 'done'" class="tool-call-meta is-running">执行中</span>
                     <button
                       v-if="call.trace"
                       class="trace-toggle"
                       @click="toggleTraceExpand(message, callIdx)"
                     >
-                      {{ isTraceExpanded(message, callIdx) ? '收起 trace ▾' : '展开 trace ▸' }}
+                      {{ isTraceExpanded(message, callIdx) ? '收起详情' : '查看详情' }}
                     </button>
                   </div>
                   <div
@@ -241,8 +198,11 @@
                   :class="`is-${proposal.proposalStatus}`"
                 >
                   <div class="proposal-header">
-                    <span class="proposal-icon">{{ proposal.action === 'appendToNote' ? '➕' : proposal.action === 'editNote' ? '✏️' : '📝' }}</span>
-                    <span class="proposal-title">{{ proposal.title }}</span>
+                    <span class="proposal-icon" aria-hidden="true"></span>
+                    <div class="proposal-heading">
+                      <span class="proposal-eyebrow">写入提案 · {{ formatProposalAction(proposal.action) }}</span>
+                      <span class="proposal-title">{{ proposal.title }}</span>
+                    </div>
                     <span class="proposal-badge" v-if="proposal.proposalStatus === 'accepted'">{{ proposal.action === 'appendToNote' ? '已追加' : proposal.action === 'editNote' ? '已修改' : '已创建' }}</span>
                     <span class="proposal-badge rejected" v-else-if="proposal.proposalStatus === 'rejected'">已放弃</span>
                     <span class="proposal-badge pending" v-else>待确认</span>
@@ -294,19 +254,14 @@
                   </div>
                   <div class="rag-items">
                     <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
-                      <el-tooltip 
-                        :content="info.preview" 
-                        placement="top"
-                        :hide-after="0"
-                        :show-after="100"
-                        :show-arrow="false"
-                      >
-                        <span class="rag-score" @click="showRagDetails(info)">
-                          <template v-if="info.citationId">[{{ info.citationId }}]</template>
-                          {{ info.headingLabel || `Chunk ${info.chunkIndex ?? infoIndex + 1}` }}
-                          <span v-if="info.score != null && Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
-                        </span>
-                      </el-tooltip>
+                      <!-- 纯文本预览用原生 title 即可。原来的 el-tooltip 会往上方弹一个
+                           el-popper 浮层盖住来源标题，对比度审计因此把「文字压在浮层底色上」
+                           算成 1.00:1；换掉后浮层消失，也顺手退役一个 EP 组件。 -->
+                      <span class="rag-score" :title="info.preview" @click="showRagDetails(info)">
+                        <template v-if="info.citationId">[{{ info.citationId }}]</template>
+                        {{ info.headingLabel || `Chunk ${info.chunkIndex ?? infoIndex + 1}` }}
+                        <span v-if="info.score != null && Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -316,15 +271,33 @@
         </div>
       </template>
       <div v-else class="no-chat-selected">
-        <template v-if="currentDocChat">
-          <div class="empty-chat-prompt">
-            <h3>{{ currentDocChat.title }}</h3>
-            <p>在输入框输入内容开始聊天</p>
+        <div class="agent-welcome">
+          <div class="agent-mark" aria-hidden="true">
+            <span></span>
           </div>
-        </template>
-        <template v-else>
-          <p>在输入框输入内容回车开始一个新聊天</p>
-        </template>
+          <p class="welcome-eyebrow">UNPRESS AGENT</p>
+          <Heading2>{{ currentDocChat ? currentDocChat.title : '从一个目标开始' }}</Heading2>
+          <p class="welcome-copy">
+            我会按需检索你的笔记、整理证据，并在写入任何内容前交给你确认。
+          </p>
+          <div class="starter-grid">
+            <button
+              v-for="prompt in starterPrompts"
+              :key="prompt.title"
+              class="starter-card"
+              type="button"
+              @click="applyStarterPrompt(prompt.text)"
+            >
+              <span class="starter-title">{{ prompt.title }}</span>
+              <span class="starter-description">{{ prompt.description }}</span>
+            </button>
+          </div>
+          <div class="welcome-trust">
+            <span>按需检索</span>
+            <span>引用可追溯</span>
+            <span>写入前确认</span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -343,216 +316,100 @@
     </div>
 
     <div class="input-area">
-      <!-- 添加 RAG 区域 -->
-      <div class="rag-area">
-        <div class="rag-controls">
-          <el-tooltip
-            placement="top"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <template #content>
-              <div>🤖 Agent：AI 自决是否搜索笔记（推荐）</div>
-              <div>📚 强制 RAG：每轮都先做混合检索 + multi-query</div>
-              <div>💬 纯聊天：不查笔记，仅用对话上下文</div>
-            </template>
-            <el-segmented
-              v-model="chatMode"
-              :options="chatModeOptions"
-              size="small"
-              class="chat-mode-segmented"
-            />
-          </el-tooltip>
+      <!-- 命令面板浮在输入框上方，因此不能放进 .composer-shell —— 后者靠
+           overflow: hidden 裁圆角，会把浮层一起裁掉。 -->
+      <div class="composer-stack">
+        <ComposerCommandPalette
+          :visible="isPaletteVisible"
+          :title="paletteTitle"
+          :items="paletteItems"
+          :active-index="paletteActiveIndex"
+          :empty-text="paletteEmptyText"
+          @select="applyPaletteItem"
+          @hover="paletteActiveIndex = $event"
+        />
 
-          <el-tooltip
-            content="选择检索范围"
-            placement="top"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-select
-              v-model="selectedNoteForRag"
-              filterable
-              clearable
-              placeholder="全部笔记"
-              size="small"
-              class="note-selector"
-              :disabled="chatMode === 'no-rag' || isGenerating"
+        <div class="composer-shell">
+        <!-- 被 @ 引用的笔记以 chip 形式挂在输入框上方，替代原来的「检索范围」下拉。 -->
+        <div v-if="mentionedNote" class="mention-chips">
+          <span class="mention-chip">
+            <AtSign aria-hidden="true" />
+            {{ mentionedNote.title }}
+            <button
+              class="mention-chip__remove"
+              type="button"
+              aria-label="取消引用这篇笔记"
+              @click="clearMention"
             >
-              <el-option
-                v-for="note in knowledgeBaseNotes"
-                :key="note.id"
-                :label="note.title"
-                :value="note.id"
-              />
-            </el-select>
-          </el-tooltip>
-        </div>
-      </div>
-
-      <div class="input-container">
-        <!-- 左侧按钮组 -->
-        <div class="side-buttons">
-          <el-tooltip 
-            content="提示词" 
-            placement="right"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-dropdown trigger="click" @command="handlePromptSelect">
-              <el-button class="action-button" circle>
-                <toolkit theme="outline" />
-              </el-button>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item 
-                    v-for="(command, index) in promptStore.aiCommands" 
-                    :key="index"
-                    :command="command.prompt"
-                  >
-                    {{ command.label }}
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </el-tooltip>
-          <el-tooltip 
-            content="生成跟进问题" 
-            placement="right"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-button
-              class="action-button"
-              @click="generateQuestions"
-              :disabled="isGenerating || !currentDocChat?.messages.length"
-              circle
-            >
-              <template v-if="isGeneratingQuestions">
-                <icon-loading theme="outline" class="rotating-icon" />
-              </template>
-              <template v-else>
-                <thinking-problem theme="outline" />
-              </template>
-            </el-button>
-          </el-tooltip>
+              <X />
+            </button>
+          </span>
         </div>
 
-        <!-- 修改中间输入区域的包装结构 -->
-        <div class="main-input-area">
-          <div class="input-wrapper">
-            <el-input
-              v-model="userInput"
-              type="textarea"
-              :rows="1"
-              :autosize="{ minRows: 1, maxRows: 10 }"
-              placeholder="输入您的问题"
-              @keyup.enter="handleEnterPress"
-              :disabled="isGenerating"
-            />
-            <div class="input-actions">
-              <el-tooltip 
-                :content="isGenerating ? '停止生成' : '发送消息'" 
-                placement="top"
-                :hide-after="0"
-                :show-after="100"
-                :show-arrow="false"
+        <div class="input-wrapper">
+          <el-input
+            ref="composerInput"
+            v-model="userInput"
+            type="textarea"
+            :rows="1"
+            :autosize="{ minRows: 1, maxRows: 10 }"
+            placeholder="描述目标；输入 / 调用提示词，输入 @ 引用笔记"
+            :disabled="isGenerating"
+            @keydown="handleComposerKeydown"
+            @input="syncTrigger"
+            @click="syncTrigger"
+            @blur="closePalette"
+          />
+
+          <div class="composer-actions">
+            <div class="composer-tools">
+              <el-button
+                class="action-button"
+                title="引用笔记（也可直接输入 @）"
+                @click="openTriggerPalette('@')"
+                :disabled="isGenerating"
               >
-                <el-button
-                  class="action-button"
+                <AtSign />
+              </el-button>
+
+              <el-select
+                v-if="chatProfiles.length"
+                v-model="currentProfileId"
+                size="small"
+                class="model-select"
+                title="选择模型"
+              >
+                <el-option
+                  v-for="profile in chatProfiles"
+                  :key="profile.id"
+                  :label="getProfileLabel(profile)"
+                  :value="profile.id"
+                />
+              </el-select>
+            </div>
+
+            <div class="input-actions">
+              <span class="composer-hint">Enter 发送 · Shift Enter 换行</span>
+              <el-button :title="isGenerating ? '停止生成' : '发送消息'"
+                  class="send-button"
                   :disabled="!userInput.trim() && !isGenerating"
                   @click="handleSendOrStop"
                   circle
                 >
-                  <template v-if="isLoading || isGenerating">
-                    <icon-loading theme="outline" :class="{ 'rotating-icon': !isPaused }" />
-                  </template>
-                  <template v-else>
-                    <icon-send theme="outline" />
-                  </template>
+                  <LoaderCircle v-if="isLoading || isGenerating" class="rotating-icon" />
+                  <ArrowUp v-else />
                 </el-button>
-              </el-tooltip>
-              <el-tooltip 
-                :content="isPaused ? '继续生成' : '暂停生成'" 
-                placement="top" 
-                :hide-after="0"
-                :show-after="100"
-                :show-arrow="false"
-                v-if="isGenerating"
-              >
-                <el-button
-                  class="action-button"
-                  @click="togglePause"
-                  circle
-                >
-                  <template v-if="isPaused">
-                    <play theme="outline" />
-                  </template>
-                  <template v-else>
-                    <pause-one theme="outline" />
-                  </template>
-                </el-button>
-              </el-tooltip>
             </div>
           </div>
         </div>
-
-        <!-- 右侧按钮组 -->
-        <div class="side-buttons">
-          <el-tooltip 
-            content="生成总结" 
-            placement="left"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-button
-              class="action-button"
-              @click="handleSummaryToggle"
-              :disabled="!currentDocChat || isGenerating"
-              circle
-            >
-              <template v-if="isSummarizing">
-                <icon-loading theme="outline" class="rotating-icon" />
-              </template>
-              <template v-else>
-                <icon-compression theme="outline" />
-              </template>
-            </el-button>
-          </el-tooltip>
-          <el-tooltip 
-            :content="showNotesArea ? '关闭笔记区域' : '查找相似笔记'" 
-            placement="left"
-            :hide-after="0"
-            :show-after="100"
-            :show-arrow="false"
-          >
-            <el-button
-              class="action-button"
-              @click="handleNotesAreaToggle"
-              :disabled="!currentDocChat || isGenerating"
-              circle
-            >
-              <template v-if="isSearchingNotes">
-                <icon-loading theme="outline" class="rotating-icon" />
-              </template>
-              <template v-else>
-                <icon-doc-search theme="outline" />
-              </template>
-            </el-button>
-          </el-tooltip>
         </div>
       </div>
     </div>
-    
+
     <!-- 新增：RAG 详情对话框 -->
     <el-dialog
       v-model="ragDetailsVisible"
-      title="RAG 详细信息"
+      title="检索详情"
       width="50%"
       :before-close="handleCloseRagDetails"
     >
@@ -569,11 +426,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, type Ref } from 'vue'
+import { ArrowRight, ArrowUp, AtSign, CircleCheck, Copy, FilePlus, LoaderCircle, Pencil, X } from 'lucide-vue-next'
+import { computed, ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import type { NoteTreeItem } from '@/store/noteStore'
 import type {
   ChatMode,
   Citation,
@@ -583,33 +440,34 @@ import type {
   Proposal,
   RetrievalCandidate,
   RetrievalTrace,
-  SimilarNoteResult,
   ToolCallTrace,
 } from '@/store/docChatStore'
 import { useGlobalStore } from '@/store/globalStore'
 import { usePromptStore } from '@/store/promptStore'
-import { ElMessage, ElInput, ElButton, ElTag, ElTooltip, ElDropdownMenu, ElDropdownItem } from 'element-plus'
-import { VideoPlay, ArrowDown, ArrowUp, CopyDocument, Edit, Loading } from '@element-plus/icons-vue'
-import { 
-  Send as IconSend, 
-  Add as IconAdd, 
-  Compression as IconCompression, 
-  DocSearch as IconDocSearch, 
-  LinkOne, 
-  Unlink, 
-  Toolkit,
-  ThinkingProblem,
-  Loading as IconLoading,
-  PauseOne,
-  Play,
-  Data,
-  FileAdditionOne
-} from '@icon-park/vue-next'
+import { useSettingsStore, type AiProfile } from '@/store/settingsStore'
+import { ElInput, ElButton, ElTag } from 'element-plus'
+import { toast } from '@/services/feedback'
 import Text from '@/components/Text.vue'
 import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
 import { diffWords, tokenize, type DiffSegment } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
+import ComposerCommandPalette from './ComposerCommandPalette.vue'
+import {
+  applyTrigger,
+  detectTrigger,
+  filterByQuery,
+  insertTrigger,
+  moveActiveIndex,
+  type ComposerTrigger,
+  type PaletteItem,
+} from './composerCommands'
+import {
+  type TurnExpansionMap,
+  isTurnExpanded,
+  parseExpansion,
+  toggleTurn,
+} from './turnExpansion'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
@@ -631,12 +489,62 @@ const currentMessages = computed(() => {
   return currentDocChat.value ? currentDocChat.value.messages : []
 })
 
-const chatMode = ref<ChatMode>('agentic')
-const chatModeOptions: Array<{ label: string; value: ChatMode }> = [
-  { label: '🤖 Agent', value: 'agentic' },
-  { label: '📚 RAG', value: 'forced-rag' },
-  { label: '💬 纯聊天', value: 'no-rag' },
+/**
+ * 前台固定走 agentic：检索与否是 Agent 自己的决策，不该做成用户开关。
+ * store 仍保留 forced-rag / no-rag 三档，供 src/eval 的对照实验直接调用。
+ */
+const CHAT_MODE: ChatMode = 'agentic'
+
+const starterPrompts = [
+  {
+    title: '梳理一个主题',
+    description: '找出关键观点、联系与分歧',
+    text: '请检索我的笔记，梳理最近反复出现的主题、关键观点和仍未解决的问题。',
+  },
+  {
+    title: '找到相关证据',
+    description: '汇总支持与反驳的可追溯来源',
+    text: '我想验证一个判断。请先询问具体判断，再从笔记中寻找支持与反驳它的证据。',
+  },
+  {
+    title: '整理成新笔记',
+    description: '先研究，再提交一份可审阅草稿',
+    text: '请根据相关笔记整理一份结构清晰的新笔记草稿，保留引用，并在写入前让我确认。',
+  },
 ]
+
+function applyStarterPrompt(prompt: string): void {
+  userInput.value = prompt
+}
+
+function formatToolName(toolName: string | null): string {
+  const labels: Record<string, string> = {
+    searchNotes: '检索笔记',
+    searchKnowledge: '检索知识库',
+    keywordSearchNotes: '关键词检索',
+    searchExact: '精确查找',
+    getContext: '读取上下文',
+    listDocuments: '浏览文档',
+    queryNodes: '定位内容',
+    assessEvidence: '评估证据',
+    proposeCreateNote: '起草新笔记',
+    proposeAppendToNote: '起草追加内容',
+    proposeEditNote: '起草修改',
+  }
+  if (!toolName) return '执行工具'
+  return labels[toolName] || toolName
+}
+
+function formatDuration(milliseconds: number): string {
+  if (milliseconds < 1000) return `${milliseconds}ms`
+  return `${(milliseconds / 1000).toFixed(milliseconds < 10_000 ? 1 : 0)}s`
+}
+
+function formatProposalAction(action: string | undefined): string {
+  if (action === 'appendToNote') return '追加内容'
+  if (action === 'editNote') return '修改笔记'
+  return '新建笔记'
+}
 
 const expandedTraces = ref(new Set<string>())
 const traceKey = (message: DocChatMessage, callIdx: number): string => `${message.id || ''}::${callIdx}`
@@ -648,6 +556,54 @@ function toggleTraceExpand(message: DocChatMessage, callIdx: number): void {
   const next = new Set(expandedTraces.value)
   if (next.has(key)) next.delete(key); else next.add(key)
   expandedTraces.value = next
+}
+
+/* ===== 活动区展开态 =====
+   对齐 craft 的 TurnCard：默认折叠，展开状态按会话持久化。
+   逻辑在 ./turnExpansion.ts（纯函数、可单测），这里只负责读写 localStorage。 */
+const TURN_EXPANSION_KEY = 'unpressnote.turnCardExpansion'
+const turnExpansion = ref<TurnExpansionMap>({})
+
+onMounted(() => {
+  try {
+    turnExpansion.value = parseExpansion(localStorage.getItem(TURN_EXPANSION_KEY))
+  } catch {
+    turnExpansion.value = {}
+  }
+})
+
+function turnId(message: DocChatMessage, index: number): string {
+  return message.id || `index-${index}`
+}
+
+function isActivityExpanded(message: DocChatMessage, index: number): boolean {
+  const chatId = currentDocChat.value?.id
+  if (!chatId) return false
+  return isTurnExpanded(turnExpansion.value, chatId, turnId(message, index))
+}
+
+function toggleActivityExpanded(message: DocChatMessage, index: number): void {
+  const chatId = currentDocChat.value?.id
+  if (!chatId) return
+  turnExpansion.value = toggleTurn(turnExpansion.value, chatId, turnId(message, index), Date.now())
+  try {
+    localStorage.setItem(TURN_EXPANSION_KEY, JSON.stringify(turnExpansion.value))
+  } catch {
+    // 存储写不进去（隐私模式 / 配额满）不该影响本次交互，内存态已经切了。
+  }
+}
+
+/** 折叠时显示的一行摘要：最后一个活动的名称，对齐 craft 的 previewText。 */
+function activityPreview(message: DocChatMessage): string {
+  const calls = Array.isArray(message.toolCalls) ? message.toolCalls : []
+  const running = calls.find(call => call.status !== 'done')
+  const target = running ?? calls[calls.length - 1]
+  if (!target) return ''
+  const name = formatToolName(target.toolName)
+  const detail = target.toolName === 'getContext'
+    ? (target.noteTitle || target.args?.noteId || '')
+    : (target.args?.query || '')
+  return detail ? `${name} · ${detail}` : name
 }
 
 function getSubQueryTraces(trace: RetrievalTrace | null | undefined): NonNullable<RetrievalTrace['perQueryTraces']> {
@@ -723,48 +679,13 @@ function isCandidateCited(message: DocChatMessage, cand: RetrievalCandidate): bo
   return message.citations.some((c) => c.chunkId && cand.chunkId && c.chunkId === cand.chunkId)
 }
 
-// 新增：关联笔记相关的态和方法
-const associatedNotes = ref<NoteTreeItem[]>([])
-
-const loadAssociatedNotes = async (): Promise<void> => {
-  if (currentDocChat.value) {
-    associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
-  }
-}
-
-const openAssociatedNote = (noteId: string): void => {
-  void noteStore.openNoteById(noteId)
-}
-
-const associateNote = async (noteId: string): Promise<void> => {
-  if (currentDocChat.value) {
-    await docChatStore.associateChatWithNote(currentDocChat.value.id, noteId)
-    await loadAllNotes()
-    ElMessage.success('笔记已联')
-  }
-}
-
-const disassociateNote = async (noteId: string): Promise<void> => {
-  if (currentDocChat.value) {
-    await docChatStore.disassociateChatFromNote(currentDocChat.value.id, noteId)
-    await loadAllNotes()
-    ElMessage.success('笔记关联已解除')
-  }
-}
-
-const isNoteAssociated = (noteId: string): boolean => {
-  return associatedNotes.value.some(note => note.id === noteId)
-}
-
-// 监听当前聊天的变化，更新关联笔记
-watch(currentDocChat, async () => {
-  await loadAssociatedNotes()
-})
-
 const handleSend = async (): Promise<void> => {
   if (!userInput.value.trim() || isGenerating.value) return
   const content = userInput.value.trim()
-  
+  // 上一轮的跟进问题属于上一轮，发新消息就该消失。
+  followUpQuestions.value = []
+  closePalette()
+
   try {
     if (!globalStore.isVectorStoreInitialized) {
       await globalStore.initializeVectorStores()
@@ -783,13 +704,13 @@ const handleSend = async (): Promise<void> => {
 
     // 确保当前聊天存在后再发送消息
     if (currentChat && currentChat.id) {
-      await sendMessage(content, chatMode.value, false, selectedNoteForRag.value)
+      await sendMessage(content, CHAT_MODE, false, mentionedNoteId.value)
     } else {
       throw new Error('Failed to create or set current chat')
     }
   } catch (error) {
     console.error('发送消息失败:', error)
-    ElMessage.error('发送消息失败')
+    toast.error('发送消息失败')
     // 恢复用户输入
     if (error instanceof Error && error.message === 'Failed to create or set current chat') {
       userInput.value = content
@@ -806,11 +727,11 @@ const createNewDocChat = async (): Promise<DocChatRecord> => {
     if (!newDocChat || !newDocChat.id) {
       throw new Error('Failed to create new chat')
     }
-    ElMessage.success('新的聊天已创建')
+    toast.success('新的聊天已创建')
     return newDocChat
   } catch (error) {
     console.error('创建新聊天失败:', error)
-    ElMessage.error('创建新聊天失败')
+    toast.error('创建新聊天失败')
     throw error
   }
 }
@@ -844,7 +765,7 @@ const sendMessage = async (
 
 const stopGeneration = (): void => {
   docChatStore.stopGeneration()
-  ElMessage.info('生成已停止')
+  toast.info('生成已停止')
 }
 
 const scrollToBottom = (smooth = true): void => {
@@ -887,35 +808,8 @@ onBeforeUnmount(() => {
   })
 })
 
-// 添加总结卡片显示状态
-const showSummaryCard = ref(true)
-
-// 添加总结加载状态
-const isSummarizing = ref(false)
-
-// 修改总结相关方法
-const handleSummaryToggle = async (): Promise<void> => {
-  if (!currentDocChat.value || isGenerating.value) return
-  
-  // 只处理生成总结的逻辑，不再控制显示状态
-  await summarizeDocChat(true)
-}
-
-// 修改总结方法，添加force参数
-const summarizeDocChat = async (force = false): Promise<void> => {
-  if (!currentDocChat.value || isGenerating.value) return
-
-  try {
-    isSummarizing.value = true
-    await docChatStore.summarizeAndUpdateDocChat(currentDocChat.value.id, force)
-    ElMessage.success('对总结已更新')
-  } catch (error) {
-    console.error('总结对话时出错:', error)
-    ElMessage.error('总结对话失败')
-  } finally {
-    isSummarizing.value = false
-  }
-}
+// 会话总结不再有手动入口：docChatStore.setCurrentDocChat 切换会话时会自动总结，
+// 而总结的真实用途是喂给标题生成和相似笔记检索，不是给用户读的。
 
 // 新增：将 RAG 信息按 noteId 分组
 const groupRagInfoByNoteId = (ragInfo: Citation[]): Record<string, Citation[]> => {
@@ -953,92 +847,22 @@ const handleCloseRagDetails = (): void => {
   selectedRagInfo.value = null
 }
 
-// 新增：似笔记相关的状态和方法
-const similarNotes = ref<SimilarNoteResult[]>([])
+// 「查找关联笔记」按钮已下线：Agent 回答里的引用来源才是「这次用到了哪些笔记」
+// 的可信答案，再并排放一份基于会话总结的向量检索结果只会让人不知道该信哪个。
 
-const findSimilarNotes = async (): Promise<void> => {
-  if (currentDocChat.value) {
-    ElMessage.info('正在查找相似笔记...')
-    similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
-    
-    if (similarNotes.value.length === 0) {
-      ElMessage.info('未找到相似笔记')
-    }
-  }
-}
-
-// 修改：合并显示状态
-const showNotesArea = ref(false)
-
-// 添加缺失的状态变量
-const isSearchingNotes = ref(false)
-
-// 修改处理笔记区域开合的法
-const handleNotesAreaToggle = async (): Promise<void> => {
-  if (!showNotesArea.value) {
-    // 如果当前是关闭状态，则打开并查找相似笔记
-    showNotesArea.value = true
-    isSearchingNotes.value = true  // 设置搜索状态
-    try {
-      await findSimilarNotes()
-    } finally {
-      isSearchingNotes.value = false  // 重置搜索状态
-    }
-  } else {
-    // 如果当前是打开状态，则直接关闭
-    showNotesArea.value = false
-    // 可选：清空相似笔记列表
-    similarNotes.value = []
-  }
-}
-
-// 修改：将 loadAssociatedNotes 和 findSimilarNotes 合并
-const loadAllNotes = async (): Promise<void> => {
-  if (currentDocChat.value) {
-    associatedNotes.value = await docChatStore.getAssociatedNotes(currentDocChat.value.id)
-    // 移除: similarNotes.value = await docChatStore.searchSimilarNotes(currentDocChat.value.id)
-  }
-}
-
-// 监听当前聊天的变化，只新���联笔记
-watch(currentDocChat, async () => {
-  await loadAssociatedNotes()
-  // 不再调用 loadAllNotes
+// 切换会话时清掉上一场的跟进问题。
+watch(currentDocChat, () => {
+  followUpQuestions.value = []
+  closePalette()
 })
-
-const initialDisplayCount = 3 // 或者您想要的初始显数量
-const showAllSimilarNotes = ref(false)
-
-const displayedSimilarNotes = computed(() => {
-  if (showAllSimilarNotes.value) {
-    return similarNotes.value
-  } else {
-    return similarNotes.value.slice(0, initialDisplayCount)
-  }
-})
-
-const toggleShowAllSimilarNotes = (): void => {
-  showAllSimilarNotes.value = !showAllSimilarNotes.value
-}
-
-// 在 script setup 中添加新的方法
-const handleEnterPress = (e: KeyboardEvent): void => {
-  // 如果按下 shift + enter，插入换行
-  if (e.shiftKey) {
-    return
-  }
-  // 阻止默认的换行行为
-  e.preventDefault()
-  handleSend()
-}
 
 const copyMessageContent = async (content: string): Promise<void> => {
   try {
     await navigator.clipboard.writeText(content)
-    ElMessage.success('内容已复制')
+    toast.success('内容已复制')
   } catch (error) {
     console.error('复制失败:', error)
-    ElMessage.error('复制失败')
+    toast.error('复制失败')
   }
 }
 
@@ -1063,7 +887,7 @@ const startEditing = (index: number, message: DocChatMessage): void => {
 // 修改保存编辑方法
 const saveEdit = async (index: number): Promise<void> => {
   if (!editingContent.value.trim()) {
-    ElMessage.warning('息内容不能为空')
+    toast.warning('息内容不能为空')
     return
   }
 
@@ -1092,10 +916,10 @@ const saveEdit = async (index: number): Promise<void> => {
       || (editedMessage.isRag ? 'forced-rag' : 'no-rag')
     await docChatStore.sendMessage(editingContent.value, editMode, true)
     
-    ElMessage.success('消息已更新')
+    toast.success('消息已更新')
   } catch (error) {
     console.error('更新消息失败:', error)
-    ElMessage.error('更新消息失败')
+    toast.error('更新消息失败')
   } finally {
     isSaving.value = false
     editingContent.value = ''
@@ -1118,47 +942,44 @@ const handleEditEnter = (e: KeyboardEvent): void => {
   }
 }
 
-// 添加 promptStore
 const promptStore = usePromptStore()
 
-// 修改处理 prompt 选择的方法
-const handlePromptSelect = (prompt: string): void => {
-  // 将提示词插入到输入框的前面
-  userInput.value = prompt + (userInput.value.trim() ? '\n' + userInput.value : '')
-}
-
-// 添加跟进问题相关的状态
 const followUpQuestions = ref<FollowUpQuestion[]>([])
-
-// 添加生成跟进问题的方法
 const isGeneratingQuestions = ref(false)
 
-// 修改生成问题的方法
-const generateQuestions = async (): Promise<void> => {
-  if (!currentDocChat.value || isGenerating.value) return
-  
+/**
+ * 短回答不生成跟进问题。跟进问题是额外一次模型调用，一句话的答复上面挂三个
+ * 「继续深入」既没内容可挖，也不值这份延迟和成本。
+ */
+const FOLLOW_UP_MIN_ANSWER_LENGTH = 200
+
+/** 回答收尾后自动生成跟进问题 —— 原来要用户点一下脑子按钮，那时候他早就想好下一句了。 */
+const maybeGenerateFollowUps = async (): Promise<void> => {
+  if (!currentDocChat.value || isGeneratingQuestions.value) return
+
+  const last = currentMessages.value[currentMessages.value.length - 1]
+  if (!last || last.role !== 'assistant') return
+  if (last.content.trim().length < FOLLOW_UP_MIN_ANSWER_LENGTH) return
+
   try {
     isGeneratingQuestions.value = true
-    ElMessage.info('正在生成跟进问题...')
-    const questions = await docChatStore.generateFollowUpQuestions()
-    followUpQuestions.value = questions
+    followUpQuestions.value = await docChatStore.generateFollowUpQuestions()
   } catch (error) {
+    // 跟进问题是锦上添花，失败了不该弹错误打断用户。
     console.error('生成跟进问题失败:', error)
-    ElMessage.error('生成跟进问题失败')
   } finally {
     isGeneratingQuestions.value = false
   }
 }
 
+watch(isGenerating, (now, before) => {
+  if (before && !now) void maybeGenerateFollowUps()
+})
+
 // 添加选择问题的方法
 const selectFollowUpQuestion = (question: string): void => {
   userInput.value = question
 }
-
-// 添加计算属性判断是否有任何笔记
-const hasAnyNotes = computed(() => {
-  return associatedNotes.value.length > 0 || similarNotes.value.length > 0
-})
 
 // 添加新的合并处理方法
 const handleSendOrStop = (): void => {
@@ -1168,26 +989,6 @@ const handleSendOrStop = (): void => {
     handleSend()
   }
 }
-
-// 添加暂停相关的状态
-const isPaused = ref(false)
-
-// 添加切换暂停状态的方法
-const togglePause = (): void => {
-  isPaused.value = !isPaused.value
-  if (isPaused.value) {
-    docChatStore.pauseGeneration()
-  } else {
-    docChatStore.resumeGeneration()
-  }
-}
-
-// 修改现有的监听器，在生成完成时重置暂停状态
-watch(isGenerating, (newValue) => {
-  if (!newValue) {
-    isPaused.value = false
-  }
-})
 
 const router = useRouter()
 
@@ -1201,7 +1002,7 @@ const openAndNavigateToNote = async (noteId: string): Promise<void> => {
     })
   } catch (error) {
     console.error('打开笔记失败:', error)
-    ElMessage.error('打开笔记失败')
+    toast.error('打开笔记失败')
   }
 }
 
@@ -1211,7 +1012,7 @@ const acceptProposal = async (message: DocChatMessage, proposal: Proposal): Prom
   try {
     const noteId = await docChatStore.acceptNoteProposal(message.id, proposal.toolCallId)
     if (noteId) {
-      ElMessage.success(
+      toast.success(
         proposal.action === 'appendToNote' ? '内容已追加到笔记'
           : proposal.action === 'editNote' ? '笔记已修改'
             : `笔记「${proposal.title}」已创建`,
@@ -1219,7 +1020,7 @@ const acceptProposal = async (message: DocChatMessage, proposal: Proposal): Prom
     }
   } catch (error) {
     console.error('执行提案失败:', error)
-    ElMessage.error(error instanceof Error ? error.message : '执行失败，请重试')
+    toast.error(error instanceof Error ? error.message : '执行失败，请重试')
   }
 }
 
@@ -1253,15 +1054,174 @@ const rejectProposal = async (message: DocChatMessage, proposal: Proposal): Prom
   await docChatStore.rejectCreateNoteProposal(message.id, proposal.toolCallId)
 }
 
-// 添加新的状态
-const selectedNoteForRag = ref<string | null>(null)
-
 // 获取知识库中的笔记
 const knowledgeBaseNotes = computed(() => {
   return Object.values(noteStore.noteTreeMap)
     .filter(note => note.is_in_knowledge_base && !note.is_trash)
     .sort((a, b) => a.title.localeCompare(b.title))
 })
+
+/* ===== 输入框内的 / 与 @ =====
+   替代原来的「提示词」下拉和「检索范围」下拉。触发判定与文本改写在
+   ./composerCommands.ts（纯函数、可单测），这里只负责光标、焦点和数据源。 */
+
+const composerInput = ref<InstanceType<typeof ElInput> | null>(null)
+const activeTrigger = ref<ComposerTrigger | null>(null)
+const paletteActiveIndex = ref(0)
+
+/** 当前被 @ 引用的笔记。目前只支持一篇 —— store 的 sendMessage 也只收单个 noteId。 */
+const mentionedNoteId = ref<string | null>(null)
+const mentionedNote = computed(() =>
+  mentionedNoteId.value ? noteStore.noteTreeMap[mentionedNoteId.value] ?? null : null,
+)
+
+function clearMention(): void {
+  mentionedNoteId.value = null
+}
+
+function textareaEl(): HTMLTextAreaElement | null {
+  return composerInput.value?.textarea ?? null
+}
+
+const paletteItems = computed<PaletteItem[]>(() => {
+  const trigger = activeTrigger.value
+  if (!trigger) return []
+
+  if (trigger.type === 'slash') {
+    return filterByQuery(promptStore.aiCommands, trigger.query, command => command.label)
+      .map(command => ({ key: command.label, label: command.label, description: command.prompt }))
+  }
+  return filterByQuery(knowledgeBaseNotes.value, trigger.query, note => note.title)
+    .map(note => ({ key: note.id, label: note.title }))
+})
+
+const isPaletteVisible = computed(() => activeTrigger.value !== null)
+const paletteTitle = computed(() => (activeTrigger.value?.type === 'slash' ? '提示词' : '引用笔记'))
+const paletteEmptyText = computed(() =>
+  activeTrigger.value?.type === 'slash' ? '没有匹配的提示词' : '没有匹配的笔记',
+)
+
+function closePalette(): void {
+  activeTrigger.value = null
+  paletteActiveIndex.value = 0
+}
+
+/** 每次输入或移动光标后重算触发态。 */
+function syncTrigger(): void {
+  const el = textareaEl()
+  if (!el) return
+  const next = detectTrigger(userInput.value, el.selectionStart ?? 0)
+  // 触发词变了就把高亮拉回第一项，否则筛完之后高亮会停在越界的下标上。
+  if (next?.start !== activeTrigger.value?.start || next?.query !== activeTrigger.value?.query) {
+    paletteActiveIndex.value = 0
+  }
+  activeTrigger.value = next
+}
+
+function setComposerText(text: string, caret: number): void {
+  userInput.value = text
+  nextTick(() => {
+    const el = textareaEl()
+    if (!el) return
+    el.focus()
+    el.setSelectionRange(caret, caret)
+    syncTrigger()
+  })
+}
+
+/** 点按钮唤出面板：在光标处插入触发符，剩下的交给正常的输入流程。 */
+function openTriggerPalette(char: string): void {
+  const el = textareaEl()
+  const caret = el?.selectionStart ?? userInput.value.length
+  const patch = insertTrigger(userInput.value, caret, char)
+  setComposerText(patch.text, patch.caret)
+}
+
+function applyPaletteItem(index: number): void {
+  const trigger = activeTrigger.value
+  const item = paletteItems.value[index]
+  const el = textareaEl()
+  if (!trigger || !item || !el) return
+
+  const caret = el.selectionStart ?? userInput.value.length
+  if (trigger.type === 'slash') {
+    const command = promptStore.aiCommands.find(entry => entry.label === item.key)
+    if (!command) return
+    const patch = applyTrigger(userInput.value, trigger, caret, command.prompt)
+    closePalette()
+    setComposerText(patch.text, patch.caret)
+    return
+  }
+
+  // @ 选中后把触发词从文本里抹掉，笔记以 chip 的形式单独存在。
+  mentionedNoteId.value = item.key
+  const patch = applyTrigger(userInput.value, trigger, caret, '')
+  closePalette()
+  setComposerText(patch.text, patch.caret)
+}
+
+// el-input 的 keydown 声明是 Event | KeyboardEvent，这里收宽类型再收窄。
+function handleComposerKeydown(evt: Event | KeyboardEvent): void {
+  if (!(evt instanceof KeyboardEvent)) return
+  const event = evt
+
+  if (isPaletteVisible.value) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault()
+      paletteActiveIndex.value = moveActiveIndex(
+        paletteActiveIndex.value,
+        event.key === 'ArrowDown' ? 1 : -1,
+        paletteItems.value.length,
+      )
+      return
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closePalette()
+      return
+    }
+    if ((event.key === 'Enter' || event.key === 'Tab') && paletteItems.value.length) {
+      event.preventDefault()
+      applyPaletteItem(paletteActiveIndex.value)
+      return
+    }
+  }
+
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault()
+    void handleSend()
+  }
+}
+
+/* ===== 模型选择 =====
+   从底部状态栏搬进输入框：换模型是「发这条消息之前」的决定，
+   该和输入框待在一起，而不是在屏幕最下沿的状态条里。 */
+const settingsStore = useSettingsStore()
+const { aiProfiles } = storeToRefs(settingsStore)
+
+const chatProfiles = computed(() =>
+  aiProfiles.value.filter(profile => profile.status === 'enabled' && profile.type === 'chat'),
+)
+
+const currentProfileId = computed({
+  get: () => settingsStore.currentChatProfileId,
+  set: (id: string | null) => {
+    if (id && chatProfiles.value.some(profile => profile.id === id)) {
+      settingsStore.setCurrentChatProfile(id)
+    }
+  },
+})
+
+function getProfileLabel(profile: AiProfile): string {
+  switch (profile.interfaceType) {
+    case 'openaiCompatible':
+      return profile.openaiCompatible?.model || '未设置'
+    case 'anthropic':
+      return profile.anthropic?.model || '未设置'
+    default:
+      return profile.id
+  }
+}
 
 // 添加流式输出相关的状态
 const isStreaming = computed(() => docChatStore.isGenerating)
@@ -1311,10 +1271,10 @@ const createNoteFromMessage = async (content: string): Promise<void> => {
     // 4. 打开新创建的笔记
     await noteStore.openNoteById(newNoteId)
     
-    ElMessage.success('笔记创建成功')
+    toast.success('笔记创建成功')
   } catch (error) {
     console.error('创建笔记失败:', error)
-    ElMessage.error('创建笔记失败，请重试')
+    toast.error('创建笔记失败，请重试')
   }
 }
 
@@ -1335,10 +1295,6 @@ const isMarkdown = (text: string): boolean => {
 </script>
 
 <style scoped>
-.chat-mode-segmented {
-  font-size: var(--app-text-xs);
-}
-
 /* AI 创建笔记提案卡片（里程碑 3） */
 .note-proposals {
   margin: 8px 0;
@@ -1636,33 +1592,6 @@ const isMarkdown = (text: string): boolean => {
   background-color: var(--background-light);
 }
 
-.summary-card {
-  background-color: var(--background-color);
-  border-radius: 8px;
-  padding: 16px;
-  margin: 16px;
-  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
-  transition: all 0.3s ease;
-
-}
-
-.summary-card h4 {
-  margin-top: 0;
-  margin-bottom: 8px;
-  color: var(--text-primary);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--app-text-sm);
-}
-
-.summary-card p {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--app-text-sm);
-  line-height: 1.5;
-}
-
 .messages {
   flex-grow: 1;
   overflow-y: auto;
@@ -1672,43 +1601,11 @@ const isMarkdown = (text: string): boolean => {
   flex-direction: column;
 }
 
-.message {
-  max-width: 100%;
-  margin-bottom: 15px;
-  padding: 12px 16px;
-  border-radius: 8px; 
-  word-wrap: break-word;
-  box-shadow: 0 1px 3px var(--shadow-light);
-}
-
-.message.user {
-  align-self: flex-end;
-  background-color: var(--surface-dark);
-  color: var(--text-primary);
-}
-
-.message.assistant {
-  align-self: flex-start;
-  background-color: var(--surface-dark);
-  color: var(--text-primary);
-}
-
-.message-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.message-role {
-  font-weight: bold;
-  font-size: var(--app-text-sm);
-}
-
-.message-content {
-  display: flex;
-  flex-direction: column;
-}
+/* 旧的 .message / .message.user / .message.assistant / .message-header /
+   .message-role / .message-content 定义已删除：它们与文件末尾「Agent workspace
+   visual language」那组作用在同一批元素上，只是被后者部分覆盖，剩下的
+   background-color / align-self 会漏出来（曾导致用户气泡被画成通栏灰条）。
+   角色标签随 craft 对齐一并移除，.message-header / .message-role 不再存在。 */
 .questions-container {
   padding-left: 16px;
   padding-right: 16px;
@@ -1927,96 +1824,9 @@ h4.rag-note-title {
   /* border-top: 1px solid var(--border-color); */
 }
 
-.notes-content {
-  background-color: var(--background-color);
-  border-radius: 8px;
-  padding: 16px;
-  margin-left: 16px;
-  margin-right: 16px;
-  margin-bottom: 16px;
-  box-shadow: 0 2px 4px color-mix(in oklch, var(--foreground) 10%, transparent);
-  font-size: var(--app-text-sm);
-}
-
-.notes-container {
-  display: flex;
-  flex-direction: column;
-}
-
-.notes-section {
-  width: 100%;
-}
-
-.no-notes-message {
-  text-align: center;
-  color: var(--text-secondary);
-  padding: 16px;
-}
-
-.tags-container {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.note-tag {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  transition: all 0.3s;
-  margin: 4px;
-}
-
-.associated-note-tag {
-  --el-tag-bg-color: var(--el-color-success-light-9);
-  --el-tag-border-color: var(--el-color-success);
-  --el-tag-hover-color: var(--el-color-success);
-}
-
-.similar-note-tag {
-  --el-tag-bg-color: var(--el-color-info-light-9);
-  --el-tag-border-color: var(--el-color-info);
-  --el-tag-hover-color: var(--el-color-info);
-}
-
-.note-tag:hover {
-  filter: brightness(0.95);
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-
-.section-header h5 {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--app-text-sm);
-}
-
-/* 添加总结加载状态样式 */
-.summary-loading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-}
-
-.summary-loading .el-icon {
-  font-size: var(--app-text-base);
-}
-
 /* 添加旋转动画样式 */
 .rotating-icon {
   animation: rotate 1s linear infinite;
-}
-
-.rotating-icon.paused {
-  animation-play-state: paused;
 }
 
 @keyframes rotate {
@@ -2065,11 +1875,6 @@ h4.rag-note-title {
   color: var(--primary-color);
 }
 
-.note-selector {
-  width: 200px;
-  margin-left: 8px;
-}
-
 /* 调整下拉菜单样式 */
 :deep(.el-select-dropdown__item) {
   font-size: var(--app-text-sm);
@@ -2078,48 +1883,6 @@ h4.rag-note-title {
 
 :deep(.el-select__tags) {
   max-width: calc(100% - 30px);
-}
-
-/* 添加 RAG 区域样式 */
-.rag-area {
-  padding-left: 8px;
-  padding-right: 8px;
-  
-}
-
-.rag-controls {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-/* 修改 RAG 开关样式 */
-.rag-switch {
-  --el-switch-on-color: var(--primary-color);
-  --el-switch-off-color: var(--border-color);
-}
-
-/* 修改笔记选择器样式 */
-.note-selector {
-  width: 240px;
-}
-
-/* 调整输入区域上边距 */
-.input-container {
-  margin-top: 8px;
-}
-
-/* 响应式布局调整 */
-@media (max-width: 768px) {
-  .rag-controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-
-  .note-selector {
-    width: 100%;
-  }
 }
 
 /* 添加打字机效果的样式 */
@@ -2140,33 +1903,951 @@ h4.rag-note-title {
   50% { opacity: 0; }
 }
 
-/* 优化消息显示的过渡效果 */
-.message {
-  transition: all 0.3s ease;
-  opacity: 1;
-}
-
+/* 助手消息的入场动画。`transition: all` 已去掉 —— 它会把新加的 background 与
+   box-shadow 也一起过渡，气泡在首帧会有一次可见的底色渐变。 */
 .message.assistant {
-  animation: fadeIn 0.3s ease;
+  animation: fadeIn var(--duration-base) var(--ease-standard);
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(0.625rem); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-.message-actions {
+@media (prefers-reduced-motion: reduce) {
+  .message.assistant {
+    animation: none;
+  }
+}
+
+/* ===== Agent workspace visual language =====
+   会话面的最终规格，对齐 craft 的 ChatDisplay / UserMessageBubble / CHAT_LAYOUT。
+   前面的历史规则只覆盖次级面板与对话框，不再插手这批元素。 */
+/* 用 flex 分配高度，而不是 height: 100%。
+   实测 height: 100% 在这条父链下解出 820px 塞进 752px 的 el-main，父级
+   overflow: hidden 把底部 68px 裁掉 —— 那正好是输入区的工具条，发送按钮
+   因此一直不可点。flex: 1 1 0 + min-height: 0 让它精确等于可用空间。 */
+.chat-content {
+  min-height: 0;
+  height: auto;
+  flex: 1 1 0;
+  overflow: hidden;
+  background: var(--background);
+}
+
+/* 会话面几何对齐 craft 的 CHAT_LAYOUT（packages/ui/src/lib/layout.ts）：
+   maxWidth max-w-[840px] / containerPadding px-5 py-8 / messageSpacing space-y-2.5。
+   840px 恰好是 56rem @15px 根字号，与此前的取值一致，这里只改内边距与行距。 */
+/* min-height: 0 是必须的：只有 flex-grow + overflow-y 时，flex item 不会收缩到
+   内容高度以下，长对话会把下方的输入区整个挤出可视区 —— 发送键因此一直看不见。 */
+.messages {
+  min-height: 0;
+  gap: 0.625rem;
+  padding: 2rem 1.25rem;
+  /* craft SessionViewer 的上下渐隐遮罩：滚动内容在两端淡出，
+     而不是被容器边界硬切一刀。 */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    black 2rem,
+    black calc(100% - 2rem),
+    transparent 100%
+  );
+}
+
+.message {
+  position: relative;
   display: flex;
-  gap: 0px;  /* 只使用 gap 来控制按钮间距 */
+  width: min(100%, 56rem);
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transition:
+    opacity var(--duration-base) var(--ease-standard),
+    transform var(--duration-base) var(--ease-standard);
+}
+
+/* craft 用「对齐 + 气泡形态」区分说话人，不用角色标签：
+   用户在右、16px 大圆角、无阴影；助手在左、8px 圆角、背景色 + 描边阴影。
+   两侧最大宽度也不同（80% / 90%），让长回答比提问更靠近通栏。 */
+.message.user {
+  justify-content: flex-end;
+  /* craft 的 userMessagePadding: pt-4 pb-2，把提问与上一轮回答拉开。 */
+  padding: 1rem 0 0.5rem;
+}
+
+.message.user > .message-content {
+  max-width: 80%;
+  padding: 0.5rem 1rem 0.625rem;
+  border-radius: var(--radius-bubble);
+  background: var(--user-message-bubble);
+}
+
+.message.assistant {
+  justify-content: flex-start;
+}
+
+.message.assistant > .message-content {
+  max-width: 90%;
+  min-width: 0;
+  padding: 0.75rem 1rem 0.75rem 1.5rem;
+  border-radius: var(--radius-overlay);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+}
+
+.message-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  word-break: break-word;
+}
+
+/* craft 的做法是把操作按钮绝对定位到气泡右上角、悬停才浮现，
+   而不是常驻占一行。 */
+.message-actions {
+  position: absolute;
+  top: 0.375rem;
+  right: 0.5rem;
+  z-index: var(--z-local);
+  display: flex;
+  align-items: center;
+  opacity: 0;
+  gap: 0.25rem;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.message:hover .message-actions,
+.message:focus-within .message-actions {
+  opacity: 1;
+}
+
+.message-action {
+  display: inline-grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-component-sm);
+  background: transparent;
+  color: var(--foreground-subtle);
+  cursor: pointer;
+  place-items: center;
+}
+
+.message-action:hover {
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.message-action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+/* 模式徽标对齐 craft 工具行徽标的规格：
+   px-1.5 py-0.5 rounded-[4px] bg-background shadow-minimal text-[10px]。 */
+.message-mode {
+  display: inline-flex;
+  height: 1.1rem;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-component-sm);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
+  font-weight: 500;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .message,
+  .message-actions {
+    transition: none;
+  }
+}
+
+.tool-call-trace {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.25rem 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--foreground-muted);
+}
+
+/* 工具活动区对齐 craft 的 TurnCard 活动行：
+   行是 flex items-center gap-2 py-0.5，状态图标 w-3 h-3 内联在行首，
+   不再用「绝对定位圆点 + 竖向连接线」的时间轴形态 —— craft 的连接线只在
+   子任务树（TreeViewConnector）里出现，平铺的工具调用不画线。 */
+/* craft 的折叠头：pl-2.5 pr-1.5 py-1.5 rounded-[8px]，hover 淡底。 */
+.activity-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding: 0.375rem 0.375rem 0.375rem 0.625rem;
+  border: 0;
+  border-radius: var(--radius-overlay);
+  background: transparent;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--app-text-xs);
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.activity-toggle:hover {
+  background: var(--foreground-3);
+  color: var(--foreground);
+}
+
+.activity-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.activity-toggle__chevron {
+  display: grid;
+  width: 0.8rem;
+  height: 0.8rem;
+  flex-shrink: 0;
+  place-items: center;
+  font-size: var(--app-text-2xs);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.activity-toggle__chevron.is-open {
+  transform: rotate(90deg);
+}
+
+/* 步数徽标与工具行的状态徽标同规格。 */
+.activity-toggle__count {
+  display: inline-flex;
+  height: 1.1rem;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-component-sm);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+.activity-toggle__preview {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-call-block {
+  position: relative;
+  padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activity-toggle__chevron {
+    transition: none;
+  }
+}
+
+.tool-call-row {
+  min-height: 1.5rem;
+  align-items: center;
+  padding: 0.125rem 0;
+  gap: 0.5rem;
+  line-height: 1.45;
+}
+
+.tool-call-status {
+  display: inline-grid;
+  width: 0.8rem;
+  height: 0.8rem;
+  flex-shrink: 0;
+  place-items: center;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.tool-call-status.is-done {
+  color: var(--success-text);
+}
+
+.tool-call-name {
+  flex-shrink: 0;
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: var(--app-text-xs);
+  font-weight: 550;
+}
+
+.tool-call-query {
+  min-width: 0;
+  max-width: 28rem;
+  flex: 1;
+  overflow: hidden;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  font-style: normal;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* craft 的状态徽标：px-1.5 py-0.5 rounded-[4px] bg-background shadow-minimal
+   text-[10px]。用阴影 ring 而非 1px 边框，与全局阴影体系一致。 */
+.tool-call-meta {
+  display: inline-flex;
+  height: 1.1rem;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-radius: var(--radius-component-sm);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-call-meta.is-duration {
+  color: var(--foreground-subtle);
+}
+
+/* 进行中与失败用 color-mix 淡底 + 同色描边阴影，对齐 craft 的 shadow-tinted 用法。 */
+.tool-call-meta.is-running {
+  --shadow-color: var(--accent-rgb);
+  background: color-mix(in oklab, var(--accent) 5%, var(--background));
+  box-shadow: var(--shadow-tinted);
+  color: var(--accent);
+}
+
+.tool-call-meta.is-error {
+  --shadow-color: var(--destructive-rgb);
+  background: color-mix(in oklab, var(--destructive) 5%, var(--background));
+  box-shadow: var(--shadow-tinted);
+  color: var(--destructive-text);
+  font-weight: 500;
+}
+
+.trace-toggle {
+  margin-left: auto;
+  padding: 0.15rem 0.45rem;
+  border-color: transparent;
+  border-radius: var(--radius-component-sm);
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.trace-toggle:hover {
+  border-color: transparent;
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.trace-panel {
+  margin-top: 0.45rem;
+  padding: 0.75rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-overlay);
+  background: var(--foreground-2);
+  box-shadow: inset 0 1px 0 oklch(from var(--foreground) l c h / 0.025);
+}
+
+.note-proposals {
+  margin: 0.75rem 0;
+}
+
+.note-proposal-card {
+  padding: 0.9rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-overlay);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+}
+
+.note-proposal-card.is-accepted {
+  border-color: color-mix(in oklab, var(--success) 32%, var(--background));
+  background: color-mix(in oklab, var(--success) 6%, var(--background));
+}
+
+.proposal-header {
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.proposal-icon {
+  position: relative;
+  flex: 0 0 auto;
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: var(--radius-component);
+  background: var(--foreground-5);
+}
+
+.proposal-icon::before,
+.proposal-icon::after {
+  position: absolute;
+  content: '';
+}
+
+.proposal-icon::before {
+  top: 0.45rem;
+  left: 0.55rem;
+  width: 0.65rem;
+  height: 0.8rem;
+  border: 1px solid var(--foreground-50);
+  border-radius: 0.1rem;
+}
+
+.proposal-icon::after {
+  right: 0.35rem;
+  bottom: 0.4rem;
+  width: 0.45rem;
+  height: 1px;
+  background: var(--foreground);
+  transform: rotate(-45deg);
+}
+
+.proposal-heading {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.proposal-eyebrow {
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-weight: 550;
+}
+
+.proposal-title {
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proposal-badge {
+  margin-left: 0;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--success) 13%, var(--background));
+  color: var(--success-text);
+  font-size: var(--app-text-2xs);
+  font-weight: 600;
+}
+
+.proposal-badge.pending {
+  background: color-mix(in oklab, var(--info) 14%, var(--background));
+  color: var(--info-text);
+}
+
+.proposal-badge.rejected {
+  background: var(--foreground-5);
+  color: var(--foreground-muted);
+}
+
+.proposal-reason {
+  margin: 0.6rem 0 0 2.45rem;
+  color: var(--foreground-muted);
+}
+
+.proposal-content-preview {
+  margin: 0.75rem 0 0 2.45rem;
+  padding: 0.65rem 0.75rem;
+  border-color: var(--foreground-10);
+  border-radius: var(--radius-component);
+  background: var(--foreground-2);
+  color: var(--foreground-muted);
+  line-height: 1.55;
+}
+
+.proposal-actions,
+.proposal-created {
+  margin-left: 2.45rem;
+}
+
+.proposal-btn {
+  min-height: var(--component-height-sm);
+  padding: 0 0.75rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component);
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 600;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.proposal-btn.accept {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.proposal-btn.accept:hover {
+  opacity: 0.9;
+}
+
+.proposal-btn.reject:hover {
+  background: var(--foreground-5);
+}
+
+.rag-info {
+  display: flex;
+  margin-top: 1rem;
+  flex-direction: column;
+  gap: 0.4rem;
+  border-radius: 0;
+  background: transparent;
+}
+
+.rag-info::before {
+  color: var(--foreground-subtle);
+  content: '来源';
+  font-size: var(--app-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.rag-group {
+  margin: 0;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component);
+  background: var(--foreground-2);
+}
+
+.rag-group-header {
+  justify-content: flex-start;
+  gap: 0.75rem;
+  padding: 0;
+}
+
+.rag-note-title {
+  padding: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+  font-weight: 600;
+}
+
+.rag-note-title:hover {
+  background: transparent;
+  color: var(--accent);
+}
+
+.rag-items {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.rag-score {
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component-sm);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
+}
+
+.rag-score:hover {
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.no-chat-selected {
+  padding: 2rem;
+  color: var(--foreground);
+}
+
+.agent-welcome {
+  display: flex;
+  width: min(100%, 54rem);
+  flex-direction: column;
   align-items: center;
 }
 
-/* 确保按钮本身没有额外的 margin */
-.message-actions :deep(.el-button) {
+.agent-mark {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  margin-bottom: 0.9rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--foreground);
+  box-shadow: var(--shadow-medium);
+}
+
+.agent-mark span {
+  position: relative;
+  display: block;
+  width: 1.15rem;
+  height: 1.15rem;
+  border: 1px solid var(--background);
+  border-radius: 50%;
+}
+
+.agent-mark span::before,
+.agent-mark span::after {
+  position: absolute;
+  background: var(--background);
+  content: '';
+}
+
+.agent-mark span::before {
+  top: 50%;
+  right: -0.35rem;
+  left: -0.35rem;
+  height: 1px;
+}
+
+.agent-mark span::after {
+  top: -0.35rem;
+  bottom: -0.35rem;
+  left: 50%;
+  width: 1px;
+}
+
+.welcome-eyebrow {
+  margin: 0 0 0.45rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.agent-welcome h2 {
   margin: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-xl);
+  font-weight: 680;
+  letter-spacing: -0.025em;
+}
+
+.welcome-copy {
+  max-width: 32rem;
+  margin: 0.65rem 0 1.5rem;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-sm);
+  line-height: 1.65;
+}
+
+.starter-grid {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+.starter-card {
+  display: flex;
+  min-height: 6rem;
+  padding: 0.85rem;
+  flex-direction: column;
+  gap: 0.4rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-overlay);
+  background: var(--foreground-2);
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.starter-card:hover {
+  border-color: var(--foreground-20);
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+  transform: translateY(-1px);
+}
+
+.starter-title {
+  font-size: var(--app-text-sm);
+  font-weight: 650;
+}
+
+.starter-description {
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  line-height: 1.55;
+}
+
+.welcome-trust {
+  display: flex;
+  margin-top: 1rem;
+  gap: 1rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.welcome-trust span {
+  position: relative;
+}
+
+.welcome-trust span:not(:last-child)::after {
+  position: absolute;
+  top: 50%;
+  right: -0.55rem;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: var(--foreground-30);
+  content: '';
+}
+
+/* craft 的 ChatInputZone 外层：mt-1 px-4 pb-4。flex-shrink: 0 与上面 .messages
+   的 min-height: 0 是一对，缺一个输入区都会被长对话挤走。 */
+.input-area {
+  flex-shrink: 0;
+  padding: 0.25rem 1rem 1rem;
+  border-top: 0;
+  background: var(--background);
+}
+
+/* 输入区对齐 craft 的 InputContainer：
+   rounded-[12px] + bg-background + shadow-minimal，聚焦时切 shadow-middle。
+   刻意不画 1px 边框 —— craft 的边界由阴影第一层的 ring 承担（设计系统 §5），
+   叠边框会出现双线。宽度收到 56rem，与消息栏同宽（此前是 58rem，两栏不对齐）。 */
+/* 命令面板的定位上下文，同时接管原来由 .composer-shell 承担的宽度收敛。 */
+.composer-stack {
+  position: relative;
+  width: min(100%, 56rem);
+  margin: 0 auto;
+}
+
+.composer-shell {
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.8rem;
+  background: var(--background);
+  box-shadow: var(--shadow-minimal);
+  transition: box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.composer-shell:focus-within {
+  box-shadow: var(--shadow-middle);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-shell {
+    transition: none;
+  }
+}
+
+/* 被 @ 引用的笔记。放在文本域上方而不是塞进工具条：
+   它属于「这条消息的一部分」，不是一个持久设置。 */
+.mention-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.5rem 0.75rem 0;
+}
+
+.mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.4rem;
+  border-radius: var(--radius-component);
+  background: var(--foreground-5);
+  color: var(--foreground);
+  font-size: var(--app-text-2xs);
+  font-weight: 600;
+}
+
+.mention-chip__remove {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--foreground-muted);
+  cursor: pointer;
+}
+
+.mention-chip__remove:hover {
+  color: var(--foreground);
+}
+
+.model-select {
+  width: 9.5rem;
+}
+
+.model-select :deep(.el-select__wrapper) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.model-select :deep(.el-select__selected-item) {
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
+}
+
+/* 命令面板绝对定位在文本域上方，这里给它一个定位上下文。 */
+.input-wrapper {
+  position: relative;
+  min-width: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.input-wrapper :deep(.el-textarea__inner) {
+  min-height: 3rem !important;
+  padding: 0.75rem 0.75rem 0.5rem;
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  line-height: 1.55;
+}
+
+.input-wrapper :deep(.el-textarea__inner::placeholder) {
+  color: var(--foreground-subtle);
+}
+
+/* craft 的工具条：flex items-center gap-1 px-2 py-2，并用一条 border-t
+   把它与文本域分开，而不是靠留白。 */
+.composer-actions {
+  display: flex;
+  min-height: var(--component-height-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem;
+  border-top: 1px solid var(--border);
+  gap: 0.75rem;
+}
+
+.composer-tools,
+.input-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.composer-hint {
+  margin-right: 0.35rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+/* craft 的工具条按钮是 h-7 rounded-[6px] 的方角键，只有发送键是圆的 ——
+   这个形状差异本身就是「这颗是主操作」的信号。 */
+.action-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-component);
+  background: transparent;
+  color: var(--foreground-muted);
+}
+
+.action-button:hover {
+  border-color: transparent;
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.send-button {
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: 0;
+  padding: 0;
+  border-color: var(--foreground);
+  border-radius: 999rem;
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.send-button:hover,
+.send-button:focus-visible {
+  border-color: var(--foreground-90);
+  background: var(--foreground-90);
+  color: var(--background);
+}
+
+.send-button.is-disabled,
+.send-button:disabled {
+  border-color: transparent;
+  background: var(--foreground-10);
+  color: var(--foreground-subtle);
+}
+
+.follow-up-questions {
+  width: min(100%, 56rem);
+  flex-shrink: 0;
+  margin: 0 auto;
+}
+
+.questions-container {
+  padding: 0.5rem 1rem 0;
+}
+
+@keyframes agent-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0.2rem var(--background),
+      0 0 0 0 oklch(from var(--accent) l c h / 0.22);
+  }
+  50% {
+    box-shadow:
+      0 0 0 0.2rem var(--background),
+      0 0 0 0.35rem transparent;
+  }
+}
+
+@media (max-width: 900px) {
+  .starter-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .starter-card {
+    min-height: 0;
+  }
+
+  .composer-hint {
+    display: none;
+  }
+
+  .message.user {
+    width: min(90%, 48rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-call-icon:not(.is-done),
+  .rotating-icon,
+  .streaming::after {
+    animation: none;
+  }
+
+  .message,
+  .message.assistant,
+  .starter-card {
+    animation: none;
+    transition: none;
+  }
 }
 </style>
-
-
-
-

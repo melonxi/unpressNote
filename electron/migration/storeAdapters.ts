@@ -5,7 +5,6 @@ import { readProfile, writeProfile, type IndexProfile } from '../embedding/index
 
 export const STORE_DEFS = {
   rag: { tableName: 'rag_vectors', textField: 'text' },
-  chat: { tableName: 'chat_vectors', textField: 'content' },
   note: { tableName: 'notes', textField: 'content' },
 } as const
 type StoreName = keyof typeof STORE_DEFS

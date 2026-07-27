@@ -6,6 +6,7 @@ const {
   assessEvidenceState,
   attachEvidenceState,
   deriveCompleteness,
+  inferCompletenessIntent,
 } = require('./assessmentEngine')
 const { hashStable } = require('./evidenceContracts')
 
@@ -75,7 +76,7 @@ test('assessment caches same evidence version and treats semantic evidence as no
 })
 
 test('completeness proof requires exhaustive non-truncated attempt with all results returned', () => {
-  const question = '一共有多少篇笔记？'
+  const question = '列出全部笔记标题'
   const proof = {
     kind: 'document-enumeration',
     intentHash: hashStable(question),
@@ -99,6 +100,29 @@ test('completeness proof requires exhaustive non-truncated attempt with all resu
   assert.equal(incomplete.proven, false)
   assert.equal(complete.proven, true)
   assert.deepEqual(complete.proofAttemptIds, ['list-1'])
+})
+
+test('document count completeness uses the exact total without fetching every title page', () => {
+  const question = '一共有多少篇笔记？'
+  const proof = {
+    kind: 'document-enumeration',
+    intentHash: hashStable(question),
+    subjectHash: hashStable({ titleContains: '', parentId: '' }),
+    filtersHash: hashStable({ titleContains: '', parentId: '' }),
+    scopeHash: 'scope',
+    corpusRevision: 'revision-1',
+    offset: 0,
+  }
+  const count = deriveCompleteness({
+    question,
+    attempts: [{ attemptId: 'count-1', status: 'ok', exhaustive: true, total: 120, returned: 20, truncated: true, proof }],
+    scope: { scopeHash: 'scope' },
+    freshness: { tracked: true, status: 'stale' },
+  })
+
+  assert.equal(count.proven, true)
+  assert.equal(count.reason, 'exhaustive_count_proof')
+  assert.deepEqual(count.proofAttemptIds, ['count-1'])
 })
 
 test('completeness aggregates bound pages but rejects unrelated exhaustive attempts', () => {
@@ -136,4 +160,89 @@ test('completeness aggregates bound pages but rejects unrelated exhaustive attem
   assert.equal(complete.proven, true)
   assert.deepEqual(complete.proofAttemptIds, ['page-1', 'page-2'])
   assert.equal(unrelated.proven, false)
+})
+
+test('stale catalog revisions downgrade facts and invalidate otherwise exhaustive proof', async () => {
+  const question = '所有包含 API_KEY 的笔记有哪些？'
+  const session = createEvidenceLedger({
+    question,
+    scope: { kind: 'document_set', documentIds: ['n1'] },
+    catalog: [{
+      id: 'n1',
+      sourceRevision: '2',
+      indexRevision: '1',
+      freshnessStatus: 'stale',
+    }],
+  })
+  const attempt = session.beginAttempt({
+    toolName: 'searchExact',
+    query: 'API_KEY',
+    proof: {
+      kind: 'exact-literal',
+      intentHash: hashStable(question),
+      subjectHash: hashStable('api_key'),
+      filtersHash: hashStable({ caseSensitive: false }),
+      scopeHash: session.scope.scopeHash,
+      corpusRevision: session.scope.corpusRevision || 'revision',
+      offset: 0,
+    },
+  })
+  const evidence = session.mapEvidence([
+    { noteId: 'n1', chunkId: 'c1', content: 'API_KEY=old' },
+  ], { sourceTool: 'searchExact', attemptId: attempt.attemptId })
+  session.commitAttempt(attempt.attemptId, {
+    evidence,
+    total: 1,
+    returned: 1,
+    truncated: false,
+    exhaustive: true,
+  })
+
+  const state = await assessEvidenceState({
+    question,
+    session,
+    knownReadiness: {
+      finalLabel: 'enough',
+      finalConfidence: 0.95,
+      answerPolicy: 'answer_from_evidence',
+    },
+  })
+
+  assert.equal(state.status, 'partial')
+  assert.equal(state.answerPolicy, 'answer_supported_parts_only')
+  assert.equal(state.confidence, 0.5)
+  assert.equal(state.completeness.proven, false)
+  assert.equal(state.completeness.reason, 'unverified_index_freshness')
+  assert.deepEqual(state.freshness.unverifiedEvidenceDocumentIds, ['n1'])
+})
+
+test('negative existence questions bind to exact-literal completeness proof', () => {
+  const intent = inferCompletenessIntent('知识库中的 API_KEY 是否不存在？')
+
+  assert.equal(intent.required, true)
+  assert.equal(intent.kind, 'exact-literal')
+  assert.equal(intent.subjectHash, hashStable('api_key'))
+})
+
+test('assessment exposes task budget exhaustion and stops suggesting more tools', async () => {
+  const session = createEvidenceLedger({
+    question: 'embeddingDim 是多少？',
+    budgetProfile: { id: 'lookup', reason: '普通查找' },
+    budgets: { maxToolCalls: 1, maxConsecutiveNoProgress: 2 },
+  })
+  assert.equal(session.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 }).ok, true)
+  const attempt = session.beginAttempt({ toolName: 'searchKnowledge', query: 'embeddingDim' })
+  session.commitAttempt(attempt.attemptId, { evidence: [], returned: 0 })
+
+  const state = await assessEvidenceState({
+    question: 'embeddingDim 是多少？',
+    session,
+    knownReadiness: { finalLabel: 'no_evidence', answerPolicy: 'abstain_no_evidence' },
+  })
+
+  assert.equal(state.stopReason, 'budget_exhausted')
+  assert.equal(state.budgetExhaustedReason, 'tool_calls')
+  assert.equal(state.budget.profile.id, 'lookup')
+  assert.deepEqual(state.suggestedNextActions, [])
+  assert.match(state.missingAspects.join(' '), /预算/)
 })

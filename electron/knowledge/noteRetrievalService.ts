@@ -4,7 +4,7 @@ import {
   paginateRows,
   paginateToc,
   prepareModel,
-} from '../aiGeneration/tools/readNote'
+} from '../aiGeneration/tools/noteContextCore'
 
 type RecordValue = Record<string, unknown>
 type RetrievalRow = [RecordValue, unknown]
@@ -18,7 +18,7 @@ const MAX_TOC_CHARS = 2000
 
 export interface NoteRetrievalVector {
   performRAG(query: string, limit: number, noteId: string | null, options: RecordValue): Promise<unknown>
-  readNoteRows(noteId: string): Promise<unknown>
+  readIndexedNoteRows(noteId: string): Promise<unknown>
   lastRetrievalTrace?: unknown
 }
 
@@ -76,7 +76,7 @@ function asRetrievalRows(value: unknown): RetrievalRow[] {
 }
 
 export function createNoteRetrievalService({ ragVector }: NoteRetrievalServiceOptions) {
-  if (!ragVector || typeof ragVector.performRAG !== 'function' || typeof ragVector.readNoteRows !== 'function') {
+  if (!ragVector || typeof ragVector.performRAG !== 'function' || typeof ragVector.readIndexedNoteRows !== 'function') {
     throw new Error('createNoteRetrievalService requires ragVector search/read methods')
   }
 
@@ -109,7 +109,7 @@ export function createNoteRetrievalService({ ragVector }: NoteRetrievalServiceOp
         return { status: 'invalid_cursor', noteId: normalizedNoteId, count: 0, evidence: [] }
       }
 
-      const model = prepareModel(await ragVector.readNoteRows(normalizedNoteId))
+      const model = prepareModel(await ragVector.readIndexedNoteRows(normalizedNoteId))
       if (!model.renderedRows.length) {
         return { status: 'not_found', noteId: normalizedNoteId, count: 0, evidence: [] }
       }

@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import { mapModelOptions, normalizeUsage, type AiSdkModelOptions, type NormalizedUsage } from './modelOptions'
 import { createLanguageModel, type GenerationProfile, type GenerationProfileConfig, type GenerationProviders } from './profileAdapters'
 import { validateFinalAnswer, type FinalAnswerValidation } from './finalAnswerGuard'
 
 type RecordValue = Record<string, unknown>
 type ToolEventHandler = (value: unknown) => void | Promise<void>
+type StepEventHandler = (value: StepFinishEvent) => void | Promise<void>
 type TokenHandler = (token: string) => void | Promise<void>
 
 interface ToolDefinition extends RecordValue {
@@ -35,19 +35,15 @@ interface FinalGuard {
   enforce?: unknown
   evidenceState?: unknown
   citationIds?: unknown
+  evidence?: unknown
 }
 
 type FinalGuardProvider = () => FinalGuard | Promise<FinalGuard>
-
-interface AiResponse extends RecordValue {
-  messages?: unknown
-}
 
 interface StreamTextResult {
   textStream: AsyncIterable<string> | Iterable<string>
   usage?: PromiseLike<unknown> | unknown
   finishReason?: PromiseLike<unknown> | unknown
-  response?: PromiseLike<AiResponse | null> | AiResponse | null
 }
 
 interface StreamTextOptions extends RecordValue {
@@ -58,6 +54,9 @@ interface StreamTextOptions extends RecordValue {
   abortSignal?: AbortSignal | null
   allowSystemInMessages: boolean
   onStepFinish?: (event: StepFinishEvent) => void | Promise<void>
+  prepareStep?: unknown
+  activeTools?: string[]
+  toolChoice?: unknown
 }
 
 interface GenerateTextResult {
@@ -91,12 +90,18 @@ export interface GenerateChatCompletionOptions {
 }
 
 export interface StreamChatCompletionOptions extends GenerateChatCompletionOptions {
+  // Temporarily opt-in while the destructive claim-level rewrite is being
+  // redesigned. Set AIDOC_FINAL_ANSWER_GUARD_ENABLED=1 to restore it globally.
+  finalGuardEnabled?: boolean
   onToken?: TokenHandler
   onToolCall?: ToolEventHandler
   onToolResult?: ToolEventHandler
   tools?: ToolMap | null
   stopWhen?: unknown
-  hardFallbackEnabled?: boolean
+  prepareStep?: unknown
+  activeTools?: string[]
+  toolChoice?: unknown
+  onStepFinish?: StepEventHandler
 }
 
 function asRecord(value: unknown): RecordValue {
@@ -184,7 +189,11 @@ export async function streamChatCompletion({
   onToolResult = undefined,
   tools = null,
   stopWhen = undefined,
-  hardFallbackEnabled = false,
+  prepareStep = undefined,
+  activeTools = undefined,
+  toolChoice = undefined,
+  onStepFinish = undefined,
+  finalGuardEnabled = process.env.AIDOC_FINAL_ANSWER_GUARD_ENABLED === '1',
   ai = null,
   providers = {},
 }: StreamChatCompletionOptions): Promise<GenerationResult> {
@@ -210,44 +219,24 @@ export async function streamChatCompletion({
     noteId: _appNoteId,
     finalGuard: appFinalGuard,
     knowledgeCatalog: _appKnowledgeCatalog,
+    agenticContractVersion: _appAgenticContractVersion,
     ...modelOptionOverrides
   } = options
 
-  const finalGuardProvider = typeof appFinalGuard === 'function' ? appFinalGuard as FinalGuardProvider : null
-  const finalGuard = asFinalGuard(appFinalGuard)
+  const finalGuardProvider = finalGuardEnabled && typeof appFinalGuard === 'function'
+    ? appFinalGuard as FinalGuardProvider
+    : null
+  const finalGuard = finalGuardEnabled ? asFinalGuard(appFinalGuard) : null
   const guardBuffering = Boolean(finalGuardProvider || finalGuard?.enforce)
-
-  const readNote = resolvedTools.readNote
-  const canHardFallback = hardFallbackEnabled && hasTools && typeof readNote?.execute === 'function'
-
-  // 硬兜底状态：一旦某个 searchNotes 结果带回 readHint.requiresRead，就把随后
-  // 生成的正文暂存而不直接推给调用方，直到确认模型自己调用了 readNote（此时立即
-  // 补发暂存文本）——或者整个多步循环在没有调用 readNote 的情况下结束，此时由
-  // harness 直接执行 readNote 并另起一次续接调用，暂存的草稿整段丢弃。
-  // 未开启硬兜底时 pendingReadHint 永远不会被置位，行为与旧版完全一致。
-  let pendingReadHint: { noteId: string } | null = null
-  let buffering = false
-  let bufferedText = ''
-
-  async function flushBuffered(): Promise<void> {
-    if (!bufferedText) return
-    const flushed = bufferedText
-    bufferedText = ''
-    await onToken?.(flushed)
-  }
-
-  // `pendingReadHint` is updated from the AI SDK step callback. Read it through
-  // a function so TypeScript does not incorrectly assume callback-only writes
-  // cannot happen before the stream finishes.
-  function getPendingReadHint(): { noteId: string } | null {
-    return pendingReadHint
-  }
 
   const stream = aiModule.streamText({
     model,
     messages,
     ...(hasTools ? { tools: resolvedTools } : {}),
     ...(resolvedStopWhen !== undefined ? { stopWhen: resolvedStopWhen } : {}),
+    ...(hasTools && prepareStep !== undefined ? { prepareStep } : {}),
+    ...(hasTools && activeTools !== undefined ? { activeTools } : {}),
+    ...(hasTools && toolChoice !== undefined ? { toolChoice } : {}),
     abortSignal: signal,
     allowSystemInMessages: true,
     ...(hasTools
@@ -268,22 +257,11 @@ export async function streamChatCompletion({
             } catch (error) {
               console.warn('[streamChatCompletion] onToolResult handler threw:', errorMessage(error))
             }
-            const output = asRecord(result.output)
-            const readHint = asRecord(output.readHint)
-            if (
-              canHardFallback
-              && ['searchNotes', 'searchKnowledge'].includes(String(result.toolName || ''))
-              && readHint.requiresRead === true
-              && typeof readHint.noteId === 'string'
-            ) {
-              pendingReadHint = { noteId: readHint.noteId }
-              buffering = true
-            }
           }
-          if (pendingReadHint && calls.some((call) => call.toolName === 'readNote')) {
-            pendingReadHint = null
-            buffering = false
-            await flushBuffered()
+          try {
+            await onStepFinish?.({ toolCalls: calls, toolResults: results })
+          } catch (error) {
+            console.warn('[streamChatCompletion] onStepFinish handler threw:', errorMessage(error))
           }
         },
       }
@@ -301,9 +279,7 @@ export async function streamChatCompletion({
     }
 
     text += token
-    if (buffering || guardBuffering) {
-      bufferedText += token
-    } else {
+    if (!guardBuffering) {
       await onToken?.(token)
     }
 
@@ -313,66 +289,10 @@ export async function streamChatCompletion({
     }
   }
 
-  let usage = await Promise.resolve(stream.usage).catch(() => null)
-  let finishReason = aborted
+  const usage = await Promise.resolve(stream.usage).catch(() => null)
+  const finishReason = aborted
     ? 'abort'
     : await Promise.resolve(stream.finishReason).catch(() => null)
-
-  const fallbackHint = getPendingReadHint()
-  if (!aborted && fallbackHint && readNote?.execute) {
-    try {
-      const forcedArgs = { noteId: fallbackHint.noteId }
-      const forcedResult = await readNote.execute(forcedArgs)
-      const toolCallId = `hard-fallback-${randomUUID()}`
-      await onToolCall?.({ toolCallId, toolName: 'readNote', args: forcedArgs })
-      await onToolResult?.({ toolCallId, toolName: 'readNote', output: forcedResult })
-
-      const priorResponse = await Promise.resolve(stream.response).catch(() => null)
-      const priorMessages = Array.isArray(priorResponse?.messages) ? priorResponse.messages : []
-      const followUpMessages = [
-        ...messages,
-        ...priorMessages,
-        { role: 'assistant', content: [{ type: 'tool-call', toolCallId, toolName: 'readNote', input: forcedArgs }] },
-        { role: 'tool', content: [{ type: 'tool-result', toolCallId, toolName: 'readNote', output: { type: 'json', value: forcedResult } }] },
-      ]
-
-      const followUpStream = aiModule.streamText({
-        model,
-        messages: followUpMessages,
-        ...(hasTools ? { tools: resolvedTools } : {}),
-        ...(resolvedStopWhen !== undefined ? { stopWhen: resolvedStopWhen } : {}),
-        abortSignal: signal,
-        allowSystemInMessages: true,
-        ...mapModelOptions(profile.modelOptions, modelOptionOverrides),
-      })
-
-      text = ''
-      bufferedText = ''
-      pendingReadHint = null
-      buffering = false
-      for await (const token of followUpStream.textStream) {
-        if (signal?.aborted) {
-          aborted = true
-          break
-        }
-        text += token
-        if (guardBuffering) bufferedText += token
-        else await onToken?.(token)
-      }
-
-      usage = await Promise.resolve(followUpStream.usage).catch(() => null)
-      finishReason = aborted
-        ? 'abort'
-        : await Promise.resolve(followUpStream.finishReason).catch(() => null)
-    } catch (error) {
-      console.warn('[streamChatCompletion] readNote hard fallback failed:', errorMessage(error))
-      // text 已在主循环里完整累积（buffering 只影响是否实时推给调用方，不影响
-      // text 变量本身），这里只需要把没推送过的部分补发给调用方。
-      if (!guardBuffering) await flushBuffered()
-    }
-  } else if (!guardBuffering) {
-    await flushBuffered()
-  }
 
   let guardOutcome: FinalAnswerValidation | null = null
   let resolvedFinalGuard = finalGuard
@@ -388,7 +308,7 @@ export async function streamChatCompletion({
       }
     }
   }
-  if (!aborted && resolvedFinalGuard) {
+  if (!aborted && resolvedFinalGuard?.enforce === true) {
     const evidenceState = asRecord(resolvedFinalGuard.evidenceState)
     guardOutcome = validateFinalAnswer({
       answer: text,
@@ -397,15 +317,21 @@ export async function streamChatCompletion({
         completeness: evidenceState.completeness && typeof evidenceState.completeness === 'object'
           ? asRecord(evidenceState.completeness)
           : null,
+        freshness: evidenceState.freshness && typeof evidenceState.freshness === 'object'
+          ? asRecord(evidenceState.freshness)
+          : null,
+        budget: evidenceState.budget && typeof evidenceState.budget === 'object'
+          ? asRecord(evidenceState.budget)
+          : null,
       },
       citationIds: resolvedFinalGuard.citationIds,
+      evidence: resolvedFinalGuard.evidence,
     })
     if (guardOutcome.action === 'safe_replace') {
       text = guardOutcome.safeAnswer || text
     }
   }
   if (!aborted && guardBuffering) {
-    bufferedText = ''
     await onToken?.(text)
   }
 

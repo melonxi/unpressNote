@@ -2,9 +2,9 @@
   <div class="toolbar main-area-toolbar">
     <div class="left-button">
       <el-button
-        @click="toggleSidebar"
-        :icon="showSidebar ? ExpandRight : ExpandLeft"
-        :class="{ 'is-active': showSidebar }"
+        @click="toggleList"
+        :icon="showList ? PanelLeftOpen : PanelLeftClose"
+        :class="{ 'is-active': showList }"
         circle
       ></el-button>
     </div>
@@ -47,7 +47,7 @@
         >
           <el-dropdown @command="handleCommand" trigger="click">
             <el-button circle>
-              <more-one theme="outline"/>
+              <Ellipsis/>
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
@@ -99,7 +99,7 @@
                         class="close-icon"
                         @click.stop="removeTab(note.id)"
                       >
-                        <Close />
+                        <X />
                       </el-icon>
                     </div>
                   </el-dropdown-item>
@@ -111,93 +111,24 @@
       </div>
     </div>
 
-    <div class="right-button">
-      <el-tooltip
-        content="浏览器"
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button
-          @click="globalStore.toggleBrowser"
-          :class="{ 'is-active': globalStore.showBrowser }"
-          circle
-        >
-          <browser theme="outline" />
-        </el-button>
-      </el-tooltip>
-
-      <el-tooltip
-        content="搜索笔记"
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button @click="toggleSearch" circle>
-          <search theme="outline"/>
-        </el-button>
-      </el-tooltip>
-
-      <el-tooltip
-        content="笔记信息"
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <!-- 提案徽标：上下文栏收起时，外部 Agent 提交的待确认提案否则无从发现 -->
-        <el-badge :value="pendingProposalCount" :hidden="pendingProposalCount === 0" :offset="[-4, 4]">
-          <el-button
-            @click="toggleContext"
-            :class="{ 'is-active': showContext }"
-            circle
-          >
-            <flashlamp theme="outline" />
-          </el-button>
-        </el-badge>
-      </el-tooltip>
-
-      <el-tooltip
-        content="AI聊天"
-        placement="bottom"
-        :hide-after="0"
-        :show-after="100"
-        :show-arrow="false"
-      >
-        <el-button
-          @click="toggleChat"
-          :class="{ 'is-active': showChat }"
-          circle
-        >
-          <brain theme="outline" />
-        </el-button>
-      </el-tooltip>
-    </div>
+    <!-- 原先这里有一组右侧按钮（浏览器 / 搜索 / 笔记信息 / 转到会话）。
+         浏览器与笔记信息已上提到窗口头 AppTitleBar，搜索并入其搜索胶囊；
+         「转到会话」直接撤掉 —— rail 上就有会话模式，不需要第二个入口。 -->
   </div>
 </template>
 
 <script setup lang="ts">
+import { Ellipsis, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
 import { computed, inject, ref, type Ref } from 'vue'
-import { useNoteStore, useAgentProposalStore } from '@/store'
+import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
-import { ExpandLeft, ExpandRight, MoreOne, FileAddition, Brain, Search, Flashlamp, ListTwo, Browser } from '@icon-park/vue-next'
-import { ElMessageBox} from 'element-plus'
-import { Close } from '@element-plus/icons-vue'
-import { useGlobalStore } from '@/store'
+import { confirm } from '@/services/feedback'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const { showChat, showContext, showSidebar } = storeToRefs(layoutStore)
-const toggleChat = layoutStore.toggleChat
-const toggleContext = layoutStore.toggleContext
-
-const agentProposalStore = useAgentProposalStore()
-const pendingProposalCount = computed(() => agentProposalStore.pendingCount)
-const toggleSearch = layoutStore.toggleSearch
-const toggleSidebar = layoutStore.toggleSidebar
+const { showList } = storeToRefs(layoutStore)
+const toggleList = layoutStore.toggleList
 
 // 先获取注入的值和方法
 const editorWidth = inject<Ref<string>>('editorWidth', ref('default'))
@@ -311,10 +242,6 @@ const switchTab = async (tab: { props: { name?: string | number } }) => {
   }
 }
 
-const toggleDocChat = () => {
-  toggleChat()
-}
-
 const handleCommand = async (command: unknown) => {
   if (typeof command === 'string' && command.startsWith('setWidth-')) {
     const width = command.replace('setWidth-', '')
@@ -328,16 +255,13 @@ const handleCommand = async (command: unknown) => {
   } else if (typeof command === 'string') {
     switch (command) {
       case 'closeAll':
-        try {
-          await ElMessageBox.confirm('确定要闭所有打开的笔记吗？', '确认', {
-            confirmButtonText: '确定',
-            cancelButtonText: '取消',
-            type: 'warning'
-          })
+        // 原文案漏了一个字（「确定要闭所有…」），随替换一并修正。
+        if (await confirm({
+          title: '关闭全部笔记',
+          message: '确定要关闭所有打开的笔记吗？',
+          confirmText: '全部关闭',
+        })) {
           await noteStore.closeAllNotes()
-          //router.push('/')
-        } catch (error) {
-          // User canceled the operation
         }
         break
       case 'createNote':
@@ -361,8 +285,6 @@ const handleCommand = async (command: unknown) => {
 }
 
 
-const globalStore = useGlobalStore()
-
 </script>
 
 <style scoped>
@@ -379,17 +301,6 @@ const globalStore = useGlobalStore()
   padding-left: 16px;
   padding-right: 8px;
   flex-shrink: 0;
-}
-
-.right-button {
-  position: static; /* Change from absolute to static */
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 0px;
-  padding-left: 8px;
-  padding-right: 16px;
-  border-left: 1px solid var(--gray-3);
 }
 
 .tab-bar-container {
@@ -510,25 +421,8 @@ const globalStore = useGlobalStore()
   color: var(--el-color-white);
 }
 
-/* Remove styles related to ai-assistant-dropdown if they're no longer needed */
-
-/* Add this new style */
-.right-button .el-dropdown {
-  display: inline-block;
-}
-
 /* 添加新的样式以调整图标大小 */
-:deep(.i-icon) {
-  font-size: var(--app-text-base);
-}
-
-:deep(.el-dropdown-menu__item .i-icon) {
-  margin-right: 5px;
-  font-size: var(--app-text-base);
-  vertical-align: middle;
-}
-
-/* Add these new styles */
+/* Plus these new styles */
 :deep(.el-dropdown-menu__item.is-active) {
   color: var(--el-color-primary);
   background-color: var(--el-color-primary-light-9);
@@ -538,19 +432,6 @@ const globalStore = useGlobalStore()
   background-color: var(--el-color-primary-light-8);
 }
 
-
-.right-button .el-button {
-  width: 32px;
-  height: 32px;
-  padding: 6px;
-}
-
-:deep(.i-icon) {
-  font-size: var(--app-text-base);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 
 .menu-item {
   display: flex;
@@ -611,10 +492,6 @@ const globalStore = useGlobalStore()
   margin-left: 8px;
 }
 
-:deep(.i-icon) {
-  font-size: var(--app-text-base);
-}
-
 .truncated-title {
   display: inline-block;
   max-width: 8em; /* 设置为8个字符的宽度 */
@@ -625,10 +502,6 @@ const globalStore = useGlobalStore()
 
 :deep(.el-popper.el-tooltip__popper .el-popper__arrow) {
   display: none !important;
-}
-
-.right-button :deep(.el-button + .el-button) {
-  margin-left: 0;  /* 覆盖 Element Plus 的默认样式 */
 }
 
 .width-options {

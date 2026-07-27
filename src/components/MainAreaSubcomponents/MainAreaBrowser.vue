@@ -7,35 +7,35 @@
           @click="goBack" 
           circle
         >
-          <Left theme="outline" />
+          <ArrowLeft />
         </el-button>
         <el-button 
           :disabled="!canGoForward"
           @click="goForward" 
           circle
         >
-          <Right theme="outline" />
+          <ArrowRight />
         </el-button>
         <el-button 
           @click="refresh" 
           circle
         >
-          <Loading v-if="globalStore.isBrowserLoading" theme="outline" class="loading-icon is-loading" spin/>
-          <Refresh v-else theme="outline" />
+          <LoaderCircle v-if="globalStore.isBrowserLoading" class="loading-icon is-loading" spin/>
+          <RefreshCw v-else />
         </el-button>
         <el-button
           @click="clipCurrentPage"
           circle
           :loading="isClipping"
         >
-          <ScreenshotTwo theme="outline" />
+          <Camera />
         </el-button>
         <el-button
           @click="toggleWidth"
           circle
         >
-          <FullScreen v-if="!isFullWidth" theme="outline" />
-          <OffScreen v-else theme="outline" />
+          <Maximize2 v-if="!isFullWidth" />
+          <Minimize2 v-else />
         </el-button>
       </div>
 
@@ -47,8 +47,8 @@
           @keyup.enter="navigateToUrl"
         >
           <template #prefix>
-            <Lock v-if="isHttps" theme="outline" class="secure-icon" />
-            <Info v-else theme="outline" class="insecure-icon" />
+            <Lock v-if="isHttps" class="secure-icon" />
+            <Info v-else class="insecure-icon" />
           </template>
         </el-input>
       </div>
@@ -71,10 +71,10 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowLeft, ArrowRight, Camera, Info, LoaderCircle, Lock, Maximize2, Minimize2, RefreshCw } from 'lucide-vue-next'
 import { ref, computed } from 'vue'
 import { useGlobalStore } from '@/store'
-import { Left, Right, Refresh, Lock, Info, Loading, ScreenshotTwo, FullScreen, OffScreen } from '@icon-park/vue-next'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/services/feedback'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { generateJSON } from '@tiptap/html'
@@ -199,7 +199,7 @@ const isClipping = ref(false)
 const clipCurrentPage = async (): Promise<void> => {
   try {
     if (!currentUrl.value) {
-      ElMessage.warning('当前页面无法剪藏')
+      toast.warning('当前页面无法剪藏')
       return
     }
     
@@ -218,10 +218,10 @@ const clipCurrentPage = async (): Promise<void> => {
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
     
-    ElMessage.success('网页内容已成功剪藏')
+    toast.success('网页内容已成功剪藏')
   } catch (error) {
     console.error('剪藏失败:', error)
-    ElMessage.error(`剪藏失败: ${error instanceof Error ? error.message : '未知错误'}`)
+    toast.error(`剪藏失败: ${error instanceof Error ? error.message : '未知错误'}`)
   } finally {
     isClipping.value = false
   }
@@ -240,7 +240,7 @@ const toggleWidth = (): void => {
   flex-shrink: 0;
   overflow: hidden;
   background: var(--background);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
@@ -299,13 +299,6 @@ const toggleWidth = (): void => {
   width: 32px;
   height: 32px;
   padding: 6px;
-}
-
-:deep(.i-icon) {
-  font-size: var(--app-text-base);
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 /* 更新加载图标样式 */

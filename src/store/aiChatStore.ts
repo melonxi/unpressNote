@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import Dexie, { type Table } from 'dexie'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/services/feedback'
 import { useSettingsStore } from './settingsStore'
 import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
 
@@ -76,7 +76,7 @@ export const useAIStore = defineStore('ai', () => {
         currentChatId.value = null
       } catch (error) {
         console.error('Failed to initialize chats:', error)
-        ElMessage.error('Failed to load chat history')
+        toast.error('读取会话记录失败')
       }
     }
   }
@@ -117,7 +117,7 @@ export const useAIStore = defineStore('ai', () => {
       await db.chats.put(clonedChat)
     } catch (error) {
       console.error('保存聊天失败:', error)
-      ElMessage.error('保存聊天失败')
+      toast.error('保存聊天失败')
     }
   }
 

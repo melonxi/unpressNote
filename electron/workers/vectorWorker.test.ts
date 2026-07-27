@@ -40,6 +40,7 @@ test('normalizeDocumentMetadata 映射字段', () => {
   assert.strictEqual(n.noteid, 'n5')
   assert.strictEqual(n.chunkindex, 5)
   assert.strictEqual(n.chunkid, 'c5')
+  assert.deepStrictEqual(n.headingpath, [''])
 })
 
 test('processDocumentsInline: 写入 vectors + 元数据', async () => {

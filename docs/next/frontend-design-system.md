@@ -54,7 +54,7 @@ default: "bg-foreground text-background hover:bg-foreground/90"
 |---|---|
 | [产品体验审计与路线](./frontend-ux-audit-and-roadmap.md) | **层次更高，建议先读**：哪些该复刻、产品层有什么问题、第一步做什么 |
 | 本文件 | 设计规格的唯一事实来源 |
-| [布局重设计](./frontend-layout-redesign.md) | 四栏布局的推导与实施记录，含 5 处实施中修正的判断 |
+| [布局重设计](./frontend-layout-redesign.md) | 信息架构与面板几何。v0.2 已改为「窄导航条 + 模式 + 两栏」；附录保留四栏时期的实施记录与 5 处被证伪的判断 |
 | [对齐实施计划](./frontend-craft-alignment-plan.md) | 分阶段计划、决策记录、§3.5 返工清单 |
 | `src/styles/tokens.css` | token 实现，改色改尺寸都在这里 |
 | `src/styles/element-plus-theme.css` | Element Plus 适配层，EP 组件的视觉都由它决定 |
@@ -66,7 +66,8 @@ default: "bg-foreground text-background hover:bg-foreground/90"
 ```bash
 npm run lint:css        # 字面色值 / 裸 z-index / 裸 px 字号，--strict，已在 CI
 npm run lint:contrast   # WCAG AA，启动真实 Electron 逐场景取色，本地跑
-npm run baseline:capture -- --out docs/design-xxx   # 11 个场景截图，含明暗
+npm run baseline:capture -- --out docs/design-xxx   # 19 个场景截图，含明暗、Agent、编辑器、搜索与信息栏内容态
+npm run baseline:capture -- --scene 03-chat         # 只重截一个场景
 ```
 
 `docs/design-baseline/`（改造前）与 `docs/design-current/`（当前）是成对的 1440×900 对照图。
@@ -77,9 +78,10 @@ npm run baseline:capture -- --out docs/design-xxx   # 11 个场景截图，含�
 
 #### 当前状态一句话
 
-**token 层已落地，组件形态还没有。** 色彩/阴影/层级/面板几何/暗色/字号标度都已生效，
-但按钮、输入框、菜单这些**组件长什么样**基本还是 Element Plus 原样。
-差距清单见 §12，返工优先级见实施计划 §3.5。
+**Token、布局和第一批高频组件已经落地，组件全量迁移尚未完成。**
+编辑器、全局搜索、笔记列表和信息栏已经采用自研或 Vue 对等组件；
+AI 对话、设置、管理、导入等区域仍有约 38 个 Vue 文件包含 Element Plus 模板组件。
+最终目标不是长期维护适配层，而是完成 Vue 对等技术栈迁移，并让主要界面的视觉效果与 Craft 高度一致。
 
 #### 四条硬约束
 
@@ -88,7 +90,8 @@ npm run baseline:capture -- --out docs/design-xxx   # 11 个场景截图，含�
    会直接冲击 Element Plus 与现有组件。Tailwind 4 分层发布，只取 theme 与 utilities 即可。
    根字号已设为 15px，因此 `h-9`、`rounded-md` 等类与 craft 规格逐一对应。
 2. **Element Plus 的上限约七成。** 变量能改色彩与圆角，改不动间距节奏和交互细节。
-   要完全对齐需换 shadcn-vue（基于 reka-ui，已装但目前只用了 Splitter）。
+   完整对齐必须继续迁移到 shadcn-vue / Reka UI / 自研源码组件；目前 Splitter 和第一批
+   自研按钮、标签、对话框、搜索与笔记树已经落地。
 3. **彩色混中性色必须 `in oklab`。** 见 §2.3，用 oklch 会绕色相。
 4. **别直接拿 `--foreground-40/-50` 当文字色。** 见 §7.2，暗色下不满足 WCAG AA。
 
@@ -105,13 +108,15 @@ gh repo clone craft-ai-agents/craft-agents-oss /tmp/craft-oss -- --depth=1
 | 浮层样式、阴影全集 | `apps/electron/src/renderer/index.css:536-730` |
 | 面板几何常量 | `apps/electron/src/renderer/components/app-shell/panel-constants.ts` |
 | 动效参数 | `packages/ui/src/components/ui/Island.tsx` |
-| 编辑器排版（尚未借鉴） | `packages/ui/src/components/markdown/tiptap-editor.css` |
+| 编辑器排版（主要路径已对齐） | `packages/ui/src/components/markdown/tiptap-editor.css` |
 
 **读组件规格时切记先换算**：craft 根字号是 15px，`h-9` 是 33.75px 不是 36px（§1）。
 
 ### 0.3 边界
 
-craft 是 **agent 工作台**（多会话、任务看板），UnpressNote 是**本地优先的 AI 笔记应用**。**借鉴其设计系统与视觉语言，不借鉴其信息架构**。属于 agent 形态的部分（workspace 切换、多面板堆叠、kanban）明确不做，理由见 §10.3。
+craft 是 **agent 工作台**（多会话、任务看板），UnpressNote 是**本地优先的 AI 笔记应用**。
+本项目要高度对齐其设计系统、组件视觉、排版与动效，但不照搬其信息架构。
+属于 agent 形态的部分（workspace 切换、多面板堆叠、kanban）明确不做，理由见 §10.3。
 
 ---
 
@@ -508,23 +513,41 @@ CSS，而 v0.1 的两处误读恰恰发生在翻译环节。§7 那套 alpha 台
 
 - §2 色彩（含 oklab 修正）、§4 阴影、§5 层级、§10.1 面板几何
 - 暗色双主题、字面色值与裸 px 字号清零、WCAG AA 明暗全达标
+- **v0.1 误读返工（2026-07-25）**：见下表
 
-### 未落地（v0.1 误读所致，需返工）
-
-| 项 | 当前 | 应为 |
+| 项 | 原状 | 现状 |
 |---|---|---|
-| 组件圆角 | 0 | 5.63px（`rounded-md`） |
-| 主按钮 | accent 紫底 | `foreground` 底 + `background` 字 |
-| accent 用途 | 主操作色 | 高亮 / 模式标识 |
-| 输入框 | EP 实色底 + shadow | 透明底 + `foreground/15` 边框 |
-| 组件高度 | 32/28/40 | 33.75/30/37.5 |
-| 按钮变体 | 4 种 EP type | 6 种（含 outline/ghost/link） |
-| 状态 alpha 台阶 | 固定档位 | §7 的 `/3 /5 /10 /15 /30 /80 /90` 体系 |
+| 组件圆角 | 0（全直角） | `--radius-component: 0.375rem` = 5.625px，映射到 `--el-border-radius-base` |
+| 主按钮 | accent 紫底 | `foreground` 底 + `background` 字，hover 用 `/90` alpha |
+| 输入框 | EP 实色底 | `--el-input-bg-color: transparent` + `foreground/15` 边框，focus ring `foreground/30` |
+| 组件高度 | 28/32/40 | `2rem` / `2.25rem` / `2.5rem` = 30/33.75/37.5 |
 | 禁用态 | `opacity: 0.4` | `opacity: 0.5` |
+| 分段控件选中 | accent 紫底 | `background` 底 + `foreground` 字（craft tabs 规格 §6.5） |
+| 分页选中 | accent 紫底 | `foreground` 底 + `background` 字 |
+| 开关选中 | accent（继承 EP primary） | `foreground`，未选中 `foreground/15`（§6.5） |
+
+**关于 `--radius`**：它保持 `0`，这是**正确的**。craft 的 `--radius` 确实为 0（§3），
+组件观感来自 Tailwind 的 `rounded-md`。v0.1 把两者读成一件事，才有了「全直角」。
+EP 组件无法用工具类，故另设 `--radius-component` 供覆盖层使用。
+
+返工后 `lint:css` 通过、`lint:contrast` 全部明暗场景 **0 处低于 AA**、`docs/design-current/`
+19 张对照图已重截，其中 09/14 是确定性 Agent 内容态，10/15 是确定性长文编辑器内容态，
+16/17 是确定性全局搜索内容态，18/19 是确定性笔记列表与信息栏内容态；
+这些 fixture 都只修改内存状态，不写入 IndexedDB。
+
+### 未落地
+
+| 项 | 当前 | 应为 | 阻碍 |
+|---|---|---|---|
+| `--el-color-primary` | 仍是 accent | craft 中激活态用 `foreground` | 牵动 checkbox / radio / slider / progress / link 一批控件，且这些组件的 craft 规格尚未逐个查证。面积最大的四处（主按钮、分段、分页、开关）已单独改掉 |
+| 按钮变体 | 4 种 EP type | 6 种（含 outline/ghost/link） | EP 变量做不到，需 shadcn-vue |
+| 状态 alpha 台阶 | 固定档位 | §7 的 `/3 /5 /10 /15 /30 /80 /90` 体系 | 需逐组件改造 |
 
 ### 未开始
 
-§8 动效、Tiptap 编辑器排版（`packages/ui/src/components/markdown/tiptap-editor.css`）、间距节奏统一。
+§8 动效、Tiptap 编辑器排版（`packages/ui/src/components/markdown/tiptap-editor.css`）、
+间距节奏统一、**图标体系**（本文档尚无图标章节；craft 用 `lucide-react`，本项目是
+`@icon-park/vue-next` 28 个文件 + `@element-plus/icons-vue` 17 个文件混用）。
 
 ---
 

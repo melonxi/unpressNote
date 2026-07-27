@@ -100,8 +100,7 @@ export const useRagStore = defineStore('rag', () => {
 
     const noteContent = await noteStore.getNoteContent(noteId);
     if (!noteContent) {
-      console.error(`Note content not found for noteId: ${noteId}`);
-      return;
+      throw new Error(`Note content not found for noteId: ${noteId}`);
     }
 
     const noteTitle = noteStore.noteTreeMap?.[noteId]?.title || 'note'
@@ -239,8 +238,7 @@ export const useRagStore = defineStore('rag', () => {
 
   async function removeDocumentFromVectorStore(noteId: string): Promise<void> {
     if (!globalStore.isVectorStoreInitialized) {
-      console.error('Vector store is not initialized');
-      return;
+      await globalStore.initializeVectorStores()
     }
     
     try {
@@ -297,6 +295,7 @@ export const useRagStore = defineStore('rag', () => {
 
   return {
     addDocumentToVectorStore,
+    createDocsForNote,
     getRagIndexStatus,
     rebuildRagIndex,
     removeDocumentFromVectorStore,

@@ -394,7 +394,7 @@
           <div class="section-title" @click="toggleOptionalSection">
             可选配置
             <el-icon class="toggle-icon" :class="{ 'is-expanded': showOptionalSection }">
-              <ArrowDown />
+              <ChevronDown />
             </el-icon>
           </div>
           <div class="optional-content" v-show="showOptionalSection">
@@ -522,17 +522,16 @@
 </template>
 
 <script setup lang="ts">
+import { ChevronDown, Plus } from 'lucide-vue-next'
 import { ref, computed, reactive, onMounted, onUnmounted, toRaw, watch, nextTick } from 'vue'
 import {
   useSettingsStore,
   type AiProfile,
   type AiProfileInput,
 } from '@/store/settingsStore'
-import { ElMessage, type FormInstance, type InputInstance } from 'element-plus'
+import { type FormInstance, type InputInstance } from 'element-plus'
+import { toast } from '@/services/feedback'
 import { storeToRefs } from 'pinia'
-import { Plus, ArrowDown } from '@element-plus/icons-vue'
-
-
 const settingsStore = useSettingsStore()
 const {
   currentChatProfileId,
@@ -710,18 +709,18 @@ async function saveProfile() {
       try {
         if (isEditing.value && profileToSave.id) {
           updateProfile(profileToSave.id, profileToSave)
-          ElMessage.success('AI配置已更新')
+          toast.success('AI配置已更新')
         } else {
           addProfile(profileToSave)
-          ElMessage.success('新的AI配置已添加')
+          toast.success('新的AI配置已添加')
         }
         dialogVisible.value = false
       } catch (error) {
         console.error('保存配置失败:', error)
-        ElMessage.error('保存配置失败，请重试')
+        toast.error('保存配置失败，请重试')
       }
   } else {
-    ElMessage.error('请填写所有必填字段')
+    toast.error('请填写所有必填字段')
   }
 }
 
@@ -733,7 +732,7 @@ function toggleProfileStatus(profile: AiProfile) {
     if (profile.id === currentChatProfileId.value ||
         profile.id === currentAutocompleteProfileId.value ||
         profile.id === currentEmbeddingProfileId.value) {
-      ElMessage.warning('无法禁用当前正在使用的配置')
+      toast.warning('无法禁用当前正在使用的配置')
       return
     }
 
@@ -746,7 +745,7 @@ function toggleProfileStatus(profile: AiProfile) {
     })
 
     // 提供用户反馈
-    ElMessage.success(`配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
+    toast.success(`配置已${newStatus === 'enabled' ? '启用' : '禁用'}`)
 
     // 如果禁用了配置，需要检查是否需要切换当前使用的配置
     if (newStatus === 'disabled') {
@@ -767,24 +766,24 @@ function toggleProfileStatus(profile: AiProfile) {
         } else if (profile.type === 'embedding') {
           setCurrentEmbeddingProfile(availableProfile.id)
         }
-        ElMessage.info('已自动切换到其他可用配置')
+        toast.info('已自动切换到其他可用配置')
       }
     }
   } catch (error) {
     console.error('更新配置状态失败:', error)
-    ElMessage.error('操作失败，请重试')
+    toast.error('操作失败，请重试')
   }
 }
 
 const setCurrentChatProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'chat')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
-    ElMessage.warning('无法选择禁用的Chat配置文件')
+    toast.warning('无法选择禁用的Chat配置文件')
     return
   }
 
   setCurrentChatProfile(id)
-  ElMessage.success('当前使用的ChatAI配置已更新')
+  toast.success('当前使用的ChatAI配置已更新')
 }
 
 function getLabel(key: string) {
@@ -832,23 +831,23 @@ onUnmounted(() => {
 const setCurrentAutocompleteProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'autocomplete')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
-    ElMessage.warning('无法选择禁用的Autocomplete配置文件')
+    toast.warning('无法选择禁用的Autocomplete配置文件')
     return
   }
 
   setCurrentAutocompleteProfile(id)
-  ElMessage.success('当前使用的Autocomplete AI配置已更新')
+  toast.success('当前使用的Autocomplete AI配置已更新')
 }
 
 const setCurrentEmbeddingProfileWrapper = (id: string) => {
   const profile = aiProfiles.value.find(p => p.id === id && p.type === 'embedding')
   if (!profile || profile.status !== 'enabled' || profile.legacyUnsupported) {
-    ElMessage.warning('无法选择禁用的Embedding配置文件')
+    toast.warning('无法选择禁用的Embedding配置文件')
     return
   }
 
   setCurrentEmbeddingProfile(id)
-  ElMessage.success('当前使用的Embedding AI配置已更新')
+  toast.success('当前使用的Embedding AI配置已更新')
 }
 
 function getModelName(profile: AiProfile | null | undefined) {
@@ -1091,7 +1090,7 @@ const handleStopWordInputConfirm = () => {
   background-color: var(--foreground-2);
 }
 
-/* Add new styles */
+/* Plus new styles */
 .radio-wrapper {
   display: flex;
   align-items: center;

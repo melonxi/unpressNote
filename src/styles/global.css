@@ -183,7 +183,7 @@ html, body {
 
 .el-tree .el-tree-node__content {
   height: 32px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   transition: all 0.3s;
   display: flex;
   align-items: center;
@@ -209,7 +209,7 @@ html, body {
 
 .el-popper.el-tooltip__popper {
   --el-tooltip-padding: 8px 12px !important;
-  --el-tooltip-border-radius: var(--radius) !important;
+  --el-tooltip-border-radius: var(--radius-overlay) !important;
   --el-tooltip-font-size: var(--font-size-xxsmall) !important;
   --el-tooltip-color: var(--background) !important;
   --el-tooltip-bg-color: oklch(from var(--foreground) l c h / 0.9) !important;
@@ -228,3 +228,33 @@ html, body {
 }
 
 
+
+/* ===== 图标 =====
+ * Lucide 渲染出的 svg 自带 .lucide 类，尺寸与线宽在这里一处管住，
+ * 调用处不写 size、不写 stroke-width。这样 <el-button :icon> 和
+ * <component :is> 这类包不进组件的用法也一并被覆盖。
+ *
+ * stroke-width 的数值是「1.5px 目标线宽」换算到 Lucide 的 24 画布的结果
+ * （1.5 × 24 ÷ 尺寸）。不这么算的话，同一个 stroke-width 在 16px 上会缩成
+ * 1.0px、在 20px 上是 1.25px，一排图标粗细不一。
+ *
+ * 迁移经过与图标对照表见 docs/next/icon-system-migration.md。
+ */
+.lucide {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  stroke-width: 2;              /* 1.5 × 24 ÷ 18 */
+  flex-shrink: 0;
+}
+
+.lucide.icon-sm {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  stroke-width: 2.25;           /* 1.5 × 24 ÷ 16 */
+}
+
+.lucide.icon-lg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  stroke-width: 1.8;            /* 1.5 × 24 ÷ 20 */
+}

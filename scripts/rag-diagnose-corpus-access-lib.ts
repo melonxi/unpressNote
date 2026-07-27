@@ -726,7 +726,7 @@ function renderCorpusAccessReport(report: CorpusAccessReport): string {
     '',
     '## Gate',
     '',
-    `- Slice 1 / readNote: ${report.gates.slice1 ? 'PASS' : 'FAIL'} (${report.summary.oracleA1EligiblePasses}/${report.summary.oracleA1Eligible})`,
+    `- Slice 1 / getContext: ${report.gates.slice1 ? 'PASS' : 'FAIL'} (${report.summary.oracleA1EligiblePasses}/${report.summary.oracleA1Eligible})`,
     `- Slice 2 / keyword: ${report.gates.slice2 ? 'PASS' : 'FAIL'} (${report.summary.keywordReachablePasses} end-to-end reachable hits)`,
     '',
     '## Results',

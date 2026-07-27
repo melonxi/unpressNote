@@ -1,5 +1,6 @@
 import { validateVectorTableColumns, validateVectorTableDimension } from './vectorTableSchema'
 import { compareProfile, readProfile, writeProfile, type IndexProfile } from './indexProfile'
+import { decodeHeadingPathFromStorage } from '../rag/headingPathStorage'
 
 export const RAG_TABLE_NAME = 'rag_vectors'
 export const RAG_INDEX_SCHEMA_VERSION = 3
@@ -73,10 +74,10 @@ function buildProfileMismatchMessage(reasons: string[], vectorStoreDirectory: st
 
 function normalizeHeadingPath(value: unknown): unknown[] {
   if (value == null) return []
-  if (Array.isArray(value)) return value
-  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return decodeHeadingPathFromStorage(value)
+  if (typeof value === 'string') return decodeHeadingPathFromStorage([value])
   if (typeof value !== 'object' || typeof (value as Iterable<unknown>)[Symbol.iterator] !== 'function') return []
-  return Array.from(value as Iterable<unknown>)
+  return decodeHeadingPathFromStorage(Array.from(value as Iterable<unknown>))
 }
 
 function mapRagSearchResultItem(item: RagVectorRow): [RagSearchResult, unknown] {

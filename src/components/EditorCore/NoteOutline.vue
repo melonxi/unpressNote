@@ -1,9 +1,9 @@
 <template>
   <div class="note-outline" v-show="isVisible">
     <div class="outline-header">
-      <h3><list-two theme="outline" /></h3>
+      <Heading3><List /></Heading3>
       <el-button class="close-button" @click="$emit('close')">
-        <close theme="outline" />
+        <X />
       </el-button>
     </div>
     <div class="outline-content">
@@ -38,10 +38,9 @@
 </template>
 
 <script setup lang="ts">
+import { List, X } from 'lucide-vue-next'
 import { ref, watch, computed } from 'vue'
 import type { Editor } from '@tiptap/core'
-import { Close, ListTwo } from '@icon-park/vue-next'
-
 interface OutlineItem {
   level: number
   text: string

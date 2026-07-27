@@ -54,6 +54,14 @@ export interface AdaptiveExpectation {
   rationale: string
 }
 
+export interface AgentTraceExpectation {
+  requiredTools?: string[]
+  anyOfTools?: string[]
+  forbiddenTools?: string[]
+  minToolCalls?: number
+  maxToolCalls?: number
+}
+
 export interface EvaluationQuestion {
   id: string
   question: string
@@ -75,6 +83,7 @@ export interface EvaluationQuestion {
   rewrittenQuery?: string
   expandedQueries?: string[]
   adaptiveExpectation?: AdaptiveExpectation
+  traceExpectation?: AgentTraceExpectation
 }
 
 export interface RetrievalMetrics {

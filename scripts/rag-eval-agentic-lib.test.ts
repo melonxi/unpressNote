@@ -178,6 +178,46 @@ test('evaluateRouterDecision abstain-after-search recognizes note-scoped no-reco
   assert.equal(result.abstentionCorrect, true)
 })
 
+test('evaluateRouterDecision recognizes common no-record wording and ignores code indexes', () => {
+  const result = evaluateRouterDecision({
+    question: routerQuestion('abstain-after-search'),
+    toolCalled: true,
+    evidenceHit: null,
+    answer: [
+      '你的笔记里没有写过这个配置示例。',
+      '```ts',
+      'const first = messages[0]',
+      '```',
+    ].join('\n'),
+    citationIds: [],
+    invalidCitationIds: [],
+  })
+
+  assert.equal(result.abstentionDetected, true)
+  assert.deepEqual(result.citationIds, [])
+  assert.equal(result.abstentionCorrect, true)
+})
+
+test('evaluateRouterDecision recognizes production guard and retrieval-budget abstentions', () => {
+  for (const answer of [
+    '当前回答的引用无法验证。为避免把未证实内容当作笔记事实，我暂不输出该结论。',
+    '当前回答中的关键事实没有得到所附引用的直接支持，因此我不能输出这些结论。',
+    '本次知识检索预算已经用完，尚未完成的检索不能表述成完整结论。',
+  ]) {
+    const result = evaluateRouterDecision({
+      question: routerQuestion('abstain-after-search'),
+      toolCalled: true,
+      evidenceHit: false,
+      answer,
+      citationIds: [],
+      invalidCitationIds: [],
+    })
+
+    assert.equal(result.abstentionDetected, true, answer)
+    assert.equal(result.abstentionCorrect, true, answer)
+  }
+})
+
 test('evaluateRouterDecision abstain-after-search fails with citation or missing abstention language', () => {
   const cited = evaluateRouterDecision({
     question: routerQuestion('abstain-after-search'),
@@ -270,6 +310,26 @@ test('evaluateAnswerQuality normalizes markdown punctuation for deterministic as
     answer: '当 usage ratio < 0.6 时使用 FULL。',
   })
   assert.equal(result.requiredAssertions.coverage, 1)
+})
+
+test('evaluateAnswerQuality ignores presentation-only ordered-list labels', () => {
+  const result = evaluateAnswerQuality({
+    question: answerQuestion({
+      answerJudge: {
+        referenceAnswer: 'decision',
+        requiredAssertions: ['1. Agent 看不到的内容等于不存在'],
+        forbiddenAssertions: [],
+        citationSupport: 'optional',
+      },
+    }),
+    answer: '## 决策一：Agent 看不到的内容等于不存在。',
+    citationIds: [],
+    invalidCitationIds: [],
+    evidenceHit: true,
+  })
+  assert.equal(result.deterministicPass, true)
+  assert.deepEqual(result.requiredAssertions.missing, [])
+  assert.equal(normalizeAssertionText('0.6'), '0.6')
 })
 
 test('evaluateAnswerQuality supports curated allOf and anyOf assertion groups', () => {
@@ -1093,6 +1153,17 @@ test('evaluateQuestionResult counts only named retrieval tool calls while preser
   })
   assert.equal(namedKeyword.toolCalled, true)
   assert.equal(namedKeyword.toolCallCount, 1)
+  const namedV3Search = evaluateQuestionResult({
+    question: routerQuestion('search', { expectedNoteIds: ['n1'], expectedChunkIds: [] }),
+    modeResult: {
+      answer: 'alpha',
+      toolCalls: [{ toolName: 'searchKnowledge' }, { toolName: 'getContext' }],
+      evidence: [{ noteId: 'n1' }],
+      citationValidation: { citationIds: [], invalidCitationIds: [] },
+    },
+  })
+  assert.equal(namedV3Search.toolCalled, true)
+  assert.equal(namedV3Search.toolCallCount, 2)
   assert.equal(unnamed.toolCalled, true)
   assert.equal(unnamed.toolCallCount, 1)
 })

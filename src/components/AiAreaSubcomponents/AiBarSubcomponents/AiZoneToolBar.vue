@@ -1,48 +1,51 @@
 <template>
   <div class="toolbar ai-zone-toolbar">
     <div class="toolbar-content">
-      <el-button 
-        @click="toggleAiHistory" 
+      <el-button
+        class="history-toggle"
+        @click="toggleAiHistory"
         :class="{ 'is-active': showAiHistory }"
         circle
+        :aria-label="showAiHistory ? '收起会话列表' : '展开会话列表'"
       >
-        <expand-left v-if="showAiHistory" theme="outline" size="18" :strokeWidth="3"/>
-        <expand-right v-else theme="outline" size="18" :strokeWidth="3"/>
+        <PanelLeftClose v-if="showAiHistory"/>
+        <PanelLeftOpen v-else/>
       </el-button>
 
-      <el-select
-        v-model="currentDocChatId"
-        placeholder="选择聊天"
-        class="chat-select"
+      <div class="session-heading">
+        <span class="session-kicker">AGENT SESSION</span>
+        <el-select
+          v-model="currentDocChatId"
+          placeholder="新会话"
+          class="chat-select"
+        >
+          <el-option
+            v-for="chat in docChats"
+            :key="chat.id"
+            :label="chat.title"
+            :value="chat.id"
+          />
+        </el-select>
+      </div>
+
+      <el-button
+        class="new-chat-button"
+        @click="createNewDocChat"
+        :disabled="isGenerating"
       >
-        <template #prefix>
-          <el-button
-            class="new-chat-button"
-            @click.stop="createNewDocChat"
-            :disabled="isGenerating"
-            link
-          >
-            <icon-add theme="outline" />
-          </el-button>
-        </template>
-        <el-option
-          v-for="chat in docChats"
-          :key="chat.id"
-          :label="chat.title"
-          :value="chat.id"
-        />
-      </el-select>
+        <Plus />
+        <span>新会话</span>
+      </el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-vue-next'
 import { inject, computed, type Ref } from 'vue'
-import { ExpandLeft, ExpandRight } from '@icon-park/vue-next'
-import { Add as IconAdd } from '@icon-park/vue-next'
 import { useDocChatStore } from '@/store/docChatStore'
 import { storeToRefs } from 'pinia'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/services/feedback'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
@@ -66,7 +69,7 @@ const createNewDocChat = async () => {
     return newDocChat
   } catch (error) {
     console.error('创建新聊天时出错:', error)
-    ElMessage.error('创建新聊天失败')
+    toast.error('创建新聊天失败')
     throw error
   }
 }
@@ -75,35 +78,84 @@ const createNewDocChat = async () => {
 <style scoped>
 .ai-zone-toolbar {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 0.75rem;
   width: 100%;
+  height: 100%;
 }
 
 .toolbar-content {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 0.65rem;
   flex: 1;
 }
 
+.history-toggle {
+  flex: 0 0 auto;
+  border-color: transparent;
+  background: var(--foreground-3);
+}
+
+.history-toggle.is-active {
+  background: var(--foreground-10);
+}
+
+.session-heading {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+}
+
+.session-kicker {
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
 .chat-select {
-  min-width: 0px;
-  max-width: 400px;
+  width: min(100%, 30rem);
+  min-width: 0;
+}
+
+.chat-select :deep(.el-select__wrapper) {
+  min-height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.chat-select :deep(.el-select__selected-item),
+.chat-select :deep(.el-select__placeholder) {
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  font-weight: 650;
 }
 
 .new-chat-button {
-  padding: 0 8px;
+  flex: 0 0 auto;
+  gap: 0.35rem;
+  border-color: var(--foreground-10);
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 600;
 }
 
-:deep(.el-select .el-input__prefix) {
-  left: 5px;
+.new-chat-button:hover {
+  border-color: var(--foreground-20);
+  background: var(--foreground-3);
+  color: var(--foreground);
 }
 
-:deep(.el-select .el-input__wrapper) {
-  padding-left: 30px;
+@media (max-width: 760px) {
+  .new-chat-button span {
+    display: none;
+  }
 }
-
-/* ... 其他现有样式 ... */
 </style>

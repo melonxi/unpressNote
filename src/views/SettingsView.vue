@@ -20,19 +20,19 @@
             <span>AI 设置</span>
           </el-menu-item>
           <el-menu-item index="note">
-            <el-icon><DocumentFolder /></el-icon>
+            <el-icon><FolderOpen /></el-icon>
             <span>笔记设置</span>
           </el-menu-item>
           <el-menu-item index="storage">
-            <el-icon><DataAll /></el-icon>
+            <el-icon><Database /></el-icon>
             <span>存储设置</span>
           </el-menu-item>
           <el-menu-item index="mcp">
-            <el-icon><Connection /></el-icon>
+            <el-icon><Plug /></el-icon>
             <span>本地 MCP</span>
           </el-menu-item>
           <el-menu-item index="metrics">
-            <el-icon><DataAnalysis /></el-icon>
+            <el-icon><ChartColumn /></el-icon>
             <span>使用指标</span>
           </el-menu-item>
         </el-menu>
@@ -51,10 +51,9 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowLeft, ChartColumn, Database, FolderOpen, Monitor, Plug } from 'lucide-vue-next'
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, Connection, DataAnalysis } from '@element-plus/icons-vue'
-import { Monitor, DocumentFolder, DataAll } from '@icon-park/vue-next'
 import AISettings from '@/components/SettingsComponents/AISettings.vue'
 import NoteSettings from '@/components/SettingsComponents/NoteSettings.vue'
 import StorageSettings from '@/components/SettingsComponents/StorageSettings.vue'

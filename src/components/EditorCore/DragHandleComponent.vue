@@ -24,27 +24,29 @@
   <style lang="scss">
   .draggable-item {
     position: relative;
-    padding-left: 24px; // Add padding to make room for the drag handle
-    border: 1px solid red; // Temporary, for debugging
+    padding-left: 24px; // 给左侧的拖拽手柄留出位置
 
     &:hover .drag-handle {
       opacity: 1;
     }
 
+    // 手柄图形取 Lucide 的 grip-vertical，和界面其余图标同一套画法。
+    // 它是 CSS 背景图而不是组件，因为 TipTap 的 node view 在这里只给了一个空 div。
     .drag-handle {
       position: absolute;
-      left: 0; // Change this from -24px to 0
-      top: 50%; // Center vertically
-      transform: translateY(-50%); // Center vertically
-      width: 16px; // Slightly increase width
-      height: 24px; // Slightly increase height
-      opacity: 1; // Changed from 0 to 1 for debugging
-      background-color: blue; // Temporary, for debugging
-      background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 16"><path fill-opacity="0.2" d="M4 14c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zM2 6C.9 6 0 6.9 0 8s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6C.9 0 0 .9 0 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z" /></svg>');
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 24px;
+      opacity: 0; // 默认隐身，鼠标移到这一块才浮现
+      background-image: url('data:image/svg+xml;charset=UTF-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23000" stroke-opacity="0.28" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>');
       background-repeat: no-repeat;
       background-size: contain;
       background-position: center;
-      z-index: var(--z-local); // Ensure it's above other content
+      cursor: grab;
+      transition: opacity var(--duration-fast) var(--ease-standard);
+      z-index: var(--z-local);
     }
 
     .content {

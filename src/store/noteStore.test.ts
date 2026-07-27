@@ -25,6 +25,17 @@ test('new root notes appear at the root and use the public trash path', async ()
     configurable: true,
     value: createMemoryStorage(),
   })
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      electronAPI: {
+        initializeVectorStores: async () => true,
+        removeDocumentsFromVectorStore: async () => true,
+      },
+    },
+  })
   setActivePinia(createPinia())
 
   const store = useNoteStore()
@@ -35,4 +46,103 @@ test('new root notes appear at the root and use the public trash path', async ()
   await store.deleteNote(noteId)
 
   assert.equal(store.trashNotes.some(note => note.id === noteId), true)
+})
+
+test('knowledge notes follow content, title, trash, and restore index lifecycle', async () => {
+  await Dexie.delete('NotesDB')
+  const indexedBatches: unknown[][] = []
+  const removedNoteIds: string[] = []
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: createMemoryStorage(),
+  })
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      electronAPI: {
+        initializeVectorStores: async () => true,
+        addDocumentToVectorStore: async (docs: unknown[]) => {
+          indexedBatches.push(docs)
+          return { indexedChunks: docs.length }
+        },
+        addDocumentToVectorStoreCached: async (docs: unknown[]) => {
+          indexedBatches.push(docs)
+          return { indexedChunks: docs.length }
+        },
+        removeDocumentsFromVectorStore: async (noteId: string) => {
+          removedNoteIds.push(noteId)
+          return true
+        },
+        removeNoteFromVectorStore: async () => true,
+      },
+    },
+  })
+  setActivePinia(createPinia())
+
+  const store = useNoteStore()
+  const noteId = await store.createNote('0', '初始标题')
+  await store.updateNoteInEditor(noteId, 'content', {
+    type: 'doc',
+    content: [{
+      type: 'paragraph',
+      content: [{ type: 'text', text: '第一版知识库正文' }],
+    }],
+  })
+
+  assert.equal(indexedBatches.length, 0)
+
+  await store.updateNoteInEditor(noteId, 'is_in_knowledge_base', true)
+  assert.equal(indexedBatches.length, 1)
+  assert.equal(store.getKnowledgeIndexFreshness(noteId).status, 'fresh')
+  assert.equal(
+    store.getKnowledgeIndexFreshness(noteId).sourceRevision,
+    store.getKnowledgeIndexFreshness(noteId).indexRevision,
+  )
+
+  await store.updateNoteInEditor(noteId, 'title', '新标题')
+  assert.equal(store.knowledgeIndexSyncStatus[noteId]?.phase, 'pending')
+  assert.equal(store.getKnowledgeIndexFreshness(noteId).status, 'syncing')
+  await store.syncKnowledgeIndexNow(noteId, 'test-flush-title')
+  assert.equal(indexedBatches.length, 2)
+  assert.equal(
+    (indexedBatches.at(-1)?.[0] as { metadata?: { source?: string } })?.metadata?.source,
+    '新标题',
+  )
+
+  await store.updateNoteInEditor(noteId, 'content', {
+    type: 'doc',
+    content: [{
+      type: 'paragraph',
+      content: [{ type: 'text', text: '第二版知识库正文' }],
+    }],
+  })
+  assert.equal(store.knowledgeIndexSyncStatus[noteId]?.phase, 'pending')
+  assert.equal(store.getKnowledgeIndexFreshness(noteId).status, 'syncing')
+  await store.syncKnowledgeIndexNow(noteId, 'test-flush-content')
+  assert.equal(indexedBatches.length, 3)
+  assert.equal(store.getKnowledgeIndexFreshness(noteId).status, 'fresh')
+  assert.match(
+    String((indexedBatches.at(-1)?.[0] as { pageContent?: string })?.pageContent),
+    /第二版知识库正文/,
+  )
+
+  await store.moveNoteToTrashWithoutChildren(noteId)
+  assert.equal(removedNoteIds.at(-1), noteId)
+
+  await store.restoreNoteFromTrash(noteId)
+  assert.equal(indexedBatches.length, 4)
+  assert.equal(store.knowledgeIndexSyncStatus[noteId]?.phase, 'ready')
+
+  await store.toggleKnowledgeBaseStatus(noteId)
+  assert.equal(store.noteTreeMap[noteId].is_in_knowledge_base, false)
+  assert.equal(removedNoteIds.at(-1), noteId)
+  assert.equal(store.knowledgeIndexSyncStatus[noteId]?.phase, 'removed')
+
+  await store.moveNoteToTrashWithoutChildren(noteId)
+  const removalsBeforePermanentDelete = removedNoteIds.length
+  await store.deleteNote(noteId)
+  assert.equal(store.noteTreeMap[noteId], undefined)
+  assert.equal(removedNoteIds.length, removalsBeforePermanentDelete + 1)
 })

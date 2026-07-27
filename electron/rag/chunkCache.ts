@@ -4,6 +4,7 @@ import {
   buildNoteIdEqualsWhere,
   buildChunkIdsInWhere,
 } from './noteIdSql'
+import { decodeHeadingPathFromStorage } from './headingPathStorage'
 
 interface CacheMetadata {
   noteId?: unknown
@@ -59,9 +60,9 @@ function hasReusableVector(row: CachedRow | null | undefined): boolean {
 }
 
 function normalizeHeadingPathForCompare(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((item) => String(item ?? ''))
+  if (Array.isArray(value)) return decodeHeadingPathFromStorage(value).map((item) => String(item ?? ''))
   if (value && typeof value !== 'string' && typeof (value as Iterable<unknown>)[Symbol.iterator] === 'function') {
-    return Array.from(value as Iterable<unknown>).map((item) => String(item ?? ''))
+    return decodeHeadingPathFromStorage(Array.from(value as Iterable<unknown>)).map((item) => String(item ?? ''))
   }
   return []
 }

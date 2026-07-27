@@ -180,11 +180,11 @@ eval 的 **assertion coverage / 逐字覆盖** 等生成侧指标；真实用户
 `removeDocumentsFromVectorStore` 直通渲染进程。检索路径有 `assertSafeNoteId`，
 chunk 缓存删除用单引号 + `escapeSqlString`——三种风格并存，破坏性最强的删除最弱。
 
-同类模式还出现在 `noteVector` / `chatVector` 等路径，不能只修 RAG 删除。
+同类模式还出现在 `noteVector` 路径，不能只修 RAG 删除。
 
 **解决方向**
 - 唯一的「校验 + 转义」构造入口；IPC 边界与底层存储方法**双层**校验。
-- 覆盖 RAG / note / chat 的 add、update、delete、where 过滤。
+- 覆盖 RAG / note 的 add、update、delete、where 过滤。
 - 验收：仓库内不允许第二种 noteId 拼接写法。
 
 ---

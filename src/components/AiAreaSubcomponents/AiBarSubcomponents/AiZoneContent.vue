@@ -18,7 +18,7 @@
           <el-button
             v-if="message.role === 'user' && editingIndex === null"
             class="edit-button"
-            :icon="Edit"
+            :icon="Pencil"
             size="small"
             @click="startEdit(index, message.content)"
           />
@@ -40,7 +40,7 @@
           <el-tooltip content="发送消息" placement="top">
             <el-button
               type="primary"
-              :icon="ChatLineRound"
+              :icon="MessageCircle"
               :loading="isLoading"
               :disabled="!userInput.trim() || isGenerating"
               @click="handleSendOrCreate"
@@ -50,7 +50,7 @@
           <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
             <el-button
               type="warning"
-              :icon="VideoPlay"
+              :icon="CirclePlay"
               @click="stopGeneration"
               circle
             ></el-button>
@@ -71,12 +71,13 @@
 </template>
 
 <script setup lang="ts">
+import { CirclePlay, MessageCircle, Pencil, Plus } from 'lucide-vue-next'
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, type Ref } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
 import { useNoteStore } from '@/store/noteStore'
-import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus, Edit } from '@element-plus/icons-vue'
+import { ElInput, ElButton } from 'element-plus'
+import { toast } from '@/services/feedback'
 import Text from '@/components/Text.vue'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
@@ -116,10 +117,10 @@ const saveEdit = async (index: number): Promise<void> => {
       // 强制更新currentChat,确保UI正确刷新
       aiStore.refreshCurrentChat()
       
-      ElMessage.success('消息已更新，正在生成新的AI回复')
+      toast.success('消息已更新，正在生成新的AI回复')
     } catch (error) {
       console.error('编辑消息时出错:', error)
-      ElMessage.error('编辑消息失败')
+      toast.error('编辑消息失败')
     }
   } else {
     cancelEdit()
@@ -162,12 +163,12 @@ const createNewChat = async () => {
   if (currentNoteId) {
     // 如果有打开的文档，创建新的文档聊天
     const newDocChat = await docChatStore.createNewDocChat()
-    ElMessage.success('新的文档聊天已创建')
+    toast.success('新的文档聊天已创建')
     return newDocChat
   } else {
     // 如果没有打开的文档，创建新的 AI 聊天
     const newChat = await aiStore.createNewChat()
-    ElMessage.success('新的 AI 聊天已创建')
+    toast.success('新的 AI 聊天已创建')
     return newChat
   }
 }
@@ -181,7 +182,7 @@ const sendMessage = async (content = userInput.value): Promise<void> => {
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)
-    ElMessage.error('发送消息失败')
+    toast.error('发送消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -198,7 +199,7 @@ const sendDocMessage = async (): Promise<void> => {
     userInput.value = ''
   } catch (error) {
     console.error('发送文档消息时出错:', error)
-    ElMessage.error('发送文档消息失败')
+    toast.error('发送文档消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -208,7 +209,7 @@ const sendDocMessage = async (): Promise<void> => {
 
 const stopGeneration = (): void => {
   aiStore.stopGeneration()
-  ElMessage.info('生成已停止')
+  toast.info('生成已停止')
 }
 
 const scrollToBottom = (): void => {
@@ -238,7 +239,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', updateChatContentHeight)
 })
 
-// Add this watch effect to scroll to bottom when messages change
+// Plus this watch effect to scroll to bottom when messages change
 watch([currentChat, currentDocChat], () => {
   nextTick(() => {
     scrollToBottom()

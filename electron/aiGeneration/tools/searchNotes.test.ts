@@ -6,7 +6,7 @@ const {
   buildSearchNotesTool,
   deriveDeterministicQueryHints,
   extractMustPreserveTerms,
-  deriveReadHint,
+  deriveContextRequirement,
   TOOL_DESCRIPTION,
 } = require('./searchNotes')
 const { createCorpusAccessSession } = require('./corpusAccessSession')
@@ -472,51 +472,28 @@ test('searchNotes demotes repeated query mismatch to explicit abstention', async
   assert.match(result.instruction, /不要用通用知识补答/)
 })
 
-test('deriveReadHint is only emitted for a dominant note and a detail-demanding question', () => {
+test('deriveContextRequirement is only emitted for a dominant note and a detail-demanding question', () => {
   const evidence = [
     { noteId: 'n1', noteTitle: 'note.md' },
     { noteId: 'n1', noteTitle: 'note.md' },
     { noteId: 'n1', noteTitle: 'note.md' },
     { noteId: 'n2', noteTitle: 'other.md' },
   ]
-  const hint = deriveReadHint('评分从多少提升到多少？', evidence)
+  const hint = deriveContextRequirement('评分从多少提升到多少？', evidence)
   assert.equal(hint.noteId, 'n1')
   assert.equal(hint.requiresRead, true)
-  assert.equal(deriveReadHint('这个主题是什么？', evidence), null)
+  assert.equal(deriveContextRequirement('这个主题是什么？', evidence), null)
 })
 
-test('deriveReadHint rejects no-evidence results and tied dominant notes', () => {
+test('deriveContextRequirement rejects no-evidence results and tied dominant notes', () => {
   const evidence = [
     ...Array.from({ length: 3 }, () => ({ noteId: 'n1', noteTitle: '压缩策略.md' })),
     ...Array.from({ length: 3 }, () => ({ noteId: 'n2', noteTitle: '压缩方案.md' })),
   ]
-  assert.equal(deriveReadHint('压缩阈值是多少？', evidence), null)
-  assert.equal(deriveReadHint('压缩阈值是多少？', evidence.slice(0, 3), {
+  assert.equal(deriveContextRequirement('压缩阈值是多少？', evidence), null)
+  assert.equal(deriveContextRequirement('压缩阈值是多少？', evidence.slice(0, 3), {
     readiness: { finalLabel: 'no_evidence', answerPolicy: 'abstain_no_evidence' },
   }), null)
-})
-
-test('searchNotes makes readHint a mandatory follow-up in the returned instruction', async () => {
-  const stubs = makeStubs()
-  const session = createCorpusAccessSession({ maxFollowUps: 2 })
-  const ragVector = makeRagVector(async () => Array.from({ length: 3 }, (_, index) => [{
-    pageContent: `评分证据 ${index}`,
-    metadata: { noteId: 'n1', chunkId: `c${index}`, headingPath: ['评分'] },
-  }, 0.1]))
-  const searchNotes = buildSearchNotesTool({
-    tool: passthroughTool,
-    z,
-    ragVector,
-    ...stubs,
-    session,
-    readNoteAvailable: true,
-    env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
-  })
-
-  const result = await searchNotes.execute({ query: '评分从多少提升到多少？' })
-  assert.equal(result.readHint.noteId, 'n1')
-  assert.equal(result.readHint.requiresRead, true)
-  assert.match(result.instruction, /回答前必须先调用 readNote/)
 })
 
 test('searchNotes does not run a hidden keyword probe inside semantic search', async () => {
@@ -537,7 +514,6 @@ test('searchNotes does not run a hidden keyword probe inside semantic search', a
     ragVector,
     ...stubs,
     session,
-    readNoteAvailable: true,
     env: { AIDOC_RAG_ADAPTIVE_DISABLE: '1' },
   })
   const result = await searchNotes.execute({ query: 'context-aware compaction 分档阈值' })

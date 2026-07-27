@@ -29,10 +29,12 @@ const currentComponent = computed(() => {
 </script>
 
 <style scoped>
+/* 不写 height: 100%：这个 class 与 SideBar 的 .management-area 落在同一个根元素上，
+   撑满会把管理区顶到高度上限，垃圾箱只有三条时也占掉半屏。
+   滚动同样交给 .management-area，这里再加一层 overflow 会出现双滚动条。 */
 .sidebar-management {
-  height: 100%;
-  overflow-y: auto;
   display: flex;
+  min-height: 0;
   flex-direction: column;
 }
 </style>

@@ -36,7 +36,7 @@
               accept="image/*"
               :disabled="isOcrProcessing"
             >
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <el-icon class="el-icon--upload"><Upload /></el-icon>
               <div class="el-upload__text">
                 拖拽图片到此处或 <em>点击上传</em>
               </div>
@@ -88,7 +88,7 @@
               :on-change="handleJsonChange"
               accept=".json"
             >
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <el-icon class="el-icon--upload"><Upload /></el-icon>
               <div class="el-upload__text">
                 拖拽文件到此处或 <em>点击上传</em>
               </div>
@@ -115,7 +115,7 @@
               :on-change="handleHtmlChange"
               accept=".html,.htm"
             >
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <el-icon class="el-icon--upload"><Upload /></el-icon>
               <div class="el-upload__text">
                 拖拽文件到此处或 <em>点击上传</em>
               </div>
@@ -142,7 +142,7 @@
               :on-change="handleMarkdownChange"
               accept=".md"
             >
-              <el-icon class="el-icon--upload"><upload-filled /></el-icon>
+              <el-icon class="el-icon--upload"><Upload /></el-icon>
               <div class="el-upload__text">
                 拖拽文件到此处或 <em>点击上传</em>
               </div>
@@ -160,8 +160,9 @@
 </template>
 
 <script setup lang="ts">
+import { Upload } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/services/feedback'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { generateJSON } from '@tiptap/html'
@@ -184,7 +185,6 @@ import { Table } from '@tiptap/extension-table'
 import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
-import { UploadFilled } from '@element-plus/icons-vue'
 import type { UploadFile } from 'element-plus'
 import type { JSONContent } from '@tiptap/core'
 import * as marked from 'marked'
@@ -222,7 +222,7 @@ onMounted(() => {
     clipStatus.value = status.message || ''
     
     if (status.status === 'error') {
-      ElMessage.error(status.message)
+      toast.error(status.message || '剪藏失败')
       isClipping.value = false
     }
   })
@@ -231,7 +231,7 @@ onMounted(() => {
 const clipWebContent = async () => {
   try {
     if (!url.value) {
-      ElMessage.warning('请输入要剪藏的网页URL')
+      toast.warning('请输入要剪藏的网页URL')
       return
     }
     
@@ -252,11 +252,11 @@ const clipWebContent = async () => {
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
     
-    ElMessage.success('网页内容已成功剪藏')
+    toast.success('网页内容已成功剪藏')
     dialogVisible.value = false
   } catch (error) {
     console.error('剪藏失败:', error)
-    ElMessage.error('剪藏失败: ' + getErrorMessage(error))
+    toast.error('剪藏失败: ' + getErrorMessage(error))
   } finally {
     isClipping.value = false
     clipStatus.value = ''
@@ -279,11 +279,11 @@ const handleMarkdownChange = async (file: UploadFile) => {
     await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
-    ElMessage.success('Markdown 文件已成功导入')
+    toast.success('Markdown 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
     console.error('Markdown 导入失败:', error)
-    ElMessage.error('Markdown 导入失败: ' + getErrorMessage(error))
+    toast.error('Markdown 导入失败: ' + getErrorMessage(error))
   }
 }
 
@@ -298,11 +298,11 @@ const handleJsonChange = async (file: UploadFile) => {
     await noteStore.updateNoteInEditor(newNoteId, 'content', parsed)
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
-    ElMessage.success('JSON 文件已成功导入')
+    toast.success('JSON 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
     console.error('JSON 导入失败:', error)
-    ElMessage.error('JSON 导入失败: ' + getErrorMessage(error))
+    toast.error('JSON 导入失败: ' + getErrorMessage(error))
   }
 }
 
@@ -320,11 +320,11 @@ const handleHtmlChange = async (file: UploadFile) => {
     await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
-    ElMessage.success('HTML 文件已成功导入')
+    toast.success('HTML 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
     console.error('HTML 导入失败:', error)
-    ElMessage.error('HTML 导入失败: ' + getErrorMessage(error))
+    toast.error('HTML 导入失败: ' + getErrorMessage(error))
   }
 }
 
@@ -355,7 +355,7 @@ const handleImageChange = async (file: UploadFile) => {
     await noteStore.openNoteById(newNoteId)
     router.push(`/note/${newNoteId}`)
     
-    ElMessage.success('图片识别成功')
+    toast.success('图片识别成功')
     ocrStatus.value = ''
     dialogVisible.value = false
   } catch (error) {

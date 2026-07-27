@@ -1,10 +1,9 @@
 import { defineStore } from 'pinia'
 import Dexie, { type Table } from 'dexie'
 import { ref, computed, toRaw } from 'vue'
-import { ElMessage } from 'element-plus'
+import { toast } from '@/services/feedback'
 import type { JSONContent } from '@tiptap/core'
 import { useNoteOverviewStore } from './noteOverviewStore'
-import { useDocChatStore } from './docChatStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'
 import { v4 as uuidv4 } from 'uuid'  // 添加这行导入
@@ -20,6 +19,18 @@ import {
   type NodeIndexRecord,
 } from '@/rag/nodes/nodeIndex'
 import type { StableNodeIdPlan } from '@/rag/nodes/stableNodeIds'
+import {
+  KnowledgeIndexSyncCoordinator,
+  createLocalStorageKnowledgeIndexSyncPersistence,
+  type KnowledgeIndexSyncStatus,
+} from '@/services/knowledgeIndexSync/knowledgeIndexSyncCoordinator'
+import {
+  applyKnowledgeIndexSyncStatus,
+  deriveKnowledgeIndexFreshness,
+  loadKnowledgeIndexRevisionMap,
+  saveKnowledgeIndexRevisionMap,
+  type KnowledgeIndexRevisionMap,
+} from '@/services/knowledgeIndexSync/knowledgeIndexRevisionState'
 
 type NoteId = string
 export type NoteContent = JSONContent
@@ -41,6 +52,7 @@ export interface NoteTreeItem {
   is_trash: boolean
   is_in_knowledge_base: boolean
   is_favorite: boolean
+  knowledge_revision?: number
   _originalState?: OriginalNoteState
 }
 
@@ -88,6 +100,7 @@ interface PersistContentOptions {
   timestamp?: string
   migrationPlan?: StableNodeIdPlan | null
   backupContent?: StoredNoteContent | null
+  knowledgeRevision?: number
 }
 
 interface StableNodeMigrationSummary {
@@ -122,6 +135,11 @@ function getMigrationId(migration: NodeIdMigrationRecord): number {
   return migration.id
 }
 
+function normalizeKnowledgeRevision(value: unknown): number {
+  const revision = Number(value)
+  return Number.isSafeInteger(revision) && revision > 0 ? revision : 1
+}
+
 const db = new Dexie('NotesDB') as NotesDatabase
 db.version(2).stores({
   notes: '++id, title, content, created_at, updated_at, parent_id, is_trash, is_in_knowledge_base, is_favorite',
@@ -139,7 +157,6 @@ const NOTE_TREE_KEY = 'note-tree-structure'
 export const useNoteStore = defineStore('notes', () => {
   const ragStore = useRagStore()
   const noteOverviewStore = useNoteOverviewStore()
-  const docChatStore = useDocChatStore()
   const globalStore = useGlobalStore()
   const searchStore = useSearchStore()
 
@@ -147,6 +164,11 @@ export const useNoteStore = defineStore('notes', () => {
   const noteContents = ref<NoteContentMap>({})  // 保留这个，但初始化时不会填充所有内容
   const openNotes = ref<NoteTreeItem[]>([])
   const selectedNotes = ref<NoteId[]>([])
+  const processingNotes = ref(new Set<NoteId>())
+  const knowledgeIndexSyncStatus = ref<Record<NoteId, KnowledgeIndexSyncStatus>>({})
+  const knowledgeIndexRevisions = ref<KnowledgeIndexRevisionMap>(
+    loadKnowledgeIndexRevisionMap(localStorage),
+  )
   // A rollback is a persistent per-note opt-out, not a one-shot content edit.
   // This in-memory mirror lets the editor extension honor the IndexedDB state
   // synchronously while all writes still use the database as authority.
@@ -155,6 +177,40 @@ export const useNoteStore = defineStore('notes', () => {
   const currentNoteId = ref<NoteId | null>(null)
   const isInitialized = ref(false)
   const isSelectionMode = ref(false)
+  const knowledgeIndexSync = new KnowledgeIndexSyncCoordinator({
+    resolveOperation: (noteId) => {
+      const note = noteTreeMap.value[noteId]
+      return note?.is_in_knowledge_base && !note.is_trash ? 'upsert' : 'remove'
+    },
+    getSourceRevision: (noteId) => {
+      const note = noteTreeMap.value[noteId]
+      return note ? String(normalizeKnowledgeRevision(note.knowledge_revision)) : null
+    },
+    upsert: (noteId) => ragStore.updateDocumentInVectorStore(noteId),
+    remove: (noteId) => ragStore.removeDocumentFromVectorStore(noteId),
+    persistence: createLocalStorageKnowledgeIndexSyncPersistence(localStorage),
+    onStatus: (status) => {
+      knowledgeIndexSyncStatus.value = {
+        ...knowledgeIndexSyncStatus.value,
+        [status.noteId]: status,
+      }
+      knowledgeIndexRevisions.value = {
+        ...knowledgeIndexRevisions.value,
+        [status.noteId]: applyKnowledgeIndexSyncStatus(
+          knowledgeIndexRevisions.value[status.noteId],
+          status,
+        ),
+      }
+      saveKnowledgeIndexRevisionMap(localStorage, knowledgeIndexRevisions.value)
+      const isProcessing = (
+        status.phase === 'pending'
+        || status.phase === 'indexing'
+        || status.phase === 'removing'
+      )
+      if (isProcessing) processingNotes.value.add(status.noteId)
+      else processingNotes.value.delete(status.noteId)
+    },
+  })
   const currentNote = computed(() => {
     if (!currentNoteId.value) return null
     return noteTreeMap.value[currentNoteId.value] || null
@@ -220,6 +276,10 @@ export const useNoteStore = defineStore('notes', () => {
       const treeStructure = localStorage.getItem(NOTE_TREE_KEY)
       if (treeStructure) {
         noteTreeMap.value = JSON.parse(treeStructure) as NoteTreeMap
+        for (const note of Object.values(noteTreeMap.value)) {
+          note.knowledge_revision = normalizeKnowledgeRevision(note.knowledge_revision)
+        }
+        saveNoteTreeToLocalStorage()
       } else {
         await loadNotesFromDB()
       }
@@ -235,6 +295,38 @@ export const useNoteStore = defineStore('notes', () => {
       console.error('Failed to initialize stable node ids:', error)
     }
     isInitialized.value = true
+    void reconcileKnowledgeIndex().catch((error) => {
+      console.error('Failed to reconcile the knowledge index:', error)
+    })
+  }
+
+  function scheduleKnowledgeIndexSync(noteId: NoteId, reason: string): void {
+    knowledgeIndexSync.schedule(noteId, reason)
+  }
+
+  async function syncKnowledgeIndexNow(noteId: NoteId, reason = 'manual'): Promise<void> {
+    await knowledgeIndexSync.syncNow(noteId, reason)
+  }
+
+  function getKnowledgeIndexFreshness(noteId: NoteId) {
+    const note = noteTreeMap.value[noteId]
+    return deriveKnowledgeIndexFreshness(
+      note?.knowledge_revision,
+      knowledgeIndexRevisions.value[noteId],
+    )
+  }
+
+  async function reconcileKnowledgeIndex(): Promise<void> {
+    await knowledgeIndexSync.resumePending()
+    const activeKnowledgeNotes = Object.values(noteTreeMap.value)
+      .filter((note) => note.is_in_knowledge_base && !note.is_trash)
+    for (const note of activeKnowledgeNotes) {
+      try {
+        await syncKnowledgeIndexNow(note.id, 'startup-reconcile')
+      } catch (error) {
+        console.error(`Failed to reconcile knowledge note ${note.id}:`, error)
+      }
+    }
   }
 
   function parseStoredContent(content: StoredNoteContent | undefined): NoteContent {
@@ -333,10 +425,16 @@ export const useNoteStore = defineStore('notes', () => {
     timestamp = new Date().toISOString(),
     migrationPlan = null,
     backupContent = null,
+    knowledgeRevision = normalizeKnowledgeRevision(note.knowledge_revision),
     }: PersistContentOptions = {},
   ): Promise<{ content: NoteContent; updatedAt: string }> {
     const storedContent = processTableAttributes(content)
-    const updatedNote = { ...note, content: storedContent, updated_at: timestamp }
+    const updatedNote = {
+      ...note,
+      content: storedContent,
+      updated_at: timestamp,
+      knowledge_revision: knowledgeRevision,
+    }
     await db.transaction('rw', db.notes, db.nodeIndex, db.nodeIdMigrations, async () => {
       await db.notes.put(updatedNote)
       await replaceNodeIndexInTransaction(updatedNote, content, timestamp)
@@ -496,14 +594,15 @@ export const useNoteStore = defineStore('notes', () => {
           ...noteWithoutContent, 
           is_trash: note.is_trash || false,
           is_in_knowledge_base: note.is_in_knowledge_base || false,
-          is_favorite: note.is_favorite || false
+          is_favorite: note.is_favorite || false,
+          knowledge_revision: normalizeKnowledgeRevision(note.knowledge_revision),
         }
       })
       noteTreeMap.value = treeMap
       saveNoteTreeToLocalStorage()
     } catch (error) {
       console.error('Failed to fetch notes:', error)
-      ElMessage.error('Failed to load notes from database')
+      toast.error('从数据库读取笔记失败')
     }
   }
 
@@ -518,7 +617,7 @@ export const useNoteStore = defineStore('notes', () => {
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(plainNoteTreeMap))
     } catch (error) {
       console.error('Failed to save note tree to local storage:', error)
-      ElMessage.error('Failed to save notes to local storage')
+      toast.error('写入本地存储失败')
     }
   }
   
@@ -543,6 +642,7 @@ export const useNoteStore = defineStore('notes', () => {
           is_trash: Boolean(note.is_trash),
           is_in_knowledge_base: Boolean(note.is_in_knowledge_base),
           is_favorite: Boolean(note.is_favorite),
+          knowledge_revision: normalizeKnowledgeRevision(note.knowledge_revision),
           // 确保内容格式正确
           content
         }
@@ -579,7 +679,8 @@ export const useNoteStore = defineStore('notes', () => {
       for (const note of notesToSync) await syncNodeIndexForNote(note.id)
     } catch (error) {
       console.error('Failed to sync notes to database:', error)
-      ElMessage.error('Failed to sync notes to database')
+      toast.error('同步笔记到数据库失败')
+      throw error
     }
   }
 
@@ -610,6 +711,9 @@ export const useNoteStore = defineStore('notes', () => {
         updateTreeNoteField(storedTreeMap[noteId], field, updatedData)
         storedTreeMap[noteId].updated_at = timestamp
       }
+      storedTreeMap[noteId].knowledge_revision = normalizeKnowledgeRevision(
+        noteTreeMap.value[noteId]?.knowledge_revision,
+      )
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap))
     }
   }
@@ -644,18 +748,27 @@ export const useNoteStore = defineStore('notes', () => {
           updatedNote = {
             ...fullNote,
             content: processedContent,
-            updated_at: timestamp
+            updated_at: timestamp,
+            knowledge_revision: normalizeKnowledgeRevision(
+              noteTreeMap.value[noteId]?.knowledge_revision,
+            ),
           }
         } else if (field === 'content') {
           await persistContentAndNodeIndex(note, updatedData as NoteContent, {
             timestamp,
             migrationPlan,
             backupContent: note.content,
+            knowledgeRevision: normalizeKnowledgeRevision(
+              noteTreeMap.value[noteId]?.knowledge_revision,
+            ),
           })
           return updatedData
         } else {
           updateTreeNoteField(updatedNote, field, updatedData)
           updatedNote.updated_at = timestamp
+          updatedNote.knowledge_revision = normalizeKnowledgeRevision(
+            noteTreeMap.value[noteId]?.knowledge_revision,
+          )
         }
         await db.notes.update(noteId, updatedNote)
         await syncNodeIndexForNote(noteId)
@@ -663,7 +776,8 @@ export const useNoteStore = defineStore('notes', () => {
       }
     } catch (error) {
       console.error('更新数据库失败，详细信息：', error)
-      ElMessage.error('Failed to save note to database')
+      toast.error('保存笔记到数据库失败')
+      throw error
     }
   }
 
@@ -725,6 +839,10 @@ export const useNoteStore = defineStore('notes', () => {
       const note = noteTreeMap.value[noteId]
       if (note) {
         const newTimestamp = new Date().toISOString()
+        const knowledgeSourceChanged = field === 'content' || field === 'title' || field === 'All'
+        const nextKnowledgeRevision = knowledgeSourceChanged
+          ? normalizeKnowledgeRevision(note.knowledge_revision) + 1
+          : normalizeKnowledgeRevision(note.knowledge_revision)
         
         let dataToPersist: NoteUpdateValue = updatedData
         let migrationPlan: StableNodeIdPlan | null = null
@@ -754,10 +872,26 @@ export const useNoteStore = defineStore('notes', () => {
             noteTreeMap.value = { ...noteTreeMap.value }
           }
         }
+        note.knowledge_revision = nextKnowledgeRevision
 
         // Always pass the new timestamp to storage updates
         updateNoteToLocalStorage(noteId, field, dataToPersist, newTimestamp)
         await updateNoteToDatabase(noteId, field, dataToPersist, newTimestamp, { migrationPlan })
+
+        const currentState = noteTreeMap.value[noteId]
+        if (
+          (field === 'content' || field === 'title')
+          && currentState?.is_in_knowledge_base
+          && !currentState.is_trash
+        ) {
+          scheduleKnowledgeIndexSync(noteId, field)
+        } else if (
+          field === 'All'
+          || field === 'is_in_knowledge_base'
+          || field === 'is_trash'
+        ) {
+          await syncKnowledgeIndexNow(noteId, field)
+        }
       }
     } catch (error) {
       console.error('更新笔记失败：', error)
@@ -788,7 +922,8 @@ export const useNoteStore = defineStore('notes', () => {
         updated_at: timestamp,
         is_trash: false,
         is_in_knowledge_base: false,
-        is_favorite: false
+        is_favorite: false,
+        knowledge_revision: 1,
       };
 
       const content = prepareStableContent(createEmptyContent()).content;
@@ -817,7 +952,7 @@ export const useNoteStore = defineStore('notes', () => {
       return newNote.id;
     } catch (error) {
       console.error('Failed to create note:', error);
-      ElMessage.error('Failed to create note');
+      toast.error('创建笔记失败');
       throw error;
     }
   }
@@ -869,11 +1004,8 @@ export const useNoteStore = defineStore('notes', () => {
         // Delete associated noteOverview
         await noteOverviewStore.deleteNoteOverview(noteId)
 
-        // Delete associated chatNoteAssociations
-        await docChatStore.deleteAssociationsForNote(noteId)
-
-        // Delete from RAG vector store
-        await window.electronAPI.removeDocumentsFromVectorStore(noteId)
+        // Delete from the RAG index through the durable lifecycle coordinator.
+        await syncKnowledgeIndexNow(noteId, 'permanent-delete')
 
         // Delete from noteVector store
         await window.electronAPI.removeNoteFromVectorStore(noteId)
@@ -887,12 +1019,12 @@ export const useNoteStore = defineStore('notes', () => {
       await new Promise<void>(resolve => setTimeout(resolve, 0));
       
       saveNoteTreeToLocalStorage()
-      syncNotesToDatabase()
+      await syncNotesToDatabase()
       closeNote(noteId);
     } catch (error) {
       console.error(`删除笔记失败，ID: ${noteId}，错误:`, error);
       if (typeof document !== 'undefined') {
-        ElMessage.error('删除笔记失败')
+        toast.error('删除笔记失败')
       }
     }
   }
@@ -912,6 +1044,7 @@ export const useNoteStore = defineStore('notes', () => {
 
   async function clearAllNotes(): Promise<void> {
     try {
+      const noteIds = Object.keys(noteTreeMap.value)
       await db.transaction('rw', db.notes, db.nodeIndex, db.nodeIdMigrations, async () => {
         await db.notes.clear()
         await db.nodeIndex.clear()
@@ -921,10 +1054,13 @@ export const useNoteStore = defineStore('notes', () => {
       openNotes.value = []
       currentNoteId.value = null
       localStorage.removeItem(NOTE_TREE_KEY)
-      ElMessage.success('所有笔记已彻底删除')
+      for (const noteId of noteIds) {
+        await syncKnowledgeIndexNow(noteId, 'clear-all')
+      }
+      toast.success('所有笔记已彻底删除')
     } catch (error) {
       console.error('Failed to clear all notes:', error)
-      ElMessage.error('清空笔记失')
+      toast.error('清空笔记失')
     }
   }
 
@@ -976,15 +1112,21 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = { ...noteTreeMap.value };
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
+      try {
+        await syncKnowledgeIndexNow(noteId, 'trash')
+      } catch (error) {
+        console.error(`Failed to remove trashed note ${noteId} from the knowledge index:`, error)
+        toast.warning('笔记已移入垃圾箱，知识库索引将在后台重试清理')
+      }
       closeNote(noteId);
 
       if (typeof document !== 'undefined') {
-        ElMessage.success('笔记已移入垃圾箱')
+        toast.success('笔记已移入垃圾箱')
       }
     } catch (error) {
       console.error('移动笔记到垃圾箱失败:', error);
       if (typeof document !== 'undefined') {
-        ElMessage.error('移动笔记到垃圾箱失败')
+        toast.error('移动笔记到垃圾箱失败')
       }
     }
   }
@@ -1013,11 +1155,17 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = { ...noteTreeMap.value };
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
+      try {
+        await syncKnowledgeIndexNow(noteId, 'restore')
+      } catch (error) {
+        console.error(`Failed to restore note ${noteId} in the knowledge index:`, error)
+        toast.warning('笔记已恢复，知识库索引将在后台重试同步')
+      }
 
-      ElMessage.success('笔记已从垃圾箱恢复');
+      toast.success('笔记已从垃圾箱恢复');
     } catch (error) {
       console.error('从垃圾箱恢复笔记失败:', error);
-      ElMessage.error('从垃圾箱恢复笔记失败');
+      toast.error('从垃圾箱恢复笔记失败');
     }
   }
 
@@ -1030,7 +1178,7 @@ export const useNoteStore = defineStore('notes', () => {
         .map(note => note.id);
 
       if (trashNoteIds.length === 0) {
-        ElMessage.info('垃圾箱已经是空的');
+        toast.info('垃圾箱已经是空的');
         return;
       }
 
@@ -1044,10 +1192,8 @@ export const useNoteStore = defineStore('notes', () => {
         
         // 2.3 删除相关联数据
         await noteOverviewStore.deleteNoteOverview(noteId);
-        await docChatStore.deleteAssociationsForNote(noteId);
-        
         // 2.4 从向量存储中删除
-        await window.electronAPI.removeDocumentsFromVectorStore(noteId);
+        await syncKnowledgeIndexNow(noteId, 'empty-trash');
         await window.electronAPI.removeNoteFromVectorStore(noteId);
         
         // 2.5 关闭打开的笔记
@@ -1059,10 +1205,10 @@ export const useNoteStore = defineStore('notes', () => {
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
 
-      ElMessage.success(`已清空垃圾箱（${trashNoteIds.length}个笔记）`);
+      toast.success(`已清空垃圾箱（${trashNoteIds.length}个笔记）`);
     } catch (error) {
       console.error('清空垃圾箱失败:', error);
-      ElMessage.error('清空垃圾箱失败');
+      toast.error('清空垃圾箱失败');
     }
   }
 
@@ -1071,15 +1217,15 @@ export const useNoteStore = defineStore('notes', () => {
       const note = noteTreeMap.value[noteId];
       if (note) {
         if (note.is_trash) {
-          ElMessage.warning('不能收藏垃圾箱中的笔记');
+          toast.warning('不能收藏垃圾箱中的笔记');
           return;
         }
         await updateNoteInEditor(noteId, 'is_favorite', !note.is_favorite);
-        ElMessage.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除');
+        toast.success(note.is_favorite ? '已添加到收藏夹' : '已从收藏夹移除');
       }
     } catch (error) {
       console.error('切换收藏状态失败:', error);
-      ElMessage.error('切换收藏状态失败');
+      toast.error('切换收藏状态失败');
     }
   }
 
@@ -1133,27 +1279,19 @@ export const useNoteStore = defineStore('notes', () => {
     }
   }
 
-  // 添加新的状态
-  const processingNotes = ref(new Set<NoteId>());
-  
   async function toggleKnowledgeBaseStatus(noteId: NoteId): Promise<void> {
+    const note = noteTreeMap.value[noteId]
+    if (!note) return
+    const newStatus = !note.is_in_knowledge_base
+    processingNotes.value.add(noteId)
     try {
-      const note = noteTreeMap.value[noteId];
-      if (note) {
-        const newStatus = !note.is_in_knowledge_base;
-        if (newStatus) {
-          processingNotes.value.add(noteId);
-          await ragStore.addDocumentToVectorStore(noteId);
-          // 状态更新将由事件处理器处理
-        } else {
-          await ragStore.removeDocumentFromVectorStore(noteId);
-          await updateNoteInEditor(noteId, 'is_in_knowledge_base', false);
-        }
-      }
+      await updateNoteInEditor(noteId, 'is_in_knowledge_base', newStatus)
+      toast.success(newStatus ? '已添加到知识库' : '已从知识库移除')
     } catch (error) {
-      processingNotes.value.delete(noteId);
       console.error('切换知识库状态失败:', error);
-      ElMessage.error('切换知识库状态失败');
+      toast.error('知识库状态已保存，索引同步将在后台重试');
+    } finally {
+      processingNotes.value.delete(noteId)
     }
   }
 
@@ -1178,7 +1316,8 @@ export const useNoteStore = defineStore('notes', () => {
         parent_id: originalNote.parent_id,
         is_trash: originalNote.is_trash,
         is_favorite: originalNote.is_favorite,
-        is_in_knowledge_base: originalNote.is_in_knowledge_base
+        is_in_knowledge_base: originalNote.is_in_knowledge_base,
+        knowledge_revision: 1,
       };
 
       noteTreeMap.value[newNote.id] = newNote;
@@ -1187,17 +1326,20 @@ export const useNoteStore = defineStore('notes', () => {
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
       await syncNodeIndexForNote(newNote.id)
+      if (newNote.is_in_knowledge_base && !newNote.is_trash) {
+        await syncKnowledgeIndexNow(newNote.id, 'copy')
+      }
 
       const copiedContent = await getNoteContent(newNote.id);
       if (!copiedContent || Object.keys(copiedContent).length === 0) {
         throw new Error('复制的笔记内容为空');
       }
 
-      ElMessage.success('笔记复制成功');
+      toast.success('笔记复制成功');
       return newNote.id;
     } catch (error) {
       console.error('复制笔记失败:', error);
-      ElMessage.error(`复制笔记失败: ${getErrorMessage(error)}`);
+      toast.error(`复制笔记失败: ${getErrorMessage(error)}`);
       throw error;
     }
   }
@@ -1231,10 +1373,10 @@ export const useNoteStore = defineStore('notes', () => {
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
 
-      ElMessage.success('笔记移动成功');
+      toast.success('笔记移动成功');
     } catch (error) {
       console.error('移动笔记失败:', error);
-      ElMessage.error(getErrorMessage(error) || '移动笔记失败');
+      toast.error(getErrorMessage(error) || '移动笔记失败');
       throw error;
     }
   }
@@ -1330,6 +1472,12 @@ export const useNoteStore = defineStore('notes', () => {
       noteTreeMap.value = { ...noteTreeMap.value };
       saveNoteTreeToLocalStorage();
       await syncNotesToDatabase();
+      const results = await Promise.allSettled(
+        noteIds.map((noteId) => syncKnowledgeIndexNow(noteId, 'batch-trash')),
+      )
+      if (results.some((result) => result.status === 'rejected')) {
+        toast.warning('笔记已移入垃圾箱，部分知识库索引将在后台重试清理')
+      }
 
     } catch (error) {
       console.error('批量移动笔记到垃圾箱失败:', error);
@@ -1369,6 +1517,11 @@ export const useNoteStore = defineStore('notes', () => {
     getAllNotes,
     getKnowledgeBaseNotesWithContent,
     getKnowledgeNodeIndexSnapshot,
+    knowledgeIndexSyncStatus,
+    knowledgeIndexRevisions,
+    getKnowledgeIndexFreshness,
+    syncKnowledgeIndexNow,
+    reconcileKnowledgeIndex,
     migrateStableNodeIdsAndNodeIndex,
     rollbackStableNodeIdMigration,
     reenableStableNodeIds,

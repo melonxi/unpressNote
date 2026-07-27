@@ -1,0 +1,102 @@
+[
+  {
+    "id": "obbase-hard-001",
+    "question": "我想整理 Claude Code 资料。请按笔记标题盘点资料库里所有标题含 Claude Code 的笔记：一共几篇、分别是什么？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md", "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md", "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md", "05_自媒体素材库/Claude Code 必改的3个设置.md", "05_自媒体素材库/Claude Code 插件生态：Slash 命令从哪来.md", "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md", "05_自媒体素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "An exhaustive title count needs structured catalog enumeration, not semantic top-k."},
+    "answerJudge": {"referenceAnswer": "The isolated corpus has seven note titles containing Claude Code.", "requiredAssertions": ["7", "Claude Code"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "catalog-enumeration"]
+  },
+  {
+    "id": "obbase-hard-002",
+    "question": "我记得有一篇笔记用 `defer_loading` 解释 Claude Code 的工具延迟加载。请定位这段原话，并说明它解决的是哪两个矛盾、模型靠什么发现完整工具？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The question contains an exact identifier and asks for its local explanatory context."},
+    "answerJudge": {"referenceAnswer": "The note says full MCP schemas are expensive if always sent, but removing them mid-session breaks the cache. It sends lightweight defer_loading stubs and uses ToolSearch to discover and then load full schemas.", "requiredAssertions": ["defer_loading", "ToolSearch", "缓存", "stub"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "exact-identifier", "context-continuation"]
+  },
+  {
+    "id": "obbase-hard-003",
+    "question": "我要把压缩保留规则写进 CLAUDE.md。那篇 Claude Code 架构笔记的 Compact Instructions 按什么顺序要求保留信息？哪类内容可以只留下通过/失败结果？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The exact heading is a navigation anchor, while the ordered policy needs nearby document context."},
+    "answerJudge": {"referenceAnswer": "Preserve architecture decisions, modified files and key changes, verification status, open TODOs and rollback notes, then tool outputs. Tool outputs may be deleted except pass/fail.", "requiredAssertions": ["Architecture decisions", "Modified files", "verification", "TODO", "Tool outputs"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "ordered-context"]
+  },
+  {
+    "id": "obbase-hard-004",
+    "question": "如果要同时避免 Prompt Cache 失效和工具定义把上下文挤满，笔记给出的上下文排布与 Skills 延迟加载方案分别是什么？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md", "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "A comparison across two private notes needs separate evidence for both mechanisms."},
+    "answerJudge": {"referenceAnswer": "Order context from stable system prompt and tools to history/current input. Keep a short stable Skill index in the prefix and append full Skill content only after it is triggered; full MCP schemas can similarly be deferred.", "requiredAssertions": ["系统提示", "工具定义", "Skill", "稳定", "延迟加载"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "cross-document-synthesis"]
+  },
+  {
+    "id": "obbase-hard-005",
+    "question": "跨 session 继续复杂任务时，OpenClaw 的 Handoff 和 nanobot 的长期记忆各解决什么问题？前者应写哪些字段，后者分别落在哪两个文件？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["03_笔记/技术/OpenClaw Session 管理分析与方案.md", "02_Agent学习/知识/nanobot-guides/03_memory.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "This is a cross-document comparison of two distinct continuity mechanisms."},
+    "answerJudge": {"referenceAnswer": "Handoff moves current work to a new session through Task, Context, Scope, Acceptance Criteria and Resources. nanobot persists facts and history in MEMORY.md and HISTORY.md.", "requiredAssertions": ["Task", "Context", "Scope", "Acceptance Criteria", "Resources", "MEMORY.md", "HISTORY.md"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "cross-document-synthesis"]
+  },
+  {
+    "id": "obbase-hard-006",
+    "question": "旅行 Agent 的一次工具调用从用户说“帮我搜东京景点”到前端收到最终回答，依次经过哪些层？工具结果又怎样回到下一次模型调用？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/tool-calling-mechanism.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The exact data flow and five layers are documented only in a project note."},
+    "answerJudge": {"referenceAnswer": "The request goes through API transport, AgentLoop, Anthropic provider, ToolEngine and the concrete tool. ToolResult is appended to messages, then the next model call returns a text summary which is sent via SSE.", "requiredAssertions": ["API", "AgentLoop", "Anthropic", "ToolEngine", "ToolResult", "SSE"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "long-mechanism"]
+  },
+  {
+    "id": "obbase-hard-007",
+    "question": "旅行 Agent 在一次长对话快超上下文时，哪些用户消息绝对不能被实时压缩？压缩后 messages 的重建顺序和保留窗口各是什么？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The query asks for a detailed ordered reconstruction of a private implementation."},
+    "answerJudge": {"referenceAnswer": "User messages containing preference signals such as budget, allergies or must/not must be kept. Rebuild as system, must_keep preferences, summary, then the most recent four messages; the summary retains the latest ten compressible user/assistant snippets capped at 200 characters each.", "requiredAssertions": ["must_keep", "system", "最近 4", "10", "200"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "ordered-context"]
+  },
+  {
+    "id": "obbase-hard-008",
+    "question": "那篇 Claude Code 架构笔记怎样计算 MCP 工具造成的固定上下文成本？请给出单个典型 Server 的工具数量、每个工具的 token、合计范围，以及五个 Server 的总量和占比。",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "This needs several exact numerical claims from one private note."},
+    "answerJudge": {"referenceAnswer": "A typical server has 20–30 tools at roughly 200 tokens each, for 4,000–6,000 tokens; five servers use 25,000 tokens or 12.5%.", "requiredAssertions": ["20-30", "200", "4,000-6,000", "25,000", "12.5%"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "quantitative"]
+  },
+  {
+    "id": "obbase-hard-009",
+    "question": "nanobot 的记忆压缩完整链路里，什么条件会直接 no-op？LLM 正常调用 save_memory 后，哪些文件和指针会怎样更新？",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/nanobot-guides/03_memory.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The condition and post-tool state changes are a detailed private code-path description."},
+    "answerJudge": {"referenceAnswer": "If message count is at most keep_count, consolidate returns True without work. On a save_memory tool call it appends HISTORY.md, overwrites MEMORY.md, and updates session.last_consolidated.", "requiredAssertions": ["keep_count", "save_memory", "HISTORY.md", "MEMORY.md", "last_consolidated"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "state-transition"]
+  },
+  {
+    "id": "obbase-hard-010",
+    "question": "资料库对“工具错误不是终止信号”具体怎么落地？请区分业务 ToolError、未知工具和内部异常分别给模型返回什么，并说明为什么它能继续调整策略。",
+    "expectedNoteIds": [], "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/tool-calling-mechanism.md"],
+    "mustCite": true, "category": "C", "evalSplit": "dev", "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {"decision": "search", "shouldSearch": true, "shouldAnswerFromNotes": true, "rationale": "The distinctions among error branches come from a private implementation note."},
+    "answerJudge": {"referenceAnswer": "Business ToolError preserves its error_code and suggestion, unknown tools return UNKNOWN_TOOL plus the available tools, and unexpected exceptions return INTERNAL_ERROR. All become ToolResult rather than bubbling, so the model sees a recovery hint and can adjust.", "requiredAssertions": ["ToolError", "UNKNOWN_TOOL", "INTERNAL_ERROR", "suggestion", "ToolResult"], "forbiddenAssertions": [], "citationSupport": "required"},
+    "tags": ["obbase-real", "human-authored", "hard", "error-branches"]
+  }
+]

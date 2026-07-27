@@ -29,6 +29,25 @@ export const useAgentProposalStore = defineStore('agentProposal', () => {
   const pendingProposals = computed(() => proposals.value.filter((item) => item.proposalStatus === 'pending'))
   const pendingCount = computed(() => pendingProposals.value.length)
 
+  /**
+   * 提案模式下第二栏选中的那一条（布局 v0.2 §1.4-2）。
+   *
+   * 不持久化：提案本身是短生命周期的待办，重启后应回到「列表里第一条」而不是
+   * 指向一个可能已被接受或拒绝的 id。
+   */
+  const selectedProposalId = ref<string | null>(null)
+
+  /** 选中项失效时（被接受/拒绝/清空）自动落到第一条待审提案。 */
+  const selectedProposal = computed(() => {
+    const list = pendingProposals.value
+    if (list.length === 0) return null
+    return list.find((item) => item.proposalId === selectedProposalId.value) ?? list[0]
+  })
+
+  function select(proposalId: string | null): void {
+    selectedProposalId.value = proposalId
+  }
+
   function upsert(proposal: AgentProposalRecord) {
     const index = proposals.value.findIndex((item) => item.proposalId === proposal.proposalId)
     if (index === -1) proposals.value.unshift(proposal)
@@ -95,5 +114,8 @@ export const useAgentProposalStore = defineStore('agentProposal', () => {
     proposals,
     receiveProposal,
     reject,
+    select,
+    selectedProposal,
+    selectedProposalId,
   }
 })

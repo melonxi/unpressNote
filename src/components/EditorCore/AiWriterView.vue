@@ -50,15 +50,13 @@
             :loading="false"
             :disabled="isGenerating"
           >
-            <send v-if="!isGenerating && !isInterrupted" theme="outline" />
-            <loading
+            <Send v-if="!isGenerating && !isInterrupted" />
+            <LoaderCircle
               v-else-if="isGenerating"
-              theme="outline"
               :class="{ 'icon-spin': true }"
             />
-            <loading
+            <LoaderCircle
               v-else-if="isInterrupted"
-              theme="outline"
               :class="{ 'icon-spin': false }"
             />
           </el-button>
@@ -69,8 +67,8 @@
           @click="handleStopGeneration"
           :disabled="false"
         >
-          <pause-one v-if="isGenerating" theme="outline" />
-          <play v-else theme="outline" />
+          <Pause v-if="isGenerating" />
+          <Play v-else />
         </el-button>
         <el-tooltip content="插入到原文" placement="top">
           <el-button 
@@ -78,7 +76,7 @@
             @click="insertText" 
             :disabled="isGenerating || !generatedText"
           >
-            <edit-one theme="outline"/>
+            <SquarePen/>
           </el-button>
         </el-tooltip>
         <el-tooltip content="创建为生成内容子文档,并引用" placement="top">
@@ -87,7 +85,7 @@
             @click="createSubdocumentAndInsert"
             :disabled="isGenerating || !generatedText"
           >
-            <file-addition-one theme="outline"/>
+            <FilePlus/>
           </el-button>
         </el-tooltip>
         <el-tooltip content="关闭" placement="top">
@@ -97,7 +95,7 @@
             @click="remove" 
             :disabled="isGenerating"
           >
-            <delete-three theme="outline" />
+            <Trash2 />
           </el-button>
         </el-tooltip>
       </div>
@@ -111,13 +109,13 @@
 </template>
 
 <script setup lang="ts">
+import { FilePlus, LoaderCircle, Pause, Play, Send, SquarePen, Trash2 } from 'lucide-vue-next'
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { NodeViewWrapper } from '@tiptap/vue-3'
 import type { NodeViewProps } from '@tiptap/core'
 import { ElButton, ElInput, ElDropdown, ElDropdownMenu, ElDropdownItem, ElTooltip, ElSelect, ElOption, type InputInstance } from 'element-plus'
-import { DeleteThree, EditOne, FileAdditionOne, Send, Loading, PauseOne, Play } from '@icon-park/vue-next'
+import { toast } from '@/services/feedback'
 import Text from '@/components/Text.vue'
-import { ElMessage } from 'element-plus'
 import TurndownService from 'turndown'
 
 import { useAIStore } from '@/store/aiChatStore'
@@ -158,7 +156,7 @@ const generatedText = ref(getNodeAttribute('generatedText')) // 生成的文本
 const textContainer = ref<HTMLElement | null>(null) // 生成文本的容器引用
 const promptInput = ref<InputInstance | null>(null)
 
-// Add new refs and data
+// Plus new refs and data
 const selectedPromptType = ref<PromptType>('custom')
 const promptTypes: Array<{ label: string; value: PromptType }> = [
   { label: '自定义提示', value: 'custom' },
@@ -174,7 +172,7 @@ const promptTypes: Array<{ label: string; value: PromptType }> = [
 const includeTitle = ref(true)
 const includeContent = ref(true)
 
-// Add new computed property for dynamic placeholder
+// Plus new computed property for dynamic placeholder
 const getInputPlaceholder = computed(() => {
   if (selectedPromptType.value === 'custom') {
     const referenceText = includeTitle.value && includeContent.value
@@ -320,7 +318,7 @@ const handleStopGeneration = () => {
     isGenerating.value = false;
     isInterrupted.value = true;
     isGenerationComplete.value = false;
-    ElMessage.info('生成已停止');
+    toast.info('生成已停止');
   } else if (isInterrupted.value) {
     // 如果已经中断，则调用 generateText 而不是直接调用 continueGeneration
     generateText();
@@ -336,7 +334,7 @@ function scrollGeneratedText(): void {
 
 const generateText = async (forceRegenerate = false) => {
   if (!prompt.value.trim() && selectedPromptType.value === 'custom') {
-    ElMessage.warning('请先输入一些想法，让AI帮你生成')
+    toast.warning('请先输入一些想法，让AI帮你生成')
     return
   }
   
@@ -384,11 +382,11 @@ const generateText = async (forceRegenerate = false) => {
     logState('Generation completed');
     if (result.error) {
       console.error('生成文本时发生错误:', result.error)
-      ElMessage.error(`生成文本失败: ${result.error}`)
+      toast.error(`生成文本失败: ${result.error}`)
     }
   } catch (error) {
     console.error('生成文本失败:', error)
-    ElMessage.error('生成文本失败')
+    toast.error('生成文本失败')
     logState('Generation failed');
   } finally {
     isGenerating.value = false
@@ -419,11 +417,11 @@ const continueGeneration = async (finalPrompt: string) => {
     isGenerationComplete.value = result.isComplete;
     if (result.error) {
       console.error('继续生成文本时发生错误:', result.error);
-      ElMessage.error(`继续生成文本失败: ${result.error}`);
+      toast.error(`继续生成文本失败: ${result.error}`);
     }
   } catch (error) {
     console.error('继续生成文本失败:', error);
-    ElMessage.error('继续生成文本失败');
+    toast.error('继续生成文本失败');
   } finally {
     isGenerating.value = false;
   }
@@ -435,7 +433,7 @@ const htmlToMarkdown = (html: string): string => {
   return turndownService.turndown(html);
 }
 
-// Add this helper function to detect if text is markdown
+// Plus this helper function to detect if text is markdown
 const isMarkdown = (text: string): boolean => {
   // Basic markdown indicators
   const markdownPatterns = [
@@ -456,7 +454,7 @@ const isMarkdown = (text: string): boolean => {
 const insertText = () => {
   if (!props.editor || !generatedText.value) {
     console.warn('编辑器实例不可用或没有生成的文本')
-    ElMessage.warning('没有可插入的文本')
+    toast.warning('没有可插入的文本')
     return
   }
 
@@ -478,7 +476,7 @@ const insertText = () => {
     .run()
   
   console.info('AI 写作助手内容已插入')
-  ElMessage.success('文本已插入')
+  toast.success('文本已插入')
 }
 
 // 移除AI写作助手节点
@@ -512,7 +510,7 @@ const remove = () => {
 const createSubdocumentAndInsert = async () => {
   try {
     if (!generatedText.value) {
-      ElMessage.warning('没有生成内容可插入')
+      toast.warning('没有生成内容可插入')
       return
     }
     // 1. 根据生成内容生成标题
@@ -553,10 +551,10 @@ const createSubdocumentAndInsert = async () => {
       .unsetAllMarks()
       .run()
 
-    ElMessage.success('子文档已创建并插入链接')
+    toast.success('子文档已创建并插入链接')
   } catch (error) {
     console.error('创建子文档失败:', error)
-    ElMessage.error('创建子文档失败，请重试')
+    toast.error('创建子文档失败，请重试')
   }
 }
 

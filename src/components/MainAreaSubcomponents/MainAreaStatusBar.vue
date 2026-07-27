@@ -3,52 +3,34 @@
     <!-- 左侧区域：笔记标题和补全状态 -->
     <div class="left-section">
       <span class="status-item title-item">
-        <writing-fluently-icon theme="outline" v-if="noteStore.currentNote" />
+        <Pencil v-if="noteStore.currentNote" />
         {{ statusMessage }}
       </span>
       <transition name="fade">
         <span class="status-item" v-if="autocompleteStatus">
-          <loading-one-icon v-if="isLoading" theme="outline" class="loading-icon" />
+          <LoaderCircle v-if="isLoading" class="loading-icon" />
           {{ autocompleteStatus }}
         </span>
       </transition>
     </div>
     
-    <!-- 右侧区域：保存状态和按钮组 -->
+    <!-- 右侧区域：字数统计。
+         原先这里还有一个开合信息面板的按钮，已随入口收敛撤掉 ——
+         上下文抽屉的唯一开关现在在窗口头 AppTitleBar 上。 -->
     <div class="right-section">
       <span class="status-item">
         {{ characterStats }}
       </span>
-      <div class="button-group">
-        <el-tooltip
-          :content="isInfoAreaVisible ? '关闭信息面板' : '打开信息面板'"
-          placement="top"
-          effect="dark"
-          :show-arrow="false"
-        >
-          <span class="status-item button" @click="toggleInfoArea" :class="{ 'active': isInfoAreaVisible }">
-            <info-icon theme="outline" />
-          </span>
-        </el-tooltip>
-      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, inject, ref, onMounted, onUnmounted, type Ref } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useNoteStore, useGlobalStore, useLayoutStore } from '@/store'
-import { Info as InfoIcon, Save as SaveIcon, Edit as WritingFluentlyIcon, Loading as LoadingOneIcon } from '@icon-park/vue-next'
-import { ElTooltip } from 'element-plus'
-
+import { LoaderCircle, Pencil } from 'lucide-vue-next'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
+import { useNoteStore, useGlobalStore } from '@/store'
 const noteStore = useNoteStore()
 const globalStore = useGlobalStore()
-
-// 笔记信息已从编辑器下方的横向面板迁到右侧的上下文栏，这里改为切换该栏。
-const layoutStore = useLayoutStore()
-const { showContext: isInfoAreaVisible } = storeToRefs(layoutStore)
-const toggleInfoArea = layoutStore.toggleContext
 
 const statusMessage = computed(() => {
   return noteStore.currentNote ? `${noteStore.currentNote.title}` : ''
@@ -115,25 +97,6 @@ onUnmounted(() => {
 }
 
 .title-item {
-}
-
-.button-group {
-  display: flex;
-  gap: 1px;
-}
-
-.button {
-  cursor: pointer;
-  padding: 3px 5px;
-  margin: 1px;
-  border-radius: 4px;
-  transition: all 0.3s ease;
-}
-
-.button:hover,
-.button.active {
-  background-color: var(--foreground-20);
-  box-shadow: var(--shadow-minimal);
 }
 
 /* 添加渐隐动画 */

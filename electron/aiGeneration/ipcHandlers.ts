@@ -5,12 +5,13 @@ const { isCompiledElectronDirectory } = require('../runtimePaths')
 const { generateChatCompletion, streamChatCompletion } = require('./generationClient')
 const { buildSearchKnowledgeTool } = require('./tools/searchKnowledge')
 const { buildKeywordSearchNotesTool } = require('./tools/keywordSearchNotes')
-const { buildReadNoteTool } = require('./tools/readNote')
 const { buildAssessEvidenceTool } = require('./tools/assessEvidence')
 const { buildGetContextTool } = require('./tools/getContext')
 const { buildSearchExactTool } = require('./tools/searchExact')
+const { buildListDocumentsTool } = require('./tools/listDocuments')
 const { normalizeCatalog } = require('./tools/knowledgeCatalog')
 const { createCorpusAccessSession } = require('./tools/corpusAccessSession')
+const { resolveAgenticTaskBudgetProfile } = require('./tools/taskBudgetProfile')
 const { deriveCompleteness } = require('./tools/assessmentEngine')
 const { runGroundedRetrieval } = require('./groundedRetrieval')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
@@ -43,6 +44,7 @@ interface AiStreamOptions extends RecordValue {
   noteId?: string
   maxSteps?: number
   knowledgeCatalog?: unknown
+  agenticContractVersion?: 'v2' | 'v3'
 }
 
 interface AiStreamPayload extends RecordValue {
@@ -69,6 +71,9 @@ interface RagVectorLike {
 
 interface KnowledgeCatalogDocument {
   id: string
+  sourceRevision?: string | null
+  indexRevision?: string | null
+  freshnessStatus?: 'fresh' | 'stale' | 'syncing' | 'unknown'
 }
 
 interface KnowledgeCatalog {
@@ -91,10 +96,169 @@ interface LoadedDependencies {
 
 interface CorpusSnapshot {
   question?: unknown
-  attempts?: unknown
+  attempts?: Array<{
+    toolName?: unknown
+    status?: unknown
+    total?: unknown
+    returned?: unknown
+    truncated?: unknown
+    exhaustive?: unknown
+    proof?: unknown
+  }>
   scope?: unknown
   latestAssessment?: RecordValue | null
+  freshness?: RecordValue | null
+  budget?: RecordValue | null
   evidence: Array<{ citationId?: unknown }>
+}
+
+interface AgenticRuntimeSession {
+  getRuntimeState(): {
+    hasKnowledgeAttempt: boolean
+    budgetExhausted: boolean
+    noProgress: boolean
+    deadlineExceeded: boolean
+    authorizedNoteIds: string[]
+  }
+  getBudgetSnapshot?(): {
+    profile?: { id?: unknown }
+    retrievalAttemptsRemaining?: unknown
+    contextReadsRemaining?: unknown
+    enumerationPagesRemaining?: unknown
+  }
+  getSnapshot?(): CorpusSnapshot
+}
+
+function asRecord(value: unknown): RecordValue {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value as RecordValue
+    : {}
+}
+
+function stepCreatedProposal(steps: unknown): boolean {
+  return (Array.isArray(steps) ? steps : []).some((step) => (
+    (Array.isArray(asRecord(step).toolResults) ? asRecord(step).toolResults as unknown[] : [])
+      .some((result) => {
+        const record = asRecord(result)
+        const output = asRecord(record.output ?? record.result)
+        return output.status === 'proposed'
+      })
+  ))
+}
+
+export function resolveAgenticContractVersion(value: unknown): 'v2' | 'v3' {
+  if (value === 'v2' || value === 'v3') return value
+  return process.env.AIDOC_AGENTIC_RAG_CONTRACT === 'v2' ? 'v2' : 'v3'
+}
+
+/**
+ * toolChoice 恒为 'auto'，不再对「用户点名了某篇笔记」的场景下发 'required'。
+ *
+ * DeepSeek V4（v4-flash / v4-pro）默认常驻思考模式，思考模式会以 HTTP 400
+ * 拒收 tool_choice="required"，整个请求直接失败，用户看到的就是 Agent 一个字
+ * 都回不出来。见 deepseek-ai/DeepSeek-V3#1376。
+ *
+ * 去掉这个强制并不会放松安全性：先检索的要求写在系统提示里，而真正兜底的是
+ * finalAnswerGuard —— 没有证据时 answerPolicy 会判 abstain_no_evidence，
+ * 回答照样会被替换掉。'required' 原本只是一层锦上添花的保险。
+ */
+export function createAgenticPrepareStep({
+  session,
+  initialTools,
+}: {
+  session: AgenticRuntimeSession
+  initialTools: string[]
+}) {
+  const stableInitialTools = [...new Set(initialTools)]
+  return ({ steps = [] }: { steps?: unknown[] } = {}) => {
+    const state = session.getRuntimeState()
+    if (
+      stepCreatedProposal(steps)
+      || state.budgetExhausted
+      || state.noProgress
+      || state.deadlineExceeded
+    ) {
+      return { activeTools: [], toolChoice: 'auto' as const }
+    }
+
+    const budget = session.getBudgetSnapshot?.()
+    const snapshot = session.getSnapshot?.()
+    const completeness = snapshot
+      ? deriveCompleteness({
+        question: snapshot.question,
+        attempts: snapshot.attempts,
+        scope: snapshot.scope,
+        freshness: snapshot.freshness,
+      })
+      : null
+    const retrievalRemaining = Number(budget?.retrievalAttemptsRemaining)
+    const contextRemaining = Number(budget?.contextReadsRemaining)
+    const enumerationRemaining = Number(budget?.enumerationPagesRemaining)
+    const profileId = String(budget?.profile?.id || '')
+    const hasDeterministicTool = stableInitialTools.some((toolName) => (
+      ['searchExact', 'listDocuments', 'queryNodes'].includes(toolName)
+    ))
+    const reserveLastRetrievalForDeterministicCheck = (
+      ['verify', 'enumerate'].includes(profileId)
+      && hasDeterministicTool
+      && Number.isFinite(retrievalRemaining)
+      && retrievalRemaining <= 1
+    )
+    const knowledgeTools = new Set([
+      'searchKnowledge',
+      'searchNotes',
+      'keywordSearchNotes',
+      'searchExact',
+      'listDocuments',
+      'queryNodes',
+      'getContext',
+      'assessEvidence',
+    ])
+    const semanticRetrievalTools = new Set([
+      'searchKnowledge',
+      'searchNotes',
+      'keywordSearchNotes',
+    ])
+    const deterministicTools = new Set(['searchExact', 'listDocuments', 'queryNodes'])
+    const activeTools = stableInitialTools.filter((toolName) => (
+      !['proposeAppendToNote', 'proposeEditNote'].includes(toolName)
+      || state.authorizedNoteIds.length > 0
+    )).filter((toolName) => {
+      if (completeness?.proven && knowledgeTools.has(toolName)) return false
+      if (toolName === 'getContext' && contextRemaining === 0) return false
+      if (
+        ['searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact'].includes(toolName)
+        && retrievalRemaining === 0
+      ) return false
+      if (deterministicTools.has(toolName) && enumerationRemaining === 0) return false
+      if (reserveLastRetrievalForDeterministicCheck && semanticRetrievalTools.has(toolName)) return false
+      return true
+    })
+    return { activeTools, toolChoice: 'auto' as const }
+  }
+}
+
+export function deriveAgentAnswerPolicy(
+  snapshot: Pick<CorpusSnapshot, 'attempts' | 'evidence'>,
+  completeness: { proven?: unknown } | null = null,
+) {
+  const knowledgeAttempted = (snapshot.attempts || []).some((attempt) => (
+    ['searchKnowledge', 'searchExact', 'keywordSearchNotes', 'listDocuments', 'queryNodes']
+      .includes(String(attempt?.toolName || ''))
+  ))
+  if (!knowledgeAttempted) return null
+  if (completeness?.proven) return 'answer_from_evidence'
+  return snapshot.evidence.length ? 'answer_supported_parts_only' : 'abstain_no_evidence'
+}
+
+export function resolveAgenticStepCount(requested: unknown, profileMaximum: unknown): number {
+  const maximum = Number.isInteger(Number(profileMaximum)) && Number(profileMaximum) > 0
+    ? Number(profileMaximum)
+    : 6
+  const normalizedRequested = Number.isInteger(Number(requested)) && Number(requested) > 0
+    ? Number(requested)
+    : maximum
+  return Math.min(normalizedRequested, maximum)
 }
 
 function field(value: unknown, key: string): unknown {
@@ -220,8 +384,12 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
 
     let toolsParam
     let stopWhenParam
-    let hardFallbackParam = false
+    let prepareStepParam
+    let activeToolsParam: string[] | undefined
     let agentFinalGuard = null
+    let getContextAvailableForPrompt = false
+    let catalogToolsAvailableForPrompt = false
+    let listDocumentsAvailableForPrompt = false
 
     if (useAgentic) {
       const ragVector = typeof getRagVector === 'function' ? getRagVector() : null
@@ -238,70 +406,67 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           ? payload.messages.filter((message: ChatMessagePayload) => message && (message.role === 'user' || message.role === 'assistant'))
           : []
         const noteIdHint = typeof payload?.options?.noteId === 'string' ? payload.options.noteId : null
+        const contractVersion = resolveAgenticContractVersion(payload?.options?.agenticContractVersion)
         const currentQuestion = [...history].reverse().find((message) => message.role === 'user')?.content || ''
         const catalog = normalizeCatalog(payload?.options?.knowledgeCatalog) as KnowledgeCatalog
-        const catalogScope = catalog.documents.length
+        const catalogSnapshotAvailable = Array.isArray(payload?.options?.knowledgeCatalog)
+        const catalogScope = catalogSnapshotAvailable
           ? {
               kind: 'document_set',
               documentIds: catalog.documents.map((document: KnowledgeCatalogDocument) => document.id),
               corpusRevision: catalog.corpusRevision,
             }
           : null
-        const readNoteAvailable = process.env.AIDOC_READNOTE_ENABLE === '1'
-          && process.env.AIDOC_READNOTE_DISABLE !== '1'
-        const keywordSearchAvailable = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
+        const keywordSearchEnabled = process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
           && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1'
-        const hardFallbackEnabled = readNoteAvailable
-          && process.env.AIDOC_READNOTE_HARD_FALLBACK_ENABLE === '1'
-          && process.env.AIDOC_READNOTE_HARD_FALLBACK_DISABLE !== '1'
-        const assessEvidenceAvailable = process.env.AIDOC_ASSESS_EVIDENCE_ENABLE === '1'
+        const assessEvidenceEnabled = process.env.AIDOC_ASSESS_EVIDENCE_ENABLE === '1'
           && process.env.AIDOC_ASSESS_EVIDENCE_DISABLE !== '1'
         const catalogToolsAvailable = catalog.documents.length > 0
           && process.env.AIDOC_AGENT_CATALOG_TOOLS_DISABLE !== '1'
+        const listDocumentsAvailable = catalogSnapshotAvailable
+          && process.env.AIDOC_AGENT_CATALOG_TOOLS_DISABLE !== '1'
+          && process.env.AIDOC_LIST_DOCUMENTS_DISABLE !== '1'
         const getContextAvailable = catalogToolsAvailable
           && process.env.AIDOC_GET_CONTEXT_DISABLE !== '1'
+        const keywordSearchAvailable = contractVersion === 'v2'
+          && keywordSearchEnabled
+          && !catalogToolsAvailable
+        const assessEvidenceAvailable = contractVersion === 'v2' && assessEvidenceEnabled
+        getContextAvailableForPrompt = getContextAvailable
+        catalogToolsAvailableForPrompt = catalogToolsAvailable
+        listDocumentsAvailableForPrompt = listDocumentsAvailable
+        const taskBudgetProfile = resolveAgenticTaskBudgetProfile(currentQuestion)
         const corpusSession = createCorpusAccessSession({
-          maxFollowUps: 2,
           noteIdHint,
           scope: catalogScope,
           question: typeof currentQuestion === 'string' ? currentQuestion : '',
+          catalog: catalog.documents,
+          budgetProfile: {
+            id: taskBudgetProfile.id,
+            reason: taskBudgetProfile.reason,
+          },
+          budgets: taskBudgetProfile.budgets,
         })
 
         const searchKnowledge = buildSearchKnowledgeTool({
           tool: deps.tool,
           z,
           ragVector,
-          getHistory: () => history,
-          generate: makeToolGenerate(payload.profile, controller.signal),
-          standaloneQuery: deps.standaloneQuery,
-          expandQuery: deps.expandQuery,
           toEvidenceList: deps.toEvidenceList,
-          noteIdHint,
           getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
-          getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
           session: corpusSession,
-          readNoteAvailable,
           signal: controller.signal,
+          contractVersion,
         })
-
-        const readNote = readNoteAvailable
-          ? buildReadNoteTool({
-              tool: deps.tool,
-              z,
-              ragVector,
-              session: corpusSession,
-              keywordToolAvailable: keywordSearchAvailable,
-            })
-          : null
 
         const getContext = getContextAvailable
           ? buildGetContextTool({
-              tool: deps.tool,
-              z,
-              ragVector,
-              session: corpusSession,
-              keywordToolAvailable: keywordSearchAvailable,
-            })
+            tool: deps.tool,
+            z,
+            ragVector,
+            session: corpusSession,
+            contractVersion,
+          })
           : null
 
         const keywordSearchNotes = keywordSearchAvailable
@@ -333,49 +498,80 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
               session: corpusSession,
               ragVector,
               catalog: catalog.documents,
+              contractVersion,
+            })
+          : null
+        const listDocuments = listDocumentsAvailable
+          ? buildListDocumentsTool({
+              tool: deps.tool,
+              z,
+              session: corpusSession,
+              catalog: catalog.documents,
+              contractVersion,
             })
           : null
         // 提案式写工具（里程碑 3 + 里程碑 6 切片 A）：只产出提案，不执行写入，由渲染侧确认后执行。
         const proposeCreateNote = buildProposeCreateNoteTool({ tool: deps.tool, z })
-        const proposeAppendToNote = buildProposeAppendToNoteTool({ tool: deps.tool, z })
-        const proposeEditNote = buildProposeEditNoteTool({ tool: deps.tool, z })
+        const proposeAppendToNote = buildProposeAppendToNoteTool({
+          tool: deps.tool,
+          z,
+          isTargetAuthorized: (noteId: string) => corpusSession.isAuthorized(noteId),
+        })
+        const proposeEditNote = buildProposeEditNoteTool({
+          tool: deps.tool,
+          z,
+          isTargetAuthorized: (noteId: string) => corpusSession.isAuthorized(noteId),
+          isOriginalTextAuthorized: (noteId: string, originalText: string) => (
+            corpusSession.getEvidence().some((item: { noteId?: unknown; content?: unknown }) => (
+              item.noteId === noteId && String(item.content || '').includes(originalText)
+            ))
+          ),
+        })
 
         toolsParam = {
           searchKnowledge,
-          ...(readNote ? { readNote } : {}),
           ...(getContext ? { getContext } : {}),
           ...(keywordSearchNotes ? { keywordSearchNotes } : {}),
           ...(assessEvidence ? { assessEvidence } : {}),
           ...(searchExact ? { searchExact } : {}),
-          // listDocuments/queryNodes implementations are intentionally retained,
-          // but they are not part of the default Agent tool surface yet.
+          ...(listDocuments ? { listDocuments } : {}),
+          // queryNodes is intentionally retained but remains outside the
+          // Agent tool surface until its node snapshot is wired and validated.
           proposeCreateNote,
           proposeAppendToNote,
           proposeEditNote,
         }
+        activeToolsParam = Object.keys(toolsParam)
+        prepareStepParam = createAgenticPrepareStep({
+          session: corpusSession,
+          initialTools: activeToolsParam,
+        })
         agentFinalGuard = () => {
           const snapshot = corpusSession.getSnapshot() as CorpusSnapshot
           const completeness = deriveCompleteness({
             question: snapshot.question,
             attempts: snapshot.attempts,
             scope: snapshot.scope,
+            freshness: snapshot.freshness,
           })
+          const answerPolicy = deriveAgentAnswerPolicy(snapshot, completeness)
           return {
             enforce: true,
-            evidenceState: snapshot.latestAssessment
-              ? { ...snapshot.latestAssessment, completeness }
-              : { answerPolicy: null, completeness },
+            evidenceState: {
+              answerPolicy,
+              completeness,
+              freshness: snapshot.freshness,
+              budget: snapshot.budget,
+            },
             citationIds: snapshot.evidence
               .map((item: { citationId?: unknown }) => Number(item?.citationId))
               .filter(Number.isInteger),
+            evidence: snapshot.evidence,
           }
         }
         const maxSteps = payload.options?.maxSteps
-        const stepCount = typeof maxSteps === 'number' && Number.isInteger(maxSteps) && maxSteps > 0
-          ? maxSteps
-          : 6
+        const stepCount = resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)
         stopWhenParam = typeof deps.stepCountIs === 'function' ? deps.stepCountIs(stepCount) : undefined
-        hardFallbackParam = hardFallbackEnabled
       } catch (error) {
         event.sender.send('aiGeneration:error', { requestId, error: serializeError(error) })
         activeRequests.delete(requestId)
@@ -387,17 +583,16 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
       ? [{
           role: 'system',
           content: buildAgenticSystemPrompt({
-            readNoteAvailable: process.env.AIDOC_READNOTE_ENABLE === '1'
-              && process.env.AIDOC_READNOTE_DISABLE !== '1',
+            contractVersion: resolveAgenticContractVersion(payload?.options?.agenticContractVersion),
+            activeToolNames: activeToolsParam || [],
+            contextToolAvailable: getContextAvailableForPrompt,
             keywordSearchAvailable: process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
               && process.env.AIDOC_KEYWORD_SEARCH_DISABLE !== '1',
             knowledgeToolName: 'searchKnowledge',
             assessEvidenceAvailable: process.env.AIDOC_ASSESS_EVIDENCE_ENABLE === '1'
               && process.env.AIDOC_ASSESS_EVIDENCE_DISABLE !== '1',
-            catalogToolsAvailable: Array.isArray(payload?.options?.knowledgeCatalog)
-              && payload.options.knowledgeCatalog.length > 0
-              && process.env.AIDOC_AGENT_CATALOG_TOOLS_DISABLE !== '1',
-            listDocumentsAvailable: false,
+            catalogToolsAvailable: catalogToolsAvailableForPrompt,
+            listDocumentsAvailable: listDocumentsAvailableForPrompt,
             queryNodesAvailable: false,
           }),
         }, ...(payload.messages || [])]
@@ -412,7 +607,8 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
       messages: messagesForStream,
       tools: toolsParam,
       stopWhen: stopWhenParam,
-      hardFallbackEnabled: hardFallbackParam,
+      prepareStep: prepareStepParam,
+      activeTools: activeToolsParam,
       signal: controller.signal,
       onToken: (token: unknown) => {
         event.sender.send('aiGeneration:chunk', { requestId, token })
@@ -423,9 +619,26 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
       onToolResult: (result: unknown) => {
         event.sender.send('aiGeneration:tool-result', { requestId, ...serializeToolResult(result) })
       },
+      onStepFinish: (step: unknown) => {
+        const record = asRecord(step)
+        event.sender.send('aiGeneration:step-finish', {
+          requestId,
+          toolCallCount: Array.isArray(record.toolCalls) ? record.toolCalls.length : 0,
+          toolResultCount: Array.isArray(record.toolResults) ? record.toolResults.length : 0,
+        })
+      },
     })
       .then((result: unknown) => {
-        event.sender.send('aiGeneration:done', { requestId, result })
+        event.sender.send('aiGeneration:done', {
+          requestId,
+          result: useAgentic
+            ? {
+                ...asRecord(result),
+                agenticContractVersion: resolveAgenticContractVersion(payload?.options?.agenticContractVersion),
+                agenticPromptVersion: 3,
+              }
+            : result,
+        })
       })
       .catch((error: unknown) => {
         event.sender.send('aiGeneration:error', {

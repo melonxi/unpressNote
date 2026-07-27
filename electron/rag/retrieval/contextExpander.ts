@@ -1,5 +1,6 @@
 import { estimateTokens as estimateTokensShared } from '../tokenEstimate'
 import type { RagCandidate } from './types'
+import { decodeHeadingPathFromStorage } from '../headingPathStorage'
 
 export const DEFAULT_WINDOW_N = 1
 export const DEFAULT_MAX_EXPANDED_TOKENS = 1200
@@ -114,10 +115,10 @@ function headingPrefix(level: unknown): string {
 
 function normalizeHeadingPath(value: unknown): string[] {
   if (value == null) return []
-  if (Array.isArray(value)) return value.map(String)
-  if (typeof value === 'string') return [value]
+  if (Array.isArray(value)) return decodeHeadingPathFromStorage(value).map(String)
+  if (typeof value === 'string') return decodeHeadingPathFromStorage([value]).map(String)
   if (typeof (value as Iterable<unknown>)[Symbol.iterator] !== 'function') return []
-  return Array.from(value as Iterable<unknown>).map(String)
+  return decodeHeadingPathFromStorage(Array.from(value as Iterable<unknown>)).map(String)
 }
 
 function renderHeadingContext(headingPath: unknown): string {

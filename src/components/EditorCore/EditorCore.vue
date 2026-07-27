@@ -131,6 +131,13 @@ import NoteOutline from './NoteOutline.vue'
 import CharacterCount from '@tiptap/extension-character-count'
 import { ResizableImage } from './extensions/ResizableImage'
 import { StableNodeId } from './extensions/StableNodeId'
+import emitter from '@/utils/eventBus'
+import {
+  clearNoteSearchNavigation,
+  peekNoteSearchNavigation,
+  type NoteSearchNavigationTarget,
+} from '@/services/search/searchNavigation'
+import { searchHighlightPluginKey } from './extensions/SearchHighlight'
 
 const router = useRouter();
 const globalStore = useGlobalStore();
@@ -403,6 +410,8 @@ const editor = useEditor({
       showOutline.value = viewState.showOutline
 
       updateNoteLinkTooltips()
+      const pendingSearchTarget = peekNoteSearchNavigation(props.noteId)
+      if (pendingSearchTarget) navigateToSearchTarget(pendingSearchTarget)
     })
   },
   onDestroy: () => {
@@ -462,6 +471,33 @@ const addImageFromFile = (file: File): void => {
 
 const editorRef = ref<HTMLElement | null>(null);
 const bubbleMenuRef = ref<InstanceType<typeof BubbleMenuContent> | null>(null);
+
+const navigateToSearchTarget = (target: NoteSearchNavigationTarget): void => {
+  const activeEditor = editor.value
+  if (!activeEditor || activeEditor.isDestroyed || target.noteId !== props.noteId) return
+
+  activeEditor.commands.updateSearch(target.query)
+  const matches = searchHighlightPluginKey.getState(activeEditor.state)?.matches ?? []
+  const targetMatch = target.position === null
+    ? matches[0]
+    : [...matches].sort((a, b) => (
+      Math.abs(a.from - target.position!) - Math.abs(b.from - target.position!)
+    ))[0]
+
+  if (targetMatch) {
+    activeEditor
+      .chain()
+      .focus()
+      .setTextSelection({ from: targetMatch.from, to: targetMatch.to })
+      .scrollIntoView()
+      .run()
+  }
+  clearNoteSearchNavigation(target)
+};
+
+const handleSearchNavigation = (target: NoteSearchNavigationTarget): void => {
+  navigateToSearchTarget(target)
+}
 
 interface BubbleMenuShouldShowProps {
   editor: Editor
@@ -544,6 +580,7 @@ onMounted(() => {
 
   document.addEventListener('mousemove', updateTooltipPosition);
   document.addEventListener('copy', handleCopy);
+  emitter.on('navigate-to-note-match', handleSearchNavigation)
 });
 
 onUnmounted(() => {
@@ -557,6 +594,7 @@ onUnmounted(() => {
 
   document.removeEventListener('mousemove', updateTooltipPosition);
   document.removeEventListener('copy', handleCopy);
+  emitter.off('navigate-to-note-match', handleSearchNavigation)
 });
 
 const setNoteLink = (noteId: string): void => {
@@ -1002,10 +1040,10 @@ if (typeof window !== 'undefined') {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 8px 10px 8px 13px;
   background: var(--background);
-  border: 1px solid var(--foreground-10);
-  border-radius: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
   box-shadow: var(--shadow-medium);
 
   .ai-rewrite-review-hint {
@@ -1015,42 +1053,71 @@ if (typeof window !== 'undefined') {
 
   .ai-rewrite-btn {
     border: none;
-    border-radius: 6px;
-    padding: 5px 14px;
+    border-radius: var(--radius-component);
+    padding: 6px 12px;
     font-size: var(--app-text-sm);
     cursor: pointer;
-    transition: opacity 0.15s;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
 
-    &:hover { opacity: 0.85; }
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
 
     &--accept {
-      background: var(--success);
+      background: var(--foreground);
       color: var(--background);
+
+      &:hover {
+        background: var(--foreground-80);
+      }
     }
 
     &--reject {
       background: var(--foreground-5);
       color: var(--foreground-70);
+
+      &:hover {
+        background: var(--foreground-10);
+        color: var(--foreground);
+      }
     }
   }
 }
 
 .editor-content-wrapper {
-  flex-grow: 1;
+  min-height: 0;
+  flex: 1;
   overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
 }
 
 .editor-core-content {
-  height: 100%;
+  min-height: 100%;
 }
 
-.ProseMirror {
+.editor-core-content .ProseMirror {
+  box-sizing: border-box;
+  width: min(100%, 824px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 34px 32px 120px;
   outline: none;
-  padding-left: 32px;
-  padding-right: 32px;
+  color: var(--foreground);
+  caret-color: var(--foreground);
+  font-family: var(--font-sans);
+  font-size: 1.0667rem;
+  line-break: strict;
+  line-height: 1.78;
+  overflow-wrap: break-word;
+  text-rendering: optimizeLegibility;
+  word-break: break-word;
 }
 
-.ProseMirror p.is-editor-empty:first-child::before {
+.editor-core-content .ProseMirror p.is-editor-empty:first-child::before {
   color: var(--foreground-muted);
   content: attr(data-placeholder);
   float: left;
@@ -1058,50 +1125,88 @@ if (typeof window !== 'undefined') {
   pointer-events: none;
 }
 
-/* 标题样式优化 */
-h1, h2, h3, h4, h5, h6 {
-  line-height: 1.3;
-  font-weight: 600;
-  margin-top: 1.4em;
-  margin-bottom: 0.5em;
+.editor-core-content .ProseMirror > *:first-child {
+  margin-top: 0;
 }
 
-h1 { font-size: 2.0em; margin-top: 2em; }
-h2 { font-size: 1.5em; margin-top: 1.8em; }
-h3 { font-size: 1.25em; margin-top: 1.6em; }
-h4, h5, h6 { font-size: 1em; margin-top: 1.4em; }
+.editor-core-content .ProseMirror p {
+  margin: 0.72em 0;
+}
+
+.editor-core-content .ProseMirror h1,
+.editor-core-content .ProseMirror h2,
+.editor-core-content .ProseMirror h3,
+.editor-core-content .ProseMirror h4,
+.editor-core-content .ProseMirror h5,
+.editor-core-content .ProseMirror h6 {
+  color: var(--foreground);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+
+.editor-core-content .ProseMirror h1 {
+  margin: 1.9em 0 0.65em;
+  font-size: var(--app-text-2xl);
+}
+
+.editor-core-content .ProseMirror h2 {
+  margin: 1.75em 0 0.6em;
+  font-size: var(--app-text-xl);
+}
+
+.editor-core-content .ProseMirror h3 {
+  margin: 1.6em 0 0.55em;
+  font-size: var(--app-text-lg);
+}
+
+.editor-core-content .ProseMirror h4,
+.editor-core-content .ProseMirror h5,
+.editor-core-content .ProseMirror h6 {
+  margin: 1.45em 0 0.5em;
+  font-size: var(--app-text-md);
+}
+
+.editor-core-content .ProseMirror strong {
+  font-weight: 680;
+}
 
 /* 代码和预格式化文本样式 */
-code {
-  background-color: var(--foreground-10);
+.editor-core-content .ProseMirror code:not(pre code) {
+  background-color: var(--foreground-5);
   color: var(--foreground);
-  padding: 0.2em 0.4em;
-  border-radius: var(--radius);
-  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
-  font-size: 85%;
+  padding: 0.15em 0.36em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-component-sm);
+  font-family: var(--font-mono);
+  font-size: 0.88em;
   break-inside: avoid;
   box-decoration-break: clone;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
-code:hover {
-  background-color: var(--foreground-20);
+.editor-core-content .ProseMirror code:not(pre code):hover {
+  background-color: var(--foreground-10);
 }
 
-/* 原先这里是 .dark-theme code，但全项目从未有元素挂过该类，规则永远不生效。
-   现由上面的 foreground 阶梯统一处理，明暗自动适配，无需单独分支。 */
-
-pre {
+.editor-core-content .ProseMirror pre {
+  position: relative;
+  margin: 1.4em 0;
+  padding: 1rem 1.1rem;
+  overflow-x: auto;
+  border: 1px solid var(--code-border);
   background: var(--code-bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   color: var(--code-fg);
-  font-family: 'JetBrainsMono', monospace;
-  padding: 0.75rem 1rem;
+  font-family: var(--font-mono);
+  line-height: 1.65;
+  tab-size: 2;
 
   code {
     background: none;
     color: inherit;
-    font-size: 0.8rem;
+    font-size: var(--app-text-sm);
     padding: 0;
   }
 
@@ -1146,7 +1251,7 @@ pre {
 
   .hljs-keyword,
   .hljs-selector-tag {
-    color: color-mix(in oklab, var(--accent) 45%, var(--background));
+    color: var(--code-keyword);
   }
 
   .hljs-emphasis {
@@ -1158,89 +1263,136 @@ pre {
   }
 }
 
-/* 其他样式 */
-mark {
-  background-color: color-mix(in oklab, var(--info) 18%, transparent);
-  border-radius: 2px;
-  padding: 0 2px;
-}
-
-blockquote {
-  border-left: 3px solid var(--foreground-20);
-  padding-left: 1em;
-  color: var(--foreground-60);
-  margin: 1em 0;
-}
-
-hr {
-  border: none;
-  border-top: 1px solid var(--border);
-  margin: 2em 0;
-}
-
-/* List styles */
-ul, ol {
-  padding-left: 1.5em;
-  margin: 0.5em 0 1em;
-
-  li {
-    margin: 0.5em 0;
+.editor-core-content {
+  mark {
+    background-color: color-mix(in oklab, var(--info) 18%, transparent);
+    border-radius: 2px;
+    color: inherit;
+    padding: 0 2px;
   }
-}
 
-/* Task list styles */
-ul[data-type="taskList"] {
-  list-style: none;
-  padding: 0;
+  blockquote {
+    margin: 1.35em 0;
+    padding: 0.75em 1em;
+    border-left: 3px solid var(--foreground-30);
+    border-radius: 0 var(--radius-component) var(--radius-component) 0;
+    background: var(--foreground-3);
+    color: var(--foreground-muted);
 
-  li {
-    position: relative;
-    padding-left: 24px;
-    min-height: 24px;
-    margin: 0.25em 0;
-
-    > label {
-      position: absolute;
-      left: 0;
-      top: 2px;
-      width: 16px;
-      height: 16px;
+    p:first-child {
+      margin-top: 0;
     }
 
-    > div {
-      margin: 0;
+    p:last-child {
+      margin-bottom: 0;
     }
+  }
 
-    input[type="checkbox"] {
-      cursor: pointer;
-      width: 16px;
-      height: 16px;
-      border: 2px solid var(--foreground-20);
-      border-radius: 3px;
-      background-color: transparent;
-      transition: all 0.2s;
-      margin: 0;
-      padding: 0;
-      appearance: none;
-      -webkit-appearance: none;
-      -moz-appearance: none;
+  hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 2.2em 0;
+  }
 
-      &:checked {
-        background-color: var(--accent);
-        border-color: var(--accent);
+  ul, ol {
+    margin: 0.75em 0 1em;
+    padding-left: 1.45em;
+
+    li {
+      margin: 0.32em 0;
+      padding-left: 0.18em;
+
+      &::marker {
+        color: var(--foreground-50);
+      }
+
+      p {
+        margin: 0.2em 0;
+      }
+    }
+  }
+
+  ul[data-type="taskList"] {
+    list-style: none;
+    padding: 0;
+
+    li {
+      position: relative;
+      min-height: 26px;
+      margin: 0.38em 0;
+      padding-left: 27px;
+
+      > label {
+        position: absolute;
+        left: 0;
+        top: 4px;
+        display: grid;
+        width: 17px;
+        height: 17px;
+        place-items: center;
+      }
+
+      > div {
+        margin: 0;
+      }
+
+      input[type="checkbox"] {
+        box-sizing: border-box;
+        width: 17px;
+        height: 17px;
+        margin: 0;
+        padding: 0;
+        border: 1.5px solid var(--foreground-30);
+        border-radius: var(--radius-component-sm);
+        background-color: transparent;
+        appearance: none;
+        cursor: pointer;
+        transition:
+          background-color var(--duration-fast) var(--ease-standard),
+          border-color var(--duration-fast) var(--ease-standard),
+          transform var(--duration-fast) var(--ease-standard);
+
+        &:checked {
+          border-color: var(--foreground);
+          background-color: var(--foreground);
+          box-shadow: inset 0 0 0 3px var(--background);
+        }
+
+        &:active {
+          transform: scale(0.88);
+        }
+
+        &:focus-visible {
+          outline: 2px solid var(--ring);
+          outline-offset: 2px;
+        }
+      }
+
+      p {
+        margin: 0;
+        line-height: 1.65;
       }
     }
 
-    p {
+    li[data-checked="true"] > div {
+      color: var(--foreground-subtle);
+      text-decoration: line-through;
+      text-decoration-color: var(--foreground-30);
+    }
+
+    ul[data-type="taskList"] {
       margin: 0;
-      line-height: 1.5;
+      padding-left: 1.5em;
     }
   }
 
-
-  ul[data-type="taskList"] {
-    padding-left: 1.5em;
-    margin: 0;
+  .katex-display {
+    margin: 1.5em 0;
+    padding: 1em;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-component);
+    background: var(--foreground-2);
   }
 }
 
@@ -1258,42 +1410,52 @@ ul[data-type="taskList"] {
 }
 
 .image-input-container {
+  display: flex;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
   background-color: var(--background);
-  padding: 24px;
-  border-radius: 3px;
-  box-shadow: color-mix(in oklch, var(--foreground) 5%, transparent) 0px 0px 0px 1px, color-mix(in oklch, var(--foreground) 10%, transparent) 0px 3px 6px, color-mix(in oklch, var(--foreground) 20%, transparent) 0px 9px 24px;
+  box-shadow: var(--shadow-hero);
   position: relative;
   z-index: calc(var(--z-modal) + 1);
 
   input {
-    padding: 8px 12px;
-    width: 300px;
-    border: 1px solid var(--foreground-20);
-    border-radius: 3px;
+    width: min(360px, 48vw);
+    padding: 8px 10px;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-component);
+    outline: none;
+    background: transparent;
+    color: var(--foreground);
     font-size: var(--app-text-sm);
-    transition: border-color 0.2s;
+    transition:
+      border-color var(--duration-fast) var(--ease-standard),
+      box-shadow var(--duration-fast) var(--ease-standard);
 
     &:focus {
-      border-color: var(--accent);
-      outline: none;
+      border-color: var(--ring);
+      box-shadow: 0 0 0 2px var(--foreground-5);
     }
   }
 
 
   button {
-    padding: 8px 14px;
+    min-height: var(--component-height);
+    padding: 0 12px;
     cursor: pointer;
-    background-color: var(--accent);
+    background-color: var(--foreground);
     color: var(--background);
     border: none;
-    border-radius: var(--radius);
+    border-radius: var(--radius-component);
     font-size: var(--app-text-sm);
     font-weight: 500;
-    transition: background-color 0.2s;
-    margin-left: 8px;
+    transition:
+      background-color var(--duration-fast) var(--ease-standard),
+      color var(--duration-fast) var(--ease-standard);
+    margin-left: 6px;
 
     &:hover {
-      background-color: color-mix(in oklab, var(--accent) 55%, var(--background));
+      background-color: var(--foreground-80);
     }
 
     &:last-child {
@@ -1307,75 +1469,70 @@ ul[data-type="taskList"] {
   }
 }
 
-.ProseMirror {
-  .bubble-menu {
-    display: flex;
-    background-color: var(--background);
-    border-radius: 5px;
-    box-shadow: 0 3px 5px color-mix(in oklch, var(--foreground) 10%, transparent);
-    padding: 5px;
-    transition: opacity 0.3s;
-
-    &__button {
-      background: none;
-      border: none;
-      color: var(--code-bg);
-      font-size: var(--app-text-sm);
-      font-weight: 500;
-      padding: 2px 6px;
-      margin: 0 2px;
-      border-radius: 3px;
-      cursor: pointer;
-      transition: background-color 0.2s;
-
-      &:hover {
-        background-color: var(--foreground-3);
-      }
-
-      &.is-active {
-        background-color: var(--foreground-10);
-      }
-    }
-  }
-}
-
 .editor-image {
+  display: block;
   max-width: 100%;
   height: auto;
+  margin: 1.4em auto;
+  border-radius: var(--radius-component);
+
   &.ProseMirror-selectednode {
-    outline: 2px solid var(--accent);
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
   }
 }
 
 .ProseMirror {
+  .tableWrapper {
+    margin: 1.4em 0;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-component);
+  }
+
   table {
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     margin: 0;
     overflow: hidden;
     table-layout: fixed;
     width: 100%;
 
     td, th {
-      border: 2px solid var(--foreground-20);
+      border: 0;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
       box-sizing: border-box;
-      min-width: 1em;
-      padding: 3px 5px;
+      min-width: 7.5rem;
+      padding: 8px 10px;
       position: relative;
-      vertical-align: top;
+      vertical-align: middle;
+      font-size: var(--app-text-sm);
 
       > * {
-        margin-bottom: 0;
+        margin: 0;
       }
     }
 
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    td:last-child,
+    th:last-child {
+      border-right: 0;
+    }
+
     th {
-      background-color: var(--foreground-3);
-      font-weight: bold;
+      background-color: var(--foreground-5);
+      color: var(--foreground-muted);
+      font-size: var(--app-text-xs);
+      font-weight: 680;
       text-align: left;
     }
 
     .selectedCell:after {
-      background: color-mix(in oklab, var(--accent) 25%, transparent);
+      background: color-mix(in oklab, var(--accent) 14%, transparent);
       content: '';
       left: 0;
       right: 0;
@@ -1454,8 +1611,9 @@ ul[data-type="taskList"] {
     color: var(--foreground);
     cursor: pointer;
     position: relative;
-    border-radius: 4px;
-    background-color:  var(--gray-3);
+    border-radius: var(--radius-component-sm);
+    background-color: var(--foreground-5);
+    box-shadow: inset 0 -1px 0 var(--foreground-20);
 
 
     &:hover::after {
@@ -1465,7 +1623,7 @@ ul[data-type="taskList"] {
       top: var(--tooltip-y, 0);
       transform: translate(-50%, -100%);
       margin-top: -8px;
-      background-color: var(--gray-5);
+      background-color: var(--foreground);
       color: var(--background);
       padding: 8px 12px;
       border-radius: 4px;
@@ -1494,6 +1652,9 @@ ul[data-type="taskList"] {
   .editor-link {
     color: var(--accent);
     text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--accent) 45%, transparent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
     cursor: pointer;
     position: relative;
 
@@ -1556,14 +1717,14 @@ ul[data-type="taskList"] {
     }
 
     &::before {
-      content: 'Tab ->';
+      content: 'Tab';
       font-size: var(--app-text-xs);
       margin-right: 4px;
       opacity: 0.5;
     }
 
     &::after {
-      content: 'Press Tab to accept';
+      content: '按 Tab 接受建议';
       position: absolute;
       top: -20px;
       left: 50%;
@@ -1600,12 +1761,54 @@ ul[data-type="taskList"] {
     background-color: color-mix(in oklab, var(--info) 80%, transparent);
   }
 }
+
+.tippy-box[data-theme~='aidoc-editor'] {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.tippy-box[data-theme~='aidoc-editor'] > .tippy-content {
+  padding: 0;
+}
+
+.tippy-box[data-theme~='aidoc-editor'] > .tippy-arrow {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .editor-core-content .ProseMirror {
+    padding: 26px 24px 100px;
+    font-size: var(--app-text-base);
+  }
+
+  .ai-rewrite-review-bar {
+    right: 16px;
+    bottom: 16px;
+    left: 16px;
+    justify-content: flex-end;
+    transform: none;
+  }
+
+  .ai-rewrite-review-hint {
+    margin-right: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-core-content .ProseMirror code,
+  .editor-core-content input[type="checkbox"],
+  .ai-rewrite-btn,
+  .image-input-container input,
+  .image-input-container button {
+    transition: none;
+  }
+
+  .ProseMirror .ProseMirror-gapcursor::after {
+    animation: none;
+  }
+}
 </style>
-
-
-
-
-
 
 
 

@@ -2,6 +2,7 @@ import {
   createTransformersEmbeddings,
   type TransformersEmbeddingConfig,
 } from '../embedding/transformersEmbeddings'
+import { encodeHeadingPathForStorage } from '../rag/headingPathStorage'
 
 export interface RagIndexDocument {
   pageContent: string
@@ -30,7 +31,8 @@ export interface DocumentEmbeddings {
 }
 
 export interface RagIndexTable {
-  add(records: RagIndexRecord[]): Promise<unknown>
+  add(records: unknown): Promise<unknown>
+  schema?(): Promise<unknown>
 }
 
 export type VectorWorkerProgress =
@@ -68,11 +70,21 @@ export function normalizeDocumentMetadata(doc: RagIndexDocument, index: number):
     timestamp: requireFiniteMetadataNumber(metadata, 'timestamp', index),
     chunkindex: requireFiniteMetadataNumber(metadata, 'chunkIndex', index),
     chunkid: String(requireMetadataValue(metadata, 'chunkId', index)),
-    headingpath: Array.isArray(metadata.headingPath) ? metadata.headingPath : [],
+    headingpath: encodeHeadingPathForStorage(metadata.headingPath),
     blocktype: String(requireMetadataValue(metadata, 'blockType', index)),
     tokenestimate: requireFiniteMetadataNumber(metadata, 'tokenEstimate', index),
     contenthash: String(requireMetadataValue(metadata, 'contentHash', index)),
   }
+}
+
+async function toTypedLanceRecords(table: RagIndexTable, records: RagIndexRecord[]): Promise<unknown> {
+  if (typeof table.schema !== 'function') return records
+  const schema = await table.schema()
+  if (!schema) return records
+  const lance = require('@lancedb/lancedb') as { makeArrowTable?: (rows: RagIndexRecord[], options: { schema: unknown }) => unknown }
+  return typeof lance.makeArrowTable === 'function'
+    ? lance.makeArrowTable(records, { schema })
+    : records
 }
 
 export async function processDocumentsInline({
@@ -107,7 +119,7 @@ export async function processDocumentsInline({
     text: document.pageContent,
     ...normalized[index],
   }))
-  await table.add(records)
+  await table.add(await toTypedLanceRecords(table, records))
   onProgress?.({ stage: 'done' })
   return { added: records.length }
 }

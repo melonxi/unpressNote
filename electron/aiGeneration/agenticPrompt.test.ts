@@ -1,7 +1,12 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
 
-const { AGENTIC_SYSTEM_PROMPT, buildAgenticSystemPrompt } = require('./agenticPrompt')
+const {
+  AGENTIC_SYSTEM_PROMPT,
+  POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT,
+  assertPromptToolsAreActive,
+  buildAgenticSystemPrompt,
+} = require('./agenticPrompt')
 
 test('agentic prompt requires abstention when note-existence search has no evidence', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /我的笔记里有没有/)
@@ -63,14 +68,6 @@ test('agentic prompt tells model to trust searchNotes readiness fields', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /abstain_no_evidence/)
 })
 
-test('agentic prompt makes readHint override enough and blocks reading no-evidence guesses', () => {
-  const prompt = buildAgenticSystemPrompt({ readNoteAvailable: true })
-  assert.match(prompt, /readHint.*优先于.*readiness/)
-  assert.match(prompt, /readHint\.requiresRead: true.*必须调用一次 `readNote`/)
-  assert.match(prompt, /即使 readiness 是 enough 也不能跳过/)
-  assert.match(prompt, /不要读取主题相似但判定无证据的笔记/)
-})
-
 test('agentic prompt resolves deictic app and tool questions as current-note questions', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /这个 App/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /当前笔记主题/)
@@ -95,16 +92,23 @@ test('agentic prompt treats multi-part user questions as one searchNotes budget'
   assert.match(AGENTIC_SYSTEM_PROMPT, /一次 `searchNotes`/)
 })
 
-test('readNote kill switch removes the readNote instructions from the prompt', () => {
-  const enabled = buildAgenticSystemPrompt({ readNoteAvailable: true })
-  const disabled = buildAgenticSystemPrompt({ readNoteAvailable: false })
-  assert.match(enabled, /`readNote`/)
-  assert.doesNotMatch(disabled, /`readNote`/)
+test('production context prompt treats searchKnowledge contextTargets as navigation-only anchors', () => {
+  const prompt = buildAgenticSystemPrompt({
+    knowledgeToolName: 'searchKnowledge',
+    contextToolAvailable: true,
+    catalogToolsAvailable: true,
+  })
+  assert.match(prompt, /contextTargets.*导航锚点/)
+  assert.match(prompt, /不是必须补读或建议补读/)
+  assert.match(prompt, /noteId 和 anchorChunkId/)
+  assert.match(prompt, /opaque nextCursor（不透明分页游标/)
+  assert.doesNotMatch(prompt, /contextHandoff/)
+  assert.doesNotMatch(prompt, /`readNote`/)
 })
 
 test('keywordSearchNotes instructions are injected only when the tool is registered', () => {
-  const enabled = buildAgenticSystemPrompt({ readNoteAvailable: false, keywordSearchAvailable: true })
-  const disabled = buildAgenticSystemPrompt({ readNoteAvailable: false, keywordSearchAvailable: false })
+  const enabled = buildAgenticSystemPrompt({ keywordSearchAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ keywordSearchAvailable: false })
   assert.match(enabled, /`keywordSearchNotes`/)
   assert.match(enabled, /判别性字面词/)
   assert.doesNotMatch(disabled, /`keywordSearchNotes`/)
@@ -113,11 +117,24 @@ test('keywordSearchNotes instructions are injected only when the tool is registe
 test('v2 agent prompt consistently names searchKnowledge in extension instructions', () => {
   const prompt = buildAgenticSystemPrompt({
     knowledgeToolName: 'searchKnowledge',
-    readNoteAvailable: true,
+    contextToolAvailable: true,
     keywordSearchAvailable: true,
   })
-  assert.match(prompt, /searchKnowledge\/readNote/)
+  assert.match(prompt, /`searchKnowledge`/)
+  assert.match(prompt, /`getContext` 是上下文接续工具/)
   assert.doesNotMatch(prompt, /\bsearchNotes\b/)
+  assert.doesNotMatch(prompt, /readiness/)
+  assert.doesNotMatch(prompt, /answerPolicy/)
+  assert.doesNotMatch(prompt, /contextHandoff/)
+})
+
+test('v2 agent prompt owns query planning and evidence coverage decisions', () => {
+  const prompt = buildAgenticSystemPrompt({ knowledgeToolName: 'searchKnowledge' })
+  assert.match(prompt, /不会替你改写 query/)
+  assert.match(prompt, /最多 4 条 query/)
+  assert.match(prompt, /subgoalId/)
+  assert.match(prompt, /retrievalMatches/)
+  assert.match(prompt, /semantic top-k 不能证明/)
 })
 
 test('queryNodes instructions are visible only when the structured node tool is registered', () => {
@@ -130,7 +147,36 @@ test('queryNodes instructions are visible only when the structured node tool is 
 
 test('listDocuments instructions are visible only when the document-list tool is registered', () => {
   const enabled = buildAgenticSystemPrompt({ catalogToolsAvailable: true, listDocumentsAvailable: true })
-  const disabled = buildAgenticSystemPrompt({ catalogToolsAvailable: true, listDocumentsAvailable: false })
+  const emptyCatalog = buildAgenticSystemPrompt({ catalogToolsAvailable: false, listDocumentsAvailable: true })
+  const disabled = buildAgenticSystemPrompt({ catalogToolsAvailable: false, listDocumentsAvailable: false })
   assert.match(enabled, /`listDocuments`/)
+  assert.match(enabled, /数量可以直接依据精确 total/)
+  assert.match(emptyCatalog, /`listDocuments`/)
   assert.doesNotMatch(disabled, /`listDocuments`/)
+})
+
+test('V3 prompt contains the cross-tool invariants and generic evidence sufficiency rules', () => {
+  const prompt = buildAgenticSystemPrompt({
+    contractVersion: 'v3',
+    activeToolNames: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
+  })
+  assert.equal(prompt, POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT)
+  assert.match(prompt, /1\..*用户笔记/)
+  assert.match(prompt, /8\..*待确认提案/)
+  assert.match(prompt, /候选证据/)
+  assert.match(prompt, /total=0/)
+  assert.match(prompt, /大于 0/)
+  assert.match(prompt, /保留调用额度/)
+  assert.match(prompt, /整篇最终回答都不要出现/)
+  assert.match(prompt, /这个项目/)
+  assert.doesNotMatch(prompt, /queries|queryId|subgoalId|contextTargets|nextCursor/)
+  assert.doesNotMatch(prompt, /searchNotes|keywordSearchNotes|assessEvidence/)
+})
+
+test('prompt/tool contract rejects references outside the active tool subset', () => {
+  assert.doesNotThrow(() => assertPromptToolsAreActive('Use `searchKnowledge`.', ['searchKnowledge']))
+  assert.throws(
+    () => assertPromptToolsAreActive('Use `searchExact`.', ['searchKnowledge']),
+    /inactive tools: searchExact/,
+  )
 })

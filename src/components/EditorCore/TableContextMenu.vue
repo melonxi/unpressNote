@@ -126,7 +126,7 @@ const menuPosition = computed<CSSProperties>(() => {
   const editorRect = editorContainer.getBoundingClientRect();
   
   // Get menu dimensions
-  const menuWidth = 200; // min-width from CSS
+  const menuWidth = 240; // min-width from CSS
   const menuHeight = 300; // approximate max height
   
   // Calculate initial position relative to editor container
@@ -157,17 +157,18 @@ const menuPosition = computed<CSSProperties>(() => {
 <style lang="scss" scoped>
 .table-context-menu {
   position: absolute;
-  background-color: var(--foreground-3);
-  border-radius: 8px;
-  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
-  padding: 4px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  background-color: var(--background);
+  box-shadow: var(--shadow-hero);
   z-index: var(--z-dropdown);
-  min-width: 200px;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  min-width: 240px;
+  font-family: var(--font-sans);
   max-height: calc(100% - 20px);
   overflow-y: auto;
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .menu-column {
@@ -185,24 +186,26 @@ const menuPosition = computed<CSSProperties>(() => {
 
 .group-title {
   font-size: var(--app-text-2xs);
-  font-weight: 500;
-  color: var(--foreground-muted);
-  padding: 2px 6px;
-  margin-bottom: 2px;
+  font-weight: 720;
+  color: var(--foreground-subtle);
+  padding: 5px 7px 4px;
+  margin-bottom: 1px;
+  letter-spacing: 0.08em;
 }
 
 .table-context-menu button {
   display: block;
   width: 100%;
-  padding: 3px 6px;
+  padding: 7px;
   text-align: left;
   background: none;
   border: none;
+  border-radius: var(--radius-component-sm);
   cursor: pointer;
-  font-size: var(--app-text-xs);
+  font-size: var(--app-text-sm);
   color: var(--foreground);
-  transition: background-color 0.1s ease;
-  line-height: 1.5;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+  line-height: 1.35;
   margin-bottom: 0;
 }
 
@@ -223,5 +226,11 @@ const menuPosition = computed<CSSProperties>(() => {
   height: 1px;
   background-color: var(--foreground-10);
   margin: 4px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .table-context-menu button {
+    transition: none;
+  }
 }
 </style>

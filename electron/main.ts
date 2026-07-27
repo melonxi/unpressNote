@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, nativeTheme } = require('electron');
 const path = require('path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
@@ -17,7 +17,6 @@ applyEvalUserDataOverride(app, process.env);
 
 const ragVector = require('./RagVector');
 const noteVectorStore = require('./noteVector');
-const chatVectorStore = require('./chatVector');
 const { clipWebContent } = require('./clipper');
 const { registerAiGenerationIpc } = require('./aiGeneration');
 const modelManifest = require('./inference/modelManifest');
@@ -93,6 +92,49 @@ function writeSettings(obj: Settings): void {
   fs.writeFileSync(settingsPath(), JSON.stringify(obj, null, 2));
 }
 
+async function cleanupLegacyChatVectorIndex(): Promise<void> {
+  const directory = path.join(app.getPath('userData'), 'LanceDB', 'chatVectorStore');
+  await Promise.all([
+    directory,
+    `${directory}.bak`,
+  ].map((target) => fs.promises.rm(target, { recursive: true, force: true })));
+}
+
+/**
+ * 窗口头（渲染层 AppTitleBar）的高度，必须与 tokens.css 的 --titlebar-height
+ * 一致：macOS 靠它算交通灯的垂直居中，Windows/Linux 靠它定 overlay 高度。
+ */
+const TITLE_BAR_HEIGHT = 44;
+/** overlay 底色透明，让渲染层的画布色透出来，系统只画符号。 */
+const TITLE_BAR_OVERLAY_COLOR = 'rgba(0, 0, 0, 0)';
+const TITLE_BAR_SYMBOL_LIGHT = '#3d3d42';
+const TITLE_BAR_SYMBOL_DARK = '#e8e8ea';
+
+/**
+ * 按平台产出窗口 chrome 配置。
+ *
+ * 两个分支不能合并：macOS 用 hiddenInset 保留原生交通灯，只把它挪到 44px 条的
+ * 垂直中心；Windows/Linux 没有可保留的原生按钮，改用 titleBarOverlay 让系统把
+ * 最小化/最大化/关闭画在透明覆盖层上，由渲染层为其右侧留出空位。
+ */
+function titleBarOptions(dark: boolean): Record<string, unknown> {
+  if (process.platform === 'darwin') {
+    return {
+      titleBarStyle: 'hiddenInset',
+      // y = (44 - 16) / 2：交通灯组连同 hover 环高约 16px。
+      trafficLightPosition: { x: 16, y: 14 },
+    };
+  }
+  return {
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: TITLE_BAR_OVERLAY_COLOR,
+      symbolColor: dark ? TITLE_BAR_SYMBOL_DARK : TITLE_BAR_SYMBOL_LIGHT,
+      height: TITLE_BAR_HEIGHT,
+    },
+  };
+}
+
 // 单例：在 app.whenReady 阶段创建，整个进程共享
 let modelManager: ModelManagerLike | null = null;
 let inferenceClient: InferenceClientLike | null = null;
@@ -107,7 +149,6 @@ function markRetrievalSuccess(): void {
   retrievalVerifiedThisSession = true;
   purgeStaleBackupsAfterVerifiedRetrieval([
     ragVector.vectorStoreDirectory,
-    chatVectorStore.vectorStoreDirectory,
     noteVectorStore.vectorStoreDirectory,
   ]).catch((error: unknown) => console.warn('purge .bak failed:', errorMessage(error)));
 }
@@ -122,6 +163,9 @@ function createWindow (): void {
     height: 900,
     minWidth: 780,
     minHeight: 600,
+    // 首帧用系统外观近似：渲染层的主题偏好存在 localStorage，主进程读不到。
+    // 渲染层挂载后会通过 window:setOverlayTheme 回写精确值。
+    ...titleBarOptions(nativeTheme.shouldUseDarkColors),
     webPreferences: {
       preload: resolvePreloadPath(__dirname),
       contextIsolation: true,
@@ -172,6 +216,20 @@ function createWindow (): void {
     notifyVectorStatus(status);
   });
 
+  /**
+   * 全屏状态要推给渲染层：macOS 进全屏后交通灯移走，AppTitleBar 左侧那 78px
+   * 让位区必须同步归零，否则整条内容会凭空右偏。
+   *
+   * did-finish-load 里补发一次当前值，是因为渲染层订阅发生在首帧之后 ——
+   * 若窗口以全屏启动（系统恢复上次会话），那两个事件早就错过了。
+   */
+  const sendFullScreen = (value: boolean): void => {
+    if (!window.isDestroyed()) window.webContents.send('window:fullscreen', value);
+  };
+  window.on('enter-full-screen', () => sendFullScreen(true));
+  window.on('leave-full-screen', () => sendFullScreen(false));
+  window.webContents.on('did-finish-load', () => sendFullScreen(window.isFullScreen()));
+
   installSessionSecurity(window.webContents.session);
   installWebContentsSecurity(window.webContents, { preventTopLevelNavigation: true });
   window.webContents.on('did-attach-webview', (_event, webContents) => {
@@ -191,11 +249,13 @@ function createWindow (): void {
 async function initializeVectorStores(embeddingConfig: unknown): Promise<void> {
   await ragVector.initialize(embeddingConfig);
   await noteVectorStore.initialize(embeddingConfig);
-  await chatVectorStore.initialize(embeddingConfig);
 }
 
 app.whenReady().then(() => {
   console.log('App ready');
+  cleanupLegacyChatVectorIndex().catch((error: unknown) => {
+    console.warn('[migration] failed to remove legacy chat vector index:', errorMessage(error));
+  });
   createWindow();
 
   proposalBridge = createProposalBridge({
@@ -266,11 +326,29 @@ app.whenReady().then(() => {
   registerAiGenerationIpc(ipcMain, {
     getRagVector: () => ragVector,
   });
+
+  /**
+   * 暗色下回写 Windows/Linux 的窗口控件符号色。
+   *
+   * 这些按钮由系统绘制，不受 CSS 变量影响，主题一变就必须显式改 symbolColor，
+   * 否则暗色背景上会留下一组深色的最小化/关闭符号。macOS 的交通灯自适应外观，
+   * 直接短路返回。
+   */
+  ipcMain.handle('window:setOverlayTheme', (_event: unknown, dark: boolean) => {
+    if (process.platform === 'darwin') return false;
+    if (!mainWindow || mainWindow.isDestroyed()) return false;
+    mainWindow.setTitleBarOverlay({
+      color: TITLE_BAR_OVERLAY_COLOR,
+      symbolColor: dark ? TITLE_BAR_SYMBOL_DARK : TITLE_BAR_SYMBOL_LIGHT,
+      height: TITLE_BAR_HEIGHT,
+    });
+    return true;
+  });
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 
-  // 初始化向量存储，包括RAG、笔记摘要记录、聊天记录摘要记录
+  // 初始化RAG正文索引和笔记摘要索引
   ipcMain.handle('initializeVectorStores', async (event, embeddingConfig) => {
     try {
       await initializeVectorStores(embeddingConfig);
@@ -414,70 +492,6 @@ app.whenReady().then(() => {
     }
   });
 
-  // 添加聊天记录到聊天记录摘要记录向量存储
-  ipcMain.handle('addChatToVectorStore', async (event, chatId, summary) => {
-    try {
-      await chatVectorStore.addChat(chatId, summary);
-      return true;
-    } catch (error) {
-      console.error('Error adding chat to vector store:', error);
-      throw error;
-    }
-  });
-
-  // 从聊天记录摘要记录向量存储中移除聊天记录
-  ipcMain.handle('removeChatFromVectorStore', async (event, chatId) => {
-    try {
-      await chatVectorStore.removeChat(chatId);
-      return true;
-    } catch (error) {
-      console.error('Error removing chat from vector store:', error);
-      throw error;
-    }
-  });
-
-  // 更新聊天记录摘要记录
-  ipcMain.handle('updateChatToVectorStore', async (event, chatId, newSummary) => {
-    try {
-      await chatVectorStore.updateChat(chatId, newSummary);
-      return true;
-    } catch (error) {
-      console.error('Error updating chat:', error);
-      throw error;
-    }
-  });
-
-  // 搜索相似聊天记录
-  ipcMain.handle('searchSimilarChats', async (event, query, k) => {
-    try {
-      return await chatVectorStore.searchSimilarChats(query, k);
-    } catch (error) {
-      console.error('Error searching similar chats:', error);
-      throw error;
-    }
-  });
-
-  // 检查聊天记录是否存在于向量存储中
-  ipcMain.handle('hasChatInVectorStore', async (event, chatId) => {
-    try {
-      return await chatVectorStore.hasChat(chatId);
-    } catch (error) {
-      console.error('Error checking chat existence:', error);
-      throw error;
-    }
-  });
-
-  // 完整删除聊天记录摘要记录向量存储库
-  ipcMain.handle('deleteSavedChatIndex', async () => {
-    try {
-      await chatVectorStore.deleteSavedChatIndex();
-      return chatVectorStore.vectorStoreDirectory;
-    } catch (error) {
-      console.error('Error deleting saved index:', error);
-      throw error;
-    }
-  });
-
   // 剪切网页内容
   ipcMain.handle('clip-web-content', async (event, url) => {
     const progressCallback = (status: unknown): void => {
@@ -503,13 +517,11 @@ app.whenReady().then(() => {
   // 索引重建 IPC
   ipcMain.handle('rag:needsRebuild', async () => checkAnyStoreNeedsRebuild([
     ragVector.vectorStoreDirectory,
-    chatVectorStore.vectorStoreDirectory,
     noteVectorStore.vectorStoreDirectory,
   ]));
   ipcMain.handle('rag:rebuild', async () => {
     const stores = [
       buildRebuildStoreAdapter('rag', ragVector),
-      buildRebuildStoreAdapter('chat', chatVectorStore),
       buildRebuildStoreAdapter('note', noteVectorStore),
     ].filter(Boolean);
     await runIndexRebuild({

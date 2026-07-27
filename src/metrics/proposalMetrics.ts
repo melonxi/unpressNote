@@ -232,7 +232,7 @@ export function percentile(values: readonly unknown[], percentileValue: number):
 }
 
 function summarizeToolCalls(toolCalls: readonly ToolCallLike[]) {
-  const counts = { searchNotes: 0, readNote: 0, keywordSearchNotes: 0, other: 0 }
+  const counts = { searchNotes: 0, getContext: 0, keywordSearchNotes: 0, other: 0 }
   const retrievalLatencies: number[] = []
   for (const call of toolCalls) {
     const toolName = typeof call.toolName === 'string' ? call.toolName : ''
@@ -240,7 +240,7 @@ function summarizeToolCalls(toolCalls: readonly ToolCallLike[]) {
       ? toolName as keyof typeof counts
       : 'other'
     counts[name] += 1
-    if (['searchNotes', 'readNote', 'keywordSearchNotes'].includes(toolName)) {
+    if (['searchNotes', 'getContext', 'keywordSearchNotes'].includes(toolName)) {
       const traceMs = getTraceTotalMs(call.trace)
       const elapsedMs = Number(call.endedAt) - Number(call.startedAt)
       if (Number.isFinite(traceMs) && traceMs >= 0) retrievalLatencies.push(traceMs)

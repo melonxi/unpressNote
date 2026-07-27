@@ -1,335 +1,350 @@
 <template>
   <div class="sidebar-favorites">
-    <div class="favorites-header">
-      <el-input
-        v-if="!hasSelection"
-        v-model="filterText"
-        placeholder="搜索收藏"
-        size="small"
-      >
-        <template #prepend>
-          <div class="square-prepend">
-            <el-checkbox
-              v-model="selectAll"
-              @change="handleSelectAllChange"
-              :indeterminate="isIndeterminate"
-            />
-          </div>
-        </template>
-        <template #prefix>
-          <el-icon><Search /></el-icon>
-        </template>
-      </el-input>
+    <header class="favorites-header">
+      <template v-if="!hasSelection">
+        <UiCheckbox
+          boxed
+          label="全选收藏的笔记"
+          :model-value="isAllSelected"
+          :disabled="!filteredNotes.length"
+          @update:model-value="toggleSelectAll"
+        />
+        <UiSearchField v-model="filterText" placeholder="搜索收藏" />
+      </template>
 
-      <el-input
-        v-else
-        :model-value="selectedKeys.length + ' selected'"
-        size="small"
-        readonly
-      >
-        <template #prepend>
-          <div class="square-prepend">
-            <el-checkbox
-              v-model="selectAll"
-              @change="handleSelectAllChange"
-              :indeterminate="isIndeterminate"
-            />
-          </div>
-        </template>
-        <template #append>
-          <div class="square-append">
-            <el-button 
-              type="warning"
-              size="small"
-              @click="confirmBatchUnfavorite"
-            >
-              <el-icon><Star /></el-icon>
-            </el-button>
-          </div>
-        </template>
-      </el-input>
-    </div>
+      <template v-else>
+        <UiCheckbox
+          class="select-all"
+          boxed
+          :model-value="isAllSelected"
+          :indeterminate="hasPartialSelection"
+          @update:model-value="toggleSelectAll"
+        >
+          {{ selectedIds.length }} 项已选
+        </UiCheckbox>
+        <UiButton
+          icon-only
+          variant="secondary"
+          title="取消收藏选中笔记"
+          aria-label="取消收藏选中笔记"
+          @click="confirmBatchUnfavorite"
+        >
+          <template #icon><Star /></template>
+        </UiButton>
+        <UiButton
+          icon-only
+          variant="ghost"
+          title="取消选择"
+          aria-label="取消选择"
+          @click="clearSelection"
+        >
+          <template #icon><X /></template>
+        </UiButton>
+      </template>
+    </header>
 
-    <div class="tree-container">
-      <el-tree
-        v-if="favoriteNotes.length > 0"
-        ref="treeRef"
-        :data="favoriteNotes"
-        :props="defaultProps"
-        :filter-node-method="filterNode"
-        node-key="id"
-        :expand-on-click-node="false"
-        :indent="0"
-        show-checkbox
-        @check="handleCheck"
-        @check-change="handleCheckChange"
-        @node-click="handleNodeClick"
-      >
-        <template #default="{ node, data }">
-          <span class="custom-tree-node">
-            <span class="node-content">
-              <el-icon class="custom-tree-icon"><Document /></el-icon>
-              <el-tooltip :content="node.label" placement="right" :hide-after="0" :show-after="100" :show-arrow="false">
-                <span class="node-label">{{ node.label }}</span>
-              </el-tooltip>
-            </span>
-            <span class="node-actions">
-              <el-icon class="action-icon" @click.stop="unfavoriteNote(data.id)"><StarFilled /></el-icon>
-            </span>
-          </span>
-        </template>
-      </el-tree>
+    <div class="favorites-container">
+      <ul v-if="filteredNotes.length" class="favorites-list" aria-label="收藏的笔记">
+        <li
+          v-for="note in filteredNotes"
+          :key="note.id"
+          class="favorite-row"
+          :class="{
+            'is-current': noteStore.currentNoteId === note.id,
+            'is-selected': selectedSet.has(note.id),
+          }"
+          tabindex="0"
+          @click="openNote(note)"
+          @keydown.enter.self.prevent="openNote(note)"
+          @keydown.space.self.prevent="openNote(note)"
+        >
+          <UiCheckbox
+            :model-value="selectedSet.has(note.id)"
+            :label="`选择 ${note.title}`"
+            @click.stop
+            @update:model-value="toggleSelection(note.id)"
+          />
+          <FileText class="favorite-row__icon" />
+          <span class="favorite-row__title" :title="note.title">{{ note.title }}</span>
+          <time class="favorite-row__time" :datetime="note.updated_at">
+            {{ formatCompactDate(note.updated_at) }}
+          </time>
+          <button
+            class="favorite-row__action"
+            type="button"
+            :title="`取消收藏「${note.title}」`"
+            :aria-label="`取消收藏「${note.title}」`"
+            @click.stop="unfavoriteNote(note.id)"
+          >
+            <Star />
+          </button>
+        </li>
+      </ul>
+
+      <div v-else-if="filterText" class="empty-state">
+        <span class="empty-mark"><Search /></span>
+        <strong>没有匹配的收藏</strong>
+        <span>试试更短的关键词，或清除筛选。</span>
+        <UiButton variant="ghost" @click="filterText = ''">清除搜索</UiButton>
+      </div>
+
       <div v-else class="empty-state">
-        <el-icon><Star theme="outline" /></el-icon>
-        <span>没有收藏</span>
+        <span class="empty-mark"><Star /></span>
+        <strong>还没有收藏</strong>
+        <span>在笔记行右侧点星标，收藏的笔记会集中出现在这里。</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { FileText, Search, Star, X } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
+import { confirm, toast } from '@/services/feedback'
 import { useNoteStore } from '@/store'
 import type { NoteTreeItem } from '@/store/noteStore'
-import { useRouter } from 'vue-router'
-import { StarFilled, Document, Search, Star } from '@element-plus/icons-vue'
-import { ElMessageBox, ElMessage } from 'element-plus'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiCheckbox from '@/components/ui/UiCheckbox.vue'
+import UiSearchField from '@/components/ui/UiSearchField.vue'
+import { formatCompactDate } from '@/utils/datetime'
 
-interface SidebarTreeInstance {
-  filter(value: string): void
-  setCheckedKeys(keys: string[]): void
-  getCheckedKeys(): string[]
-}
+/**
+ * 收藏夹。与垃圾箱同构，两处差异：
+ *   1. 行可点击打开笔记，因此需要 tabindex + Enter/Space 与「当前笔记」高亮；
+ *   2. 单条取消收藏不设二次确认 —— 再点一次星标即可恢复，代价极低；
+ *      批量才确认，因为一次影响 N 条且逐条撤销很烦。
+ */
 
 const noteStore = useNoteStore()
-const router = useRouter()
-const treeRef = ref<SidebarTreeInstance | null>(null)
 const filterText = ref('')
+const selectedIds = ref<string[]>([])
 
 const favoriteNotes = computed(() => noteStore.favoriteNotes)
 
-const defaultProps = {
-  children: 'children',
-  label: 'title',
-} as const
-
-watch(filterText, (val) => {
-  treeRef.value?.filter(val)
+const filteredNotes = computed(() => {
+  const keyword = filterText.value.trim().toLowerCase()
+  if (!keyword) return favoriteNotes.value
+  return favoriteNotes.value.filter(note => note.title.toLowerCase().includes(keyword))
 })
 
-const filterNode = (value: string, data: NoteTreeItem): boolean => {
-  if (!value) return true
-  return data.title.toLowerCase().includes(value.toLowerCase())
+const selectedSet = computed(() => new Set(selectedIds.value))
+const hasSelection = computed(() => selectedIds.value.length > 0)
+
+const isAllSelected = computed(
+  () => filteredNotes.value.length > 0
+    && filteredNotes.value.every(note => selectedSet.value.has(note.id)),
+)
+
+const hasPartialSelection = computed(() => hasSelection.value && !isAllSelected.value)
+
+function toggleSelectAll(): void {
+  selectedIds.value = isAllSelected.value ? [] : filteredNotes.value.map(note => note.id)
 }
 
-const handleNodeClick = (data: NoteTreeItem): void => {
-  void noteStore.openNote(data)
-  noteStore.setCurrentNote(data.id)
-  void router.push(`/note/${data.id}`)
+function toggleSelection(noteId: string): void {
+  selectedIds.value = selectedSet.value.has(noteId)
+    ? selectedIds.value.filter(id => id !== noteId)
+    : [...selectedIds.value, noteId]
 }
 
-const unfavoriteNote = (noteId: string): void => {
-  void noteStore.toggleFavorite(noteId)
+function clearSelection(): void {
+  selectedIds.value = []
 }
 
-const selectedKeys = ref<string[]>([])
-const selectAll = ref(false)
-
-const hasSelection = computed(() => selectedKeys.value.length > 0)
-const isIndeterminate = computed(() => {
-  return selectedKeys.value.length > 0 && 
-         selectedKeys.value.length < favoriteNotes.value.length
-})
-
-const handleSelectAllChange = (value: boolean): void => {
-  if (treeRef.value) {
-    if (value) {
-      treeRef.value.setCheckedKeys(favoriteNotes.value.map(note => note.id))
-    } else {
-      treeRef.value.setCheckedKeys([])
-    }
-  }
+/**
+ * 原实现是 openNote + setCurrentNote + router.push 三连，其中后两者是多余的：
+ * store 的 openNote 内部已经会 setCurrentNote，而笔记列表打开笔记也不 push 路由。
+ */
+function openNote(note: NoteTreeItem): void {
+  void noteStore.openNoteById(note.id)
 }
 
-const handleCheck = (_data: NoteTreeItem, { checkedKeys }: { checkedKeys: string[] }): void => {
-  selectedKeys.value = checkedKeys
-  selectAll.value = checkedKeys.length === favoriteNotes.value.length
-}
-
-const handleCheckChange = (): void => {
-  if (treeRef.value) {
-    selectedKeys.value = treeRef.value.getCheckedKeys()
-    selectAll.value = selectedKeys.value.length === favoriteNotes.value.length
-  }
-}
-
-const confirmBatchUnfavorite = async () => {
+async function unfavoriteNote(noteId: string): Promise<void> {
   try {
-    await ElMessageBox.confirm(
-      `确定要取消收藏这 ${selectedKeys.value.length} 个笔记吗？`,
-      '确认',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-    
-    for (const noteId of selectedKeys.value) {
+    await noteStore.toggleFavorite(noteId)
+    selectedIds.value = selectedIds.value.filter(id => id !== noteId)
+  } catch (error) {
+    console.error('取消收藏失败:', error)
+    toast.error('取消收藏失败')
+  }
+}
+
+async function confirmBatchUnfavorite(): Promise<void> {
+  const accepted = await confirm({
+    title: '取消收藏',
+    message: `确定要取消收藏这 ${selectedIds.value.length} 个笔记吗？`,
+    confirmText: '取消收藏',
+  })
+  if (!accepted) return
+
+  try {
+    for (const noteId of selectedIds.value) {
       await noteStore.toggleFavorite(noteId)
     }
-    selectedKeys.value = []
-    selectAll.value = false
-    ElMessage.success('已取消收藏')
+    clearSelection()
+    toast.success('已取消收藏')
   } catch (error) {
-    if (error !== 'cancel') {
-      console.error('批量取消收藏失败:', error)
-      ElMessage.error('取消收藏失败')
-    }
+    console.error('批量取消收藏失败:', error)
+    toast.error('取消收藏失败')
   }
 }
 </script>
 
 <style scoped>
+/* 与垃圾箱一致：不写 height: 100%，高度由 SideBar 的管理区按内容分配。 */
 .sidebar-favorites {
   display: flex;
+  width: 100%;
+  min-height: 0;
   flex-direction: column;
-  height: 100%;
-  
 }
 
 .favorites-header {
-  padding-left: 16px;
-  padding-right: 16px;
-}
-
-.tree-container {
-  flex: 1;
-  overflow-y: auto;
-  display: flex; 
-  flex-direction: column; 
-  padding-top: 8px;
-  padding-bottom: 8px;
-  padding-left: 16px;
-  padding-right: 16px;
-}
-
-:deep(.el-tree) {
-  background-color: transparent;
-}
-
-:deep(.el-tree-node__content) {
-  height: 32px;
-  border-radius: 4px;
-}
-
-.custom-tree-node {
-  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  font-size: var(--font-size-xsmall);
-  min-width: 0;
+  padding: 0.55rem 0.75rem 0.35rem;
+  gap: 0.4rem;
 }
 
-.node-content {
-  display: flex;
-  align-items: center;
+.select-all {
   flex: 1;
-  min-width: 0;
 }
 
-.note-title {
-  margin-left: 8px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.favorites-container {
+  min-height: 0;
+  flex: 0 1 auto;
+  overflow: auto;
+  padding: 0.25rem 0.6rem 0.55rem;
 }
 
-.node-actions {
+.favorites-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.favorite-row {
+  position: relative;
   display: flex;
   align-items: center;
-  visibility: hidden;
-}
-
-.action-icon {
-  font-size: var(--app-text-md);
+  min-height: var(--component-height);
+  padding: 0.15rem 0.25rem;
+  border-radius: var(--radius-component);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
   cursor: pointer;
-  margin-left: 8px;
-  color: var(--info);
-  flex-shrink: 0;
+  gap: 0.35rem;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
-:deep(.el-tree-node__content:hover) .node-actions {
-  visibility: visible;
+.favorite-row:hover,
+.favorite-row:focus-visible,
+.favorite-row:focus-within,
+.favorite-row.is-current {
+  background: var(--foreground-5);
+  color: var(--foreground);
+  outline: none;
+}
+
+.favorite-row.is-current::before {
+  position: absolute;
+  top: 0.45rem;
+  bottom: 0.45rem;
+  left: 0;
+  width: 0.16rem;
+  border-radius: 999rem;
+  background: var(--foreground);
+  content: "";
+}
+
+.favorite-row.is-selected {
+  background: var(--foreground-10);
+}
+
+.favorite-row__icon {
+  flex: 0 0 auto;
+}
+
+.favorite-row__title {
+  flex: 1;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 时间常驻，且不像垃圾箱那样在悬停时让位：
+   收藏夹的星标本身就是常驻的（它同时是「已收藏」的状态标记），
+   悬停不会新增元素，藏掉时间只会让鼠标划过时数字闪一下。 */
+.favorite-row__time {
+  flex: 0 0 auto;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.favorite-row__action {
+  display: inline-grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-component-sm);
+  background: transparent;
+  color: var(--info-text);
+  cursor: pointer;
+  place-items: center;
+}
+
+.favorite-row__action:hover {
+  background: var(--foreground-10);
+}
+
+.favorite-row__action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 .empty-state {
   display: flex;
+  min-height: 9rem;
   flex-direction: column;
-  justify-content: center;
   align-items: center;
-  flex: 1;
-  color: var(--el-text-color-secondary);
+  justify-content: center;
+  padding: 1.5rem;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  line-height: 1.55;
+  text-align: center;
+}
+
+.empty-state strong {
+  margin: 0.75rem 0 0.25rem;
+  color: var(--foreground);
   font-size: var(--app-text-sm);
-  height: 100%;
 }
 
-.empty-state .el-icon {
-  font-size: var(--app-text-3xl);
-  margin-bottom: 8px;
+.empty-state > :last-child {
+  margin-top: 0.75rem;
 }
 
-.favorites-header :deep(.el-input-group__prepend) {
-  padding: 0;
-  background-color: var(--el-fill-color-blank);
+.empty-mark {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border-radius: 0.8rem;
+  background: var(--foreground-5);
+  color: var(--foreground);
+  font-size: var(--app-text-lg);
 }
 
-.favorites-header :deep(.el-input__wrapper) {
-  padding: 0 11px;
-}
-
-.square-prepend {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-:deep(.el-tree-node__content) {
-  height: 32px;
-}
-
-:deep(.el-tree-node__content:hover) {
-  background-color: var(--el-fill-color-light);
-}
-
-:deep(.el-tree-node__content .el-checkbox) {
-  margin-left: 8px;
-  margin-right: 10px;
-}
-
-:deep(.el-tree-node__expand-icon) {
-  display: none;
-}
-
-:deep(.el-tree-node.is-checked > .el-tree-node__content) {
-  background-color: var(--el-color-primary-light-9);
-}
-
-.favorites-header :deep(.el-input-group__prepend),
-.favorites-header :deep(.el-input-group__append) {
-  padding: 0;
-  background-color: var(--el-fill-color-blank);
-}
-
-.node-label {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-right: 8px;
-  min-width: 0;
+@media (prefers-reduced-motion: reduce) {
+  .favorite-row {
+    transition: none;
+  }
 }
 </style>

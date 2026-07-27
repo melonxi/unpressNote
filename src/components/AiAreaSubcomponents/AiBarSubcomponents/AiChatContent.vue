@@ -18,7 +18,7 @@
           <el-button
             v-if="message.role === 'user' && editingIndex === null"
             class="edit-button"
-            :icon="Edit"
+            :icon="Pencil"
             size="small"
             @click="startEdit(index, message.content)"
           />
@@ -40,7 +40,7 @@
           <el-tooltip content="发送消息" placement="top">
             <el-button
               type="primary"
-              :icon="ChatLineRound"
+              :icon="MessageCircle"
               :loading="isLoading"
               :disabled="!userInput.trim() || isGenerating"
               @click="handleSendOrCreate"
@@ -50,7 +50,7 @@
           <el-tooltip v-if="isGenerating" content="停止生成" placement="top">
             <el-button
               type="warning"
-              :icon="VideoPlay"
+              :icon="CirclePlay"
               @click="stopGeneration"
               circle
             ></el-button>
@@ -68,7 +68,7 @@
           <el-tooltip content="总结聊天" placement="top">
             <el-button
               type="info"
-              :icon="Document"
+              :icon="FileText"
               @click="summarizeChat"
               :disabled="!currentChat || isGenerating"
               circle
@@ -81,10 +81,11 @@
 </template>
 
 <script setup lang="ts">
+import { CirclePlay, FileText, MessageCircle, Pencil, Plus } from 'lucide-vue-next'
 import { computed, ref, inject, nextTick, onMounted, onBeforeUnmount, watch, type Ref } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
-import { ElMessage, ElInput, ElButton } from 'element-plus'
-import { ChatLineRound, VideoPlay, Plus, Edit, Document } from '@element-plus/icons-vue'
+import { ElInput, ElButton } from 'element-plus'
+import { toast } from '@/services/feedback'
 import Text from '@/components/Text.vue'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
@@ -118,10 +119,10 @@ const saveEdit = async (index: number): Promise<void> => {
     try {
       await aiStore.editAndResendMessage(chat.id, index, contentToSend)
       aiStore.refreshCurrentChat()
-      ElMessage.success('消息已更新，正在生成新的AI回复')
+      toast.success('消息已更新，正在生成新的AI回复')
     } catch (error) {
       console.error('编辑消息时出错:', error)
-      ElMessage.error('编辑消息失败')
+      toast.error('编辑消息失败')
     }
   } else {
     cancelEdit()
@@ -149,13 +150,13 @@ const handleSendOrCreate = async (): Promise<void> => {
     await sendMessage()
   } catch (error) {
     console.error('创建聊天或发送消息时出错:', error)
-    ElMessage.error('操作失败')
+    toast.error('操作失败')
   }
 }
 
 const createNewChat = async () => {
   const newChat = await aiStore.createNewChat()
-  ElMessage.success('新的 AI 聊天已创建')
+  toast.success('新的 AI 聊天已创建')
   return newChat
 }
 
@@ -171,7 +172,7 @@ const sendMessage = async (content = userInput.value): Promise<void> => {
     userInput.value = ''
   } catch (error) {
     console.error('发送消息时出错:', error)
-    ElMessage.error('发送消息失败')
+    toast.error('发送消息失败')
   } finally {
     isLoading.value = false
     await nextTick()
@@ -181,7 +182,7 @@ const sendMessage = async (content = userInput.value): Promise<void> => {
 
 const stopGeneration = (): void => {
   aiStore.stopGeneration()
-  ElMessage.info('生成已停止')
+  toast.info('生成已停止')
 }
 
 const scrollToBottom = (): void => {
@@ -221,12 +222,12 @@ const summarizeChat = async (): Promise<void> => {
   if (!currentChat.value || isGenerating.value) return
 
   try {
-    ElMessage.info('正在总结聊天...')
+    toast.info('正在总结聊天...')
     await aiStore.summarizeAndUpdateChat(currentChat.value.id)
-    ElMessage.success('聊天已总结并更新标题')
+    toast.success('聊天已总结并更新标题')
   } catch (error) {
     console.error('总结聊天时出错:', error)
-    ElMessage.error('总结聊天失败')
+    toast.error('总结聊天失败')
   }
 }
 </script>

@@ -66,6 +66,13 @@ test('resolveAgenticConfig allows explicitly disabling the split manifest for ot
   assert.equal(config.splitManifestPath, null)
 })
 
+test('resolveAgenticConfig keeps unlimited budget as an explicit eval-only opt in', () => {
+  assert.equal(resolveAgenticConfig(baseEnv()).unlimitedBudget, false)
+  assert.equal(resolveAgenticConfig(baseEnv({
+    AIDOC_AGENTIC_UNLIMITED_BUDGET: '1',
+  })).unlimitedBudget, true)
+})
+
 test('readQuestions rejects mutations to frozen fixture or development oracle', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aidoc-agentic-freeze-'))
   const fixturePath = path.join(dir, 'fixture.json')

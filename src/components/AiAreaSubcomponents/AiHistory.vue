@@ -34,11 +34,9 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: var(--background-color-page-light);
-  transition: width 0.2s ease-out, background-color 0.3s ease;
+  background-color: var(--background);
   padding: 0;
   position: relative;
-  border-left: 2px solid var(--gray-3);
 }
 
 .ai-history-container {
@@ -55,6 +53,17 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
   display: flex;
   align-items: center;
   padding: 0 var(--padding);
+}
+
+.ai-history-header {
+  padding: 0;
+  border-bottom: 1px solid var(--foreground-5);
+}
+
+.ai-history-footer {
+  padding: 0 0.9rem;
+  border-top: 1px solid var(--foreground-5);
+  background: var(--foreground-2);
 }
 
 .ai-history-main {

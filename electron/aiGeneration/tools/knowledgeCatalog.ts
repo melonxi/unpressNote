@@ -1,6 +1,7 @@
 import { hashStable, normalizeString } from './evidenceContracts'
 
 export const CATALOG_SCHEMA_VERSION = 1
+export type RetrievalFreshnessStatus = 'fresh' | 'stale' | 'syncing' | 'unknown'
 
 export interface CatalogDocument {
   id: string
@@ -8,6 +9,10 @@ export interface CatalogDocument {
   parentId: string | null
   updatedAt: string | null
   path: string | null
+  sourceRevision: string | null
+  indexRevision: string | null
+  freshnessStatus: RetrievalFreshnessStatus
+  syncStatus: string | null
 }
 
 export interface KnowledgeCatalog {
@@ -32,6 +37,19 @@ function asCatalogInput(value: unknown): CatalogInput {
     : {}
 }
 
+function normalizeFreshnessStatus(source: CatalogInput): RetrievalFreshnessStatus {
+  const sourceRevision = normalizeString(source.sourceRevision ?? source.source_revision)
+  const indexRevision = normalizeString(source.indexRevision ?? source.index_revision)
+  const syncStatus = normalizeString(source.syncStatus ?? source.sync_status)
+  const explicit = normalizeString(source.freshnessStatus ?? source.freshness ?? source.status)
+  if (['pending', 'indexing', 'removing'].includes(syncStatus) || explicit === 'syncing') return 'syncing'
+  if (sourceRevision && indexRevision) return sourceRevision === indexRevision ? 'fresh' : 'stale'
+  if (['fresh', 'stale', 'syncing', 'unknown'].includes(explicit)) {
+    return explicit as RetrievalFreshnessStatus
+  }
+  return 'unknown'
+}
+
 export function normalizeCatalog(input: unknown = []): KnowledgeCatalog {
   const seen = new Set<string>()
   const documents: CatalogDocument[] = []
@@ -46,12 +64,16 @@ export function normalizeCatalog(input: unknown = []): KnowledgeCatalog {
       parentId: normalizeString(source.parentId ?? source.parent_id) || null,
       updatedAt: normalizeString(source.updatedAt ?? source.updated_at) || null,
       path: normalizeString(source.path) || null,
+      sourceRevision: normalizeString(source.sourceRevision ?? source.source_revision) || null,
+      indexRevision: normalizeString(source.indexRevision ?? source.index_revision) || null,
+      freshnessStatus: normalizeFreshnessStatus(source),
+      syncStatus: normalizeString(source.syncStatus ?? source.sync_status) || null,
     })
   }
   documents.sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
   const corpusRevision = hashStable(documents.map((document) => [
     document.id,
-    document.updatedAt,
+    document.sourceRevision || document.updatedAt,
     document.title,
   ]))
   return { schemaVersion: CATALOG_SCHEMA_VERSION, documents, corpusRevision }

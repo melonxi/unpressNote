@@ -220,28 +220,41 @@ export async function runObbaseRealPipelineEval({
     globalStore.isVectorStoreInitialized = true
     console.log('[obbase-real-eval] vector stores initialized')
 
-    for (const note of corpus) {
-      onStatus(`importing ${note.rel}`)
-      const title = makeImportedTitle(note.rel)
-      const noteId = String(await noteStore.createNote('0', title))
-      const tiptapJson = htmlToJson(markdownToHtml(note.rawMarkdown))
-      await noteStore.updateNoteInEditor(noteId, 'title', title)
-      await noteStore.updateNoteInEditor(noteId, 'content', tiptapJson)
-      await noteStore.updateNoteInEditor(noteId, 'is_in_knowledge_base', true)
-      imported.push({ noteId, rel: note.rel })
+    // The normal editor path indexes each membership toggle immediately. That
+    // is correct for a user edit, but turns a fixture import into O(notes²)
+    // keyword-index rebuilds. Keep the real note writes, then batch the same
+    // RagDocument payloads through the production IPC once the corpus exists.
+    const originalUpsert = ragStore.updateDocumentInVectorStore
+    ragStore.updateDocumentInVectorStore = async () => {}
+    try {
+      for (const note of corpus) {
+        onStatus(`importing ${note.rel}`)
+        const title = makeImportedTitle(note.rel)
+        const noteId = String(await noteStore.createNote('0', title))
+        const tiptapJson = htmlToJson(markdownToHtml(note.rawMarkdown))
+        await noteStore.updateNoteInEditor(noteId, 'title', title)
+        await noteStore.updateNoteInEditor(noteId, 'content', tiptapJson)
+        await noteStore.updateNoteInEditor(noteId, 'is_in_knowledge_base', true)
+        imported.push({ noteId, rel: note.rel })
+      }
+    } finally {
+      ragStore.updateDocumentInVectorStore = originalUpsert
     }
     console.log('[obbase-real-eval] imported notes', imported.length)
 
-    onStatus(`rebuilding rag index for ${imported.length} notes`)
-    rebuild = await ragStore.rebuildRagIndex({
-      clearFirst: true,
-      useCache: false,
-      onProgress: (progress) => {
-        const message = `indexing ${progress.processedNotes}/${progress.totalNotes}: ${progress.currentNoteTitle || ''}`
-        onStatus(message)
-        console.log(`[obbase-real-eval] ${message}`)
-      },
-    })
+    onStatus(`batch indexing rag corpus for ${imported.length} notes`)
+    const notes = await noteStore.getKnowledgeBaseNotesWithContent()
+    const docs = (await Promise.all(notes.map((note) => ragStore.createDocsForNote(note)))).flat()
+    const writeResult = await window.electronAPI.addDocumentToVectorStore(docs) as { added?: unknown }
+    rebuild = {
+      totalNotes: notes.length,
+      processedNotes: notes.length,
+      indexedChunks: Number(writeResult.added) || docs.length,
+      cachedChunks: 0,
+      failedNotes: 0,
+      failures: [],
+      currentNoteTitle: '',
+    }
     console.log('[obbase-real-eval] rebuild summary', rebuild)
   }
   const relByNoteId = new Map(imported.map((item) => [item.noteId, item.rel]))

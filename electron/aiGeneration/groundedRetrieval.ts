@@ -150,6 +150,7 @@ export async function runGroundedRetrieval({
     policy: normalizedPolicy,
     evidence,
     evidenceState,
+    freshness: evidenceState.freshness,
     rewrittenQuery: retrieval.rewrittenQuery,
     expandedQueries: retrieval.expandedQueries,
     attempts: ledger.getSnapshot().attempts,

@@ -22,9 +22,6 @@
         <el-button @click="handleDeleteIndex('note')" type="danger" plain>
           删除笔记向量索引
         </el-button>
-        <el-button @click="handleDeleteIndex('chat')" type="danger" plain>
-          删除对话向量索引
-        </el-button>
       </div>
       <div class="status-grid">
         <div class="status-item">
@@ -114,7 +111,7 @@
 </template>
 
 <script setup lang="ts">
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { confirm, toast } from '@/services/feedback'
 import { useNoteStore } from '@/store/noteStore'
 import { useTagStore } from '@/store/tagStore'
 import { useDocChatStore } from '@/store/docChatStore'
@@ -136,7 +133,7 @@ const deleteDialogTitle = ref('')
 const deleteDialogMessage = ref('')
 const userInput = ref('')
 const confirmText = ref('')
-type IndexType = 'rag' | 'note' | 'chat'
+type IndexType = 'rag' | 'note'
 type StoreType = 'notes' | 'tags' | 'chats' | 'noteOverviews'
 type PendingDeleteType = '' | `index-${IndexType}` | StoreType
 
@@ -173,18 +170,19 @@ const refreshRagStatus = async (): Promise<void> => {
   try {
     ragStatus.value = await ragStore.getRagIndexStatus()
   } catch (error) {
-    ElMessage.error(`读取RAG状态失败: ${getErrorMessage(error)}`)
+    toast.error(`读取RAG状态失败: ${getErrorMessage(error)}`)
   }
 }
 
 const handleRebuildRagIndex = async (): Promise<void> => {
-  try {
-    await ElMessageBox.confirm(
-      '将重新扫描已加入知识库的笔记，并复用未变化 chunk 的缓存。是否继续？',
-      '重建RAG向量索引',
-      { confirmButtonText: '重建', cancelButtonText: '取消', type: 'warning' },
-    )
+  const accepted = await confirm({
+    title: '重建 RAG 向量索引',
+    message: '将重新扫描已加入知识库的笔记，并复用未变化 chunk 的缓存。是否继续？',
+    confirmText: '重建',
+  })
+  if (!accepted) return
 
+  try {
     isRebuildingRag.value = true
     rebuildProgress.value = {
       totalNotes: 0,
@@ -201,12 +199,13 @@ const handleRebuildRagIndex = async (): Promise<void> => {
         rebuildProgress.value = progress
       },
     })
-    ElMessage.success(`RAG重建完成：索引 ${result.indexedChunks} chunks，缓存命中 ${result.cachedChunks} chunks`)
+    toast.success(`RAG重建完成：索引 ${result.indexedChunks} chunks，缓存命中 ${result.cachedChunks} chunks`)
     await refreshRagStatus()
   } catch (error) {
-    if (error !== 'cancel') {
-      ElMessage.error(`RAG重建失败: ${getErrorMessage(error)}`)
-    }
+    toast.error('RAG重建失败', {
+      detail: getErrorMessage(error),
+      action: { label: '重试', run: handleRebuildRagIndex },
+    })
   } finally {
     isRebuildingRag.value = false
   }
@@ -215,14 +214,12 @@ const handleRebuildRagIndex = async (): Promise<void> => {
 const handleDeleteIndex = async (type: IndexType): Promise<void> => {
   const confirmMessages: Record<IndexType, string> = {
     rag: '此操作将删除RAG向量索引，不会影响原始内容',
-    note: '此操作将删除笔记向量索引，不会影响原始内容',
-    chat: '此操作将删除对话向量索引，不会影响原始内容'
+    note: '此操作将删除笔记向量索引，不会影响原始内容'
   }
 
   const confirmTexts: Record<IndexType, string> = {
     rag: 'DELETE-RAG-INDEX',
-    note: 'DELETE-NOTE-INDEX',
-    chat: 'DELETE-CHAT-INDEX'
+    note: 'DELETE-NOTE-INDEX'
   }
 
   deleteDialogTitle.value = '确认删除'
@@ -265,16 +262,12 @@ const confirmDelete = async (): Promise<void> => {
       switch (indexType) {
         case 'rag':
           await window.electronAPI.deleteSavedRagIndex()
-          ElMessage.success('RAG向量索引已删除')
+          toast.success('RAG向量索引已删除')
           await refreshRagStatus()
           break
         case 'note':
           await window.electronAPI.deleteSavedNoteIndex()
-          ElMessage.success('笔记向量索引已删除')
-          break
-        case 'chat':
-          await window.electronAPI.deleteSavedChatIndex()
-          ElMessage.success('对话向量索引已删除')
+          toast.success('笔记向量索引已删除')
           break
       }
       globalStore.isVectorStoreInitialized = false
@@ -283,25 +276,25 @@ const confirmDelete = async (): Promise<void> => {
       switch (type) {
         case 'notes':
           await noteStore.clearAllNotes()
-          ElMessage.success('笔记数据已清除')
+          toast.success('笔记数据已清除')
           break
         case 'tags':
           await tagStore.clearAllTagStore()
-          ElMessage.success('标签数据已清除')
+          toast.success('标签数据已清除')
           break
         case 'chats':
           await docChatStore.clearAllDocChatsStore()
-          ElMessage.success('聊天数据已清除')
+          toast.success('聊天数据已清除')
           break
         case 'noteOverviews':
           await noteOverviewStore.clearNoteOverviewStore()
-          ElMessage.success('笔记概览数据已清除')
+          toast.success('笔记概览数据已清除')
           break
       }
     }
     deleteDialogVisible.value = false
   } catch (error) {
-    ElMessage.error(`操作失败: ${getErrorMessage(error)}`)
+    toast.error(`操作失败: ${getErrorMessage(error)}`)
   }
 }
 

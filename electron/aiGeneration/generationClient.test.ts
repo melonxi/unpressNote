@@ -118,6 +118,7 @@ test('final guard buffers high-risk grounded output and replaces an unproven com
         },
       },
     },
+    finalGuardEnabled: true,
     onToken: (token) => tokens.push(token),
     ai: {
       streamText: () => ({
@@ -154,6 +155,7 @@ test('final guard provider reads the latest Agent evidence state after the tool 
         }
       },
     },
+    finalGuardEnabled: true,
     onToken: (token) => tokens.push(token),
     ai: {
       streamText: () => ({
@@ -168,6 +170,37 @@ test('final guard provider reads the latest Agent evidence state after the tool 
   assert.equal(guardReads, 1)
   assert.equal(tokens.length, 1)
   assert.match(result.text, /不足以证明/)
+})
+
+test('final guard is bypassed by default while the temporary feature flag is off', async () => {
+  const tokens = []
+  const result = await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: '所有笔记是什么？' }],
+    options: {
+      finalGuard: {
+        enforce: true,
+        citationIds: [1],
+        evidenceState: {
+          answerPolicy: 'answer_supported_parts_only',
+          completeness: { required: true, proven: false },
+        },
+      },
+    },
+    onToken: (token) => tokens.push(token),
+    ai: {
+      streamText: () => ({
+        textStream: ['所有', '笔记只有这一篇。[1]'],
+        usage: Promise.resolve(null),
+        finishReason: Promise.resolve('stop'),
+      }),
+    },
+    providers,
+  })
+
+  assert.deepEqual(tokens, ['所有', '笔记只有这一篇。[1]'])
+  assert.equal(result.text, '所有笔记只有这一篇。[1]')
+  assert.equal(result.guardOutcome, undefined)
 })
 
 test('streamChatCompletion 不让 options.tools 数组覆盖真正的 tools 对象（回归：toolName=0 bug）', async () => {
@@ -199,147 +232,46 @@ test('streamChatCompletion 不让 options.tools 数组覆盖真正的 tools 对�
   assert.equal(captured.temperature, 0.3)
 })
 
-const READ_HINT = { requiresRead: true, noteId: 'note-1', noteTitle: 'Note One', headingHint: [] }
-
-function buildSearchNotesStep() {
-  return {
-    toolCalls: [{ toolName: 'searchNotes', input: { query: 'q' } }],
-    toolResults: [{ toolName: 'searchNotes', output: { readHint: READ_HINT } }],
-  }
-}
-
-test('硬兜底：模型自己调用了 readNote 时不触发兜底，正文照常实时推流', async () => {
-  const tokens = []
-  const streamTextCalls = []
-  const readNoteExecute = async () => ({ status: 'ok' })
-
-  async function* fakeTextStream(params) {
-    await params.onStepFinish(buildSearchNotesStep())
-    await params.onStepFinish({
-      toolCalls: [{ toolName: 'readNote', input: { noteId: 'note-1' } }],
-      toolResults: [{ toolName: 'readNote', output: { status: 'ok' } }],
-    })
-    yield 'a'
-    yield 'b'
-    yield 'c'
-  }
-
-  const result = await streamChatCompletion({
-    profile,
-    messages: [{ role: 'user', content: 'hi' }],
-    tools: { searchNotes: {}, readNote: { execute: readNoteExecute } },
-    hardFallbackEnabled: true,
-    onToken: (t) => tokens.push(t),
-    ai: {
-      stepCountIs: (n) => ({ __stop: n }),
-      streamText: (params) => {
-        streamTextCalls.push(params)
-        return {
-          textStream: fakeTextStream(params),
-          usage: Promise.resolve({ inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
-          finishReason: Promise.resolve('stop'),
-          response: Promise.resolve({ messages: [] }),
-        }
-      },
-    },
-    providers,
-  })
-
-  assert.deepEqual(tokens, ['a', 'b', 'c'])
-  assert.equal(result.text, 'abc')
-  assert.equal(streamTextCalls.length, 1, '模型已自行调用 readNote，不应发起续接调用')
-})
-
-test('硬兜底：模型跳过 readNote 直接作答时，harness 强制执行一次 readNote 并续接生成最终答案', async () => {
-  const tokens = []
-  const streamTextCalls = []
-  const toolCallEvents = []
-  const toolResultEvents = []
+test('searchKnowledge V2 contextTargets never trigger a harness getContext fallback', async () => {
   const executeArgs = []
-  const readNoteExecute = async (args) => {
-    executeArgs.push(args)
-    return { status: 'ok', evidence: [{ content: '笔记正文' }] }
-  }
+  const toolEvents = []
+  let streamCalls = 0
 
   async function* firstTextStream(params) {
-    await params.onStepFinish(buildSearchNotesStep())
-    yield '未读全文的草稿'
+    await params.onStepFinish({
+      toolCalls: [{ toolName: 'searchKnowledge', input: { query: 'q' } }],
+      toolResults: [{
+        toolName: 'searchKnowledge',
+        output: {
+          contextTargets: [{ noteId: 'note-2', anchorChunkId: 'note-2:0042', rank: 1 }],
+        },
+      }],
+    })
+    yield '未补读草稿'
   }
   async function* followUpTextStream() {
-    yield 'x'
-    yield 'y'
-    yield 'z'
+    yield '已补读答案'
   }
 
   const result = await streamChatCompletion({
     profile,
-    messages: [{ role: 'user', content: 'hi' }],
-    tools: { searchNotes: {}, readNote: { execute: readNoteExecute } },
-    hardFallbackEnabled: true,
-    onToken: (t) => tokens.push(t),
-    onToolCall: (c) => toolCallEvents.push(c),
-    onToolResult: (r) => toolResultEvents.push(r),
-    ai: {
-      stepCountIs: (n) => ({ __stop: n }),
-      streamText: (params) => {
-        streamTextCalls.push(params)
-        const isFollowUp = streamTextCalls.length > 1
-        return {
-          textStream: isFollowUp ? followUpTextStream() : firstTextStream(params),
-          usage: Promise.resolve({ inputTokens: 1, outputTokens: 1, totalTokens: 2 }),
-          finishReason: Promise.resolve('stop'),
-          response: Promise.resolve({ messages: [{ role: 'assistant', content: [{ type: 'text', text: '未读全文的草稿' }] }] }),
-        }
+    messages: [{ role: 'user', content: '具体有哪些？' }],
+    tools: {
+      searchKnowledge: {},
+      getContext: {
+        execute: async (args) => {
+          executeArgs.push(args)
+          return { status: 'ok', evidence: [{ content: '完整上下文' }] }
+        },
       },
     },
-    providers,
-  })
-
-  // harness 直接执行了 readNote，而不是依赖模型自觉调用
-  assert.deepEqual(executeArgs, [{ noteId: 'note-1' }])
-  // 未读全文的草稿绝不能推给调用方；只有续接调用生成的最终答案才可见
-  assert.deepEqual(tokens, ['x', 'y', 'z'])
-  assert.equal(result.text, 'xyz')
-  assert.equal(streamTextCalls.length, 2, '应发起一次续接调用')
-
-  // 续接调用的 messages 里必须带上原始对话、第一轮的 response.messages，以及注入的 readNote 调用/结果
-  const followUpParams = streamTextCalls[1]
-  const roles = followUpParams.messages.map((m) => m.role)
-  assert.deepEqual(roles, ['user', 'assistant', 'assistant', 'tool'])
-  const injectedCall = followUpParams.messages[2]
-  const injectedResult = followUpParams.messages[3]
-  assert.equal(injectedCall.content[0].type, 'tool-call')
-  assert.equal(injectedCall.content[0].toolName, 'readNote')
-  assert.deepEqual(injectedCall.content[0].input, { noteId: 'note-1' })
-  assert.equal(injectedResult.content[0].type, 'tool-result')
-  assert.equal(injectedResult.content[0].output.type, 'json')
-
-  // 强制补读也应该像真实工具调用一样上报给调用方（用于 UI 展示 / 遥测）
-  assert.ok(toolCallEvents.some((c) => c.toolName === 'readNote'))
-  assert.ok(toolResultEvents.some((r) => r.toolName === 'readNote'))
-})
-
-test('硬兜底关闭（默认）时行为与旧版完全一致：即使有未消费的 readHint 也不拦截', async () => {
-  const tokens = []
-  const streamTextCalls = []
-
-  async function* fakeTextStream(params) {
-    await params.onStepFinish(buildSearchNotesStep())
-    yield '未读全文但硬兜底关闭时应原样放行'
-  }
-
-  const result = await streamChatCompletion({
-    profile,
-    messages: [{ role: 'user', content: 'hi' }],
-    tools: { searchNotes: {}, readNote: { execute: async () => ({ status: 'ok' }) } },
-    // hardFallbackEnabled 未传，默认 false
-    onToken: (t) => tokens.push(t),
+    onToolCall: (event) => toolEvents.push(event),
     ai: {
       stepCountIs: (n) => ({ __stop: n }),
       streamText: (params) => {
-        streamTextCalls.push(params)
+        streamCalls += 1
         return {
-          textStream: fakeTextStream(params),
+          textStream: streamCalls === 1 ? firstTextStream(params) : followUpTextStream(),
           usage: Promise.resolve(null),
           finishReason: Promise.resolve('stop'),
           response: Promise.resolve({ messages: [] }),
@@ -349,7 +281,36 @@ test('硬兜底关闭（默认）时行为与旧版完全一致：即使有未�
     providers,
   })
 
-  assert.equal(tokens.join(''), '未读全文但硬兜底关闭时应原样放行')
-  assert.equal(result.text, '未读全文但硬兜底关闭时应原样放行')
-  assert.equal(streamTextCalls.length, 1)
+  assert.deepEqual(executeArgs, [])
+  assert.equal(toolEvents.some((event) => event.toolName === 'getContext'), false)
+  assert.equal(streamCalls, 1)
+  assert.equal(result.text, '未补读草稿')
+})
+
+test('streamChatCompletion passes prepareStep, activeTools and toolChoice to AI SDK', async () => {
+  let captured = null
+  const prepareStep = () => ({ activeTools: [], toolChoice: 'auto' })
+  await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: 'hello' }],
+    tools: { searchKnowledge: {} },
+    prepareStep,
+    activeTools: ['searchKnowledge'],
+    toolChoice: 'required',
+    ai: {
+      streamText: (params) => {
+        captured = params
+        return {
+          textStream: [],
+          usage: Promise.resolve(null),
+          finishReason: Promise.resolve('stop'),
+        }
+      },
+    },
+    providers,
+  })
+
+  assert.equal(captured.prepareStep, prepareStep)
+  assert.deepEqual(captured.activeTools, ['searchKnowledge'])
+  assert.equal(captured.toolChoice, 'required')
 })

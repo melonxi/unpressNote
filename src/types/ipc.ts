@@ -263,6 +263,7 @@ export interface EventContract {
   'knowledgeRetrieval:progress': KnowledgeRetrievalProgressEvent
   'mcp:status': McpStatus
   'mcp:proposal': McpProposalPayload
+  'window:fullscreen': boolean
 }
 
 export type PayloadListener<TPayload> = (payload: TPayload) => void
@@ -297,12 +298,11 @@ export interface ElectronAPI {
   hasNoteInVectorStore(noteId: string): Promise<boolean>
   deleteSavedNoteIndex(): Promise<unknown>
 
-  addChatToVectorStore(chatId: string, summary: string): Promise<unknown>
-  removeChatFromVectorStore(chatId: string): Promise<unknown>
-  updateChatToVectorStore(chatId: string, summary: string): Promise<unknown>
-  searchSimilarChats(query: string, k: number): Promise<unknown>
-  hasChatInVectorStore(chatId: string): Promise<unknown>
-  deleteSavedChatIndex(): Promise<unknown>
+  /**
+   * 宿主平台。渲染层的窗口头据此决定为哪一侧的系统控件让位
+   * （darwin 让左侧交通灯，win32/linux 让右侧 overlay）。
+   */
+  platform: NodeJS.Platform
 
   clipWebContent(url: string): Promise<WebClipResult>
   onVectorProcessingStatus(callback: LegacyIpcListener<VectorProcessingStatus> | null): void
@@ -345,6 +345,13 @@ export interface ElectronAPI {
     grounded(payload: GroundedRetrievalRequest): Promise<GroundedRetrievalResult>
     abort(requestId: string): Promise<boolean>
     onProgress(callback: PayloadListener<KnowledgeRetrievalProgressEvent>): Unsubscribe
+  }
+
+  window: {
+    /** 订阅全屏变化。macOS 全屏后交通灯移走，窗口头需要撤掉让位区。 */
+    onFullScreenChange(callback: PayloadListener<boolean>): Unsubscribe
+    /** 回写 Windows/Linux 系统控件的符号色；macOS 上是空操作，返回 false。 */
+    setOverlayTheme(dark: boolean): Promise<boolean>
   }
 
   mcp: {

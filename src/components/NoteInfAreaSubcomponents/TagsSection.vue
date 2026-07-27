@@ -1,27 +1,28 @@
 <template>
-  <div class="section-card tags-section" :class="{ 'editing': isEditing }">
+  <section class="section-card tags-section" :class="{ editing: isEditing }">
     <template v-if="!isEditing">
       <div class="section-header">
         <div class="section-title-wrapper">
-          <tag-one theme="outline" size="18" />
-          <h3 class="section-title">标签</h3>
+          <span class="section-icon"><Tag /></span>
+          <Heading3 class="section-title">标签</Heading3>
         </div>
         <div class="header-actions">
-          <el-button
-            class="generate-btn"
+          <UiButton
+            variant="ghost"
             @click="generateAndSyncTags"
             :loading="isGenerating"
-            size="small"
           >
-            {{ isGenerating ? '生成中...' : '生成' }}
-          </el-button>
-          <el-button
-            class="edit-btn"
+            生成
+          </UiButton>
+          <UiButton
+            icon-only
+            variant="ghost"
+            title="管理标签"
+            aria-label="管理标签"
             @click="$emit('startEditing')"
-            size="small"
           >
-            <more-one theme="outline" size="18" />
-          </el-button>
+            <template #icon><Ellipsis /></template>
+          </UiButton>
         </div>
       </div>
 
@@ -30,49 +31,46 @@
           <div class="empty-content-message">当前笔记内容为空</div>
         </template>
         <template v-else>
-          <el-tag
+          <UiTag
             v-for="tag in noteTags"
             :key="tag.id"
-            size="small"
             closable
+            interactive
             @close="removeTag(tag.id)"
             @click="handleTagClick(tag, $event)"
           >
             <template v-if="editingTagId === tag.id">
-              <el-input
+              <input
                 v-model="editingTagName"
-                size="small"
                 class="tag-edit-input"
                 ref="tagEditInput"
                 @keyup.enter="handleTagEditConfirm"
                 @blur="handleTagEditCancel"
                 @keyup.esc="handleTagEditCancel"
-              />
+              >
             </template>
             <template v-else>
               {{ tag.name }}
             </template>
-          </el-tag>
+          </UiTag>
           <div class="tag-input-wrapper">
-            <el-tag
+            <UiTag
               class="new-tag"
               :class="{ 'hidden': inputVisible }"
+              interactive
               @click="showInput"
-              effect="plain"
-              size="small"
             >
               + 新标签
-            </el-tag>
-            <el-input
+            </UiTag>
+            <input
               v-if="inputVisible"
               v-model="inputValue"
               class="tag-input"
-              size="small"
               placeholder="搜索或添加标签"
               @keyup.enter="handleInputConfirm"
               @blur="handleInputConfirm"
               ref="saveTagInput"
-            />
+            >
             <div v-if="inputVisible && inputValue && filteredTags.length" class="search-results">
               <div
                 v-for="tag in filteredTags"
@@ -94,37 +92,36 @@
           <div class="current-tags">
             <div class="tags-header">
               <div class="header-left">
-                <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
-                  <left theme="outline" size="18" />
-                </el-button>
+                <UiButton icon-only variant="ghost" title="返回" aria-label="结束标签管理" @click="$emit('finishEditing')">
+                  <template #icon><ArrowLeft /></template>
+                </UiButton>
                 <h4>当前标签</h4>
               </div>
             </div>
             <div class="tags-content">
-              <el-tag
+              <UiTag
                 v-for="tag in noteTags"
                 :key="tag.id"
                 closable
                 @close="removeTag(tag.id)"
               >
                 {{ tag.name }}
-              </el-tag>
-              <el-tag
+              </UiTag>
+              <UiTag
                 class="new-tag"
+                interactive
                 @click="showInput"
-                effect="plain"
               >
                 + 新标签
-              </el-tag>
-              <el-input
+              </UiTag>
+              <input
                 v-if="inputVisible"
                 v-model="inputValue"
                 class="tag-input"
-                size="small"
                 @keyup.enter="handleInputConfirm"
                 @blur="handleInputConfirm"
                 ref="saveTagInput"
-              />
+              >
             </div>
           </div>
 
@@ -134,44 +131,43 @@
                 <h4>建议标签</h4>
               </div>
               <div class="tags-actions">
-                <el-tag
+                <UiButton
+                  variant="secondary"
                   @click="generateSuggestedTags"
                   :loading="isGeneratingSuggestedTags"
-                  type="success"
-                  effect="plain"
-                  class="generate-tag"
                 >
-                  {{ isGeneratingSuggestedTags ? '生成中...' : '生成建议标签' }}
-                </el-tag>
+                  生成建议
+                </UiButton>
               </div>
             </div>
             <div class="tags-content">
-              <el-tag
+              <UiTag
                 v-for="tag in suggestedTags"
                 :key="tag"
+                interactive
                 @click="addSuggestedTag(tag)"
-                type="info"
-                effect="plain"
                 class="suggested-tag"
               >
                 {{ tag }}
-              </el-tag>
+              </UiTag>
             </div>
           </div>
         </div>
       </div>
     </template>
-  </div>
+  </section>
 </template>
 
 <script setup lang="ts">
+import { ArrowLeft, Ellipsis, Tag } from 'lucide-vue-next'
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
-import { ElMessage, type InputInstance } from 'element-plus'
-import { TagOne, Left, MoreOne } from '@icon-park/vue-next'
+import { toast } from '@/services/feedback'
 import type { JSONContent } from '@tiptap/core'
 
 import { useTagStore, type TagRecord } from '@/store/tagStore'
 import { useNoteStore, type NoteTreeItem } from '@/store/noteStore'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiTag from '@/components/ui/UiTag.vue'
 
 defineProps<{
   isEditing: boolean
@@ -235,7 +231,7 @@ async function handleInputConfirm() {
 
   // 检查是否已经添加到当前笔记
   if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
-    ElMessage.warning('该标签已添加到笔记中')
+    toast.warning('该标签已添加到笔记中')
     inputVisible.value = false
     inputValue.value = ''
     return
@@ -253,10 +249,10 @@ async function handleInputConfirm() {
     noteTags.value = await tagStore.getTagsForNote(noteId)
     inputValue.value = ''
     inputVisible.value = false
-    ElMessage.success('标签添加成功')
+    toast.success('标签添加成功')
   } catch (error) {
     console.error('添加标签失败:', error)
-    ElMessage.error('添加标签失败')
+    toast.error('添加标签失败')
   }
 }
 
@@ -298,10 +294,10 @@ async function generateSuggestedTags() {
     console.log('生成的建议标签:', newSuggestedTags)
 
     suggestedTags.value = newSuggestedTags
-    ElMessage.success('标签生成成功')
+    toast.success('标签生成成功')
   } catch (error) {
     console.error('生成标签失败:', error)
-    ElMessage.error('生成标签失败')
+    toast.error('生成标签失败')
   } finally {
     isGeneratingSuggestedTags.value = false
   }
@@ -333,7 +329,7 @@ const addNewTag = () => {
 }
 
 const inputVisible = ref(false)
-const saveTagInput = ref<InputInstance | null>(null)
+const saveTagInput = ref<HTMLInputElement | null>(null)
 
 function showInput() {
   inputVisible.value = true
@@ -372,10 +368,10 @@ async function generateAndSyncTags() {
     }
 
     noteTags.value = await tagStore.getTagsForNote(noteId)
-    ElMessage.success('标签已生成并关联到笔记')
+    toast.success('标签已生成并关联到笔记')
   } catch (error) {
     console.error('生成和关联标签失败:', error)
-    ElMessage.error('生成和关联标签失败')
+    toast.error('生成和关联标签失败')
   } finally {
     isGenerating.value = false
   }
@@ -399,7 +395,7 @@ async function handleTagAdd() {
 
   // 检查是否已经添加到当前笔记
   if (noteTags.value.some(tag => tag.name.toLowerCase() === normalizedName.toLowerCase())) {
-    ElMessage.warning('该标签已添加到笔记中')
+    toast.warning('该标签已添加到笔记中')
     return
   }
 
@@ -414,10 +410,10 @@ async function handleTagAdd() {
     await tagStore.addTagToNote(noteId, tag.id)
     noteTags.value = await tagStore.getTagsForNote(noteId)
     inputValue.value = ''
-    ElMessage.success('标签添加成功')
+    toast.success('标签添加成功')
   } catch (error) {
     console.error('添加标签失败:', error)
-    ElMessage.error('添加标签失败')
+    toast.error('添加标签失败')
   }
 }
 
@@ -429,16 +425,16 @@ async function addExistingTag(tag: TagRecord) {
     await tagStore.addTagToNote(noteId, tag.id)
     noteTags.value = await tagStore.getTagsForNote(noteId)
     inputValue.value = ''
-    ElMessage.success('标签添加成功')
+    toast.success('标签添加成功')
   } catch (error) {
     console.error('添加标签失败:', error)
-    ElMessage.error('添加标签失败')
+    toast.error('添加标签失败')
   }
 }
 
 const editingTagId = ref<number | null>(null)
 const editingTagName = ref('')
-const tagEditInput = ref<InputInstance | null>(null)
+const tagEditInput = ref<HTMLInputElement | null>(null)
 
 function handleTagClick(tag: TagRecord, event: MouseEvent) {
   // 防止触发关闭按钮的点击事件
@@ -461,7 +457,7 @@ function handleTagClick(tag: TagRecord, event: MouseEvent) {
 
 async function handleTagEditConfirm() {
   if (!editingTagName.value.trim()) {
-    ElMessage.warning('标签名称不能为空')
+    toast.warning('标签名称不能为空')
     return
   }
 
@@ -483,7 +479,7 @@ async function handleTagEditConfirm() {
 
     // 如果新标签已经关联到当前笔记，提示错误
     if (noteTags.value.some(t => t.id === newTag.id)) {
-      ElMessage.warning('该标签已添加到笔记中')
+      toast.warning('该标签已添加到笔记中')
       return
     }
 
@@ -496,10 +492,10 @@ async function handleTagEditConfirm() {
     // 3. 刷新笔记的标签列表
     noteTags.value = await tagStore.getTagsForNote(noteId)
 
-    ElMessage.success('标签更新成功')
+    toast.success('标签更新成功')
   } catch (error) {
     console.error('更新标签失败:', error)
-    ElMessage.error('更新标签失败')
+    toast.error('更新标签失败')
   } finally {
     editingTagId.value = null
     editingTagName.value = ''
@@ -833,7 +829,7 @@ function handleTagEditCancel() {
 }
 
 /* 可选：调整图标颜色 */
-.tag-search-input :deep(.el-input-group__append button .i-icon) {
+.tag-search-input :deep(.el-input-group__append button .lucide) {
   color: var(--el-text-color-regular);
 }
 
@@ -954,5 +950,196 @@ function handleTagEditCancel() {
   z-index: var(--z-local);
   margin: 0;  /* 移除之前的 margin */
   width: 120px;
+}
+</style>
+
+<style scoped>
+.tags-section.section-card {
+  height: auto;
+  min-height: 0;
+  padding: 0.9rem;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius-overlay);
+  background: var(--foreground-3);
+  box-shadow: var(--shadow-flat);
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+}
+
+.tags-section .section-header {
+  margin: 0 0 0.7rem;
+}
+
+.section-title-wrapper,
+.header-actions,
+.header-left,
+.tags-actions,
+.tags-content {
+  display: flex;
+  align-items: center;
+}
+
+.section-title-wrapper {
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.section-icon {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-component);
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.tags-section .section-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  font-weight: 650;
+}
+
+.header-actions {
+  gap: 0.2rem;
+}
+
+.tags {
+  display: flex;
+  align-items: center;
+  min-height: 1.75rem;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.tag-input-wrapper {
+  position: relative;
+  display: inline-flex;
+}
+
+.new-tag {
+  position: static;
+  z-index: auto;
+  border: 1px dashed var(--input);
+  background: transparent;
+  color: var(--foreground-subtle);
+}
+
+.new-tag.hidden {
+  display: none;
+}
+
+.tag-input,
+.tag-edit-input {
+  width: 8.5rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--radius-component);
+  outline: none;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: var(--shadow-flat);
+  font: inherit;
+  font-size: var(--app-text-xs);
+}
+
+.tag-input {
+  position: static;
+  z-index: auto;
+  margin: 0;
+}
+
+.tag-edit-input {
+  width: 6rem;
+  height: 1.25rem;
+  padding: 0 0.25rem;
+}
+
+.tag-input:focus,
+.tag-edit-input:focus {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.search-results {
+  top: calc(100% + 0.35rem);
+  z-index: var(--z-dropdown);
+  width: 12rem;
+  padding: 0.3rem;
+  border: 0;
+  border-radius: var(--radius-overlay);
+  background: var(--background);
+  box-shadow: var(--shadow-medium);
+}
+
+.search-tag-item {
+  padding: 0.45rem 0.55rem;
+  border-radius: var(--radius-component);
+  color: var(--foreground-muted);
+}
+
+.search-tag-item:hover {
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.empty-content-message {
+  padding: 0.25rem 0;
+  color: var(--foreground-subtle);
+  text-align: left;
+}
+
+.tags-section.editing {
+  padding: 0.9rem;
+}
+
+.editing-container {
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+}
+
+.tags-columns {
+  min-width: 0;
+  height: auto;
+  overflow: visible;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.current-tags,
+.suggested-tags {
+  min-width: 0;
+  overflow: visible;
+}
+
+.suggested-tags {
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border);
+}
+
+.tags-header {
+  margin-bottom: 0.55rem;
+}
+
+.tags-header h4 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+  font-weight: 650;
+}
+
+.header-left {
+  gap: 0.4rem;
+}
+
+.tags-content {
+  min-height: 1.75rem;
+  align-content: flex-start;
+  gap: 0.35rem;
+  flex-wrap: wrap;
 }
 </style>

@@ -99,6 +99,17 @@ test('parseCitationMarkers extracts unique numeric citation markers in order', (
   assert.deepEqual(parseCitationMarkers('BGE-M3 是主模型 [2]，Hybrid 已落地 [1][2]，但 [99] 不存在。'), [2, 1, 99])
 })
 
+test('parseCitationMarkers ignores numeric array indexes inside Markdown code', () => {
+  assert.deepEqual(parseCitationMarkers([
+    '正文事实 [2]。',
+    '内联代码 `messages[0]` 不是引用。',
+    '```ts',
+    'const first = toolCalls[1]',
+    '```',
+    '结尾事实 [3]。',
+  ].join('\n')), [2, 3])
+})
+
 test('validateCitations returns used evidence and invalid markers', () => {
   const evidence = toEvidenceList(retrievalResults, {
     getNoteTitle: (noteId) => noteId,

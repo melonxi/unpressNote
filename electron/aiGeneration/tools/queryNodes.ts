@@ -64,12 +64,14 @@ interface ZodArraySchema {
   min(length: number): ZodArraySchema
   max(length: number): ZodArraySchema
   optional(): ZodArraySchema
+  describe(description: string): ZodArraySchema
 }
 
 interface ZodStringSchema {
   min(length: number): ZodStringSchema
   max(length: number): ZodStringSchema
   optional(): ZodStringSchema
+  describe(description: string): ZodStringSchema
 }
 
 interface ZodNumberSchema {
@@ -77,9 +79,13 @@ interface ZodNumberSchema {
   min(value: number): ZodNumberSchema
   max(value: number): ZodNumberSchema
   optional(): ZodNumberSchema
+  describe(description: string): ZodNumberSchema
 }
 
-interface ZodBooleanSchema { optional(): ZodBooleanSchema }
+interface ZodBooleanSchema {
+  optional(): ZodBooleanSchema
+  describe(description: string): ZodBooleanSchema
+}
 interface ZodLike {
   object(shape: Record<string, unknown>): unknown
   array(value: unknown): ZodArraySchema
@@ -194,12 +200,18 @@ export function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }: {
   }
   const catalog = normalizeNodeCatalog(nodeCatalog)
   const inputSchema = z.object({
-    types: z.array(z.enum(NODE_TYPES)).min(1).max(NODE_TYPES.length).optional(),
-    checked: z.boolean().optional(),
-    noteId: z.string().min(1).optional(),
-    textContains: z.string().min(1).max(200).optional(),
-    cursor: z.string().min(1).optional(),
-    limit: z.number().int().min(1).max(100).optional(),
+    types: z.array(z.enum(NODE_TYPES)).min(1).max(NODE_TYPES.length).optional()
+      .describe('要枚举的结构节点类型；例如未完成任务使用 ["taskItem"]。'),
+    checked: z.boolean().optional()
+      .describe('仅对 taskItem 生效；false 表示未完成，true 表示已完成。'),
+    noteId: z.string().min(1).optional()
+      .describe('可选的授权笔记 ID 硬过滤。'),
+    textContains: z.string().min(1).max(200).optional()
+      .describe('可选的标题或节点正文中字面包含筛选。'),
+    cursor: z.string().min(1).optional()
+      .describe('上一页返回的不透明 nextCursor，必须在所有筛选条件不变时原样传回。'),
+    limit: z.number().int().min(1).max(100).optional()
+      .describe('本页最多返回的结构节点数，默认 30。'),
   })
 
   return tool({
@@ -272,7 +284,7 @@ export function buildQueryNodesTool({ tool, z, session, nodeCatalog = [] }: {
         exhaustive: true,
       })
       const evidenceState = await assessEvidenceState({ question: session.question, session })
-      return { ...result, attempt: committed, evidenceState }
+      return { ...result, attempt: committed, freshness: evidenceState.freshness, evidenceState }
     },
   })
 }

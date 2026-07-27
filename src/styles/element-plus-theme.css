@@ -12,7 +12,12 @@
  */
 
 :root {
-  /* ===== 主色 ===== */
+  /* ===== 主色 =====
+     ⚠️ 仍是 accent，属**已知遗留**。craft 里 accent 只做高亮与模式标识，
+     switch/badge 之类的「激活」状态一律用 foreground（设计系统 §2.1、§6.5）。
+     本变量牵动 checkbox / radio / slider / progress / link 等一批控件，而 craft
+     对应组件的规格尚未逐个查证，故不整体翻转，留待各控件改造时逐个退役。
+     面积最大的几处（主按钮、分段控件、分页、switch）已按规格单独改掉。 */
   --el-color-primary: var(--accent);
   --el-color-primary-light-3: color-mix(in oklab, var(--accent) 70%, var(--background));
   --el-color-primary-light-5: color-mix(in oklab, var(--accent) 50%, var(--background));
@@ -43,7 +48,9 @@
   --el-fill-color-extra-light: var(--foreground-2);
   --el-fill-color-dark: var(--foreground-10);
   --el-fill-color-darker: var(--foreground-20);
-  --el-fill-color-blank: var(--background);
+  /* 输入类组件的底色。craft 的 input/textarea/select 一律 bg-transparent
+     （设计系统 §6.2），靠边框而非实色底划定范围。 */
+  --el-fill-color-blank: transparent;
 
   /* ===== 文字 ===== */
   --el-text-color-primary: var(--foreground);
@@ -51,6 +58,18 @@
   --el-text-color-secondary: var(--foreground-muted);
   --el-text-color-placeholder: var(--foreground-subtle);
   --el-text-color-disabled: var(--foreground-30);
+
+  /* ===== 输入类组件 =====
+     craft 的 input/textarea/select 是「透明底 + foreground/15 边框」，不是实色底
+     加阴影（设计系统 §6.2）。EP 的输入框边框由 box-shadow inset 绘制，但色值取自
+     下面这个变量，所以用变量映射即可，不必覆盖 box-shadow。
+     注意不改全局 --el-border-color：那个服务于分割线、卡片等，craft 对应的
+     --border token 确实是 foreground/0.05，两者是不同的东西。 */
+  --el-input-bg-color: transparent;
+  --el-input-border-color: oklch(from var(--foreground) l c h / 0.15);
+  /* craft 输入框无 hover 态变化，只有 focus ring。EP 默认会在 hover 时加深边框，
+     这里压平。 */
+  --el-input-hover-border-color: var(--el-input-border-color);
 
   /* ===== 边框 ===== */
   --el-border-color: var(--border);
@@ -60,10 +79,14 @@
   --el-border-color-dark: var(--foreground-20);
   --el-border-color-darker: var(--foreground-30);
 
-  /* ===== 圆角：全直角，与设计系统的组件级 --radius: 0 一致 ===== */
-  --el-border-radius-base: var(--radius);
-  --el-border-radius-small: var(--radius);
-  --el-border-radius-round: var(--radius);
+  /* ===== 圆角 =====
+     此前全部指向 --radius(=0)，界面因此是全直角。但 craft 的 --radius 为 0 只
+     影响 shadcn 组件里显式引用它的少数位置，按钮/输入框的实际圆角来自
+     rounded-md = 5.63px（设计系统 §3 的两套变量对照）。v0.1 把这两件事读成
+     了一件，是「全直角」的由来。 */
+  --el-border-radius-base: var(--radius-component);
+  --el-border-radius-small: var(--radius-component-sm);
+  --el-border-radius-round: var(--radius-component);
   --el-border-radius-circle: 50%;   /* 圆形头像等确实需要正圆，保留 */
 
   /* ===== 阴影 ===== */
@@ -80,7 +103,9 @@
 
   /* ===== 排版 ===== */
   --el-font-family: var(--font-sans);
-  --el-font-size-base: var(--font-size-xsmall);
+  /* 原先指向 global.css 的旧别名 --font-size-xsmall（同为 14px）。改指新标度，
+     以免 global.css 那层别名退役时这里跟着断。craft 组件默认 text-sm。 */
+  --el-font-size-base: var(--app-text-sm);
 
   /* ===== 禁用态：统一用 opacity，不改色 ===== */
   --el-disabled-bg-color: transparent;
@@ -105,12 +130,14 @@
   z-index: var(--z-overlay) !important;
 }
 
-/* EP 分段控件未选中项默认用白字，在浅色底上几乎不可见（实测 1.14:1）。 */
+/* EP 分段控件未选中项默认用白字，在浅色底上几乎不可见（实测 1.14:1）。
+   选中态按 craft 的 tabs 规格（设计系统 §6.5）：容器 bg-muted，选中项
+   data-[state=active]:bg-background —— 是「浮起的白片」，不是紫色实心块。 */
 .el-segmented {
   --el-segmented-color: var(--foreground-muted);
   --el-segmented-bg-color: var(--foreground-5);
-  --el-segmented-item-selected-color: var(--background);
-  --el-segmented-item-selected-bg-color: var(--accent);
+  --el-segmented-item-selected-color: var(--foreground);
+  --el-segmented-item-selected-bg-color: var(--background);
   --el-segmented-item-hover-color: var(--foreground);
   --el-segmented-item-hover-bg-color: var(--foreground-10);
 }
@@ -119,25 +146,36 @@
   color: inherit;
 }
 
-/* 分页选中项：EP 默认用硬编码白字，暗色下压在 accent 上只有 3.40:1。 */
+/* 开关：craft 的 switch 选中态是 bg-foreground，未选中 bg-foreground/15
+   （设计系统 §6.5）。EP 默认取 --el-color-primary，会是紫色。 */
+.el-switch {
+  --el-switch-on-color: var(--foreground);
+  --el-switch-off-color: oklch(from var(--foreground) l c h / 0.15);
+}
+
+/* 分页选中项：EP 默认用硬编码白字，暗色下压在 accent 上只有 3.40:1。
+   改用 foreground 底后与主按钮同一套语义，对比度也顺带拉满。 */
 .el-pagination {
   --el-pagination-button-color: var(--foreground-muted);
-  --el-pagination-hover-color: var(--accent);
+  --el-pagination-hover-color: var(--foreground);
 }
 
 .el-pagination .el-pager li.is-active,
 .el-pagination .el-pager li.is-active.number {
   /* EP 自带 .el-pager li.is-active{color:var(--el-color-white)}，特异性与本规则相同，
      靠加 .el-pagination 前缀提高一级才能压住。 */
-  background-color: var(--accent);
+  background-color: var(--foreground);
   color: var(--background);
 }
 
-/* 焦点环统一为设计系统的 1px ring，替换 EP 默认的 2px 主色描边。 */
+/* 焦点环统一为 1px，替换 EP 默认的 2px 主色描边。
+   输入框用 foreground/30 而非 var(--ring)(=0.25)：craft 的 input 局部规格是
+   focus-visible:ring-foreground/30，比通用 ring token 略强一档（设计系统 §6.2）。
+   按钮那边仍用 var(--ring)，两者本就不同，别统一。 */
 .el-input__wrapper.is-focus,
 .el-textarea__inner:focus,
 .el-select .el-input.is-focus .el-input__wrapper {
-  box-shadow: 0 0 0 1px var(--ring) inset !important;
+  box-shadow: 0 0 0 1px oklch(from var(--foreground) l c h / 0.3) inset !important;
 }
 
 /* =============================================================================
@@ -150,18 +188,23 @@
 ============================================================================= */
 
 :root {
-  /* 高度三档：紧凑 / 默认 / 主操作 */
-  --el-component-size-small: 28px;
-  --el-component-size: 32px;
-  --el-component-size-large: 40px;
+  /* 高度三档：紧凑 / 默认 / 主操作，对齐 craft 的 h-8 / h-9 / h-10。 */
+  --el-component-size-small: var(--component-height-sm);
+  --el-component-size: var(--component-height);
+  --el-component-size-large: var(--component-height-lg);
 }
 
-/* --- 实色按钮：主 / 危险 / 语义色 --- */
+/* --- 实色按钮：主 / 危险 / 语义色 ---
+   主按钮底色是 foreground（近黑/近白）而非 accent —— accent 在 craft 里只做
+   高亮与模式标识，不是主操作色（设计系统 §2.1 的用途表）。此前用 accent 导致
+   紫色按钮在界面上反复出现，是「色调不像」最主要的来源。
+   hover 用 /90 alpha 而非向 foreground 混色：craft 规格是 hover:bg-foreground/90，
+   透明降档会透出底色，与实色混合的观感不同。 */
 .el-button--primary {
-  --el-button-bg-color: var(--accent);
-  --el-button-border-color: var(--accent);
+  --el-button-bg-color: var(--foreground);
+  --el-button-border-color: var(--foreground);
   --el-button-text-color: var(--background);
-  --el-button-hover-bg-color: color-mix(in oklab, var(--accent) 85%, var(--foreground));
+  --el-button-hover-bg-color: oklch(from var(--foreground) l c h / 0.9);
   --el-button-hover-border-color: var(--el-button-hover-bg-color);
   --el-button-active-bg-color: var(--el-button-hover-bg-color);
 }
@@ -170,7 +213,8 @@
   --el-button-bg-color: var(--destructive);
   --el-button-border-color: var(--destructive);
   --el-button-text-color: var(--background);
-  --el-button-hover-bg-color: color-mix(in oklab, var(--destructive) 85%, var(--foreground));
+  /* 同主按钮，craft 规格是 hover:bg-destructive/90。 */
+  --el-button-hover-bg-color: oklch(from var(--destructive) l c h / 0.9);
   --el-button-hover-border-color: var(--el-button-hover-bg-color);
 }
 
@@ -213,15 +257,16 @@
   padding: 0;
 }
 
-/* --- 禁用态：统一降透明度，不改色 --- */
+/* --- 禁用态：统一降透明度，不改色 ---
+   0.5 而非 0.4：craft 全组件统一 disabled:opacity-50（设计系统 §6.1 基础类）。 */
 .el-button.is-disabled,
 .el-button.is-disabled:hover {
-  opacity: 0.4;
+  opacity: 0.5;
   background-color: transparent;
   color: var(--foreground-muted);
 }
 
 .el-button--primary.is-disabled,
 .el-button--danger.is-disabled {
-  opacity: 0.4;
+  opacity: 0.5;
 }

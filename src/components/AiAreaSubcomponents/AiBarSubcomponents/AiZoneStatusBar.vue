@@ -1,60 +1,32 @@
 <template>
   <div class="status-bar ai-zone-status-bar">
-    <span class="status-item">
-      <save-icon theme="outline" />
+    <span class="status-item run-state">
+      <span
+        class="status-dot"
+        :class="{ 'is-running': docChatStore.isGenerating, 'is-ready': hasChatProfiles }"
+        aria-hidden="true"
+      ></span>
+      {{ docChatStore.isGenerating ? 'Agent 执行中' : hasChatProfiles ? 'Agent 已就绪' : '需要配置模型' }}
+    </span>
+    <span class="status-spacer"></span>
+    <span v-if="currentDocChat" class="status-item updated-time">
+      <Save />
       {{ lastUpdatedTime }}
     </span>
-    <el-tooltip
-      :content="vectorStatusText"
-      placement="top"
-      effect="dark"
-      :show-arrow="false"
-    >
-      <span class="status-item vector-status">
-        <el-icon :class="{ 'knowledge-base-icon': isCurrentChatInVector, 'knowledge-base-icon-disabled': !isCurrentChatInVector }">
-          <CircleCheckFilled />
-        </el-icon>
-      </span>
-    </el-tooltip>
-    <el-select
-      v-if="hasChatProfiles"
-      v-model="currentProfileId"
-      placeholder="选择配置文件"
-      class="status-item profile-select"
-      size="small"
-    >
-      <el-option
-        v-for="profile in chatProfiles"
-        :key="profile.id"
-        :label="getProfileLabel(profile)"
-        :value="profile.id"
-      />
-    </el-select>
-    <span v-else class="status-item">没有可用的聊天配置文件</span>
   </div>
 </template>
 
 <script setup lang="ts">
+import { Save } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useDocChatStore } from '@/store/docChatStore'
-import { useSettingsStore, type AiProfile } from '@/store/settingsStore'
+import { useSettingsStore } from '@/store/settingsStore'
 import { storeToRefs } from 'pinia'
-import { CircleCheckFilled } from '@element-plus/icons-vue'
-import { Save as SaveIcon } from '@icon-park/vue-next'
-
 const docChatStore = useDocChatStore()
-const { currentDocChat, isInVectorStore } = storeToRefs(docChatStore)
+const { currentDocChat } = storeToRefs(docChatStore)
 
 const settingsStore = useSettingsStore()
 const { aiProfiles } = storeToRefs(settingsStore)
-
-const isCurrentChatInVector = computed((): boolean => {
-  return Boolean(currentDocChat.value && isInVectorStore.value(currentDocChat.value.id))
-})
-
-const vectorStatusText = computed(() => {
-  return isCurrentChatInVector.value ? '已加入知识库' : '未加入知识库'
-})
 
 const lastUpdatedTime = computed(() => {
   if (!currentDocChat.value || !currentDocChat.value.updated_at) return 'N/A'
@@ -70,65 +42,67 @@ const lastUpdatedTime = computed(() => {
   }).replace(/\//g, '.')
 })
 
-const chatProfiles = computed(() => {
-  return aiProfiles.value.filter(profile => 
-    profile.status === 'enabled' && profile.type === 'chat'
-  )
-})
-
-const currentProfileId = computed({
-  get: () => settingsStore.currentChatProfileId,
-  set: (id: string | null) => {
-    if (!id) return
-    const profile = chatProfiles.value.find(p => p.id === id)
-    if (profile) {
-      settingsStore.setCurrentChatProfile(id)
-    } else {
-      console.warn('Attempted to set a disabled or invalid profile')
-    }
-  }
-})
-
-const hasChatProfiles = computed(() => chatProfiles.value.length > 0)
-
-function getProfileLabel(profile: AiProfile): string {
-  switch (profile.interfaceType) {
-    case 'openaiCompatible':
-      return profile.openaiCompatible?.model || '未设置'
-    case 'anthropic':
-      return profile.anthropic?.model || '未设置'
-    default:
-      return profile.id
-  }
-}
+// 模型选择已搬进输入框（DocChatContent 的 .model-select）：换模型是发消息前的
+// 决定，该和输入框在一起。这里只留「有没有可用模型」这个运行状态。
+const hasChatProfiles = computed(() =>
+  aiProfiles.value.some(profile => profile.status === 'enabled' && profile.type === 'chat'),
+)
 </script>
 
 <style scoped>
 .status-bar {
+  width: 100%;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 0.65rem;
 }
 
 .status-item {
-  font-size: var(--app-text-xs);
-  color: var(--foreground-60);
-}
-
-.profile-select {
-  width: 150px;
-}
-
-.vector-status {
-  display: flex;
+  display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-2xs);
 }
 
-.knowledge-base-icon {
-  color: var(--success);
+.run-state {
+  color: var(--foreground);
+  font-weight: 600;
 }
 
-.knowledge-base-icon-disabled {
-  color: var(--el-color-info-light-5);
+.status-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--foreground-30);
+}
+
+.status-dot.is-ready {
+  background: var(--success);
+}
+
+.status-dot.is-running {
+  background: var(--accent);
+  animation: status-pulse 1.6s ease-in-out infinite;
+}
+
+.status-spacer {
+  flex: 1;
+}
+
+.updated-time {
+  color: var(--foreground-subtle);
+}
+
+@keyframes status-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot.is-running {
+    animation: none;
+  }
 }
 </style>

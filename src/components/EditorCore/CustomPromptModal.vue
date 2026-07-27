@@ -5,9 +5,9 @@
         <transition name="slide-fade">
           <div class="custom-prompt-modal">
             <div class="custom-prompt-modal__header">
-              <h3>{{ isNewCommand ? '添加新AI指令' : '编辑AI指令' }}</h3>
+              <Heading3>{{ isNewCommand ? '添加新AI指令' : '编辑AI指令' }}</Heading3>
               <el-button class="close-button" text @click="handleClose">
-                <close theme="outline" size="18" />
+                <X />
               </el-button>
             </div>
             <el-form :model="form" label-position="top" class="notion-form">
@@ -45,9 +45,8 @@
 </template>
 
 <script setup lang="ts">
+import { X } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
-import { Close } from '@icon-park/vue-next'
-
 interface PromptCommand {
   label?: string
   prompt?: string

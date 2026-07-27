@@ -26,6 +26,8 @@ function subscribe<TChannel extends keyof EventContract>(
 let vectorProcessingStatusListener: LegacyIpcListener<VectorProcessingStatus> | null = null
 
 const electronAPI: ElectronAPI = {
+  platform: process.platform,
+
   initializeVectorStores: (config) => ipcRenderer.invoke('initializeVectorStores', config),
 
   addDocumentToVectorStore: (docs) => ipcRenderer.invoke('addDocumentToVectorStore', docs),
@@ -41,13 +43,6 @@ const electronAPI: ElectronAPI = {
   searchSimilarNotes: (query, k) => ipcRenderer.invoke('searchSimilarNotes', query, k),
   hasNoteInVectorStore: (noteId) => ipcRenderer.invoke('hasNoteInVectorStore', noteId),
   deleteSavedNoteIndex: () => ipcRenderer.invoke('deleteSavedNoteIndex'),
-
-  addChatToVectorStore: (chatId, summary) => ipcRenderer.invoke('addChatToVectorStore', chatId, summary),
-  removeChatFromVectorStore: (chatId) => ipcRenderer.invoke('removeChatFromVectorStore', chatId),
-  updateChatToVectorStore: (chatId, newSummary) => ipcRenderer.invoke('updateChatToVectorStore', chatId, newSummary),
-  searchSimilarChats: (query, k) => ipcRenderer.invoke('searchSimilarChats', query, k),
-  hasChatInVectorStore: (chatId) => ipcRenderer.invoke('hasChatInVectorStore', chatId),
-  deleteSavedChatIndex: () => ipcRenderer.invoke('deleteSavedChatIndex'),
 
   clipWebContent: (url) => ipcRenderer.invoke('clip-web-content', url),
   onVectorProcessingStatus: (callback) => {
@@ -101,6 +96,10 @@ const electronAPI: ElectronAPI = {
     grounded: (payload) => ipcRenderer.invoke('knowledgeRetrieval:grounded', payload),
     abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
     onProgress: (callback) => subscribe('knowledgeRetrieval:progress', callback),
+  },
+  window: {
+    onFullScreenChange: (callback) => subscribe('window:fullscreen', callback),
+    setOverlayTheme: (dark) => ipcRenderer.invoke('window:setOverlayTheme', dark),
   },
   mcp: {
     getStatus: () => ipcRenderer.invoke('mcp:getStatus'),

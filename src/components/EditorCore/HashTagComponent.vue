@@ -20,7 +20,7 @@ defineProps(nodeViewProps)
 .hashtag {
   background-color: color-mix(in oklab, var(--accent) 12%, var(--background));
   color: var(--accent);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   padding: 2px 4px;
   margin: 0 1px;
   font-weight: 500;

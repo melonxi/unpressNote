@@ -185,6 +185,7 @@ test('addDocumentsCached re-embeds metadata-changed chunks with atomic merge', a
   assert.deepEqual(calls.embedDocuments[0], ['old text'])
   assert.equal(calls.merge.length, 1)
   assert.equal(calls.merge[0][0].source, 'Updated Note Title')
+  assert.deepEqual(calls.merge[0][0].headingpath, [''])
   assert.equal(result.embeddedChunks, 1)
   assert.equal(result.metadataUpdatedChunks, 0)
 })

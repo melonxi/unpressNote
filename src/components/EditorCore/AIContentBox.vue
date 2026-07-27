@@ -5,9 +5,9 @@
         <Transition name="slide-fade">
           <div class="ai-content-box__inner">
             <div class="ai-content-box__header">
-              <h3>{{ title }}</h3>
+              <Heading3>{{ title }}</Heading3>
               <el-button class="close-button" circle @click="closeAIContentBox" :disabled="isGenerating">
-                <close theme="outline" />
+                <X />
               </el-button>
             </div>
             <el-input
@@ -58,12 +58,13 @@
 </template>
 
 <script setup lang="ts">
+import { Bot, X } from 'lucide-vue-next'
 import { ref, computed, watch, nextTick, inject } from 'vue';
-import { ElButton, ElInput } from 'element-plus';
-import { Close, Robot } from '@icon-park/vue-next';
+import { ElButton, ElInput } from 'element-plus'
+import { toast } from '@/services/feedback'
+;
 import Text from '@/components/Text.vue';
 import { useAIStore } from '@/store/aiChatStore';
-import { ElMessage } from 'element-plus';
 import emitter from '@/utils/eventBus'
 import { useNoteStore } from '@/store/noteStore'
 import { useDocChatStore } from '@/store/docChatStore'
@@ -149,7 +150,7 @@ const handleStopGeneration = (): void => {
   isGenerating.value = false;
   isInterrupted.value = true;
   isGenerationComplete.value = false;
-  ElMessage.info('生成已停止');
+  toast.info('生成已停止');
   emit('stop');
 };
 
@@ -177,11 +178,11 @@ const generateText = async (): Promise<void> => {
     isGenerationComplete.value = result.isComplete;
     if (result.error) {
       console.error('生成文本时发生错误:', result.error);
-      ElMessage.error(`生成文本失败: ${result.error}`);
+      toast.error(`生成文本失败: ${result.error}`);
     }
   } catch (error) {
     console.error('生成文本失败:', error);
-    ElMessage.error('生成文本失败');
+    toast.error('生成文本失败');
   } finally {
     isGenerating.value = false;
   }
@@ -199,7 +200,7 @@ const docChatStore = useDocChatStore()
 
 const copyToDocChat = async (): Promise<void> => {
   if (!prompt.value.trim()) {
-    ElMessage.warning('请先输入内容')
+    toast.warning('请先输入内容')
     return
   }
 
@@ -207,26 +208,23 @@ const copyToDocChat = async (): Promise<void> => {
     // 1. 检查是否有当前笔记
     const currentNoteId = noteStore.currentNoteId
     if (!currentNoteId) {
-      ElMessage.warning('请先选择一个笔记')
+      toast.warning('请先选择一个笔记')
       return
     }
 
     // 2. 创建新聊天
-    const newChat = await docChatStore.createNewDocChat()
+    await docChatStore.createNewDocChat()
 
-    // 3. 建立关联
-    await docChatStore.associateChatWithNote(newChat.id, currentNoteId)
-
-    // 4. 打开插件栏并切换到 AI 区域
+    // 3. 打开插件栏并切换到 AI 区域
     openPluginBar()
     
-    // 5. 将内容复制到新聊天
+    // 4. 将内容复制到新聊天
     emitter.emit('copy-to-doc-chat', prompt.value)
 
-    ElMessage.success('已创建新聊天并复制内容')
+    toast.success('已创建新聊天并复制内容')
   } catch (error) {
-    console.error('Failed to create and link new chat:', error)
-    ElMessage.error('创建聊天失败')
+    console.error('Failed to create chat:', error)
+    toast.error('创建聊天失败')
   }
 }
 

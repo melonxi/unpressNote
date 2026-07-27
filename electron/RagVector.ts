@@ -23,6 +23,7 @@ const {
   buildNoteIdEqualsWhere,
 } = require('./rag/noteIdSql');
 const { resolveEmbeddingDimension } = require('./embedding/embeddingDimension');
+const { encodeHeadingPathForStorage, decodeHeadingPathFromStorage } = require('./rag/headingPathStorage');
 const path = require('path');
 const { app } = require('electron');
 const { resolveLanceDbLibraryPath } = require('./runtimePaths');
@@ -93,11 +94,11 @@ interface RagMergeBuilder {
   whenMatchedUpdateAll(): RagMergeBuilder
   whenNotMatchedInsertAll(): RagMergeBuilder
   whenNotMatchedBySourceDelete(options: { where: string }): RagMergeBuilder
-  execute(records: RagRecord[]): Promise<void>
+  execute(records: unknown): Promise<void>
 }
 
 interface RagTable {
-  schema(): Promise<unknown>
+  schema?(): Promise<unknown>
   add(records: RagRecord[]): Promise<void>
   query(): RagQueryChain
   search(vector: number[]): RagSearchChain
@@ -206,11 +207,21 @@ function makeRecordFromCachedVector({ doc, existingRow }: { doc: RagDocument; ex
 }
 
 function normalizeIterable(value: unknown): unknown[] {
-  if (Array.isArray(value)) return value
+  if (Array.isArray(value)) return decodeHeadingPathFromStorage(value)
   if (value && typeof value === 'object' && Symbol.iterator in value) {
-    return Array.from(value as Iterable<unknown>)
+    return decodeHeadingPathFromStorage(Array.from(value as Iterable<unknown>))
   }
   return []
+}
+
+function normalizeRecordForStorage(record: RagRecord): RagRecord {
+  return { ...record, headingpath: encodeHeadingPathForStorage(record.headingpath) }
+}
+
+async function toTypedLanceRecords(table: RagTable, records: RagRecord[]): Promise<unknown> {
+  if (typeof table.schema !== 'function' || typeof lancedb.makeArrowTable !== 'function') return records
+  const schema = await table.schema()
+  return schema ? lancedb.makeArrowTable(records, { schema }) : records
 }
 
 function recordFromExistingRow(row: RagRow): RagRecord {
@@ -558,12 +569,14 @@ class RagVector extends EventEmitter {
       if (!this.table || typeof this.table.mergeInsert !== 'function') {
         throw new Error('RAG table does not support atomic mergeInsert');
       }
-      await this.requireTable()
+      const table = this.requireTable()
+      const records = desiredRecords.map(normalizeRecordForStorage)
+      await table
         .mergeInsert(['noteid', 'chunkid'])
         .whenMatchedUpdateAll()
         .whenNotMatchedInsertAll()
         .whenNotMatchedBySourceDelete({ where: buildNoteIdEqualsWhere(noteId) })
-        .execute(desiredRecords);
+        .execute(await toTypedLanceRecords(table, records));
       this.table = await this.requireDatabase().openTable(RAG_TABLE_NAME);
     }
 
@@ -707,7 +720,7 @@ class RagVector extends EventEmitter {
     }
   }
 
-  async readNoteRows(noteId: string): Promise<RagRow[]> {
+  async readIndexedNoteRows(noteId: string): Promise<RagRow[]> {
     return readRowsForNoteFiltered(this.requireTable(), noteId) as Promise<RagRow[]>
   }
 

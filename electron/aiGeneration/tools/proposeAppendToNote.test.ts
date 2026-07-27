@@ -49,11 +49,11 @@ test('execute 返回 appendToNote 提案（含 targetNoteId 与展示标题）',
   assert.match(out.instruction, /不要声称内容已经追加/)
 })
 
-test('execute 缺 targetNoteId 或 content 返回 invalid，并提示先 searchNotes', async () => {
+test('execute 缺 targetNoteId 或 content 返回 invalid，并提示先 searchKnowledge', async () => {
   const t = buildProposeAppendToNoteTool({ tool: fakeTool, z: makeFakeZod() })
   const out1 = await t.execute({ targetNoteId: '', content: '正文' })
   assert.equal(out1.status, 'invalid')
-  assert.match(out1.instruction, /searchNotes/)
+  assert.match(out1.instruction, /searchKnowledge/)
   const out2 = await t.execute({ targetNoteId: 'note-x', content: '  ' })
   assert.equal(out2.status, 'invalid')
 })
@@ -62,4 +62,18 @@ test('execute 无标题时用兜底展示文案', async () => {
   const t = buildProposeAppendToNoteTool({ tool: fakeTool, z: makeFakeZod() })
   const out = await t.execute({ targetNoteId: 'note-x', content: '内容' })
   assert.equal(out.proposal.title, '追加到已有笔记')
+})
+
+test('execute rejects a target note that was not authorized by this request', async () => {
+  const append = buildProposeAppendToNoteTool({
+    tool: fakeTool,
+    z: makeFakeZod(),
+    isTargetAuthorized: (noteId) => noteId === 'allowed',
+  })
+  const result = await append.execute({
+    targetNoteId: 'forged',
+    content: 'content',
+  })
+  assert.equal(result.status, 'invalid')
+  assert.match(result.instruction, /未由本次请求.*授权|不在当前请求作用域/)
 })

@@ -29,10 +29,25 @@ const FONT_SIZE_PX = /font-size\s*:\s*\d+px/g
 // 颜色关键字。只在 color / background 类属性上判定，避免误伤 border-style: none 之类。
 const COLOR_KEYWORD = /(?:^|[\s;{])(?:color|background|background-color|border-color|fill|stroke)\s*:\s*(white|black)\b/g
 
+/**
+ * 已经废弃的图标库。全项目统一用 Lucide，尺寸与线宽由 global.css 的 .lucide 管。
+ *
+ * 加这条检查是因为图标那次乱得很典型：两套库混着用、同一个动作四种画法、
+ * 尺寸全靠继承字号。清干净容易，保持住难 —— 只要有人再 import 一次旧库就前功尽弃。
+ * 迁移记录见 docs/next/icon-system-migration.md。
+ */
+const BANNED_ICON_SOURCES = /from\s*['"](@icon-park\/vue-next|@element-plus\/icons-vue)['"]/g
+
+/**
+ * 图标尺寸只能由 .lucide 统一给，调用处再写 size 就会把三档规范撕开。
+ * 属性名前必须是空白，否则会误伤 SplitterPanel 的 :default-size / :min-size。
+ */
+const INLINE_ICON_SIZE = /<[A-Z][A-Za-z0-9]*\s[^>]*?\s:?(?:size|stroke-width|strokeWidth)=/g
+
 interface Violation {
   file: string
   line: number
-  kind: 'hex' | 'z-index' | 'rgb' | 'keyword' | 'font-size'
+  kind: 'hex' | 'z-index' | 'rgb' | 'keyword' | 'font-size' | 'icon-source' | 'icon-size'
   text: string
 }
 
@@ -73,6 +88,16 @@ function scanFile(absolutePath: string): Violation[] {
   const source = fs.readFileSync(absolutePath, 'utf8')
   const violations: Violation[] = []
 
+  // 图标检查扫全文而不只是 style 区：违规发生在 import 和模板里。
+  source.split('\n').forEach((line, index) => {
+    for (const hit of line.matchAll(BANNED_ICON_SOURCES)) {
+      violations.push({ file: relativePath, line: index + 1, kind: 'icon-source', text: hit[1] })
+    }
+    for (const hit of line.matchAll(INLINE_ICON_SIZE)) {
+      violations.push({ file: relativePath, line: index + 1, kind: 'icon-size', text: hit[0].trim() })
+    }
+  })
+
   for (const region of styleRegions(source, absolutePath.endsWith('.vue'))) {
     region.text.split('\n').forEach((line, index) => {
       if (line.trimStart().startsWith('/*') || line.trimStart().startsWith('*')) return
@@ -109,9 +134,11 @@ function main(): void {
   const rgbCount = violations.filter((v) => v.kind === 'rgb').length
   const keywordCount = violations.filter((v) => v.kind === 'keyword').length
   const fontCount = violations.filter((v) => v.kind === 'font-size').length
+  const iconSourceCount = violations.filter((v) => v.kind === 'icon-source').length
+  const iconSizeCount = violations.filter((v) => v.kind === 'icon-size').length
 
   if (violations.length === 0) {
-    console.log('设计系统护栏通过：样式中无字面色值、无裸 z-index、无裸 px 字号。')
+    console.log('设计系统护栏通过：样式中无字面色值、无裸 z-index、无裸 px 字号，图标全部走 Lucide。')
     return
   }
 
@@ -124,7 +151,9 @@ function main(): void {
 
   const ranked = [...byFile.entries()].sort((a, b) => b[1].length - a[1].length)
   console.log(`裸 hex ${hexCount} 处，字面 rgb/rgba ${rgbCount} 处，颜色关键字 ${keywordCount} 处，`
-    + `裸 z-index ${zCount} 处，裸 px 字号 ${fontCount} 处，分布在 ${byFile.size} 个文件。`)
+    + `裸 z-index ${zCount} 处，裸 px 字号 ${fontCount} 处，`
+    + `废弃图标库 ${iconSourceCount} 处，图标内联尺寸 ${iconSizeCount} 处，`
+    + `分布在 ${byFile.size} 个文件。`)
   console.log('\n违规最多的 15 个文件：')
   for (const [file, list] of ranked.slice(0, 15)) {
     console.log(`  ${String(list.length).padStart(4)}  ${file}`)

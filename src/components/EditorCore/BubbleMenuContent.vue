@@ -2,53 +2,48 @@
   <div class="bubble-menu-content" ref="bubbleMenuRef">
     <div class="button-group">
       <!-- Text formatting buttons -->
-      <el-tooltip
+      <button
         v-for="button in textFormattingButtons"
         :key="button.command"
-        :content="button.tooltip"
-        effect="dark"
-        placement="top"
+        type="button"
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive(button.command) }"
+        :title="button.tooltip"
+        :aria-label="button.tooltip"
+        :aria-pressed="editor.isActive(button.command)"
+        @click="button.action"
       >
-        <el-button
-          class="bubble-menu__button"
-          :class="{ 'is-active': editor.isActive(button.command) }"
-          @click="button.action"
-        >
-          <component :is="button.icon" theme="outline" />
-        </el-button>
-      </el-tooltip>
+        <component :is="button.icon" />
+      </button>
 
       <div class="separator"></div>
 
       <!-- Font and color buttons -->
-      <el-tooltip content="字体" effect="dark" placement="top">
-        <el-dropdown @command="handleFontCommand" trigger="click">
-          <el-button class="bubble-menu__button">
-            <file-text theme="outline" />
-          </el-button>
+      <el-dropdown @command="handleFontCommand" trigger="click">
+          <button type="button" class="bubble-menu__button" title="字体" aria-label="字体">
+            <FileText />
+          </button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="unset">
-                <clear-format theme="outline" /> Reset Font
+                <RemoveFormatting /> 使用默认字体
               </el-dropdown-item>
               <el-dropdown-item v-for="font in fontFamilies" :key="font" :command="font" :style="{ fontFamily: font }">
                 {{ font }}
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
-      </el-tooltip>
+      </el-dropdown>
 
-      <el-tooltip content="文字颜色" effect="dark" placement="top">
-        <el-dropdown @command="handleColorCommand" trigger="click">
-          <el-button class="bubble-menu__button">
-            <fill theme="outline" />
-          </el-button>
+      <el-dropdown @command="handleColorCommand" trigger="click">
+          <button type="button" class="bubble-menu__button" title="文字颜色" aria-label="文字颜色">
+            <Baseline />
+          </button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item command="unset">
                 <div class="color-item unset-color">
-                  <close-small theme="outline" />
+                  <X />
                 </div>
               </el-dropdown-item>
               <el-dropdown-item v-for="color in predefinedColors" :key="color" :command="color">
@@ -56,61 +51,65 @@
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
-      </el-tooltip>
+      </el-dropdown>
 
       <div class="separator"></div>
 
       <!-- Link buttons -->
-      <el-tooltip content="添加链接" effect="dark" placement="top">
-        <el-button
-          class="bubble-menu__button"
-          :class="{ 'is-active': editor.isActive('link') }"
-          @click="toggleLink"
-        >
-          <LinkOne theme="outline" />
-        </el-button>
-      </el-tooltip>  
+      <button
+        type="button"
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive('link') }"
+        title="添加链接"
+        aria-label="添加链接"
+        :aria-pressed="editor.isActive('link')"
+        @click="toggleLink"
+      >
+        <Link />
+      </button>
 
-      <el-tooltip content="添加笔记链接" effect="dark" placement="top">
-        <el-button
-          class="bubble-menu__button"
-          @click="toggleNoteLink"
-          :class="{ 'is-active': editor.isActive('noteLink') }"
-        >
-          <link-four theme="outline"/>
-        </el-button>
-      </el-tooltip>
+      <button
+        type="button"
+        class="bubble-menu__button"
+        :class="{ 'is-active': editor.isActive('noteLink') }"
+        title="链接到笔记"
+        aria-label="链接到笔记"
+        :aria-pressed="editor.isActive('noteLink')"
+        @click="toggleNoteLink"
+      >
+        <Link/>
+      </button>
 
       <div class="separator"></div>
 
       <!-- Utility buttons -->
-      <el-tooltip content="复制无格式文本" effect="dark" placement="top">
-        <el-button
-          class="bubble-menu__button"
-          @click="copyUnformattedText"
-        >
-          <clipboard theme="outline" />
-        </el-button>
-      </el-tooltip>
+      <button
+        type="button"
+        class="bubble-menu__button"
+        title="复制无格式文本"
+        aria-label="复制无格式文本"
+        @click="copyUnformattedText"
+      >
+        <Clipboard />
+      </button>
 
-      <el-tooltip content="清除格式" effect="dark" placement="top">
-        <el-button
-          class="bubble-menu__button"
-          @click="clearFormatting"
-        >
-          <ClearFormat theme="outline" />
-        </el-button>
-      </el-tooltip>
+      <button
+        type="button"
+        class="bubble-menu__button"
+        title="清除格式"
+        aria-label="清除格式"
+        @click="clearFormatting"
+      >
+        <RemoveFormatting />
+      </button>
 
       <div class="separator"></div>
 
       <!-- AI operation button -->
-      <el-tooltip content="AI 操作" effect="dark" placement="top">
-        <el-dropdown @command="handleAICommand" trigger="click" @visible-change="handleDropdownVisibleChange" v-model="aiDropdownVisible">
-          <el-button class="bubble-menu__button">
-            <Robot theme="outline" />
-          </el-button>
+      <el-dropdown @command="handleAICommand" trigger="click" @visible-change="handleDropdownVisibleChange" v-model="aiDropdownVisible">
+          <button type="button" class="bubble-menu__button bubble-menu__button--ai" title="AI 操作" aria-label="AI 操作">
+            <Bot />
+          </button>
           <template #dropdown>
             <el-dropdown-menu class="ai-dropdown-menu" :class="{ 'edit-mode': isEditMode }">
               <!-- 就地改写（diff 预览，里程碑 0）：与下方追加式指令不同，直接在选区上改并可 Accept/Reject -->
@@ -134,18 +133,18 @@
                 <div class="ai-command-item">
                   <span class="command-label">{{ item.label }}</span>
                   <div v-if="isEditMode" class="ai-command-actions">
-                    <el-button class="action-button" @click.stop="openCustomPromptModal(index)">
-                      <Edit theme="outline" size="12" />
-                    </el-button>
-                    <el-button class="action-button" @click.stop="removeCommand(index)">
-                      <Delete theme="outline" size="12" />
-                    </el-button>
-                    <el-button class="action-button" @click.stop="moveCommand(index, index - 1)" :disabled="index === 0">
-                      <ArrowUp theme="outline" size="12" />
-                    </el-button>
-                    <el-button class="action-button" @click.stop="moveCommand(index, index + 1)" :disabled="index === aiCommands.length - 1">
-                      <ArrowDown theme="outline" size="12" />
-                    </el-button>
+                    <button type="button" class="action-button" title="编辑指令" @click.stop="openCustomPromptModal(index)">
+                      <Pencil />
+                    </button>
+                    <button type="button" class="action-button" title="删除指令" @click.stop="removeCommand(index)">
+                      <Trash2 />
+                    </button>
+                    <button type="button" class="action-button" title="上移指令" @click.stop="moveCommand(index, index - 1)" :disabled="index === 0">
+                      <ChevronUp />
+                    </button>
+                    <button type="button" class="action-button" title="下移指令" @click.stop="moveCommand(index, index + 1)" :disabled="index === aiCommands.length - 1">
+                      <ChevronDown />
+                    </button>
                   </div>
                 </div>
               </el-dropdown-item>
@@ -153,9 +152,9 @@
               <!-- Footer -->
               <el-dropdown-item class="menu-footer">
                 <template v-if="isEditMode">
-                  <el-button class="add-command-button" @click.stop="openCustomPromptModal(-1)">
-                    <Plus theme="outline" size="12" /> 添加新指令
-                  </el-button>
+                  <button type="button" class="add-command-button" @click.stop="openCustomPromptModal(-1)">
+                    <Plus /> 添加新指令
+                  </button>
                 </template>
                 <el-switch
                   v-model="isEditMode"
@@ -166,17 +165,17 @@
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
-        </el-dropdown>
-      </el-tooltip>
+      </el-dropdown>
 
-      <el-tooltip content="复制到文档聊天" placement="top">
-        <button 
-          class="bubble-menu__button"
-          @click="copyToDocChat"
-        >
-          <afferent-two theme="outline"/>
-        </button>
-      </el-tooltip>
+      <button
+        type="button"
+        class="bubble-menu__button"
+        title="发送到文档会话"
+        aria-label="发送到文档会话"
+        @click="copyToDocChat"
+      >
+        <Share2/>
+      </button>
     </div>
 
     <!-- AI Content Box -->
@@ -226,19 +225,18 @@
 </template>
 
 <script setup lang="ts">
+import { Baseline, Bold, Bot, ChevronDown, ChevronUp, Clipboard, Code, FileText, Highlighter, Italic, Link, Pencil, Plus, RemoveFormatting, Share2, Strikethrough, Subscript, Superscript, Trash2, Underline, X } from 'lucide-vue-next'
 import { ref, computed, watch, onMounted } from 'vue'
 import type { Editor } from '@tiptap/core'
-import { TextBold, TextItalic, Strikethrough, TextUnderline, HighLight, LinkOne, Robot, Code as CodeIcon, FileText, Fill, CloseSmall, DoubleUp, DoubleDown, ClearFormat, Edit, Delete, ArrowUp, ArrowDown, Plus, Clipboard, AfferentTwo } from '@icon-park/vue-next'
-import { ElButton, ElButtonGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
-import { LinkFour } from '@icon-park/vue-next';
+import { ElDropdown, ElDropdownMenu, ElDropdownItem } from 'element-plus'
+import { toast } from '@/services/feedback'
+;
 import { useAIStore } from '@/store/aiChatStore'
 import AIContentBox from './AIContentBox.vue'
 import LinkInputBox from './linkInputBox.vue'
 import NoteLinkModal from './NoteLinkModal.vue'
 import CustomPromptModal from './CustomPromptModal.vue'
 import { usePromptStore, type AiCommand } from '@/store/promptStore'
-import { ElMessage } from 'element-plus'
-import { ElTooltip } from 'element-plus'
 import emitter from '@/utils/eventBus'
 import { useAiRewrite } from './extensions/AiRewrite/useAiRewrite'
 import { Teleport } from 'vue'
@@ -298,14 +296,14 @@ const clearFormatting = () => {
 }
 
 const textFormattingButtons = [
-  { icon: TextBold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run(), tooltip: '粗体' },
-  { icon: TextItalic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run(), tooltip: '斜体' },
+  { icon: Bold, command: 'bold', action: () => props.editor.chain().focus().toggleBold().run(), tooltip: '粗体' },
+  { icon: Italic, command: 'italic', action: () => props.editor.chain().focus().toggleItalic().run(), tooltip: '斜体' },
   { icon: Strikethrough, command: 'strike', action: () => props.editor.chain().focus().toggleStrike().run(), tooltip: '删除线' },
-  { icon: TextUnderline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run(), tooltip: '下划线' },
-  { icon: HighLight, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run(), tooltip: '高亮' },
-  { icon: CodeIcon, command: 'code', action: () => props.editor.chain().focus().toggleCode().run(), tooltip: '代码' },
-  { icon: DoubleUp, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run(), tooltip: '上标' },
-  { icon: DoubleDown, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run(), tooltip: '下标' },
+  { icon: Underline, command: 'underline', action: () => props.editor.chain().focus().toggleUnderline().run(), tooltip: '下划线' },
+  { icon: Highlighter, command: 'highlight', action: () => props.editor.chain().focus().toggleHighlight().run(), tooltip: '高亮' },
+  { icon: Code, command: 'code', action: () => props.editor.chain().focus().toggleCode().run(), tooltip: '代码' },
+  { icon: Superscript, command: 'superscript', action: () => props.editor.chain().focus().toggleSuperscript().run(), tooltip: '上标' },
+  { icon: Subscript, command: 'subscript', action: () => props.editor.chain().focus().toggleSubscript().run(), tooltip: '下标' },
 ]
 
 const promptStore = usePromptStore()
@@ -335,7 +333,7 @@ const closeCustomPromptModal = () => {
 
 const updateAICommand = (updatedCommand: Partial<AiCommand>) => {
   if (!updatedCommand.label || !updatedCommand.prompt) {
-    ElMessage.warning('请填写完整的指令名称和提示词')
+    toast.warning('请填写完整的指令名称和提示词')
     return
   }
 
@@ -380,10 +378,10 @@ const handleAICommand = async (command: string) => {
     try {
       const session = await runRewrite(props.editor, 'rewrite')
       if (session?.noChange) {
-        ElMessage.info('AI 返回的内容与原文相同，无需修改')
+        toast.info('AI 返回的内容与原文相同，无需修改')
       }
     } catch (error) {
-      ElMessage.error(error instanceof Error ? error.message : 'AI 改写失败')
+      toast.error(error instanceof Error ? error.message : 'AI 改写失败')
     }
     return
   }
@@ -421,7 +419,7 @@ const insertAIContent = () => {
     const contentToInsert = String(aiContentBoxContent.value || '');
     
     if (!contentToInsert) {
-      ElMessage.warning('没有可插入的内容');
+      toast.warning('没有可插入的内容');
       return;
     }
 
@@ -436,7 +434,7 @@ const insertAIContent = () => {
     closeAIContentBox();
   } catch (error) {
     console.error('插入内容失败:', error);
-    ElMessage.error('插入内容失败');
+    toast.error('插入内容失败');
   }
 };
 
@@ -579,29 +577,17 @@ const copyUnformattedText = () => {
   if (selectedText) {
     // Copy unformatted text to clipboard
     navigator.clipboard.writeText(selectedText).then(() => {
-      ElMessage({
-        message: '无格式文本已复制到剪贴板',
-        type: 'success',
-        duration: 2000
-      })
+      toast.success('无格式文本已复制到剪贴板')
     }).catch(err => {
       console.error('Failed to copy text: ', err)
-      ElMessage({
-        message: '复制失败',
-        type: 'error',
-        duration: 2000
-      })
+      toast.error('复制失败', { detail: err instanceof Error ? err.message : String(err) })
     })
   } else {
-    ElMessage({
-      message: '请先选择要复制的文本',
-      type: 'warning',
-      duration: 2000
-    })
+    toast.warning('请先选择要复制的文本')
   }
 }
 
-// Add this with other refs
+// Plus this with other refs
 const isEditMode = ref(false)
 
 const handleDropdownVisibleChange = (visible: boolean) => {
@@ -625,7 +611,7 @@ const copyToDocChat = () => {
   }
 }
 
-// Add this near other store initializations
+// Plus this near other store initializations
 
 // 添加新的 ref
 const selectedLinkText = ref('');
@@ -637,10 +623,11 @@ const selectedNoteLinkText = ref('');
 .bubble-menu-content {
   display: inline-flex;
   align-items: center;
-  background-color: var(--foreground-3);
-  border-radius: 8px;
-  box-shadow: 1px 1px 2px color-mix(in oklch, var(--foreground) 30%, transparent);
-  padding: 4px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  background-color: var(--background);
+  box-shadow: var(--shadow-hero);
   white-space: nowrap;
   overflow-x: visible;
 }
@@ -652,23 +639,37 @@ const selectedNoteLinkText = ref('');
 }
 
 .bubble-menu__button {
+  display: inline-grid;
   flex-shrink: 0;
-  padding: 6px;
-  margin: 0 2px;
+  width: 31px;
+  height: 31px;
+  margin: 0;
+  padding: 0;
+  place-items: center;
   border: none;
+  border-radius: var(--radius-component-sm);
   background-color: transparent;
-  color: var(--foreground-60);
+  color: var(--foreground-muted);
   font-size: var(--app-text-base);
   cursor: pointer;
-  transition: all 0.3s;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    opacity var(--duration-fast) var(--ease-standard);
 
   &:hover {
     background-color: var(--foreground-5);
+    color: var(--foreground);
   }
 
   &.is-active {
-    color: var(--accent);
-    background-color: color-mix(in oklab, var(--accent) 10%, var(--background));
+    color: var(--background);
+    background-color: var(--foreground);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
   }
 
   &:disabled {
@@ -677,22 +678,27 @@ const selectedNoteLinkText = ref('');
   }
 }
 
+.bubble-menu__button--ai {
+  color: var(--accent);
+}
+
 .el-dropdown {
   .bubble-menu__button {
-    margin: 0 2px;
+    margin: 0;
   }
 }
 
 .ai-dropdown-menu {
-  background-color: var(--foreground-3);
-  border: none;
-  border-radius: 8px;
-  padding: 4px;
-  min-width: 60px; // 默认宽度
-  transition: min-width 0.3s ease;
+  min-width: 180px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  background-color: var(--background);
+  box-shadow: var(--shadow-medium);
+  transition: min-width var(--duration-base) var(--ease-standard);
   
   &.edit-mode {
-    min-width: 200px; // 编辑模式下的宽度
+    min-width: 280px;
   }
 }
 
@@ -708,7 +714,7 @@ const selectedNoteLinkText = ref('');
 .el-dropdown-menu {
   .el-dropdown-item {
     font-size: var(--app-text-sm);
-    padding: 8px 16px;
+    padding: 8px 10px;
   }
 }
 
@@ -755,29 +761,29 @@ const selectedNoteLinkText = ref('');
 }
 
 .action-button {
-  padding: 2px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  place-items: center;
   background: transparent;
   border: none;
+  border-radius: var(--radius-component-sm);
+  color: var(--foreground-muted);
   cursor: pointer;
   opacity: 0.7;
-  transition: opacity 0.2s;
+  transition:
+    opacity var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
 
   &:hover {
     opacity: 1;
-    background-color: color-mix(in oklch, var(--foreground) 5%, transparent);
-    border-radius: 4px;
+    background-color: var(--foreground-5);
   }
 
   &:disabled {
     opacity: 0.3;
     cursor: not-allowed;
-  }
-}
-
-// Optional: Add transition for smooth show/hide of action buttons
-.ai-command-actions {
-  .action-button {
-    transition: all 0.3s ease;
   }
 }
 
@@ -791,9 +797,9 @@ const selectedNoteLinkText = ref('');
 
 .separator {
   width: 1px;
-  height: 20px;
+  height: 18px;
   background-color: var(--foreground-10);
-  margin: 0 4px;
+  margin: 0 5px;
 }
 
 .menu-footer {
@@ -813,12 +819,13 @@ const selectedNoteLinkText = ref('');
     gap: 4px;
     background: transparent;
     border: none;
-    color: var(--accent);
+    color: var(--foreground);
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-component-sm);
+    cursor: pointer;
     
     &:hover {
-      background-color: color-mix(in oklab, var(--accent) 10%, var(--background));
+      background-color: var(--foreground-5);
     }
   }
   
@@ -829,15 +836,22 @@ const selectedNoteLinkText = ref('');
 
 // 添加过渡动画
 .el-dropdown-menu__item {
-  transition: all 0.3s ease;
+  transition: background-color var(--duration-fast) var(--ease-standard);
   
   &:hover {
     background-color: var(--foreground-3);
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .bubble-menu__button,
+  .ai-dropdown-menu,
+  .action-button,
+  .el-dropdown-menu__item {
+    transition: none;
+  }
+}
 </style>
-
-
 
 
 

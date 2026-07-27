@@ -37,7 +37,7 @@ test('search maps hybrid retrieval output and caps limit', async () => {
           trace: { retriever: 'hybrid' },
         }
       },
-      async readNoteRows() { return [] },
+      async readIndexedNoteRows() { return [] },
     },
   })
 
@@ -59,7 +59,7 @@ test('read paginates indexed note content with an opaque cursor', async () => {
   const service = createNoteRetrievalService({
     ragVector: {
       async performRAG() { return [] },
-      async readNoteRows() {
+      async readIndexedNoteRows() {
         return [row({ text: 'a'.repeat(1200) }), row({ chunkindex: 1, chunkid: 'chunk-2', text: 'b'.repeat(1200) })]
       },
     },
@@ -82,7 +82,7 @@ test('read rejects a cursor issued for another note', async () => {
   const service = createNoteRetrievalService({
     ragVector: {
       async performRAG() { return [] },
-      async readNoteRows() { return rows },
+      async readIndexedNoteRows() { return rows },
     },
   })
   const first = await service.read({ noteId: 'note-1', maxChars: 1000 })
@@ -94,7 +94,7 @@ test('read caps a requested page at 6000 characters', async () => {
   const service = createNoteRetrievalService({
     ragVector: {
       async performRAG() { return [] },
-      async readNoteRows() { return [row({ text: 'x'.repeat(8000) })] },
+      async readIndexedNoteRows() { return [row({ text: 'x'.repeat(8000) })] },
     },
   })
   const result = await service.read({ noteId: 'note-1', maxChars: 99999 })

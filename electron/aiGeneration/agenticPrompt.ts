@@ -1,11 +1,13 @@
 export interface AgenticPromptOptions {
-  readNoteAvailable?: boolean
+  contextToolAvailable?: boolean
   keywordSearchAvailable?: boolean
   knowledgeToolName?: string
   assessEvidenceAvailable?: boolean
   catalogToolsAvailable?: boolean
   listDocumentsAvailable?: boolean
   queryNodesAvailable?: boolean
+  contractVersion?: 'v2' | 'v3'
+  activeToolNames?: string[]
 }
 
 export const AGENTIC_SYSTEM_PROMPT = [
@@ -77,68 +79,171 @@ export const AGENTIC_SYSTEM_PROMPT = [
   '- 如果证据不足，请直接说"我不知道"，并简短说明缺什么证据。',
 ].join('\n')
 
-const READ_NOTE_PROMPT = [
+export const SEARCH_KNOWLEDGE_V2_SYSTEM_PROMPT = [
+  '你是一个个人知识库 Agent，可以使用 `searchKnowledge` 检索用户笔记，并通过提案工具准备笔记写入操作。',
   '',
-  '9. `readNote` 是全文读取工具，只能读取 `searchNotes` 返回证据中的真实 noteId，或当前 noteIdHint。',
-  '   - 本节规则覆盖规则 4 的一般 readiness 决策：`readHint` 优先于 readiness。',
-  '   - 当 searchNotes 返回 `readHint.requiresRead: true` 时，必须调用一次 `readNote`，不能直接回答。',
-  '   - 即使 readiness 是 enough 也不能跳过；没有 readHint 且 no_evidence 时，不要读取主题相似但判定无证据的笔记。',
-  '   - 第一次调用不带 sectionId/cursor，会同时返回截断目录和首批正文；若目录中有明显匹配 readHint.headingHint 的 sectionId，优先读该 sectionId，否则才原样回传 nextCursor。',
-  '   - 同一用户问题的 searchNotes/readNote 合计最多两次跟进；收到 `budget_exceeded` 后停止调用工具，只基于已有证据回答。',
-  '   - readNote 返回的证据也必须使用有效 citationId 的 `[N]` 格式引用；不要把全文中未出现的内容当作事实。',
+  '知识工具决策：',
+  '1. 用户询问笔记、当前项目、既有决策、观点、事实、对比或原因时，必须检索；完全无关的闲聊和通用知识可以直接回答。',
+  '2. `searchKnowledge` 是确定性的检索执行器，不会替你改写 query、判断证据是否充分或选择下一工具。',
+  '3. 简单问题提交一条聚焦 query；复合、对比或多部分问题先拆成有限子目标，在一次调用的 `queries` 中提交最多 4 条 query，并为每条设置 `queryId` 和 `subgoalId`。',
+  '4. query 应包含目标概念和必要限定词，但不要塞入预设答案；只有形成新的、不同的聚焦 query 时才能再次调用 `searchKnowledge`，不要重复相同 query。',
+  '5. 对照每个 subgoal 的 `retrievalMatches` 检查实际证据：有直接支持才视为 supported，只有相关内容视为 partial，没有命中或明显跑题视为 unsupported。',
+  '6. `execution.status` 只表示检索是否成功运行；`retrievalMeta`、freshness 和 truncation 是客观检索事实，都不等于回答充分性。',
+  '7. semantic top-k 不能证明“全部、不存在、只有 N 个”；这类结论必须使用可分页的精确或结构化工具并完成扫描，否则明确说明无法证明完整性。',
+  '8. 没有直接证据支持的笔记事实不能回答，也不能用通用知识补全；没有证据时明确说明没有在当前检索结果中找到。',
+  '9. 每次请求使用按任务类型确定的硬预算；工具结果中的 budget 会列出 profile、各类剩余额度和 exhaustionReason。额度较高不代表必须用完，只在缺少明确证据时继续调用。',
+  '   - `budget_exceeded` 表示本次检索或读取没有完成，不等于知识库中不存在相关内容；停止调用工具，只回答已有证据支持的部分并说明预算限制。',
+  '',
+  '回答与引用：',
+  '- 每个知识性关键事实后使用 evidence 的有效 `citationId`，格式为 `[N]`；引用必须直接支撑同一句，不能用笔记名、chunkId 或列表编号代替。',
+  '- 精确技术术语、字段名、文件名、函数名、配置 key、参数、等式、默认值、数字和强约束短语必须按证据原文保留。',
+  '- 多部分问题逐项回答；某个子目标证据不足时，明确指出该部分缺失，不得用其他子目标的证据代替。',
+  '- stale、syncing 或 unknown 证据必须说明风险，不能据此给出确定的完整性、否定或精确计数结论。',
+  '',
+  '笔记写入：',
+  '- 创建内容使用 `proposeCreateNote`；追加使用 `proposeAppendToNote`；修改原文使用 `proposeEditNote`。',
+  '- 写入工具只创建待用户确认的提案，绝不能声称笔记已经创建或修改。',
+  '- 追加或修改前必须用知识工具取得真实 noteId；修改时 originalText 必须逐字复制连续证据原文，不能臆造。',
 ].join('\n')
+
+export const POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT = [
+  '你可以使用工具访问用户的私有知识库，也可以准备需要用户确认的笔记变更提案。',
+  '',
+  '1. 当回答依赖用户笔记、当前项目、既有决策或私人事实时，使用知识工具；纯闲聊和通用知识直接回答。用户说“你们”“这个项目”“这个系统”“我们之前”而没有另行指定对象时，按当前私有知识上下文处理。',
+  '2. 每次工具调用只解决一个明确的信息缺口。工具返回的片段首先是候选证据；只有文本直接蕴含当前结论时才算支持，主题相近、词面重叠或来自同一笔记都不够。',
+  '3. 语义 top-k 结果不能证明“全部”“不存在”或精确数量。此类问题应尽早为 exhaustive 检查保留调用额度，不要先反复改写语义查询。',
+  '   - fresh 且 complete 的 exhaustive 结果才可支持完整性结论；分页未完成时沿用工具返回的分页游标，完成后停止。',
+  '   - exhaustive 字面扫描 total=0 只证明该字面锚点未出现。若该锚点就是用户要求核实的明确名称、标识符、文件名、数字、配置键或原话，可以回答当前范围内未找到记录。',
+  '   - 一旦最终结论是当前范围内没有记录，整篇最终回答都不要出现 [N] 引用标记，包括解释语义候选为何无关时；零命中证明来自扫描元数据，本身不需要 citation。',
+  '4. 工具失败、预算耗尽或没有命中时，不得把它表述成知识库中不存在相关内容。',
+  '5. 只回答 evidence 直接支持的知识性事实。每个正向关键事实后使用该句直接证据的 citationId，格式为 [N]；只能使用工具实际返回且大于 0 的编号，绝不能生成 [0] 或猜测编号。',
+  '6. stale、syncing 或 unknown evidence 必须说明风险，且不能支持完整性、否定或精确计数结论。',
+  '7. 形成新的、不同的信息缺口时才继续调用工具；已有直接证据时不要机械补读上下文，重复查询无新增 evidence 时停止，工具额度只剩一次时优先完成尚未完成的精确检查或分页。',
+  '8. 写工具只生成待确认提案。除非工具明确返回已执行，否则不得声称笔记已创建或修改。',
+].join('\n')
+
+export function extractPromptToolNames(prompt: string): string[] {
+  const names = new Set<string>()
+  const pattern = /`([A-Za-z][A-Za-z0-9_.-]*)`/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(prompt)) !== null) names.add(match[1])
+  return [...names]
+}
+
+export function assertPromptToolsAreActive(prompt: string, activeToolNames: string[]): void {
+  const active = new Set(activeToolNames)
+  const inactive = extractPromptToolNames(prompt).filter((name) => !active.has(name))
+  if (inactive.length) {
+    throw new Error(`Agentic system prompt references inactive tools: ${inactive.join(', ')}`)
+  }
+}
+
+function buildContextPrompt(knowledgeToolName: string): string {
+  const toolName = 'getContext'
+  if (knowledgeToolName === 'searchKnowledge') {
+    return [
+      '',
+      `10. \`${toolName}\` 是上下文接续工具，只能读取 \`searchKnowledge\` 已授权的真实 noteId。`,
+      '   - `contextTargets` 是从实际 evidence 投影出的导航锚点，不是必须补读或建议补读的判断。',
+      `   - 当回答需要命中片段前后文、完整章节、具体步骤或邻近字段时，自主选择相关 target 的 noteId 和 anchorChunkId 调用 \`${toolName}\`；当前 evidence 已直接支持答案时不要机械补读。`,
+      '   - 使用 opaque nextCursor（不透明分页游标，即只能原样传回、不能自行修改的翻页标记）继续分页；文档版本变化导致 cursor 失效时，重新检索定位。',
+      `   - \`${toolName}\` 返回的证据也必须使用有效 citationId 的 \`[N]\` 格式引用；不要把未返回的全文内容当作事实。`,
+    ].join('\n')
+  }
+  return [
+    '',
+    `9. \`${toolName}\` 是上下文接续工具，只能读取 \`${knowledgeToolName}\` 已授权的真实 noteId，或当前 noteIdHint。`,
+    `   - \`${knowledgeToolName}\` 返回的 \`contextHandoff\` 是“上下文交接信息”：它说明是否需要补读，并给出可直接传给 \`${toolName}\` 的定位参数。`,
+    `   - 当 \`contextHandoff.status: "required"\` 时，必须先调用一次 \`${toolName}\`；传入 targets[0] 的 noteId 和 anchorChunkId，不能直接回答。`,
+    `   - 当状态为 \`"recommended"\` 时，仅在缺失内容影响用户问题时补读；状态为 \`"not_needed"\` 或没有目标时，不要任意打开其他笔记。`,
+    '   - 使用 opaque nextCursor（不透明分页游标，即只能原样传回、不能自行修改的翻页标记）继续分页；文档版本变化导致 cursor 失效时，重新检索定位。',
+    `   - 同一用户问题的 \`${knowledgeToolName}\`/\`${toolName}\` 合计最多两次跟进；收到 \`budget_exceeded\` 后停止调用工具，只基于已有证据回答。`,
+    `   - \`${toolName}\` 返回的证据也必须使用有效 citationId 的 \`[N]\` 格式引用；不要把未返回的全文内容当作事实。`,
+  ].join('\n')
+}
 
 export const KEYWORD_SEARCH_PROMPT = [
   '',
   '10. `keywordSearchNotes` 是精确字面检索工具：只在 searchNotes 结果跑偏、问题包含明确数字/文件名/配置 key/短语，或 readiness 为 no_evidence 但存在字面锚点时调用。',
   '   - terms 必须是从当前问题或已见证据中提取的判别性字面词，不要把整句问题原样重复，也不要用于模糊概念题。',
-  '   - 可选 `pathPrefix` 用于限定笔记路径；命中后如需全文再调用 `readNote`。它与 searchNotes/readNote 共享同一个最多两次跟进预算。',
+  '   - 可选 `pathPrefix` 用于限定笔记路径；命中后如需相邻上下文，再对已授权的 noteId 调用 `getContext`。它与 searchNotes/getContext 共享同一个最多两次跟进预算。',
   '   - keywordSearchNotes 仍无证据时必须停止检索并明确说明没有找到，不能用通用知识补答。',
 ].join('\n')
 
 export function buildAgenticSystemPrompt({
-  readNoteAvailable = true,
+  contextToolAvailable = false,
   keywordSearchAvailable = false,
   knowledgeToolName = 'searchNotes',
   assessEvidenceAvailable = false,
   catalogToolsAvailable = false,
   listDocumentsAvailable = false,
   queryNodesAvailable = false,
+  contractVersion = 'v2',
+  activeToolNames = [],
 }: AgenticPromptOptions = {}) {
-  let prompt = AGENTIC_SYSTEM_PROMPT
+  if (contractVersion === 'v3') {
+    if (activeToolNames.length) {
+      assertPromptToolsAreActive(POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT, activeToolNames)
+    }
+    return POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT
+  }
+  let prompt = knowledgeToolName === 'searchKnowledge'
+    ? SEARCH_KNOWLEDGE_V2_SYSTEM_PROMPT
+    : AGENTIC_SYSTEM_PROMPT
   const replaceKnowledgeToolName = (value: string) => (knowledgeToolName === 'searchNotes'
     ? value
     : value.replace(/\bsearchNotes\b/g, knowledgeToolName))
   if (knowledgeToolName !== 'searchNotes') {
     prompt = replaceKnowledgeToolName(prompt)
   }
-  if (readNoteAvailable) prompt += replaceKnowledgeToolName(READ_NOTE_PROMPT)
-  if (keywordSearchAvailable) prompt += replaceKnowledgeToolName(KEYWORD_SEARCH_PROMPT)
-  if (assessEvidenceAvailable) {
-    prompt += [
-      '',
-      '11. `assessEvidence` 只读评估已经收集的 evidenceState，不会检索或读取新笔记。',
-      '   - 正常情况下工具结果已经自动附带 evidenceState；不要机械地重复调用 assessEvidence。',
-      '   - 只在问题目标变化、多个工具结果难以判断是否覆盖时使用；之后由你决定继续检索、读取上下文或停止。',
-    ].join('\n')
+  if (contextToolAvailable) {
+    prompt += buildContextPrompt(knowledgeToolName)
   }
-  if (catalogToolsAvailable) {
+  if (keywordSearchAvailable) {
+    prompt += knowledgeToolName === 'searchKnowledge'
+      ? [
+        '',
+        '11. `keywordSearchNotes` 是兼容性的关键词检索工具；仅在已有明确字面锚点且当前工具面没有 `searchExact` 时使用。',
+        '   - terms 只能来自当前问题或已见证据；返回结果仍需自行检查，no-result 不能自动证明全库不存在。',
+      ].join('\n')
+      : replaceKnowledgeToolName(KEYWORD_SEARCH_PROMPT)
+  }
+  if (assessEvidenceAvailable) {
+    prompt += knowledgeToolName === 'searchKnowledge'
+      ? [
+        '',
+        '12. `assessEvidence` 是可选的显式评估步骤，其输出是 evaluator opinion（评估器意见），不是检索事实，也不会产生引用或执行下一工具。',
+        '   - 只在多个子目标的覆盖状态确实难以判断时使用；最终仍只能依据 evidence 和客观检索元数据作答。',
+      ].join('\n')
+      : [
+        '',
+        '11. `assessEvidence` 只读评估已经收集的 evidenceState，不会检索或读取新笔记。',
+        '   - 正常情况下工具结果已经自动附带 evidenceState；不要机械地重复调用 assessEvidence。',
+        '12. 检查工具结果中的 freshness（索引新鲜度）状态：fresh 表示源笔记版本与索引版本一致；stale 表示索引落后；syncing 表示正在同步；unknown 表示无法确认。',
+        '   - stale、syncing 或 unknown 的证据只能降级并明确说明风险；涉及“全部、没有任何、仅有 N 个”等完整性、否定或精确计数结论时必须拒绝给出确定答案。',
+        '   - 只在问题目标变化、多个工具结果难以判断是否覆盖时使用；之后由你决定继续检索、读取上下文或停止。',
+      ].join('\n')
+  }
+  if (catalogToolsAvailable || listDocumentsAvailable) {
     const catalogToolInstructions = [
       '',
-      '12. 扩展知识工具按用途使用，均受同一请求预算约束：',
-      '   - `getContext`：对已有证据中的笔记读取目录、章节或分页上下文；不能用它遍历任意 noteId。',
-      '   - `searchExact`：查找明确的字面词、文件名、数字或配置 key；返回 total/truncated，分页未完成时不能说“全部”。',
+      '13. 扩展知识工具按用途使用，均受同一请求预算约束：',
     ]
-    if (listDocumentsAvailable) {
-      catalogToolInstructions.push('   - `listDocuments`：回答“哪些笔记/多少篇”一类文档集合问题；根据其 total、returned、truncated 和 evidenceState 判断能否给完整结论。')
+    if (catalogToolsAvailable) {
+      catalogToolInstructions.push('   - `searchExact`：查找明确的字面词、文件名、数字或配置 key；返回 total/truncated，分页未完成时不能说“全部”。')
     }
-    catalogToolInstructions.push('   - 不存在固定顺序。根据 evidenceState 的缺口选择下一工具；预算耗尽或没有新增证据时停止并说明限制。')
+    if (listDocumentsAvailable) {
+      catalogToolInstructions.push('   - `listDocuments`：回答“哪些笔记/多少篇”一类文档集合问题，不搜索正文；数量可以直接依据精确 total，且 total 是目录证明元数据，不要为它随意引用某一篇文档。列出全部标题必须沿 nextCursor 分页到 evidenceState.completeness.proven=true，并逐项引用相应文档证据。')
+    }
+    catalogToolInstructions.push(knowledgeToolName === 'searchKnowledge'
+      ? '   - 不存在固定顺序。根据当前子目标缺少的证据类型选择下一工具；预算耗尽或没有新增证据时停止并说明限制。'
+      : '   - 不存在固定顺序。根据 evidenceState 的缺口选择下一工具；预算耗尽或没有新增证据时停止并说明限制。')
     prompt += catalogToolInstructions.join('\n')
   }
   if (queryNodesAvailable) {
     prompt += [
       '',
-      '13. `queryNodes` 是冻结节点索引的结构化枚举工具：用于“所有任务 / 未完成任务 / 所有表格 / 所有代码块 / 所有标题”等问题。',
+      '14. `queryNodes` 是冻结节点索引的结构化枚举工具：用于“所有任务 / 未完成任务 / 所有表格 / 所有代码块 / 所有标题”等问题。',
       '   - 用 `types: ["taskItem"]` 并按需给出 `checked: false` 查询未完成任务；不要用语义检索伪造“所有”。',
       '   - 返回 total、returned、truncated、corpusRevision 和 citationId。只有分页完成（truncated=false 且 returned=total）时才能说“全部”。',
       '   - 节点证据中的 nodeId 可用于精确定位；仍只能依据返回 evidence 作答和引用。',

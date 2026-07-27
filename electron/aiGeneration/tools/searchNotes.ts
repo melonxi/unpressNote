@@ -3,6 +3,7 @@ import { budgetExceededResult } from './corpusAccessSession'
 import { attachEvidenceState } from './assessmentEngine'
 import type { EvidenceAttempt, EvidenceLedger } from './evidenceLedger'
 import type { RetrievalTrace } from './evidenceReadiness'
+import { KNOWLEDGE_TOOL_RESULT_SCHEMA_VERSION } from './evidenceContracts'
 import {
   DEFAULT_EXPAND_COUNT,
   DEFAULT_MIN_EXPAND_LENGTH,
@@ -17,6 +18,7 @@ type Environment = Record<string, string | undefined>
 interface SearchEvidence extends RecordValue {
   citationId?: unknown
   noteId?: unknown
+  chunkId?: unknown
   noteTitle?: unknown
   source?: unknown
   headingLabel?: unknown
@@ -39,7 +41,7 @@ interface ParsedSearchNotesArgs {
   explicitNoteId: string | null
 }
 
-interface ReadHint {
+interface ContextRequirement {
   noteId: string
   noteTitle: string
   headingHint: string[]
@@ -47,7 +49,24 @@ interface ReadHint {
   reason: 'dominant_note_with_specifics_demand'
 }
 
+type ContextHandoffStatus = 'not_needed' | 'recommended' | 'required'
+
+interface ContextHandoffTarget {
+  noteId: string
+  anchorChunkId?: string
+  headingPath: string[]
+  citationIds: number[]
+}
+
+interface ContextHandoff {
+  status: ContextHandoffStatus
+  reason: string
+  toolName: string
+  targets: ContextHandoffTarget[]
+}
+
 interface SearchNotesResult extends RecordValue {
+  schemaVersion: number
   evidence: SearchEvidence[]
   rewrittenQuery: string
   expandedQueries: string[]
@@ -59,7 +78,7 @@ interface SearchNotesResult extends RecordValue {
   trace: RetrievalTrace | null
   readiness?: RecordValue
   adaptiveTrace?: RecordValue
-  readHint?: ReadHint
+  contextHandoff?: ContextHandoff
 }
 
 interface ZodStringSchema {
@@ -111,7 +130,7 @@ export const TOOL_DESCRIPTION = [
   '新的子问题 from a later user request that was not covered by the previous tool output.',
 ].join(' ')
 
-const READ_NOTE_DESCRIPTION = 'If the result includes readHint.requiresRead=true, call the separate readNote tool with that noteId before answering.'
+const CONTEXT_TOOL_DESCRIPTION = 'If contextHandoff is required or recommended, continue with the named context tool and pass the provided noteId and anchorChunkId.'
 
 function uniquePush(items: string[], value: unknown): void {
   const normalized = String(value || '').replace(/\s+/g, ' ').trim()
@@ -260,11 +279,11 @@ function hintAlignmentScore(question: unknown, item: SearchEvidence): number {
   return hintTerms(question).reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0)
 }
 
-export function deriveReadHint(
+export function deriveContextRequirement(
   question: unknown,
   evidence: unknown,
   { readiness = null, noteIdHint = null }: { readiness?: RecordValue | null; noteIdHint?: string | null } = {},
-): ReadHint | null {
+): ContextRequirement | null {
   const text = String(question || '')
   const specificsDemand = /多少|几个|哪些|哪.{0,4}(?:个|层|种|条|项|点|步|阶段)|[三四五六七八九十百]+(?:个|层|种|条|项|点|步|阶段)|从.{0,8}到|阈值|评分|清单|步骤|字段|分别|具体|顺序|流程/.test(text)
   if (!specificsDemand || !Array.isArray(evidence)) return null
@@ -316,16 +335,92 @@ export function deriveReadHint(
   }
 }
 
-function attachReadHint(result: SearchNotesResult, parsed: ParsedSearchNotesArgs): SearchNotesResult {
-  const hint = deriveReadHint(parsed.query, result.evidence, {
+function evidenceTarget(
+  evidence: SearchEvidence[],
+  noteId: string | null = null,
+  preferredHeadingPath: string[] = [],
+): ContextHandoffTarget | null {
+  const candidates = evidence.filter((item) => !noteId || String(item.noteId || '') === noteId)
+  const preferred = preferredHeadingPath.length
+    ? candidates.find((item) => (
+      JSON.stringify(Array.isArray(item.headingPath) ? item.headingPath.map(String) : [])
+      === JSON.stringify(preferredHeadingPath)
+    ))
+    : null
+  const first = preferred || candidates[0]
+  const targetNoteId = String(first?.noteId || '')
+  if (!first || !targetNoteId) return null
+  const headingPath = Array.isArray(first.headingPath) ? first.headingPath.map(String) : []
+  const sameContext = candidates.filter((item) => {
+    const itemPath = Array.isArray(item.headingPath) ? item.headingPath.map(String) : []
+    return JSON.stringify(itemPath) === JSON.stringify(headingPath)
+  })
+  const citationIds = [...new Set(sameContext
+    .map((item) => Number(item.citationId))
+    .filter((value) => Number.isInteger(value) && value > 0))]
+  const anchorChunkId = String(first.chunkId || '')
+  return {
+    noteId: targetNoteId,
+    ...(anchorChunkId ? { anchorChunkId } : {}),
+    headingPath,
+    citationIds,
+  }
+}
+
+function attachContextHandoff(
+  result: SearchNotesResult,
+  parsed: ParsedSearchNotesArgs,
+  { available, toolName }: { available: boolean; toolName: string },
+): SearchNotesResult {
+  const evidenceState = asRecord(result.evidenceState)
+  const answerPolicy = String(evidenceState.answerPolicy || result.readiness?.answerPolicy || '')
+  const evidenceStatus = String(evidenceState.status || '')
+  const requiredHint = deriveContextRequirement(parsed.query, result.evidence, {
     readiness: result.readiness,
     noteIdHint: result.noteIdHint,
   })
-  if (!hint) return result
+  const suggestedActions = Array.isArray(evidenceState.suggestedNextActions)
+    ? evidenceState.suggestedNextActions.map(asRecord)
+    : []
+  const contextSuggested = suggestedActions.some((action) => (
+    String(action.toolName || '') === 'getContext'
+  ))
+
+  let status: ContextHandoffStatus = 'not_needed'
+  let reason = result.evidence.length
+    ? '当前检索证据已足以直接进入回答或证据状态没有要求补读。'
+    : '没有可用于定位上下文的检索证据，不应任意打开文档。'
+  let target: ContextHandoffTarget | null = null
+
+  if (available && requiredHint) {
+    status = 'required'
+    reason = '问题要求具体数字、列表、阈值、字段或完整流程，当前命中片段集中在同一篇笔记，需要围绕命中位置补读。'
+    target = evidenceTarget(result.evidence, requiredHint.noteId, requiredHint.headingHint)
+  } else if (
+    available
+    && result.evidence.length > 0
+    && answerPolicy !== 'abstain_no_evidence'
+    && (contextSuggested || evidenceStatus === 'partial')
+  ) {
+    status = 'recommended'
+    reason = '当前证据只能支持部分回答，建议围绕最高相关命中补充上下文。'
+    target = evidenceTarget(result.evidence)
+  }
+
+  if (!target) status = 'not_needed'
+  const handoff: ContextHandoff = {
+    status,
+    reason,
+    toolName,
+    targets: target ? [target] : [],
+  }
+  const continuation = status === 'not_needed'
+    ? ''
+    : `\n上下文交接状态为 ${status}：调用 ${toolName}，传入 noteId=${target?.noteId}${target?.anchorChunkId ? `、anchorChunkId=${target.anchorChunkId}` : ''}。`
   return {
     ...result,
-    readHint: hint,
-    instruction: `${result.instruction}\n检测到问题要求具体数字、列表、阈值、判断或字段，且证据集中在《${hint.noteTitle}》。回答前必须先调用 readNote 读取 noteId=${hint.noteId}；不要仅凭当前片段猜测。`,
+    contextHandoff: handoff,
+    instruction: `${result.instruction}${continuation}`,
   }
 }
 
@@ -343,7 +438,7 @@ export function buildSearchNotesTool({
   getLastTrace = null,
   env = process.env,
   session = null,
-  readNoteAvailable = false,
+  contextToolAvailable = false,
   signal = null,
   toolName = 'searchNotes',
   toolDescription = TOOL_DESCRIPTION,
@@ -362,7 +457,7 @@ export function buildSearchNotesTool({
   getLastTrace?: (() => RetrievalTrace | null) | null
   env?: Environment
   session?: EvidenceLedger | null
-  readNoteAvailable?: boolean
+  contextToolAvailable?: boolean
   signal?: AbortSignal | null
   toolName?: string
   toolDescription?: string
@@ -392,7 +487,6 @@ export function buildSearchNotesTool({
   const requiredStandaloneQuery = standaloneQuery
   const requiredExpandQuery = expandQuery
   const requiredToEvidenceList = toEvidenceList
-
   const inputSchema = z.object({
     query: z.string().min(1).describe('A standalone search query in the user’s language.'),
     k: z.number().int().min(1).max(10).optional().describe('How many evidence chunks to return. Default 5.'),
@@ -485,6 +579,7 @@ export function buildSearchNotesTool({
     const trace = readTrace()
 
     return {
+      schemaVersion: KNOWLEDGE_TOOL_RESULT_SCHEMA_VERSION,
       evidence,
       rewrittenQuery,
       expandedQueries,
@@ -543,6 +638,7 @@ export function buildSearchNotesTool({
     }
 
     return {
+      schemaVersion: KNOWLEDGE_TOOL_RESULT_SCHEMA_VERSION,
       evidence,
       rewrittenQuery: controllerResult.rewrittenQuery,
       expandedQueries: controllerResult.expandedQueries,
@@ -558,13 +654,16 @@ export function buildSearchNotesTool({
   }
 
   return tool({
-    description: [toolDescription, readNoteAvailable ? READ_NOTE_DESCRIPTION : ''].filter(Boolean).join(' '),
+    description: [toolDescription, contextToolAvailable ? CONTEXT_TOOL_DESCRIPTION : ''].filter(Boolean).join(' '),
     inputSchema,
     async execute(args: SearchNotesArgs): Promise<RecordValue> {
       const parsed = parseExecuteArgs(args)
       let attempt: EvidenceAttempt | null = null
       if (session) {
-        const access = session.consumeAccess()
+        const access = session.consumeAccess({
+          toolName: 'searchNotes',
+          retrievalAttempts: 1,
+        })
         if (!access.ok) return { ...budgetExceededResult(session) }
         // Keep the user's original question as the session intent. Tool query
         // rewrites may vary between attempts and must not rebind completeness.
@@ -583,24 +682,28 @@ export function buildSearchNotesTool({
         const raw = env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
           ? await runBaselineSearch({ ...parsed, attemptId: attempt?.attemptId ?? null })
           : await runAdaptiveSearch({ ...parsed, attemptId: attempt?.attemptId ?? null })
-        const result = readNoteAvailable ? attachReadHint(raw, parsed) : raw
         const withEvidenceState = session
-          ? await attachEvidenceState(result, {
+          ? await attachEvidenceState(raw, {
             session,
             question: session.question || parsed.query,
             toolName,
-            trace: result.trace,
-            readiness: result.readiness,
+            trace: raw.trace,
+            readiness: raw.readiness,
             strategy: env?.AIDOC_RAG_ADAPTIVE_DISABLE === '1'
               ? 'single-pass'
               : allowAutoFallback ? 'agent-search-legacy' : 'agent-search',
             signal,
             attempt,
           })
-          : result
+          : raw
+        const withContextHandoff = attachContextHandoff(
+          withEvidenceState as SearchNotesResult,
+          parsed,
+          { available: contextToolAvailable, toolName: 'getContext' },
+        )
         return session
-          ? { ...withEvidenceState, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
-          : withEvidenceState
+          ? { ...withContextHandoff, followUpsUsed: session.followUpsUsed, maxFollowUps: session.maxFollowUps }
+          : withContextHandoff
       } catch (error) {
         if (attempt && session) session.failAttempt(attempt.attemptId, error)
         throw error

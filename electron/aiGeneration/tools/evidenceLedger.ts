@@ -7,6 +7,11 @@ import {
   normalizeString,
   scopeAllowsNote,
 } from './evidenceContracts'
+import {
+  normalizeCatalog,
+  type CatalogDocument,
+  type RetrievalFreshnessStatus,
+} from './knowledgeCatalog'
 import type {
   EvidenceItem,
   EvidenceItemInput,
@@ -17,11 +22,31 @@ import type {
 type RecordValue = Record<string, unknown>
 
 export interface EvidenceBudgets {
+  maxToolCalls: number
   maxFollowUps: number
   maxRetrievalAttempts: number
   maxJudgeCalls: number
   maxContextReads: number
+  maxEnumerationPages: number
+  maxReadTokens: number
+  maxFailedAttempts: number
+  maxConsecutiveNoProgress: number
   deadlineMs: number | null
+}
+
+export type BudgetExhaustionReason =
+  | 'tool_calls'
+  | 'retrieval_attempts'
+  | 'context_reads'
+  | 'enumeration_pages'
+  | 'read_tokens'
+  | 'failed_attempts'
+  | 'no_progress'
+  | 'deadline'
+
+export interface EvidenceBudgetProfile {
+  id: string
+  reason: string
 }
 
 export interface EvidenceProvenance {
@@ -45,6 +70,26 @@ export interface EvidenceLedgerEvidence extends EvidenceItem {
   evidenceKey?: string
 }
 
+export interface RetrievalFreshness {
+  corpusRevision: string | null
+  status: RetrievalFreshnessStatus
+  tracked: boolean
+  sourceRevision?: string | null
+  indexRevision?: string | null
+  staleDocumentIds: string[]
+  syncingDocumentIds: string[]
+  unknownDocumentIds: string[]
+  evidenceDocumentIds: string[]
+  unverifiedEvidenceDocumentIds: string[]
+  documents: Array<{
+    noteId: string
+    sourceRevision: string | null
+    indexRevision: string | null
+    status: RetrievalFreshnessStatus
+    syncStatus: string | null
+  }>
+}
+
 export interface EvidenceAttempt {
   attemptId: string
   toolName: string
@@ -65,11 +110,33 @@ export interface EvidenceAttempt {
 }
 
 export interface EvidenceBudgetSnapshot {
+  profile: EvidenceBudgetProfile
+  toolCallsUsed: number
+  maxToolCalls: number
   toolCallsRemaining: number
+  retrievalAttemptsUsed: number
+  maxRetrievalAttempts: number
   retrievalAttemptsRemaining: number
+  judgeCallsUsed: number
+  maxJudgeCalls: number
   judgeCallsRemaining: number
+  contextReadsUsed: number
+  maxContextReads: number
   contextReadsRemaining: number
+  enumerationPagesUsed: number
+  maxEnumerationPages: number
+  enumerationPagesRemaining: number
+  readTokensUsed: number
+  maxReadTokens: number
+  readTokensRemaining: number
+  failedAttemptsUsed: number
+  maxFailedAttempts: number
+  failedAttemptsRemaining: number
+  consecutiveNoProgress: number
+  maxConsecutiveNoProgress: number
   deadlineRemainingMs: number | null
+  exhausted: boolean
+  exhaustionReason: BudgetExhaustionReason | null
 }
 
 export interface EvidenceLedgerSnapshot {
@@ -82,13 +149,31 @@ export interface EvidenceLedgerSnapshot {
   evidence: EvidenceLedgerEvidence[]
   attempts: EvidenceAttempt[]
   budget: EvidenceBudgetSnapshot
+  freshness: RetrievalFreshness
   latestAssessment: RecordValue | null
+  toolResults: EvidenceToolResultTrace[]
+}
+
+export interface EvidenceToolResultTrace {
+  toolName: string
+  recordedAt: number
+  result: RecordValue
+}
+
+export interface EvidenceRuntimeState {
+  hasKnowledgeAttempt: boolean
+  hasEvidence: boolean
+  budgetExhausted: boolean
+  noProgress: boolean
+  deadlineExceeded: boolean
+  stopReason: 'budget' | 'deadline' | 'no_progress' | null
+  authorizedNoteIds: string[]
 }
 
 export interface EvidenceLedger {
   beginAttempt(input?: AttemptInput): EvidenceAttempt
   commitAttempt(attemptId: string, input?: CommitAttemptInput): EvidenceAttempt
-  consumeAccess(): AccessResult
+  consumeAccess(request?: AccessRequest): AccessResult
   consumeJudge(): boolean
   failAttempt(attemptId: string, error: unknown, status?: string): EvidenceAttempt
   authorizeEvidence(evidence?: EvidenceItemInput[]): EvidenceItemInput[]
@@ -96,11 +181,14 @@ export interface EvidenceLedger {
   getBudgetSnapshot(): EvidenceBudgetSnapshot
   getEvidence(): EvidenceLedgerEvidence[]
   getLatestAssessment(): RecordValue | null
+  getRuntimeState(): EvidenceRuntimeState
   getSnapshot(): EvidenceLedgerSnapshot
   getAttempt(attemptId: string): EvidenceAttempt | null
   isAuthorized(noteId: unknown): boolean
   isInScope(noteId: unknown): boolean
   mapEvidence(evidence?: unknown, options?: MapEvidenceOptions): EvidenceLedgerEvidence[]
+  recordReadTokens(content: unknown): number
+  recordToolResult(toolName: unknown, result: unknown): void
   setQuestion(question: unknown, options?: { overwrite?: boolean }): string
   setLatestAssessment(assessment: unknown): void
   readonly citationCount: number
@@ -119,15 +207,26 @@ export interface EvidenceLedgerOptions {
   noteIdHint?: string | null
   scope?: KnowledgeScopeInput | null
   budgets?: Partial<EvidenceBudgets>
+  budgetProfile?: Partial<EvidenceBudgetProfile> | null
   question?: unknown
+  catalog?: unknown
   now?: () => number
 }
 
-interface AccessResult {
+export interface AccessRequest {
+  toolName?: unknown
+  retrievalAttempts?: unknown
+  contextReads?: unknown
+  enumerationPages?: unknown
+}
+
+export interface AccessResult {
   ok: boolean
   initial: boolean
   followUpsUsed: number
   maxFollowUps: number
+  reason: BudgetExhaustionReason | null
+  budget: EvidenceBudgetSnapshot
 }
 
 interface AttemptInput {
@@ -158,11 +257,24 @@ function isRecord(value: unknown): value is RecordValue {
 }
 
 export const DEFAULT_BUDGETS: EvidenceBudgets = {
+  maxToolCalls: 3,
   maxFollowUps: 2,
   maxRetrievalAttempts: 6,
   maxJudgeCalls: 2,
   maxContextReads: 2,
+  maxEnumerationPages: 2,
+  maxReadTokens: 12_000,
+  maxFailedAttempts: 2,
+  maxConsecutiveNoProgress: 2,
   deadlineMs: null,
+}
+
+function isRetrievalTool(toolName: string): boolean {
+  return ['groundedRetrieval', 'searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact'].includes(toolName)
+}
+
+function isKnowledgeTool(toolName: string): boolean {
+  return isRetrievalTool(toolName) || ['getContext', 'listDocuments', 'queryNodes'].includes(toolName)
 }
 
 function finiteNonNegative(value: unknown, fallback: number): number {
@@ -171,20 +283,105 @@ function finiteNonNegative(value: unknown, fallback: number): number {
 }
 
 export function normalizeBudgets(input: Partial<EvidenceBudgets> = {}): EvidenceBudgets {
+  const explicitToolCalls = finiteNonNegative(input.maxToolCalls, -1)
+  const explicitFollowUps = finiteNonNegative(input.maxFollowUps, -1)
+  const maxToolCalls = explicitToolCalls >= 0
+    ? explicitToolCalls
+    : explicitFollowUps >= 0
+      ? explicitFollowUps + 1
+      : DEFAULT_BUDGETS.maxToolCalls
   return {
-    maxFollowUps: finiteNonNegative(input.maxFollowUps, DEFAULT_BUDGETS.maxFollowUps),
+    maxToolCalls,
+    maxFollowUps: Math.max(0, maxToolCalls - 1),
     maxRetrievalAttempts: finiteNonNegative(input.maxRetrievalAttempts, DEFAULT_BUDGETS.maxRetrievalAttempts),
     maxJudgeCalls: finiteNonNegative(input.maxJudgeCalls, DEFAULT_BUDGETS.maxJudgeCalls),
     maxContextReads: finiteNonNegative(input.maxContextReads, DEFAULT_BUDGETS.maxContextReads),
+    maxEnumerationPages: finiteNonNegative(input.maxEnumerationPages, DEFAULT_BUDGETS.maxEnumerationPages),
+    maxReadTokens: finiteNonNegative(input.maxReadTokens, DEFAULT_BUDGETS.maxReadTokens),
+    maxFailedAttempts: finiteNonNegative(input.maxFailedAttempts, DEFAULT_BUDGETS.maxFailedAttempts),
+    maxConsecutiveNoProgress: finiteNonNegative(input.maxConsecutiveNoProgress, DEFAULT_BUDGETS.maxConsecutiveNoProgress),
     deadlineMs: Number.isFinite(Number(input.deadlineMs)) && Number(input.deadlineMs) > 0 ? Number(input.deadlineMs) : null,
   }
+}
+
+export function estimateReadTokens(content: unknown): number {
+  const text = String(content || '')
+  const cjkCount = (text.match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).length
+  const withoutCjk = text.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, ' ')
+  const wordLike = withoutCjk.match(/[A-Za-z0-9_]+|[^\sA-Za-z0-9_]/g) || []
+  const nonCjkTokens = wordLike.reduce((total, token) => (
+    total + (/^[A-Za-z0-9_]+$/.test(token) ? Math.max(1, Math.ceil(token.length / 4)) : 1)
+  ), 0)
+  return cjkCount + nonCjkTokens
 }
 
 function cloneEvidence(item: EvidenceLedgerEvidence): EvidenceLedgerEvidence {
   return {
     ...item,
     headingPath: Array.isArray(item.headingPath) ? [...item.headingPath] : [],
+    retrievalMatches: Array.isArray(item.retrievalMatches)
+      ? item.retrievalMatches.map((match) => ({ ...match as RecordValue }))
+      : item.retrievalMatches,
     provenance: Array.isArray(item.provenance) ? item.provenance.map((entry) => ({ ...entry })) : [],
+  }
+}
+
+function mergeRetrievalMatches(current: unknown, incoming: unknown): RecordValue[] {
+  const merged = new Map<string, RecordValue>()
+  for (const rawMatch of [
+    ...(Array.isArray(current) ? current : []),
+    ...(Array.isArray(incoming) ? incoming : []),
+  ]) {
+    if (!isRecord(rawMatch)) continue
+    const queryId = normalizeString(rawMatch.queryId)
+    if (!queryId) continue
+    const subgoalId = normalizeString(rawMatch.subgoalId)
+    const rank = Number(rawMatch.rank)
+    const key = `${queryId}\u0000${subgoalId}`
+    const previous = merged.get(key)
+    if (!previous || (Number.isInteger(rank) && rank > 0 && rank < Number(previous.rank))) {
+      merged.set(key, {
+        ...rawMatch,
+        queryId,
+        ...(subgoalId ? { subgoalId } : {}),
+      })
+    }
+  }
+  return [...merged.values()]
+}
+
+function aggregateFreshness(
+  documents: CatalogDocument[],
+  corpusRevision: string | null,
+  tracked: boolean,
+): RetrievalFreshness {
+  const normalized = documents.map((document) => ({
+    noteId: document.id,
+    sourceRevision: document.sourceRevision,
+    indexRevision: document.indexRevision,
+    status: document.freshnessStatus,
+    syncStatus: document.syncStatus,
+  }))
+  const staleDocumentIds = normalized.filter((item) => item.status === 'stale').map((item) => item.noteId)
+  const syncingDocumentIds = normalized.filter((item) => item.status === 'syncing').map((item) => item.noteId)
+  const unknownDocumentIds = normalized.filter((item) => item.status === 'unknown').map((item) => item.noteId)
+  const status: RetrievalFreshnessStatus = staleDocumentIds.length
+    ? 'stale'
+    : syncingDocumentIds.length
+      ? 'syncing'
+      : unknownDocumentIds.length || !tracked
+        ? 'unknown'
+        : 'fresh'
+  return {
+    corpusRevision,
+    status,
+    tracked,
+    staleDocumentIds,
+    syncingDocumentIds,
+    unknownDocumentIds,
+    evidenceDocumentIds: [],
+    unverifiedEvidenceDocumentIds: [],
+    documents: normalized,
   }
 }
 
@@ -214,48 +411,191 @@ export function createEvidenceLedger({
   noteIdHint = null,
   scope = null,
   budgets = {},
+  budgetProfile = null,
   question = '',
+  catalog = undefined,
   now = Date.now,
 }: EvidenceLedgerOptions = {}): EvidenceLedger {
   // noteIdHint authorizes the currently selected note for follow-up reads, but
   // does not narrow the Agent's search scope. The renderer has historically
   // allowed searchNotes to return evidence from other notes in this case.
   const normalizedScope = normalizeScope({ scope })
-  const limits = normalizeBudgets({ ...budgets, maxFollowUps: budgets.maxFollowUps })
+  const limits = normalizeBudgets(budgets)
+  const normalizedBudgetProfile: EvidenceBudgetProfile = {
+    id: normalizeString(budgetProfile?.id) || 'fixed',
+    reason: normalizeString(budgetProfile?.reason) || '使用调用方提供的固定预算',
+  }
+  const sessionStartedAt = now()
+  const normalizedCatalog = normalizeCatalog(catalog)
+  const freshnessTracked = Array.isArray(catalog)
+  const scopedCatalogDocuments: CatalogDocument[] = normalizedCatalog.documents.filter((document) => (
+    scopeAllowsNote(normalizedScope, document.id)
+  ))
+  const expectedDocumentIds = normalizedScope.documentIds
+    || (normalizedScope.noteId ? [normalizedScope.noteId] : [])
+  const catalogDocumentIds = new Set(scopedCatalogDocuments.map((document) => document.id))
+  for (const noteId of expectedDocumentIds) {
+    if (catalogDocumentIds.has(noteId)) continue
+    scopedCatalogDocuments.push({
+      id: noteId,
+      title: noteId,
+      parentId: null,
+      updatedAt: null,
+      path: null,
+      sourceRevision: null,
+      indexRevision: null,
+      freshnessStatus: 'unknown',
+      syncStatus: null,
+    })
+  }
+  const documentFreshness = new Map(scopedCatalogDocuments.map((document) => [document.id, document]))
+  const freshness = aggregateFreshness(
+    scopedCatalogDocuments,
+    normalizedScope.corpusRevision || normalizedCatalog.corpusRevision || null,
+    freshnessTracked,
+  )
   const authorizedNoteIds = new Set<string>()
   if (noteIdHint) authorizedNoteIds.add(String(noteIdHint))
   if (normalizedScope.noteId) authorizedNoteIds.add(normalizedScope.noteId)
   for (const id of normalizedScope.documentIds || []) authorizedNoteIds.add(id)
 
-  let initialAccessConsumed = false
-  let followUpsUsed = 0
+  let toolCallsUsed = 0
   let citationCounter = 0
   let sessionVersion = 0
   let attemptCounter = 0
   let retrievalAttemptsUsed = 0
   let judgeCallsUsed = 0
   let contextReadsUsed = 0
+  let enumerationPagesUsed = 0
+  let readTokensUsed = 0
+  let failedAttemptsUsed = 0
+  let consecutiveNoProgress = 0
+  let currentAccessEvidenceCount: number | null = null
+  let lastExhaustionReason: BudgetExhaustionReason | null = null
   let latestAssessment: RecordValue | null = null
   let activeQuestion = normalizeString(question)
   const evidenceItems: EvidenceLedgerEvidence[] = []
   const evidenceByCitationId = new Map<number, EvidenceLedgerEvidence>()
   const evidenceByKey = new Map<string, EvidenceLedgerEvidence>()
   const attempts: EvidenceAttempt[] = []
+  const toolResults: EvidenceToolResultTrace[] = []
 
   function touch() {
     sessionVersion += 1
   }
 
-  function consumeAccess() {
-    if (!initialAccessConsumed) {
-      initialAccessConsumed = true
-      return { ok: true, initial: true, followUpsUsed, maxFollowUps: limits.maxFollowUps }
+  function finalizePreviousAccess() {
+    if (currentAccessEvidenceCount == null) return
+    // Multiple tool calls from one model step may enter execute() in parallel.
+    // Do not score an earlier access as "no progress" while its attempt is
+    // still running; treat the parallel batch as one progress interval.
+    if (attempts.some((attempt) => attempt.status === 'running')) return
+    consecutiveNoProgress = evidenceItems.length > currentAccessEvidenceCount
+      ? 0
+      : consecutiveNoProgress + 1
+    currentAccessEvidenceCount = null
+  }
+
+  function deadlineRemainingMs(): number | null {
+    return limits.deadlineMs == null
+      ? null
+      : Math.max(0, limits.deadlineMs - Math.max(0, now() - sessionStartedAt))
+  }
+
+  function projectedNoProgress(): number {
+    if (currentAccessEvidenceCount == null) return consecutiveNoProgress
+    if (attempts.some((attempt) => attempt.status === 'running')) return consecutiveNoProgress
+    return evidenceItems.length > currentAccessEvidenceCount
+      ? 0
+      : consecutiveNoProgress + 1
+  }
+
+  function deriveGlobalExhaustionReason(): BudgetExhaustionReason | null {
+    if (deadlineRemainingMs() === 0) return 'deadline'
+    if (toolCallsUsed >= limits.maxToolCalls) return 'tool_calls'
+    if (failedAttemptsUsed >= limits.maxFailedAttempts) return 'failed_attempts'
+    if (projectedNoProgress() >= limits.maxConsecutiveNoProgress) return 'no_progress'
+    return null
+  }
+
+  function getBudgetSnapshot(): EvidenceBudgetSnapshot {
+    const exhaustionReason = deriveGlobalExhaustionReason() || lastExhaustionReason
+    return {
+      profile: { ...normalizedBudgetProfile },
+      toolCallsUsed,
+      maxToolCalls: limits.maxToolCalls,
+      toolCallsRemaining: Math.max(0, limits.maxToolCalls - toolCallsUsed),
+      retrievalAttemptsUsed,
+      maxRetrievalAttempts: limits.maxRetrievalAttempts,
+      retrievalAttemptsRemaining: Math.max(0, limits.maxRetrievalAttempts - retrievalAttemptsUsed),
+      judgeCallsUsed,
+      maxJudgeCalls: limits.maxJudgeCalls,
+      judgeCallsRemaining: Math.max(0, limits.maxJudgeCalls - judgeCallsUsed),
+      contextReadsUsed,
+      maxContextReads: limits.maxContextReads,
+      contextReadsRemaining: Math.max(0, limits.maxContextReads - contextReadsUsed),
+      enumerationPagesUsed,
+      maxEnumerationPages: limits.maxEnumerationPages,
+      enumerationPagesRemaining: Math.max(0, limits.maxEnumerationPages - enumerationPagesUsed),
+      readTokensUsed,
+      maxReadTokens: limits.maxReadTokens,
+      readTokensRemaining: Math.max(0, limits.maxReadTokens - readTokensUsed),
+      failedAttemptsUsed,
+      maxFailedAttempts: limits.maxFailedAttempts,
+      failedAttemptsRemaining: Math.max(0, limits.maxFailedAttempts - failedAttemptsUsed),
+      consecutiveNoProgress: projectedNoProgress(),
+      maxConsecutiveNoProgress: limits.maxConsecutiveNoProgress,
+      deadlineRemainingMs: deadlineRemainingMs(),
+      exhausted: Boolean(exhaustionReason),
+      exhaustionReason,
     }
-    if (followUpsUsed >= limits.maxFollowUps) {
-      return { ok: false, initial: false, followUpsUsed, maxFollowUps: limits.maxFollowUps }
+  }
+
+  function consumeAccess(request: AccessRequest = {}): AccessResult {
+    finalizePreviousAccess()
+    const toolName = normalizeString(request.toolName)
+    const requestedRetrievalAttempts = finiteNonNegative(
+      request.retrievalAttempts,
+      ['searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact'].includes(toolName) ? 1 : 0,
+    )
+    const requestedContextReads = finiteNonNegative(
+      request.contextReads,
+      toolName === 'getContext' ? 1 : 0,
+    )
+    const requestedEnumerationPages = finiteNonNegative(
+      request.enumerationPages,
+      ['searchExact', 'listDocuments', 'queryNodes'].includes(toolName) ? 1 : 0,
+    )
+    const reason = deriveGlobalExhaustionReason()
+      || (retrievalAttemptsUsed + requestedRetrievalAttempts > limits.maxRetrievalAttempts ? 'retrieval_attempts' : null)
+      || (contextReadsUsed + requestedContextReads > limits.maxContextReads ? 'context_reads' : null)
+      || (enumerationPagesUsed + requestedEnumerationPages > limits.maxEnumerationPages ? 'enumeration_pages' : null)
+      || (requestedContextReads > 0 && readTokensUsed >= limits.maxReadTokens ? 'read_tokens' : null)
+    if (reason) {
+      lastExhaustionReason = reason
+      return {
+        ok: false,
+        initial: toolCallsUsed === 0,
+        followUpsUsed: Math.max(0, toolCallsUsed - 1),
+        maxFollowUps: limits.maxFollowUps,
+        reason,
+        budget: getBudgetSnapshot(),
+      }
     }
-    followUpsUsed += 1
-    return { ok: true, initial: false, followUpsUsed, maxFollowUps: limits.maxFollowUps }
+    lastExhaustionReason = null
+    const initial = toolCallsUsed === 0
+    toolCallsUsed += 1
+    enumerationPagesUsed += requestedEnumerationPages
+    currentAccessEvidenceCount = toolName ? evidenceItems.length : null
+    touch()
+    return {
+      ok: true,
+      initial,
+      followUpsUsed: Math.max(0, toolCallsUsed - 1),
+      maxFollowUps: limits.maxFollowUps,
+      reason: null,
+      budget: getBudgetSnapshot(),
+    }
   }
 
   function authorizeNoteId(noteId: unknown): string {
@@ -297,6 +637,8 @@ export function createEvidenceLedger({
           entry.sourceTool === provenance.sourceTool && entry.attemptId === provenance.attemptId
         ))
         if (!alreadyRecorded) existing.provenance.push(provenance)
+        const mergedMatches = mergeRetrievalMatches(existing.retrievalMatches, item.retrievalMatches)
+        if (mergedMatches.length) existing.retrievalMatches = mergedMatches
         if (!mappedKeys.has(key)) {
           mappedKeys.add(key)
           mapped.push(existing)
@@ -310,6 +652,11 @@ export function createEvidenceLedger({
         attemptId: normalizeString(options.attemptId) || null,
         scopeHash: normalizedScope.scopeHash,
       }) as EvidenceLedgerEvidence
+      const catalogDocument = documentFreshness.get(normalized.noteId)
+      normalized.corpusRevision = freshness.corpusRevision
+      normalized.sourceRevision = catalogDocument?.sourceRevision || null
+      normalized.indexRevision = catalogDocument?.indexRevision || null
+      normalized.freshnessStatus = catalogDocument?.freshnessStatus || 'unknown'
       normalized.provenance = [provenance]
       Object.defineProperty(normalized, 'localId', {
         value: localId,
@@ -372,6 +719,7 @@ export function createEvidenceLedger({
   }: CommitAttemptInput = {}): EvidenceAttempt {
     const attempt = findAttempt(attemptId)
     if (!attempt) throw new Error(`Unknown evidence attempt: ${String(attemptId)}`)
+    const wasRunning = attempt.status === 'running'
     attempt.status = status
     attempt.elapsedMs = Math.max(0, now() - attempt.startedAt)
     const normalizedReturned = Number(returned)
@@ -384,10 +732,8 @@ export function createEvidenceLedger({
       .map((item) => Number(item?.citationId))
       .filter(Number.isInteger)
     attempt.trace = trace || null
-    if (['groundedRetrieval', 'searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact'].includes(attempt.toolName)) {
-      retrievalAttemptsUsed += 1
-    }
-    if (['readNote', 'getContext'].includes(attempt.toolName)) contextReadsUsed += 1
+    if (wasRunning && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
+    if (wasRunning && attempt.toolName === 'getContext') contextReadsUsed += 1
     touch()
     return { ...attempt, citationIds: [...attempt.citationIds] }
   }
@@ -395,22 +741,64 @@ export function createEvidenceLedger({
   function failAttempt(attemptId: string, error: unknown, status = 'error'): EvidenceAttempt {
     const attempt = findAttempt(attemptId)
     if (!attempt) throw new Error(`Unknown evidence attempt: ${String(attemptId)}`)
+    const wasRunning = attempt.status === 'running'
     attempt.status = status
     attempt.error = error instanceof Error ? error.message : String(error || status)
     attempt.elapsedMs = Math.max(0, now() - attempt.startedAt)
+    if (wasRunning && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
+    if (wasRunning && attempt.toolName === 'getContext') contextReadsUsed += 1
+    if (wasRunning) failedAttemptsUsed += 1
     touch()
     return { ...attempt, citationIds: [...attempt.citationIds] }
   }
 
   function consumeJudge() {
-    if (judgeCallsUsed >= limits.maxJudgeCalls) return false
+    if (judgeCallsUsed >= limits.maxJudgeCalls || deadlineRemainingMs() === 0) return false
     judgeCallsUsed += 1
     touch()
     return true
   }
 
+  function recordReadTokens(content: unknown): number {
+    const tokens = estimateReadTokens(content)
+    readTokensUsed += tokens
+    touch()
+    return tokens
+  }
+
   function setLatestAssessment(assessment: unknown): void {
     latestAssessment = isRecord(assessment) ? { ...assessment } : null
+  }
+
+  function recordToolResult(toolName: unknown, result: unknown): void {
+    const normalizedToolName = normalizeString(toolName) || 'unknown'
+    const normalizedResult = isRecord(result) ? result : {}
+    toolResults.push({
+      toolName: normalizedToolName,
+      recordedAt: now(),
+      result: { ...normalizedResult },
+    })
+    touch()
+  }
+
+  function getRuntimeState(): EvidenceRuntimeState {
+    const budget = getBudgetSnapshot()
+    const stopReason = budget.exhaustionReason === 'deadline'
+      ? 'deadline'
+      : budget.exhaustionReason === 'no_progress'
+        ? 'no_progress'
+        : budget.exhausted
+          ? 'budget'
+          : null
+    return {
+      hasKnowledgeAttempt: attempts.some((attempt) => isKnowledgeTool(attempt.toolName)),
+      hasEvidence: evidenceItems.length > 0,
+      budgetExhausted: budget.exhausted,
+      noProgress: budget.exhaustionReason === 'no_progress',
+      deadlineExceeded: budget.exhaustionReason === 'deadline',
+      stopReason,
+      authorizedNoteIds: [...authorizedNoteIds].sort(),
+    }
   }
 
   function setQuestion(questionText: unknown, { overwrite = true }: { overwrite?: boolean } = {}): string {
@@ -424,17 +812,12 @@ export function createEvidenceLedger({
     return activeQuestion
   }
 
-  function getBudgetSnapshot() {
-    return {
-      toolCallsRemaining: Math.max(0, limits.maxFollowUps - followUpsUsed),
-      retrievalAttemptsRemaining: Math.max(0, limits.maxRetrievalAttempts - retrievalAttemptsUsed),
-      judgeCallsRemaining: Math.max(0, limits.maxJudgeCalls - judgeCallsUsed),
-      contextReadsRemaining: Math.max(0, limits.maxContextReads - contextReadsUsed),
-      deadlineRemainingMs: limits.deadlineMs == null ? null : Math.max(0, limits.deadlineMs - (now() - attempts[0]?.startedAt || 0)),
-    }
-  }
-
   function snapshot() {
+    const evidenceDocumentIds = [...new Set(evidenceItems.map((item) => item.noteId).filter(Boolean))]
+    const unverifiedEvidenceDocumentIds = [...new Set(evidenceItems
+      .filter((item) => item.freshnessStatus !== 'fresh')
+      .map((item) => item.noteId)
+      .filter(Boolean))]
     return {
       schemaVersion: 1 as const,
       sessionId,
@@ -449,7 +832,21 @@ export function createEvidenceLedger({
         proof: attempt.proof ? { ...attempt.proof } : null,
       })),
       budget: getBudgetSnapshot(),
+      freshness: {
+        ...freshness,
+        staleDocumentIds: [...freshness.staleDocumentIds],
+        syncingDocumentIds: [...freshness.syncingDocumentIds],
+        unknownDocumentIds: [...freshness.unknownDocumentIds],
+        evidenceDocumentIds,
+        unverifiedEvidenceDocumentIds,
+        documents: freshness.documents.map((document) => ({ ...document })),
+      },
       latestAssessment: latestAssessment ? { ...latestAssessment } : null,
+      toolResults: toolResults.map((entry) => ({
+        toolName: entry.toolName,
+        recordedAt: entry.recordedAt,
+        result: { ...entry.result },
+      })),
     }
   }
 
@@ -474,6 +871,7 @@ export function createEvidenceLedger({
     getBudgetSnapshot,
     getEvidence: () => evidenceItems.map(cloneEvidence),
     getLatestAssessment: () => latestAssessment ? { ...latestAssessment } : null,
+    getRuntimeState,
     getSnapshot: snapshot,
     getAttempt: (attemptId) => {
       const attempt = findAttempt(attemptId)
@@ -486,11 +884,13 @@ export function createEvidenceLedger({
     isAuthorized,
     isInScope,
     mapEvidence,
+    recordReadTokens,
+    recordToolResult,
     setQuestion,
     setLatestAssessment,
     get citationCount() { return citationCounter },
-    get followUpsUsed() { return followUpsUsed },
-    get initialAccessConsumed() { return initialAccessConsumed },
+    get followUpsUsed() { return Math.max(0, toolCallsUsed - 1) },
+    get initialAccessConsumed() { return toolCallsUsed > 0 },
     get authorizedNoteIds() { return new Set<string>(authorizedNoteIds) },
     get sessionId() { return sessionId },
     get sessionVersion() { return sessionVersion },

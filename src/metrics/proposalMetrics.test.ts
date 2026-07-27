@@ -70,7 +70,7 @@ test('snapshot aggregates tool latency and tokens without copying user text or i
           args: { query: 'PRIVATE_QUERY_MARKER', noteId: 'PRIVATE_NOTE_ID' },
           trace: { timings: { totalMs: 120 } },
         }, {
-          toolName: 'readNote',
+          toolName: 'getContext',
           startedAt: 100,
           endedAt: 400,
         }],

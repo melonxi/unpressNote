@@ -1,5 +1,6 @@
 <template>
   <div v-if="selectedImage" class="image-resizer">
+    <span class="image-resizer__label">图片宽度</span>
     <input 
       type="range" 
       min="10" 
@@ -97,59 +98,60 @@ const resizeImage = (event: Event): void => {
 
 <style scoped>
 .image-resizer {
-  position: relative;
-  background-color: color-mix(in oklch, var(--background) 80%, transparent);
-  padding: 5px;
-  border-radius: 5px;
   display: flex;
+  min-height: 38px;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 3px color-mix(in oklch, var(--foreground) 10%, transparent);
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background-color: var(--foreground-2);
   z-index: var(--z-dropdown);
-  margin-bottom: 10px;
+}
+
+.image-resizer__label {
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  font-weight: 620;
 }
 
 .image-scale-slider {
   width: 150px;
-  margin-right: 10px;
+  margin: 0;
 }
 
 .image-scale-value {
+  min-width: 34px;
   font-size: var(--app-text-xs);
-  color: var(--foreground);
+  color: var(--foreground-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
 input[type="range"] {
   -webkit-appearance: none;
-  width: 100%;
-  height: 5px;
-  border-radius: 5px;  
+  width: 150px;
+  height: 3px;
+  border-radius: 999px;
   background: var(--foreground-20);
   outline: none;
-  opacity: 0.7;
-  transition: opacity .2s;
-}
-
-input[type="range"]:hover {
-  opacity: 1;
 }
 
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%; 
-  background: var(--accent);
+  background: var(--foreground);
+  box-shadow: 0 0 0 2px var(--background), var(--shadow-flat);
   cursor: pointer;
 }
 
 input[type="range"]::-moz-range-thumb {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--foreground);
   cursor: pointer;
 }
 </style>
-

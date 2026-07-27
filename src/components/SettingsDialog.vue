@@ -5,9 +5,9 @@
         <div class="settings-header">
           <div class="header-left">
             <el-button class="close-button" @click="closeDialog">
-              <el-icon><Close /></el-icon>
+              <el-icon><X /></el-icon>
             </el-button>
-            <h2 class="header-title">设置</h2>
+            <Heading2 class="header-title">设置</Heading2>
           </div>
         </div>
         
@@ -19,27 +19,27 @@
               @select="handleMenuSelect"
             >
               <el-menu-item index="ai">
-                <el-icon><MagicWand theme="outline" /></el-icon>
+                <el-icon><Wand /></el-icon>
                 <span>AI 设置</span>
               </el-menu-item>
               <el-menu-item index="appearance">
-                <el-icon><Platte theme="outline" /></el-icon>
+                <el-icon><Palette /></el-icon>
                 <span>外观</span>
               </el-menu-item>
               <el-menu-item index="note">
-                <el-icon><Book theme="outline" /></el-icon>
+                <el-icon><Book /></el-icon>
                 <span>笔记设置</span>
               </el-menu-item>
               <el-menu-item index="storage">
-                <el-icon><DataFile theme="outline" /></el-icon>
+                <el-icon><FileCode /></el-icon>
                 <span>存储设置</span>
               </el-menu-item>
               <el-menu-item index="mcp">
-                <el-icon><Connection /></el-icon>
+                <el-icon><Plug /></el-icon>
                 <span>本地 MCP</span>
               </el-menu-item>
               <el-menu-item index="metrics">
-                <el-icon><DataAnalysis /></el-icon>
+                <el-icon><ChartColumn /></el-icon>
                 <span>使用指标</span>
               </el-menu-item>
             </el-menu>
@@ -62,9 +62,8 @@
 </template>
 
 <script setup lang="ts">
+import { Book, ChartColumn, FileCode, Palette, Plug, Wand, X } from 'lucide-vue-next'
 import { ref } from 'vue'
-import { Close, Connection, DataAnalysis } from '@element-plus/icons-vue'
-import { Book, MagicWand, DataFile, Platte } from '@icon-park/vue-next'
 import AISettings from './SettingsComponents/AISettings.vue'
 import AppearanceSettings from './SettingsComponents/AppearanceSettings.vue'
 import NoteSettings from './SettingsComponents/NoteSettings.vue'
@@ -160,7 +159,7 @@ defineExpose({
   border: none;
   background: transparent;
   color: var(--foreground);
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -206,7 +205,7 @@ defineExpose({
 :deep(.el-menu-item) {
   height: 36px;
   line-height: 36px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-component);
   margin: 2px 0;
   padding: 0 12px;
 }

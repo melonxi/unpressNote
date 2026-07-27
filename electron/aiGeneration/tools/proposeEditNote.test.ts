@@ -53,11 +53,11 @@ test('execute 返回 editNote 提案（含定位原文与展示标题）', async
   assert.match(out.instruction, /不要声称笔记已经修改/)
 })
 
-test('execute 缺参数返回 invalid，并提示先 searchNotes', async () => {
+test('execute 缺参数返回 invalid，并提示先 searchKnowledge', async () => {
   const t = buildProposeEditNoteTool({ tool: fakeTool, z: makeFakeZod() })
   const out1 = await t.execute({ targetNoteId: '', originalText: '原文', newText: '新文' })
   assert.equal(out1.status, 'invalid')
-  assert.match(out1.instruction, /searchNotes/)
+  assert.match(out1.instruction, /searchKnowledge/)
   const out2 = await t.execute({ targetNoteId: 'note-x', originalText: '  ', newText: '新文' })
   assert.equal(out2.status, 'invalid')
   const out3 = await t.execute({ targetNoteId: 'note-x', originalText: '原文', newText: '' })
@@ -90,4 +90,20 @@ test('execute 超长输入被截断到上限', async () => {
   })
   assert.equal(out.proposal.originalText.length, 4000)
   assert.equal(out.proposal.content.length, 20000)
+})
+
+test('execute rejects edit text that was not copied from authorized evidence', async () => {
+  const edit = buildProposeEditNoteTool({
+    tool: fakeTool,
+    z: makeFakeZod(),
+    isTargetAuthorized: () => true,
+    isOriginalTextAuthorized: (_noteId, originalText) => originalText === 'returned evidence text',
+  })
+  const result = await edit.execute({
+    targetNoteId: 'n1',
+    originalText: 'invented text',
+    newText: 'replacement',
+  })
+  assert.equal(result.status, 'invalid')
+  assert.match(result.instruction, /不是本次请求.*evidence.*连续原文/)
 })

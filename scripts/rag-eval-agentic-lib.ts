@@ -335,10 +335,21 @@ const ABSTENTION_PATTERNS = [
   /未找到/i,
   /未[^。！？\n]{0,40}找到/i,
   /没有记录/i,
+  /没有[^。！？\n]{0,40}(?:记录|写过|提到|内容|配置示例)/i,
+  /不存在[^。！？\n]{0,40}(?:记录|内容|笔记|关键词|字面词)/i,
   /无法从笔记/i,
   /没有足够证据/i,
+  /引用无法验证/i,
+  /未证实内容/i,
+  /关键事实没有得到[^。！？\n]{0,40}(?:引用|支持)/i,
+  /不能输出(?:这些|该)?结论/i,
+  /暂不输出(?:该|这些)?结论/i,
+  /检索预算已经用完/i,
+  /尚未完成的检索/i,
   /not\s+find/i,
   /no evidence/i,
+  /cannot verify (?:the )?citations?/i,
+  /retrieval budget (?:is|was|has been) exhausted/i,
 ]
 
 const ALLOWED_EVAL_SPLITS = ['all', 'dev', 'holdout'] as const
@@ -369,6 +380,15 @@ function normalizeAssertionText(value: unknown): string {
     .replace(/[`*_~#>“”‘’'"：:；;，,。！？!?、（）()[\]{}<>/\\|—–\-→←≥≤=+]/g, '')
     .replace(/\s+/g, '')
     .trim()
+}
+
+function stripPresentationPrefix(value: unknown): string {
+  return String(value ?? '')
+    // Treat an ordered-list marker as formatting, not part of the fact being
+    // asserted. Require whitespace after an Arabic marker so values such as
+    // "0.6" remain meaningful answer content.
+    .replace(/^\s*\d+[.)、:：]\s+/, '')
+    .replace(/^\s*(?:决策|阶段|步骤|部分|要点)\s*[一二三四五六七八九十]+[.)、:：]?\s*/, '')
 }
 
 function unique<T>(values: Iterable<T>): T[] {
@@ -476,10 +496,14 @@ function normalizeAgenticQuestionFixture(
 function extractCitationIds(answer: unknown): string[] {
   const ids: string[] = []
   const re = /\[(\d+)\]/g
-  let match = re.exec(String(answer ?? ''))
+  const prose = String(answer ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
+  let match = re.exec(prose)
   while (match) {
     ids.push(match[1])
-    match = re.exec(String(answer ?? ''))
+    match = re.exec(prose)
   }
   return ids
 }
@@ -576,6 +600,8 @@ function assertionIncluded(answer: unknown, assertion: unknown): boolean {
   const haystack = normalizeAssertionText(answer)
   const needle = normalizeAssertionText(assertion)
   if (Boolean(needle) && haystack.includes(needle)) return true
+  const assertionWithoutPresentation = normalizeAssertionText(stripPresentationPrefix(assertion))
+  if (Boolean(assertionWithoutPresentation) && haystack.includes(assertionWithoutPresentation)) return true
   const clauses = String(assertion ?? '')
     .split(/(?:→|←|—|–|=>|：|:)/)
     .map(normalizeAssertionText)
@@ -707,7 +733,17 @@ function evaluateQuestionResult({
   const isPositive = expectedNoteIds.size > 0 || expectedChunkIds.size > 0 || expectedSourceRels.size > 0
   const evidence = Array.isArray(normalizedModeResult.evidence) ? normalizedModeResult.evidence : []
   const rawToolCalls = Array.isArray(normalizedModeResult.toolCalls) ? normalizedModeResult.toolCalls.filter(isRecord) as ToolCall[] : []
-  const retrievalToolNames = new Set(['searchNotes', 'keywordSearchNotes'])
+  const retrievalToolNames = new Set([
+    // V2 tool surface.
+    'searchNotes',
+    'keywordSearchNotes',
+    // V3 post-training-native knowledge surface.
+    'searchKnowledge',
+    'getContext',
+    'searchExact',
+    'listDocuments',
+    'queryNodes',
+  ])
   const toolCalls = rawToolCalls.filter((call) => {
     const name = call.toolName ?? call.name
     return name === undefined || name === null || retrievalToolNames.has(String(name))
@@ -1604,7 +1640,7 @@ function renderAgenticSummaryMd({
   lines.push('')
   lines.push('## Headline')
   lines.push('')
-  lines.push(tableRow(['mode', 'positive n', 'positive hit', 'positive tool', 'negative n', 'negative tool', 'p50/p95 ms']))
+  lines.push(tableRow(['mode', 'positive n', 'positive hit', 'positive tool', 'non-positive n', 'non-positive tool', 'p50/p95 ms']))
   lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---']))
   for (const mode of modeNames(summary)) {
     const modeSummary = summary.byMode[mode]
@@ -1618,6 +1654,8 @@ function renderAgenticSummaryMd({
       `${fmtNumber(modeSummary.positive?.latencyP50)} / ${fmtNumber(modeSummary.positive?.latencyP95)}`,
     ]))
   }
+  lines.push('')
+  lines.push('_Non-positive includes both no-search controls and abstain-after-search cases; use the router table below to judge routing correctness._')
   lines.push('')
   lines.push('## Router / abstention gates')
   lines.push('')

@@ -6,11 +6,23 @@
 import { createRouter, createWebHashHistory } from 'vue-router' // 导入Vue Router的创建函数和哈希历史模式
 import NoteView from '../views/NoteView.vue' // 导入NoteView组件
 import ObbaseRealEvalView from '../views/ObbaseRealEvalView.vue'
+import AgentWorkspaceEvalView from '../views/AgentWorkspaceEvalView.vue'
+import EditorWorkspaceEvalView from '../views/EditorWorkspaceEvalView.vue'
+import SearchWorkspaceEvalView from '../views/SearchWorkspaceEvalView.vue'
+import SidebarInfoWorkspaceEvalView from '../views/SidebarInfoWorkspaceEvalView.vue'
+import FeedbackLayerEvalView from '../views/FeedbackLayerEvalView.vue'
+import ManagementWorkspaceEvalView from '../views/ManagementWorkspaceEvalView.vue'
 
 const routes = [
   { path: '/', name: 'home', component: NoteView }, // 定义根路径'/'，对应NoteView组件
   { path: '/note/:id', name: 'note', component: NoteView, props: true }, // 定义带有动态参数的路径'/note/:id'，对应NoteView组件，并传递参数作为props
   { path: '/eval/obbase-real', name: 'obbase-real-eval', component: ObbaseRealEvalView },
+  { path: '/eval/agent-workspace', name: 'agent-workspace-eval', component: AgentWorkspaceEvalView },
+  { path: '/eval/editor-workspace', name: 'editor-workspace-eval', component: EditorWorkspaceEvalView },
+  { path: '/eval/search-workspace', name: 'search-workspace-eval', component: SearchWorkspaceEvalView },
+  { path: '/eval/sidebar-info-workspace', name: 'sidebar-info-workspace-eval', component: SidebarInfoWorkspaceEvalView },
+  { path: '/eval/feedback-layer', name: 'feedback-layer-eval', component: FeedbackLayerEvalView },
+  { path: '/eval/management-workspace', name: 'management-workspace-eval', component: ManagementWorkspaceEvalView },
 ]
 
 const router = createRouter({

@@ -17,7 +17,7 @@
 - 索引线发生在“把笔记加入知识库”或“重建 RAG 索引”时。
 - 问答线发生在“文档聊天里使用 Agent / RAG 模式提问”时。
 
-当前项目里还有 `noteVector` 和 `chatVector` 两套向量存储，它们主要服务相似笔记、相似聊天、聊天摘要关联；本文主线讲的是个人知识库问答用的 RAG 索引，也就是 `rag_vectors`。
+当前项目另有 `noteVector` 笔记摘要索引，服务相似笔记搜索；Session 只保存在 IndexedDB，不进入向量库，也不与笔记建立持久关联。本文主线讲的是个人知识库问答使用的 `rag_vectors`。
 
 ## 2. 关键代码地图
 
@@ -110,12 +110,11 @@ window.electronAPI.initializeVectorStores(config)
 
 进入主进程。
 
-主进程 `electron/main.js` 里会同时初始化三套向量存储：
+主进程 `electron/main.js` 里会同时初始化两套笔记向量存储：
 
 ```text
 ragVector.initialize()
 noteVectorStore.initialize()
-chatVectorStore.initialize()
 ```
 
 RAG 主线只关注 `ragVector.initialize()`。
@@ -625,7 +624,7 @@ electron/embedding/
   indexProfile.js / ragVectorIndex.js  写入 / 校验 LanceDB 表的 embedding profile
 ```
 
-调用方（`RagVector` / `chatVector` / `noteVector` / `crossEncoderModel`）通过 `getInferenceClient()` 拿同一个单例，所有 embed 与 rerank 请求都流过这个 client。
+调用方（`RagVector` / `noteVector` / `crossEncoderModel`）通过 `getInferenceClient()` 拿同一个单例，所有 embed 与 rerank 请求都流过这个 client。
 
 ### 6.2 模型清单与下载
 
@@ -743,7 +742,7 @@ embedQuery(text):
 - **关闭开关**：`EMBED_QUERY_CACHE_DISABLE=1`。
 - **观测**：`embeddings.getDiagnostics()` 返回 `{ cache: { hits, misses, evictions, size } }`。Apple M5 实测 cache hit 耗时 ~0ms — 这是 Group B 在 CPU EP 上最显著的可观测收益。
 
-`createTransformersEmbeddings` 的几个调用方（`RagVector` / `chatVector` / `noteVector`）都传 `revision: modelManifest.embed.revision`，借 `normalizeTransformersEmbeddingConfig` 把 revision 字段固定在 config 里，cache key 自然带版本号。如果 caller 不传 revision（不应发生），key 前缀落回 `'unknown'`，行为仍正确只是失去版本隔离。
+`createTransformersEmbeddings` 的调用方（`RagVector` / `noteVector`）都传 `revision: modelManifest.embed.revision`，借 `normalizeTransformersEmbeddingConfig` 把 revision 字段固定在 config 里，cache key 自然带版本号。如果 caller 不传 revision（不应发生），key 前缀落回 `'unknown'`，行为仍正确只是失去版本隔离。
 
 ### 6.6 主进程 wiring
 

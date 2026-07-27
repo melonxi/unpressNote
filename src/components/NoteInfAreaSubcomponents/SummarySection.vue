@@ -1,112 +1,106 @@
 <template>
-  <div class="section-card summary-section" :class="{ 'editing': isEditing }">
-
-
+  <section class="section-card summary-section" :class="{ editing: isEditing }">
     <template v-if="!isEditing">
-      <div class="section-header">
+      <header class="section-header">
         <div class="section-title-wrapper">
-          <newspaper-folding theme="outline" size="18" />
-          <h3 class="section-title">笔记总结</h3>
-          <el-icon v-if="isInVectorStore" class="knowledge-base-icon">
-            <circle-check-filled />
-          </el-icon>
+          <span class="section-icon"><Newspaper /></span>
+          <Heading3 class="section-title">笔记总结</Heading3>
+          <CircleCheck v-if="isInVectorStore" class="knowledge-base-icon" aria-label="已同步到知识库" />
         </div>
         <div class="header-actions">
-          <el-button
-            class="generate-btn"
-            @click="generateAndSyncSummary"
+          <UiButton
+            variant="ghost"
             :loading="isGenerating"
-            size="small"
+            @click="generateAndSyncSummary"
           >
-            {{ isGenerating ? '生成中...' : '生成' }}
-          </el-button>
-          <el-button
-            class="edit-btn"
+            生成
+          </UiButton>
+          <UiButton
+            icon-only
+            variant="ghost"
+            title="编辑总结"
+            aria-label="编辑总结"
             @click="$emit('startEditing')"
-            size="small"
           >
-            <more-one theme="outline" size="18" />
-          </el-button>
+            <template #icon><Ellipsis /></template>
+          </UiButton>
         </div>
-      </div>
+      </header>
       <div class="summary-display">
-        <template v-if="showEmptyContentMessage">
-          <div class="empty-content-message">当前笔记内容为空</div>
-        </template>
-        <template v-else>
-          {{ editableSummary || '暂无总结' }}
-        </template>
+        <p v-if="showEmptyContentMessage" class="empty-content-message">当前笔记内容为空，写下一些内容后即可生成总结。</p>
+        <p v-else-if="editableSummary">{{ editableSummary }}</p>
+        <p v-else class="empty-content-message">尚无总结。可以手动编辑，或让 AI 提炼当前笔记。</p>
       </div>
     </template>
 
     <template v-else>
       <div class="editing-container">
-        <div class="summary-columns">
-          <div class="current-summary">
-            <div class="summary-header">
-              <div class="header-left">
-                <el-button class="finish-editing-btn" @click="$emit('finishEditing')" size="small">
-                  <left theme="outline" size="18" />
-                </el-button>
-                <h4>当前总结</h4>
-              </div>
-              <div class="summary-actions">
-                <el-button @click="saveSummary" type="primary" size="small">保存</el-button>
-                <el-button @click="deleteSummary" size="small" type="danger">删除</el-button>
-              </div>
+        <header class="editing-header">
+          <div class="header-left">
+            <UiButton icon-only variant="ghost" title="返回" aria-label="结束编辑" @click="$emit('finishEditing')">
+              <template #icon><ArrowLeft /></template>
+            </UiButton>
+            <div>
+              <h4>编辑总结</h4>
+              <span>总结会作为知识检索的概览信息</span>
             </div>
-            <el-input
-              v-model="editableSummary"
-              type="textarea"
-              :rows="6"
-              placeholder="Note overview"
-            />
           </div>
+          <div class="summary-actions">
+            <UiButton variant="danger" @click="deleteSummary">删除</UiButton>
+            <UiButton variant="primary" @click="saveSummary">保存</UiButton>
+          </div>
+        </header>
 
-          <div class="generated-summary">
-            <div class="summary-header">
-              <h4>生成总结</h4>
-              <div class="summary-actions">
-                <el-button class="generate-btn" @click="generateOverview" :loading="isGenerating" size="small">
-                  {{ isGenerating ? '生成中...' : '生成' }}
-                </el-button>
-                <el-button @click="addGeneratedSummary" size="small" :disabled="!generatedSummary">添加</el-button>
-                <el-button @click="editGeneratedSummary" size="small" :disabled="!generatedSummary">编辑</el-button>
-                <el-button @click="discardGeneratedSummary" size="small" :disabled="!generatedSummary">丢弃</el-button>
-              </div>
+        <label class="field-group">
+          <span>当前总结</span>
+          <textarea v-model="editableSummary" rows="6" placeholder="记录这篇笔记的核心观点…" />
+        </label>
+
+        <div class="generated-summary">
+          <div class="generated-summary__header">
+            <div>
+              <strong>AI 候选</strong>
+              <span>生成结果不会自动覆盖当前总结</span>
             </div>
-            <el-input
-              v-model="generatedSummary"
-              type="textarea"
-              :rows="6"
-              placeholder="生成的总结将显示在这里"
-              :readonly="true"
-            />
+            <UiButton variant="secondary" :loading="isGenerating" @click="generateOverview">重新生成</UiButton>
+          </div>
+          <textarea
+            v-model="generatedSummary"
+            rows="6"
+            placeholder="生成的总结将显示在这里"
+            readonly
+          />
+          <div class="summary-actions">
+            <UiButton variant="ghost" :disabled="!generatedSummary" @click="discardGeneratedSummary">丢弃</UiButton>
+            <UiButton variant="secondary" :disabled="!generatedSummary" @click="editGeneratedSummary">调整</UiButton>
+            <UiButton variant="primary" :disabled="!generatedSummary" @click="addGeneratedSummary">采用</UiButton>
           </div>
         </div>
       </div>
     </template>
-  </div>
+  </section>
 
-  <el-dialog v-model="summaryDialogVisible" title="编辑" width="50%">
-    <el-input v-model="editingGeneratedSummary" type="textarea" :rows="6"></el-input>
+  <UiDialog v-model="summaryDialogVisible" title="调整候选总结">
+    <label class="dialog-field">
+      <span>总结内容</span>
+      <textarea v-model="editingGeneratedSummary" rows="8" />
+    </label>
     <template #footer>
-      <span class="dialog-footer">
-        <el-button @click="summaryDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="saveEditedGeneratedSummary">保存</el-button>
-      </span>
+      <UiButton variant="ghost" @click="summaryDialogVisible = false">取消</UiButton>
+      <UiButton variant="primary" @click="saveEditedGeneratedSummary">保存候选</UiButton>
     </template>
-  </el-dialog>
+  </UiDialog>
 </template>
 
 <script setup lang="ts">
+import { ArrowLeft, CircleCheck, Ellipsis, Newspaper } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import type { JSONContent } from '@tiptap/core'
 import { useNoteOverviewStore } from '@/store/noteOverviewStore'
 import { useNoteStore } from '@/store/noteStore'
-import { ElMessage } from 'element-plus'
-import { NewspaperFolding, Left, MoreOne } from '@icon-park/vue-next'
-import { CircleCheckFilled } from '@element-plus/icons-vue'
+import { toast } from '@/services/feedback'
+import UiButton from '@/components/ui/UiButton.vue'
+import UiDialog from '@/components/ui/UiDialog.vue'
 
 defineProps<{ isEditing?: boolean }>()
 
@@ -176,11 +170,11 @@ async function saveSummary() {
 
   try {
     await noteOverviewStore.addOrUpdateSummary(noteId, editableSummary.value)
-    ElMessage.success('Summary saved successfully')
+    toast.success('总结已保存')
     emit('fetchNoteDetails')
   } catch (error) {
     console.error('Failed to save summary:', error)
-    ElMessage.error('Failed to save summary')
+    toast.error('保存总结失败')
   }
 }
 
@@ -228,10 +222,10 @@ async function generateOverview() {
     console.log('生成的总结:', response)
 
     generatedSummary.value = response
-    ElMessage.success('概述生成成功，您可以查看并编辑它')
+    toast.success('概述生成成功，您可以查看并编辑它')
   } catch (error) {
     console.error('生成概述失败:', error)
-    ElMessage.error('生成概述失败')
+    toast.error('生成概述失败')
   } finally {
     isGenerating.value = false
   }
@@ -265,11 +259,11 @@ async function deleteSummary() {
   try {
     await noteOverviewStore.deleteSummary(noteId)
     editableSummary.value = ''
-    ElMessage.success('Summary deleted successfully')
+    toast.success('总结已删除')
     emit('fetchNoteDetails')
   } catch (error) {
     console.error('Failed to delete summary:', error)
-    ElMessage.error('Failed to delete summary')
+    toast.error('删除总结失败')
   }
 }
 
@@ -310,11 +304,11 @@ async function generateAndSyncSummary() {
     }
 
     await checkVectorStoreStatus() // 添加这行来更新状态
-    ElMessage.success('笔记总结已生成并同步到向量库')
+    toast.success('笔记总结已生成并同步到向量库')
     emit('fetchNoteDetails')
   } catch (error) {
     console.error('生成和同步笔记总结失败:', error)
-    ElMessage.error('生成和同步笔记总结失败')
+    toast.error('生成和同步笔记总结失败')
   } finally {
     isGenerating.value = false
   }
@@ -510,3 +504,176 @@ async function generateAndSyncSummary() {
 }
 </style>
 
+<style scoped>
+.summary-section.section-card {
+  height: auto;
+  min-height: 0;
+  padding: 0.9rem;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radius-overlay);
+  background: var(--foreground-3);
+  box-shadow: var(--shadow-flat);
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+}
+
+.summary-section .section-header {
+  margin: 0 0 0.7rem;
+}
+
+.section-title-wrapper,
+.header-actions,
+.header-left,
+.summary-actions,
+.generated-summary__header {
+  display: flex;
+  align-items: center;
+}
+
+.section-title-wrapper {
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.section-icon {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--radius-component);
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.summary-section .section-title {
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  font-weight: 650;
+}
+
+.header-actions {
+  gap: 0.2rem;
+}
+
+.knowledge-base-icon {
+  margin-left: 0;
+  color: var(--success-text);
+}
+
+.summary-display {
+  min-height: 0;
+  overflow: visible;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  line-height: 1.65;
+}
+
+.summary-display p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.empty-content-message {
+  padding: 0.25rem 0;
+  color: var(--foreground-subtle);
+  text-align: left;
+}
+
+.summary-section.editing {
+  padding: 0.9rem;
+}
+
+.editing-container {
+  height: auto;
+  overflow: visible;
+  gap: 0.85rem;
+}
+
+.editing-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.header-left {
+  min-width: 0;
+  gap: 0.45rem;
+}
+
+.header-left h4,
+.generated-summary__header strong {
+  display: block;
+  margin: 0;
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+  font-weight: 650;
+}
+
+.header-left span,
+.generated-summary__header span {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.summary-actions {
+  justify-content: flex-end;
+  margin: 0;
+  gap: 0.35rem;
+}
+
+.field-group,
+.dialog-field {
+  display: grid;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  font-weight: 550;
+  gap: 0.4rem;
+}
+
+.field-group textarea,
+.generated-summary textarea,
+.dialog-field textarea {
+  width: 100%;
+  min-height: 7.5rem;
+  padding: 0.65rem 0.7rem;
+  resize: vertical;
+  border: 0;
+  border-radius: var(--radius-component);
+  outline: none;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: var(--shadow-flat);
+  font: inherit;
+  font-size: var(--app-text-xs);
+  line-height: 1.6;
+}
+
+.field-group textarea:focus,
+.generated-summary textarea:focus,
+.dialog-field textarea:focus {
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.field-group textarea::placeholder,
+.generated-summary textarea::placeholder {
+  color: var(--foreground-subtle);
+}
+
+.generated-summary {
+  display: grid;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--border);
+  gap: 0.55rem;
+}
+
+.generated-summary__header {
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+</style>

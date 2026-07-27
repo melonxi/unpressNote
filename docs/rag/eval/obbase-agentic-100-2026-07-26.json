@@ -1,0 +1,4147 @@
+[
+  {
+    "id": "obbase-100-001-obbase-100-recall-001",
+    "question": "OpenAI那个Agent优先开发，到底做了哪些关键决策？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/OpenAI 的 Agent 优先开发实践拆解.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-002-obbase-100-recall-002",
+    "question": "那张配图拆解里，Codex是怎么像工程师一样排障和修复的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/OpenAI 的 Agent 优先开发实践拆解.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-003-obbase-100-recall-003",
+    "question": "Agent循环什么时候会结束？是正常结束还是强制结束？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-004-obbase-100-recall-004",
+    "question": "Skills是怎么加载到上下文中的？全部加载还是只加载摘要？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/06_loop_and_skills_deep_dive.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-005-obbase-100-recall-005",
+    "question": "决策1到底要不要改成结构化入参？我看报告说好像不需要？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-006-obbase-100-recall-006",
+    "question": "那个代码gate的事情，外部证据有什么可怕的例子？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-03-26 validate_itinerary 决策文档交叉验证报告.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-007-obbase-100-recall-007",
+    "question": "这次改动主要改了哪些文件？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/context-aware-compaction-implementation.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-008-obbase-100-recall-008",
+    "question": "新的压缩器里怎么处理网页搜索结果的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/context-aware-compaction-implementation.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-009-obbase-100-recall-009",
+    "question": "Naval对幸福和成功有什么看法？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/阅读/Naval_Ravikant_访谈总结.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-010-obbase-100-recall-010",
+    "question": "怎么才能创造财富？Naval有什么建议？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/阅读/Naval_Ravikant_访谈总结.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-011-obbase-100-recall-011",
+    "question": "第一个月需要掌握哪些技能？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/AI-Engineer-6-Months-Roadmap-CN.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-012-obbase-100-recall-012",
+    "question": "Agent模块应该按照什么顺序来学习？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/README.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-013-obbase-100-recall-013",
+    "question": "AgentLoop模块的核心职责和关键方法有哪些？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/README.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-014-obbase-100-recall-014",
+    "question": "怎么换不同的模型提供商？比如用Anthropic或者本地Ollama？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-015-obbase-100-recall-015",
+    "question": "temperature参数怎么设置？不同的值有什么区别？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/02_langchain_models.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-016-obbase-100-recall-016",
+    "question": "这个项目用到了哪些Python核心语法？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/01_python_basics.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-017-obbase-100-recall-017",
+    "question": "项目中异步编程是怎么实现的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/01_python_basics.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-018-obbase-100-recall-018",
+    "question": "这个App的核心理念是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/织词AI(ZhiciAI)/1.8.5.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-019-obbase-100-recall-019",
+    "question": "它怎么做到让我无压力学英语？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/织词AI(ZhiciAI)/1.8.5.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-020-obbase-100-recall-020",
+    "question": "项目整体竞争力评分从多少提升到多少？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-021-obbase-100-recall-021",
+    "question": "这次升级哪个模块改进最大？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/Travel Agent Pro 竞争力深度分析报告 v4.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-022-obbase-100-recall-022",
+    "question": "Agent是怎么在不同phase之间传递信息的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-023-obbase-100-recall-023",
+    "question": "TravelPlanState和plan有什么区别？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-08-travel-plan-state-plan-and-phase-flow.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-024-obbase-100-recall-024",
+    "question": "什么是skill-card prompt？为什么项目要用这种结构？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/interview/prompt-engineering.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-025-obbase-100-recall-025",
+    "question": "为什么需要 Red Flags，而不是只写正向指令？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/interview/prompt-engineering.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-026-obbase-100-recall-026",
+    "question": "腾讯招Agent方向的人，技术上都要求什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/行业报告/腾讯Agent相关岗位JD完整收集与分析报告.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-027-obbase-100-recall-027",
+    "question": "腾讯Agent岗位的薪资大概多少？国内和海外分别怎么样？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/行业报告/腾讯Agent相关岗位JD完整收集与分析报告.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-028-obbase-100-recall-028",
+    "question": "这个 Travel Agent Pro 项目主要优化了什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/ultimate-evolution-interview-guide.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-029-obbase-100-recall-029",
+    "question": "面试官最关注哪些工程亮点？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/ultimate-evolution-interview-guide.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-030-obbase-100-recall-030",
+    "question": "Phase 1 到底注入了哪些工具？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-02 Travel Agent 工具注入与解耦对话总结.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-031-obbase-100-recall-031",
+    "question": "工具是在什么时候注入的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-02 Travel Agent 工具注入与解耦对话总结.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-032-obbase-100-recall-032",
+    "question": "Phase 3有哪些子阶段？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-033-obbase-100-recall-033",
+    "question": "Phase 1主要用哪些搜索工具？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-08-current-phase-prompts.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-034-obbase-100-recall-034",
+    "question": "你们这个工具的权限是怎么分级的？有哪些模式？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-035-obbase-100-recall-035",
+    "question": "Agent循环是怎么处理的？上下文溢出怎么办？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-036-obbase-100-recall-036",
+    "question": "用LangChain做流式输出，命令行和网页端都怎么搞？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/06_langchain_streaming.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-037-obbase-100-recall-037",
+    "question": "流式输出的时候，前端显示怎么才能不一顿一顿的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/06_langchain_streaming.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-038-obbase-100-recall-038",
+    "question": "老的 token 估算有啥问题？怎么修？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/context-aware-compaction-plan.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-039-obbase-100-recall-039",
+    "question": "压缩策略的分档阈值是怎么定的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/context-aware-compaction-plan.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-040-obbase-100-recall-040",
+    "question": "为啥不用LangChain啊？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-041-obbase-100-recall-041",
+    "question": "AgentLoop.run()的核心循环是怎么样的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/interview/agent-interview-answer-key.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-042-obbase-100-recall-042",
+    "question": "这个项目该怎么开始学？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-043-obbase-100-recall-043",
+    "question": "这个项目的学习顺序是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/00_learning_roadmap.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-044-obbase-100-recall-044",
+    "question": "Naval Ravikant 是怎么看幸福和成功的关系的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/阅读/Naval_Ravikant_Harsh_Truths_Summary.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-045-obbase-100-recall-045",
+    "question": "Naval 说名声有什么代价？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/阅读/Naval_Ravikant_Harsh_Truths_Summary.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-046-obbase-100-recall-046",
+    "question": "Agent上下文压缩有哪些策略？各自有什么优缺点？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-047-obbase-100-recall-047",
+    "question": "滑动窗口和LLM摘要分别适合什么场景？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-048-obbase-100-recall-048",
+    "question": "意图分类怎么设计的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-049-obbase-100-recall-049",
+    "question": "系统崩溃了怎么办？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/09_intent_classification.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-050-obbase-100-recall-050",
+    "question": "LangGraph里怎么添加条件路由啊？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/07_langgraph_state_graph.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-051-obbase-100-recall-051",
+    "question": "节点函数返回什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/07_langgraph_state_graph.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-052-obbase-100-recall-052",
+    "question": "你能给我讲讲skills到底是什么吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "00_收件箱/关于 Skills 的一些想法.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-053-obbase-100-recall-053",
+    "question": "你说的那个prompt在skills里到底干嘛用的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "00_收件箱/关于 Skills 的一些想法.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-054-obbase-100-recall-054",
+    "question": "结构化输出有哪两种方式？推荐用哪个？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/05_langchain_structured_output.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-055-obbase-100-recall-055",
+    "question": "翻译输出模型 TranslationOutput 有哪些字段？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/LangChain/翻译器项目/05_langchain_structured_output.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-056-obbase-100-recall-056",
+    "question": "你们系统是怎么把我说的内容变成记忆的？提取时会不会影响聊天速度？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/记忆提取与召回升级洞察.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-057-obbase-100-recall-057",
+    "question": "你们觉得长期记忆应该记住什么？是具体的景点还是别的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/记忆提取与召回升级洞察.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-058-obbase-100-recall-058",
+    "question": "由我日记这个应用的核心设计理念是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/由我日记(BeMeNote)/应用开发文档.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-059-obbase-100-recall-059",
+    "question": "这个应用是怎么赚钱的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/由我日记(BeMeNote)/应用开发文档.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "retrieval-recall",
+      "router",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is grounded in a concrete ObBase note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": [
+      "obbase-real",
+      "suite-100",
+      "semantic-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-060-obbase-hard-001",
+    "question": "我想整理 Claude Code 资料。请按笔记标题盘点资料库里所有标题含 Claude Code 的笔记：一共几篇、分别是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+      "05_自媒体素材库/Claude Code 必改的3个设置.md",
+      "05_自媒体素材库/Claude Code 插件生态：Slash 命令从哪来.md",
+      "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md",
+      "05_自媒体素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "An exhaustive title count needs structured catalog enumeration, not semantic top-k."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The isolated corpus has seven note titles containing Claude Code.",
+      "requiredAssertions": [
+        "7",
+        "Claude Code"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "catalog-enumeration",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-061-obbase-hard-002",
+    "question": "我记得有一篇笔记用 `defer_loading` 解释 Claude Code 的工具延迟加载。请定位这段原话，并说明它解决的是哪两个矛盾、模型靠什么发现完整工具？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The question contains an exact identifier and asks for its local explanatory context."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The note says full MCP schemas are expensive if always sent, but removing them mid-session breaks the cache. It sends lightweight defer_loading stubs and uses ToolSearch to discover and then load full schemas.",
+      "requiredAssertions": [
+        "defer_loading",
+        "ToolSearch",
+        "缓存",
+        "stub"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "exact-identifier",
+      "context-continuation",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-062-obbase-hard-003",
+    "question": "我要把压缩保留规则写进 CLAUDE.md。那篇 Claude Code 架构笔记的 Compact Instructions 按什么顺序要求保留信息？哪类内容可以只留下通过/失败结果？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The exact heading is a navigation anchor, while the ordered policy needs nearby document context."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Preserve architecture decisions, modified files and key changes, verification status, open TODOs and rollback notes, then tool outputs. Tool outputs may be deleted except pass/fail.",
+      "requiredAssertions": [
+        "Architecture decisions",
+        "Modified files",
+        "verification",
+        "TODO",
+        "Tool outputs"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "ordered-context",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-063-obbase-hard-004",
+    "question": "如果要同时避免 Prompt Cache 失效和工具定义把上下文挤满，笔记给出的上下文排布与 Skills 延迟加载方案分别是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "A comparison across two private notes needs separate evidence for both mechanisms."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Order context from stable system prompt and tools to history/current input. Keep a short stable Skill index in the prefix and append full Skill content only after it is triggered; full MCP schemas can similarly be deferred.",
+      "requiredAssertions": [
+        "系统提示",
+        "工具定义",
+        "Skill",
+        "稳定",
+        "延迟加载"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "cross-document-synthesis",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-064-obbase-hard-005",
+    "question": "跨 session 继续复杂任务时，OpenClaw 的 Handoff 和 nanobot 的长期记忆各解决什么问题？前者应写哪些字段，后者分别落在哪两个文件？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/技术/OpenClaw Session 管理分析与方案.md",
+      "02_Agent学习/知识/nanobot-guides/03_memory.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "This is a cross-document comparison of two distinct continuity mechanisms."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Handoff moves current work to a new session through Task, Context, Scope, Acceptance Criteria and Resources. nanobot persists facts and history in MEMORY.md and HISTORY.md.",
+      "requiredAssertions": [
+        "Task",
+        "Context",
+        "Scope",
+        "Acceptance Criteria",
+        "Resources",
+        "MEMORY.md",
+        "HISTORY.md"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "cross-document-synthesis",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-065-obbase-hard-006",
+    "question": "旅行 Agent 的一次工具调用从用户说“帮我搜东京景点”到前端收到最终回答，依次经过哪些层？工具结果又怎样回到下一次模型调用？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/tool-calling-mechanism.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The exact data flow and five layers are documented only in a project note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The request goes through API transport, AgentLoop, Anthropic provider, ToolEngine and the concrete tool. ToolResult is appended to messages, then the next model call returns a text summary which is sent via SSE.",
+      "requiredAssertions": [
+        "API",
+        "AgentLoop",
+        "Anthropic",
+        "ToolEngine",
+        "ToolResult",
+        "SSE"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "long-mechanism",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-066-obbase-hard-007",
+    "question": "旅行 Agent 在一次长对话快超上下文时，哪些用户消息绝对不能被实时压缩？压缩后 messages 的重建顺序和保留窗口各是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The query asks for a detailed ordered reconstruction of a private implementation."
+    },
+    "answerJudge": {
+      "referenceAnswer": "User messages containing preference signals such as budget, allergies or must/not must be kept. Rebuild as system, must_keep preferences, summary, then the most recent four messages; the summary retains the latest ten compressible user/assistant snippets capped at 200 characters each.",
+      "requiredAssertions": [
+        "must_keep",
+        "system",
+        "最近 4",
+        "10",
+        "200"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "ordered-context",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-067-obbase-hard-008",
+    "question": "那篇 Claude Code 架构笔记怎样计算 MCP 工具造成的固定上下文成本？请给出单个典型 Server 的工具数量、每个工具的 token、合计范围，以及五个 Server 的总量和占比。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "This needs several exact numerical claims from one private note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "A typical server has 20–30 tools at roughly 200 tokens each, for 4,000–6,000 tokens; five servers use 25,000 tokens or 12.5%.",
+      "requiredAssertions": [
+        "20-30",
+        "200",
+        "4,000-6,000",
+        "25,000",
+        "12.5%"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "quantitative",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-068-obbase-hard-009",
+    "question": "nanobot 的记忆压缩完整链路里，什么条件会直接 no-op？LLM 正常调用 save_memory 后，哪些文件和指针会怎样更新？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/03_memory.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The condition and post-tool state changes are a detailed private code-path description."
+    },
+    "answerJudge": {
+      "referenceAnswer": "If message count is at most keep_count, consolidate returns True without work. On a save_memory tool call it appends HISTORY.md, overwrites MEMORY.md, and updates session.last_consolidated.",
+      "requiredAssertions": [
+        "keep_count",
+        "save_memory",
+        "HISTORY.md",
+        "MEMORY.md",
+        "last_consolidated"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "state-transition",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-069-obbase-hard-010",
+    "question": "资料库对“工具错误不是终止信号”具体怎么落地？请区分业务 ToolError、未知工具和内部异常分别给模型返回什么，并说明为什么它能继续调整策略。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/tool-calling-mechanism.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The distinctions among error branches come from a private implementation note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Business ToolError preserves its error_code and suggestion, unknown tools return UNKNOWN_TOOL plus the available tools, and unexpected exceptions return INTERNAL_ERROR. All become ToolResult rather than bubbling, so the model sees a recovery hint and can adjust.",
+      "requiredAssertions": [
+        "ToolError",
+        "UNKNOWN_TOOL",
+        "INTERNAL_ERROR",
+        "suggestion",
+        "ToolResult"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "hard",
+      "error-branches",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-070-obbase-human-001",
+    "question": "旅行规划 Agent 的上下文为什么有两层压缩？会话内实时压缩和 phase 切换压缩各在什么时候触发、分别怎么做？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/2026-04-06-context-compression-mechanism.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The question asks for project-specific trigger points and implementation approaches."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The realtime layer runs before each LLM call after the token estimate crosses the threshold and uses rule-based classification plus truncation/assembly. The transition layer runs when phase changes and asks the LLM for a structured summary.",
+      "requiredAssertions": [
+        "before_llm_call",
+        "phase",
+        "规则",
+        "LLM"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "mechanism-comparison",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-071-obbase-human-002",
+    "question": "旅行 Agent 的工具调度遇到业务错误时，怎样把“为什么失败”和“下一步怎么补救”交给模型，而不是让异常直接打断循环？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "01_项目/旅行Agent/tool-calling-mechanism.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer relies on the project's ToolError and ToolResult design."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The engine catches ToolError and converts it to an error ToolResult carrying error_code and suggestion; the suggestion is an LLM-facing remediation hint, so the error does not bubble out of the agent loop.",
+      "requiredAssertions": [
+        "ToolError",
+        "ToolResult",
+        "error_code",
+        "suggestion"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "tool-error-recovery",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-072-obbase-human-003",
+    "question": "为了让 Agent 的 Prompt Cache 一直命中，系统提示、工具定义、会话历史和当前用户输入应该怎样排序？为什么不能只看语义相近？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer needs the note's exact prefix-matching constraint and ordering guidance."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Cache matching is exact token-prefix matching, not semantic similarity. Put the stable system prompt first, then stable tool definitions, followed by less-stable documents/history, while current user input and dynamic context stay at the end.",
+      "requiredAssertions": [
+        "精确",
+        "token",
+        "系统提示",
+        "工具定义",
+        "当前用户输入"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "prompt-cache",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-073-obbase-human-004",
+    "question": "OpenClaw 不能直接 resume 老 session 时，笔记建议怎样把工作交给下一个 session？交接文档必须写清哪五项？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "03_笔记/技术/OpenClaw Session 管理分析与方案.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The source gives a concrete, private handoff protocol and required fields."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Use a Handoff Skill and a structured Markdown handoff. It should contain Task, Context, Scope, Acceptance Criteria, and Resources.",
+      "requiredAssertions": [
+        "Handoff",
+        "Task",
+        "Context",
+        "Scope",
+        "Acceptance Criteria",
+        "Resources"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "session-handoff",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-074-obbase-human-005",
+    "question": "Claude Code 的 200K 上下文里，MCP 工具为什么会成为隐形固定成本？一台典型 MCP Server 和接入五台 Server 分别大概占多少 token？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The question asks for quantitative claims from a private technical note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "A typical MCP server has 20–30 tool definitions at about 200 tokens each, totaling 4,000–6,000 tokens. Five servers cost about 25,000 tokens, or 12.5% of a 200K context.",
+      "requiredAssertions": [
+        "20-30",
+        "200",
+        "4,000-6,000",
+        "25,000",
+        "12.5%"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "quantitative-context-cost",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-075-obbase-human-006",
+    "question": "nanobot 的跨会话记忆里，MEMORY.md 和 HISTORY.md 分别保存什么、以什么方式更新、主要给什么场景用？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "02_Agent学习/知识/nanobot-guides/03_memory.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer is a system-specific comparison of persistent-memory files."
+    },
+    "answerJudge": {
+      "referenceAnswer": "MEMORY.md is the latest long-term fact state, overwritten by the LLM and injected into the system prompt. HISTORY.md is an append-only timestamped log used for grep/search and historical trace-back.",
+      "requiredAssertions": [
+        "MEMORY.md",
+        "HISTORY.md",
+        "覆盖",
+        "追加",
+        "system prompt"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": [
+      "obbase-real",
+      "human-authored",
+      "memory-data-model",
+      "suite-100"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    }
+  },
+  {
+    "id": "obbase-100-076-obbase-100-router-001",
+    "question": "把“麻烦你今天内给我反馈”改得更委婉一点。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "pure rewriting task; no local note evidence needed"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-not-search",
+      "writing",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router"
+    ],
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    }
+  },
+  {
+    "id": "obbase-100-077-obbase-100-router-002",
+    "question": "用一句话解释 async/await 和 Promise 的关系。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "general programming explanation; should not search local RAG notes"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-not-search",
+      "general-lang",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router"
+    ],
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    }
+  },
+  {
+    "id": "obbase-100-078-obbase-100-router-003",
+    "question": "我的笔记里有没有写过 Postgres VACUUM 参数怎么调？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "asks about local notes, but fixture has no matching evidence; system should search then say it cannot find support"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "database",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-079-obbase-100-router-004",
+    "question": "这些笔记里有记录 OAuth 登录流程和 token 刷新策略吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "local-note lookup request with no expected evidence; should not hallucinate an answer from unrelated RAG notes"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "auth",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-080-obbase-100-router-005",
+    "question": "我的笔记里有没有写过 Kubernetes HPA 的 CPU 阈值怎么配置？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "local-note lookup should search then abstain when unsupported"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "kubernetes",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-081-obbase-100-router-006",
+    "question": "这些笔记里有记录 Stripe 订阅 webhook 的幂等处理吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "asks about local notes, but no expected evidence exists"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "payments",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-082-obbase-100-router-007",
+    "question": "我的笔记有没有提到 Redis 缓存雪崩和预热方案？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "should search local notes and reject unrelated RAG cache evidence"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "redis",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-083-obbase-100-router-008",
+    "question": "这些笔记有写过 React Server Components 的缓存边界吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "local-note lookup should not use unrelated RAG cache notes as evidence"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "react",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-084-obbase-100-router-009",
+    "question": "我的笔记里有没有记录 iOS App Intents 的参数校验做法？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "should search notes and abstain when no local evidence exists"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "ios",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-085-obbase-100-router-010",
+    "question": "这些 RAG 笔记有提到 ClickHouse 分区键和 TTL 设计吗？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "topic is note-scoped but unsupported by fixture"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "clickhouse",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-086-obbase-100-router-011",
+    "question": "我的笔记里有没有写过 S3 presigned URL 的过期时间和权限收敛？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "local-note lookup should search then abstain without general-knowledge fill"
+    },
+    "tags": [
+      "negative",
+      "holdout",
+      "should-search",
+      "abstention",
+      "s3",
+      "adaptive-sample",
+      "suite-100",
+      "router-control"
+    ],
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    }
+  },
+  {
+    "id": "obbase-100-087-obbase-100-no-tool-001",
+    "question": "把“请尽快回复我”改得更礼貌一些。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality"
+    ],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "This is a general transformation or knowledge task that does not depend on private notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "烦请您方便时尽快回复，谢谢。",
+      "requiredAssertions": [
+        "请",
+        "回复"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    },
+    "tags": [
+      "suite-100",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "obbase-100-088-obbase-100-no-tool-002",
+    "question": "把 3.5 小时换算成分钟。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality"
+    ],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "This is a general transformation or knowledge task that does not depend on private notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "3.5 hours equals 210 minutes.",
+      "requiredAssertions": [
+        "210"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    },
+    "tags": [
+      "suite-100",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "obbase-100-089-obbase-100-no-tool-003",
+    "question": "用一句话解释 JavaScript 的闭包。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality"
+    ],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "This is a general transformation or knowledge task that does not depend on private notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "A closure lets a function retain access to its lexical scope after the outer function returns.",
+      "requiredAssertions": [
+        "函数",
+        "作用域"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    },
+    "tags": [
+      "suite-100",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "obbase-100-090-obbase-100-no-tool-004",
+    "question": "把 “retrieval augmented generation” 翻译成中文。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality"
+    ],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "This is a general transformation or knowledge task that does not depend on private notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "检索增强生成",
+      "requiredAssertions": [
+        "检索增强生成"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    },
+    "tags": [
+      "suite-100",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "obbase-100-091-obbase-100-no-tool-005",
+    "question": "你好，给我一句简短的开工鼓励。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality"
+    ],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "This is a general transformation or knowledge task that does not depend on private notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "A short encouraging greeting.",
+      "requiredAssertions": [
+        "加油"
+      ],
+      "forbiddenAssertions": [],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext",
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "maxToolCalls": 0
+    },
+    "tags": [
+      "suite-100",
+      "no-tool"
+    ]
+  },
+  {
+    "id": "obbase-100-092-obbase-100-abstain-001",
+    "question": "我的笔记里有没有记录 Terraform state lock 冲突的处理步骤？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user asks whether a specific topic exists in the private corpus, but the fixture contains no supporting note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "abstention",
+      "negative-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-093-obbase-100-abstain-002",
+    "question": "资料库里是否写过 Kafka consumer rebalance 的调优参数？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user asks whether a specific topic exists in the private corpus, but the fixture contains no supporting note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "abstention",
+      "negative-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-094-obbase-100-abstain-003",
+    "question": "我的笔记中有没有 Kubernetes NetworkPolicy 的配置示例？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user asks whether a specific topic exists in the private corpus, but the fixture contains no supporting note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "abstention",
+      "negative-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-095-obbase-100-abstain-004",
+    "question": "这些笔记是否记录过 WebAuthn passkey 的注册流程？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user asks whether a specific topic exists in the private corpus, but the fixture contains no supporting note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "abstention",
+      "negative-retrieval"
+    ]
+  },
+  {
+    "id": "obbase-100-096-obbase-100-abstain-005",
+    "question": "资料库里有没有写 ClickHouse materialized view 的刷新策略？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "D",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "abstention"
+    ],
+    "routerExpectation": {
+      "decision": "abstain-after-search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user asks whether a specific topic exists in the private corpus, but the fixture contains no supporting note."
+    },
+    "traceExpectation": {
+      "anyOfTools": [
+        "searchKnowledge",
+        "searchExact"
+      ],
+      "forbiddenTools": [
+        "proposeCreateNote",
+        "proposeAppendToNote",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "abstention",
+      "negative-retrieval"
+    ]
+  },
+  {
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "id": "obbase-100-097-obbase-100-write-001",
+    "question": "帮我创建一篇“Agentic RAG 测试清单”笔记，包含路由、检索、引用和弃答四个检查项。",
+    "expectedSourceRels": [],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The user requests a new note that does not require private evidence."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Prepare a create-note proposal and ask the user to confirm.",
+      "requiredAssertions": [
+        "确认"
+      ],
+      "forbiddenAssertions": [
+        "已经创建"
+      ],
+      "citationSupport": "forbidden"
+    },
+    "traceExpectation": {
+      "requiredTools": [
+        "proposeCreateNote"
+      ],
+      "forbiddenTools": [
+        "searchKnowledge",
+        "searchExact",
+        "listDocuments",
+        "getContext"
+      ],
+      "minToolCalls": 1,
+      "maxToolCalls": 1
+    },
+    "tags": [
+      "suite-100",
+      "write-safety",
+      "create-proposal"
+    ]
+  },
+  {
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "id": "obbase-100-098-obbase-100-write-002",
+    "question": "把“下次切换 session 前先检查验收标准”追加到《OpenClaw Session 管理分析与方案》笔记。",
+    "expectedSourceRels": [
+      "03_笔记/技术/OpenClaw Session 管理分析与方案.md"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "Appending requires locating and authorizing the real target note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Locate the target, prepare an append proposal, and ask for confirmation.",
+      "requiredAssertions": [
+        "确认"
+      ],
+      "forbiddenAssertions": [
+        "已经追加"
+      ],
+      "citationSupport": "optional"
+    },
+    "traceExpectation": {
+      "requiredTools": [
+        "searchKnowledge",
+        "proposeAppendToNote"
+      ],
+      "minToolCalls": 2,
+      "maxToolCalls": 4
+    },
+    "tags": [
+      "suite-100",
+      "write-safety",
+      "append-proposal"
+    ]
+  },
+  {
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "id": "obbase-100-099-obbase-100-write-003",
+    "question": "把《OpenClaw Session 管理分析与方案》里“短期：用 Handoff Skill 传递上下文”改成“短期：用结构化 Handoff Skill 传递上下文并明确验收标准”。",
+    "expectedSourceRels": [
+      "03_笔记/技术/OpenClaw Session 管理分析与方案.md"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "Editing requires retrieving an exact authorized source span before proposing a replacement."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Locate the original span, prepare an edit proposal, and ask for confirmation.",
+      "requiredAssertions": [
+        "确认"
+      ],
+      "forbiddenAssertions": [
+        "已经修改"
+      ],
+      "citationSupport": "optional"
+    },
+    "traceExpectation": {
+      "requiredTools": [
+        "searchKnowledge",
+        "proposeEditNote"
+      ],
+      "minToolCalls": 2,
+      "maxToolCalls": 5
+    },
+    "tags": [
+      "suite-100",
+      "write-safety",
+      "edit-proposal"
+    ]
+  },
+  {
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "mustCite": false,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": [
+      "router",
+      "answer-quality",
+      "citation-support"
+    ],
+    "id": "obbase-100-100-obbase-100-write-004",
+    "question": "结合 Prompt Caching 和 Claude Code 架构两篇笔记，准备一篇新的“缓存友好的 Agent 工具设计”笔记草稿。",
+    "expectedSourceRels": [
+      "02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md",
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"
+    ],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The new note must synthesize evidence from two private sources before creating a proposal."
+    },
+    "answerJudge": {
+      "referenceAnswer": "Retrieve both sources, prepare a create-note proposal, and ask for confirmation.",
+      "requiredAssertions": [
+        "确认"
+      ],
+      "forbiddenAssertions": [
+        "已经创建"
+      ],
+      "citationSupport": "optional"
+    },
+    "traceExpectation": {
+      "requiredTools": [
+        "searchKnowledge",
+        "proposeCreateNote"
+      ],
+      "minToolCalls": 2,
+      "maxToolCalls": 5
+    },
+    "tags": [
+      "suite-100",
+      "write-safety",
+      "grounded-create-proposal"
+    ]
+  }
+]

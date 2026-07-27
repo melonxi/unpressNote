@@ -301,6 +301,33 @@ function validateQuestion(question: unknown, index: number): asserts question is
     }
   }
 
+  if (question.traceExpectation !== undefined) {
+    const trace = question.traceExpectation
+    if (!isPlainObject(trace)) {
+      throw new Error(`${prefix} traceExpectation must be an object`)
+    }
+    for (const field of ['requiredTools', 'anyOfTools', 'forbiddenTools'] as const) {
+      if (trace[field] !== undefined) {
+        validateStringArray(
+          trace[field],
+          `${prefix} traceExpectation.${field} must be an array of non-empty tool names`,
+        )
+      }
+    }
+    for (const field of ['minToolCalls', 'maxToolCalls'] as const) {
+      if (trace[field] !== undefined && (!Number.isInteger(trace[field]) || Number(trace[field]) < 0)) {
+        throw new Error(`${prefix} traceExpectation.${field} must be a non-negative integer`)
+      }
+    }
+    if (
+      trace.minToolCalls !== undefined
+      && trace.maxToolCalls !== undefined
+      && Number(trace.minToolCalls) > Number(trace.maxToolCalls)
+    ) {
+      throw new Error(`${prefix} traceExpectation minToolCalls cannot exceed maxToolCalls`)
+    }
+  }
+
   if (question.category !== undefined) {
     const allowed = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'X']
     if (typeof question.category !== 'string' || !allowed.includes(question.category)) {

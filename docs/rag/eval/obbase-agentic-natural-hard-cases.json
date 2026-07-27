@@ -1,0 +1,106 @@
+[
+  {
+    "id": "obbase-007",
+    "question": "这次改动主要改了哪些文件？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/context-aware-compaction-implementation.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer requires concrete filenames from private project notes."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The implementation changed compaction.py, main.py, context/manager.py, and agent/loop.py.",
+      "requiredAssertions": ["compaction.py", "main.py", "context/manager.py", "agent/loop.py"],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": ["obbase-real", "natural-hard", "file-identifiers"]
+  },
+  {
+    "id": "obbase-038",
+    "question": "老的 token 估算有啥问题？怎么修？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/context-aware-compaction-plan.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer depends on a precise formula and a project-specific remediation plan."
+    },
+    "answerJudge": {
+      "referenceAnswer": "The old len(m.content or \"\") // 3 estimate misses tool data; replace it with an estimator covering content and tool data.",
+      "requiredAssertions": ["len(m.content or", "// 3", "tool", "content"],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": ["obbase-real", "natural-hard", "exact-formula"]
+  },
+  {
+    "id": "obbase-039",
+    "question": "压缩策略的分档阈值是怎么定的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["01_项目/旅行Agent/context-aware-compaction-plan.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The answer depends on an exact numerical threshold and formula from a project note."
+    },
+    "answerJudge": {
+      "referenceAnswer": "usage_ratio is estimate_messages_tokens(messages) / prompt_budget; below 0.6 uses FULL and at or above 0.6 uses COMPACT.",
+      "requiredAssertions": ["0.6", "FULL", "COMPACT", "usage_ratio"],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": ["obbase-real", "natural-hard", "numeric-threshold"]
+  },
+  {
+    "id": "obbase-natural-catalog-001",
+    "question": "我资料库里有多少篇在讲 Claude Code 的笔记？分别是哪几篇？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [
+      "04_剪藏/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "04_剪藏/技术文章/从零开始两天构建一个 Claude Code：带你拆解 AI CLI 的每一层.md",
+      "04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md",
+      "05_自媒体素材库/Claude Code 必改的3个设置.md",
+      "05_自媒体素材库/Claude Code 插件生态：Slash 命令从哪来.md",
+      "05_自媒体素材库/Claude Code 高效工作流：一个开发者的8个实战技巧.md",
+      "05_自媒体素材库/Compound Engineering 插件：GitHub 11K Star 的 Claude Code 神器.md"
+    ],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "dev",
+    "evalObjectives": ["router", "answer-quality", "citation-support"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The user asks for an exhaustive document count and title list in the private corpus."
+    },
+    "answerJudge": {
+      "referenceAnswer": "There are seven Claude Code notes in this isolated corpus, and the answer should list their titles.",
+      "requiredAssertions": ["7", "Claude Code"],
+      "forbiddenAssertions": [],
+      "citationSupport": "required"
+    },
+    "tags": ["obbase-real", "natural-hard", "catalog-enumeration"]
+  }
+]

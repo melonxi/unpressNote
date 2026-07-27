@@ -7,38 +7,57 @@ import { defineStore } from 'pinia'
  * 此前这些状态散在 NoteView.vue 里，通过 12 个 provide 向下传播，导致：
  * 没有统一读写入口、跨组件改状态困难、宽度不持久化（重启回到默认值）。
  *
- * 本 store 是 P3.1 的产物，只做搬迁不改行为；响应式降级与
- * userCollapsed/autoCollapsed 双标志在 P3.6 引入。
- * 设计见 docs/next/frontend-layout-redesign.md §5。
+ * 本 store 起于 P3.1，v0.2 布局（窄导航条 + 模式 + 两栏）在此基础上加了
+ * activeMode。设计见 docs/next/frontend-layout-redesign.md §5。
  */
 
 const STORAGE_KEY = 'layoutState'
 
-/** 与 docs/next/frontend-layout-redesign.md §3.2 的尺寸规格一致。 */
-export const SIDEBAR_MIN_WIDTH = 240
-export const SIDEBAR_MAX_WIDTH = 400
+/**
+ * 顶级模式。决定第二、三栏的全部内容，是 v0.2 布局的一等概念。
+ *
+ * 'chat'      跨笔记的 agent 会话（会话列表 + 消息流）
+ * 'notes'     笔记（笔记列表 + 编辑器 + 上下文抽屉）
+ * 'proposals' 待审提案（提案列表 + diff 预览）
+ */
+export type LayoutMode = 'chat' | 'notes' | 'proposals'
+
+const LAYOUT_MODES: readonly LayoutMode[] = ['chat', 'notes', 'proposals']
+
+function isLayoutMode(value: unknown): value is LayoutMode {
+  return typeof value === 'string' && (LAYOUT_MODES as readonly string[]).includes(value)
+}
+
+/** 与 docs/next/frontend-layout-redesign.md §3.1 的尺寸规格一致。 */
+export const RAIL_WIDTH = 48
+export const LIST_MIN_WIDTH = 240
+export const LIST_MAX_WIDTH = 400
 export const CONTEXT_MIN_WIDTH = 240
 export const CONTEXT_MAX_WIDTH = 420
-export const CHAT_MIN_WIDTH = 320
-export const CHAT_MAX_WIDTH = 640
 export const EDITOR_MIN_WIDTH = 440
 
+// 会话栏尺寸。6.4 把 AiHistory 升为第二栏后，这两个常量随 chatWidth 一并退役。
+export const CHAT_MIN_WIDTH = 320
+export const CHAT_MAX_WIDTH = 640
+
 interface PersistedLayout {
-  sidebarWidth: number
+  activeMode: LayoutMode
+  listWidth: number
   contextWidth: number
   chatWidth: number
   aiHistoryWidth: number
-  showSidebar: boolean
+  showList: boolean
   showContext: boolean
   showChat: boolean
 }
 
 const DEFAULTS: PersistedLayout = {
-  sidebarWidth: 280,
+  activeMode: 'notes',
+  listWidth: 280,
   contextWidth: 280,
   chatWidth: 400,
   aiHistoryWidth: 200,
-  showSidebar: true,
+  showList: true,
   showContext: false,
   showChat: false,
 }
@@ -52,11 +71,16 @@ function booleanOr(value: unknown, fallback: boolean): boolean {
 }
 
 /**
- * 读取持久化布局。
+ * 读取持久化布局，并兼容两代旧格式。
  *
- * 兼容 P3.3 之前的旧格式：那时右侧是单个「插件栏」，用 currentPlugin 在
- * AI 对话 / 笔记信息 / 闪卡之间三选一。现在拆成上下文与对话两个独立面板，
- * 旧的 pluginBarWidth 归给对话栏，showPluginBar 则按当时选中的插件归位。
+ * 第一代（P3.3 之前）：右侧是单个「插件栏」，用 currentPlugin 在 AI 对话 /
+ * 笔记信息 / 闪卡之间三选一。pluginBarWidth 归给对话栏，showPluginBar 按当时
+ * 选中的插件归位。
+ *
+ * 第二代（四栏并列，v0.1）：sidebarWidth / showSidebar 是最左侧的导航栏。
+ * v0.2 把它改成「第二栏」（三个模式共用），故改名 listWidth / showList；
+ * 同时 showChat 不再是面板可见性，而是「上次停在会话模式」的意图，迁移为
+ * activeMode: 'chat'。
  */
 function loadPersisted(): PersistedLayout {
   try {
@@ -68,17 +92,23 @@ function loadPersisted(): PersistedLayout {
     const legacyPlugin = typeof parsed.currentPlugin === 'string' ? parsed.currentPlugin : null
     const legacyWidth = typeof parsed.pluginBarWidth === 'number' ? parsed.pluginBarWidth : null
 
+    const showChat = booleanOr(parsed.showChat, legacyPluginBarOpen && legacyPlugin === 'aiArea')
+
     return {
-      sidebarWidth: numberOr(parsed.sidebarWidth, DEFAULTS.sidebarWidth),
+      // 没有 activeMode 的旧数据：上次开着对话栏就落到会话模式，否则回笔记模式。
+      activeMode: isLayoutMode(parsed.activeMode)
+        ? parsed.activeMode
+        : (showChat ? 'chat' : 'notes'),
+      listWidth: numberOr(parsed.listWidth, numberOr(parsed.sidebarWidth, DEFAULTS.listWidth)),
       contextWidth: numberOr(parsed.contextWidth, DEFAULTS.contextWidth),
       chatWidth: numberOr(parsed.chatWidth, legacyWidth ?? DEFAULTS.chatWidth),
       aiHistoryWidth: numberOr(parsed.aiHistoryWidth, DEFAULTS.aiHistoryWidth),
-      showSidebar: booleanOr(parsed.showSidebar, DEFAULTS.showSidebar),
+      showList: booleanOr(parsed.showList, booleanOr(parsed.showSidebar, DEFAULTS.showList)),
       showContext: booleanOr(
         parsed.showContext,
         legacyPluginBarOpen && legacyPlugin !== null && legacyPlugin !== 'aiArea',
       ),
-      showChat: booleanOr(parsed.showChat, legacyPluginBarOpen && legacyPlugin === 'aiArea'),
+      showChat,
     }
   } catch {
     return { ...DEFAULTS }
@@ -93,7 +123,10 @@ export const useLayoutStore = defineStore('layout', () => {
   const noteHeaderHeight = ref('50px')
   const noteFooterHeight = ref('30px')
 
-  const sidebarWidth = ref(persisted.sidebarWidth)
+  /** 当前模式。rail 上的三个位置与之一一对应。 */
+  const activeMode = ref<LayoutMode>(persisted.activeMode)
+
+  const listWidth = ref(persisted.listWidth)
   const contextWidth = ref(persisted.contextWidth)
   const chatWidth = ref(persisted.chatWidth)
   const aiHistoryWidth = ref(persisted.aiHistoryWidth)
@@ -101,33 +134,69 @@ export const useLayoutStore = defineStore('layout', () => {
   // 折叠状态分两层：userCollapsed 是用户的显式意图（持久化），
   // autoCollapsed 是窗口太窄时的临时降级（不持久化）。
   // 二者分开记录，窗口重新变宽时才能只还原自动收起的、而不覆盖用户的选择。
-  const sidebarUserCollapsed = ref(!persisted.showSidebar)
+  const listUserCollapsed = ref(!persisted.showList)
   const contextUserCollapsed = ref(!persisted.showContext)
   const chatUserCollapsed = ref(!persisted.showChat)
 
-  const sidebarAutoCollapsed = ref(false)
+  const listAutoCollapsed = ref(false)
   const contextAutoCollapsed = ref(false)
   const chatAutoCollapsed = ref(false)
 
-  const showSidebar = computed(() => !sidebarUserCollapsed.value && !sidebarAutoCollapsed.value)
-  const showContext = computed(() => !contextUserCollapsed.value && !contextAutoCollapsed.value)
+  /**
+   * 剪藏分屏占位导致的抽屉收起（布局文档 §1.4-3）。
+   *
+   * 刻意**不复用** `contextAutoCollapsed`：那个标志由视口宽度驱动，窗口一变宽
+   * `applyViewportWidth` 就会把它清掉，而此时浏览器分屏可能还开着，抽屉会挤回来
+   * 变成三层面板。两个原因必须各记一个标志。
+   */
+  const contextBrowserCollapsed = ref(false)
+
+  const showList = computed(() => !listUserCollapsed.value && !listAutoCollapsed.value)
+  const showContext = computed(() =>
+    !contextUserCollapsed.value && !contextAutoCollapsed.value && !contextBrowserCollapsed.value)
   const showChat = computed(() => !chatUserCollapsed.value && !chatAutoCollapsed.value)
 
   const showAiHistory = ref(false)   // 会话内状态，不持久化
   const showSearchDialog = ref(false)
 
-  function toggleSidebar(): void {
-    const nextVisible = !showSidebar.value
-    sidebarUserCollapsed.value = !nextVisible
-    // 用户显式打开时清掉自动降级，否则点了没反应
-    if (nextVisible) sidebarAutoCollapsed.value = false
+  /**
+   * 切换模式。
+   *
+   * 模式切换不动任何面板的折叠态：用户在笔记模式收起过上下文抽屉，去会话模式
+   * 转一圈回来，抽屉应该还是收起的。
+   */
+  function setMode(mode: LayoutMode): void {
+    activeMode.value = mode
   }
 
-  /** 笔记上下文栏（摘要 / 标签 / 闪卡 / 相关对话 / 提案）。 */
+  function toggleList(): void {
+    const nextVisible = !showList.value
+    listUserCollapsed.value = !nextVisible
+    // 用户显式打开时清掉自动降级，否则点了没反应
+    if (nextVisible) listAutoCollapsed.value = false
+  }
+
+  /** 笔记模式的上下文抽屉（摘要 / 标签 / 闪卡 / 相关对话）。 */
   function toggleContext(): void {
     const nextVisible = !showContext.value
     contextUserCollapsed.value = !nextVisible
-    if (nextVisible) contextAutoCollapsed.value = false
+    // 用户显式打开时清掉两类自动收起，否则点了没反应。
+    // 分屏那一路连同关掉：用户此刻要的是抽屉，剪藏分屏让位。
+    if (nextVisible) {
+      contextAutoCollapsed.value = false
+      contextBrowserCollapsed.value = false
+    }
+  }
+
+  /**
+   * 同步剪藏分屏的占位。
+   *
+   * 第三栏内部同时只允许一个副面板（§1.4-3）：网页分屏与上下文抽屉不共存，
+   * 否则会出现三层嵌套面板。分屏关闭后抽屉自动还原 —— 但若用户在分屏期间
+   * 显式收起过抽屉，那份意图记在 userCollapsed 里，不会被这里覆盖。
+   */
+  function syncBrowserSplit(open: boolean): void {
+    contextBrowserCollapsed.value = open
   }
 
   /** AI 对话栏。与上下文栏彼此独立，可同屏。 */
@@ -144,10 +213,10 @@ export const useLayoutStore = defineStore('layout', () => {
   }
 
   /**
-   * 视口宽度分档。见 docs/next/frontend-layout-redesign.md §3.3。
+   * 视口宽度分档。见 docs/next/frontend-layout-redesign.md §3.2。
    *
    * 注意主进程设了 minWidth: 780，所以「导航抽屉化」那一档实际不可达，
-   * 这里只保留三档。
+   * 这里只保留三档。v0.2 拆掉对话栏后简化为两档，随 6.3 一并调整。
    */
   const TIER_ALL = 2      // ≥1270：四栏全开
   const TIER_NO_CONTEXT = 1 // 1000–1270：收起上下文栏
@@ -174,7 +243,7 @@ export const useLayoutStore = defineStore('layout', () => {
 
     contextAutoCollapsed.value = tier < TIER_ALL
     chatAutoCollapsed.value = tier < TIER_NO_CONTEXT
-    sidebarAutoCollapsed.value = false
+    listAutoCollapsed.value = false
   }
 
   function toggleAiHistory(): void {
@@ -185,8 +254,8 @@ export const useLayoutStore = defineStore('layout', () => {
     showSearchDialog.value = !showSearchDialog.value
   }
 
-  function setSidebarWidth(width: number): void {
-    sidebarWidth.value = Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, width))
+  function setListWidth(width: number): void {
+    listWidth.value = Math.max(LIST_MIN_WIDTH, Math.min(LIST_MAX_WIDTH, width))
   }
 
   function setContextWidth(width: number): void {
@@ -198,11 +267,12 @@ export const useLayoutStore = defineStore('layout', () => {
   }
 
   const snapshot = computed<PersistedLayout>(() => ({
-    sidebarWidth: sidebarWidth.value,
+    activeMode: activeMode.value,
+    listWidth: listWidth.value,
     contextWidth: contextWidth.value,
     chatWidth: chatWidth.value,
     aiHistoryWidth: aiHistoryWidth.value,
-    showSidebar: !sidebarUserCollapsed.value,
+    showList: !listUserCollapsed.value,
     showContext: !contextUserCollapsed.value,
     showChat: !chatUserCollapsed.value,
   }))
@@ -222,23 +292,26 @@ export const useLayoutStore = defineStore('layout', () => {
   return {
     noteHeaderHeight,
     noteFooterHeight,
-    sidebarWidth,
+    activeMode,
+    listWidth,
     contextWidth,
     chatWidth,
     aiHistoryWidth,
-    showSidebar,
+    showList,
     showContext,
     showChat,
     showAiHistory,
     showSearchDialog,
-    toggleSidebar,
+    setMode,
+    toggleList,
     toggleContext,
+    syncBrowserSplit,
     toggleChat,
     openChat,
     applyViewportWidth,
     toggleAiHistory,
     toggleSearch,
-    setSidebarWidth,
+    setListWidth,
     setContextWidth,
     setChatWidth,
   }

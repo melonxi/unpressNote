@@ -135,8 +135,12 @@ export function parseCitationMarkers(text: unknown): number[] {
   const seen = new Set<number>()
   const pattern = /\[(\d+)\]/g
   let match: RegExpExecArray | null
+  const prose = String(text ?? '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/~~~[\s\S]*?~~~/g, ' ')
+    .replace(/`[^`\n]*`/g, ' ')
 
-  while ((match = pattern.exec(String(text ?? ''))) !== null) {
+  while ((match = pattern.exec(prose)) !== null) {
     const id = Number(match[1])
     if (!Number.isFinite(id) || seen.has(id)) continue
     seen.add(id)

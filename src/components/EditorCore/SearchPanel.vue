@@ -12,7 +12,7 @@
               ref="searchInput"
             >
               <template #prefix>
-                <search-icon theme="outline" />
+                <Search />
               </template>
             </el-input>
           </div>
@@ -23,7 +23,7 @@
               @keydown.enter="replaceNext"
             >
               <template #prefix>
-                <edit-icon theme="outline" />
+                <Pencil />
               </template>
             </el-input>
           </div>
@@ -32,10 +32,10 @@
         <div class="controls-container">
           <div class="buttons-container">
             <el-button class="toggle-replace-button" @click="toggleReplace">
-              <switch-icon theme="outline" />
+              <ArrowLeftRight />
             </el-button>
             <el-button class="close-button" @click="close">
-              <close-icon theme="outline" />
+              <X />
             </el-button>
           </div>
           <div class="replace-controls" v-if="showReplace">
@@ -56,10 +56,10 @@
           </span>
           <el-button-group>
             <el-button @click="findPrevious" :disabled="!hasMatches" class="nav-button">
-              <up-icon theme="outline" />
+              <ChevronUp />
             </el-button>
             <el-button @click="findNext" :disabled="!hasMatches" class="nav-button">
-              <down-icon theme="outline" />
+              <ChevronDown />
             </el-button>
           </el-button-group>
           <div class="flex-spacer"></div>
@@ -68,8 +68,8 @@
             :class="{ 'is-active': showSearchResults }"
             class="nav-button"
           >
-            <preview-open v-if="showSearchResults" theme="outline" />
-            <preview-close-one v-else theme="outline" />
+            <Eye v-if="showSearchResults" />
+            <EyeOff v-else />
           </el-button>
         </div>
       </div>
@@ -94,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import { ArrowLeftRight, ChevronDown, ChevronUp, Eye, EyeOff, Pencil, Search, X } from 'lucide-vue-next'
 import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
 import type { Editor } from '@tiptap/core'
 import type { InputInstance } from 'element-plus'
@@ -102,18 +103,7 @@ import {
   type SearchHighlightState,
   type SearchMatch,
 } from './extensions/SearchHighlight'
-import {
-  Search as SearchIcon,
-  Edit as EditIcon,
-  ArrowUp as UpIcon,
-  ArrowDown as DownIcon,
-  Close as CloseIcon,
-  Switch as SwitchIcon,
-  PreviewCloseOne,
-  PreviewOpen
-} from '@icon-park/vue-next'
-import { ElMessage } from 'element-plus'
-
+import { toast } from '@/services/feedback'
 const props = defineProps<{
   editor: Editor
   isVisible?: boolean
@@ -200,7 +190,7 @@ const highlightMatch = (index: number) => {
     .scrollIntoView()
     .run()
 
-  // Add active class to current match
+  // Plus active class to current match
   const decorations = getSearchState()?.decorations
 
   if (decorations) {
@@ -263,7 +253,7 @@ const replaceAll = async () => {
       .run()
   }
 
-  ElMessage.success(`已替换 ${count} 处匹配`)
+  toast.success(`已替换 ${count} 处匹配`)
   handleSearch()
 }
 
@@ -458,8 +448,4 @@ onUnmounted(() => {
   padding: 8px;
 }
 
-:deep(.i-icon) {
-  width: 1em;
-  height: 1em;
-}
 </style>

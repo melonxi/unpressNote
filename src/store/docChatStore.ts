@@ -1,11 +1,10 @@
 import { defineStore } from 'pinia'
 import { ref, computed,toRaw, nextTick } from 'vue'
 import Dexie, { type Table } from 'dexie'
-import { ElMessage } from 'element-plus'
-
+import { toast } from '@/services/feedback'
 import type { AiToolCallEvent, AiToolResultEvent, ChatMessage } from '@/types/ipc'
 import { useSettingsStore } from './settingsStore'
-import { useNoteStore, type NoteContent, type NoteTreeItem } from './noteStore'
+import { useNoteStore, type NoteContent } from './noteStore'
 import { useRagStore } from './ragStore'
 import { useGlobalStore } from './globalStore'  // 新增这行
 import { generateChatCompletion, streamChatCompletion } from '../services/aiGeneration/ipcClient'
@@ -154,18 +153,10 @@ export interface DocChatRecord {
   updated_at: string
   summary: string
   lastSummarizedMessageCount?: number
-  isInVectorStore?: boolean
-}
-
-interface ChatNoteAssociation {
-  id?: number
-  chatId: DocChatId
-  noteId: NoteId
 }
 
 interface DocChatDatabase extends Dexie {
   docChats: Table<DocChatRecord, DocChatId>
-  chatNoteAssociations: Table<ChatNoteAssociation, number>
 }
 
 interface StreamChunk {
@@ -206,18 +197,6 @@ interface SendChatResult {
   guardOutcome: unknown
 }
 
-interface SimilarNoteMatch {
-  pageContent?: unknown
-  metadata?: { noteId?: unknown }
-}
-
-export interface SimilarNoteResult {
-  id: string
-  score: number
-  title: string
-  content: string
-}
-
 export interface FollowUpQuestion {
   question: string
 }
@@ -234,6 +213,14 @@ db.version(3).stores({
   docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary, isInVectorStore',
   chatNoteAssociations: '++id, chatId, noteId'
 })
+db.version(4).stores({
+  docChats: '++id, title, messages, timestamp, lastSummarizedMessageCount, summary',
+  chatNoteAssociations: null,
+}).upgrade(transaction => (
+  transaction.table('docChats').toCollection().modify((chat: { isInVectorStore?: boolean }) => {
+    delete chat.isInVectorStore
+  })
+))
 
 export const useDocChatStore = defineStore('docChat', () => {
   const noteStore = useNoteStore()
@@ -258,81 +245,18 @@ export const useDocChatStore = defineStore('docChat', () => {
   //const isRagChatInitialized = ref(false)
   const ragChatMessages = ref<DocChatMessage[]>([])
 
-  // 在 store 中添加暂停状态
-  const isPaused = ref(false)
-
-  // 添加向量库状态的响应式引用
-  const vectorStoreStatus = ref(new Set<DocChatId>())
-
-  // 检查聊天是否在向量库中的计算属性
-  const isInVectorStore = computed(() => (chatId: DocChatId): boolean => {
-    return vectorStoreStatus.value.has(chatId)
-  })
-
-  // 更新向量库状态的方法
-  //1. 更新内存中的状态
-  //1.1 更新Set 
-  //1.2 更新docChats数组
-  //2. 保存到数据库
-  async function updateVectorStoreStatus(chatId: DocChatId, status: boolean): Promise<void> {
-    try {
-      const newSet = new Set(vectorStoreStatus.value)
-      if (status) {
-        newSet.add(chatId)
-      } else {
-        newSet.delete(chatId)
-      }
-      vectorStoreStatus.value = newSet
-
-      const docChat = docChats.value.find(chat => chat.id === chatId)
-      if (docChat) {
-        docChat.isInVectorStore = status
-        await saveDocChat(docChat)
-        
-        const index = docChats.value.findIndex(c => c.id === chatId)
-        if (index !== -1) {
-          docChats.value[index] = docChat
-        }
-        
-        //console.log(`Vector store status updated for chat ${chatId}: ${status}`)
-      }
-    } catch (error) {
-      console.error('Failed to update vector store status:', error)
-      throw error
-    }
-  }
-
-  // 初始化时加载向量库状态
-  // 1. 从数据库中获取所有聊天记录
-  // 2. 检查每个聊天记录是否在向量库中
-  // 3. 使用updateVectorStoreStatus将向量库状态更新到内存和数据库
-  async function initializeVectorStoreStatus(): Promise<void> {
-    try {
-      const chats = await db.docChats.toArray()
-      for (const chat of chats) {
-        const isInVector = await window.electronAPI.hasChatInVectorStore(chat.id)
-        await updateVectorStoreStatus(chat.id, Boolean(isInVector))
-      }
-    } catch (error) {
-      console.error('Failed to initialize vector store status:', error)
-    }
-  }
-  // 初始化聊天记录
-  // 1. 从数据库中获取所有聊天记录
-  // 2. 使用initializeVectorStoreStatus初始化向量库状态
   async function initializeDocChats(): Promise<void> {
     if (!isInitialized.value) {
       try {
         const storedDocChats = await db.docChats.toArray()
         docChats.value = storedDocChats
-        await initializeVectorStoreStatus()  // 添加这行
         isInitialized.value = true
         currentDocChat.value = null
         currentDocChatId.value = null
 
       } catch (error) {
         console.error('Failed to initialize doc chats:', error)
-        ElMessage.error('Failed to load doc chat history')
+        toast.error('读取文档会话记录失败')
       }
     }
   }
@@ -386,7 +310,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       await db.docChats.put(clonedDocChat)
     } catch (error) {
       console.error('Failed to save doc chat:', error)
-      ElMessage.error('Failed to save doc chat')
+      toast.error('保存文档会话失败')
     }
   }
 
@@ -414,9 +338,6 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   async function deleteDocChat(docChatId: DocChatId): Promise<void> {
     try {
-      await window.electronAPI.removeChatFromVectorStore(docChatId)
-      await updateVectorStoreStatus(docChatId, false)
-      // 从本地数组和数据库中删除聊记录
       docChats.value = docChats.value.filter(c => c.id !== docChatId)
       await db.docChats.delete(docChatId)
       
@@ -446,10 +367,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       messages,
       options,
       signal,
-      onToken: async (content) => {
-        while (isPaused.value && !signal.aborted) {
-          await new Promise(resolve => setTimeout(resolve, 100))
-        }
+      onToken: (content) => {
         onChunk?.({ choices: [{ delta: { content } }] })
       },
       onToolCall: hooks.onToolCall,
@@ -487,15 +405,26 @@ export const useDocChatStore = defineStore('docChat', () => {
     title: string
     parentId: string | null
     updatedAt: string | null
+    sourceRevision: string
+    indexRevision: string | null
+    freshnessStatus: 'fresh' | 'stale' | 'syncing' | 'unknown'
+    syncStatus: string
   }> {
     return Object.values(noteStore.noteTreeMap || {})
       .filter((note) => !note?.is_trash && note?.is_in_knowledge_base)
-      .map((note) => ({
-        id: String(note.id),
-        title: String(note.title || note.id),
-        parentId: note.parent_id == null ? null : String(note.parent_id),
-        updatedAt: note.updated_at || null,
-      }))
+      .map((note) => {
+        const freshness = noteStore.getKnowledgeIndexFreshness(note.id)
+        return {
+          id: String(note.id),
+          title: String(note.title || note.id),
+          parentId: note.parent_id == null ? null : String(note.parent_id),
+          updatedAt: note.updated_at || null,
+          sourceRevision: String(note.knowledge_revision || 1),
+          indexRevision: freshness.indexRevision,
+          freshnessStatus: freshness.status,
+          syncStatus: freshness.syncPhase,
+        }
+      })
   }
 
   const sendMessage = async (
@@ -636,7 +565,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       const requestOptions = useAgentic
         ? {
-            tools: ['searchKnowledge', 'readNote'],
+            tools: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
             noteId,
             knowledgeCatalog: buildKnowledgeCatalogSnapshot(),
           }
@@ -935,18 +864,16 @@ export const useDocChatStore = defineStore('docChat', () => {
 
   // 总结并更新文档聊天
   // 1. 从内存中获取docChat
-  // 2. 检查当前docChat是否需要总结，如果入参force为true，则强制总结，如果当前聊天消息总数大于lastSummarizedMessageCount，则需要总结
+  // 2. 检查当前docChat是否有尚未总结的新消息
   // 3. 生成摘要
   // 4. 更新docChat的title和summary
   // 5. 更新docChat的lastSummarizedMessageCount
   // 6. 保存docChat到数据库
-  // 7. 使用updateVectorStoreStatus更新向量库状态
-  async function summarizeAndUpdateDocChat(docChatId: DocChatId, force = false): Promise<void> {
+  async function summarizeAndUpdateDocChat(docChatId: DocChatId): Promise<void> {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (!docChat || docChat.messages.length === 0) return
 
-    // 检查是否有新消息需要总结，除非force为true
-    if (!force && docChat.messages.length <= (docChat.lastSummarizedMessageCount ?? 0)) {
+    if (docChat.messages.length <= (docChat.lastSummarizedMessageCount ?? 0)) {
         console.log('No new messages to summarize')
         return
     }
@@ -983,21 +910,6 @@ export const useDocChatStore = defineStore('docChat', () => {
 
         // 保存到数据库
         await saveDocChat(updatedDocChat)
-
-        // 处理向量库更新
-        const isInVector = Boolean(await window.electronAPI.hasChatInVectorStore(docChatId))
-        try {
-            if (isInVector) {
-                await window.electronAPI.updateChatToVectorStore(docChatId, summary)
-            } else {
-                await window.electronAPI.addChatToVectorStore(docChatId, summary)
-            }
-            await updateVectorStoreStatus(docChatId, true)
-        } catch (error) {
-            await updateVectorStoreStatus(docChatId, false)
-            console.error('Failed to sync with vector store:', error)
-            ElMessage.error('同步向量库失败')
-        }
 
         console.log('Doc chat summary and title generated and updated')
     } catch (error) {
@@ -1109,15 +1021,12 @@ export const useDocChatStore = defineStore('docChat', () => {
   async function batchDeleteDocChats(chatIds: DocChatId[]): Promise<void> {
     try {
       for (const chatId of chatIds) {
-        // 从向量库中删除聊天记录
-        await window.electronAPI.removeChatFromVectorStore(chatId)
-        // 从本地数组和数据库中删除聊天记录
         await deleteDocChat(chatId)
       }
       selectedDocChats.value = []
     } catch (error) {
       console.error('Failed to batch delete chats:', error)
-      ElMessage.error('Failed to delete some chats')
+      toast.error('部分会话删除失败')
       throw error
     }
   }
@@ -1176,98 +1085,6 @@ export const useDocChatStore = defineStore('docChat', () => {
       return assistantMessage
     } catch (error) {
       console.error('Error in RAG chat:', error)
-      throw error
-    }
-  }
-
-  // 增：获取与聊天关笔记
-  async function getAssociatedNotes(chatId: DocChatId): Promise<NoteTreeItem[]> {
-    const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
-    return associations
-      .map(assoc => noteStore.noteTreeMap[assoc.noteId])
-      .filter((note): note is NoteTreeItem => Boolean(note))
-  }
-
-  // 新增：获取与笔记关联的聊天
-  async function getAssociatedChats(noteId: NoteId): Promise<DocChatRecord[]> {
-    const associations = await db.chatNoteAssociations.where('noteId').equals(noteId).toArray()
-    return associations
-      .map(assoc => docChats.value.find(chat => chat.id === assoc.chatId))
-      .filter((chat): chat is DocChatRecord => Boolean(chat))
-  }
-
-  // 新增：关联聊天和笔记
-  async function associateChatWithNote(chatId: DocChatId, noteId: NoteId): Promise<void> {
-    const existing = await isChatLinkedToNote(chatId, noteId)
-    if (!existing) {
-      await db.chatNoteAssociations.add({ chatId, noteId })
-      console.log(`Associated chat ${chatId} with note ${noteId}`)
-    } else {
-      console.log(`Chat ${chatId} is already associated with note ${noteId}`)
-    }
-  }
-
-  // 新增：解除聊天和笔记的关联
-  async function disassociateChatFromNote(chatId: DocChatId, noteId: NoteId): Promise<void> {
-    try {
-      // 从数据库中删除关联
-      await db.chatNoteAssociations.where({ chatId, noteId }).delete()
-
-      // 不需要更新本地 docChats 状态，因为关联信息不存储在 docChats 中
-      // 相反，我们可以触发一个事件或者更新一个计算属性来反映这个变化
-
-      console.log(`Disassociated chat ${chatId} from note ${noteId}`)
-    } catch (error) {
-      console.error('Error disassociating chat from note:', error)
-      throw error
-    }
-  }
-
-  // 新增方法：搜索相似笔记
-  async function searchSimilarNotes(chatId: DocChatId): Promise<SimilarNoteResult[]> {
-    const docChat = docChats.value.find(c => c.id === chatId)
-    if (!docChat || !docChat.summary) {
-      console.log('No summary available for this chat')
-      return []
-    }
-
-    try {
-      const result = await window.electronAPI.searchSimilarNotes(docChat.summary, 5)
-      const similarNotes = Array.isArray(result) ? result as Array<[SimilarNoteMatch, number]> : []
-      return similarNotes.flatMap(([note, score]) => {
-        const noteId = typeof note.metadata?.noteId === 'string' ? note.metadata.noteId : null
-        const content = typeof note.pageContent === 'string' ? note.pageContent : ''
-        if (!noteId) return []
-        return [{
-          id: noteId,
-          score: 1 - score, // 将距离转换为相似度分数
-          title: noteStore.noteTreeMap[noteId]?.title || 'Unknown Note',
-          content,
-        }]
-      })
-    } catch (error) {
-      console.error('Error searching similar notes:', error)
-      return []
-    }
-  }
-
-  async function isChatLinkedToNote(chatId: DocChatId, noteId: NoteId): Promise<boolean> {
-    const association = await db.chatNoteAssociations.where({ chatId, noteId }).first()
-    return !!association
-  }
-
-  // 获取与特定聊天关联的所有笔记ID
-  async function getAssociatedNoteIds(chatId: DocChatId): Promise<NoteId[]> {
-    const associations = await db.chatNoteAssociations.where('chatId').equals(chatId).toArray()
-    return associations.map(assoc => assoc.noteId)
-  }
-
-  async function deleteAssociationsForNote(noteId: NoteId): Promise<void> {
-    try {
-      await db.chatNoteAssociations.where('noteId').equals(noteId).delete()
-      console.log(`Deleted all chat associations for note ${noteId}`)
-    } catch (error) {
-      console.error('Error deleting chat associations for note:', error)
       throw error
     }
   }
@@ -1342,41 +1159,6 @@ export const useDocChatStore = defineStore('docChat', () => {
     }
   }
 
-  // 添加暂停和继续方法
-  const pauseGeneration = (): void => {
-    isPaused.value = true
-  }
-
-  const resumeGeneration = (): void => {
-    isPaused.value = false
-  }
-
-  async function toggleVectorStore(chatId: DocChatId): Promise<void> {
-    let isInVector = false
-    try {
-      const chat = docChats.value.find(c => c.id === chatId)
-      if (!chat) {
-        throw new Error('Chat not found')
-      }
-
-      isInVector = vectorStoreStatus.value.has(chatId)
-      
-      if (!isInVector) {
-        await summarizeAndUpdateDocChat(chatId, true)
-
-      } else {
-        // 从向量库移除
-        await window.electronAPI.removeChatFromVectorStore(chatId)
-        await updateVectorStoreStatus(chatId, false)
-        ElMessage.success('聊天已从向量库中移除')
-      }
-    } catch (error) {
-      console.error('Failed to toggle vector store status:', error)
-      ElMessage.error(isInVector ? '从向量库移除失败' : '添加到向量库失败')
-      throw error
-    }
-  }
-
   // 添加防抖相关状态
   const pendingUpdates = ref(new Set<DocChatId>())
   const saveTimeouts = ref<Record<DocChatId, TimerHandle | undefined>>({})
@@ -1400,7 +1182,7 @@ export const useDocChatStore = defineStore('docChat', () => {
         delete saveTimeouts.value[docChatId]
       } catch (error) {
         console.error('Failed to save doc chat:', error)
-        ElMessage.error('Failed to save chat updates')
+        toast.error('保存会话变更失败')
       }
     }, 1000) // 1秒的防抖时间
   }
@@ -1438,26 +1220,13 @@ export const useDocChatStore = defineStore('docChat', () => {
   // 清空所有数据的方法
   async function clearAllDocChatsStore() {
     try {
-      // 1. 清空向量存储中的聊天数据
-      for (const chat of docChats.value) {
-        try {
-          await window.electronAPI.removeChatFromVectorStore(chat.id)
-        } catch (error) {
-          console.error(`Failed to remove chat ${chat.id} from vector store:`, error)
-        }
-      }
-
-      // 2. 清空数据库表
       await db.docChats.clear()
-      await db.chatNoteAssociations.clear()
 
-      // 3. 重置内存中的状态
       docChats.value = []
       currentDocChat.value = null
       currentDocChatId.value = null
       selectedDocChats.value = []
       ragChatMessages.value = []
-      vectorStoreStatus.value = new Set()
       pendingUpdates.value.clear()
       
       // 4. 清除所有待处理的保存操作
@@ -1470,14 +1239,13 @@ export const useDocChatStore = defineStore('docChat', () => {
       isInitialized.value = false
       isGenerating.value = false
       isInterrupted.value = false
-      isPaused.value = false
       isSelectionMode.value = false
 
       console.log('All doc chat data cleared successfully')
-      ElMessage.success('所有聊天数据已清空')
+      toast.success('所有聊天数据已清空')
     } catch (error) {
       console.error('Failed to clear doc chat data:', error)
-      ElMessage.error('清空数据失败')
+      toast.error('清空数据失败')
       throw error
     }
   }
@@ -1491,21 +1259,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       })
 
       for (const chat of chatsToDelete) {
-        // 从向量存储中移除
-        try {
-          await window.electronAPI.removeChatFromVectorStore(chat.id)
-        } catch (error) {
-          console.error(`Failed to remove chat ${chat.id} from vector store:`, error)
-        }
-
-        // 删除关联关系
-        await db.chatNoteAssociations.where('chatId').equals(chat.id).delete()
-
-        // 从数据库中删除聊天
         await db.docChats.delete(chat.id)
-
-        // 更新内存中的状态
-        vectorStoreStatus.value.delete(chat.id)
       }
 
       // 更新内存中的聊天列表
@@ -1519,10 +1273,10 @@ export const useDocChatStore = defineStore('docChat', () => {
       }
 
       console.log(`Cleared ${chatsToDelete.length} chats in date range`)
-      ElMessage.success(`已清空 ${chatsToDelete.length} 条聊天记录`)
+      toast.success(`已清空 ${chatsToDelete.length} 条聊天记录`)
     } catch (error) {
       console.error('Failed to clear data in range:', error)
-      ElMessage.error('清空指定范围的数据失败')
+      toast.error('清空指定范围的数据失败')
       throw error
     }
   }
@@ -1559,22 +1313,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     ragChatMessages,
     //initializeRagChat,
     sendRagChatMessage,
-    getAssociatedNotes,
-    getAssociatedChats,
-    associateChatWithNote,
-    disassociateChatFromNote,
-    searchSimilarNotes, // 添加新方法到返回对象
-    isChatLinkedToNote,
-    getAssociatedNoteIds,
-    deleteAssociationsForNote,
     updateChatMessages,
     generateFollowUpQuestions,
-    pauseGeneration,
-    resumeGeneration,
-    isPaused: computed(() => isPaused.value),
-    isInVectorStore,
-    updateVectorStoreStatus,
-    toggleVectorStore,
     saveAllPendingUpdates,
     clearAllDocChatsStore,
     clearDataInRange,

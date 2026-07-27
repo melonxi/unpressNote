@@ -58,8 +58,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-
+import { toast } from '@/services/feedback'
 import { buildAnonymousDogfoodingSnapshot, type ProposalSummary } from '@/metrics/proposalMetrics'
 import { useAgentProposalStore } from '@/store/agentProposalStore'
 import { useDocChatStore } from '@/store/docChatStore'
@@ -102,7 +101,7 @@ const headlineMetrics = computed(() => {
     { label: '笔记数', value: snapshot.value.inventory.noteCount },
     { label: 'Agent turns', value: activity.agentTurns },
     { label: 'search 调用', value: activity.counts.searchNotes + activity.counts.keywordSearchNotes },
-    { label: 'read 调用', value: activity.counts.readNote },
+    { label: 'context 调用', value: activity.counts.getContext },
     { label: '检索 p50 / p95', value: `${activity.retrievalLatencyMs.p50 ?? 'n/a'} / ${activity.retrievalLatencyMs.p95 ?? 'n/a'} ms` },
     { label: 'Token', value: activity.usage.totalTokens },
   ]
@@ -129,9 +128,9 @@ const groupRows = computed(() => {
 const copySnapshot = async (): Promise<void> => {
   try {
     await navigator.clipboard.writeText(JSON.stringify(snapshot.value, null, 2))
-    ElMessage.success('匿名指标 JSON 已复制，请人工审阅后再提交。')
+    toast.success('匿名指标 JSON 已复制，请人工审阅后再提交。')
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '复制失败')
+    toast.error(error instanceof Error ? error.message : '复制失败')
   }
 }
 </script>
