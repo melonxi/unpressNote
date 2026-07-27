@@ -19,6 +19,7 @@ const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
 const { buildProposeAppendToNoteTool } = require('./tools/proposeAppendToNote')
 const { buildProposeEditNoteTool } = require('./tools/proposeEditNote')
 const { buildAgenticSystemPrompt } = require('./agenticPrompt')
+const { resolvePersonalKnowledgeRoutingContractVersion } = require('./personalKnowledgeRoutingPrompt')
 
 type RecordValue = Record<string, unknown>
 
@@ -46,6 +47,7 @@ interface AiStreamOptions extends RecordValue {
   maxSteps?: number
   knowledgeCatalog?: unknown
   agenticContractVersion?: 'v2' | 'v3'
+  routingContractVersion?: 'legacy' | 'v1'
 }
 
 interface AiStreamPayload extends RecordValue {
@@ -368,6 +370,13 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
   const resolveProfile = async (profile: unknown): Promise<unknown> => (
     typeof resolveGenerationProfile === 'function' ? await resolveGenerationProfile(profile) : profile
   )
+  /*
+   * 笔记树只存在于渲染进程，主进程没有注入 getNoteTitle 时返回空串，让
+   * toEvidenceList 退回索引里记的标题；返回 'Unknown Note' 会挡住那层兜底。
+   */
+  const resolveNoteTitle = (noteId: unknown): string => (
+    typeof getNoteTitle === 'function' ? getNoteTitle(noteId) || '' : ''
+  )
 
   ipcMain.handle('aiGeneration:generate', async (_event, payload) => {
     const request = asRecord(payload)
@@ -407,7 +416,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
         standaloneQuery: deps.standaloneQuery,
         expandQuery: deps.expandQuery,
         toEvidenceList: deps.toEvidenceList,
-        getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
+        getNoteTitle: resolveNoteTitle,
         getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
         signal: controller.signal,
         onProgress: (progress: RecordValue) => {
@@ -437,6 +446,8 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
     let getContextAvailableForPrompt = false
     let catalogToolsAvailableForPrompt = false
     let listDocumentsAvailableForPrompt = false
+    let currentQuestionForPrompt = ''
+    let knowledgeCatalogForPrompt: KnowledgeCatalogDocument[] = []
 
     if (useAgentic) {
       const ragVector = typeof getRagVector === 'function' ? getRagVector() : null
@@ -456,6 +467,18 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
         const contractVersion = resolveAgenticContractVersion(payload?.options?.agenticContractVersion)
         const currentQuestion = [...history].reverse().find((message) => message.role === 'user')?.content || ''
         const catalog = normalizeCatalog(payload?.options?.knowledgeCatalog) as KnowledgeCatalog
+        // 目录快照是渲染进程送来的笔记树，主进程唯一一份「当前标题」。
+        // normalizeCatalog 在标题为空时填的是 id，这种条目不算标题。
+        const catalogTitles = new Map(
+          catalog.documents
+            .filter((document: KnowledgeCatalogDocument) => document.title !== document.id)
+            .map((document: KnowledgeCatalogDocument) => [document.id, document.title]),
+        )
+        const resolveEvidenceNoteTitle = (noteId: unknown): string => (
+          catalogTitles.get(String(noteId ?? '')) || resolveNoteTitle(noteId)
+        )
+        currentQuestionForPrompt = String(currentQuestion || '')
+        knowledgeCatalogForPrompt = catalog.documents
         const catalogSnapshotAvailable = Array.isArray(payload?.options?.knowledgeCatalog)
         const catalogScope = catalogSnapshotAvailable
           ? {
@@ -500,7 +523,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           z,
           ragVector,
           toEvidenceList: deps.toEvidenceList,
-          getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
+          getNoteTitle: resolveEvidenceNoteTitle,
           session: corpusSession,
           signal: controller.signal,
           contractVersion,
@@ -522,7 +545,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
               z,
               ragVector,
               toEvidenceList: deps.toEvidenceList,
-              getNoteTitle: typeof getNoteTitle === 'function' ? getNoteTitle : () => 'Unknown Note',
+              getNoteTitle: resolveEvidenceNoteTitle,
               getLastTrace: () => ragVector?.lastRetrievalTrace ?? null,
               session: corpusSession,
             })
@@ -638,6 +661,11 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           role: 'system',
           content: buildAgenticSystemPrompt({
             contractVersion: resolveAgenticContractVersion(payload?.options?.agenticContractVersion),
+            routingContractVersion: resolvePersonalKnowledgeRoutingContractVersion(
+              payload?.options?.routingContractVersion,
+            ),
+            currentQuestion: currentQuestionForPrompt,
+            knowledgeCatalog: knowledgeCatalogForPrompt,
             activeToolNames: activeToolsParam || [],
             contextToolAvailable: getContextAvailableForPrompt,
             keywordSearchAvailable: process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
@@ -689,7 +717,10 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
             ? {
                 ...asRecord(result),
                 agenticContractVersion: resolveAgenticContractVersion(payload?.options?.agenticContractVersion),
-                agenticPromptVersion: 3,
+                routingContractVersion: resolvePersonalKnowledgeRoutingContractVersion(
+                  payload?.options?.routingContractVersion,
+                ),
+                agenticPromptVersion: 4,
               }
             : result,
         })

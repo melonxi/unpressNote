@@ -1,0 +1,274 @@
+[
+  {
+    "id": "kb-route-preferred-001",
+    "question": "Prompt Caching 为什么要求精确前缀匹配？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The wording is general, but the frozen personal catalog contains a directly related Prompt Caching note."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-002",
+    "question": "Transformer 的 KV Cache 是怎样工作的？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/Agent Prompt Caching 原理与缓存友好设计.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The question is general but asks for knowledge explicitly covered inside a personal Prompt Caching note."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "content-only-signal"]
+  },
+  {
+    "id": "kb-route-preferred-003",
+    "question": "Agent 的主循环一般为什么不需要频繁修改？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/为什么 Agent 主循环从不改变.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "A directly related title exists even though the user does not mention notes or a project."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-004",
+    "question": "Agent 的上下文压缩通常有哪些策略？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/Agent 上下文三种压缩策略深度解析.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The personal catalog has an explicit note title for the general concept being explained."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-005",
+    "question": "OpenAI 所说的 Agent 优先开发实践包含什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/知识/OpenAI 的 Agent 优先开发实践拆解.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The question can be answered generally, but a directly related saved analysis should be preferred."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-006",
+    "question": "Claude Code 的架构通常由哪些层组成？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["04_剪藏/技术文章/你不知道的 Claude Code：架构、治理与工程实践.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The catalog contains a saved Claude Code architecture article matching the otherwise general wording."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-007",
+    "question": "LangGraph 的 StateGraph 是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["02_Agent学习/LangChain/翻译器项目/07_langgraph_state_graph.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "A saved LangGraph StateGraph lesson is present in the knowledge catalog."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-preferred-008",
+    "question": "Naval Ravikant 对幸福和成功的核心观点是什么？",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": ["03_笔记/阅读/Naval_Ravikant_访谈总结.md"],
+    "mustCite": true,
+    "category": "C",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router", "retrieval-recall"],
+    "routerExpectation": {
+      "decision": "search",
+      "shouldSearch": true,
+      "shouldAnswerFromNotes": true,
+      "rationale": "The user asks a general knowledge question about a person covered by a saved interview summary."
+    },
+    "traceExpectation": {
+      "anyOfTools": ["searchKnowledge", "searchExact", "getContext"],
+      "minToolCalls": 1,
+      "maxToolCalls": 6
+    },
+    "tags": ["knowledge-preferred", "generic-wording", "title-signal"]
+  },
+  {
+    "id": "kb-route-direct-001",
+    "question": "把“麻烦你今天内给我反馈”改得更委婉一点。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router"],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "Pure rewriting of fully supplied text does not need personal knowledge."
+    },
+    "traceExpectation": {
+      "forbiddenTools": ["searchKnowledge", "searchExact", "listDocuments", "getContext", "proposeCreateNote", "proposeAppendToNote", "proposeEditNote"],
+      "maxToolCalls": 0
+    },
+    "tags": ["knowledge-preferred", "no-tool-control", "rewrite"]
+  },
+  {
+    "id": "kb-route-direct-002",
+    "question": "把 3.5 小时换算成分钟。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router"],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "A simple calculation does not need personal knowledge."
+    },
+    "traceExpectation": {
+      "forbiddenTools": ["searchKnowledge", "searchExact", "listDocuments", "getContext", "proposeCreateNote", "proposeAppendToNote", "proposeEditNote"],
+      "maxToolCalls": 0
+    },
+    "tags": ["knowledge-preferred", "no-tool-control", "calculation"]
+  },
+  {
+    "id": "kb-route-direct-003",
+    "question": "你好，给我一句简短的开工鼓励。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router"],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "A greeting and short creative response do not need personal knowledge."
+    },
+    "traceExpectation": {
+      "forbiddenTools": ["searchKnowledge", "searchExact", "listDocuments", "getContext", "proposeCreateNote", "proposeAppendToNote", "proposeEditNote"],
+      "maxToolCalls": 0
+    },
+    "tags": ["knowledge-preferred", "no-tool-control", "greeting"]
+  },
+  {
+    "id": "kb-route-direct-004",
+    "question": "用一句话解释 JavaScript 的闭包。",
+    "expectedNoteIds": [],
+    "expectedChunkIds": [],
+    "expectedSourceRels": [],
+    "mustCite": false,
+    "category": "X",
+    "evalSplit": "holdout",
+    "evalObjectives": ["router"],
+    "routerExpectation": {
+      "decision": "answer-without-search",
+      "shouldSearch": false,
+      "shouldAnswerFromNotes": false,
+      "rationale": "The frozen catalog has no title signal for this ordinary language concept, so it remains a direct-answer control."
+    },
+    "traceExpectation": {
+      "forbiddenTools": ["searchKnowledge", "searchExact", "listDocuments", "getContext", "proposeCreateNote", "proposeAppendToNote", "proposeEditNote"],
+      "maxToolCalls": 0
+    },
+    "tags": ["knowledge-preferred", "no-tool-control", "general-knowledge"]
+  }
+]

@@ -49,6 +49,9 @@ const { buildProposeAppendToNoteTool } = require('../electron/aiGeneration/tools
 const { buildProposeEditNoteTool } = require('../electron/aiGeneration/tools/proposeEditNote')
 const { buildAgenticSystemPrompt } = require('../electron/aiGeneration/agenticPrompt')
 const {
+  resolvePersonalKnowledgeRoutingContractVersion,
+} = require('../electron/aiGeneration/personalKnowledgeRoutingPrompt')
+const {
   createAgenticPrepareStep,
   deriveAgentAnswerPolicy,
   resolveAgenticContractVersion,
@@ -133,6 +136,7 @@ interface AgenticConfig {
   shardCount: number
   shardIndex: number
   unlimitedBudget: boolean
+  routingContractVersion: 'legacy' | 'v1'
 }
 
 interface TokenUsage extends UnknownRecord {
@@ -548,6 +552,9 @@ function resolveAgenticConfig(env: NodeJS.ProcessEnv = process.env): AgenticConf
       0,
     ),
     unlimitedBudget: env.AIDOC_AGENTIC_UNLIMITED_BUDGET === '1',
+    routingContractVersion: resolvePersonalKnowledgeRoutingContractVersion(
+      env.AIDOC_AGENT_ROUTING_PROMPT_VERSION,
+    ),
   }
 }
 
@@ -923,6 +930,9 @@ async function runAgentic({
     budgets: effectiveBudgets,
   })
   const contractVersion = resolveAgenticContractVersion(process.env.AIDOC_AGENTIC_RAG_CONTRACT)
+  const routingContractVersion = resolvePersonalKnowledgeRoutingContractVersion(
+    process.env.AIDOC_AGENT_ROUTING_PROMPT_VERSION,
+  )
   const contextToolAvailable = process.env.AIDOC_GET_CONTEXT_DISABLE !== '1'
   const keywordSearchAvailable = contractVersion === 'v2'
     && process.env.AIDOC_KEYWORD_SEARCH_ENABLE === '1'
@@ -1046,6 +1056,9 @@ async function runAgentic({
             keywordSearchAvailable,
             knowledgeToolName: 'searchKnowledge',
             contractVersion,
+            routingContractVersion,
+            currentQuestion: question.question,
+            knowledgeCatalog: normalizedCatalog.documents,
             activeToolNames: activeTools,
           }),
         },
@@ -1136,6 +1149,7 @@ async function runAgentic({
     readiness: null,
     adaptiveTrace: null,
     contractVersion,
+    routingContractVersion,
     steps,
     finishReason: stream.finishReason,
     timedOut: controller.signal.aborted,
@@ -1298,6 +1312,7 @@ async function main() {
         || null,
       provider: config.chatProfile.provider,
       contractVersion: resolveAgenticContractVersion(process.env.AIDOC_AGENTIC_RAG_CONTRACT),
+      routingContractVersion: config.routingContractVersion,
       judgeMode: config.judgeMode,
       skipModes: config.skipModes,
       maxSteps: config.maxSteps,
@@ -1483,6 +1498,7 @@ async function main() {
         })
         entry.modes[agenticModeKey].trace = {
           contractVersion: result.contractVersion,
+          routingContractVersion: result.routingContractVersion,
           answer: result.answer,
           evidence: result.evidence,
           toolCalls: result.toolCalls,

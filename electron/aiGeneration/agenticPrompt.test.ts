@@ -158,6 +158,7 @@ test('listDocuments instructions are visible only when the document-list tool is
 test('V3 prompt contains the cross-tool invariants and generic evidence sufficiency rules', () => {
   const prompt = buildAgenticSystemPrompt({
     contractVersion: 'v3',
+    routingContractVersion: 'legacy',
     activeToolNames: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
   })
   assert.equal(prompt, POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT)

@@ -219,6 +219,7 @@ export async function streamChatCompletion({
     finalGuard: appFinalGuard,
     knowledgeCatalog: _appKnowledgeCatalog,
     agenticContractVersion: _appAgenticContractVersion,
+    routingContractVersion: _appRoutingContractVersion,
     ...modelOptionOverrides
   } = options
 

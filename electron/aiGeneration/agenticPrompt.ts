@@ -1,3 +1,13 @@
+import type {
+  PersonalKnowledgeRoutingContractVersion,
+  RoutingCatalogDocument,
+} from './personalKnowledgeRoutingPrompt'
+
+const {
+  buildPersonalKnowledgeRoutingPrompt,
+  resolvePersonalKnowledgeRoutingContractVersion,
+} = require('./personalKnowledgeRoutingPrompt')
+
 export interface AgenticPromptOptions {
   contextToolAvailable?: boolean
   keywordSearchAvailable?: boolean
@@ -8,6 +18,9 @@ export interface AgenticPromptOptions {
   queryNodesAvailable?: boolean
   contractVersion?: 'v2' | 'v3'
   activeToolNames?: string[]
+  routingContractVersion?: PersonalKnowledgeRoutingContractVersion
+  currentQuestion?: unknown
+  knowledgeCatalog?: RoutingCatalogDocument[]
 }
 
 export const AGENTIC_SYSTEM_PROMPT = [
@@ -123,6 +136,24 @@ export const POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT = [
   '8. 写工具只生成待确认提案。除非工具明确返回已执行，否则不得声称笔记已创建或修改。',
 ].join('\n')
 
+export const POST_TRAINING_NATIVE_V3_EVIDENCE_PROMPT = [
+  '<evidence_policy>',
+  '1. 每次工具调用只解决一个明确的信息缺口。工具返回的片段首先是候选证据；只有文本直接蕴含当前结论时才算支持，主题相近、词面重叠或来自同一笔记都不够。',
+  '2. 语义 top-k 结果不能证明“全部”“不存在”或精确数量。此类问题应尽早为 exhaustive 检查保留调用额度，不要先反复改写语义查询。',
+  '   - fresh 且 complete 的 exhaustive 结果才可支持完整性结论；分页未完成时沿用工具返回的分页游标，完成后停止。',
+  '   - exhaustive 字面扫描 total=0 只证明该字面锚点未出现。若该锚点就是用户要求核实的明确名称、标识符、文件名、数字、配置键或原话，可以回答当前范围内未找到记录。',
+  '   - 一旦最终结论是当前范围内没有记录，整篇最终回答都不要出现 [N] 引用标记，包括解释语义候选为何无关时；零命中证明来自扫描元数据，本身不需要 citation。',
+  '3. 工具失败、预算耗尽或没有命中是三种不同状态，都不得自动表述成知识库中不存在相关内容。空结果不会耗尽整个 run；若仍缺关键证据，改用一种尚未尝试且适合问题的检索方式。',
+  '4. 只回答 evidence 直接支持的知识性事实。每个正向关键事实后使用该句直接证据的 citationId，格式为 [N]；只能使用工具实际返回且大于 0 的编号，绝不能生成 [0] 或猜测编号。',
+  '5. stale、syncing 或 unknown evidence 必须说明风险，且不能支持完整性、否定或精确计数结论。',
+  '6. 形成新的、不同的信息缺口时才继续调用工具；已有直接证据时不要机械补读上下文。完全相同的工具参数绝不重复调用；语义检索空结果后优先尝试一次不同的精确或结构化 fallback，仍无结果再停止。工具额度只剩一次时优先完成尚未完成的精确检查或分页。',
+  '</evidence_policy>',
+  '',
+  '<mutation_policy>',
+  '写工具只生成待确认提案。除非工具明确返回已执行，否则不得声称笔记已创建或修改。',
+  '</mutation_policy>',
+].join('\n')
+
 export function extractPromptToolNames(prompt: string): string[] {
   const names = new Set<string>()
   const pattern = /`([A-Za-z][A-Za-z0-9_.-]*)`/g
@@ -181,12 +212,28 @@ export function buildAgenticSystemPrompt({
   queryNodesAvailable = false,
   contractVersion = 'v2',
   activeToolNames = [],
+  routingContractVersion = resolvePersonalKnowledgeRoutingContractVersion(undefined),
+  currentQuestion = '',
+  knowledgeCatalog = [],
 }: AgenticPromptOptions = {}) {
   if (contractVersion === 'v3') {
+    const prompt = routingContractVersion === 'legacy'
+      ? POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT
+      : [
+        '你可以使用工具访问用户的私有知识库，也可以准备需要用户确认的笔记变更提案。',
+        '',
+        buildPersonalKnowledgeRoutingPrompt({
+          activeToolNames,
+          currentQuestion,
+          knowledgeCatalog,
+        }),
+        '',
+        POST_TRAINING_NATIVE_V3_EVIDENCE_PROMPT,
+      ].join('\n')
     if (activeToolNames.length) {
-      assertPromptToolsAreActive(POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT, activeToolNames)
+      assertPromptToolsAreActive(prompt, activeToolNames)
     }
-    return POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT
+    return prompt
   }
   let prompt = knowledgeToolName === 'searchKnowledge'
     ? SEARCH_KNOWLEDGE_V2_SYSTEM_PROMPT
