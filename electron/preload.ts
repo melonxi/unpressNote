@@ -97,6 +97,11 @@ const electronAPI: ElectronAPI = {
     abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
     onProgress: (callback) => subscribe('knowledgeRetrieval:progress', callback),
   },
+  aiSecrets: {
+    set: (profileId, apiKey) => ipcRenderer.invoke('aiSecrets:set', { profileId, apiKey }),
+    delete: (profileId) => ipcRenderer.invoke('aiSecrets:delete', { profileId }),
+    status: (profileId) => ipcRenderer.invoke('aiSecrets:status', { profileId }),
+  },
   window: {
     onFullScreenChange: (callback) => subscribe('window:fullscreen', callback),
     setOverlayTheme: (dark) => ipcRenderer.invoke('window:setOverlayTheme', dark),

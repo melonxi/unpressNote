@@ -486,9 +486,10 @@ export async function assessEvidenceState({
   const freshnessWarning = evidenceUsesUnverifiedIndex
     ? ['引用证据来自尚未确认同步完成的索引，回答必须明确标注这一限制']
     : []
-  const budgetExhausted = snapshot.budget.exhausted === true
-  const budgetWarning = budgetExhausted
-    ? [`任务预算已耗尽（${snapshot.budget.exhaustionReason || 'unknown'}）；未覆盖部分不能解释为知识库中不存在相关内容`]
+  const budgetStopped = snapshot.budget.exhausted === true || snapshot.budget.limitReached === true
+  const budgetStopReason = snapshot.budget.exhaustionReason || snapshot.budget.limitReason
+  const budgetWarning = budgetStopped
+    ? [`任务预算已到停止上限（${budgetStopReason || 'unknown'}）；未覆盖部分不能解释为知识库中不存在相关内容`]
     : []
   const result: EvidenceState = {
     schemaVersion: EVIDENCE_STATE_SCHEMA_VERSION,
@@ -508,7 +509,7 @@ export async function assessEvidenceState({
     ],
     completeness,
     freshness: assessedFreshness,
-    suggestedNextActions: budgetExhausted
+    suggestedNextActions: budgetStopped
       ? []
       : makeSuggestedActions({
           status,
@@ -520,11 +521,11 @@ export async function assessEvidenceState({
       ? 'sufficient'
       : completeness.proven
         ? 'exhaustive_complete'
-        : budgetExhausted
+        : budgetStopped
           ? 'budget_exhausted'
           : null,
-    budgetExhaustedReason: budgetExhausted
-      ? snapshot.budget.exhaustionReason
+    budgetExhaustedReason: budgetStopped
+      ? budgetStopReason
       : null,
     budget: snapshot.budget,
     assessmentTrace: {

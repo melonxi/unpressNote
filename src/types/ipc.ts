@@ -277,6 +277,11 @@ export interface VectorProcessingStatus {
   error?: string
 }
 
+export interface AiSecretStatus {
+  profileId: string
+  hasApiKey: boolean
+}
+
 /**
  * The current preload surface. Legacy vector/index APIs remain `unknown` at the
  * process boundary until their concrete payload contracts are migrated in P2.
@@ -345,6 +350,13 @@ export interface ElectronAPI {
     grounded(payload: GroundedRetrievalRequest): Promise<GroundedRetrievalResult>
     abort(requestId: string): Promise<boolean>
     onProgress(callback: PayloadListener<KnowledgeRetrievalProgressEvent>): Unsubscribe
+  }
+
+  /** API keys are write-only from the renderer; values remain in Electron safeStorage. */
+  aiSecrets: {
+    set(profileId: string, apiKey: string): Promise<AiSecretStatus>
+    delete(profileId: string): Promise<AiSecretStatus>
+    status(profileId: string): Promise<AiSecretStatus>
   }
 
   window: {

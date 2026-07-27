@@ -39,6 +39,19 @@ type NoteMigrationStatus = 'applied' | 'rolled_back' | 'reenabled'
 type NoteEditableField = 'title' | 'parent_id' | 'is_trash' | 'is_in_knowledge_base' | 'is_favorite' | 'content' | 'All'
 type NoteUpdateValue = string | boolean | NoteContent | StoredNote
 
+export interface NoteSource {
+  kind: 'web_clip' | 'markdown' | 'html' | 'json' | 'pdf' | 'text' | 'image_ocr'
+  importedAt: string
+  filename?: string
+  url?: string
+}
+
+export interface CreateNoteOptions {
+  content?: NoteContent
+  isInKnowledgeBase?: boolean
+  source?: NoteSource
+}
+
 interface OriginalNoteState {
   parentId: string
 }
@@ -53,6 +66,7 @@ export interface NoteTreeItem {
   is_in_knowledge_base: boolean
   is_favorite: boolean
   knowledge_revision?: number
+  source?: NoteSource
   _originalState?: OriginalNoteState
 }
 
@@ -911,7 +925,7 @@ export const useNoteStore = defineStore('notes', () => {
   }
 
   // 创建新笔记
-  async function createNote(parentId: NoteId | null = null, title = 'New Note'): Promise<NoteId> {
+  async function createNote(parentId: NoteId | null = null, title = 'New Note', options: CreateNoteOptions = {}): Promise<NoteId> {
     try {
       const timestamp = new Date().toISOString();
       const newNote: NoteTreeItem = {
@@ -921,12 +935,13 @@ export const useNoteStore = defineStore('notes', () => {
         created_at: timestamp,
         updated_at: timestamp,
         is_trash: false,
-        is_in_knowledge_base: false,
+        is_in_knowledge_base: options.isInKnowledgeBase === true,
         is_favorite: false,
         knowledge_revision: 1,
+        ...(options.source ? { source: options.source } : {}),
       };
 
-      const content = prepareStableContent(createEmptyContent()).content;
+      const content = prepareStableContent(options.content || createEmptyContent()).content;
 
       // 更新内存中的数据结构
       noteTreeMap.value[newNote.id] = newNote;
@@ -948,6 +963,9 @@ export const useNoteStore = defineStore('notes', () => {
       storedTreeMap[newNote.id] = newNote;
       localStorage.setItem(NOTE_TREE_KEY, JSON.stringify(storedTreeMap));
 
+      if (newNote.is_in_knowledge_base) {
+        await syncKnowledgeIndexNow(newNote.id, 'is_in_knowledge_base')
+      }
 
       return newNote.id;
     } catch (error) {

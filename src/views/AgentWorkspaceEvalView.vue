@@ -44,6 +44,20 @@ const evidence = [
     preview: '所有结论都应回链到来源，写入知识库前保留一次人工确认。',
     content: '所有结论都应回链到来源，写入知识库前保留一次人工确认。',
   },
+  {
+    citationId: 3,
+    noteId: 'note-agent-observability',
+    chunkId: 'note-agent-observability::1',
+    chunkIndex: 1,
+    headingPath: ['Agent 工程', '可观测性'],
+    headingLabel: 'Agent 工程 / 可观测性',
+    blockType: 'paragraph',
+    contentHash: 'fixture-evidence-3',
+    noteTitle: 'Agent 可观测性设计',
+    score: 0.63,
+    preview: '检索轨迹适合保留给调试与评估，但不应默认占据用户的主要阅读路径。',
+    content: '检索轨迹适合保留给调试与评估，但不应默认占据用户的主要阅读路径。',
+  },
 ]
 
 const fixture: DocChatRecord = {

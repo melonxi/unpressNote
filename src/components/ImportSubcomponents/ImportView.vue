@@ -65,10 +65,23 @@
           <el-card class="import-card">
             <template #header>
               <div class="card-header">
-                <span>从PDF导入</span>
+                <span>从 PDF / TXT 导入</span>
               </div>
             </template>
-            <p>PDF导入功能即将推出</p>
+            <el-upload
+              class="upload-demo"
+              drag
+              action="#"
+              :auto-upload="false"
+              :on-change="handleDocumentChange"
+              accept=".pdf,.txt,text/plain,application/pdf"
+              :disabled="isDocumentProcessing"
+            >
+              <el-icon class="el-icon--upload"><Upload /></el-icon>
+              <div class="el-upload__text">拖拽 PDF 或 TXT 到此处，或 <em>点击上传</em></div>
+              <template #tip><div class="el-upload__tip">导入后自动加入知识库并建立索引</div></template>
+            </el-upload>
+            <div v-if="isDocumentProcessing" class="status-text">正在提取文档内容并建立索引…</div>
           </el-card>
         </el-col>
       </el-row>
@@ -164,6 +177,7 @@ import { Upload } from 'lucide-vue-next'
 import { ref, onMounted } from 'vue'
 import { toast } from '@/services/feedback'
 import { useNoteStore } from '@/store'
+import type { NoteSource } from '@/store/noteStore'
 import { useRouter } from 'vue-router'
 import { generateJSON } from '@tiptap/html'
 import Document from '@tiptap/extension-document'
@@ -189,6 +203,7 @@ import type { UploadFile } from 'element-plus'
 import type { JSONContent } from '@tiptap/core'
 import * as marked from 'marked'
 import { createWorker } from 'tesseract.js'
+import * as pdfjsLib from 'pdfjs-dist'
 
 const noteStore = useNoteStore()
 const router = useRouter()
@@ -199,6 +214,9 @@ const isClipping = ref(false)
 const clipStatus = ref('')
 const ocrStatus = ref('')
 const isOcrProcessing = ref(false)
+const isDocumentProcessing = ref(false)
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('/pdf-worker/pdf.worker.min.mjs', import.meta.url).href
 
 function getErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '未知错误'
@@ -214,6 +232,33 @@ function isJsonContent(value: unknown): value is JSONContent {
     && value !== null
     && 'type' in value
     && typeof value.type === 'string'
+}
+
+function filenameWithoutExtension(name: string): string {
+  return name.replace(/\.[^/.]+$/, '') || '未命名导入'
+}
+
+function plainTextToTiptap(text: string): JSONContent {
+  const content: JSONContent[] = []
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  for (const line of lines) {
+    content.push(line.trim()
+      ? { type: 'paragraph', content: [{ type: 'text', text: line }] }
+      : { type: 'paragraph' })
+  }
+  if (!content.length) content.push({ type: 'paragraph' })
+  return { type: 'doc', content }
+}
+
+async function saveImportedNote(title: string, content: JSONContent, source: NoteSource): Promise<string> {
+  const newNoteId = await noteStore.createNote('0', title, {
+    content,
+    isInKnowledgeBase: true,
+    source,
+  })
+  await noteStore.openNoteById(newNoteId)
+  router.push(`/note/${newNoteId}`)
+  return newNoteId
 }
 
 onMounted(() => {
@@ -246,11 +291,7 @@ const clipWebContent = async () => {
       HorizontalRule, Table, TableRow, TableCell, TableHeader,
     ])
 
-    const newNoteId = await noteStore.createNote('0', title || '未命名剪藏')
-    await noteStore.updateNoteInEditor(newNoteId, 'title', title || '未命名剪藏')
-    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-    await noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    await saveImportedNote(title || '未命名剪藏', tiptapJson, { kind: 'web_clip', url: url.value, importedAt: new Date().toISOString() })
     
     toast.success('网页内容已成功剪藏')
     dialogVisible.value = false
@@ -273,12 +314,8 @@ const handleMarkdownChange = async (file: UploadFile) => {
       HorizontalRule, Table, TableRow, TableCell, TableHeader,
     ])
 
-    const title = file.name.replace('.md', '')
-    const newNoteId = await noteStore.createNote('0', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-    await noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    const title = filenameWithoutExtension(file.name)
+    await saveImportedNote(title, tiptapJson, { kind: 'markdown', filename: file.name, importedAt: new Date().toISOString() })
     toast.success('Markdown 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
@@ -292,12 +329,8 @@ const handleJsonChange = async (file: UploadFile) => {
     const parsed: unknown = JSON.parse(await readUploadedText(file))
     if (!isJsonContent(parsed)) throw new Error('JSON 不是有效的 TipTap 文档')
 
-    const title = file.name.replace('.json', '')
-    const newNoteId = await noteStore.createNote('0', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'content', parsed)
-    await noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    const title = filenameWithoutExtension(file.name)
+    await saveImportedNote(title, parsed, { kind: 'json', filename: file.name, importedAt: new Date().toISOString() })
     toast.success('JSON 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
@@ -314,12 +347,8 @@ const handleHtmlChange = async (file: UploadFile) => {
       HorizontalRule, Table, TableRow, TableCell, TableHeader,
     ])
 
-    const title = file.name.replace(/\.(html|htm)$/, '')
-    const newNoteId = await noteStore.createNote('0', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'title', title)
-    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-    await noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    const title = filenameWithoutExtension(file.name)
+    await saveImportedNote(title, tiptapJson, { kind: 'html', filename: file.name, importedAt: new Date().toISOString() })
     toast.success('HTML 文件已成功导入')
     dialogVisible.value = false
   } catch (error) {
@@ -349,11 +378,7 @@ const handleImageChange = async (file: UploadFile) => {
       HorizontalRule, Table, TableRow, TableCell, TableHeader,
     ])
 
-    const newNoteId = await noteStore.createNote('0', file.name.replace(/\.(png|jpg|jpeg|gif|bmp)$/i, ''))
-    await noteStore.updateNoteInEditor(newNoteId, 'title', file.name.replace(/\.(png|jpg|jpeg|gif|bmp)$/i, ''))
-    await noteStore.updateNoteInEditor(newNoteId, 'content', tiptapJson)
-    await noteStore.openNoteById(newNoteId)
-    router.push(`/note/${newNoteId}`)
+    await saveImportedNote(filenameWithoutExtension(file.name), tiptapJson, { kind: 'image_ocr', filename: file.name, importedAt: new Date().toISOString() })
     
     toast.success('图片识别成功')
     ocrStatus.value = ''
@@ -363,6 +388,46 @@ const handleImageChange = async (file: UploadFile) => {
     ocrStatus.value = `识别失败: ${getErrorMessage(error)}`
   } finally {
     isOcrProcessing.value = false
+  }
+}
+
+const handleDocumentChange = async (file: UploadFile) => {
+  try {
+    if (!file.raw) throw new Error('未找到上传文件内容')
+    isDocumentProcessing.value = true
+    const extension = file.name.split('.').pop()?.toLowerCase()
+    const title = filenameWithoutExtension(file.name)
+    if (extension === 'txt') {
+      await saveImportedNote(title, plainTextToTiptap(await file.raw.text()), {
+        kind: 'text', filename: file.name, importedAt: new Date().toISOString(),
+      })
+      toast.success('TXT 文件已导入并加入知识库')
+    } else if (extension === 'pdf') {
+      const pdf = await pdfjsLib.getDocument({ data: await file.raw.arrayBuffer() }).promise
+      const pages: string[] = []
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+        const page = await pdf.getPage(pageNumber)
+        const text = await page.getTextContent()
+        pages.push(text.items.map((item) => 'str' in item ? item.str : '').join(' '))
+      }
+      const content: JSONContent = {
+        type: 'doc',
+        content: pages.flatMap((page, index) => [
+          { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text: `第 ${index + 1} 页` }] },
+          ...((plainTextToTiptap(page).content || []) as JSONContent[]),
+        ]),
+      }
+      await saveImportedNote(title, content, { kind: 'pdf', filename: file.name, importedAt: new Date().toISOString() })
+      toast.success('PDF 文件已导入并加入知识库')
+    } else {
+      throw new Error('仅支持 PDF 或 TXT 文件')
+    }
+    dialogVisible.value = false
+  } catch (error) {
+    console.error('文档导入失败:', error)
+    toast.error('文档导入失败: ' + getErrorMessage(error))
+  } finally {
+    isDocumentProcessing.value = false
   }
 }
 

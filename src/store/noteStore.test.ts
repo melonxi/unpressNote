@@ -48,6 +48,34 @@ test('new root notes appear at the root and use the public trash path', async ()
   assert.equal(store.trashNotes.some(note => note.id === noteId), true)
 })
 
+test('imported notes persist provenance and enter the knowledge index before returning', async () => {
+  await Dexie.delete('NotesDB')
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: createMemoryStorage() })
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      addEventListener: () => {}, removeEventListener: () => {},
+      electronAPI: {
+        initializeVectorStores: async () => true,
+        addDocumentToVectorStore: async () => ({ indexedChunks: 1 }),
+        addDocumentToVectorStoreCached: async () => ({ indexedChunks: 1 }),
+        removeDocumentsFromVectorStore: async () => true,
+      },
+    },
+  })
+  setActivePinia(createPinia())
+  const store = useNoteStore()
+  const noteId = await store.createNote('0', '导入的文档', {
+    content: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: '可检索正文' }] }] },
+    isInKnowledgeBase: true,
+    source: { kind: 'text', filename: 'demo.txt', importedAt: '2026-07-27T00:00:00.000Z' },
+  })
+
+  assert.equal(store.noteTreeMap[noteId]?.is_in_knowledge_base, true)
+  assert.equal(store.noteTreeMap[noteId]?.source?.filename, 'demo.txt')
+  assert.equal(store.knowledgeIndexSyncStatus[noteId]?.phase, 'ready')
+})
+
 test('knowledge notes follow content, title, trash, and restore index lifecycle', async () => {
   await Dexie.delete('NotesDB')
   const indexedBatches: unknown[][] = []

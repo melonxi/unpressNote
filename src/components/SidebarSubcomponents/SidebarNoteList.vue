@@ -62,6 +62,7 @@
           :selection-mode="noteStore.isSelectionMode"
           :expanded-note-ids="visibleExpandedNodes"
           :processing-note-ids="noteStore.processingNotes"
+          :knowledge-index-status="noteStore.knowledgeIndexSyncStatus"
           @open="openNote"
           @toggle-expanded="toggleExpanded"
           @toggle-selection="toggleSelection"

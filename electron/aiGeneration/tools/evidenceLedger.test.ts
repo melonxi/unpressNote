@@ -146,15 +146,17 @@ test('Evidence Ledger enforces operation-specific hard limits before another too
   assert.equal(blockedRetrieval.budget.retrievalAttemptsRemaining, 0)
 })
 
-test('Evidence Ledger stops repeated no-progress calls and failed retries with distinct reasons', () => {
+test('Evidence Ledger tracks no-progress diagnostically but only hard-stops failed retries', () => {
   const noProgress = createEvidenceLedger({
     budgets: { maxToolCalls: 10, maxConsecutiveNoProgress: 2, maxFailedAttempts: 5 },
   })
   assert.equal(noProgress.consumeAccess({ toolName: 'testTool' }).ok, true)
   assert.equal(noProgress.consumeAccess({ toolName: 'testTool' }).ok, true)
-  const noProgressBlocked = noProgress.consumeAccess({ toolName: 'testTool' })
-  assert.equal(noProgressBlocked.ok, false)
-  assert.equal(noProgressBlocked.reason, 'no_progress')
+  const thirdStrategy = noProgress.consumeAccess({ toolName: 'differentTool' })
+  assert.equal(thirdStrategy.ok, true)
+  assert.equal(thirdStrategy.reason, null)
+  assert.equal(thirdStrategy.budget.noProgressThresholdReached, true)
+  assert.equal(thirdStrategy.budget.exhausted, false)
 
   const failures = createEvidenceLedger({
     budgets: { maxToolCalls: 10, maxConsecutiveNoProgress: 5, maxFailedAttempts: 1 },
@@ -165,6 +167,75 @@ test('Evidence Ledger stops repeated no-progress calls and failed retries with d
   const failureBlocked = failures.consumeAccess()
   assert.equal(failureBlocked.ok, false)
   assert.equal(failureBlocked.reason, 'failed_attempts')
+})
+
+test('Evidence Ledger keeps one-loop fallback capacity after an empty context read plus empty search', () => {
+  const ledger = createEvidenceLedger({
+    sessionId: 'agent-loop-2',
+    budgets: {
+      maxToolCalls: 3,
+      maxRetrievalAttempts: 2,
+      maxContextReads: 1,
+      maxConsecutiveNoProgress: 2,
+    },
+  })
+
+  assert.equal(ledger.consumeAccess({ toolName: 'getContext', contextReads: 1 }).ok, true)
+  const contextRead = ledger.beginAttempt({ toolName: 'getContext', query: 'note-id' })
+  ledger.commitAttempt(contextRead.attemptId, { evidence: [], returned: 0 })
+
+  assert.equal(ledger.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 }).ok, true)
+  const search = ledger.beginAttempt({ toolName: 'searchKnowledge', query: '大模型架构技术 训练 推理优化' })
+  ledger.commitAttempt(search.attemptId, { evidence: [], returned: 0 })
+
+  const budget = ledger.getBudgetSnapshot()
+  assert.equal(budget.toolCallsUsed, 2)
+  assert.equal(budget.toolCallsRemaining, 1)
+  assert.equal(budget.noProgressThresholdReached, true)
+  assert.equal(budget.limitReached, false)
+  assert.equal(budget.exhausted, false)
+  assert.equal(budget.exhaustionReason, null)
+})
+
+test('Evidence Ledger budget state is independent for consecutive agent loops in one conversation', () => {
+  const firstLoop = createEvidenceLedger({
+    sessionId: 'agent-loop-1',
+    budgets: { maxToolCalls: 3, maxConsecutiveNoProgress: 1 },
+  })
+  assert.equal(firstLoop.consumeAccess({ toolName: 'searchKnowledge' }).ok, true)
+  const firstSearch = firstLoop.beginAttempt({ toolName: 'searchKnowledge', query: 'first question' })
+  firstLoop.commitAttempt(firstSearch.attemptId, { evidence: [], returned: 0 })
+  assert.equal(firstLoop.getBudgetSnapshot().noProgressThresholdReached, true)
+  assert.equal(firstLoop.getBudgetSnapshot().exhaustionReason, null)
+
+  const secondLoop = createEvidenceLedger({
+    sessionId: 'agent-loop-2',
+    budgets: { maxToolCalls: 3, maxConsecutiveNoProgress: 1 },
+  })
+  const secondBudget = secondLoop.getBudgetSnapshot()
+
+  assert.equal(secondBudget.toolCallsUsed, 0)
+  assert.equal(secondBudget.toolCallsRemaining, 3)
+  assert.equal(secondBudget.consecutiveNoProgress, 0)
+  assert.equal(secondBudget.exhausted, false)
+  assert.equal(secondBudget.exhaustionReason, null)
+})
+
+test('using the final allowed call reaches a limit without claiming that a call was rejected', () => {
+  const ledger = createEvidenceLedger({ budgets: { maxToolCalls: 1 } })
+
+  const allowed = ledger.consumeAccess({ toolName: 'searchKnowledge' })
+  assert.equal(allowed.ok, true)
+  assert.equal(allowed.budget.limitReached, true)
+  assert.equal(allowed.budget.limitReason, 'tool_calls')
+  assert.equal(allowed.budget.rejectionOccurred, false)
+  assert.equal(allowed.budget.exhausted, false)
+
+  const rejected = ledger.consumeAccess({ toolName: 'searchExact' })
+  assert.equal(rejected.ok, false)
+  assert.equal(rejected.budget.rejectionOccurred, true)
+  assert.equal(rejected.budget.exhausted, true)
+  assert.equal(rejected.budget.exhaustionReason, 'tool_calls')
 })
 
 test('Evidence Ledger does not score parallel running attempts as no progress', () => {

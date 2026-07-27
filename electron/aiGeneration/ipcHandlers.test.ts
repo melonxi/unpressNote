@@ -91,10 +91,9 @@ test('prepareStep 始终用 auto，写工具要等到有授权笔记之后才开
   assert.deepEqual(afterProposal.activeTools, [])
 })
 
-test('prepareStep hard-stops on budget, deadline, or no-progress state', () => {
+test('prepareStep hard-stops on hard budget or deadline state', () => {
   for (const stoppedState of [
     { budgetExhausted: true, noProgress: false, deadlineExceeded: false },
-    { budgetExhausted: true, noProgress: true, deadlineExceeded: false },
     { budgetExhausted: true, noProgress: false, deadlineExceeded: true },
   ]) {
     const prepareStep = createAgenticPrepareStep({
@@ -109,6 +108,37 @@ test('prepareStep hard-stops on budget, deadline, or no-progress state', () => {
     })
     assert.deepEqual(prepareStep({ steps: [] }).activeTools, [])
   }
+})
+
+test('prepareStep routes repeated empty results to an unused deterministic fallback', () => {
+  const prepareStep = createAgenticPrepareStep({
+    session: {
+      getRuntimeState: () => ({
+        hasKnowledgeAttempt: true,
+        hasEvidence: false,
+        budgetExhausted: false,
+        noProgress: true,
+        deadlineExceeded: false,
+        authorizedNoteIds: [],
+      }),
+      getBudgetSnapshot: () => ({
+        profile: { id: 'lookup' },
+        retrievalAttemptsRemaining: 2,
+        contextReadsRemaining: 1,
+        enumerationPagesRemaining: 2,
+      }),
+    },
+    initialTools: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments', 'proposeCreateNote'],
+  })
+
+  const prepared = prepareStep({
+    steps: [
+      { toolResults: [{ toolName: 'getContext', output: { status: 'not_found' } }] },
+      { toolResults: [{ toolName: 'searchKnowledge', output: { evidence: [] } }] },
+    ],
+  })
+
+  assert.deepEqual(prepared.activeTools, ['searchExact', 'proposeCreateNote'])
 })
 
 test('prepareStep hides exhausted tool categories before the model can make a rejected call', () => {

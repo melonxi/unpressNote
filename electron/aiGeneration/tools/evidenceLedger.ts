@@ -135,6 +135,13 @@ export interface EvidenceBudgetSnapshot {
   consecutiveNoProgress: number
   maxConsecutiveNoProgress: number
   deadlineRemainingMs: number | null
+  /** Capacity has reached a hard stop, so prepareStep should stop offering tools. */
+  limitReached: boolean
+  limitReason: BudgetExhaustionReason | null
+  /** A tool actually tried to run after a hard limit and was rejected. */
+  rejectionOccurred: boolean
+  /** Diagnostic only. Empty results do not consume or terminate the whole run. */
+  noProgressThresholdReached: boolean
   exhausted: boolean
   exhaustionReason: BudgetExhaustionReason | null
 }
@@ -510,16 +517,18 @@ export function createEvidenceLedger({
       : consecutiveNoProgress + 1
   }
 
-  function deriveGlobalExhaustionReason(): BudgetExhaustionReason | null {
+  function deriveGlobalLimitReason(): BudgetExhaustionReason | null {
     if (deadlineRemainingMs() === 0) return 'deadline'
     if (toolCallsUsed >= limits.maxToolCalls) return 'tool_calls'
     if (failedAttemptsUsed >= limits.maxFailedAttempts) return 'failed_attempts'
-    if (projectedNoProgress() >= limits.maxConsecutiveNoProgress) return 'no_progress'
     return null
   }
 
   function getBudgetSnapshot(): EvidenceBudgetSnapshot {
-    const exhaustionReason = deriveGlobalExhaustionReason() || lastExhaustionReason
+    const limitReason = deriveGlobalLimitReason()
+    const exhaustionReason = lastExhaustionReason || (limitReason === 'deadline' ? 'deadline' : null)
+    const noProgressThresholdReached = limits.maxConsecutiveNoProgress > 0
+      && projectedNoProgress() >= limits.maxConsecutiveNoProgress
     return {
       profile: { ...normalizedBudgetProfile },
       toolCallsUsed,
@@ -546,6 +555,10 @@ export function createEvidenceLedger({
       consecutiveNoProgress: projectedNoProgress(),
       maxConsecutiveNoProgress: limits.maxConsecutiveNoProgress,
       deadlineRemainingMs: deadlineRemainingMs(),
+      limitReached: Boolean(limitReason),
+      limitReason,
+      rejectionOccurred: lastExhaustionReason != null,
+      noProgressThresholdReached,
       exhausted: Boolean(exhaustionReason),
       exhaustionReason,
     }
@@ -566,7 +579,7 @@ export function createEvidenceLedger({
       request.enumerationPages,
       ['searchExact', 'listDocuments', 'queryNodes'].includes(toolName) ? 1 : 0,
     )
-    const reason = deriveGlobalExhaustionReason()
+    const reason = deriveGlobalLimitReason()
       || (retrievalAttemptsUsed + requestedRetrievalAttempts > limits.maxRetrievalAttempts ? 'retrieval_attempts' : null)
       || (contextReadsUsed + requestedContextReads > limits.maxContextReads ? 'context_reads' : null)
       || (enumerationPagesUsed + requestedEnumerationPages > limits.maxEnumerationPages ? 'enumeration_pages' : null)
@@ -783,19 +796,17 @@ export function createEvidenceLedger({
 
   function getRuntimeState(): EvidenceRuntimeState {
     const budget = getBudgetSnapshot()
-    const stopReason = budget.exhaustionReason === 'deadline'
+    const stopReason = budget.limitReason === 'deadline'
       ? 'deadline'
-      : budget.exhaustionReason === 'no_progress'
-        ? 'no_progress'
-        : budget.exhausted
+      : budget.limitReached || budget.exhausted
           ? 'budget'
           : null
     return {
       hasKnowledgeAttempt: attempts.some((attempt) => isKnowledgeTool(attempt.toolName)),
       hasEvidence: evidenceItems.length > 0,
-      budgetExhausted: budget.exhausted,
-      noProgress: budget.exhaustionReason === 'no_progress',
-      deadlineExceeded: budget.exhaustionReason === 'deadline',
+      budgetExhausted: budget.limitReached || budget.exhausted,
+      noProgress: budget.noProgressThresholdReached,
+      deadlineExceeded: budget.limitReason === 'deadline',
       stopReason,
       authorizedNoteIds: [...authorizedNoteIds].sort(),
     }

@@ -452,6 +452,10 @@ function emptyBudget(): EvidenceBudgetSnapshot {
     consecutiveNoProgress: 0,
     maxConsecutiveNoProgress: 0,
     deadlineRemainingMs: null,
+    limitReached: false,
+    limitReason: null,
+    rejectionOccurred: false,
+    noProgressThresholdReached: false,
     exhausted: false,
     exhaustionReason: null,
   }
@@ -590,10 +594,22 @@ export function buildSearchKnowledgeTool({
           budget,
         }))
       }
+      let queries = normalized.queries
+      const budgetErrors: RecordValue[] = []
       if (session) {
+        const retrievalRemaining = session.getBudgetSnapshot().retrievalAttemptsRemaining
+        if (retrievalRemaining > 0 && queries.length > retrievalRemaining) {
+          const omitted = queries.length - retrievalRemaining
+          queries = queries.slice(0, retrievalRemaining)
+          budgetErrors.push({
+            code: 'BUDGET_RETRIEVAL_ATTEMPTS_TRUNCATED',
+            message: `${omitted} queries were omitted to fit the remaining retrieval budget`,
+            omitted,
+          })
+        }
         const access = session.consumeAccess({
           toolName: 'searchKnowledge',
-          retrievalAttempts: normalized.queries.length,
+          retrievalAttempts: queries.length,
         })
         if (!access.ok) {
           return present(resultEnvelope({
@@ -607,10 +623,10 @@ export function buildSearchKnowledgeTool({
             budget: access.budget,
           }))
         }
-        session.setQuestion(normalized.queries.map((query) => query.text).join('\n'), { overwrite: false })
+        session.setQuestion(queries.map((query) => query.text).join('\n'), { overwrite: false })
       }
 
-      const attempts = normalized.queries.map((query) => (
+      const attempts = queries.map((query) => (
         session?.beginAttempt({
           toolName: 'searchKnowledge',
           strategy: 'hybrid',
@@ -619,7 +635,7 @@ export function buildSearchKnowledgeTool({
         }) || null
       ))
 
-      const outcomes: QueryOutcome[] = await Promise.all(normalized.queries.map(async (query, index) => {
+      const outcomes: QueryOutcome[] = await Promise.all(queries.map(async (query, index) => {
         const startedAt = now()
         const deadline = withDeadlineSignal(
           signal,
@@ -712,12 +728,15 @@ export function buildSearchKnowledgeTool({
       return present(resultEnvelope({
         executionStatus: failed.length
           ? successful.length ? 'partial' : 'error'
-          : 'ok',
-        errors: failed.map((outcome) => ({
-          queryId: outcome.query.queryId,
-          code: 'RETRIEVAL_FAILED',
-          message: errorMessage(outcome.error),
-        })),
+          : budgetErrors.length ? 'partial' : 'ok',
+        errors: [
+          ...budgetErrors,
+          ...failed.map((outcome) => ({
+            queryId: outcome.query.queryId,
+            code: 'RETRIEVAL_FAILED',
+            message: errorMessage(outcome.error),
+          })),
+        ],
         queries: outcomes.map((outcome) => outcome.execution),
         kPerQuery,
         evidence,

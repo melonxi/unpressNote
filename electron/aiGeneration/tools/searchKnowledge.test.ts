@@ -113,6 +113,42 @@ test('searchKnowledge executes bounded subgoal queries and preserves deduplicate
   assert.equal(session.getSnapshot().attempts.length, 2)
 })
 
+test('searchKnowledge runs the queries that fit instead of rejecting the whole batch', async () => {
+  const calls = []
+  const session = createEvidenceLedger({
+    budgets: {
+      maxToolCalls: 4,
+      maxRetrievalAttempts: 1,
+      maxConsecutiveNoProgress: 2,
+    },
+  })
+  const tool = buildSearchKnowledgeTool({
+    tool: passthroughTool,
+    z,
+    session,
+    ragVector: {
+      async performRAG(queries) {
+        calls.push(queries)
+        return []
+      },
+    },
+    toEvidenceList: (results) => results,
+  })
+
+  const result = await tool.execute({
+    queries: [
+      { queryId: 'q1', text: 'first' },
+      { queryId: 'q2', text: 'second' },
+    ],
+  })
+
+  assert.equal(result.execution.status, 'partial')
+  assert.equal(result.execution.errors[0].code, 'BUDGET_RETRIEVAL_ATTEMPTS_TRUNCATED')
+  assert.deepEqual(calls, [['first']])
+  assert.equal(session.getBudgetSnapshot().retrievalAttemptsUsed, 1)
+  assert.equal(session.getBudgetSnapshot().rejectionOccurred, false)
+})
+
 test('searchKnowledge returns partial execution facts without readiness or next-action fields', async () => {
   const tool = buildSearchKnowledgeTool({
     tool: passthroughTool,

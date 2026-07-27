@@ -37,6 +37,7 @@ const { createMcpController } = require('./mcp/controller');
 const { registerMcpIpc } = require('./mcp/ipc');
 const { createProposalBridge } = require('./mcp/proposalBridge');
 const { createNoteRetrievalService } = require('./knowledge/noteRetrievalService');
+const { createAiSecretStore } = require('./security/aiSecretStore');
 
 import type { BrowserWindow as ElectronBrowserWindow } from 'electron'
 
@@ -323,8 +324,59 @@ app.whenReady().then(() => {
     }
   });
 
+  const aiSecretStore = createAiSecretStore({
+    filePath: path.join(userDataDir, 'ai-secrets.json'),
+    safeStorage,
+  });
+  const resolveGenerationProfile = (profile: unknown) => {
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) {
+      throw new Error('A valid AI profile is required')
+    }
+    const resolved = JSON.parse(JSON.stringify(profile)) as Record<string, any>
+    const profileId = typeof resolved.id === 'string' ? resolved.id : ''
+    if (!profileId) throw new Error('AI profile is missing an id')
+    const interfaceType = resolved.interfaceType
+    const endpointKey = interfaceType === 'anthropic' ? 'anthropic'
+      : interfaceType === 'openaiCompatible' || interfaceType === 'openai' ? 'openaiCompatible'
+        : null
+    if (!endpointKey) return resolved
+    const endpoint = resolved[endpointKey] && typeof resolved[endpointKey] === 'object'
+      ? resolved[endpointKey]
+      : {}
+    const legacyApiKey = typeof endpoint.apiKey === 'string' ? endpoint.apiKey : ''
+    let apiKey = aiSecretStore.get(profileId)
+    if (!apiKey && legacyApiKey) {
+      aiSecretStore.set(profileId, legacyApiKey)
+      apiKey = legacyApiKey
+    }
+    if (!apiKey) throw new Error('No API key is saved for this AI profile')
+    for (const name of ['openai', 'openaiCompatible', 'anthropic', 'azureOpenai']) {
+      if (resolved[name] && typeof resolved[name] === 'object') resolved[name].apiKey = ''
+    }
+    resolved[endpointKey] = { ...endpoint, apiKey }
+    return resolved
+  };
+  ipcMain.handle('aiSecrets:set', (_event: unknown, payload: unknown) => {
+    const value = payload && typeof payload === 'object' ? payload as { profileId?: unknown; apiKey?: unknown } : {}
+    if (typeof value.profileId !== 'string' || typeof value.apiKey !== 'string') throw new Error('Invalid API key payload')
+    aiSecretStore.set(value.profileId, value.apiKey)
+    return { profileId: value.profileId, hasApiKey: true }
+  });
+  ipcMain.handle('aiSecrets:delete', (_event: unknown, payload: unknown) => {
+    const profileId = payload && typeof payload === 'object' ? (payload as { profileId?: unknown }).profileId : null
+    if (typeof profileId !== 'string') throw new Error('Invalid profile id')
+    aiSecretStore.delete(profileId)
+    return { profileId, hasApiKey: false }
+  });
+  ipcMain.handle('aiSecrets:status', (_event: unknown, payload: unknown) => {
+    const profileId = payload && typeof payload === 'object' ? (payload as { profileId?: unknown }).profileId : null
+    if (typeof profileId !== 'string') throw new Error('Invalid profile id')
+    return { profileId, hasApiKey: aiSecretStore.has(profileId) }
+  });
+
   registerAiGenerationIpc(ipcMain, {
     getRagVector: () => ragVector,
+    resolveGenerationProfile,
   });
 
   /**

@@ -48,6 +48,12 @@
         class="note-tree-row__status is-loading"
         aria-label="正在加入知识库"
       />
+      <AlertCircle
+        v-else-if="knowledgeIndexStatus[note.id]?.phase === 'failed'"
+        class="note-tree-row__status is-failed"
+        :title="knowledgeIndexStatus[note.id]?.error || '知识索引同步失败'"
+        aria-label="知识索引同步失败"
+      />
       <CircleCheck
         v-else-if="note.is_in_knowledge_base"
         class="note-tree-row__status is-ready"
@@ -119,6 +125,7 @@
         :selection-mode="selectionMode"
         :expanded-note-ids="expandedNoteIds"
         :processing-note-ids="processingNoteIds"
+        :knowledge-index-status="knowledgeIndexStatus"
         @open="$emit('open', $event)"
         @toggle-expanded="$emit('toggle-expanded', $event)"
         @toggle-selection="$emit('toggle-selection', $event)"
@@ -131,9 +138,10 @@
 </template>
 
 <script setup lang="ts">
-import { CircleCheck, Copy, Database, DatabaseZap, EllipsisVertical, FilePenLine, Folder, FolderInput, FolderOpen, Link2, LoaderCircle, Plus, RefreshCcwDot, Star, StickyNote, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, CircleCheck, Copy, Database, DatabaseZap, EllipsisVertical, FilePenLine, Folder, FolderInput, FolderOpen, Link2, LoaderCircle, Plus, RefreshCcwDot, Star, StickyNote, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { TreeNote } from '@/store/noteStore'
+import type { KnowledgeIndexSyncStatus } from '@/services/knowledgeIndexSync/knowledgeIndexSyncCoordinator'
 import { useDetailsMenu } from '@/composables/useDetailsMenu'
 
 export type NoteTreeCommand =
@@ -162,6 +170,7 @@ const props = defineProps<{
   selectionMode: boolean
   expandedNoteIds: Record<string, boolean>
   processingNoteIds: Set<string>
+  knowledgeIndexStatus: Record<string, KnowledgeIndexSyncStatus>
 }>()
 
 const emit = defineEmits<{
@@ -319,6 +328,10 @@ function runCommand(command: NoteTreeCommand, event: Event): void {
 .note-tree-row__status.is-loading {
   color: var(--foreground-muted);
   animation: note-tree-spin 1s linear infinite;
+}
+
+.note-tree-row__status.is-failed {
+  color: var(--danger-text);
 }
 
 .note-tree-row__actions {

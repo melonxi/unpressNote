@@ -236,37 +236,77 @@
               </div>
               <Text
                 :text="message.content"
+                :citations="getRagSources(message)"
                 :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
+                @citation-click="handleInlineCitationClick(message, $event)"
               />
             </template>
-            
-            <!-- 直接显示 RAG 信息 -->
-            <div v-if="message.role === 'assistant' && getRagSources(message).length" class="rag-info">
+
+            <section v-if="message.role === 'assistant' && getRagSources(message).length" class="evidence-section">
               <div v-if="message.citationValidation?.invalidCitationIds?.length" class="citation-warning">
                 存在无效引用：{{ message.citationValidation.invalidCitationIds.map(id => `[${id}]`).join(' ') }}
               </div>
-              <div v-for="(groupedInfo, noteId) in groupRagInfoByNoteId(getRagSources(message))" :key="noteId" class="rag-group">
-                <div class="rag-group-header">
-                  <div class="title-section">
-                    <h4 class="rag-note-title clickable" @click="openAndNavigateToNote(noteId)">
-                      {{ groupedInfo[0].noteTitle }}
-                    </h4>
-                  </div>
-                  <div class="rag-items">
-                    <div v-for="(info, infoIndex) in groupedInfo" :key="infoIndex" class="rag-item">
-                      <!-- 纯文本预览用原生 title 即可。原来的 el-tooltip 会往上方弹一个
-                           el-popper 浮层盖住来源标题，对比度审计因此把「文字压在浮层底色上」
-                           算成 1.00:1；换掉后浮层消失，也顺手退役一个 EP 组件。 -->
-                      <span class="rag-score" :title="info.preview" @click="showRagDetails(info)">
-                        <template v-if="info.citationId">[{{ info.citationId }}]</template>
-                        {{ info.headingLabel || `Chunk ${info.chunkIndex ?? infoIndex + 1}` }}
-                        <span v-if="info.score != null && Number.isFinite(info.score)">({{ info.score.toFixed(3) }})</span>
+
+              <div v-if="getCitedSources(message).length" class="answer-evidence">
+                <div class="evidence-section-header">
+                  <span>回答依据</span>
+                  <span class="evidence-count">{{ getCitedSources(message).length }} 条</span>
+                </div>
+                <div class="answer-evidence-list">
+                  <article
+                    v-for="info in getCitedSources(message)"
+                    :key="getEvidenceKey(info)"
+                    class="answer-evidence-card"
+                  >
+                    <button class="evidence-card-main" type="button" @click="showRagDetails(info)">
+                      <span class="evidence-citation-id">[{{ info.citationId }}]</span>
+                      <span class="evidence-card-copy">
+                        <span class="evidence-source-line">
+                          <strong>{{ info.noteTitle }}</strong>
+                          <span v-if="formatEvidenceLocation(info)">{{ formatEvidenceLocation(info) }}</span>
+                        </span>
+                        <span class="evidence-preview">{{ formatEvidencePreview(info) }}</span>
                       </span>
-                    </div>
-                  </div>
+                    </button>
+                    <button
+                      class="evidence-open-note"
+                      type="button"
+                      :aria-label="`打开笔记 ${info.noteTitle}`"
+                      @click="openAndNavigateToNote(info.noteId)"
+                    >
+                      打开笔记 <ArrowRight :size="13" />
+                    </button>
+                  </article>
                 </div>
               </div>
-            </div>
+
+              <div v-else-if="!message.streaming" class="evidence-not-used">
+                本次回答没有采用检索片段作为结论依据。
+              </div>
+
+              <details v-if="getCandidateSources(message).length" class="retrieval-candidates">
+                <summary>
+                  检索候选
+                  <span>{{ getCandidateSources(message).length }} 条未用于回答</span>
+                </summary>
+                <div class="retrieval-candidate-list">
+                  <button
+                    v-for="info in getCandidateSources(message)"
+                    :key="getEvidenceKey(info)"
+                    class="retrieval-candidate"
+                    type="button"
+                    @click="showRagDetails(info)"
+                  >
+                    <span v-if="info.citationId" class="candidate-citation-id">[{{ info.citationId }}]</span>
+                    <span class="candidate-source">
+                      <strong>{{ info.noteTitle }}</strong>
+                      <span v-if="formatEvidenceLocation(info)">{{ formatEvidenceLocation(info) }}</span>
+                    </span>
+                    <span class="candidate-preview">{{ formatEvidencePreview(info) }}</span>
+                  </button>
+                </div>
+              </details>
+            </section>
           </div>
         </div>
       </template>
@@ -409,17 +449,26 @@
     <!-- 新增：RAG 详情对话框 -->
     <el-dialog
       v-model="ragDetailsVisible"
-      title="检索详情"
-      width="50%"
+      title="证据详情"
+      width="min(680px, 86vw)"
       :before-close="handleCloseRagDetails"
     >
-      <div v-if="selectedRagInfo">
-        <p><strong>笔记标题：</strong>{{ selectedRagInfo.noteTitle }}</p>
-        <p v-if="selectedRagInfo.citationId"><strong>引用编号：</strong>[{{ selectedRagInfo.citationId }}]</p>
-        <p v-if="selectedRagInfo.chunkId"><strong>Chunk ID：</strong>{{ selectedRagInfo.chunkId }}</p>
-        <p v-if="selectedRagInfo.headingLabel"><strong>标题路径：</strong>{{ selectedRagInfo.headingLabel }}</p>
-        <p v-if="selectedRagInfo.score != null && Number.isFinite(selectedRagInfo.score)"><strong>分数：</strong>{{ selectedRagInfo.score.toFixed(3) }}</p>
-        <p><strong>完整内容：</strong>{{ selectedRagInfo.content }}</p>
+      <div v-if="selectedRagInfo" class="evidence-detail">
+        <div class="evidence-detail-source">
+          <span v-if="selectedRagInfo.citationId" class="evidence-citation-id">[{{ selectedRagInfo.citationId }}]</span>
+          <div>
+            <strong>{{ selectedRagInfo.noteTitle }}</strong>
+            <p v-if="formatEvidenceLocation(selectedRagInfo)">{{ formatEvidenceLocation(selectedRagInfo) }}</p>
+          </div>
+        </div>
+        <div class="evidence-detail-content">{{ selectedRagInfo.content }}</div>
+        <div class="evidence-detail-meta">
+          <span v-if="selectedRagInfo.chunkId">Chunk ID：{{ selectedRagInfo.chunkId }}</span>
+          <span v-if="selectedRagInfo.score != null && Number.isFinite(selectedRagInfo.score)">检索分数：{{ selectedRagInfo.score.toFixed(3) }}</span>
+        </div>
+        <div class="evidence-detail-actions">
+          <el-button @click="openSelectedEvidenceNote">打开原笔记</el-button>
+        </div>
       </div>
     </el-dialog>
   </div>
@@ -452,6 +501,12 @@ import emitter from '@/utils/eventBus'
 import { useRouter } from 'vue-router'
 import { htmlToJson, markdownToHtml } from '@/utils/editor'
 import { diffWords, tokenize, type DiffSegment } from '@/components/EditorCore/extensions/AiRewrite/diffWords'
+import {
+  citationEvidenceKey,
+  collectMessageEvidence,
+  normalizeCitationId,
+  partitionCitationEvidence,
+} from '@/rag/citation/presentation'
 import ComposerCommandPalette from './ComposerCommandPalette.vue'
 import {
   applyTrigger,
@@ -811,26 +866,54 @@ onBeforeUnmount(() => {
 // 会话总结不再有手动入口：docChatStore.setCurrentDocChat 切换会话时会自动总结，
 // 而总结的真实用途是喂给标题生成和相似笔记检索，不是给用户读的。
 
-// 新增：将 RAG 信息按 noteId 分组
-const groupRagInfoByNoteId = (ragInfo: Citation[]): Record<string, Citation[]> => {
-  return ragInfo.reduce<Record<string, Citation[]>>((acc, info) => {
-    const noteId = info.noteId || 'unknown'
-    if (!acc[noteId]) {
-      acc[noteId] = [];
-    }
-    acc[noteId].push(info);
-    return acc;
-  }, {});
-};
-
 const getRagSources = (message: DocChatMessage): Citation[] => {
-  if (Array.isArray(message?.citations) && message.citations.length > 0) {
-    return message.citations
+  return collectMessageEvidence(message)
+}
+
+const getEvidenceKey = (info: Citation): string => citationEvidenceKey(info)
+
+/*
+ * 回答依据只取正文实际出现的 citationId。其余召回片段保留为检索候选，
+ * 避免把“被检索到”误呈现成“支撑了最终回答”。
+ */
+const getCitedSources = (message: DocChatMessage): Citation[] => {
+  return partitionCitationEvidence(message.content, getRagSources(message)).cited
+}
+
+const getCandidateSources = (message: DocChatMessage): Citation[] => {
+  return partitionCitationEvidence(message.content, getRagSources(message)).candidates
+}
+
+const formatEvidenceLocation = (info: Citation): string => {
+  if (info.headingLabel) return info.headingLabel
+  if (Array.isArray(info.headingPath)) return info.headingPath.filter(Boolean).join(' / ')
+  return ''
+}
+
+const formatEvidencePreview = (info: Citation): string => {
+  const compact = String(info.preview || info.content || '').replace(/\s+/g, ' ').trim()
+  return compact.length <= 220 ? compact : `${compact.slice(0, 219)}…`
+}
+
+const handleInlineCitationClick = (
+  message: DocChatMessage,
+  citationId: number,
+): void => {
+  const info = getRagSources(message).find(
+    (source) => normalizeCitationId(source.citationId) === citationId,
+  )
+  if (!info) {
+    toast.warning(`引用 [${citationId}] 没有对应的证据`)
+    return
   }
-  if (Array.isArray(message?.ragInfo)) {
-    return message.ragInfo
-  }
-  return []
+  showRagDetails(info)
+}
+
+const openSelectedEvidenceNote = async (): Promise<void> => {
+  const noteId = selectedRagInfo.value?.noteId
+  if (!noteId) return
+  handleCloseRagDetails()
+  await openAndNavigateToNote(noteId)
 }
 
 // 新增：RAG 详情相关的状态和方法
@@ -2804,6 +2887,283 @@ h4.rag-note-title {
   padding: 0.5rem 1rem 0;
 }
 
+.evidence-section {
+  display: flex;
+  margin-top: 1rem;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.evidence-section .citation-warning {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--danger-text);
+  border-radius: var(--radius-component);
+  background: color-mix(in oklab, var(--danger-text) 6%, var(--background));
+  color: var(--danger-text);
+  font-size: var(--app-text-xs);
+}
+
+.answer-evidence {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.evidence-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.evidence-count {
+  color: var(--foreground-muted);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.answer-evidence-list,
+.retrieval-candidate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.answer-evidence-card {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component);
+  background: var(--foreground-2);
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.answer-evidence-card:hover {
+  border-color: color-mix(in oklab, var(--accent) 35%, var(--foreground-10));
+  background: color-mix(in oklab, var(--accent) 4%, var(--background));
+}
+
+.evidence-card-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.7rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.evidence-citation-id,
+.candidate-citation-id {
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: var(--app-text-xs);
+  font-weight: 700;
+}
+
+.evidence-card-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.evidence-source-line {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-size: var(--app-text-xs);
+}
+
+.evidence-source-line strong {
+  overflow: hidden;
+  flex: 0 1 auto;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-source-line > span {
+  overflow: hidden;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evidence-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.evidence-open-note {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: center;
+  gap: 0.2rem;
+  margin-right: 0.65rem;
+  padding: 0.3rem 0.4rem;
+  border: 0;
+  border-radius: var(--radius-component-sm);
+  background: transparent;
+  color: var(--foreground-subtle);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--app-text-2xs);
+}
+
+.evidence-open-note:hover,
+.evidence-open-note:focus-visible {
+  background: var(--foreground-5);
+  color: var(--accent);
+  outline: none;
+}
+
+.evidence-not-used {
+  padding: 0.65rem 0.75rem;
+  border: 1px dashed var(--foreground-10);
+  border-radius: var(--radius-component);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+}
+
+.retrieval-candidates {
+  border-top: 1px solid var(--foreground-10);
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+}
+
+.retrieval-candidates summary {
+  padding: 0.55rem 0;
+  cursor: pointer;
+  font-weight: 600;
+  list-style-position: inside;
+}
+
+.retrieval-candidates summary span {
+  margin-left: 0.25rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+  font-weight: 400;
+}
+
+.retrieval-candidate {
+  display: grid;
+  grid-template-columns: auto minmax(0, 0.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: var(--radius-component-sm);
+  background: var(--foreground-2);
+  color: var(--foreground-muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.retrieval-candidate:hover,
+.retrieval-candidate:focus-visible {
+  background: var(--foreground-5);
+  outline: none;
+}
+
+.candidate-source {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.candidate-source strong,
+.candidate-source span,
+.candidate-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.candidate-source strong {
+  color: var(--foreground);
+  font-size: var(--app-text-xs);
+}
+
+.candidate-source span,
+.candidate-preview {
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.evidence-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.evidence-detail-source {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.evidence-detail-source > div {
+  min-width: 0;
+}
+
+.evidence-detail-source strong {
+  color: var(--foreground);
+}
+
+.evidence-detail-source p {
+  margin: 0.15rem 0 0;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-xs);
+}
+
+.evidence-detail-content {
+  max-height: min(46vh, 26rem);
+  overflow: auto;
+  padding: 0.85rem;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component);
+  background: var(--foreground-2);
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.evidence-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-2xs);
+}
+
+.evidence-detail-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 @keyframes agent-pulse {
   0%,
   100% {
@@ -2833,6 +3193,18 @@ h4.rag-note-title {
 
   .message.user {
     width: min(90%, 48rem);
+  }
+
+  .retrieval-candidate {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .candidate-preview {
+    display: none;
+  }
+
+  .evidence-open-note {
+    font-size: 0;
   }
 }
 

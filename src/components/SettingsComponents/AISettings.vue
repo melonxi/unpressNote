@@ -553,6 +553,7 @@ const {
 const searchQuery = ref('')
 const dialogVisible = ref(false)
 const isEditing = ref(false)
+const existingSecret = ref(false)
 type SettingsProfileType = 'chat' | 'autocomplete' | 'embedding'
 type ProfileForm = Omit<AiProfile, 'id' | 'createdAt' | 'updatedAt'> & {
   id?: string
@@ -627,9 +628,13 @@ const formRules = reactive({
   interfaceType: [{ required: true, message: '请选择接口类型', trigger: 'change' }],
   'openaiCompatible.model': [{ required: true, message: '请输入模型', trigger: 'blur' }],
   'openaiCompatible.baseURL': [{ required: true, message: '请输入基础URL', trigger: 'blur' }],
-  'openaiCompatible.apiKey': [{ required: true, message: '请输入API密钥', trigger: 'blur' }],
+  'openaiCompatible.apiKey': [{ validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+    callback(value || (isEditing.value && existingSecret.value) ? undefined : new Error('请输入API密钥'))
+  }, trigger: 'blur' }],
   'anthropic.model': [{ required: true, message: '请输入Anthropic模型', trigger: 'blur' }],
-  'anthropic.apiKey': [{ required: true, message: '请输入Anthropic API密钥', trigger: 'blur' }],
+  'anthropic.apiKey': [{ validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+    callback(value || (isEditing.value && existingSecret.value) ? undefined : new Error('请输入Anthropic API密钥'))
+  }, trigger: 'blur' }],
 })
 
 const currentPage = ref(1)
@@ -669,13 +674,15 @@ const totalProfiles = computed(() => {
 
 function showAddDialog(type: SettingsProfileType) {
   isEditing.value = false
+  existingSecret.value = false
   dialogVisible.value = true
   currentProfile.value = createProfileForm(type)
 }
 
-function editProfile(profile: AiProfile) {
+async function editProfile(profile: AiProfile) {
   isEditing.value = true
-  currentProfile.value = { ...profile }
+  currentProfile.value = JSON.parse(JSON.stringify(profile))
+  existingSecret.value = Boolean(await window.electronAPI?.aiSecrets.status(profile.id).then(result => result.hasApiKey).catch(() => false))
   dialogVisible.value = true
 }
 
@@ -686,6 +693,10 @@ async function saveProfile() {
   const valid = await form.validate().catch(() => false)
   if (valid) {
       const profileToSave = JSON.parse(JSON.stringify(toRaw(currentProfile.value))) as AiProfileInput
+      const profileId = profileToSave.id || `${profileToSave.provider || 'profile'}_${Date.now()}`
+      const apiKey = profileToSave.interfaceType === 'anthropic'
+        ? profileToSave.anthropic?.apiKey || ''
+        : profileToSave.openaiCompatible?.apiKey || ''
 
       if (!profileToSave.provider) {
         switch (profileToSave.interfaceType) {
@@ -701,12 +712,17 @@ async function saveProfile() {
         }
       }
 
-      console.log('准备保存的配置详情:', {
-        isEditing: isEditing.value,
-        profile: profileToSave
-      })
-
       try {
+        if (apiKey) {
+          if (!window.electronAPI?.aiSecrets) throw new Error('当前环境不支持安全保存 API 密钥')
+          await window.electronAPI.aiSecrets.set(profileId, apiKey)
+        }
+        profileToSave.id = profileId
+        if (profileToSave.openai) profileToSave.openai.apiKey = ''
+        if (profileToSave.openaiCompatible) profileToSave.openaiCompatible.apiKey = ''
+        if (profileToSave.anthropic) profileToSave.anthropic.apiKey = ''
+        if (profileToSave.azureOpenai) profileToSave.azureOpenai.apiKey = ''
+        profileToSave.apiKey = ''
         if (isEditing.value && profileToSave.id) {
           updateProfile(profileToSave.id, profileToSave)
           toast.success('AI配置已更新')
@@ -714,6 +730,7 @@ async function saveProfile() {
           addProfile(profileToSave)
           toast.success('新的AI配置已添加')
         }
+        existingSecret.value = Boolean(apiKey || existingSecret.value)
         dialogVisible.value = false
       } catch (error) {
         console.error('保存配置失败:', error)

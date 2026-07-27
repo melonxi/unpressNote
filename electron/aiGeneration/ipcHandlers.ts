@@ -12,6 +12,7 @@ const { buildListDocumentsTool } = require('./tools/listDocuments')
 const { normalizeCatalog } = require('./tools/knowledgeCatalog')
 const { createCorpusAccessSession } = require('./tools/corpusAccessSession')
 const { resolveAgenticTaskBudgetProfile } = require('./tools/taskBudgetProfile')
+const { dedupeRequestTools } = require('./tools/requestToolDeduper')
 const { deriveCompleteness } = require('./tools/assessmentEngine')
 const { runGroundedRetrieval } = require('./groundedRetrieval')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
@@ -84,6 +85,7 @@ interface KnowledgeCatalog {
 interface IpcRegistrationDependencies {
   getRagVector?: () => RagVectorLike | null | undefined
   getNoteTitle?: (noteId: unknown) => string
+  resolveGenerationProfile?: (profile: unknown) => unknown | Promise<unknown>
 }
 
 interface LoadedDependencies {
@@ -115,6 +117,7 @@ interface CorpusSnapshot {
 interface AgenticRuntimeSession {
   getRuntimeState(): {
     hasKnowledgeAttempt: boolean
+    hasEvidence: boolean
     budgetExhausted: boolean
     noProgress: boolean
     deadlineExceeded: boolean
@@ -146,6 +149,21 @@ function stepCreatedProposal(steps: unknown): boolean {
   ))
 }
 
+function usedToolNames(steps: unknown): Set<string> {
+  const used = new Set<string>()
+  for (const step of Array.isArray(steps) ? steps : []) {
+    const record = asRecord(step)
+    for (const entry of [
+      ...(Array.isArray(record.toolCalls) ? record.toolCalls as unknown[] : []),
+      ...(Array.isArray(record.toolResults) ? record.toolResults as unknown[] : []),
+    ]) {
+      const toolName = String(asRecord(entry).toolName || asRecord(entry).name || '').trim()
+      if (toolName) used.add(toolName)
+    }
+  }
+  return used
+}
+
 export function resolveAgenticContractVersion(value: unknown): 'v2' | 'v3' {
   if (value === 'v2' || value === 'v3') return value
   return process.env.AIDOC_AGENTIC_RAG_CONTRACT === 'v2' ? 'v2' : 'v3'
@@ -175,7 +193,6 @@ export function createAgenticPrepareStep({
     if (
       stepCreatedProposal(steps)
       || state.budgetExhausted
-      || state.noProgress
       || state.deadlineExceeded
     ) {
       return { activeTools: [], toolChoice: 'auto' as const }
@@ -220,7 +237,7 @@ export function createAgenticPrepareStep({
       'keywordSearchNotes',
     ])
     const deterministicTools = new Set(['searchExact', 'listDocuments', 'queryNodes'])
-    const activeTools = stableInitialTools.filter((toolName) => (
+    let activeTools = stableInitialTools.filter((toolName) => (
       !['proposeAppendToNote', 'proposeEditNote'].includes(toolName)
       || state.authorizedNoteIds.length > 0
     )).filter((toolName) => {
@@ -234,6 +251,30 @@ export function createAgenticPrepareStep({
       if (reserveLastRetrievalForDeterministicCheck && semanticRetrievalTools.has(toolName)) return false
       return true
     })
+    if (state.noProgress && !state.hasEvidence) {
+      const used = usedToolNames(steps)
+      const semanticUsed = ['searchKnowledge', 'searchNotes', 'keywordSearchNotes']
+        .some((toolName) => used.has(toolName))
+      const fallbackOrder = semanticUsed
+        ? ['searchExact', 'listDocuments', 'queryNodes', 'getContext']
+        : ['searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact', 'listDocuments', 'queryNodes']
+      const nextFallback = fallbackOrder.find((toolName) => (
+        activeTools.includes(toolName) && !used.has(toolName)
+      ))
+      const knowledgeToolsForFallback = new Set([
+        'searchKnowledge',
+        'searchNotes',
+        'keywordSearchNotes',
+        'searchExact',
+        'listDocuments',
+        'queryNodes',
+        'getContext',
+        'assessEvidence',
+      ])
+      activeTools = activeTools.filter((toolName) => (
+        !knowledgeToolsForFallback.has(toolName) || toolName === nextFallback
+      ))
+    }
     return { activeTools, toolChoice: 'auto' as const }
   }
 }
@@ -322,11 +363,15 @@ function serializeToolResult(result: unknown): { toolCallId: string | null; tool
   }
 }
 
-function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTitle }: IpcRegistrationDependencies = {}): void {
+function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTitle, resolveGenerationProfile }: IpcRegistrationDependencies = {}): void {
   const activeRequests = new Map<string, AbortController>()
+  const resolveProfile = async (profile: unknown): Promise<unknown> => (
+    typeof resolveGenerationProfile === 'function' ? await resolveGenerationProfile(profile) : profile
+  )
 
   ipcMain.handle('aiGeneration:generate', async (_event, payload) => {
-    return generateChatCompletion(payload)
+    const request = asRecord(payload)
+    return generateChatCompletion({ ...request, profile: await resolveProfile(request.profile) })
   })
 
   ipcMain.handle('knowledgeRetrieval:grounded', async (event, rawPayload = {}) => {
@@ -350,6 +395,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           && typeof message.content === 'string'
         ))
         : []
+      const profile = await resolveProfile(payload.profile)
       return await runGroundedRetrieval({
         question: payload.question,
         history,
@@ -357,7 +403,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
         policy: payload.policy,
         limits: payload.limits || {},
         ragVector,
-        generate: makeToolGenerate(payload.profile, controller.signal),
+        generate: makeToolGenerate(profile, controller.signal),
         standaloneQuery: deps.standaloneQuery,
         expandQuery: deps.expandQuery,
         toEvidenceList: deps.toEvidenceList,
@@ -374,7 +420,8 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
   })
 
   ipcMain.handle('aiGeneration:stream', async (event, rawPayload) => {
-    const payload = rawPayload as AiStreamPayload
+    const raw = rawPayload as AiStreamPayload
+    const payload = { ...raw, profile: await resolveProfile(raw.profile) }
     const requestId = payload.requestId
     const controller = new AbortController()
     activeRequests.set(requestId, controller)
@@ -528,7 +575,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           ),
         })
 
-        toolsParam = {
+        toolsParam = dedupeRequestTools({
           searchKnowledge,
           ...(getContext ? { getContext } : {}),
           ...(keywordSearchNotes ? { keywordSearchNotes } : {}),
@@ -540,7 +587,14 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           proposeCreateNote,
           proposeAppendToNote,
           proposeEditNote,
-        }
+        }, [
+          'searchKnowledge',
+          'getContext',
+          'keywordSearchNotes',
+          'searchExact',
+          'listDocuments',
+          'queryNodes',
+        ])
         activeToolsParam = Object.keys(toolsParam)
         prepareStepParam = createAgenticPrepareStep({
           session: corpusSession,

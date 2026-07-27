@@ -6,12 +6,19 @@ import mila from 'markdown-it-link-attributes'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/atom-one-dark.css'
 import { useGlobalStore } from '@/store'
+import { normalizeCitationId } from '@/rag/citation/presentation'
 
 interface Props {
   text: string
+  citations?: ReadonlyArray<{
+    citationId?: unknown
+  }>
 }
 
 const props = defineProps<Props>()
+const emit = defineEmits<{
+  citationClick: [citationId: number]
+}>()
 
 const globalStore = useGlobalStore()
 
@@ -36,10 +43,49 @@ md.use(mila, {
 
 md.use(MdKatex)
 
+interface CitationRenderEnv {
+  renderCitations?: boolean
+  validCitationIds?: Set<number>
+}
+
+const defaultTextRenderer = md.renderer.rules.text
+md.renderer.rules.text = (tokens, idx, options, env, self) => {
+  const rendered = defaultTextRenderer
+    ? defaultTextRenderer(tokens, idx, options, env, self)
+    : md.utils.escapeHtml(tokens[idx]?.content || '')
+  const citationEnv = env as CitationRenderEnv
+  if (!citationEnv.renderCitations) return rendered
+
+  return rendered.replace(/\[(\d+)\]/g, (_marker, rawId: string) => {
+    const citationId = Number(rawId)
+    const valid = citationEnv.validCitationIds?.has(citationId) === true
+    const stateClass = valid ? 'is-valid' : 'is-invalid'
+    return `<button type="button" class="citation-marker ${stateClass}" data-citation-id="${citationId}" data-citation-valid="${valid}" aria-label="查看证据 ${citationId}"${valid ? '' : ' aria-invalid="true"'}>[${citationId}]</button>`
+  })
+}
+
+const validCitationIds = computed(() => new Set(
+  (props.citations || [])
+    .map((citation) => normalizeCitationId(citation.citationId))
+    .filter((citationId): citationId is number => citationId != null),
+))
+
 const renderedContent = computed(() => {
   const escapedText = escapeBrackets(escapeDollarNumber(props.text))
-  return md.render(escapedText)
+  return md.render(escapedText, {
+    renderCitations: props.citations !== undefined,
+    validCitationIds: validCitationIds.value,
+  } satisfies CitationRenderEnv)
 })
+
+function handleRenderedContentClick(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return
+  const marker = event.target.closest<HTMLButtonElement>('[data-citation-id]')
+  if (!marker) return
+  const citationId = Number(marker.dataset.citationId)
+  if (!Number.isInteger(citationId)) return
+  emit('citationClick', citationId)
+}
 
 function highlightBlock(str: string, lang?: string) {
   return `<pre class="code-block-wrapper relative text-base"><div class="code-block-header flex items-center justify-between px-4 py-2 font-sans text-xs text-white bg-[#1e1e1e]"><span>${lang}</span></div><code class="hljs code-block px-4 py-2 ${lang}">${str}</code></pre>`
@@ -77,7 +123,7 @@ window.handleMarkdownLink = (url) => {
 </script>
 
 <template>
-  <div class="markdown-body" v-html="renderedContent"></div>
+  <div class="markdown-body" @click="handleRenderedContentClick" v-html="renderedContent"></div>
 </template>
 
 <style>
@@ -106,6 +152,43 @@ window.handleMarkdownLink = (url) => {
   padding: 0;
   font-size: var(--app-text-sm);
   line-height: 1.5;
+}
+
+.markdown-body .citation-marker {
+  display: inline-flex;
+  min-width: 1.45em;
+  min-height: 1.45em;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0.08em;
+  padding: 0.05em 0.3em;
+  border: 1px solid var(--foreground-10);
+  border-radius: var(--radius-component-sm);
+  background: color-mix(in oklab, var(--accent) 8%, var(--background));
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 0.16em;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
+}
+
+.markdown-body .citation-marker.is-valid:hover,
+.markdown-body .citation-marker.is-valid:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 14%, var(--background));
+  outline: none;
+}
+
+.markdown-body .citation-marker.is-invalid {
+  border-color: var(--danger-text);
+  background: color-mix(in oklab, var(--danger-text) 8%, var(--background));
+  color: var(--danger-text);
 }
 
 /* 添加一些语法高亮样式 */

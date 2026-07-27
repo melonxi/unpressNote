@@ -229,16 +229,14 @@ function staleIndexSafeAnswer(): string {
  * Pure, deterministic final answer guard. It validates citation identity and
  * completeness safety; semantic claim support remains an explicit future step.
  */
-function validateFinalAnswer({
+function validateFinalAnswerCore({
   answer,
   evidenceState = null,
   citationIds = [],
-  evidence = [],
 }: {
   answer?: unknown
   evidenceState?: EvidenceState | null
   citationIds?: unknown
-  evidence?: unknown
 } = {}): FinalAnswerValidation {
   const allowed = new Set((Array.isArray(citationIds) ? citationIds : []).map(Number).filter(Number.isInteger))
   const used = parseCitationIds(answer)
@@ -291,6 +289,24 @@ function validateFinalAnswer({
       safeAnswer: staleIndexSafeAnswer(),
     }
   }
+  return { action: 'pass', reason: 'ok', invalidCitationIds: [] }
+}
+
+function validateFinalAnswer({
+  answer,
+  evidenceState = null,
+  citationIds = [],
+  evidence = [],
+}: {
+  answer?: unknown
+  evidenceState?: EvidenceState | null
+  citationIds?: unknown
+  evidence?: unknown
+} = {}): FinalAnswerValidation {
+  const core = validateFinalAnswerCore({ answer, evidenceState, citationIds })
+  if (core.action !== 'pass') return core
+  const completeness = evidenceState?.completeness || { required: false, proven: false }
+  const answerPolicy = evidenceState?.answerPolicy || null
   if (
     (answerPolicy === 'answer_from_evidence' || answerPolicy === 'answer_supported_parts_only')
     && !(completeness.proven && completeness.coverage === 'count')
@@ -312,4 +328,4 @@ function validateFinalAnswer({
   return { action: 'pass', reason: 'ok', invalidCitationIds: [] }
 }
 
-export { parseCitationIds, validateFinalAnswer }
+export { parseCitationIds, validateFinalAnswer, validateFinalAnswerCore }

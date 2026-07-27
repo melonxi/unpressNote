@@ -18,7 +18,7 @@ test('lookup stays bounded while enumerate and long-document receive targeted ca
   const enumerate = resolveAgenticTaskBudgetProfile('列出全部文档标题')
   const longDocument = resolveAgenticTaskBudgetProfile('读取完整章节')
 
-  assert.equal(lookup.budgets.maxToolCalls, 3)
+  assert.equal(lookup.budgets.maxToolCalls, 6)
   assert.ok(enumerate.budgets.maxEnumerationPages > lookup.budgets.maxEnumerationPages)
   assert.ok(longDocument.budgets.maxContextReads > lookup.budgets.maxContextReads)
   assert.ok(longDocument.budgets.maxReadTokens > lookup.budgets.maxReadTokens)

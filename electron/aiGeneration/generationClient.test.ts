@@ -172,7 +172,7 @@ test('final guard provider reads the latest Agent evidence state after the tool 
   assert.match(result.text, /不足以证明/)
 })
 
-test('final guard is bypassed by default while the temporary feature flag is off', async () => {
+test('final guard is enabled by default with non-destructive structural checks', async () => {
   const tokens = []
   const result = await streamChatCompletion({
     profile,
@@ -198,9 +198,33 @@ test('final guard is bypassed by default while the temporary feature flag is off
     providers,
   })
 
-  assert.deepEqual(tokens, ['所有', '笔记只有这一篇。[1]'])
-  assert.equal(result.text, '所有笔记只有这一篇。[1]')
-  assert.equal(result.guardOutcome, undefined)
+  assert.deepEqual(tokens.length, 1)
+  assert.match(result.text, /不足以证明/)
+  assert.equal(result.guardOutcome?.reason, 'unproven_completeness')
+})
+
+test('default final guard does not rewrite a claim solely from semantic overlap heuristics', async () => {
+  const result = await streamChatCompletion({
+    profile,
+    messages: [{ role: 'user', content: '回答' }],
+    options: {
+      finalGuard: {
+        enforce: true,
+        citationIds: [1],
+        evidence: [{ citationId: 1, content: '证据只说明地球是圆的。' }],
+        evidenceState: { answerPolicy: 'answer_from_evidence' },
+      },
+    },
+    ai: {
+      streamText: () => ({
+        textStream: ['月亮是奶酪做的。[1]'], usage: Promise.resolve(null), finishReason: Promise.resolve('stop'),
+      }),
+    },
+    providers,
+  })
+
+  assert.equal(result.text, '月亮是奶酪做的。[1]')
+  assert.equal(result.guardOutcome?.reason, 'ok')
 })
 
 test('streamChatCompletion 不让 options.tools 数组覆盖真正的 tools 对象（回归：toolName=0 bug）', async () => {

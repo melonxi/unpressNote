@@ -214,7 +214,7 @@ function warningsFor(
       message: 'Index freshness could not be verified.',
     })
   }
-  if (!budget.exhausted && budget.toolCallsRemaining <= 1) {
+  if (!budget.limitReached && !budget.exhausted && budget.toolCallsRemaining <= 1) {
     warnings.push({
       code: 'BUDGET_LOW',
       message: 'At most one knowledge tool call remains.',
@@ -250,6 +250,10 @@ function emptyBudget(): EvidenceBudgetSnapshot {
     consecutiveNoProgress: 0,
     maxConsecutiveNoProgress: 0,
     deadlineRemainingMs: null,
+    limitReached: false,
+    limitReason: null,
+    rejectionOccurred: false,
+    noProgressThresholdReached: false,
     exhausted: false,
     exhaustionReason: null,
   }

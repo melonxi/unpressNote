@@ -1,6 +1,6 @@
 import { mapModelOptions, normalizeUsage, type AiSdkModelOptions, type NormalizedUsage } from './modelOptions'
 import { createLanguageModel, type GenerationProfile, type GenerationProfileConfig, type GenerationProviders } from './profileAdapters'
-import { validateFinalAnswer, type FinalAnswerValidation } from './finalAnswerGuard'
+import { validateFinalAnswer, validateFinalAnswerCore, type FinalAnswerValidation } from './finalAnswerGuard'
 
 type RecordValue = Record<string, unknown>
 type ToolEventHandler = (value: unknown) => void | Promise<void>
@@ -90,8 +90,7 @@ export interface GenerateChatCompletionOptions {
 }
 
 export interface StreamChatCompletionOptions extends GenerateChatCompletionOptions {
-  // Temporarily opt-in while the destructive claim-level rewrite is being
-  // redesigned. Set AIDOC_FINAL_ANSWER_GUARD_ENABLED=1 to restore it globally.
+  /** Defaults to the non-destructive structural guard. `true` enables strict claim rewriting. */
   finalGuardEnabled?: boolean
   onToken?: TokenHandler
   onToolCall?: ToolEventHandler
@@ -223,10 +222,11 @@ export async function streamChatCompletion({
     ...modelOptionOverrides
   } = options
 
-  const finalGuardProvider = finalGuardEnabled && typeof appFinalGuard === 'function'
+  const finalGuardDisabled = process.env.AIDOC_FINAL_ANSWER_GUARD_MODE === 'off'
+  const finalGuardProvider = !finalGuardDisabled && typeof appFinalGuard === 'function'
     ? appFinalGuard as FinalGuardProvider
     : null
-  const finalGuard = finalGuardEnabled ? asFinalGuard(appFinalGuard) : null
+  const finalGuard = !finalGuardDisabled ? asFinalGuard(appFinalGuard) : null
   const guardBuffering = Boolean(finalGuardProvider || finalGuard?.enforce)
 
   const stream = aiModule.streamText({
@@ -310,7 +310,10 @@ export async function streamChatCompletion({
   }
   if (!aborted && resolvedFinalGuard?.enforce === true) {
     const evidenceState = asRecord(resolvedFinalGuard.evidenceState)
-    guardOutcome = validateFinalAnswer({
+    const validate = finalGuardEnabled || process.env.AIDOC_FINAL_ANSWER_GUARD_MODE === 'strict'
+      ? validateFinalAnswer
+      : validateFinalAnswerCore
+    guardOutcome = validate({
       answer: text,
       evidenceState: {
         answerPolicy: evidenceState.answerPolicy,

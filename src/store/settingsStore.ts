@@ -1,8 +1,5 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import CryptoJS from 'crypto-js'
-
-const ENCRYPTION_KEY = 'your-secret-key' // 请替换为一个安全的密钥
 
 export type AiProfileType = 'chat' | 'embedding' | 'ranker' | 'autocomplete' | (string & {})
 export type AiProfileStatus = 'enabled' | 'disabled' | (string & {})
@@ -130,15 +127,6 @@ export const useSettingsStore = defineStore('settings', () => {
       dtype: 'q8',
     },
 
-  }
-
-  function encryptApiKey(apiKey: string): string {
-    return CryptoJS.AES.encrypt(apiKey, ENCRYPTION_KEY).toString()
-  }
-
-  function _decryptApiKey(encryptedApiKey: string): string {
-    const bytes = CryptoJS.AES.decrypt(encryptedApiKey, ENCRYPTION_KEY)
-    return bytes.toString(CryptoJS.enc.Utf8)
   }
 
   function normalizeProfile(profile: AiProfileInput): AiProfile {
@@ -280,6 +268,7 @@ export const useSettingsStore = defineStore('settings', () => {
     if (sanitizeCurrentProfileIds() || hadLegacyNullProfileId) {
       saveProfiles()
     }
+    void migrateLegacySecrets()
   }
 
   function getStoredProfileId(storageKey: ProfileIdStorageKey): string | null {
@@ -298,7 +287,11 @@ export const useSettingsStore = defineStore('settings', () => {
   function saveProfiles() {
     const profilesToSave = aiProfiles.value.map(profile => ({
       ...profile,
-      apiKey: profile.apiKey ? encryptApiKey(profile.apiKey) : ''
+      apiKey: '',
+      openai: { ...profile.openai, apiKey: '' },
+      openaiCompatible: { ...profile.openaiCompatible, apiKey: '' },
+      anthropic: { ...profile.anthropic, apiKey: '' },
+      azureOpenai: { ...profile.azureOpenai, apiKey: '' },
     }))
     localStorage.setItem('aiProfiles', JSON.stringify(profilesToSave))
     saveProfileId('currentChatProfileId', currentChatProfileId.value)
@@ -308,8 +301,7 @@ export const useSettingsStore = defineStore('settings', () => {
   }
 
   function addProfile(profile: AiProfileInput): string {
-    console.log("新增AI配置", profile)
-    const id = `${profile.provider}_${profile.model}_${Date.now()}`
+    const id = profile.id || `${profile.provider}_${profile.model}_${Date.now()}`
     const newProfile = normalizeProfile({
       ...profileTemplate,
       ...profile,
@@ -339,8 +331,26 @@ export const useSettingsStore = defineStore('settings', () => {
 
   function deleteProfile(id: string) {
     aiProfiles.value = aiProfiles.value.filter(p => p.id !== id)
+    void window.electronAPI?.aiSecrets.delete(id).catch(() => undefined)
     sanitizeCurrentProfileIds()
     saveProfiles()
+  }
+
+  async function migrateLegacySecrets(): Promise<void> {
+    if (typeof window === 'undefined' || !window.electronAPI?.aiSecrets) return
+    let migrated = false
+    for (const profile of aiProfiles.value) {
+      const apiKey = profile.openaiCompatible.apiKey || profile.anthropic.apiKey || profile.openai.apiKey || profile.azureOpenai.apiKey
+      if (!apiKey) continue
+      await window.electronAPI.aiSecrets.set(profile.id, apiKey)
+      profile.apiKey = ''
+      profile.openai.apiKey = ''
+      profile.openaiCompatible.apiKey = ''
+      profile.anthropic.apiKey = ''
+      profile.azureOpenai.apiKey = ''
+      migrated = true
+    }
+    if (migrated) saveProfiles()
   }
 
   function setCurrentChatProfile(id: string | null) {

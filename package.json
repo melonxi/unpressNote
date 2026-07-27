@@ -42,7 +42,7 @@
     "lint:types": "eslint \"src/**/*.{ts,tsx}\" \"scripts/**/*.ts\" \"slash/**/*.ts\" \"slash/**/*.vue\" src/env.d.ts electron/types electron/preload.ts src/components/Text.vue",
     "electron:dev": "npm run build:electron && concurrently -k \"vite\" \"tsc -w -p tsconfig.electron.build.json\" \"wait-on http://localhost:5173 && cross-env NODE_ENV=development electron dist_electron/electron/main.js\"",
     "electron:build": "cross-env ELECTRON=true vite build && npm run build:electron && electron-builder",
-    "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.ts' 'electron/aiGeneration/tools/*.test.ts' 'src/services/aiGeneration/*.test.ts' 'src/services/knowledgeRetrieval/*.test.ts'",
+    "test:ai-generation": "tsx --test 'electron/aiGeneration/*.test.ts' 'electron/aiGeneration/tools/*.test.ts' 'src/services/aiGeneration/*.test.ts' 'src/services/knowledgeRetrieval/*.test.ts' 'scripts/agent-budget-policy-replay.test.ts'",
     "test:preload": "tsx --test electron/preload.test.ts",
     "test:embedding": "tsx --test 'electron/embedding/*.test.ts'",
     "test:inference": "tsx --test 'electron/inference/*.test.ts'",
