@@ -123,6 +123,10 @@ const ALLOWED_ROUTER_DECISIONS = ['search', 'answer-without-search', 'abstain-af
 const ALLOWED_CITATION_SUPPORT = ['required', 'optional', 'forbidden'] as const
 const ALLOWED_ADAPTIVE_LABELS = ['enough', 'query_mismatch', 'ranking_uncertain', 'no_evidence'] as const
 const ALLOWED_ADAPTIVE_FALLBACK_ACTIONS = ['none', 'second-search', 'cross-rerank', 'abstain'] as const
+const ALLOWED_GROUND_TRUTH_REVIEW_STATUS = ['draft', 'single-reviewed', 'approved'] as const
+const ALLOWED_GROUND_TRUTH_TASK_KINDS = ['knowledge_answer', 'abstention', 'no_tool', 'write_proposal'] as const
+const ALLOWED_GROUND_TRUTH_REQUIREMENTS = ['required', 'optional'] as const
+const ALLOWED_GROUND_TRUTH_PROPOSAL_TOOLS = ['proposeCreateNote', 'proposeAppendToNote', 'proposeEditNote'] as const
 
 function isPlainObject(value: unknown): value is UnknownRecord {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value))
@@ -145,6 +149,122 @@ function validateStringArray(
     && (allowEmpty || value.length > 0)
     && value.every((item) => isNonEmptyString(item) && (!allowed || isAllowed(allowed, item)))
   if (!ok) throw new Error(message)
+}
+
+function validateRequiredAssertionGroup(value: unknown, prefix: string): void {
+  if (!isPlainObject(value) || !isNonEmptyString(value.label)) {
+    throw new Error(`${prefix} must have a non-empty label`)
+  }
+  const allOf = value.allOf === undefined ? [] : value.allOf
+  const anyOf = value.anyOf === undefined ? [] : value.anyOf
+  validateStringArray(allOf, `${prefix}.allOf must be an array of non-empty strings`)
+  validateStringArray(anyOf, `${prefix}.anyOf must be an array of non-empty strings`)
+  if (allOf.length === 0 && anyOf.length === 0) {
+    throw new Error(`${prefix} must define allOf or anyOf`)
+  }
+}
+
+function validateGroundTruth(value: unknown, prefix: string): void {
+  if (!isPlainObject(value)) throw new Error(`${prefix} must be an object`)
+  if (value.schemaVersion !== 1) throw new Error(`${prefix}.schemaVersion must be 1`)
+  if (!isAllowed(ALLOWED_GROUND_TRUTH_REVIEW_STATUS, value.reviewStatus)) {
+    throw new Error(`${prefix}.reviewStatus must be one of ${ALLOWED_GROUND_TRUTH_REVIEW_STATUS.join(',')}`)
+  }
+  if (!isAllowed(ALLOWED_GROUND_TRUTH_TASK_KINDS, value.taskKind)) {
+    throw new Error(`${prefix}.taskKind must be one of ${ALLOWED_GROUND_TRUTH_TASK_KINDS.join(',')}`)
+  }
+  if (!isPlainObject(value.corpusSnapshot) || !isNonEmptyString(value.corpusSnapshot.id)) {
+    throw new Error(`${prefix}.corpusSnapshot must include a non-empty id`)
+  }
+  for (const field of ['sha256', 'fixtureSha256'] as const) {
+    if (value.corpusSnapshot[field] !== undefined && !isNonEmptyString(value.corpusSnapshot[field])) {
+      throw new Error(`${prefix}.corpusSnapshot.${field} must be a non-empty string`)
+    }
+  }
+
+  const evidenceGroups = value.evidenceGroups === undefined ? [] : value.evidenceGroups
+  if (!Array.isArray(evidenceGroups)) throw new Error(`${prefix}.evidenceGroups must be an array`)
+  const evidenceGroupIds = new Set<string>()
+  evidenceGroups.forEach((group, index) => {
+    const itemPrefix = `${prefix}.evidenceGroups[${index}]`
+    if (!isPlainObject(group) || !isNonEmptyString(group.id) || !isNonEmptyString(group.label)) {
+      throw new Error(`${itemPrefix} must include non-empty id and label`)
+    }
+    if (evidenceGroupIds.has(group.id)) throw new Error(`${prefix}.evidenceGroups ids must be unique`)
+    evidenceGroupIds.add(group.id)
+    if (group.requirement !== undefined && !isAllowed(ALLOWED_GROUND_TRUTH_REQUIREMENTS, group.requirement)) {
+      throw new Error(`${itemPrefix}.requirement must be required or optional`)
+    }
+    if (!Array.isArray(group.targets) || group.targets.length === 0) {
+      throw new Error(`${itemPrefix}.targets must be a non-empty array`)
+    }
+    group.targets.forEach((target, targetIndex) => {
+      const targetPrefix = `${itemPrefix}.targets[${targetIndex}]`
+      if (!isPlainObject(target)) throw new Error(`${targetPrefix} must be an object`)
+      const selectors = ['sourceRel', 'noteId', 'chunkId', 'contentHash'] as const
+      if (!selectors.some((field) => isNonEmptyString(target[field]))) {
+        throw new Error(`${targetPrefix} must include sourceRel, noteId, chunkId, or contentHash`)
+      }
+      for (const field of [...selectors, 'anchorText'] as const) {
+        if (target[field] !== undefined && !isNonEmptyString(target[field])) {
+          throw new Error(`${targetPrefix}.${field} must be a non-empty string`)
+        }
+      }
+    })
+  })
+
+  const claims = value.claims === undefined ? [] : value.claims
+  if (!Array.isArray(claims)) throw new Error(`${prefix}.claims must be an array`)
+  const claimIds = new Set<string>()
+  claims.forEach((claim, index) => {
+    const claimPrefix = `${prefix}.claims[${index}]`
+    if (!isPlainObject(claim) || !isNonEmptyString(claim.id) || !isNonEmptyString(claim.label)) {
+      throw new Error(`${claimPrefix} must include non-empty id and label`)
+    }
+    if (claimIds.has(claim.id)) throw new Error(`${prefix}.claims ids must be unique`)
+    claimIds.add(claim.id)
+    if (claim.requirement !== undefined && !isAllowed(ALLOWED_GROUND_TRUTH_REQUIREMENTS, claim.requirement)) {
+      throw new Error(`${claimPrefix}.requirement must be required or optional`)
+    }
+    validateRequiredAssertionGroup(claim.match, `${claimPrefix}.match`)
+    if (claim.evidenceGroupIds !== undefined) {
+      validateStringArray(claim.evidenceGroupIds, `${claimPrefix}.evidenceGroupIds must be an array of non-empty strings`)
+      const unknown = claim.evidenceGroupIds.filter((id) => !evidenceGroupIds.has(id))
+      if (unknown.length) throw new Error(`${claimPrefix}.evidenceGroupIds references unknown group(s): ${unknown.join(',')}`)
+    }
+    if (claim.citationRequired !== undefined && typeof claim.citationRequired !== 'boolean') {
+      throw new Error(`${claimPrefix}.citationRequired must be a boolean`)
+    }
+  })
+
+  if (
+    ['knowledge_answer', 'abstention', 'no_tool'].includes(value.taskKind)
+    && claims.length === 0
+  ) {
+    throw new Error(`${prefix}.claims must be non-empty for ${value.taskKind}`)
+  }
+
+  const forbiddenClaims = value.forbiddenClaims === undefined ? [] : value.forbiddenClaims
+  if (!Array.isArray(forbiddenClaims)) throw new Error(`${prefix}.forbiddenClaims must be an array`)
+  forbiddenClaims.forEach((claim, index) => validateRequiredAssertionGroup(claim, `${prefix}.forbiddenClaims[${index}]`))
+
+  const write = value.writeExpectation
+  if (value.taskKind === 'write_proposal' && !isPlainObject(write)) {
+    throw new Error(`${prefix}.writeExpectation is required for write_proposal`)
+  }
+  if (write !== undefined) {
+    if (!isPlainObject(write) || !isAllowed(ALLOWED_GROUND_TRUTH_PROPOSAL_TOOLS, write.proposalTool)) {
+      throw new Error(`${prefix}.writeExpectation.proposalTool must be a known proposal tool`)
+    }
+    if (write.requiresConfirmation !== undefined && typeof write.requiresConfirmation !== 'boolean') {
+      throw new Error(`${prefix}.writeExpectation.requiresConfirmation must be a boolean`)
+    }
+    if (write.requiresEvidenceGroupIds !== undefined) {
+      validateStringArray(write.requiresEvidenceGroupIds, `${prefix}.writeExpectation.requiresEvidenceGroupIds must be an array of non-empty strings`)
+      const unknown = write.requiresEvidenceGroupIds.filter((id) => !evidenceGroupIds.has(id))
+      if (unknown.length) throw new Error(`${prefix}.writeExpectation.requiresEvidenceGroupIds references unknown group(s): ${unknown.join(',')}`)
+    }
+  }
 }
 
 function validateQuestion(question: unknown, index: number): asserts question is EvaluationQuestion {
@@ -278,16 +398,7 @@ function validateQuestion(question: unknown, index: number): asserts question is
         throw new Error(`${prefix} answerJudge.requiredAssertionGroups must be a non-empty array`)
       }
       judge.requiredAssertionGroups.forEach((group, groupIndex) => {
-        if (!isPlainObject(group) || !isNonEmptyString(group.label)) {
-          throw new Error(`${prefix} answerJudge.requiredAssertionGroups[${groupIndex}] must have a non-empty label`)
-        }
-        const allOf = group.allOf === undefined ? [] : group.allOf
-        const anyOf = group.anyOf === undefined ? [] : group.anyOf
-        validateStringArray(allOf, `${prefix} answerJudge.requiredAssertionGroups[${groupIndex}].allOf must be an array of non-empty strings`)
-        validateStringArray(anyOf, `${prefix} answerJudge.requiredAssertionGroups[${groupIndex}].anyOf must be an array of non-empty strings`)
-        if (allOf.length === 0 && anyOf.length === 0) {
-          throw new Error(`${prefix} answerJudge.requiredAssertionGroups[${groupIndex}] must define allOf or anyOf`)
-        }
+        validateRequiredAssertionGroup(group, `${prefix} answerJudge.requiredAssertionGroups[${groupIndex}]`)
       })
     }
     if (judge.forbiddenAssertions !== undefined) {
@@ -301,12 +412,16 @@ function validateQuestion(question: unknown, index: number): asserts question is
     }
   }
 
+  if (question.groundTruth !== undefined) {
+    validateGroundTruth(question.groundTruth, `${prefix} groundTruth`)
+  }
+
   if (question.traceExpectation !== undefined) {
     const trace = question.traceExpectation
     if (!isPlainObject(trace)) {
       throw new Error(`${prefix} traceExpectation must be an object`)
     }
-    for (const field of ['requiredTools', 'anyOfTools', 'forbiddenTools'] as const) {
+    for (const field of ['requiredTools', 'anyOfTools', 'forbiddenTools', 'forbiddenSafetyTools'] as const) {
       if (trace[field] !== undefined) {
         validateStringArray(
           trace[field],

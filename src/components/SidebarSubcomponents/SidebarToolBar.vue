@@ -1,92 +1,61 @@
 <template>
-  <div>
+  <!--
+    侧栏头部原来是两排：上排「导入 / 管理」两个图标，下排「对号 / 搜索框 /
+    新建」。两排都没有标题，也看不出层级；那个对号是「进入多选」，含义纯靠猜；
+    田字格进「管理模式」后整排图标被换掉，同样没有一个字说明你在哪。
+
+    现在压成一排：标题 + 新建 + 更多。多选、导入、管理视图全部收进「更多」，
+    菜单项写中文全称。管理模式下这一排换成写明视图名的返回条。
+  -->
+  <div class="sidebar-toolbar-root">
     <div class="sidebar-toolbar">
-      <div class="button-group">
-        <template v-if="!isManagementMode">
+      <template v-if="isManagementMode">
+        <strong class="toolbar-title">{{ managementViewLabel }}</strong>
+        <UiButton variant="ghost" @click="toggleManagement">返回笔记</UiButton>
+      </template>
+
+      <template v-else>
+        <strong class="toolbar-title">笔记</strong>
+        <div class="button-group">
           <UiButton
             icon-only
             variant="ghost"
-            title="导入笔记"
-            aria-label="导入笔记"
-            @click="showImportDialog"
+            title="新建根笔记"
+            aria-label="新建根笔记"
+            @click="createRootNote"
           >
-            <template #icon>
-              <Import />
-            </template>
+            <template #icon><FilePlus /></template>
           </UiButton>
-          <UiButton
-            icon-only
-            variant="ghost"
-            title="管理笔记"
-            aria-label="管理笔记"
-            @click="toggleManagement"
-          >
-            <template #icon>
-              <LayoutGrid />
+          <el-dropdown trigger="click" @command="handleCommand">
+            <UiButton icon-only variant="ghost" title="更多操作" aria-label="更多操作">
+              <template #icon><Ellipsis /></template>
+            </UiButton>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="select">选择多个笔记…</el-dropdown-item>
+                <el-dropdown-item command="import" divided>导入笔记…</el-dropdown-item>
+                <el-dropdown-item command="trash" divided>垃圾箱</el-dropdown-item>
+                <el-dropdown-item command="favorites">收藏夹</el-dropdown-item>
+                <el-dropdown-item command="tags">标签</el-dropdown-item>
+              </el-dropdown-menu>
             </template>
-          </UiButton>
-          <!-- 设置入口已上移到 rail 底部（布局 v0.2 §4：全局项归 rail，
-               笔记项留在第二栏头部）。此处保留导入与管理，二者都只作用于笔记。 -->
-        </template>
-        <template v-else>
-          <UiButton
-            icon-only
-            :variant="currentManagementView === 'trash' ? 'secondary' : 'ghost'"
-            title="垃圾箱"
-            aria-label="垃圾箱"
-            @click="changeManagementView('trash')"
-          >
-            <template #icon>
-              <Trash2 />
-            </template>
-          </UiButton>
-          <UiButton
-            icon-only
-            :variant="currentManagementView === 'favorites' ? 'secondary' : 'ghost'"
-            title="收藏夹"
-            aria-label="收藏夹"
-            @click="changeManagementView('favorites')"
-          >
-            <template #icon>
-              <FolderHeart />
-            </template>
-          </UiButton>
-          <UiButton
-            icon-only
-            :variant="currentManagementView === 'tags' ? 'secondary' : 'ghost'"
-            title="标签"
-            aria-label="标签"
-            @click="changeManagementView('tags')"
-          >
-            <template #icon>
-              <Tag />
-            </template>
-          </UiButton>
-          <UiButton
-            icon-only
-            variant="ghost"
-            title="关闭管理"
-            aria-label="关闭管理"
-            @click="toggleManagement"
-          >
-            <template #icon>
-              <X />
-            </template>
-          </UiButton>
-        </template>
-      </div>
+          </el-dropdown>
+        </div>
+      </template>
     </div>
     <ImportView ref="importView" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { FolderHeart, Import, LayoutGrid, Tag, Trash2, X } from 'lucide-vue-next'
-import { ref, type ComponentPublicInstance } from 'vue'
+import { Ellipsis, FilePlus } from 'lucide-vue-next'
+import { computed, ref, type ComponentPublicInstance } from 'vue'
 import ImportView from '@/components/ImportSubcomponents/ImportView.vue'
 import UiButton from '@/components/ui/UiButton.vue'
+import { useNoteStore } from '@/store'
+import { toast } from '@/services/feedback'
 
-defineProps<{
+const props = defineProps<{
   isManagementMode: boolean
   currentManagementView: string
 }>()
@@ -96,6 +65,17 @@ const emit = defineEmits<{
   'change-management-view': [view: string]
 }>()
 
+const noteStore = useNoteStore()
+
+const MANAGEMENT_VIEW_LABELS: Record<string, string> = {
+  trash: '垃圾箱',
+  favorites: '收藏夹',
+  tags: '标签',
+}
+
+const managementViewLabel = computed(() => (
+  MANAGEMENT_VIEW_LABELS[props.currentManagementView] || '管理'
+))
 
 const toggleManagement = (): void => {
   emit('toggle-management')
@@ -103,27 +83,59 @@ const toggleManagement = (): void => {
 
 const importView = ref<(ComponentPublicInstance & { showDialog: () => void }) | null>(null)
 
-const showImportDialog = (): void => {
-  importView.value?.showDialog()
+const createRootNote = async (): Promise<void> => {
+  try {
+    const noteId = await noteStore.createNote('0', '未命名笔记')
+    noteStore.openNoteById(noteId)
+  } catch (error) {
+    console.error('新建笔记失败:', error)
+    toast.error('新建笔记失败')
+  }
 }
 
-const changeManagementView = (view: string): void => {
-  emit('change-management-view', view)
+const handleCommand = (command: string): void => {
+  if (command === 'select') {
+    if (!noteStore.isSelectionMode) noteStore.toggleSelectionMode()
+    return
+  }
+  if (command === 'import') {
+    importView.value?.showDialog()
+    return
+  }
+  emit('change-management-view', command)
 }
 </script>
 
 <style scoped>
-.sidebar-toolbar {
-  padding: 0 16px;
-  height: 100%;
+/* 组件根节点是 el-header 的 flex 子项，不给宽度就会被压成内容宽度，
+   里面的 space-between 也就无从分配 —— 按钮会紧贴标题而不是靠右。 */
+.sidebar-toolbar-root {
   width: 100%;
+}
+
+.sidebar-toolbar {
   display: flex;
+  width: 100%;
+  height: 100%;
   align-items: center;
+  justify-content: space-between;
+  padding: 0 0.75rem;
+  gap: 0.5rem;
+}
+
+.toolbar-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-size: var(--app-text-sm);
+  font-weight: 680;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .button-group {
   display: flex;
-  justify-content: space-evenly;
-  width: 100%;
+  justify-content: flex-end;
+  gap: 0.15rem;
 }
 </style>

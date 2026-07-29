@@ -68,6 +68,26 @@ test('toEvidenceList maps retrieval tuples into numbered source evidence', () =>
   assert.equal(evidence[0].preview, 'BGE-M3 是当前本地 embedding 主模型，维度为 1024。')
 })
 
+test('toEvidenceList falls back to the title recorded in the index', () => {
+  const indexed = [[
+    {
+      pageContent: '正文',
+      metadata: { noteId: 'note-1', chunkId: 'note-1::0', source: '建索引时的标题' },
+    },
+    0.2,
+  ]]
+
+  assert.equal(toEvidenceList(indexed)[0].noteTitle, '建索引时的标题')
+  assert.equal(
+    toEvidenceList(indexed, { getNoteTitle: () => '当前标题' })[0].noteTitle,
+    '当前标题',
+  )
+  assert.equal(
+    toEvidenceList([[{ pageContent: '正文', metadata: { noteId: 'note-1' } }, 0.2]])[0].noteTitle,
+    'Unknown Note',
+  )
+})
+
 test('buildGroundedMessages includes numbered evidence and citation instructions', () => {
   const evidence = toEvidenceList(retrievalResults, {
     getNoteTitle: (noteId) => noteId,

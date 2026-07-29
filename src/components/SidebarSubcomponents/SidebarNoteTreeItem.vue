@@ -16,6 +16,7 @@
       :draggable="!selectionMode"
       tabindex="0"
       @click="activate"
+      @contextmenu.prevent="openMenu"
       @keydown.enter.self.prevent="activate"
       @keydown.space.self.prevent="activate"
       @dragstart="handleDragStart"
@@ -54,64 +55,70 @@
         :title="knowledgeIndexStatus[note.id]?.error || '知识索引同步失败'"
         aria-label="知识索引同步失败"
       />
-      <CircleCheck
+      <!-- 已入库是个状态，不是一次成功事件：用中性小圆点表示，
+           颜色留给同步中和失败。工具调用行用的是同一套。 -->
+      <span
         v-else-if="note.is_in_knowledge_base"
         class="note-tree-row__status is-ready"
+        role="img"
         aria-label="已加入知识库"
-      />
+        title="已加入知识库"
+      ></span>
 
-      <span v-if="!selectionMode" class="note-tree-row__actions">
-        <button
-          type="button"
-          class="note-tree-row__action"
-          title="新建子笔记"
-          :aria-label="`在 ${note.title} 下新建子笔记`"
-          @click.stop="$emit('add-child', note)"
-        >
-          <Plus />
-        </button>
-        <details class="note-tree-menu" @click.stop @toggle="handleToggle">
-          <summary class="note-tree-row__action" title="更多操作" aria-label="更多操作">
-            <EllipsisVertical />
-          </summary>
-          <div class="note-tree-menu__content">
-            <button type="button" @click="runCommand('renameNote', $event)">
-              <FilePenLine />重命名
-            </button>
-            <button type="button" @click="runCommand('copyNote', $event)">
-              <Copy />创建副本
-            </button>
-            <button type="button" @click="runCommand('moveNote', $event)">
-              <FolderInput />移动到…
-            </button>
-            <button type="button" @click="runCommand(note.is_favorite ? 'unfavorite' : 'favorite', $event)">
-              <Star />{{ note.is_favorite ? '取消收藏' : '添加收藏' }}
-            </button>
-            <button
-              v-if="note.is_in_knowledge_base"
-              type="button"
-              @click="runCommand('updateKnowledgeBase', $event)"
-            >
-              <RefreshCcwDot />更新知识库
-            </button>
-            <button
-              type="button"
-              @click="runCommand(note.is_in_knowledge_base ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase', $event)"
-            >
-              <Database v-if="note.is_in_knowledge_base" />
-              <DatabaseZap v-else />
-              {{ note.is_in_knowledge_base ? '移出知识库' : '加入知识库' }}
-            </button>
-            <button type="button" @click="runCommand('copyNoteId', $event)">
-              <Link2 />复制笔记 ID
-            </button>
-            <span class="note-tree-menu__separator" />
-            <button type="button" class="is-danger" @click="runCommand('moveToTrash', $event)">
-              <Trash2 />移动到垃圾箱
-            </button>
-          </div>
-        </details>
-      </span>
+      <!--
+        行内不再挂「新建子笔记 / 更多」两个按钮：它们只在悬停时浮现，占着行尾
+        的位置，还把入库标记往左推。改成右键唤出菜单（桌面端列表的通行做法），
+        新建子笔记也并进这个菜单。
+      -->
+      <details
+        v-if="!selectionMode"
+        ref="menuRef"
+        class="note-tree-menu"
+        @click.stop
+        @toggle="handleToggle"
+      >
+        <summary class="note-tree-menu__anchor" tabindex="-1" aria-hidden="true"></summary>
+        <div class="note-tree-menu__content">
+          <button type="button" @click="runCommand('addChild', $event)">
+            <Plus />新建子笔记
+          </button>
+          <span class="note-tree-menu__separator" />
+          <button type="button" @click="runCommand('renameNote', $event)">
+            <FilePenLine />重命名
+          </button>
+          <button type="button" @click="runCommand('copyNote', $event)">
+            <Copy />创建副本
+          </button>
+          <button type="button" @click="runCommand('moveNote', $event)">
+            <FolderInput />移动到…
+          </button>
+          <button type="button" @click="runCommand(note.is_favorite ? 'unfavorite' : 'favorite', $event)">
+            <Star />{{ note.is_favorite ? '取消收藏' : '添加收藏' }}
+          </button>
+          <button
+            v-if="note.is_in_knowledge_base"
+            type="button"
+            @click="runCommand('updateKnowledgeBase', $event)"
+          >
+            <RefreshCcwDot />更新知识库
+          </button>
+          <button
+            type="button"
+            @click="runCommand(note.is_in_knowledge_base ? 'removeFromKnowledgeBase' : 'addToKnowledgeBase', $event)"
+          >
+            <Database v-if="note.is_in_knowledge_base" />
+            <DatabaseZap v-else />
+            {{ note.is_in_knowledge_base ? '移出知识库' : '加入知识库' }}
+          </button>
+          <button type="button" @click="runCommand('copyNoteId', $event)">
+            <Link2 />复制笔记 ID
+          </button>
+          <span class="note-tree-menu__separator" />
+          <button type="button" class="is-danger" @click="runCommand('moveToTrash', $event)">
+            <Trash2 />移动到垃圾箱
+          </button>
+        </div>
+      </details>
     </div>
 
     <ul v-if="hasChildren && expanded" class="note-tree-children" role="group">
@@ -138,13 +145,14 @@
 </template>
 
 <script setup lang="ts">
-import { AlertCircle, CircleCheck, Copy, Database, DatabaseZap, EllipsisVertical, FilePenLine, Folder, FolderInput, FolderOpen, Link2, LoaderCircle, Plus, RefreshCcwDot, Star, StickyNote, Trash2 } from 'lucide-vue-next'
+import { AlertCircle, Copy, Database, DatabaseZap, FilePenLine, Folder, FolderInput, FolderOpen, Link2, LoaderCircle, Plus, RefreshCcwDot, Star, StickyNote, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { TreeNote } from '@/store/noteStore'
 import type { KnowledgeIndexSyncStatus } from '@/services/knowledgeIndexSync/knowledgeIndexSyncCoordinator'
 import { useDetailsMenu } from '@/composables/useDetailsMenu'
 
 export type NoteTreeCommand =
+  | 'addChild'
   | 'renameNote'
   | 'copyNote'
   | 'moveNote'
@@ -184,6 +192,7 @@ const emit = defineEmits<{
 
 const { handleToggle, closeFrom } = useDetailsMenu()
 
+const menuRef = ref<HTMLDetailsElement | null>(null)
 const dragging = ref(false)
 const hasChildren = computed(() => Boolean(props.note.children?.length))
 const expanded = computed(() => Boolean(props.expandedNoteIds[props.note.id]))
@@ -215,7 +224,21 @@ function handleDrop(event: DragEvent): void {
 
 function runCommand(command: NoteTreeCommand, event: Event): void {
   closeFrom(event)
+  if (command === 'addChild') {
+    emit('add-child', props.note)
+    return
+  }
   emit('command', command, props.note)
+}
+
+/*
+ * 右键唤出菜单。<details> 没有可见的触发器了，直接把 open 置真即可，
+ * @toggle 照常触发，useDetailsMenu 的「只开一个 / 点外面关掉」仍然生效。
+ */
+function openMenu(): void {
+  if (props.selectionMode) return
+  const details = menuRef.value
+  if (details) details.open = true
 }
 </script>
 
@@ -278,8 +301,7 @@ function runCommand(command: NoteTreeCommand, event: Event): void {
   accent-color: var(--foreground);
 }
 
-.note-tree-row__disclosure,
-.note-tree-row__action {
+.note-tree-row__disclosure {
   display: inline-grid;
   width: 1.6rem;
   height: 1.6rem;
@@ -293,14 +315,12 @@ function runCommand(command: NoteTreeCommand, event: Event): void {
   cursor: pointer;
 }
 
-.note-tree-row__disclosure:hover,
-.note-tree-row__action:hover {
+.note-tree-row__disclosure:hover {
   background: var(--foreground-10);
   color: var(--foreground);
 }
 
-.note-tree-row__disclosure:focus-visible,
-.note-tree-row__action:focus-visible {
+.note-tree-row__disclosure:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--ring);
 }
@@ -322,7 +342,10 @@ function runCommand(command: NoteTreeCommand, event: Event): void {
 }
 
 .note-tree-row__status.is-ready {
-  color: var(--success-text);
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--foreground-30);
 }
 
 .note-tree-row__status.is-loading {
@@ -334,29 +357,19 @@ function runCommand(command: NoteTreeCommand, event: Event): void {
   color: var(--danger-text);
 }
 
-.note-tree-row__actions {
-  display: flex;
-  visibility: hidden;
-  align-items: center;
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.note-tree-row:hover .note-tree-row__actions,
-.note-tree-row:focus-within .note-tree-row__actions {
-  visibility: visible;
-  opacity: 1;
-}
-
 .note-tree-menu {
   position: relative;
 }
 
-.note-tree-menu > summary {
+/* 菜单只由右键唤出，触发器不占行内空间；<details> 又必须有 summary，
+   所以留一个零尺寸的锚点，菜单面板挂在它上面。 */
+.note-tree-menu__anchor {
+  width: 0;
+  height: 0;
   list-style: none;
 }
 
-.note-tree-menu > summary::-webkit-details-marker {
+.note-tree-menu__anchor::-webkit-details-marker {
   display: none;
 }
 

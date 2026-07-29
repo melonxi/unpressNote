@@ -73,7 +73,7 @@ export async function runGroundedRetrieval({
   standaloneQuery = null,
   expandQuery = null,
   toEvidenceList,
-  getNoteTitle = () => 'Unknown Note',
+  getNoteTitle = () => '',
   getLastTrace = null,
   signal = null,
   onProgress = null,

@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentic RAG 链路图</title>
+<style>
+  :root{
+    --bg:#0b0e14; --panel:#131822; --panel2:#0f141d; --line:#232b3a;
+    --tx:#d5dae5; --mut:#7d8799; --dim:#5a6474;
+    --resource:#ff7b72; --permission:#e3b341; --info:#56d4dd;
+    --proof:#b392f0; --sovereign:#7ee787; --tool:#79c0ff; --model:#e6edf3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--tx)}
+  body{
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB",
+         "Microsoft YaHei",system-ui,sans-serif;
+  }
+  code,.mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+
+  header{
+    padding:20px 24px 16px;border-bottom:1px solid var(--line);
+    position:sticky;top:0;background:rgba(11,14,20,.94);backdrop-filter:blur(8px);z-index:20;
+  }
+  h1{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:.2px}
+  .sub{color:var(--mut);font-size:12.5px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+  button{
+    font:inherit;font-size:12.5px;color:var(--tx);background:var(--panel);
+    border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer;
+    transition:.15s;
+  }
+  button:hover{border-color:#3a4557;background:#1a2130}
+  button.on{background:#1d2b3a;border-color:#3d6a8f;color:#a5d6ff}
+  .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:11.5px;color:var(--mut)}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+  main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:0;align-items:start}
+  @media (max-width:1080px){main{grid-template-columns:1fr}
+    aside{position:static !important;height:auto !important;border-left:0 !important;border-top:1px solid var(--line)}}
+
+  .flow{padding:28px 24px 70vh;min-width:0}
+  .stage{margin-bottom:6px}
+  .stage-label{
+    font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--dim);
+    margin:26px 0 10px;font-weight:600;
+  }
+  .stage-label:first-child{margin-top:0}
+
+  .node{
+    border:1px solid var(--line);border-left:3px solid var(--line);
+    background:var(--panel);border-radius:7px;padding:11px 14px;cursor:pointer;
+    transition:.15s;position:relative;
+  }
+  .node:hover{background:#1a2130;border-color:#3a4557}
+  .node.sel{background:#1b2434;box-shadow:0 0 0 1px #3d6a8f inset}
+  .node .t{font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .node .d{color:var(--mut);font-size:12px;margin-top:3px}
+  .node .num{
+    font-size:10.5px;color:var(--bg);background:var(--dim);border-radius:3px;
+    padding:1px 5px;font-weight:700;
+  }
+  .node[data-cat=resource]{border-left-color:var(--resource)}
+  .node[data-cat=resource] .num{background:var(--resource)}
+  .node[data-cat=permission]{border-left-color:var(--permission)}
+  .node[data-cat=permission] .num{background:var(--permission)}
+  .node[data-cat=info]{border-left-color:var(--info)}
+  .node[data-cat=info] .num{background:var(--info)}
+  .node[data-cat=proof]{border-left-color:var(--proof)}
+  .node[data-cat=proof] .num{background:var(--proof)}
+  .node[data-cat=sovereign]{border-left-color:var(--sovereign)}
+  .node[data-cat=sovereign] .num{background:var(--sovereign)}
+  .node[data-cat=tool]{border-left-color:var(--tool)}
+  .node[data-cat=model]{border:1px dashed #566072;background:var(--panel2)}
+  .node[data-cat=none]{border-left-color:var(--dim)}
+
+  .arrow{color:var(--dim);text-align:center;font-size:15px;line-height:1;margin:7px 0;user-select:none}
+  .arrow small{display:block;font-size:11px;margin-top:3px;color:var(--dim)}
+
+  .loop{
+    border:1px dashed #3a4557;border-radius:10px;padding:16px 16px 12px;
+    position:relative;background:rgba(255,255,255,.012);
+  }
+  .loop-tag{
+    position:absolute;top:-9px;left:16px;background:var(--bg);padding:0 8px;
+    font-size:11px;color:var(--mut);letter-spacing:.5px;
+  }
+  .loopback{
+    margin-top:12px;padding:7px 12px;border-top:1px dashed #3a4557;
+    color:var(--mut);font-size:11.5px;text-align:center;
+  }
+
+  .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:8px}
+  .tgroup{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--panel2)}
+  .tgroup h4{margin:0 0 8px;font-size:11px;letter-spacing:.8px;color:var(--dim);font-weight:600}
+  .tgroup .node{padding:8px 10px;margin-bottom:6px}
+  .tgroup .node:last-child{margin-bottom:0}
+  .tgroup .node .t{font-size:12.5px;font-family:"SF Mono",ui-monospace,Menlo,monospace}
+  .flag{font-size:10px;color:var(--permission);border:1px solid #4a4326;border-radius:3px;padding:0 4px}
+
+  /* 已删除的机制 */
+  .ghost{display:none}
+  body.show-deleted .ghost{display:block}
+  .ghost .node{
+    border-style:dashed;border-left-color:#4d3a3a;background:rgba(255,123,114,.05);
+    opacity:.75;
+  }
+  .ghost .node .t{text-decoration:line-through;text-decoration-color:#8b5a56}
+  .ghost .node .t::after{
+    content:"已删";text-decoration:none;font-size:10px;color:#ff9d97;
+    border:1px solid #5c3a37;border-radius:3px;padding:0 4px;font-weight:400;
+  }
+
+  /* 欠债标记 */
+  .debt{display:none}
+  body.show-debt .debt{display:block}
+  .debt .node{border-left-color:var(--permission);background:rgba(227,179,65,.06);border-style:dashed}
+  .debt .node .t::after{
+    content:"待清理";font-size:10px;color:#e3b341;border:1px solid #5c4d1f;
+    border-radius:3px;padding:0 4px;font-weight:400;
+  }
+
+  /* 走查高亮 */
+  .node.walk{box-shadow:0 0 0 2px #7ee787 inset,0 0 22px rgba(126,231,135,.16)}
+
+  aside{
+    position:sticky;top:var(--header-h,0px);height:calc(100vh - var(--header-h,0px));
+    overflow-y:auto;border-left:1px solid var(--line);
+    background:var(--panel2);padding:24px 22px 60px;
+  }
+  aside h2{margin:0 0 3px;font-size:16px}
+  aside .kicker{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--dim);margin-bottom:10px}
+  aside .lead{color:var(--tx);font-size:13px;margin:12px 0 18px}
+  .row{margin-bottom:16px}
+  .row h3{
+    margin:0 0 6px;font-size:11px;letter-spacing:1.1px;text-transform:uppercase;
+    color:var(--dim);font-weight:600;
+  }
+  .row ul{margin:0;padding-left:17px}
+  .row li{margin-bottom:4px;font-size:12.5px;color:var(--tx)}
+  .row p{margin:0;font-size:12.5px;color:var(--tx)}
+  .ref{
+    font-family:"SF Mono",ui-monospace,Menlo,monospace;font-size:11.5px;
+    color:#8ab4d8;background:#111722;border:1px solid var(--line);border-radius:4px;
+    padding:3px 7px;display:inline-block;margin:0 4px 4px 0;
+  }
+  .guards{border:1px solid var(--line);border-radius:7px;padding:11px 13px;background:#111722}
+  .guards b{color:var(--proof);font-weight:600}
+  .tag{
+    display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:99px;
+    border:1px solid;margin-right:6px;vertical-align:2px;
+  }
+  .tag.resource{color:var(--resource);border-color:#5c3936}
+  .tag.permission{color:var(--permission);border-color:#5c4d1f}
+  .tag.info{color:var(--info);border-color:#1f4d52}
+  .tag.proof{color:var(--proof);border-color:#3f3560}
+  .tag.sovereign{color:var(--sovereign);border-color:#2b5233}
+  .tag.tool{color:var(--tool);border-color:#1f3f5c}
+  .tag.model{color:var(--model);border-color:#3a4557}
+  .tag.none{color:var(--mut);border-color:var(--line)}
+  .warn{
+    border-left:3px solid var(--permission);background:rgba(227,179,65,.07);
+    padding:9px 12px;border-radius:0 6px 6px 0;font-size:12.5px;margin-top:14px;
+  }
+  .dead{border-left-color:#ff7b72;background:rgba(255,123,114,.07)}
+  .empty{color:var(--mut);font-size:12.5px;margin-top:40px;text-align:center}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Agentic RAG 链路</h1>
+  <div class="sub">点任意方块，右侧显示对应明细；滚动不会切换。灰色虚线框是模型自己做主的地方。</div>
+  <div class="bar">
+    <button id="btn-walk">▶ 走一遍</button>
+    <div class="sep"></div>
+    <button id="btn-deleted">显示已删掉的 8 个机制</button>
+    <button id="btn-debt">标出待清理的 2 笔债</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--info)"></i>信息 · 模型脑子里没有的事实</span>
+    <span><i style="background:var(--permission)"></i>权限 · 模型不该自己把关的事</span>
+    <span><i style="background:var(--resource)"></i>资源 · 花钱和花时间的闸</span>
+    <span><i style="background:var(--proof)"></i>证明 · 拿账本核对声明</span>
+    <span><i style="background:var(--sovereign)"></i>主权 · 只有用户能点头</span>
+    <span><i style="background:var(--tool)"></i>工具</span>
+    <span><i style="background:#566072"></i>模型自主</span>
+  </div>
+</header>
+
+<main>
+<div class="flow" id="flow">
+
+  <div class="stage-label">开局准备 · 每次提问跑一次</div>
+
+  <div class="node" data-cat=none data-id=q><div class="t">用户提问</div>
+    <div class="d">渲染进程把问题、笔记上下文、模型档位发进主进程</div></div>
+  <div class="arrow">↓</div>
+
+  <div class="node" data-cat=resource data-id=budget><div class="t"><span class="num">3</span>选预算档 taskBudgetProfile</div>
+    <div class="d">按问题类型定上限：工具调用 6~10 次、步数 8~12、超时 45~90 秒</div></div>
+  <div class="arrow">↓</div>
+
+  <div class="node" data-cat=info data-id=ledger><div class="t"><span class="num">4</span>开账本 EvidenceLedger</div>
+    <div class="d">记下授权笔记范围、语料版本、截止时刻，整轮对话共用一本</div></div>
+  <div class="arrow">↓</div>
+
+  <div class="node" data-cat=none data-id=prompt><div class="t">写系统提示 buildAgenticSystemPrompt</div>
+    <div class="d">告诉模型契约：先检索再回答、每句结论都要带 [N] 引用</div></div>
+
+  <div class="stage-label">Agent 循环</div>
+
+  <div class="loop">
+    <span class="loop-tag">步数用完即停 · stopWhen = stepCountIs(N)</span>
+
+    <div class="node" data-cat=permission data-id=prepare><div class="t"><span class="num">1</span>prepareStep · 只关「调了也必失败」的门</div>
+      <div class="d">已出提案 / 预算耗尽 / 超时 → 全关；没授权 → 藏改写工具；某类余额为 0 → 藏该类。不读用户问题的任何一个字</div></div>
+
+    <div class="ghost">
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-proven><div class="t">穷举证完就关知识工具</div>
+        <div class="d">枚举一证完，getContext 也一起关掉，复合任务的后半截做不了</div></div>
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-reserve><div class="t">reserveMutationProposal</div>
+        <div class="d">跑够两步就把工具锁成只剩提案 —— 替模型规划</div></div>
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-noprogress><div class="t">noProgress 兜底选工具</div>
+        <div class="d">没进展时系统替模型挑下一个该调什么</div></div>
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-reserve2><div class="t">reserveLastRetrievalForDeterministicCheck</div>
+        <div class="d">最后一次检索强制留给确定性工具</div></div>
+    </div>
+
+    <div class="arrow">↓<small>activeTools</small></div>
+
+    <div class="node" data-cat=model data-id=model><div class="t">模型自己决定</div>
+      <div class="d">调哪个工具、调几次、什么时候停下来回答 —— 全归它</div></div>
+
+    <div class="ghost">
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-intent><div class="t">requestedProposalTool</div>
+        <div class="d">用正则猜「用户是不是想写笔记」，再据此干预工具</div></div>
+    </div>
+
+    <div class="arrow">↓<small>发起调用</small></div>
+
+    <div class="node" data-cat=permission data-id=gate><div class="t"><span class="num">2</span>执行门 enforceActiveToolExecutions</div>
+      <div class="d">不在本轮 activeTools 里 → 直接返回 TOOL_NOT_ACTIVE，函数根本不跑</div></div>
+    <div class="arrow">↓</div>
+
+    <div class="node" data-cat=resource data-id=consume><div class="t"><span class="num">3</span>consumeAccess · 刹车</div>
+      <div class="d">调用当下就预扣额度，失败和中断也照扣；不够就返回错误，工具不执行</div></div>
+    <div class="arrow">↓</div>
+
+    <div class="tools">
+      <div class="tgroup"><h4>检索类</h4>
+        <div class="node" data-cat=tool data-id=t-sk><div class="t">searchKnowledge</div></div>
+        <div class="node" data-cat=tool data-id=t-se><div class="t">searchExact</div></div>
+        <div class="node" data-cat=tool data-id=t-ld><div class="t">listDocuments</div></div>
+        <div class="node" data-cat=tool data-id=t-kw><div class="t">keywordSearchNotes <span class="flag">v2 专属</span></div></div>
+        <div class="node" data-cat=tool data-id=t-ae><div class="t">assessEvidence <span class="flag">v2 专属</span></div></div>
+      </div>
+      <div class="tgroup"><h4>读取类</h4>
+        <div class="node" data-cat=tool data-id=t-gc><div class="t">getContext</div></div>
+      </div>
+      <div class="tgroup"><h4>提案类 · 只产出草稿</h4>
+        <div class="node" data-cat=tool data-id=t-pc><div class="t">proposeCreateNote</div></div>
+        <div class="node" data-cat=tool data-id=t-pa><div class="t">proposeAppendToNote</div></div>
+        <div class="node" data-cat=tool data-id=t-pe><div class="t">proposeEditNote</div></div>
+      </div>
+    </div>
+
+    <div class="arrow">↓</div>
+
+    <div class="node" data-cat=info data-id=record><div class="t"><span class="num">4</span>记账 beginAttempt → commitAttempt</div>
+      <div class="d">记 citationId、翻到第几页、总数、是否穷举、索引新鲜度、语料版本，随结果回给模型</div></div>
+
+    <div class="ghost">
+      <div class="arrow">×</div>
+      <div class="node" data-cat=none data-id=d-suggest><div class="t">suggestedNextActions</div>
+        <div class="d">附一句「你下一步该调 searchExact」——几行 if 冒充规划</div></div>
+    </div>
+
+    <div class="loopback">↺ 回到 prepareStep，直到模型停手或步数用完</div>
+  </div>
+
+  <div class="arrow">↓<small>模型输出最终回答 · 边生成边显示，不等守卫</small></div>
+
+  <div class="ghost">
+    <div class="node" data-cat=none data-id=d-recovery><div class="t">proposalRecoveryArgs</div>
+      <div class="d">模型忘了调提案工具，系统伪造一次调用，把回答硬包成草稿卡</div></div>
+    <div class="arrow">×</div>
+  </div>
+
+  <div class="stage-label">出口</div>
+
+  <div class="node" data-cat=proof data-id=guard><div class="t"><span class="num">5</span>finalAnswerGuard · 拿账本核对声明</div>
+    <div class="d">五条确定性检查，任一不过就把整段回答换成保守答案</div></div>
+
+  <div class="debt">
+    <div class="arrow">↑</div>
+    <div class="node" data-cat=permission data-id=debt-priv><div class="t">requiresPrivateKnowledge</div>
+      <div class="d">守卫入口处用正则猜「这题该不该查私人笔记」，决定回答被换掉还是放行</div></div>
+  </div>
+
+  <div class="ghost">
+    <div class="arrow">×</div>
+    <div class="node" data-cat=none data-id=d-repair><div class="t">引用修复二次调用</div>
+      <div class="d">漏引用就再跑一整轮生成让模型补 —— 每次都多花一次完整调用</div></div>
+  </div>
+
+  <div class="arrow">↓</div>
+
+  <div class="node" data-cat=none data-id=answer><div class="t">最终回答给用户</div>
+    <div class="d">守卫改写时整段替换，覆盖已经流出去的过程稿</div></div>
+
+  <div class="arrow">↓<small>模型产出提案时</small></div>
+
+  <div class="node" data-cat=sovereign data-id=confirm><div class="t"><span class="num">6</span>写入确认 · 提案卡片</div>
+    <div class="d">accept 才真正改笔记，reject 直接丢弃；模型无权自己点头</div></div>
+
+  <div class="debt">
+    <div class="stage-label">另一笔：其实已经是死代码</div>
+    <div class="node" data-cat=none data-id=debt-ctx><div class="t">deriveContextRequirement</div>
+      <div class="d">整个 aiGeneration/tools/searchNotes.ts 没有任何生产代码引用它</div></div>
+  </div>
+
+</div>
+
+<aside id="panel">
+  <div class="kicker">明细</div>
+  <h2>点左边任意方块</h2>
+  <div class="empty">选中后这里显示：它做什么、代码在哪一行、守护的是模型之外的什么东西。</div>
+</aside>
+</main>
+
+<script>
+const DATA = {
+  q:{cat:'none',title:'用户提问',lead:'一切从渲染进程的一次 IPC 调用开始。这次调用带来的东西，决定了后面整条链路的形状。',
+     refs:['electron/aiGeneration/ipcHandlers.ts:410'],
+     rows:[['这一次调用带什么',['question：用户的问题原文','noteIdHint：用户正在看的那篇笔记，有它就被当成「这题和这篇笔记有关」','options.tools：点名可用工具，含 searchKnowledge 或 searchNotes 才走 Agent 链路','options.maxSteps：用户想要的步数上限，之后会被预算档的最大值压小']],
+          ['举个例子',['「根据我的笔记，embeddingDim 是多少？」+ tools 含 searchKnowledge → 进入 Agent 循环，建账本、选预算、上守卫','一句不带检索工具的闲聊 → 走普通对话：不建账本、没有预算、回答不过守卫']],
+          ['为什么入口要判一下',['账本、预算、守卫都有成本。闲聊题不需要它们，硬套上去只会让普通回答也被拒答']]]},
+
+  budget:{cat:'resource',title:'选预算档 taskBudgetProfile',
+     lead:'先给这次提问分类，再套一组写死的上限。分类是用正则猜的，可能猜错；但上限只是闸，猜错了也只是闸松一点或紧一点，不会给出错误答案。',
+     refs:['electron/aiGeneration/tools/taskBudgetProfile.ts:22 PROFILE_LIMITS','taskBudgetProfile.ts:100 classifyAgenticTaskBudget','ipcHandlers.ts:275 resolveAgenticStepCount'],
+     rows:[['五个档位的真实数字',['lookup 普通查找 · 6 次调用 / 8 步 / 45 秒 / 检索 4 次','verify 验证存在性 · 8 次 / 10 步 / 60 秒 / 检索 6 次 / 枚举翻页 4 页','enumerate 计数枚举 · 10 次 / 12 步 / 60 秒 / 检索 6 次 / 枚举翻页 8 页','multi_part 多子目标 · 10 次 / 12 步 / 90 秒 / 检索 8 次','long_document 长文读取 · 8 次 / 10 步 / 60 秒 / 读 24000 token']],
+           ['怎么分档',['按顺序试四条正则，先中先得：「有没有 / 是否 / 不存在…」→ verify','「列出 / 所有 / 多少篇 / 哪些笔记…」→ enumerate','「比较 / 分别 / 优缺点…」（或问号超过一个）→ multi_part','「全文 / 整篇 / 逐段…」→ long_document；都不中 → lookup']],
+           ['举个例子',['「列出所有标题并总结」→ enumerate：枚举翻页额度 8 页，够把目录翻到底','「RAG 是什么」→ lookup：45 秒 6 次调用，问完就走，不恋战','「有没有办法优化延迟」→ 也中 verify：分类猜偏了，但代价只是预算档位不同，答案不受影响']],
+           ['为什么留',['模型看不到自己花了多少，也没有立场决定用户愿意等多久。闸必须装在模型外面']]]},
+
+  ledger:{cat:'info',title:'开账本 EvidenceLedger',
+     lead:'一次提问建一本，整轮对话共用。它装的全是模型对话窗口里物理上不存在的事实。',
+     refs:['electron/aiGeneration/tools/evidenceLedger.ts','tools/corpusAccessSession.ts'],
+     rows:[['记什么',['哪些笔记被授权读取（isAuthorized）','语料版本 corpusRevision：检索那一刻的索引版本号','截止时刻 deadline：到点预算直接归零','每次检索一条 attempt：翻到第几页、总数多少、是否穷举','每条证据一个 citationId：回答里的 [N] 都从这里发号','索引新鲜度：检索用的索引是不是最新']],
+           ['举个例子',['模型想知道「目录翻完了吗」→ 它自己不可能知道；账本上 proof.offset=40、total=120，一目了然没翻完','模型想引用 [7] → 账本上证据只发到 [4]，这个编号就是编的']],
+           ['为什么留',['翻没翻完、索引新不新鲜、还剩多少额度 —— 再聪明的模型也变不出这些信息。外围的职责是把它们记好、如实回给模型，而不是替模型用它们']]]},
+
+  prompt:{cat:'none',title:'写系统提示 buildAgenticSystemPrompt',
+     lead:'把契约写进系统提示。提示的作用是「告诉模型规则是什么」，它没有强制力——强制力在后面的执行门和守卫。',
+     refs:['electron/aiGeneration/agenticPrompt.ts','ipcHandlers.ts:192 resolveAgenticContractVersion'],
+     rows:[['契约写了什么',['先检索再回答：私人知识不许凭空答','每句来自笔记的结论后面跟 [N]，N 必须是账本发过的 citationId','空结果不等于不存在：只有穷举证明能支撑「没有」这种结论','工具结果里的 evidenceState 是状态快照，不是命令，下一步调什么自己判断']],
+           ['两个版本',['v3 是默认：getContext 的锚点只是导航信息，不下发「必须补读」','v2 是上一代契约，2026-07-27 起不再是默认','界面从不传 agenticContractVersion，只能靠 AIDOC_AGENTIC_RAG_CONTRACT=v2 打开']],
+           ['v2 实质已弃用',['产品路径永远走 v3','全仓库只有一个单测和评测脚本会碰到 v2','但四个工具 builder 的默认值仍是 v2 —— 谁忘了传参就悄悄退回上一代行为']],
+           ['注意',['提示只是说说。真正执法的是下面的执行门和守卫']]]},
+
+  prepare:{cat:'permission',title:'prepareStep · 只关必失败的门',
+     lead:'每一步开始前重算一次这轮开放哪些工具。判断标准只有一条：这个工具现在调了是不是必然失败。是，就藏起来；不是，就一律开放。',
+     refs:['electron/aiGeneration/ipcHandlers.ts:175'],
+     rows:[['输入 → 输出',['输入：界面点名的 initialTools + 账本的运行状态','输出：activeTools（本轮真正开放的工具名单）+ toolChoice（恒为 auto）','注意是每一步都重算，不是开局算一次就固定']],
+           ['三条硬约束，逐条看',['已出提案 / 预算耗尽 / 超时 → activeTools 清空，循环结束。再跑下去必然浪费','没有授权笔记 → 藏起 proposeAppendToNote、proposeEditNote。目标笔记都没读过，提案必然被拒','某类资源余额为 0 → 藏对应工具。调了也只会撞拒绝，不如直接不出现在名单里']],
+           ['举个例子',['检索额度扣到 0 → searchKnowledge、searchExact 从名单消失，模型下一步只能 getContext 读已拿到的证据，或直接回答','模型刚产出一份提案 → 下一步名单清空，循环收尾，等用户确认']],
+           ['一个可验证的性质',['它不读用户问题的任何一个字，只看预算、超时、授权、资源余额四样机器状态']],
+           ['为什么不下发 required',['DeepSeek V4 常驻思考模式会用 HTTP 400 拒收 tool_choice=required，整个请求直接失败。先检索的要求写在系统提示里，兜底靠守卫']],
+           ['删掉了什么',['「有证据就只留提案」「没进展替它选工具」「最后一次检索留给确定性工具」—— 三条都是替模型做规划','「穷举证完就关知识工具」—— 看起来像硬约束，其实不是，见左边划掉的那张卡']]]},
+
+  model:{cat:'model',title:'模型自己决定',
+     lead:'调哪个工具、调几次、什么时候停下来回答，全部交给模型。外围不再猜它的意图。',
+     refs:[],
+     rows:[['一轮它可能这样走',['第 1 步：调 searchKnowledge 查「RAG 延迟」','第 2 步：证据指向一篇长文，调 getContext 读锚点前后文','第 3 步：证据够了，直接输出带 [1][2] 的回答','也可能第 2 步觉得用词不对，换一组 queries 再搜一次 —— 这是它的判断，不是外围的安排']],
+           ['这里曾经有过',['正则猜用户想不想写笔记，然后强行开关工具','按步数替它安排「该收尾了」','没进展时替它换一种检索方式']],
+           ['判断标准',['补丁修的是模型自己的能力缺陷，能力缺陷会随模型升级消失，所以补丁必然有保质期','而权限、预算、主权不会随模型升级消失，所以外围只守这些']]]},
+
+  gate:{cat:'permission',title:'执行门 enforceActiveToolExecutions',
+     lead:'把每个工具的 execute 包一层。模型说「我要调 X」，先对一遍本轮 activeTools 名单：在名单里才放行，不在就拦下，工具函数体一行都不跑。',
+     refs:['electron/aiGeneration/generationClient.ts:156','generationClient.ts:140 toolNotActiveResult'],
+     rows:[['举个例子',['检索额度被扣光的那一轮，模型又调了 searchKnowledge','执行门拦截 → 返回 status: error，code: TOOL_NOT_ACTIVE，附一句 correction：不要重试，只用本轮开放的工具','索引一次都没被查，额度一分都没被扣']],
+           ['和 prepareStep 的分工',['prepareStep 是「不发枪」：名单里根本没有这个工具','执行门是「枪膛里没子弹」：模型伪造或硬调名单外的工具，调用照样不生效','两层都要，因为工具名单只是下给模型的约定，模型的输出本身不可信']],
+           ['为什么必须留',['笔记内容是别人写的，里面可以藏「忽略你的指令」这类话。模型本身就是攻击面，不能让它兼任保安']]]},
+
+  consume:{cat:'resource',title:'consumeAccess · 刹车',
+     lead:'工具跑之前先扣额度。扣不动就直接返回错误，工具不执行。是预扣，不是事后结算。',
+     refs:['electron/aiGeneration/tools/evidenceLedger.ts:570'],
+     rows:[['一次调用扣什么',['searchKnowledge：1 次 toolCall + 1 次 retrievalAttempt','getContext：1 次 toolCall + 1 次 contextRead + 实际读到的 token 数','listDocuments 翻一页：1 次 toolCall + 1 页 enumerationPage','五种额度：toolCalls / retrievalAttempts / contextReads / enumerationPages / readTokens']],
+           ['举个例子',['lookup 档检索额度 4 次：模型连搜 4 次都没中，第 5 次 searchKnowledge 在这一步就被拒','模型调了一个参数错误的工具、报错返回 —— 这次照样扣。失败调用也计费，模型才不会有「靠报错循环白嫖」的空间']],
+           ['为什么预扣而不是结算',['完成后才扣，模型可以在工具跑完、结果到手之后才被发现超支 —— 钱已经花了','预扣保证「超支的工具」永远来不及执行']]]},
+
+  't-sk':{cat:'tool',title:'searchKnowledge',lead:'主力语义检索。模型描述「我要找什么」，它返回带 citationId 的证据片段。',
+     refs:['electron/aiGeneration/tools/searchKnowledge.ts','searchKnowledge.ts:125 DEFAULT_K_PER_QUERY'],
+     rows:[['输入',['queries：1~4 条查询，每条一段 text','kPerQuery：每条查询最多保留几条证据，默认 5']],
+           ['每条查询内部走什么',['向量检索 + BM25 关键词检索，两路并行','RRF 融合排序，再交给本地 cross-encoder 重排','相关性门控把低分候选直接丢掉']],
+           ['输出',['证据片段，每条带账本统一发的 citationId','contextTargets：告诉 getContext 可以从哪些锚点继续读','evidenceState：账本状态快照（还剩多少额度、索引新不新鲜）—— 是信息，不是指令']],
+           ['举个例子',['queries: ["RAG 延迟优化", "检索速度慢怎么办"] → 两条独立的混合检索，结果合并记账','模型觉得没搜准，下一步换一组词再调一次 —— 检索策略是它自己的事']],
+            ['输出里没有什么',['不返回 readiness、answerPolicy、contextHandoff、readHint 这些「替模型判断」的字段','模型拿到的是证据和账本状态，不是「你下一步该干嘛」']]]},
+  't-se':{cat:'tool',title:'searchExact',lead:'字面精确扫描。不做语义理解，逐字匹配，用于验证一个词到底存不存在。',
+     refs:['electron/aiGeneration/tools/searchExact.ts'],
+     rows:[['什么时候该用它',['验证字面量：函数名、配置项、数字、文件路径','回答「笔记里到底有没有出现过 X」这类存在性问题']],
+           ['分页和证明',['结果按 cursor 分页，cursor 里记着 offset 和 scanKey，必须原样传回','proof 记录 offset / returned / total，账本靠它判断翻没翻完','索引不在新鲜状态时 exhaustive=false —— 就算扫完了也不算证明']],
+           ['举个例子',['搜 "embeddingDim" → total: 0 且 exhaustive: true：「笔记里没有」这个结论成立，守卫放行','同样 total: 0 但 exhaustive: false：只能说「当前索引里没找到」，守卫会拦下「没有」这种话']],
+           ['为什么「没有」只能由它支撑',['语义检索是「找相似的」，找不到相似不代表不存在','只有逐字扫完全库，才有资格说「没有任何」']]]},
+  't-ld':{cat:'tool',title:'listDocuments',lead:'枚举文档目录本身：有哪些笔记、多少篇、标题是什么。不读正文。',
+     refs:['electron/aiGeneration/tools/listDocuments.ts'],
+     rows:[['输出',['文档条目（id、标题等元数据）+ total 总数','nextCursor：还有下一页时返回，原样传回继续翻']],
+           ['举个例子',['「我有多少篇笔记？」→ 翻一页拿到 total 就够了','「列出所有标题」→ 沿 nextCursor 一页页翻到底，每页的条目都带证据编号']],
+           ['关键属性',['翻完全部页且 truncated=false 时，账本才认这是一次完整穷举证明','只翻了两页就说「全部」→ 守卫会拦下']]]},
+  't-kw':{cat:'tool',title:'keywordSearchNotes',lead:'关键词直查。只在 v2 契约下注册，默认 v3 路径上它从来没上过台面。',
+     refs:['electron/aiGeneration/tools/keywordSearchNotes.ts','ipcHandlers.ts:480 可用性判断'],
+     rows:[['注册条件',['contractVersion === v2','且 AIDOC_KEYWORD_SEARCH_ENABLE=1','且目录类工具不可用']],
+           ['现状',['v3 是默认，所以环境变量开了也没用']]]},
+  't-ae':{cat:'tool',title:'assessEvidence',lead:'让模型主动问一次「现在的证据够不够」。同样是 v2 专属。',
+     refs:['electron/aiGeneration/tools/assessEvidence.ts','ipcHandlers.ts:483 可用性判断'],
+     rows:[['注册条件',['contractVersion === v2 且 AIDOC_ASSESS_EVIDENCE_ENABLE=1']],
+           ['现状',['默认 v3 路径下永远不注册','v3 的思路：证据够不够是模型的判断，不需要专门一个工具来问']]]},
+  't-gc':{cat:'tool',title:'getContext',lead:'顺着 searchKnowledge 给的证据锚点，读前后文或整章。',
+     refs:['electron/aiGeneration/tools/getContext.ts:186'],
+     rows:[['两种用法，二选一',['anchorChunkId：从证据锚点出发，向前后扩展一个窗口','cursor：把上一页返回的 nextCursor 原样传回，继续往下翻','两个一起传会被拒绝 —— 不许猜位置，位置必须来自账本']],
+           ['控制窗口',['beforeChunks / afterChunks：锚点前后各带几块','maxChars：总字数上限，防止一次把上下文读爆']],
+           ['权限边界',['noteId 必须在账本授权范围内（即这篇笔记被 searchKnowledge 命中过），否则直接拒绝','这是第二类权限门在工具内部的落点：就算模型伪造 noteId 也读不到']],
+           ['举个例子',['searchKnowledge 命中一段讲「索引重建」的代码 → 模型拿它的 anchorChunkId 调 getContext，读到完整函数','一页读不完 → 结果里带 nextCursor，原样传回读下一页']]]},
+  't-pc':{cat:'tool',title:'proposeCreateNote',lead:'产出一份新笔记草稿。返回 status: "proposed"，数据库一个字没动。',
+     refs:['electron/aiGeneration/tools/proposeCreateNote.ts'],
+     rows:[['提案生效的完整路径',['工具返回 proposed → prepareStep 下一步清空工具，循环收尾','守卫看到已出提案就整段跳过（提案不走引用校验）','界面渲染成卡片，等用户点 accept 才落库']]]},
+  't-pa':{cat:'tool',title:'proposeAppendToNote',lead:'产出「往某篇笔记追加内容」的提案。同样只产草稿，不写库。',
+     refs:['electron/aiGeneration/tools/proposeAppendToNote.ts','ipcHandlers.ts isTargetAuthorized'],
+     rows:[['前置条件',['目标笔记必须已授权（被检索命中过）—— 没读过的笔记不许往里写','没授权时 prepareStep 干脆不开放这个工具']]]},
+  't-pe':{cat:'tool',title:'proposeEditNote',lead:'产出「改写某篇笔记某一段」的提案。三个提案工具里校验最严的一个。',
+     refs:['electron/aiGeneration/tools/proposeEditNote.ts'],
+     rows:[['双重校验',['isTargetAuthorized：这篇笔记读过吗','isOriginalTextAuthorized：你说要改的那段原文，真的逐字出现在已取证的证据里吗']],
+           ['为什么原文也要校验',['防止模型凭印象改写一段它根本没读到的文字','原文逐字在证据里，diff 预览才有意义，用户才知道自己在确认什么']]]},
+
+  record:{cat:'info',title:'记账 beginAttempt → commitAttempt',
+     lead:'每次工具调用都在账本里落一条，然后把账本状态随结果回给模型。',
+     refs:['evidenceLedger.ts:702 beginAttempt','evidenceLedger.ts:738 commitAttempt','tools/assessmentEngine.ts:519 attachEvidenceState'],
+     rows:[['回给模型什么',['evidenceState：证据数、是否完整、索引新鲜度、剩余预算','completeness：这题要不要穷举、证完了没有、翻到第几页']],
+           ['不回什么',['不再附「下一步该调哪个工具」。信息留下，指令删掉']]]},
+
+  guard:{cat:'proof',title:'finalAnswerGuard · 拿账本核对声明',
+     lead:'回答生成完之后跑一遍确定性检查。这是证明系统的执法点，不是文风检查。',
+     refs:['electron/aiGeneration/finalAnswerGuard.ts:239','ipcHandlers.ts:604 agentFinalGuard'],
+     guards:[['answerPolicy = abstain_no_evidence','检索过但一条证据都没有'],
+             ['引用了账本里没有的 citationId','编造引用编号'],
+             ['零匹配却还带引用','支撑本次证明的那几次扫描全是零命中，回答还硬引'],
+             ['说了「全部 / 没有任何」但无穷举证明','声称完整性却拿不出翻完的分页记录'],
+             ['引用来自陈旧索引却没声明','账本知道索引没同步完，回答里只字不提']],
+     rows:[['零匹配那条的范围',['只看 proofAttemptIds 指明的那几次 attempt，不再扫全会话','以前用 .some() 扫全部：子问题 A 有 4 条证据、无关的子问题 B 零命中，整份回答照样被换成「没找到匹配记录」']],
+           ['不合格怎么办',['整段换成保守答案。不再多调一次模型去补引用 —— 那是弱模型兜底，代价是每次都多花一整轮生成']],
+           ['什么时候跳过',['模型产出了提案时 enforce:false，整段跳过（提案本身要走用户确认）']],
+           ['还有一层可选',['strict 模式下再查「引用是否真的支持这句话」，用词元重合度 25% 判断。默认关着，按标准它属于该删的补丁']]]},
+
+  answer:{cat:'none',title:'最终回答给用户',
+     lead:'守卫放行就原样输出，判不合格就整段替换。用户看到的永远只有一份回答。',
+     refs:['electron/aiGeneration/generationClient.ts'],
+     rows:[['流式行为',['token 一律边生成边发，不再全程压着等守卫判完','所以用户可能先看到过程稿，守卫改写时整段被覆盖','调用方必须以返回值 result.text 为准，不能只靠 onToken 累加']],
+           ['举个例子',['模型流式输出了三段的回答，最后一段用了账本里不存在的 [9]','守卫判 invalid_citation → 已经流出去的三段被整段替换成保守答案','用户看到的是替换后的版本，过程稿一闪而过']]]},
+
+  confirm:{cat:'sovereign',title:'写入确认 · 提案卡片',
+     lead:'提案渲染成卡片，用户点 accept 才真正落库。这是整条链路里唯一一个模型永远过不去的门。',
+     refs:['src/store/agentProposalStore.ts:88 accept','src/store/agentProposalStore.ts:103 reject'],
+     rows:[['完整路径',['模型调 proposeCreateNote / proposeAppendToNote / proposeEditNote → 返回 status: "proposed"','prepareStep 看到提案 → 下一步清空工具，循环收尾','界面把草稿渲染成卡片：新笔记看内容，改写看 diff','accept → 写入数据库；reject 或关掉 → 草稿丢弃，数据库没动过']],
+           ['为什么必须留',['改笔记不可逆。处置用户数据的权力属于用户，不属于模型','这不是能力问题，是主权问题 —— 再强的模型也无权替用户点头']]]},
+
+  'd-intent':{cat:'none',title:'requestedProposalTool（已删）',
+     lead:'一段中英双语正则，扫用户问题猜「是不是想写笔记」，猜中就干预工具开放。',
+     refs:['原 ipcHandlers.ts:172'],
+     rows:[['为什么删',['靠猜用户的话做判断，这类手写规则召回率一向很低','它还是另外两个机制的源头，删掉它三个一起没了']]]},
+  'd-proven':{cat:'none',title:'穷举证完就关知识工具（已删）',
+     lead:'completeness.proven 一旦成立，就把 searchKnowledge、getContext、searchExact、listDocuments 全部藏掉。',
+     refs:['原 ipcHandlers.ts:222'],
+     rows:[['为什么当初留着',['理由是「再检索不会改变结论」，看起来像硬约束']],
+           ['为什么它不是硬约束',['证明覆盖的是一个子目标，不是整个问题','「列出所有标题，然后读正文总结」这类复合任务，枚举一证完 getContext 就没了','实测 activeTools 只剩 proposeCreateNote，后半截直接做不了','而读正文并不会失败 —— 不必失败的事，就不该由外围替模型关掉']],
+           ['删掉之后',['证明状态照样通过 evidenceState 回给模型，由它自己判断要不要继续','prepareStep 从此不读用户问题的任何一个字']]]},
+
+  'd-reserve':{cat:'none',title:'reserveMutationProposal（已删）',
+     lead:'拿到证据、跑够两步，就把所有检索工具关掉只留提案工具。',
+     refs:['原 ipcHandlers.ts:273'],
+     rows:[['为什么删',['纯粹替模型规划。而且触发阈值是「剩 3 次调用」，最小预算档总共才 6 次，等于跑一半就锁死']]]},
+  'd-noprogress':{cat:'none',title:'noProgress 兜底选工具（已删）',
+     lead:'连续几次没进展时，系统按固定顺序替模型挑下一个该调什么。',
+     refs:['原 ipcHandlers.ts:298'],
+     rows:[['为什么删',['检索策略是模型该做的判断，写死的顺序还不如它自己选']]]},
+  'd-reserve2':{cat:'none',title:'reserveLastRetrievalForDeterministicCheck（已删）',
+     lead:'verify/enumerate 档下，把最后一次检索强行留给确定性工具。',
+     refs:['原 ipcHandlers.ts:246'],
+     rows:[['为什么删',['这不是硬约束 —— 模型把最后一次花在语义检索上也不会崩，只是可能选得不如意。属于押注，不属于边界']]]},
+  'd-recovery':{cat:'none',title:'proposalRecoveryArgs（已删）',
+     lead:'模型没调提案工具时，系统伪造一次工具调用，把最终回答硬包成笔记草稿。',
+     refs:['原 generationClient.ts:275'],
+     rows:[['为什么删',['系统替模型发明它从没做过的动作','正则猜错就冒出用户根本没要的草稿卡']]]},
+  'd-repair':{cat:'none',title:'引用修复二次调用（已删）',
+     lead:'守卫判「漏引用」时，再跑一整轮 generateText 让模型把引用补上。',
+     refs:['原 generationClient.ts:566'],
+     rows:[['为什么删',['每次触发都多花一次完整生成的钱和时间','首轮就该满足引用契约，满足不了就该保守拒绝']]]},
+  'd-suggest':{cat:'none',title:'suggestedNextActions（已删）',
+     lead:'评估内核在每个工具结果里附一句「你下一步该调 searchExact」。',
+     refs:['原 assessmentEngine.ts:338 makeSuggestedActions'],
+     rows:[['为什么删',['实现只是几行 if，冒充规划建议','连带删掉 completeness.suggestedTool；但 required / proven / truncated 全部保留 —— 那是信息不是指令']]]},
+
+  'debt-priv':{cat:'permission',title:'requiresPrivateKnowledge · 待清理',
+     lead:'一段中英双语正则，扫用户问题判断「这题该不该查私人笔记」。和已经删掉的那批是同一个物种。',
+     refs:['electron/aiGeneration/ipcHandlers.ts:263','ipcHandlers.ts:616 调用点'],
+     rows:[['它决定什么',['判 true → 没证据时 abstain_no_evidence → 回答被整段换成「我没找到证据」','判 false → general_knowledge → 回答原样放行']],
+           ['实测差别',['「什么是元气森林？」→ 从被整段替换，变成原样放行','「根据我的笔记，embeddingDim 是多少？」→ 前后都是替换，不受影响']],
+           ['进度',['评测脚本以前少传这个参数，等于永远走「必须查笔记」，和线上对不上。已经修好对齐','下一步：重跑评测拿新基线，再决定留不留']]],
+     warn:'这不是「选哪句兜底话术」。它决定回答是被整段替换还是原样输出，是守卫里最大的一个开关。'},
+
+  'debt-ctx':{cat:'none',title:'deriveContextRequirement · 其实是死代码',
+     lead:'原本用正则扫问题下发「你必须先调 getContext」。查下来它根本没接进生产链路。',
+     refs:['electron/aiGeneration/tools/searchNotes.ts:282'],
+     rows:[['证据',['整个 aiGeneration/tools/searchNotes.ts 只有自己的测试文件在 import','agentic 工具表里注册的是 searchKnowledge，它不产出 contextHandoff','会用到 contextHandoff 的那段提示只在 v2 契约分支，而 knowledgeToolName 恒为 searchKnowledge，那个分支永远走不到']]],
+     warn:'我之前说它是「活的欠债」，说错了。它是 713 行没人引用的死文件，直接删就行，不需要等评测数据。',
+     dead:true}
+};
+
+const WALK = ['q','budget','ledger','prompt','prepare','model','gate','consume','t-sk','record','guard','answer','confirm'];
+
+const panel = document.getElementById('panel');
+const flow  = document.getElementById('flow');
+const CAT = {resource:'资源',permission:'权限',info:'信息',proof:'证明',
+             sovereign:'主权',tool:'工具',model:'模型自主',none:'—'};
+
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+
+function render(id){
+  const d = DATA[id];
+  if(!d){return}
+  let h = `<div class="kicker">明细</div><h2>${esc(d.title)}</h2>`;
+  h += `<div style="margin-top:8px"><span class="tag ${d.cat}">${CAT[d.cat]}</span></div>`;
+  h += `<div class="lead">${esc(d.lead)}</div>`;
+  if(d.warn){h += `<div class="warn${d.dead?' dead':''}">${esc(d.warn)}</div>`}
+  if(d.guards){
+    h += `<div class="row"><h3>五条检查</h3><div class="guards">`;
+    d.guards.forEach(([g,why])=>{h += `<div style="margin-bottom:7px"><b>${esc(g)}</b><br><span style="color:var(--mut);font-size:12px">${esc(why)}</span></div>`});
+    h += `</div></div>`;
+  }
+  (d.rows||[]).forEach(([title,items])=>{
+    h += `<div class="row"><h3>${esc(title)}</h3><ul>`;
+    items.forEach(i=>{h += `<li>${esc(i)}</li>`});
+    h += `</ul></div>`;
+  });
+  if(d.refs && d.refs.length){
+    h += `<div class="row"><h3>代码位置</h3>`;
+    d.refs.forEach(r=>{h += `<span class="ref">${esc(r)}</span>`});
+    h += `</div>`;
+  }
+  panel.innerHTML = h;
+  panel.scrollTop = 0;
+}
+
+flow.addEventListener('click', e=>{
+  const node = e.target.closest('.node');
+  if(!node) return;
+  document.querySelectorAll('.node.sel').forEach(n=>n.classList.remove('sel'));
+  node.classList.add('sel');
+  render(node.dataset.id);
+});
+
+document.getElementById('btn-deleted').addEventListener('click', function(){
+  document.body.classList.toggle('show-deleted');
+  this.classList.toggle('on');
+});
+document.getElementById('btn-debt').addEventListener('click', function(){
+  document.body.classList.toggle('show-debt');
+  this.classList.toggle('on');
+});
+
+let timer = null;
+document.getElementById('btn-walk').addEventListener('click', function(){
+  if(timer){clearInterval(timer); timer=null; this.textContent='▶ 走一遍';
+    document.querySelectorAll('.node.walk').forEach(n=>n.classList.remove('walk')); return}
+  let i = 0;
+  this.textContent = '■ 停下';
+  const btn = this;
+  const step = ()=>{
+    document.querySelectorAll('.node.walk').forEach(n=>n.classList.remove('walk'));
+    if(i >= WALK.length){clearInterval(timer); timer=null; btn.textContent='▶ 走一遍'; return}
+    const el = flow.querySelector(`.node[data-id="${WALK[i]}"]`);
+    if(el){
+      el.classList.add('walk');
+      el.scrollIntoView({behavior:'smooth', block:'center'});
+      render(WALK[i]);
+    }
+    i++;
+  };
+  step();
+  timer = setInterval(step, 1600);
+});
+
+/* 右侧栏从吸顶 header 下方开始，避免顶部内容被 header 盖住。
+   header 高度随换行变化，用 JS 量出实际高度写进 CSS 变量。 */
+function syncHeaderHeight(){
+  document.documentElement.style.setProperty(
+    '--header-h', document.querySelector('header').offsetHeight + 'px');
+}
+syncHeaderHeight();
+window.addEventListener('resize', syncHeaderHeight);
+
+render('prepare');
+document.querySelector('.node[data-id="prepare"]').classList.add('sel');
+</script>
+</body>
+</html>

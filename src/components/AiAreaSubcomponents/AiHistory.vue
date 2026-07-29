@@ -55,9 +55,9 @@ const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
   padding: 0 var(--padding);
 }
 
+/* 头部不画分隔线：笔记列表同一位置也没有，两栏并排时一边有线一边没有很跳。 */
 .ai-history-header {
   padding: 0;
-  border-bottom: 1px solid var(--foreground-5);
 }
 
 .ai-history-footer {

@@ -19,9 +19,9 @@ function makeEvidence(results) {
   }))
 }
 
-test('keywordSearchNotes returns exact lexical evidence and consumes the shared budget', async () => {
+test('keywordSearchNotes returns exact lexical evidence and supports explicit legacy budget enforcement', async () => {
   const calls = []
-  const session = createCorpusAccessSession({ maxFollowUps: 1 })
+  const session = createCorpusAccessSession({ maxFollowUps: 1, budgetEnforcement: 'enforce' })
   const tool = buildKeywordSearchNotesTool({
     tool: passthroughTool,
     z,

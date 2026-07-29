@@ -56,6 +56,7 @@ test('cross-encoder strategy reorders candidates by scoreFn descending', async (
   assert.deepEqual(out.map((c) => c.metadata.chunkId), ['b', 'c', 'a'])
   assert.equal(out[0].rerank.score, 0.9)
   assert.equal(out[0].rerank.signals.crossEncoderScore, 0.9)
+  assert.equal(out[0].rerank.signals.crossEncoderScoreAvailable, 1)
 })
 
 test('cross-encoder strategy preserves original rank in rerank.originalRank', async () => {
@@ -105,6 +106,7 @@ test('cross-encoder strategy coerces non-finite scores to 0', async () => {
   assert.equal(out[0].metadata.chunkId, 'b')
   assert.equal(out[2].metadata.chunkId, 'a')
   assert.equal(out[2].rerank.score, 0)
+  assert.equal(out[2].rerank.signals.crossEncoderScoreAvailable, 0)
 })
 
 test('scoreFn 只被调用一次（批量调用验证）', async () => {
@@ -121,4 +123,17 @@ test('scoreFn 只被调用一次（批量调用验证）', async () => {
     k: 3,
   })
   assert.equal(callCount, 1)
+})
+
+test('cross-encoder strategy skips scoreFn for empty candidates', async () => {
+  let callCount = 0
+  const strategy = createCrossEncoderStrategy({
+    async scoreFn() {
+      callCount += 1
+      return []
+    },
+  })
+  const out = await strategy.rerank({ query: 'q', candidates: [], k: 3 })
+  assert.deepEqual(out, [])
+  assert.equal(callCount, 0)
 })

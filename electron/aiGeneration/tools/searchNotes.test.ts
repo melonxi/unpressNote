@@ -522,9 +522,9 @@ test('searchNotes does not run a hidden keyword probe inside semantic search', a
   assert.equal(Object.prototype.hasOwnProperty.call(result.trace || {}, 'precisionKeywordProbe'), false)
 })
 
-test('searchNotes enforces shared follow-up budget when a session is supplied', async () => {
+test('searchNotes supports explicit legacy follow-up enforcement when requested', async () => {
   const stubs = makeStubs()
-  const session = createCorpusAccessSession({ maxFollowUps: 2 })
+  const session = createCorpusAccessSession({ maxFollowUps: 2, budgetEnforcement: 'enforce' })
   const tool = buildSearchNotesTool({
     tool: passthroughTool,
     z,

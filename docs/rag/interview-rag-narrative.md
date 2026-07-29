@@ -4,7 +4,7 @@
 
 ## 一句话定位
 
-我在一个个人知识库笔记应用里实现并验证了一套 evidence-driven RAG pipeline：用 TipTap 结构化笔记切 chunk，结合 vector retrieval、BM25 keyword retrieval、RRF hybrid fusion、heuristic rerank 和 context expansion，并用真实 ObBase 笔记库构建 eval 来判断哪些优化应该进入默认链路，哪些只适合作为实验开关。
+我在一个个人知识库笔记应用里实现并验证了一套 evidence-driven RAG pipeline：用 TipTap 结构化笔记切 chunk，结合 vector retrieval、BM25 keyword retrieval、RRF hybrid fusion、cross-encoder rerank、可拒绝全错候选的 relevance gate 和 context expansion，并用真实 ObBase 笔记库构建 eval 来判断哪些优化应该进入默认链路，哪些只适合作为实验开关。
 
 ## 60 秒开场回答
 
@@ -293,7 +293,7 @@ vector distance 和 BM25 score 的分布不同，直接加权需要做 score cal
 
 ### Q4：rerank 为什么不用 cross-encoder？
 
-当前默认用 heuristic rerank，是因为本地应用要考虑速度、依赖和稳定性。cross-encoder 已经有接口和测试，但默认链路先用成本更低、可解释性更强的 heuristic rerank。后续可以在性能允许时接入 cross-encoder 做二阶段 rerank。
+当前默认使用本地 cross-encoder rerank，因为 heuristic 的加权规则没有充分覆盖语义错配和域外负例；heuristic 仍作为显式回滚策略，而 `searchKnowledge` 在 rerank 后用独立 relevance gate 决定候选能否升级为 evidence。
 
 ### Q5：context expansion 为什么重要？
 
@@ -327,7 +327,7 @@ vector distance 和 BM25 score 的分布不同，直接加权需要做 score cal
 
 可以放在简历里的版本：
 
-> 构建个人知识库 RAG pipeline，支持 TipTap 结构化 chunking、vector retrieval、BM25 keyword retrieval、RRF hybrid fusion、heuristic rerank 与 section-level context expansion。基于 117 篇真实 ObBase 笔记构建 59 条 QA eval，设计 answer point coverage、sourceHit@k 和 stage diagnostics 指标，将 pure vector lower bound 的 full coverage 4/59 提升到 app pipeline 46/59，mean coverage 0.822；同时通过多组负向实验验证 metadata/source/title retrieval、note-local expansion 等方案不适合作为默认策略。
+> 构建个人知识库 RAG pipeline，支持 TipTap 结构化 chunking、vector retrieval、BM25 keyword retrieval、RRF hybrid fusion、cross-encoder rerank、relevance gate 与 section-level context expansion。基于真实 ObBase 笔记构建正例、难负例和域外问题 eval，既评估 answer point coverage、sourceHit@k 和 stage diagnostics，也验证全错候选能否被拒绝；heuristic rerank 保留为显式回滚策略。
 
 更偏工程的版本：
 

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "fingerprint": "425de63c0d240402dcdacbe1405b958366298b7fefcd998810a6ff0a2625fe69",
+  "questionIds": [
+    "rag-001",
+    "rag-004",
+    "rag-010",
+    "rag-014",
+    "rag-033",
+    "rag-034",
+    "rag-071",
+    "rag-072"
+  ],
+  "createdAt": "2026-07-28T04:29:28.175Z"
+}

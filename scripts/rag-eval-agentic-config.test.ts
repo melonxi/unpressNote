@@ -8,10 +8,13 @@ import crypto from 'node:crypto'
 const {
   buildJudgeEvidencePreview,
   buildJudgeProfile,
+  contentHashFromChunkId,
   createUsageAccumulator,
   normalizeLlmJudgeResult,
   readQuestions,
   resolveAgenticConfig,
+  sourceRelFromEvalNoteTitle,
+  v3ObservationItemToEvidence,
 } = require('./rag-eval-agentic.ts')
 function baseEnv(overrides: Record<string, string | undefined> = {}): Record<string, string | undefined> {
   return {
@@ -46,6 +49,64 @@ test('createUsageAccumulator totals every model call and marks missing provider 
   })
 })
 
+test('createUsageAccumulator preserves a forced finalization request in cost accounting', () => {
+  const usage = createUsageAccumulator()
+  usage.add({
+    promptTokens: 30,
+    completionTokens: 5,
+    totalTokens: 35,
+    raw: {
+      toolLoop: { inputTokens: 10, outputTokens: 2, totalTokens: 12 },
+      finalText: { inputTokens: 20, outputTokens: 3, totalTokens: 23 },
+    },
+  }, 2)
+
+  assert.deepEqual(usage.snapshot(), {
+    calls: 2,
+    reportedCalls: 2,
+    promptTokens: 30,
+    completionTokens: 5,
+    totalTokens: 35,
+    complete: true,
+  })
+})
+
+test('contentHashFromChunkId recovers V3 evaluator-only stable anchors without exposing them to the model', () => {
+  assert.equal(
+    contentHashFromChunkId('note-123:42:0123456789ABCDEF0123456789ABCDEF'),
+    '0123456789abcdef0123456789abcdef',
+  )
+  assert.equal(
+    contentHashFromChunkId('note-123:42:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
+    '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+  )
+  assert.equal(contentHashFromChunkId('note-123:42:not-a-content-hash'), '')
+})
+
+test('sourceRelFromEvalNoteTitle restores fixture provenance only for evaluator evidence', () => {
+  assert.equal(
+    sourceRelFromEvalNoteTitle('[ObBase Eval] 02_Agent学习/知识/example.md'),
+    '02_Agent学习/知识/example.md',
+  )
+  assert.equal(sourceRelFromEvalNoteTitle('Normal visible note title'), '')
+})
+
+test('V3 evaluator evidence uses the frozen note-id provenance when getContext exposes only a visible title', () => {
+  const evidence = v3ObservationItemToEvidence({
+    citationId: 3,
+    noteId: 'note-3',
+    noteTitle: 'Visible note title',
+    location: 'Section',
+    text: 'context text',
+    anchor: { chunkId: 'note-3:0007:0123456789abcdef0123456789abcdef' },
+  }, {
+    getSourceRel: () => '[ObBase Eval] notes/context.md',
+  })
+
+  assert.equal(evidence.sourceRel, 'notes/context.md')
+  assert.equal(evidence.contentHash, '0123456789abcdef0123456789abcdef')
+})
+
 test('resolveAgenticConfig reads judge mode, split, objectives, and limit', () => {
   const config = resolveAgenticConfig(baseEnv({
     AIDOC_AGENTIC_JUDGE_MODE: 'both',
@@ -66,11 +127,16 @@ test('resolveAgenticConfig allows explicitly disabling the split manifest for ot
   assert.equal(config.splitManifestPath, null)
 })
 
-test('resolveAgenticConfig keeps unlimited budget as an explicit eval-only opt in', () => {
-  assert.equal(resolveAgenticConfig(baseEnv()).unlimitedBudget, false)
-  assert.equal(resolveAgenticConfig(baseEnv({
+test('resolveAgenticConfig uses a global max-step ceiling and ignores the retired budget override', () => {
+  const defaultConfig = resolveAgenticConfig(baseEnv())
+  const overriddenConfig = resolveAgenticConfig(baseEnv({
+    AIDOC_AGENTIC_MAX_STEPS: '9',
     AIDOC_AGENTIC_UNLIMITED_BUDGET: '1',
-  })).unlimitedBudget, true)
+  }))
+
+  assert.equal(defaultConfig.maxSteps, 6)
+  assert.equal(overriddenConfig.maxSteps, 9)
+  assert.equal(Object.hasOwn(overriddenConfig, 'unlimitedBudget'), false)
 })
 
 test('readQuestions rejects mutations to frozen fixture or development oracle', () => {

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "status": "done",
+  "completed": 9,
+  "total": 9,
+  "currentQuestionId": null,
+  "reportPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/gold-v1-pilot-2026-07-28-deepseek-v4-flash-dev-v2.json",
+  "summaryPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/gold-v1-pilot-2026-07-28-deepseek-v4-flash-dev-v2.md",
+  "updatedAt": "2026-07-28T12:48:27.677Z"
+}

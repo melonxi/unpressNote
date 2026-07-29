@@ -31,11 +31,12 @@
       </div>
     </div>
   </div>
+  <!--
+    空态只留「一句话 + 一个动作」。原来这里是深色图标方块 + 全大写英文 +
+    一句承诺，末尾再用「数据保存在本地 · AI 写入前确认」把那句承诺说第二遍。
+    会话页的空态已按同一规矩清过。
+  -->
   <div v-else class="welcome-page">
-    <div class="welcome-mark" aria-hidden="true">
-      <FilePlus />
-    </div>
-    <p class="welcome-eyebrow">LOCAL-FIRST KNOWLEDGE</p>
     <Heading1>从第一篇笔记开始</Heading1>
     <p class="welcome-copy">
       捕捉想法、连接知识，并让 Agent 在需要时帮你检索与整理。
@@ -48,10 +49,6 @@
         <FilePlus />
         新建笔记
     </el-button>
-    <div class="welcome-trust">
-      <span>数据保存在本地</span>
-      <span>AI 写入前确认</span>
-    </div>
   </div>
 </template>
 
@@ -288,27 +285,6 @@ const createRootNote = async (): Promise<void> => {
   letter-spacing: -0.025em;
 }
 
-.welcome-mark {
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  margin-bottom: 0.9rem;
-  place-items: center;
-  border-radius: 1rem;
-  background: var(--foreground);
-  color: var(--background);
-  box-shadow: var(--shadow-medium);
-  font-size: var(--app-text-lg);
-}
-
-.welcome-eyebrow {
-  margin: 0 0 0.45rem;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-
 .welcome-copy {
   max-width: 32rem;
   margin: 0.65rem 0 1.25rem;
@@ -320,29 +296,6 @@ const createRootNote = async (): Promise<void> => {
 .create-note-button {
   gap: 0.4rem;
   font-weight: 650;
-}
-
-.welcome-trust {
-  display: flex;
-  margin-top: 1rem;
-  gap: 1rem;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-}
-
-.welcome-trust span + span {
-  position: relative;
-}
-
-.welcome-trust span + span::before {
-  position: absolute;
-  top: 50%;
-  left: -0.55rem;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--foreground-30);
-  content: '';
 }
 
 .editor-loading {

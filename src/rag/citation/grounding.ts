@@ -4,6 +4,8 @@ const PREVIEW_MAX_CHARS = 120
 
 export interface EvidenceMetadata {
   noteId?: unknown
+  noteTitle?: unknown
+  source?: unknown
   chunkId?: unknown
   chunkIndex?: unknown
   headingPath?: unknown
@@ -16,17 +18,22 @@ export interface RetrievalDocument {
   metadata?: EvidenceMetadata
 }
 
+/*
+ * chunkIndex / blockType / contentHash / score are chunk-store details that the
+ * agentic tool contract (schemaVersion 3) does not expose. Evidence rebuilt from
+ * a tool observation carries everything the citation UI needs and omits these.
+ */
 export interface EvidenceItem {
   citationId: number
   noteId: string
   chunkId: string
-  chunkIndex: number
+  chunkIndex?: number
   headingPath: string[]
   headingLabel: string
-  blockType: string
-  contentHash: string
+  blockType?: string
+  contentHash?: string
   noteTitle: string
-  score: number
+  score?: number
   preview: string
   content: string
 }
@@ -63,9 +70,14 @@ function isRetrievalResult(value: unknown): value is [RetrievalDocument, unknown
   return Array.isArray(value) && value.length === 2 && isRetrievalDocument(value[0])
 }
 
+/*
+ * 标题按「当前笔记树 → 建索引时记下的标题 → Unknown Note」取。主进程拿不到
+ * 笔记树时 getNoteTitle 会返回空串，这时索引里的 source 就是唯一能显示的标题，
+ * 缺了它整份证据都会显示成 Unknown Note。
+ */
 export function toEvidenceList(
   results: unknown,
-  { getNoteTitle = (_noteId: string) => 'Unknown Note' }: { getNoteTitle?: (noteId: string) => string } = {},
+  { getNoteTitle = (_noteId: string) => '' }: { getNoteTitle?: (noteId: string) => string } = {},
 ): EvidenceItem[] {
   if (!Array.isArray(results)) return []
 
@@ -85,7 +97,10 @@ export function toEvidenceList(
         headingLabel: headingPath.join(' / '),
         blockType: String(metadata.blockType ?? ''),
         contentHash: String(metadata.contentHash ?? ''),
-        noteTitle: getNoteTitle(noteId) || 'Unknown Note',
+        noteTitle: getNoteTitle(noteId)
+          || compactText(metadata.noteTitle)
+          || compactText(metadata.source)
+          || 'Unknown Note',
         score: Number.isFinite(numericScore) ? numericScore : 0,
         preview: truncatePreview(document.pageContent),
         content: document.pageContent,

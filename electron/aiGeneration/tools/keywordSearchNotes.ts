@@ -6,7 +6,7 @@ export const TOOL_DESCRIPTION = [
   'Search the user’s notes by exact lexical terms using the local BM25 index.',
   'Use this only for distinctive literal terms, numbers, filenames, config keys, or short phrases',
   'when semantic search is off-target; use searchKnowledge for vague or conceptual questions.',
-  'Do not use it repeatedly for the same question. It shares the request follow-up budget with getContext.',
+  'Do not use it repeatedly for the same question; use a distinct literal gap or a different tool when the evidence gap changes.',
 ].join(' ')
 
 function buildInstruction(evidence: EvidenceLedgerEvidence[]): string {
@@ -66,7 +66,7 @@ export function buildKeywordSearchNotesTool({
   z,
   ragVector,
   toEvidenceList,
-  getNoteTitle = () => 'Unknown Note',
+  getNoteTitle = () => '',
   getLastTrace = null,
   session,
   maxPerNote = 2,
@@ -94,7 +94,7 @@ export function buildKeywordSearchNotesTool({
     terms: z.string().min(1).describe('Distinctive exact terms, numbers, filenames, config keys, or short phrases.'),
     k: z.number().int().min(1).max(10).optional().describe('How many evidence chunks to return. Default 8.'),
     pathPrefix: z.string().min(1).optional().describe('Optional source path prefix, for example 01_项目/旅行Agent/.'),
-    noteId: z.string().min(1).optional().describe('Optional note id restriction, usually from prior evidence.'),
+    noteId: z.string().min(1).optional().describe('Optional opaque machine note ID restriction copied unchanged from prior evidence or current scope. Never pass a title, path, filename, or constructed value.'),
   })
 
   return tool({

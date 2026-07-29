@@ -41,6 +41,37 @@ export interface RerankStrategy {
   rerank(input: RerankInput): Promise<RagCandidate[]>
 }
 
+export interface RelevanceGateOptions {
+  enabled?: boolean
+  minScore?: number
+}
+
+export type RelevanceRejectionReason =
+  | 'strategy_unsupported'
+  | 'score_unavailable'
+  | 'below_threshold'
+
+export interface RelevanceRejectedCandidate {
+  candidate: RagCandidate
+  reason: RelevanceRejectionReason
+}
+
+export interface RelevanceGateTrace {
+  enabled: boolean
+  strategy: string
+  threshold: number
+  inputCount: number
+  acceptedCount: number
+  rejectedCount: number
+  reasonCounts: Partial<Record<RelevanceRejectionReason, number>>
+}
+
+export interface RelevanceGateResult {
+  accepted: RagCandidate[]
+  rejected: RelevanceRejectedCandidate[]
+  trace: RelevanceGateTrace
+}
+
 export interface KeywordIndexRow {
   text?: unknown
   noteid?: unknown

@@ -26,6 +26,7 @@ export interface StreamChatCompletionOptions {
   options?: Record<string, unknown>
   signal?: AbortSignal
   onToken?: (token: string) => void
+  onReasoningToken?: (token: string) => void
   onToolCall?: (payload: AiToolCallEvent) => void
   onToolResult?: (payload: AiToolResultEvent) => void
 }
@@ -82,6 +83,7 @@ export async function streamChatCompletion({
   options = {},
   signal,
   onToken,
+  onReasoningToken,
   onToolCall,
   onToolResult,
 }: StreamChatCompletionOptions): Promise<ChatCompletionResult> {
@@ -100,6 +102,13 @@ export async function streamChatCompletion({
         onToken?.(payload.token)
       }
     }))
+
+    if (onReasoningToken && api.onReasoning) {
+      cleanupFns.push(api.onReasoning((payload) => {
+        if (payload.requestId !== requestId) return
+        onReasoningToken(payload.token)
+      }))
+    }
 
     cleanupFns.push(api.onDone((payload) => {
       if (payload.requestId !== requestId) return

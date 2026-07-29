@@ -14,11 +14,19 @@ import {
   prepareModel,
   type NoteSection,
   type ReadCursorState,
+  type RenderedNoteRow,
   type RowPage,
   type TocPage,
 } from './noteContextCore'
 
 const TOOL_NAME = 'getContext'
+
+/**
+ * 低于这个字数的笔记在 v3 里一次读完，不给 cursor。个人笔记绝大多数落在这个区间，
+ * 分页只会让模型多花一轮往返去拼回它本来就该一次拿到的内容。
+ */
+export const DEFAULT_WHOLE_NOTE_MAX_CHARS = 12000
+const MAX_UNREAD_OUTLINE_ITEMS = 20
 
 export const TOOL_DESCRIPTION = [
   '读取已获授权笔记中与证据锚点相邻的完整上下文。',
@@ -29,9 +37,17 @@ export const TOOL_DESCRIPTION = [
 
 export const V3_TOOL_DESCRIPTION = [
   'Read more context from an authorized note around a previously returned evidence anchor.',
+  'Use this when an uncovered detail is likely in the text immediately before or after one returned item, within the same local workflow, passage, or section.',
+  'For a local adjacent-context gap, read the returned anchor instead of issuing another semantic search that merely paraphrases the same query.',
+  'Skip this tool when current evidence already directly supports every requested point.',
+  'For an anchor read, copy noteId and anchorChunkId together and unchanged from the same returned data.items entry: noteId comes from item.noteId and anchorChunkId comes from that same item.anchor.chunkId.',
+  'Never use a note title, path, filename, constructed ID, or values mixed from different evidence items.',
   'Use either anchorChunkId or an unchanged cursor, never both.',
   'The noteId must be in the current scope or have been authorized by evidence returned in this request.',
-  'Returns a bounded context window with citable evidence; use nextCursor unchanged to continue when needed.',
+  'This is a local context reader, not a general completeness tool. If the remaining gap is non-adjacent, a distinct sub-question, or an exact literal check, switch to the appropriate semantic or exact search.',
+  'Returns citable evidence; cite each supported claim with the returned item citationId in [N] form.',
+  'A short note is returned in full in a single call, and an anchor read returns the whole section around the anchor whenever it fits.',
+  'Only a long note is split. When that happens the result reports unreadOutline, the headings still unread; continue with nextCursor unchanged only if one of those headings is needed.',
 ].join(' ')
 
 type RecordValue = Record<string, unknown>
@@ -94,6 +110,9 @@ interface GetContextResult extends RecordValue {
   maxFollowUps: number
   toc?: Array<Omit<NoteSection, 'rows'>>
   tocTruncated?: boolean
+  wholeNote?: boolean
+  unreadChunks?: number
+  unreadOutline?: Array<{ sectionId: string; headingLabel: string }>
   nextCursor?: string
   anchorChunkId?: string
   resolvedSectionId?: string
@@ -110,6 +129,26 @@ function resultEnvelope(session: EvidenceLedger): RecordValue {
     followUpsUsed: session.followUpsUsed,
     maxFollowUps: session.maxFollowUps,
   }
+}
+
+/**
+ * 分页时告诉模型"还剩哪些标题没读"，而不是只丢一个 hasMore。
+ * 模型据此判断缺口是否真的在未读区，不用靠再翻一页来试探。
+ */
+function outlineForUnread(rows: RenderedNoteRow[], startIndex: number) {
+  const seen = new Set<string>()
+  const items: Array<{ sectionId: string; headingLabel: string }> = []
+  for (let index = Math.max(0, startIndex); index < rows.length; index += 1) {
+    if (items.length >= MAX_UNREAD_OUTLINE_ITEMS) break
+    const row = rows[index]
+    if (seen.has(row.sectionId)) continue
+    seen.add(row.sectionId)
+    items.push({
+      sectionId: row.sectionId,
+      headingLabel: row.headingPath.filter(Boolean).join(' / ') || '(无标题)',
+    })
+  }
+  return items
 }
 
 function invalidCursorResult(session: EvidenceLedger, reason = 'sectionId、anchorChunkId 或 cursor 无效') {
@@ -129,6 +168,7 @@ export function buildGetContextTool({
   session,
   maxChars = DEFAULT_MAX_CHARS,
   tocMaxChars = DEFAULT_TOC_CHARS,
+  wholeNoteMaxChars = DEFAULT_WHOLE_NOTE_MAX_CHARS,
   contractVersion = 'v2',
 }: {
   tool: ToolFactory
@@ -137,19 +177,22 @@ export function buildGetContextTool({
   session: EvidenceLedger
   maxChars?: number
   tocMaxChars?: number
+  wholeNoteMaxChars?: number
   contractVersion?: 'v2' | 'v3'
 }): GetContextToolDefinition {
   if (typeof tool !== 'function' || !z || !ragVector || typeof ragVector.readIndexedNoteRows !== 'function') {
     throw new Error('buildGetContextTool requires tool, zod, session and ragVector.readIndexedNoteRows()')
   }
+  // 读取额度按笔记计，不按页计：翻页是工具自己的切分方式，不该反过来罚模型。
+  const chargedNotes = new Set<string>()
   const inputSchema = contractVersion === 'v3'
     ? z.object({
       noteId: z.string().min(1)
-        .describe('A note ID from the current scope or from evidence returned in this request.'),
+        .describe('Opaque machine note ID. For an anchor read, copy item.noteId unchanged from the same searchKnowledge data.items entry as anchor.chunkId. Never pass a note title, path, filename, constructed ID, or an ID from a different item.'),
       anchorChunkId: z.string().min(1).optional()
-        .describe('An anchor chunk ID returned by searchKnowledge. Do not combine it with cursor.'),
+        .describe('For an anchor read, copy item.anchor.chunkId unchanged from the same searchKnowledge data.items entry as noteId. Never construct it or mix values from different items. Do not combine it with cursor.'),
       cursor: z.string().min(1).optional()
-        .describe('The unchanged nextCursor from the preceding getContext result. Do not combine it with anchorChunkId.'),
+        .describe('The unchanged nextCursor from the preceding getContext result, used with the same unchanged noteId as that read. Do not combine it with anchorChunkId.'),
       maxChars: z.number().int().min(1000).max(12000).optional()
         .describe('Maximum context characters to return. The tool chooses a safe default.'),
     }).strict()
@@ -183,16 +226,19 @@ export function buildGetContextTool({
     description: contractVersion === 'v3' ? V3_TOOL_DESCRIPTION : TOOL_DESCRIPTION,
     inputSchema,
     async execute(args) {
-      const access = session.consumeAccess({ toolName: TOOL_NAME, contextReads: 1 })
-      if (!access.ok) return present({ ...resultEnvelope(session), ...budgetExceededResult(session) })
       const noteId = String(args?.noteId || '')
+      const access = session.consumeAccess({
+        toolName: TOOL_NAME,
+        contextReads: contractVersion === 'v3' && chargedNotes.has(noteId) ? 0 : 1,
+      })
+      if (!access.ok) return present({ ...resultEnvelope(session), ...budgetExceededResult(session) })
       if (!session.isAuthorized(noteId)) {
         return present({
           ...resultEnvelope(session),
           status: 'forbidden_note_id',
           count: 0,
           evidence: [],
-          instruction: '只能读取当前 noteIdHint，或本次请求中 searchKnowledge、searchExact 等检索工具已经返回并授权的 noteId。',
+          instruction: 'For an anchor read, copy noteId and anchorChunkId unchanged from the same returned evidence item. Do not use a title, path, filename, constructed ID, or values from different items.',
         })
       }
 
@@ -208,16 +254,17 @@ export function buildGetContextTool({
           instruction: '没有找到这篇笔记的索引内容。',
         })
       }
+      chargedNotes.add(noteId)
 
       const requestedSectionId = typeof args?.sectionId === 'string' ? args.sectionId : null
       const anchorChunkId = typeof args?.anchorChunkId === 'string' ? args.anchorChunkId : null
       const requestedMaxChars = typeof args?.maxChars === 'number'
         ? Math.max(1000, Math.min(12000, Math.floor(args.maxChars)))
         : maxChars
-      const pageMaxChars = Math.max(
-        1,
-        Math.min(requestedMaxChars, session.getBudgetSnapshot().readTokensRemaining),
-      )
+      const budget = session.getBudgetSnapshot()
+      const pageMaxChars = budget.enforcement === 'enforce'
+        ? Math.max(1, Math.min(requestedMaxChars, budget.readTokensRemaining))
+        : requestedMaxChars
       const beforeChunks = typeof args?.beforeChunks === 'number'
         ? Math.max(0, Math.min(10, Math.floor(args.beforeChunks)))
         : 1
@@ -240,8 +287,18 @@ export function buildGetContextTool({
         return present(invalidCursorResult(session, 'cursor 对应的文档版本已经变化'))
       }
 
+      // 整篇够短就一次读完：不发 cursor，模型也就不需要为了确认"读全了"再来一轮。
+      const wholeNoteRead = contractVersion === 'v3'
+        && !cursor
+        && !requestedSectionId
+        && !anchorChunkId
+        && typeof args?.maxChars !== 'number'
+        && model.totalChars <= wholeNoteMaxChars
+        && (budget.enforcement !== 'enforce' || model.totalChars < budget.readTokensRemaining)
+
       let toc: TocPage | null = null
       let page: RowPage
+      let paginatedRows: RenderedNoteRow[] = model.renderedRows
       let nextState: ReadCursorState | { mode: 'global'; state: ReadCursorState } | null = null
       let sectionId = requestedSectionId || cursor?.sectionId || null
       let anchorStartIndex: number | null = null
@@ -252,8 +309,12 @@ export function buildGetContextTool({
         sectionId = anchoredRow.sectionId
         const section = model.sections.find((item) => item.sectionId === sectionId)
         const anchoredIndex = section?.rows.findIndex((row) => row.chunkId === anchorChunkId) ?? 0
-        anchorStartIndex = Math.max(0, anchoredIndex - beforeChunks)
-        anchorEndIndex = Math.min(section?.rows.length ?? 0, anchoredIndex + afterChunks + 1)
+        // v3 的锚点读取按章节这个自然边界给，而不是按字符数硬切；章节太长才退回定长窗口。
+        const wholeSectionFits = contractVersion === 'v3' && (section?.charCount ?? 0) <= pageMaxChars
+        anchorStartIndex = wholeSectionFits ? 0 : Math.max(0, anchoredIndex - beforeChunks)
+        anchorEndIndex = wholeSectionFits
+          ? section?.rows.length ?? 0
+          : Math.min(section?.rows.length ?? 0, anchoredIndex + afterChunks + 1)
       }
       if (sectionId) {
         const section = model.sections.find((item) => item.sectionId === sectionId)
@@ -275,6 +336,7 @@ export function buildGetContextTool({
         const selectedRows = Number.isInteger(windowStart) && Number.isInteger(windowEnd)
           ? section.rows.slice(Number(windowStart), Number(windowEnd))
           : section.rows
+        paginatedRows = selectedRows
         page = paginateRows(selectedRows, {
           maxChars: pageMaxChars,
           ...(cursor?.state || { startIndex: 0, charOffset: 0 }),
@@ -286,6 +348,13 @@ export function buildGetContextTool({
           ...(cursor.state || { startIndex: 0, charOffset: 0 }),
         })
         nextState = page.nextState
+      } else if (wholeNoteRead) {
+        page = paginateRows(model.renderedRows, {
+          maxChars: model.totalChars + 1,
+          startIndex: 0,
+          charOffset: 0,
+        })
+        nextState = null
       } else {
         toc = paginateToc(model.tocItems, Math.min(tocMaxChars, Math.floor(pageMaxChars / 3)), 0)
         page = paginateRows(model.renderedRows, {
@@ -325,10 +394,16 @@ export function buildGetContextTool({
         maxFollowUps: session.maxFollowUps,
         ...(anchorChunkId ? { anchorChunkId, resolvedSectionId: sectionId || undefined } : {}),
         ...(anchorChunkId ? { contextWindow: { beforeChunks, afterChunks } } : {}),
+        ...(wholeNoteRead ? { wholeNote: true } : {}),
       }
       if (toc) {
         result.toc = toc.items
         result.tocTruncated = toc.hasMore
+      }
+      if (contractVersion === 'v3' && nextState) {
+        const unreadFrom = ('mode' in nextState ? nextState.state : nextState).startIndex
+        result.unreadChunks = Math.max(0, paginatedRows.length - unreadFrom)
+        result.unreadOutline = outlineForUnread(paginatedRows, unreadFrom)
       }
       if (nextState) {
         const cursorState = 'mode' in nextState ? nextState.state : nextState

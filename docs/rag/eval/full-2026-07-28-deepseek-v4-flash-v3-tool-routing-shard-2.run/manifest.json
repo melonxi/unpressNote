@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "fingerprint": "99f67612cd72169e0470512328aa73aa8a9ab8b09e5a463149a634ce7fbfb3f2",
+  "questionIds": [
+    "obbase-100-003-obbase-100-recall-003",
+    "obbase-100-007-obbase-100-recall-007",
+    "obbase-100-011-obbase-100-recall-011",
+    "obbase-100-015-obbase-100-recall-015",
+    "obbase-100-019-obbase-100-recall-019",
+    "obbase-100-023-obbase-100-recall-023",
+    "obbase-100-027-obbase-100-recall-027",
+    "obbase-100-031-obbase-100-recall-031",
+    "obbase-100-035-obbase-100-recall-035",
+    "obbase-100-039-obbase-100-recall-039",
+    "obbase-100-043-obbase-100-recall-043",
+    "obbase-100-047-obbase-100-recall-047",
+    "obbase-100-051-obbase-100-recall-051",
+    "obbase-100-055-obbase-100-recall-055",
+    "obbase-100-059-obbase-100-recall-059",
+    "obbase-100-063-obbase-hard-004",
+    "obbase-100-067-obbase-hard-008",
+    "obbase-100-071-obbase-human-002",
+    "obbase-100-075-obbase-human-006",
+    "obbase-100-079-obbase-100-router-004",
+    "obbase-100-083-obbase-100-router-008",
+    "obbase-100-087-obbase-100-no-tool-001",
+    "obbase-100-091-obbase-100-no-tool-005",
+    "obbase-100-095-obbase-100-abstain-004",
+    "obbase-100-099-obbase-100-write-003"
+  ],
+  "createdAt": "2026-07-28T10:14:17.856Z"
+}

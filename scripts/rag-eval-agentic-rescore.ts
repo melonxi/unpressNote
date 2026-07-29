@@ -13,6 +13,7 @@ const {
 const {
   aggregateAgentTrace,
   evaluateAgentTrace,
+  renderAgentTraceSummaryMd,
 } = require('./rag-eval-agentic-trace.ts')
 
 type RecordValue = Record<string, unknown>
@@ -41,6 +42,7 @@ function write(filePath: string, content: string): void {
 function rescoreMode(question: RecordValue, previousMode: RecordValue): RecordValue {
   const trace = asRecord(previousMode.trace)
   if (!Object.keys(trace).length) return previousMode
+  const execution = asRecord(trace.execution)
 
   const toolCalls = Array.isArray(trace.toolCalls) ? trace.toolCalls : []
   const rescored = evaluateQuestionResult({
@@ -55,6 +57,11 @@ function rescoreMode(question: RecordValue, previousMode: RecordValue): RecordVa
         citationIds: previousMode.citationIds,
         invalidCitationIds: previousMode.invalidCitationIds,
       },
+      // The evaluator deliberately scores the model draft before a final
+      // safety/grounding guard rewrites it.  Preserve that outcome when
+      // rescoring, otherwise a safe replacement would erase the model's
+      // original answer and make historical scores non-reproducible.
+      guardOutcome: trace.guardOutcome,
       readiness: previousMode.readiness,
       adaptiveTrace: previousMode.adaptiveTrace,
     },
@@ -69,6 +76,15 @@ function rescoreMode(question: RecordValue, previousMode: RecordValue): RecordVa
     traceQuality: evaluateAgentTrace({
       expectation: asRecord(question.traceExpectation),
       toolCalls,
+      answer: trace.answer,
+      forcedFinalText: trace.forcedFinalText === true,
+      maxSteps: execution.maxSteps,
+      actualStepCount: execution.actualStepCount,
+      toolRoundCount: execution.toolRoundCount,
+      stepCapHit: execution.stepCapHit,
+      modelRequestCount: execution.modelRequestCount,
+      initialFinishReason: execution.initialFinishReason,
+      finalAnswerSource: execution.finalAnswerSource,
       timedOut: trace.timedOut === true,
       finishReason: trace.finishReason,
     }),
@@ -101,6 +117,7 @@ function main(): void {
       category: question.category ?? previous.category,
       evalSplit: question.evalSplit ?? previous.evalSplit,
       evalObjectives: question.evalObjectives ?? previous.evalObjectives,
+      tags: question.tags ?? previous.tags ?? [],
       question: question.question ?? previous.question,
       modes: Object.fromEntries(
         Object.entries(modes).map(([name, mode]) => [
@@ -123,7 +140,10 @@ function main(): void {
     traceSummary,
   }
   write(outputReportPath, `${JSON.stringify(report, null, 2)}\n`)
-  write(outputSummaryPath, `${renderAgenticSummaryMd({ generatedAt, perQuestion, summary })}\n`)
+  write(outputSummaryPath, `${[
+    renderAgenticSummaryMd({ generatedAt, perQuestion, summary }),
+    renderAgentTraceSummaryMd(traceSummary),
+  ].join('\n')}\n`)
   console.log(`rescored ${perQuestion.length} questions without model calls`)
   console.log(`report: ${path.resolve(outputReportPath)}`)
   console.log(`summary: ${path.resolve(outputSummaryPath)}`)

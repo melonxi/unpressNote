@@ -103,6 +103,12 @@ function changeManagementView(view: string): void {
   padding: 0 var(--padding);
 }
 
+/* 头部的左右留白交给 SidebarToolBar 自己，和会话页那条顶栏对齐；
+   这里再加一层 padding 会让新建/更多两个按钮离右边缘更远。 */
+.sidebar-header {
+  padding: 0;
+}
+
 .sidebar-main {
   flex-grow: 1;
   display: flex;

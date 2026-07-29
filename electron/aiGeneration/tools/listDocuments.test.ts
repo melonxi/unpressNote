@@ -111,7 +111,8 @@ test('enumerate task profile completes a reasonable multi-page document listing'
     scope: { kind: 'document_set', documentIds: catalog.map((document) => document.id) },
     catalog,
     budgetProfile: { id: profile.id, reason: profile.reason },
-    budgets: profile.budgets,
+    budgets: { deadlineMs: profile.deadlineMs },
+    budgetEnforcement: 'deadline_only',
   })
   const tool = buildListDocumentsTool({ tool: passthroughTool, z, session, catalog })
 

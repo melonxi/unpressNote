@@ -91,7 +91,7 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const { noteFooterHeight, noteHeaderHeight, showAiHistory } = storeToRefs(layoutStore)
+const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 
 
 const aiStore = useAIStore()
@@ -200,7 +200,7 @@ const updateChatContentHeight = (): void => {
   }
 }
 
-watch([noteHeaderHeight, noteFooterHeight, showAiHistory], updateChatContentHeight)
+watch([noteHeaderHeight, noteFooterHeight], updateChatContentHeight)
 
 onMounted(() => {
   updateChatContentHeight()

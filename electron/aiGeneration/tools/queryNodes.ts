@@ -20,6 +20,7 @@ export type NodeType = (typeof NODE_TYPES)[number]
 export const TOOL_DESCRIPTION = [
   'Enumerate structured blocks from the frozen in-scope node index.',
   'Use it for questions such as all tasks, unchecked tasks, tables, code blocks, or headings.',
+  'Use semantic or context retrieval instead when the missing evidence is a narrative fact rather than a structured-node enumeration.',
   'It scans the supplied index exactly and returns total/truncated metadata; continue pagination before claiming a complete list.',
 ].join(' ')
 

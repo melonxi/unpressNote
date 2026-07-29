@@ -146,6 +146,89 @@ test('Evidence Ledger enforces operation-specific hard limits before another too
   assert.equal(blockedRetrieval.budget.retrievalAttemptsRemaining, 0)
 })
 
+test('Evidence Ledger deadline_only records fine-grained usage without rejecting it', () => {
+  let now = 1_000
+  const ledger = createEvidenceLedger({
+    now: () => now,
+    budgetEnforcement: 'deadline_only',
+    budgets: {
+      maxToolCalls: 1,
+      maxRetrievalAttempts: 1,
+      maxContextReads: 1,
+      maxEnumerationPages: 1,
+      maxReadTokens: 1,
+      maxFailedAttempts: 1,
+      maxConsecutiveNoProgress: 1,
+      deadlineMs: 100,
+    },
+  })
+
+  assert.equal(ledger.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 }).ok, true)
+  const failed = ledger.beginAttempt({ toolName: 'searchKnowledge', query: 'first' })
+  ledger.failAttempt(failed.attemptId, new Error('backend unavailable'))
+
+  assert.equal(ledger.consumeAccess({ toolName: 'getContext', contextReads: 1 }).ok, true)
+  ledger.recordReadTokens('中文')
+  assert.equal(ledger.consumeAccess({
+    toolName: 'searchExact',
+    retrievalAttempts: 1,
+    enumerationPages: 1,
+  }).ok, true)
+
+  const beforeDeadline = ledger.getBudgetSnapshot()
+  assert.equal(beforeDeadline.enforcement, 'deadline_only')
+  assert.equal(beforeDeadline.toolCallsUsed, 3)
+  assert.equal(beforeDeadline.toolCallsRemaining, 0)
+  assert.equal(beforeDeadline.retrievalAttemptsUsed, 2)
+  assert.equal(beforeDeadline.contextReadsUsed, 1)
+  assert.equal(beforeDeadline.enumerationPagesUsed, 1)
+  assert.equal(beforeDeadline.readTokensUsed, 2)
+  assert.equal(beforeDeadline.failedAttemptsUsed, 1)
+  assert.equal(beforeDeadline.limitReached, false)
+  assert.equal(beforeDeadline.exhausted, false)
+  assert.equal(beforeDeadline.noProgressThresholdReached, false)
+
+  now = 1_101
+  const blockedByDeadline = ledger.consumeAccess({ toolName: 'searchKnowledge' })
+  assert.equal(blockedByDeadline.ok, false)
+  assert.equal(blockedByDeadline.reason, 'deadline')
+  assert.equal(blockedByDeadline.budget.limitReason, 'deadline')
+  assert.equal(blockedByDeadline.budget.exhaustionReason, 'deadline')
+})
+
+test('Evidence Ledger reserves parallel operation budgets before attempts finish', () => {
+  const ledger = createEvidenceLedger({
+    budgets: {
+      maxToolCalls: 10,
+      maxRetrievalAttempts: 2,
+      maxContextReads: 2,
+      maxConsecutiveNoProgress: 10,
+    },
+  })
+
+  assert.equal(ledger.consumeAccess({ toolName: 'getContext', contextReads: 1 }).ok, true)
+  assert.equal(ledger.consumeAccess({ toolName: 'getContext', contextReads: 1 }).ok, true)
+  const blockedContext = ledger.consumeAccess({ toolName: 'getContext', contextReads: 1 })
+  assert.equal(blockedContext.ok, false)
+  assert.equal(blockedContext.reason, 'context_reads')
+  assert.equal(blockedContext.budget.contextReadsUsed, 2)
+  assert.equal(blockedContext.budget.contextReadsRemaining, 0)
+
+  const firstContext = ledger.beginAttempt({ toolName: 'getContext', query: 'first' })
+  const secondContext = ledger.beginAttempt({ toolName: 'getContext', query: 'second' })
+  ledger.commitAttempt(firstContext.attemptId, { evidence: [] })
+  ledger.commitAttempt(secondContext.attemptId, { evidence: [] })
+  assert.equal(ledger.getBudgetSnapshot().contextReadsUsed, 2)
+
+  assert.equal(ledger.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 }).ok, true)
+  assert.equal(ledger.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 }).ok, true)
+  const blockedRetrieval = ledger.consumeAccess({ toolName: 'searchKnowledge', retrievalAttempts: 1 })
+  assert.equal(blockedRetrieval.ok, false)
+  assert.equal(blockedRetrieval.reason, 'retrieval_attempts')
+  assert.equal(blockedRetrieval.budget.retrievalAttemptsUsed, 2)
+  assert.equal(blockedRetrieval.budget.retrievalAttemptsRemaining, 0)
+})
+
 test('Evidence Ledger tracks no-progress diagnostically but only hard-stops failed retries', () => {
   const noProgress = createEvidenceLedger({
     budgets: { maxToolCalls: 10, maxConsecutiveNoProgress: 2, maxFailedAttempts: 5 },

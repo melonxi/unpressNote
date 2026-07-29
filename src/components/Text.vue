@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import MarkdownIt from 'markdown-it'
 import MdKatex from '@vscode/markdown-it-katex'
+import cjkFriendly from 'markdown-it-cjk-friendly'
 import mila from 'markdown-it-link-attributes'
 import hljs from 'highlight.js'
 import 'highlight.js/styles/atom-one-dark.css'
@@ -42,6 +43,14 @@ md.use(mila, {
 })
 
 md.use(MdKatex)
+
+/*
+ * 中文里「**重点（含括号）**后面」这种写法，按 CommonMark 原样解析是不加粗的：
+ * 收尾的 ** 夹在标点和汉字之间，规则判定它不能闭合。模型写中文时几乎必然踩到，
+ * 结果就是正文里裸露一串星号。这个插件是 CommonMark 的 CJK 扩展，只放宽与中日韩
+ * 字符相邻的判定，纯英文段落的行为一个字都不变。
+ */
+md.use(cjkFriendly)
 
 interface CitationRenderEnv {
   renderCitations?: boolean

@@ -1,28 +1,12 @@
 <template>
   <div class="sidebar-note-list">
     <header class="note-list-header">
+      <!-- 多选入口和新建都移到了上面那排（标题 + 新建 + 更多），
+           这里只剩搜索；进入多选后整排换成写明数量的操作条。 -->
       <template v-if="!noteStore.isSelectionMode">
-        <UiButton
-          icon-only
-          variant="ghost"
-          title="选择多个笔记"
-          aria-label="选择多个笔记"
-          @click="noteStore.toggleSelectionMode"
-        >
-          <template #icon><Check /></template>
-        </UiButton>
         <UiSearchField v-model="filterText" placeholder="搜索笔记">
           <template #trailing><kbd>⌘ K</kbd></template>
         </UiSearchField>
-        <UiButton
-          icon-only
-          variant="secondary"
-          title="新建根笔记"
-          aria-label="新建根笔记"
-          @click="createRootNote"
-        >
-          <template #icon><FilePlus /></template>
-        </UiButton>
       </template>
 
       <template v-else>
@@ -91,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { Check, FilePlus, Search, StickyNote, Trash2, X } from 'lucide-vue-next'
+import { Search, StickyNote, Trash2, X } from 'lucide-vue-next'
 import { computed, onMounted, ref } from 'vue'
 import { confirm, prompt, toast } from '@/services/feedback'
 import { useNoteStore } from '@/store'

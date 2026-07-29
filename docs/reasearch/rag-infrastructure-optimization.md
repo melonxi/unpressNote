@@ -1,6 +1,7 @@
 # AI Note RAG 基建优化研究
 
 > 本文档面向当前项目（Electron + Vue 3 + 本地 AI 笔记应用，`unpressnote@0.2.0`）作为面试展示型个人知识库 RAG 项目的优化建议。本文已按 2026-05-07 当前工作区状态修订：聊天/生成模型接入层已迁移到 Vercel AI SDK，RAG embedding 已迁移为 Ollama-only，结构化 chunking、chunk metadata、hybrid retrieval、deterministic rerank v1、citation、retrieval eval、answer readiness eval、RAG 索引状态 UI、手动重建与基础 chunk cache 均已有可运行版本。
+> 2026-07-27 更新：本文关于“保持 heuristic 为默认”的历史决策已被 `docs/superpowers/specs/2026-07-27-search-knowledge-relevance-and-answer-policy-design.md` 取代，当前默认是 cross-encoder，`searchKnowledge` 另有独立 relevance gate。
 
 ---
 

@@ -5,48 +5,18 @@
         <div v-for="(message, index) in currentMessages" :key="index" :class="['message', message.role]">
           <div class="message-content">
             <!-- 不渲染「你 / Unpress」角色标签：craft 靠对齐 + 气泡形态区分说话人，
-                 每条消息顶一行标签会把长对话撑散。操作按钮改为悬停浮出，
-                 与 craft 助手气泡右上角的 pop-out 按钮同一形态。 -->
-            <div class="message-actions">
-              <template v-if="message.role === 'assistant'">
-                <span
-                  v-if="message.chatMode === 'agentic'"
-                  class="message-mode"
-                >自动</span>
-                <span
-                  v-else-if="message.isRag"
-                  class="message-mode"
-                >检索</span>
-                <button
-                  class="message-action"
-                  type="button"
-                  title="复制回答"
-                  aria-label="复制回答"
-                  @click="copyMessageContent(message.content)"
-                >
-                  <Copy />
-                </button>
-                <button
-                  class="message-action"
-                  type="button"
-                  title="存为笔记"
-                  aria-label="存为笔记"
-                  @click="createNoteFromMessage(message.content)"
-                >
-                  <FilePlus />
-                </button>
-              </template>
-              <template v-if="message.role === 'user'">
-                <button
-                  class="message-action"
-                  type="button"
-                  title="编辑并重发"
-                  aria-label="编辑并重发"
-                  @click="startEditing(index, message)"
-                >
-                  <Pencil />
-                </button>
-              </template>
+                 每条消息顶一行标签会把长对话撑散。用户气泡的改写按钮悬停浮出；
+                 助手的操作在回答末尾成行，不压在正文上方。 -->
+            <div v-if="message.role === 'user'" class="message-actions">
+              <button
+                class="message-action"
+                type="button"
+                title="编辑并重发"
+                aria-label="编辑并重发"
+                @click="startEditing(index, message)"
+              >
+                <Pencil />
+              </button>
             </div>
             <template v-if="editingIndex === index">
               <div class="edit-message-container">
@@ -69,12 +39,42 @@
               </div>
             </template>
             <template v-else>
+              <!-- 过程区：思考与工具调用共用一条左轨，整体弱于回答本身。
+                   两段都默认折叠，展开状态按会话持久化。 -->
               <div
-                v-if="message.role === 'assistant' && Array.isArray(message.toolCalls) && message.toolCalls.length"
+                v-if="message.role === 'assistant' && (message.reasoning || (Array.isArray(message.toolCalls) && message.toolCalls.length))"
+                class="turn-process"
+              >
+              <div
+                v-if="message.reasoning"
+                class="tool-call-trace reasoning-trace"
+              >
+                <button
+                  class="activity-toggle"
+                  type="button"
+                  :aria-expanded="isReasoningExpanded(message, index)"
+                  @click="toggleReasoningExpanded(message, index)"
+                >
+                  <span
+                    class="activity-toggle__chevron"
+                    :class="{ 'is-open': isReasoningExpanded(message, index) }"
+                    aria-hidden="true"
+                  ><ChevronRight /></span>
+                  <span class="activity-toggle__label">{{ reasoningLabel(message) }}</span>
+                  <span
+                    v-if="!isReasoningExpanded(message, index)"
+                    class="activity-toggle__preview"
+                  >{{ reasoningPreview(message) }}</span>
+                </button>
+                <div v-show="isReasoningExpanded(message, index)" class="reasoning-body">{{ message.reasoning }}</div>
+              </div>
+
+              <div
+                v-if="Array.isArray(message.toolCalls) && message.toolCalls.length"
                 class="tool-call-trace"
               >
                 <!-- craft TurnCard 的折叠头：chevron + 步数徽标 + 一行摘要。
-                     默认折叠，展开状态按会话持久化。 -->
+                     摘要只在折叠时出现，展开后第一行会重复同样的内容。 -->
                 <button
                   class="activity-toggle"
                   type="button"
@@ -85,9 +85,13 @@
                     class="activity-toggle__chevron"
                     :class="{ 'is-open': isActivityExpanded(message, index) }"
                     aria-hidden="true"
-                  ><ArrowRight /></span>
+                  ><ChevronRight /></span>
                   <span class="activity-toggle__count">{{ message.toolCalls.length }}</span>
-                  <span class="activity-toggle__preview">{{ activityPreview(message) }}</span>
+                  <span
+                    v-if="!isActivityExpanded(message, index)"
+                    class="activity-toggle__preview"
+                  >{{ activityPreview(message) }}</span>
+                  <span v-else class="activity-toggle__label">检索活动</span>
                 </button>
 
                 <div
@@ -99,21 +103,27 @@
                   <div class="tool-call-row">
                     <!-- craft 的 ActivityStatusIcon：w-3 h-3 的状态图标，
                          而不是一个纯装饰的圆点 —— 完成/进行中要能一眼分辨。 -->
-                    <span class="tool-call-status" :class="{ 'is-done': call.status === 'done' }">
-                      <CircleCheck v-if="call.status === 'done'" />
-                      <LoaderCircle v-else class="rotating-icon" />
+                    <!-- 完成是常态，用中性小圆点标；颜色留给真正的异常。 -->
+                    <span class="tool-call-status" :class="`is-${call.status}`">
+                      <CircleAlert v-if="call.status === 'error'" />
+                      <LoaderCircle v-else-if="call.status === 'running'" class="rotating-icon" />
+                      <span v-else class="tool-call-dot" aria-hidden="true"></span>
                     </span>
                     <span class="tool-call-name">{{ formatToolName(call.toolName) }}</span>
                     <span v-if="call.toolName === 'getContext'" class="tool-call-query">《{{ call.noteTitle || call.args?.noteId }}》</span>
                     <span v-else-if="call.args?.query" class="tool-call-query">{{ call.args.query }}</span>
+                    <span v-if="call.status === 'error'" class="tool-call-meta is-error">
+                      {{ call.errorMessage || '调用失败' }}
+                    </span>
                     <span v-if="call.status === 'done'" class="tool-call-meta">
                       {{ call.toolName === 'getContext' ? `已读取 ${call.evidenceCount || 0} 条` : `${call.evidenceCount || 0} 条来源` }}
                     </span>
+                    <span v-if="call.resultStatus === 'partial'" class="tool-call-meta">部分结果</span>
                     <span
-                      v-if="call.status === 'done' && call.startedAt && call.endedAt"
+                      v-if="call.status !== 'running' && call.startedAt && call.endedAt"
                       class="tool-call-meta is-duration"
                     >{{ formatDuration(call.endedAt - call.startedAt) }}</span>
-                    <span v-if="call.status !== 'done'" class="tool-call-meta is-running">执行中</span>
+                    <span v-if="call.status === 'running'" class="tool-call-meta is-running">执行中</span>
                     <button
                       v-if="call.trace"
                       class="trace-toggle"
@@ -186,6 +196,7 @@
                   </div>
                 </div>
               </div>
+              </div>
               <!-- AI 创建笔记提案卡片（里程碑 3）：写入默认是提案，用户确认才执行 -->
               <div
                 v-if="message.role === 'assistant' && Array.isArray(message.proposals) && message.proposals.length"
@@ -235,6 +246,7 @@
                 </div>
               </div>
               <Text
+                class="answer-body"
                 :text="message.content"
                 :citations="getRagSources(message)"
                 :class="{ 'streaming': isStreaming && index === currentMessages.length - 1 }"
@@ -248,11 +260,27 @@
               </div>
 
               <div v-if="getCitedSources(message).length" class="answer-evidence">
-                <div class="evidence-section-header">
-                  <span>回答依据</span>
-                  <span class="evidence-count">{{ getCitedSources(message).length }} 条</span>
-                </div>
-                <div class="answer-evidence-list">
+                <!-- 默认折叠，但折叠头里直接写出用到的笔记名：证据是可信度的锚点，
+                     不能藏到什么都看不见；展开才铺开原文卡片。 -->
+                <button
+                  class="activity-toggle evidence-toggle"
+                  type="button"
+                  :aria-expanded="isEvidenceExpanded(message, index)"
+                  @click="toggleEvidenceExpanded(message, index)"
+                >
+                  <span
+                    class="activity-toggle__chevron"
+                    :class="{ 'is-open': isEvidenceExpanded(message, index) }"
+                    aria-hidden="true"
+                  ><ChevronRight /></span>
+                  <span class="activity-toggle__label">回答依据</span>
+                  <span class="activity-toggle__count">{{ getCitedSources(message).length }}</span>
+                  <span
+                    v-if="!isEvidenceExpanded(message, index)"
+                    class="activity-toggle__preview"
+                  >{{ evidenceSourceSummary(message) }}</span>
+                </button>
+                <div v-show="isEvidenceExpanded(message, index)" class="answer-evidence-list">
                   <article
                     v-for="info in getCitedSources(message)"
                     :key="getEvidenceKey(info)"
@@ -284,58 +312,68 @@
                 本次回答没有采用检索片段作为结论依据。
               </div>
 
-              <details v-if="getCandidateSources(message).length" class="retrieval-candidates">
-                <summary>
-                  检索候选
-                  <span>{{ getCandidateSources(message).length }} 条未用于回答</span>
-                </summary>
-                <div class="retrieval-candidate-list">
-                  <button
-                    v-for="info in getCandidateSources(message)"
-                    :key="getEvidenceKey(info)"
-                    class="retrieval-candidate"
-                    type="button"
-                    @click="showRagDetails(info)"
-                  >
-                    <span v-if="info.citationId" class="candidate-citation-id">[{{ info.citationId }}]</span>
-                    <span class="candidate-source">
-                      <strong>{{ info.noteTitle }}</strong>
-                      <span v-if="formatEvidenceLocation(info)">{{ formatEvidenceLocation(info) }}</span>
-                    </span>
-                    <span class="candidate-preview">{{ formatEvidencePreview(info) }}</span>
-                  </button>
-                </div>
-              </details>
+              <!-- 「检索候选」已下线：那是检索器捞上来但没被采用的片段，
+                   对读答案的人没有意义，只会在每条回答下面多堆一块可展开的噪声。
+                   要看完整召回请展开检索活动里的候选表。 -->
             </section>
+
+            <!-- 助手操作行：模式徽标常驻（它是这条回答的属性，不该跟着鼠标闪），
+                 动作按钮排在回答末尾，不再压住正文。 -->
+            <div
+              v-if="message.role === 'assistant' && !message.streaming && message.content"
+              class="answer-actions"
+            >
+              <span v-if="modeLabel(message)" class="message-mode">{{ modeLabel(message) }}</span>
+              <button
+                class="answer-action"
+                type="button"
+                data-tip="复制回答"
+                aria-label="复制回答"
+                @click="copyMessageContent(message.content)"
+              >
+                <Copy />
+              </button>
+              <button
+                class="answer-action"
+                type="button"
+                data-tip="存为笔记"
+                aria-label="存为笔记"
+                @click="createNoteFromMessage(message.content)"
+              >
+                <FilePlus />
+              </button>
+              <button
+                v-if="canRegenerate(index)"
+                class="answer-action"
+                type="button"
+                data-tip="重新生成"
+                aria-label="重新生成"
+                :disabled="isGenerating"
+                @click="regenerateAnswer(index)"
+              >
+                <RefreshCw />
+              </button>
+            </div>
           </div>
         </div>
       </template>
+      <!--
+        空态只留「一句话 + 三个能直接问出口的问题」。原来这里有品牌图标、
+        全大写英文、一句承诺、三张大卡片，最后再用「按需检索 · 引用可追溯 ·
+        写入前确认」把那句承诺又说一遍 —— 同一件事讲两遍，卡片还空得发慌。
+      -->
       <div v-else class="no-chat-selected">
         <div class="agent-welcome">
-          <div class="agent-mark" aria-hidden="true">
-            <span></span>
-          </div>
-          <p class="welcome-eyebrow">UNPRESS AGENT</p>
-          <Heading2>{{ currentDocChat ? currentDocChat.title : '从一个目标开始' }}</Heading2>
-          <p class="welcome-copy">
-            我会按需检索你的笔记、整理证据，并在写入任何内容前交给你确认。
-          </p>
+          <Heading2>{{ currentDocChat ? currentDocChat.title : '今天想弄清楚什么？' }}</Heading2>
+          <p class="welcome-copy">我会检索你的笔记、附上引用，写入前先给你确认。</p>
           <div class="starter-grid">
             <button
               v-for="prompt in starterPrompts"
-              :key="prompt.title"
+              :key="prompt.label"
               class="starter-card"
               type="button"
               @click="applyStarterPrompt(prompt.text)"
-            >
-              <span class="starter-title">{{ prompt.title }}</span>
-              <span class="starter-description">{{ prompt.description }}</span>
-            </button>
-          </div>
-          <div class="welcome-trust">
-            <span>按需检索</span>
-            <span>引用可追溯</span>
-            <span>写入前确认</span>
+            >{{ prompt.label }}</button>
           </div>
         </div>
       </div>
@@ -475,7 +513,7 @@
 </template>
 
 <script setup lang="ts">
-import { ArrowRight, ArrowUp, AtSign, CircleCheck, Copy, FilePlus, LoaderCircle, Pencil, X } from 'lucide-vue-next'
+import { ArrowRight, ArrowUp, AtSign, ChevronRight, CircleAlert, Copy, FilePlus, LoaderCircle, Pencil, RefreshCw, X } from 'lucide-vue-next'
 import { computed, ref, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useAIStore } from '@/store/aiChatStore'
 import { useDocChatStore } from '@/store/docChatStore'
@@ -527,7 +565,7 @@ import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
 
 const layoutStore = useLayoutStore()
-const { noteFooterHeight, noteHeaderHeight, showAiHistory } = storeToRefs(layoutStore)
+const { noteFooterHeight, noteHeaderHeight } = storeToRefs(layoutStore)
 
 
 const docChatStore = useDocChatStore()
@@ -550,20 +588,21 @@ const currentMessages = computed(() => {
  */
 const CHAT_MODE: ChatMode = 'agentic'
 
+/*
+ * label 就是用户读到的那句话，text 是真正填进输入框的完整指令。
+ * 原来 label 写的是「梳理一个主题」这类能力名，点下去会发生什么全靠猜。
+ */
 const starterPrompts = [
   {
-    title: '梳理一个主题',
-    description: '找出关键观点、联系与分歧',
+    label: '梳理我笔记里反复出现的主题',
     text: '请检索我的笔记，梳理最近反复出现的主题、关键观点和仍未解决的问题。',
   },
   {
-    title: '找到相关证据',
-    description: '汇总支持与反驳的可追溯来源',
+    label: '找出支持和反驳某个判断的笔记',
     text: '我想验证一个判断。请先询问具体判断，再从笔记中寻找支持与反驳它的证据。',
   },
   {
-    title: '整理成新笔记',
-    description: '先研究，再提交一份可审阅草稿',
+    label: '把相关笔记整理成一份新笔记草稿',
     text: '请根据相关笔记整理一份结构清晰的新笔记草稿，保留引用，并在写入前让我确认。',
   },
 ]
@@ -631,16 +670,16 @@ function turnId(message: DocChatMessage, index: number): string {
   return message.id || `index-${index}`
 }
 
-function isActivityExpanded(message: DocChatMessage, index: number): boolean {
+function isExpanded(id: string): boolean {
   const chatId = currentDocChat.value?.id
   if (!chatId) return false
-  return isTurnExpanded(turnExpansion.value, chatId, turnId(message, index))
+  return isTurnExpanded(turnExpansion.value, chatId, id)
 }
 
-function toggleActivityExpanded(message: DocChatMessage, index: number): void {
+function toggleExpanded(id: string): void {
   const chatId = currentDocChat.value?.id
   if (!chatId) return
-  turnExpansion.value = toggleTurn(turnExpansion.value, chatId, turnId(message, index), Date.now())
+  turnExpansion.value = toggleTurn(turnExpansion.value, chatId, id, Date.now())
   try {
     localStorage.setItem(TURN_EXPANSION_KEY, JSON.stringify(turnExpansion.value))
   } catch {
@@ -648,11 +687,102 @@ function toggleActivityExpanded(message: DocChatMessage, index: number): void {
   }
 }
 
+function isActivityExpanded(message: DocChatMessage, index: number): boolean {
+  return isExpanded(turnId(message, index))
+}
+
+function toggleActivityExpanded(message: DocChatMessage, index: number): void {
+  toggleExpanded(turnId(message, index))
+}
+
+// 思考、活动、证据三个区各记各的展开态，共用同一份存储。
+function isReasoningExpanded(message: DocChatMessage, index: number): boolean {
+  return isExpanded(`reasoning:${turnId(message, index)}`)
+}
+
+function toggleReasoningExpanded(message: DocChatMessage, index: number): void {
+  toggleExpanded(`reasoning:${turnId(message, index)}`)
+}
+
+function isEvidenceExpanded(message: DocChatMessage, index: number): boolean {
+  return isExpanded(`evidence:${turnId(message, index)}`)
+}
+
+function toggleEvidenceExpanded(message: DocChatMessage, index: number): void {
+  toggleExpanded(`evidence:${turnId(message, index)}`)
+}
+
+/** 折叠时代替卡片列表出现的一行：用到了哪几篇笔记。 */
+function evidenceSourceSummary(message: DocChatMessage): string {
+  const titles = [...new Set(
+    getCitedSources(message)
+      .map((info) => String(info.noteTitle || '').trim())
+      .filter(Boolean),
+  )]
+  if (!titles.length) return ''
+  return titles.length <= 2 ? titles.join('、') : `${titles.slice(0, 2).join('、')} 等 ${titles.length} 篇`
+}
+
+function modeLabel(message: DocChatMessage): string {
+  if (message.chatMode === 'agentic') return '自动检索'
+  if (message.isRag) return '检索笔记'
+  return ''
+}
+
+/*
+ * 只有最后一条回答能重来。重来会砍掉这条回答再问一次，如果它后面还有对话，
+ * 那些轮次会跟着一起没掉 —— 那是删除，不是重新生成。
+ */
+function canRegenerate(index: number): boolean {
+  const messages = currentMessages.value
+  return index === messages.length - 1
+    && messages[index]?.role === 'assistant'
+    && messages[index - 1]?.role === 'user'
+}
+
+const regenerateAnswer = async (index: number): Promise<void> => {
+  const chat = currentDocChat.value
+  if (!chat || isGenerating.value || !canRegenerate(index)) return
+
+  const messages = [...currentMessages.value]
+  const answer = messages[index]
+  const question = messages[index - 1]
+  const mode: ChatMode = answer.chatMode || (answer.isRag ? 'forced-rag' : 'no-rag')
+
+  try {
+    // 砍掉旧回答，保留提问，用同一个模式再问一次。
+    messages.splice(index)
+    await docChatStore.updateChatMessages(chat.id, messages)
+    await docChatStore.sendMessage(question.content, mode, true)
+  } catch (error) {
+    console.error('重新生成失败:', error)
+    toast.error('重新生成失败')
+  }
+}
+
+/** 标题报耗时而不是字数：读者关心「等了多久」，字数只是机器指标。 */
+function reasoningLabel(message: DocChatMessage): string {
+  if (message.streaming && !message.content) return '思考中'
+  const ms = Number(message.reasoningMs)
+  if (!Number.isFinite(ms) || ms <= 0) return '已思考'
+  return `已思考 ${Math.max(1, Math.round(ms / 1000))} 秒`
+}
+
+/** 折叠时的一行摘要：生成中露出最新一句，结束后留开头一句。 */
+function reasoningPreview(message: DocChatMessage): string {
+  const compact = String(message.reasoning || '').replace(/\s+/g, ' ').trim()
+  if (!compact) return ''
+  if (message.streaming) return compact.length <= 60 ? compact : `…${compact.slice(-59)}`
+  return compact.length <= 60 ? compact : `${compact.slice(0, 59)}…`
+}
+
 /** 折叠时显示的一行摘要：最后一个活动的名称，对齐 craft 的 previewText。 */
 function activityPreview(message: DocChatMessage): string {
   const calls = Array.isArray(message.toolCalls) ? message.toolCalls : []
-  const running = calls.find(call => call.status !== 'done')
-  const target = running ?? calls[calls.length - 1]
+  // 有正在跑的就报它；否则报失败的那条；都没有才报最后一条。
+  const target = calls.find(call => call.status === 'running')
+    ?? calls.find(call => call.status === 'error')
+    ?? calls[calls.length - 1]
   if (!target) return ''
   const name = formatToolName(target.toolName)
   const detail = target.toolName === 'getContext'
@@ -841,7 +971,7 @@ const updateChatContentHeight = (): void => {
   }
 }
 
-watch([noteHeaderHeight, noteFooterHeight, showAiHistory], updateChatContentHeight)
+watch([noteHeaderHeight, noteFooterHeight], updateChatContentHeight)
 
 onMounted(() => {
   updateChatContentHeight()
@@ -873,15 +1003,11 @@ const getRagSources = (message: DocChatMessage): Citation[] => {
 const getEvidenceKey = (info: Citation): string => citationEvidenceKey(info)
 
 /*
- * 回答依据只取正文实际出现的 citationId。其余召回片段保留为检索候选，
- * 避免把“被检索到”误呈现成“支撑了最终回答”。
+ * 回答依据只取正文实际出现的 citationId，避免把“被检索到”误呈现成
+ * “支撑了最终回答”。没被引用的召回片段不再单独列出。
  */
 const getCitedSources = (message: DocChatMessage): Citation[] => {
   return partitionCitationEvidence(message.content, getRagSources(message)).cited
-}
-
-const getCandidateSources = (message: DocChatMessage): Citation[] => {
-  return partitionCitationEvidence(message.content, getRagSources(message)).candidates
 }
 
 const formatEvidenceLocation = (info: Citation): string => {
@@ -2131,17 +2257,14 @@ h4.rag-note-title {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
-/* 模式徽标对齐 craft 工具行徽标的规格：
-   px-1.5 py-0.5 rounded-[4px] bg-background shadow-minimal text-[10px]。 */
+/* 模式徽标去掉底色和阴影：它只是一句注解，之前那个实心方块比它承载的
+   信息重得多，反而盖过了旁边真正可点的按钮。 */
 .message-mode {
   display: inline-flex;
-  height: 1.1rem;
+  height: 1.6rem;
   align-items: center;
-  padding: 0 0.375rem;
-  border-radius: var(--radius-component-sm);
-  background: var(--background);
-  box-shadow: var(--shadow-minimal);
-  color: var(--foreground-muted);
+  padding-right: 0.375rem;
+  color: var(--foreground-subtle);
   font-size: var(--app-text-2xs);
   font-weight: 500;
 }
@@ -2179,7 +2302,8 @@ h4.rag-note-title {
   cursor: pointer;
   font: inherit;
   font-size: var(--app-text-xs);
-  gap: 0.5rem;
+  gap: 0.4rem;
+  line-height: 1.15rem;
   text-align: left;
 }
 
@@ -2193,14 +2317,22 @@ h4.rag-note-title {
   box-shadow: 0 0 0 2px var(--ring);
 }
 
+/* 图标要和文字一样高才对得齐：全局的 .lucide 是 18px，塞进这个 12.8px 的
+   盒子会上下溢出，视觉上比 12px 的标签大一圈，看起来就是「没对齐、偏下」。
+   这里把盒子拉到一行文字的高度，并把图标压到字号大小。 */
 .activity-toggle__chevron {
   display: grid;
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 1.15rem;
+  height: 1.15rem;
   flex-shrink: 0;
   place-items: center;
-  font-size: var(--app-text-2xs);
   transition: transform var(--duration-fast) var(--ease-standard);
+}
+
+.activity-toggle__chevron .lucide {
+  width: var(--app-text-xs);
+  height: var(--app-text-xs);
+  stroke-width: 3;
 }
 
 .activity-toggle__chevron.is-open {
@@ -2236,6 +2368,119 @@ h4.rag-note-title {
   padding: 0;
 }
 
+/* 过程区：思考 + 检索活动共用一条左轨，整体缩进并压暗，
+   让它读起来是回答的旁注，而不是与回答并列的另一段正文。 */
+.turn-process {
+  margin: 0 0 0.75rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--foreground-10);
+}
+
+.turn-process .tool-call-trace {
+  margin: 0;
+}
+
+.turn-process .tool-call-trace + .tool-call-trace {
+  margin-top: 0.125rem;
+}
+
+/* 思考正文比工具行还要弱一档：它是模型的自言自语，不该和结论抢注意力。 */
+.reasoning-body {
+  max-height: 14rem;
+  overflow-y: auto;
+  padding: 0.125rem 0 0.5rem 1.85rem;
+  color: var(--foreground-subtle);
+  font-size: var(--app-text-xs);
+  line-height: 1.65;
+  white-space: pre-wrap;
+}
+
+/* 折叠头的文字标签。与活动区的数字徽标区分：思考没有可数的步数，
+   给它徽标只会让两个头看起来是同一种东西。 */
+.activity-toggle__label {
+  flex-shrink: 0;
+  color: var(--foreground-muted);
+  font-size: var(--app-text-xs);
+  font-weight: 500;
+}
+
+/* 回答与过程区之间留一档呼吸，避免正文首句被读成工具的输出。 */
+.answer-body {
+  margin-top: 0.25rem;
+}
+
+.evidence-toggle {
+  padding-left: 0;
+}
+
+/* 助手操作行。常驻但压得很淡，鼠标碰到才提亮 —— 悬停才出现的按钮
+   在触摸屏上等于不存在。 */
+.answer-actions {
+  display: flex;
+  align-items: center;
+  margin-top: 0.5rem;
+  gap: 0.25rem;
+}
+
+.answer-action {
+  position: relative;
+  display: inline-grid;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-component-sm);
+  background: transparent;
+  color: var(--foreground-subtle);
+  cursor: pointer;
+  place-items: center;
+}
+
+.answer-action:hover:not(:disabled) {
+  background: var(--foreground-5);
+  color: var(--foreground);
+}
+
+.answer-action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+
+.answer-action:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* 自绘提示气泡：系统原生 title 要悬停快一秒才出来，图标又没有文字，
+   第一次用的人只能干等或者靠猜。 */
+.answer-action::after {
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--radius-component-sm);
+  background: var(--foreground);
+  color: var(--background);
+  content: attr(data-tip);
+  font-size: var(--app-text-2xs);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+  white-space: nowrap;
+}
+
+.answer-action:hover:not(:disabled)::after,
+.answer-action:focus-visible::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .answer-action::after {
+    transition: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .activity-toggle__chevron {
     transition: none;
@@ -2250,18 +2495,31 @@ h4.rag-note-title {
   line-height: 1.45;
 }
 
+/* 行首状态位。完成态是常态，用一个中性小圆点占位就够；
+   成功色留给真正需要被看见的东西，否则出错时反而没有对比可用。 */
 .tool-call-status {
   display: inline-grid;
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 1.15rem;
+  height: 1.15rem;
   flex-shrink: 0;
   place-items: center;
   color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
 }
 
-.tool-call-status.is-done {
-  color: var(--success-text);
+.tool-call-status .lucide {
+  width: var(--app-text-xs);
+  height: var(--app-text-xs);
+}
+
+.tool-call-status.is-error {
+  color: var(--destructive-text);
+}
+
+.tool-call-dot {
+  width: 0.3rem;
+  height: 0.3rem;
+  border-radius: 50%;
+  background: var(--foreground-30);
 }
 
 .tool-call-name {
@@ -2272,10 +2530,12 @@ h4.rag-note-title {
   font-weight: 550;
 }
 
+/* 不占满剩余宽度：撑满会把「N 条来源 / 耗时」推到行尾，
+   读一行要横跨整个面板。让它们紧跟在查询词后面。 */
 .tool-call-query {
   min-width: 0;
-  max-width: 28rem;
-  flex: 1;
+  max-width: 22rem;
+  flex: 0 1 auto;
   overflow: hidden;
   color: var(--foreground-muted);
   font-size: var(--app-text-xs);
@@ -2558,58 +2818,9 @@ h4.rag-note-title {
 
 .agent-welcome {
   display: flex;
-  width: min(100%, 54rem);
+  width: min(100%, 44rem);
   flex-direction: column;
   align-items: center;
-}
-
-.agent-mark {
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  margin-bottom: 0.9rem;
-  place-items: center;
-  border-radius: 1rem;
-  background: var(--foreground);
-  box-shadow: var(--shadow-medium);
-}
-
-.agent-mark span {
-  position: relative;
-  display: block;
-  width: 1.15rem;
-  height: 1.15rem;
-  border: 1px solid var(--background);
-  border-radius: 50%;
-}
-
-.agent-mark span::before,
-.agent-mark span::after {
-  position: absolute;
-  background: var(--background);
-  content: '';
-}
-
-.agent-mark span::before {
-  top: 50%;
-  right: -0.35rem;
-  left: -0.35rem;
-  height: 1px;
-}
-
-.agent-mark span::after {
-  top: -0.35rem;
-  bottom: -0.35rem;
-  left: 50%;
-  width: 1px;
-}
-
-.welcome-eyebrow {
-  margin: 0 0 0.45rem;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.14em;
 }
 
 .agent-welcome h2 {
@@ -2621,36 +2832,36 @@ h4.rag-note-title {
 }
 
 .welcome-copy {
-  max-width: 32rem;
-  margin: 0.65rem 0 1.5rem;
+  margin: 0.5rem 0 1.25rem;
   color: var(--foreground-muted);
   font-size: var(--app-text-sm);
   line-height: 1.65;
+  text-align: center;
 }
 
+/* 三张卡片，一张一句能直接问出口的话。卡片高度跟着内容走，不再用
+   min-height 撑出一片空。 */
 .starter-grid {
   display: grid;
   width: 100%;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.65rem;
+  gap: 0.5rem;
 }
 
 .starter-card {
-  display: flex;
-  min-height: 6rem;
-  padding: 0.85rem;
-  flex-direction: column;
-  gap: 0.4rem;
+  padding: 0.7rem 0.8rem;
   border: 1px solid var(--foreground-10);
   border-radius: var(--radius-overlay);
   background: var(--foreground-2);
   color: var(--foreground);
   cursor: pointer;
+  font: inherit;
+  font-size: var(--app-text-xs);
+  line-height: 1.55;
   text-align: left;
   transition:
     background-color var(--duration-fast) var(--ease-standard),
     border-color var(--duration-fast) var(--ease-standard),
-    transform var(--duration-fast) var(--ease-standard),
     box-shadow var(--duration-fast) var(--ease-standard);
 }
 
@@ -2658,41 +2869,11 @@ h4.rag-note-title {
   border-color: var(--foreground-20);
   background: var(--background);
   box-shadow: var(--shadow-minimal);
-  transform: translateY(-1px);
 }
 
-.starter-title {
-  font-size: var(--app-text-sm);
-  font-weight: 650;
-}
-
-.starter-description {
-  color: var(--foreground-muted);
-  font-size: var(--app-text-xs);
-  line-height: 1.55;
-}
-
-.welcome-trust {
-  display: flex;
-  margin-top: 1rem;
-  gap: 1rem;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-}
-
-.welcome-trust span {
-  position: relative;
-}
-
-.welcome-trust span:not(:last-child)::after {
-  position: absolute;
-  top: 50%;
-  right: -0.55rem;
-  width: 2px;
-  height: 2px;
-  border-radius: 50%;
-  background: var(--foreground-30);
-  content: '';
+.starter-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 /* craft 的 ChatInputZone 外层：mt-1 px-4 pb-4。flex-shrink: 0 与上面 .messages
@@ -2909,24 +3090,7 @@ h4.rag-note-title {
   gap: 0.4rem;
 }
 
-.evidence-section-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-}
-
-.evidence-count {
-  color: var(--foreground-muted);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.answer-evidence-list,
-.retrieval-candidate-list {
+.answer-evidence-list {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
@@ -2963,8 +3127,7 @@ h4.rag-note-title {
   text-align: left;
 }
 
-.evidence-citation-id,
-.candidate-citation-id {
+.evidence-citation-id {
   flex: 0 0 auto;
   color: var(--accent);
   font-size: var(--app-text-xs);
@@ -3044,73 +3207,6 @@ h4.rag-note-title {
   font-size: var(--app-text-xs);
 }
 
-.retrieval-candidates {
-  border-top: 1px solid var(--foreground-10);
-  color: var(--foreground-muted);
-  font-size: var(--app-text-xs);
-}
-
-.retrieval-candidates summary {
-  padding: 0.55rem 0;
-  cursor: pointer;
-  font-weight: 600;
-  list-style-position: inside;
-}
-
-.retrieval-candidates summary span {
-  margin-left: 0.25rem;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-  font-weight: 400;
-}
-
-.retrieval-candidate {
-  display: grid;
-  grid-template-columns: auto minmax(0, 0.45fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 0.55rem;
-  padding: 0.55rem 0.65rem;
-  border: 0;
-  border-radius: var(--radius-component-sm);
-  background: var(--foreground-2);
-  color: var(--foreground-muted);
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-
-.retrieval-candidate:hover,
-.retrieval-candidate:focus-visible {
-  background: var(--foreground-5);
-  outline: none;
-}
-
-.candidate-source {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 0.1rem;
-}
-
-.candidate-source strong,
-.candidate-source span,
-.candidate-preview {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.candidate-source strong {
-  color: var(--foreground);
-  font-size: var(--app-text-xs);
-}
-
-.candidate-source span,
-.candidate-preview {
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-}
-
 .evidence-detail {
   display: flex;
   flex-direction: column;
@@ -3183,24 +3279,12 @@ h4.rag-note-title {
     grid-template-columns: 1fr;
   }
 
-  .starter-card {
-    min-height: 0;
-  }
-
   .composer-hint {
     display: none;
   }
 
   .message.user {
     width: min(90%, 48rem);
-  }
-
-  .retrieval-candidate {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .candidate-preview {
-    display: none;
   }
 
   .evidence-open-note {

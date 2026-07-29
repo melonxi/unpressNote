@@ -125,7 +125,7 @@ test('document count completeness uses the exact total without fetching every ti
   assert.deepEqual(count.proofAttemptIds, ['count-1'])
 })
 
-test('completeness aggregates bound pages but rejects unrelated exhaustive attempts', () => {
+test('completeness aggregates bound pages and rejects a scope-mismatched exhaustive attempt', () => {
   const question = '所有笔记有哪些？'
   const baseProof = {
     kind: 'document-enumeration',
@@ -143,23 +143,57 @@ test('completeness aggregates bound pages but rejects unrelated exhaustive attem
     ],
     scope: { scopeHash: 'scope' },
   })
-  const unrelated = deriveCompleteness({
+  const wrongScope = deriveCompleteness({
     question,
     attempts: [{
-      attemptId: 'other-query',
+      attemptId: 'other-scope',
       status: 'ok',
       exhaustive: true,
       total: 1,
       returned: 1,
       truncated: false,
-      proof: { ...baseProof, intentHash: hashStable('所有归档笔记有哪些？'), offset: 0 },
+      proof: { ...baseProof, scopeHash: 'other-scope', offset: 0 },
     }],
     scope: { scopeHash: 'scope' },
   })
 
   assert.equal(complete.proven, true)
   assert.deepEqual(complete.proofAttemptIds, ['page-1', 'page-2'])
-  assert.equal(unrelated.proven, false)
+  assert.equal(wrongScope.proven, false)
+})
+
+// 修复对象：「有没有写过 X」推不出关键词锚点，旧实现里 kind 为 null、
+// 证明从结构上永远不成立，模型做了穷尽扫描仍被整段替换。
+// 现在证明只看台账：跑完的穷尽扫描即是证明，扫的关键词记入 proofScans 交给守卫展示。
+test('an exhaustive zero-match scan proves completeness for an existence question', () => {
+  const completeness = deriveCompleteness({
+    question: '我的笔记里有没有写过 Kubernetes NetworkPolicy 的配置示例？',
+    attempts: [{
+      attemptId: 'scan-1',
+      toolName: 'searchExact',
+      query: 'NetworkPolicy',
+      status: 'no_evidence',
+      exhaustive: true,
+      total: 0,
+      returned: 0,
+      truncated: false,
+      proof: {
+        kind: 'exact-literal',
+        intentHash: hashStable('anything'),
+        subjectHash: hashStable('networkpolicy'),
+        filtersHash: hashStable({ caseSensitive: false }),
+        scopeHash: 'scope',
+        corpusRevision: 'revision-1',
+        offset: 0,
+      },
+    }],
+    scope: { scopeHash: 'scope' },
+  })
+
+  assert.equal(completeness.required, true)
+  assert.equal(completeness.proven, true)
+  assert.deepEqual(completeness.proofAttemptIds, ['scan-1'])
+  assert.deepEqual(completeness.proofScans, [{ toolName: 'searchExact', query: 'NetworkPolicy', total: 0 }])
 })
 
 test('stale catalog revisions downgrade facts and invalidate otherwise exhaustive proof', async () => {
@@ -216,15 +250,57 @@ test('stale catalog revisions downgrade facts and invalidate otherwise exhaustiv
   assert.deepEqual(state.freshness.unverifiedEvidenceDocumentIds, ['n1'])
 })
 
-test('negative existence questions bind to exact-literal completeness proof', () => {
-  const intent = inferCompletenessIntent('知识库中的 API_KEY 是否不存在？')
-
-  assert.equal(intent.required, true)
-  assert.equal(intent.kind, 'exact-literal')
-  assert.equal(intent.subjectHash, hashStable('api_key'))
+test('completeness intent only reports whether the question asks about existence or totality', () => {
+  assert.deepEqual(
+    inferCompletenessIntent('知识库中的 API_KEY 是否不存在？'),
+    { required: true, coverage: 'items' },
+  )
+  assert.deepEqual(
+    inferCompletenessIntent('一共有多少篇笔记？'),
+    { required: true, coverage: 'count' },
+  )
+  assert.deepEqual(inferCompletenessIntent('embeddingDim 是多少？'), { required: false })
 })
 
-test('assessment exposes task budget exhaustion and stops suggesting more tools', async () => {
+test('personal-note existence questions require completeness even without an explicit denial', () => {
+  const intent = inferCompletenessIntent('我的笔记里有没有写过 Postgres VACUUM 参数怎么调？')
+  assert.equal(intent.required, true)
+})
+
+test('a completed title-filter enumeration proves completeness from the ledger alone', () => {
+  const question = '按笔记标题盘点所有标题含 Claude Code 的笔记：一共几篇、分别是什么？'
+  const proof = {
+    kind: 'document-enumeration',
+    intentHash: hashStable(question),
+    subjectHash: hashStable({ titleContains: 'claude code', parentId: '' }),
+    filtersHash: hashStable({ titleContains: 'claude code', parentId: '' }),
+    scopeHash: 'scope',
+    corpusRevision: 'revision-1',
+    offset: 0,
+  }
+  const completeness = deriveCompleteness({
+    question,
+    attempts: [{
+      attemptId: 'titles-1',
+      toolName: 'listDocuments',
+      query: 'claude code',
+      status: 'ok',
+      exhaustive: true,
+      total: 7,
+      returned: 7,
+      truncated: false,
+      proof,
+    }],
+    scope: { scopeHash: 'scope' },
+  })
+
+  assert.equal(inferCompletenessIntent(question).coverage, 'items')
+  assert.equal(completeness.proven, true)
+  assert.equal(completeness.proofKind, 'document-enumeration')
+  assert.deepEqual(completeness.proofScans, [{ toolName: 'listDocuments', query: 'claude code', total: 7 }])
+})
+
+test('assessment exposes task budget exhaustion as a stop reason', async () => {
   const session = createEvidenceLedger({
     question: 'embeddingDim 是多少？',
     budgetProfile: { id: 'lookup', reason: '普通查找' },
@@ -243,6 +319,5 @@ test('assessment exposes task budget exhaustion and stops suggesting more tools'
   assert.equal(state.stopReason, 'budget_exhausted')
   assert.equal(state.budgetExhaustedReason, 'tool_calls')
   assert.equal(state.budget.profile.id, 'lookup')
-  assert.deepEqual(state.suggestedNextActions, [])
   assert.match(state.missingAspects.join(' '), /预算/)
 })

@@ -48,9 +48,60 @@ test('searchKnowledge V1 adapter executes the exact input query without LLM work
   assert.equal(result.execution.status, 'ok')
   assert.deepEqual(calls[0].queries, ['  原样 query  '])
   assert.equal(calls[0].k, 3)
+  assert.equal(calls[0].options.rerankStrategyName, 'cross-encoder')
+  assert.equal(calls[0].options.relevanceGate, true)
   assert.equal(result.queryExecution.queries[0].inputQuery, '  原样 query  ')
   assert.equal(result.queryExecution.queries[0].executedQuery, '  原样 query  ')
   assert.equal(generateCalls, 0)
+})
+
+test('searchKnowledge exposes a gated zero-result without authorizing rejected candidates', async () => {
+  const session = createEvidenceLedger({ question: '什么是元气森林' })
+  const tool = buildSearchKnowledgeTool({
+    tool: passthroughTool,
+    z,
+    session,
+    contractVersion: 'v3',
+    ragVector: {
+      async performRAG() {
+        return {
+          results: [],
+          trace: {
+            retriever: 'hybrid-cross-encoder',
+            relevanceGate: {
+              enabled: true,
+              strategy: 'cross-encoder',
+              threshold: 0,
+              inputCount: 5,
+              acceptedCount: 0,
+              rejectedCount: 5,
+              reasonCounts: { below_threshold: 5 },
+            },
+          },
+          stages: {
+            hybrid: [1, 2, 3, 4, 5],
+            relevanceAccepted: [],
+            relevanceRejected: [1, 2, 3, 4, 5],
+            final: [],
+          },
+        }
+      },
+    },
+    toEvidenceList: (results) => results,
+  })
+
+  const result = await tool.execute({ query: '什么是元气森林' })
+
+  assert.equal(result.status, 'success')
+  assert.equal(result.data.items.length, 0)
+  assert.equal(result.data.matchStatus, 'no_relevant_candidates')
+  assert.equal(result.data.citationPolicy, 'no_citation_for_no_relevant_candidates')
+  assert.equal(session.getSnapshot().evidence.length, 0)
+  assert.equal(session.getSnapshot().authorizedNoteIds.length, 0)
+  const internal = session.getSnapshot().toolResults.at(-1).result
+  assert.equal(internal.queryExecution.queries[0].candidateCount, 5)
+  assert.equal(internal.queryExecution.queries[0].acceptedCount, 0)
+  assert.equal(internal.retrievalMeta.matchStatus, 'no_relevant_candidates')
 })
 
 test('searchKnowledge executes bounded subgoal queries and preserves deduplicated attribution', async () => {
@@ -177,7 +228,6 @@ test('searchKnowledge returns partial execution facts without readiness or next-
     'readiness',
     'evidenceState',
     'answerPolicy',
-    'suggestedNextActions',
     'contextHandoff',
     'readHint',
     'instruction',

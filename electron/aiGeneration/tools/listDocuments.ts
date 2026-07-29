@@ -13,7 +13,8 @@ export const TOOL_DESCRIPTION = [
 export const V3_TOOL_DESCRIPTION = [
   'List metadata for documents in the authorized frozen knowledge scope.',
   'Use this for exact document counts, title lists, and title or parent filters.',
-  'It does not search document contents.',
+  'It does not search document contents and cannot prove that a topic is absent from note bodies.',
+  'Do not use it to fill a missing content detail; choose semantic, local-context, or exact-literal retrieval for body evidence.',
   'total is the exact count for the current filter; follow nextCursor unchanged until complete=true when every title must be listed.',
 ].join(' ')
 

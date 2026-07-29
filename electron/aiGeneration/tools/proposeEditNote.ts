@@ -97,7 +97,7 @@ export function buildProposeEditNoteTool({
       if (!targetNoteId || !originalText || !newText) {
         return {
           status: 'invalid',
-          instruction: '提案缺少 targetNoteId、originalText 或 newText。若尚未定位目标笔记，先调用 searchKnowledge，从证据里取真实 noteId；如检索片段不含完整原文，再调用 getContext，并从返回的 content 里逐字摘出要修改的原文。',
+          instruction: '提案缺少 targetNoteId、originalText 或 newText。若尚未定位目标笔记，先调用 searchKnowledge 取得真实 noteId。若原文很可能在已命中锚点附近，调用 getContext；若位于非相邻章节，使用真实 noteId 做聚焦的 searchKnowledge。最后从返回 evidence 中逐字复制 originalText。',
         }
       }
 
@@ -116,7 +116,7 @@ export function buildProposeEditNoteTool({
       if (isOriginalTextAuthorized && !isOriginalTextAuthorized(targetNoteId, originalText)) {
         return {
           status: 'invalid',
-          instruction: 'originalText 不是本次请求中该笔记已返回 evidence 的连续原文。请调用 getContext 补齐上下文，并逐字复制要替换的原文。',
+          instruction: 'originalText 不是本次请求中该笔记已返回 evidence 的连续原文。若目标原文在现有锚点附近，调用 getContext；若位于非相邻章节，使用真实 noteId 做聚焦的 searchKnowledge。然后从新 evidence 中逐字复制要替换的原文。',
         }
       }
 

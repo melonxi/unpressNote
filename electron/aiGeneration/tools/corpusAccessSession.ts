@@ -2,6 +2,7 @@ import {
   createEvidenceLedger,
   type EvidenceBudgetProfile,
   type EvidenceBudgets,
+  type EvidenceBudgetEnforcement,
   type EvidenceLedger,
   type EvidenceBudgetSnapshot,
   type BudgetExhaustionReason,
@@ -15,6 +16,8 @@ export interface CorpusAccessSessionOptions {
   noteIdHint?: string | null
   scope?: KnowledgeScopeInput | null
   budgets?: Partial<EvidenceBudgets>
+  /** Agentic requests record tool usage but only enforce the wall-clock deadline. */
+  budgetEnforcement?: EvidenceBudgetEnforcement
   budgetProfile?: Partial<EvidenceBudgetProfile> | null
   question?: unknown
   catalog?: unknown
@@ -45,6 +48,7 @@ export function createCorpusAccessSession({
   noteIdHint = null,
   scope = null,
   budgets = {},
+  budgetEnforcement = 'deadline_only',
   budgetProfile = null,
   question = '',
   catalog = undefined,
@@ -59,6 +63,7 @@ export function createCorpusAccessSession({
     question,
     catalog,
     budgetProfile,
+    budgetEnforcement,
     budgets: {
       ...budgets,
       ...(maxFollowUps == null ? {} : { maxFollowUps }),

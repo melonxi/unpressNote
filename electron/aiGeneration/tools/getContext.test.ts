@@ -99,9 +99,9 @@ test('getContext rejects unauthorized note ids and consumes the shared budget', 
   assert.equal(session.followUpsUsed, 0)
 })
 
-test('getContext reuses citation ids and enforces the hard context-read limit', async () => {
+test('getContext reuses citation ids and legacy sessions can enforce a hard context-read limit', async () => {
   const rows = [makeRow({ chunkIndex: 0, text: 'body' })]
-  const session = createCorpusAccessSession({ noteIdHint: 'n1', maxFollowUps: 2 })
+  const session = createCorpusAccessSession({ noteIdHint: 'n1', maxFollowUps: 2, budgetEnforcement: 'enforce' })
   const getContext = buildGetContextTool({
     tool: makeToolFactory(),
     z,
@@ -192,6 +192,91 @@ test('getContext binds pagination cursors to the indexed document revision', asy
   assert.equal(result.schemaVersion, 1)
   assert.equal(result.freshness.status, 'stale')
   assert.match(result.instruction, /文档版本已经变化/)
+})
+
+test('getContext v3 returns a short note whole and charges the read budget once per note', async () => {
+  const rows = [
+    makeRow({ chunkIndex: 0, headingPath: ['A'], text: '# A\n\nfirst body' }),
+    makeRow({ chunkIndex: 1, headingPath: ['B'], text: '# B\n\nsecond body' }),
+  ]
+  const session = createCorpusAccessSession({ noteIdHint: 'n1', budgetEnforcement: 'enforce' })
+  const getContext = buildGetContextTool({
+    tool: makeToolFactory(),
+    z,
+    session,
+    contractVersion: 'v3',
+    ragVector: { readIndexedNoteRows: async () => rows },
+  })
+
+  const first = await getContext.execute({ noteId: 'n1' })
+
+  assert.equal(first.status, 'success')
+  assert.equal(first.data.complete, true)
+  assert.equal(first.data.nextCursor, undefined)
+  assert.equal(first.data.unread, undefined)
+  assert.deepEqual(first.data.items.map((item) => item.anchor.chunkId), ['n1:0000', 'n1:0001'])
+
+  const internal = session.getSnapshot().toolResults.at(-1).result
+  assert.equal(internal.wholeNote, true)
+  assert.equal(internal.toc, undefined)
+
+  // 同一篇笔记再读不重复扣额度，第三次调用仍然可用。
+  const second = await getContext.execute({ noteId: 'n1' })
+  const third = await getContext.execute({ noteId: 'n1' })
+  assert.equal(second.status, 'success')
+  assert.equal(third.status, 'success')
+})
+
+test('getContext v3 reports the unread headings when a long note has to be split', async () => {
+  const rows = Array.from({ length: 6 }, (_, index) => makeRow({
+    chunkIndex: index,
+    headingPath: [`Section ${index}`],
+    text: `# Section ${index}\n\n${'x'.repeat(4000)}`,
+  }))
+  const session = createCorpusAccessSession({ noteIdHint: 'n1' })
+  const getContext = buildGetContextTool({
+    tool: makeToolFactory(),
+    z,
+    session,
+    contractVersion: 'v3',
+    ragVector: { readIndexedNoteRows: async () => rows },
+  })
+
+  const result = await getContext.execute({ noteId: 'n1' })
+
+  assert.equal(result.data.complete, false)
+  assert.ok(result.data.nextCursor)
+  assert.ok(result.data.unread.chunks > 0)
+  assert.ok(result.data.unread.headings.length > 0)
+  assert.match(result.data.unread.headings.at(-1), /Section \d/)
+  assert.equal(session.getSnapshot().toolResults.at(-1).result.wholeNote, undefined)
+})
+
+test('getContext v3 anchor read returns the whole section around the anchor', async () => {
+  const rows = [
+    makeRow({ chunkIndex: 0, headingPath: ['Intro'], text: '# Intro\n\nunrelated' }),
+    ...Array.from({ length: 9 }, (_, index) => makeRow({
+      chunkIndex: index + 1,
+      headingPath: ['Details'],
+      text: `# Details\n\npart-${index}`,
+    })),
+  ]
+  const session = createCorpusAccessSession({ noteIdHint: 'n1' })
+  const getContext = buildGetContextTool({
+    tool: makeToolFactory(),
+    z,
+    session,
+    contractVersion: 'v3',
+    ragVector: { readIndexedNoteRows: async () => rows },
+  })
+
+  // 锚点在章节末尾：定长窗口只会给前 1 后 6，整章交付才拿得到开头。
+  const result = await getContext.execute({ noteId: 'n1', anchorChunkId: 'n1:0009' })
+
+  assert.equal(result.status, 'success')
+  assert.equal(result.data.items.length, 9)
+  assert.equal(result.data.items[0].anchor.chunkId, 'n1:0001')
+  assert.equal(result.data.complete, true)
 })
 
 test('getContext returns the common schema and freshness envelope on authorization errors', async () => {

@@ -57,6 +57,21 @@ test('routing prompt distinguishes knowledge-preferred general questions from di
   assert.match(prompt, /调用 `searchKnowledge`/)
   assert.match(prompt, /优先调用 `searchExact`/)
   assert.match(prompt, /使用 `listDocuments`/)
+  // 检索是硬要求，但"先用哪个工具"交给分类规则，不再和精确核实那条冲突。
+  assert.match(prompt, /必须先检索再作答/)
+  assert.doesNotMatch(prompt, /必须先调用 `searchKnowledge`/)
+  assert.match(prompt, /先定位再深挖/)
+  assert.match(prompt, /作为 `searchKnowledge` 的范围过滤器/)
+})
+
+test('routing prompt drops the literal-first path when the exact tool is unavailable', () => {
+  const prompt = buildPersonalKnowledgeRoutingPrompt({
+    activeToolNames: ['searchKnowledge'],
+    currentQuestion: '我的笔记里有没有 CACHE_PREFIX_V2？',
+    knowledgeCatalog: [{ title: '缓存设计' }],
+  })
+  assert.doesNotMatch(prompt, /先定位再深挖/)
+  assert.match(prompt, /必须先检索再作答/)
 })
 
 test('routing prompt never references optional tools that are not active', () => {
@@ -86,7 +101,9 @@ test('V3 v1 prompt composes routing, evidence, and mutation policies', () => {
   assert.match(prompt, /<evidence_policy>/)
   assert.match(prompt, /<mutation_policy>/)
   assert.match(prompt, /Transformer 架构学习笔记/)
-  assert.match(prompt, /候选证据/)
+  assert.match(prompt, /先判断用户明确要求回答哪些要点/)
+  assert.match(prompt, /先判断缺口类型和可能位置/)
+  assert.match(prompt, /调查路径不固定/)
   assert.match(prompt, /待确认提案/)
 })
 

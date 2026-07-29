@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "status": "done",
+  "completed": 25,
+  "total": 25,
+  "currentQuestionId": null,
+  "reportPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/full-2026-07-28-deepseek-v4-flash-prompt-closure-shard-1.json",
+  "summaryPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/full-2026-07-28-deepseek-v4-flash-prompt-closure-shard-1.md",
+  "updatedAt": "2026-07-28T08:32:01.119Z"
+}

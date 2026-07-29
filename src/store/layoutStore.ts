@@ -156,7 +156,6 @@ export const useLayoutStore = defineStore('layout', () => {
     !contextUserCollapsed.value && !contextAutoCollapsed.value && !contextBrowserCollapsed.value)
   const showChat = computed(() => !chatUserCollapsed.value && !chatAutoCollapsed.value)
 
-  const showAiHistory = ref(false)   // 会话内状态，不持久化
   const showSearchDialog = ref(false)
 
   /**
@@ -204,7 +203,6 @@ export const useLayoutStore = defineStore('layout', () => {
     const nextVisible = !showChat.value
     chatUserCollapsed.value = !nextVisible
     if (nextVisible) chatAutoCollapsed.value = false
-    if (!nextVisible) showAiHistory.value = false
   }
 
   function openChat(): void {
@@ -244,10 +242,6 @@ export const useLayoutStore = defineStore('layout', () => {
     contextAutoCollapsed.value = tier < TIER_ALL
     chatAutoCollapsed.value = tier < TIER_NO_CONTEXT
     listAutoCollapsed.value = false
-  }
-
-  function toggleAiHistory(): void {
-    showAiHistory.value = !showAiHistory.value
   }
 
   function toggleSearch(): void {
@@ -300,7 +294,6 @@ export const useLayoutStore = defineStore('layout', () => {
     showList,
     showContext,
     showChat,
-    showAiHistory,
     showSearchDialog,
     setMode,
     toggleList,
@@ -309,7 +302,6 @@ export const useLayoutStore = defineStore('layout', () => {
     toggleChat,
     openChat,
     applyViewportWidth,
-    toggleAiHistory,
     toggleSearch,
     setListWidth,
     setContextWidth,

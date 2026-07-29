@@ -13,7 +13,12 @@ const { normalizeCatalog } = require('./tools/knowledgeCatalog')
 const { createCorpusAccessSession } = require('./tools/corpusAccessSession')
 const { resolveAgenticTaskBudgetProfile } = require('./tools/taskBudgetProfile')
 const { dedupeRequestTools } = require('./tools/requestToolDeduper')
-const { deriveCompleteness } = require('./tools/assessmentEngine')
+const {
+  buildAgentFinalGuard,
+  deriveAgentAnswerPolicy,
+  deriveAgentCitationPolicy,
+  requiresPrivateKnowledge,
+} = require('./agentFinalGuard')
 const { runGroundedRetrieval } = require('./groundedRetrieval')
 const { buildProposeCreateNoteTool } = require('./tools/proposeCreateNote')
 const { buildProposeAppendToNoteTool } = require('./tools/proposeAppendToNote')
@@ -74,6 +79,7 @@ interface RagVectorLike {
 
 interface KnowledgeCatalogDocument {
   id: string
+  title: string
   sourceRevision?: string | null
   indexRevision?: string | null
   freshnessStatus?: 'fresh' | 'stale' | 'syncing' | 'unknown'
@@ -98,40 +104,11 @@ interface LoadedDependencies {
   toEvidenceList: unknown
 }
 
-interface CorpusSnapshot {
-  question?: unknown
-  attempts?: Array<{
-    toolName?: unknown
-    status?: unknown
-    total?: unknown
-    returned?: unknown
-    truncated?: unknown
-    exhaustive?: unknown
-    proof?: unknown
-  }>
-  scope?: unknown
-  latestAssessment?: RecordValue | null
-  freshness?: RecordValue | null
-  budget?: RecordValue | null
-  evidence: Array<{ citationId?: unknown }>
-}
-
 interface AgenticRuntimeSession {
   getRuntimeState(): {
-    hasKnowledgeAttempt: boolean
-    hasEvidence: boolean
-    budgetExhausted: boolean
-    noProgress: boolean
     deadlineExceeded: boolean
     authorizedNoteIds: string[]
   }
-  getBudgetSnapshot?(): {
-    profile?: { id?: unknown }
-    retrievalAttemptsRemaining?: unknown
-    contextReadsRemaining?: unknown
-    enumerationPagesRemaining?: unknown
-  }
-  getSnapshot?(): CorpusSnapshot
 }
 
 function asRecord(value: unknown): RecordValue {
@@ -151,36 +128,34 @@ function stepCreatedProposal(steps: unknown): boolean {
   ))
 }
 
-function usedToolNames(steps: unknown): Set<string> {
-  const used = new Set<string>()
-  for (const step of Array.isArray(steps) ? steps : []) {
-    const record = asRecord(step)
-    for (const entry of [
-      ...(Array.isArray(record.toolCalls) ? record.toolCalls as unknown[] : []),
-      ...(Array.isArray(record.toolResults) ? record.toolResults as unknown[] : []),
-    ]) {
-      const toolName = String(asRecord(entry).toolName || asRecord(entry).name || '').trim()
-      if (toolName) used.add(toolName)
-    }
-  }
-  return used
-}
-
 export function resolveAgenticContractVersion(value: unknown): 'v2' | 'v3' {
   if (value === 'v2' || value === 'v3') return value
   return process.env.AIDOC_AGENTIC_RAG_CONTRACT === 'v2' ? 'v2' : 'v3'
 }
 
 /**
- * toolChoice 恒为 'auto'，不再对「用户点名了某篇笔记」的场景下发 'required'。
+ * prepareStep 只处理真正的安全边界，不替模型规划调查路径。
  *
- * DeepSeek V4（v4-flash / v4-pro）默认常驻思考模式，思考模式会以 HTTP 400
- * 拒收 tool_choice="required"，整个请求直接失败，用户看到的就是 Agent 一个字
- * 都回不出来。见 deepseek-ai/DeepSeek-V3#1376。
+ * 保留的两类硬约束：
+ * 1. 已产出提案 / 到达墙钟截止时间 —— 关闭全部工具，结束调查；
+ * 2. 没有授权笔记 —— 不开放改写既有笔记的提案工具。
  *
- * 去掉这个强制并不会放松安全性：先检索的要求写在系统提示里，而真正兜底的是
- * finalAnswerGuard —— 没有证据时 answerPolicy 会判 abstain_no_evidence，
- * 回答照样会被替换掉。'required' 原本只是一层锦上添花的保险。
+ * 曾经还有第四条「穷举证明已完成就关闭知识工具」，已删。它只对纯枚举题成立：
+ * 证明覆盖的是一个子目标，不是整个问题。「列出所有标题，再读正文总结」这类
+ * 复合任务里，枚举一证完就把 getContext 一起关掉，后半截直接做不了——实测
+ * activeTools 只剩 proposeCreateNote。而且读正文并不会失败，它不是硬约束。
+ * 证明状态照样通过 evidenceState 回给模型，由模型自己判断还要不要继续。
+ *
+ * 「有证据了就只留提案」「没进展就替模型挑下一个工具」「限制某类工具次数」
+ * 这类策略同样已删：它们是替模型做规划。模型可在 maxSteps 调查轮次内自由
+ * 选择 search / context / exact 的组合；最终回答由流式客户端单独保证。
+ *
+ * 删干净之后 prepareStep 不再读用户问题的任何一个字。
+ *
+ * toolChoice 恒为 'auto'，不下发 'required'。DeepSeek V4（v4-flash / v4-pro）
+ * 默认常驻思考模式，会以 HTTP 400 拒收 tool_choice="required"，整个请求直接
+ * 失败。见 deepseek-ai/DeepSeek-V3#1376。先检索的要求写在系统提示里，真正兜底
+ * 的是 finalAnswerGuard —— 没有证据时 answerPolicy 会判 abstain_no_evidence。
  */
 export function createAgenticPrepareStep({
   session,
@@ -194,114 +169,39 @@ export function createAgenticPrepareStep({
     const state = session.getRuntimeState()
     if (
       stepCreatedProposal(steps)
-      || state.budgetExhausted
       || state.deadlineExceeded
     ) {
       return { activeTools: [], toolChoice: 'auto' as const }
     }
 
-    const budget = session.getBudgetSnapshot?.()
-    const snapshot = session.getSnapshot?.()
-    const completeness = snapshot
-      ? deriveCompleteness({
-        question: snapshot.question,
-        attempts: snapshot.attempts,
-        scope: snapshot.scope,
-        freshness: snapshot.freshness,
-      })
-      : null
-    const retrievalRemaining = Number(budget?.retrievalAttemptsRemaining)
-    const contextRemaining = Number(budget?.contextReadsRemaining)
-    const enumerationRemaining = Number(budget?.enumerationPagesRemaining)
-    const profileId = String(budget?.profile?.id || '')
-    const hasDeterministicTool = stableInitialTools.some((toolName) => (
-      ['searchExact', 'listDocuments', 'queryNodes'].includes(toolName)
-    ))
-    const reserveLastRetrievalForDeterministicCheck = (
-      ['verify', 'enumerate'].includes(profileId)
-      && hasDeterministicTool
-      && Number.isFinite(retrievalRemaining)
-      && retrievalRemaining <= 1
-    )
-    const knowledgeTools = new Set([
-      'searchKnowledge',
-      'searchNotes',
-      'keywordSearchNotes',
-      'searchExact',
-      'listDocuments',
-      'queryNodes',
-      'getContext',
-      'assessEvidence',
-    ])
-    const semanticRetrievalTools = new Set([
-      'searchKnowledge',
-      'searchNotes',
-      'keywordSearchNotes',
-    ])
-    const deterministicTools = new Set(['searchExact', 'listDocuments', 'queryNodes'])
-    let activeTools = stableInitialTools.filter((toolName) => (
-      !['proposeAppendToNote', 'proposeEditNote'].includes(toolName)
-      || state.authorizedNoteIds.length > 0
-    )).filter((toolName) => {
-      if (completeness?.proven && knowledgeTools.has(toolName)) return false
-      if (toolName === 'getContext' && contextRemaining === 0) return false
+    const activeTools = stableInitialTools.filter((toolName) => {
       if (
-        ['searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact'].includes(toolName)
-        && retrievalRemaining === 0
+        ['proposeAppendToNote', 'proposeEditNote'].includes(toolName)
+        && state.authorizedNoteIds.length === 0
       ) return false
-      if (deterministicTools.has(toolName) && enumerationRemaining === 0) return false
-      if (reserveLastRetrievalForDeterministicCheck && semanticRetrievalTools.has(toolName)) return false
       return true
     })
-    if (state.noProgress && !state.hasEvidence) {
-      const used = usedToolNames(steps)
-      const semanticUsed = ['searchKnowledge', 'searchNotes', 'keywordSearchNotes']
-        .some((toolName) => used.has(toolName))
-      const fallbackOrder = semanticUsed
-        ? ['searchExact', 'listDocuments', 'queryNodes', 'getContext']
-        : ['searchKnowledge', 'searchNotes', 'keywordSearchNotes', 'searchExact', 'listDocuments', 'queryNodes']
-      const nextFallback = fallbackOrder.find((toolName) => (
-        activeTools.includes(toolName) && !used.has(toolName)
-      ))
-      const knowledgeToolsForFallback = new Set([
-        'searchKnowledge',
-        'searchNotes',
-        'keywordSearchNotes',
-        'searchExact',
-        'listDocuments',
-        'queryNodes',
-        'getContext',
-        'assessEvidence',
-      ])
-      activeTools = activeTools.filter((toolName) => (
-        !knowledgeToolsForFallback.has(toolName) || toolName === nextFallback
-      ))
-    }
     return { activeTools, toolChoice: 'auto' as const }
   }
 }
 
-export function deriveAgentAnswerPolicy(
-  snapshot: Pick<CorpusSnapshot, 'attempts' | 'evidence'>,
-  completeness: { proven?: unknown } | null = null,
-) {
-  const knowledgeAttempted = (snapshot.attempts || []).some((attempt) => (
-    ['searchKnowledge', 'searchExact', 'keywordSearchNotes', 'listDocuments', 'queryNodes']
-      .includes(String(attempt?.toolName || ''))
-  ))
-  if (!knowledgeAttempted) return null
-  if (completeness?.proven) return 'answer_from_evidence'
-  return snapshot.evidence.length ? 'answer_supported_parts_only' : 'abstain_no_evidence'
-}
+// Agent 守卫的策略推导已收敛到 agentFinalGuard.ts（线上与评测共用一份）。
+// 这里 re-export 维持既有调用方（评测脚本、测试）的导入路径。
+export { deriveAgentAnswerPolicy, deriveAgentCitationPolicy, requiresPrivateKnowledge }
 
-export function resolveAgenticStepCount(requested: unknown, profileMaximum: unknown): number {
-  const maximum = Number.isInteger(Number(profileMaximum)) && Number(profileMaximum) > 0
-    ? Number(profileMaximum)
+/**
+ * `maxSteps` is the one execution budget for an Agent investigation. A task
+ * profile may provide its default when the caller did not choose one, but it
+ * must not silently turn into a second, more restrictive per-task ceiling.
+ */
+export function resolveAgenticStepCount(requested: unknown, profileDefault: unknown): number {
+  const fallback = Number.isInteger(Number(profileDefault)) && Number(profileDefault) > 0
+    ? Number(profileDefault)
     : 6
   const normalizedRequested = Number.isInteger(Number(requested)) && Number(requested) > 0
     ? Number(requested)
-    : maximum
-  return Math.min(normalizedRequested, maximum)
+    : fallback
+  return normalizedRequested
 }
 
 function field(value: unknown, key: string): unknown {
@@ -443,6 +343,7 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
     let prepareStepParam
     let activeToolsParam: string[] | undefined
     let agentFinalGuard = null
+    let agentMutationProposed = false
     let getContextAvailableForPrompt = false
     let catalogToolsAvailableForPrompt = false
     let listDocumentsAvailableForPrompt = false
@@ -515,7 +416,8 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
             id: taskBudgetProfile.id,
             reason: taskBudgetProfile.reason,
           },
-          budgets: taskBudgetProfile.budgets,
+          budgets: { deadlineMs: taskBudgetProfile.deadlineMs },
+          budgetEnforcement: 'deadline_only',
         })
 
         const searchKnowledge = buildSearchKnowledgeTool({
@@ -619,35 +521,17 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
           'queryNodes',
         ])
         activeToolsParam = Object.keys(toolsParam)
+        const maxSteps = payload.options?.maxSteps
+        const stepCount = resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)
         prepareStepParam = createAgenticPrepareStep({
           session: corpusSession,
           initialTools: activeToolsParam,
         })
-        agentFinalGuard = () => {
-          const snapshot = corpusSession.getSnapshot() as CorpusSnapshot
-          const completeness = deriveCompleteness({
-            question: snapshot.question,
-            attempts: snapshot.attempts,
-            scope: snapshot.scope,
-            freshness: snapshot.freshness,
-          })
-          const answerPolicy = deriveAgentAnswerPolicy(snapshot, completeness)
-          return {
-            enforce: true,
-            evidenceState: {
-              answerPolicy,
-              completeness,
-              freshness: snapshot.freshness,
-              budget: snapshot.budget,
-            },
-            citationIds: snapshot.evidence
-              .map((item: { citationId?: unknown }) => Number(item?.citationId))
-              .filter(Number.isInteger),
-            evidence: snapshot.evidence,
-          }
-        }
-        const maxSteps = payload.options?.maxSteps
-        const stepCount = resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)
+        agentFinalGuard = () => buildAgentFinalGuard({
+          session: corpusSession,
+          noteIdHint,
+          mutationProposed: agentMutationProposed,
+        })
         stopWhenParam = typeof deps.stepCountIs === 'function' ? deps.stepCountIs(stepCount) : undefined
       } catch (error) {
         event.sender.send('aiGeneration:error', { requestId, error: serializeError(error) })
@@ -691,14 +575,21 @@ function registerAiGenerationIpc(ipcMain: IpcMainLike, { getRagVector, getNoteTi
       stopWhen: stopWhenParam,
       prepareStep: prepareStepParam,
       activeTools: activeToolsParam,
+      forceFinalTextAfterToolCalls: useAgentic,
       signal: controller.signal,
       onToken: (token: unknown) => {
         event.sender.send('aiGeneration:chunk', { requestId, token })
+      },
+      onReasoningToken: (token: unknown) => {
+        event.sender.send('aiGeneration:reasoning', { requestId, token })
       },
       onToolCall: (call: unknown) => {
         event.sender.send('aiGeneration:tool-call', { requestId, ...serializeToolCall(call) })
       },
       onToolResult: (result: unknown) => {
+        const record = asRecord(result)
+        const output = asRecord(record.output ?? record.result)
+        if (output.status === 'proposed') agentMutationProposed = true
         event.sender.send('aiGeneration:tool-result', { requestId, ...serializeToolResult(result) })
       },
       onStepFinish: (step: unknown) => {

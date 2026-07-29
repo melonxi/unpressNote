@@ -40,8 +40,10 @@ export interface KnowledgeObservation {
     total?: number
     nextCursor?: string
     complete?: boolean
-    matchStatus?: 'matches' | 'zero_matches'
-    citationPolicy?: 'cite_returned_items' | 'no_citation_for_zero_matches'
+    /** Present on a split context read: what is still unread, so the model can judge the gap without paging to find out. */
+    unread?: { chunks: number; headings: string[] }
+    matchStatus?: 'matches' | 'zero_matches' | 'no_relevant_candidates' | 'too_many_matches'
+    citationPolicy?: 'cite_returned_items' | 'no_citation_for_zero_matches' | 'no_citation_for_no_relevant_candidates'
   }
   warnings: Array<{
     code: 'STALE_INDEX' | 'SYNCING_INDEX' | 'UNKNOWN_FRESHNESS' | 'BUDGET_LOW'
@@ -54,7 +56,8 @@ export interface KnowledgeObservation {
     correction?: string
   }
   limits: {
-    toolCallsRemaining: number
+    /** Present only for legacy sessions that explicitly enforce tool quotas. */
+    toolCallsRemaining?: number
     stopReason?: 'budget' | 'deadline' | 'no_progress'
   }
 }
@@ -214,7 +217,12 @@ function warningsFor(
       message: 'Index freshness could not be verified.',
     })
   }
-  if (!budget.limitReached && !budget.exhausted && budget.toolCallsRemaining <= 1) {
+  if (
+    budget.enforcement === 'enforce'
+    && !budget.limitReached
+    && !budget.exhausted
+    && budget.toolCallsRemaining <= 1
+  ) {
     warnings.push({
       code: 'BUDGET_LOW',
       message: 'At most one knowledge tool call remains.',
@@ -226,6 +234,7 @@ function warningsFor(
 function emptyBudget(): EvidenceBudgetSnapshot {
   return {
     profile: { id: 'unknown', reason: '' },
+    enforcement: 'enforce',
     toolCallsUsed: 0,
     maxToolCalls: 0,
     toolCallsRemaining: 0,
@@ -309,23 +318,45 @@ export function toModelObservation(
   const status = observationStatus(statusText, result, coverage)
   const total = integerValue(result.total ?? result.totalHits)
   const nextCursor = stringValue(result.nextCursor)
+  const retrievalMatchStatus = stringValue(asRecord(result.retrievalMeta).matchStatus)
+  const unreadHeadings = asArray(result.unreadOutline)
+    .map((entry) => stringValue(asRecord(entry).headingLabel))
+    .filter(Boolean)
+  const unreadChunks = integerValue(result.unreadChunks)
+  // 字面扫描完整跑完，但命中多到列不下：计数结论仍然成立，能列全的只有收窄查询之后。
+  const tooManyMatches = coverage === 'exhaustive'
+    && Boolean(result.exhaustive)
+    && Boolean(result.truncated)
   const data: KnowledgeObservation['data'] = {
     coverage,
     items,
     ...(total != null ? { total } : {}),
     ...(nextCursor ? { nextCursor } : {}),
     ...(dataComplete(result, coverage) == null ? {} : { complete: dataComplete(result, coverage) }),
-    ...(coverage === 'exhaustive' && dataComplete(result, coverage) === true && total === 0
+    ...(coverage === 'context_window' && unreadChunks
+      ? { unread: { chunks: unreadChunks, headings: unreadHeadings } }
+      : {}),
+    ...(coverage === 'top_k' && retrievalMatchStatus === 'no_relevant_candidates'
+      ? {
+        matchStatus: 'no_relevant_candidates' as const,
+        citationPolicy: 'no_citation_for_no_relevant_candidates' as const,
+      }
+      : coverage === 'exhaustive' && dataComplete(result, coverage) === true && total === 0
       ? {
         matchStatus: 'zero_matches' as const,
         citationPolicy: 'no_citation_for_zero_matches' as const,
       }
-      : coverage === 'exhaustive' && items.length > 0
+      : tooManyMatches
         ? {
-          matchStatus: 'matches' as const,
+          matchStatus: 'too_many_matches' as const,
           citationPolicy: 'cite_returned_items' as const,
         }
-        : {}),
+        : coverage === 'exhaustive' && items.length > 0
+          ? {
+            matchStatus: 'matches' as const,
+            citationPolicy: 'cite_returned_items' as const,
+          }
+          : {}),
   }
   const observation: KnowledgeObservation = {
     schemaVersion: 3,
@@ -333,7 +364,7 @@ export function toModelObservation(
     data,
     warnings: warningsFor(freshness, budget),
     limits: {
-      toolCallsRemaining: budget.toolCallsRemaining,
+      ...(budget.enforcement === 'enforce' ? { toolCallsRemaining: budget.toolCallsRemaining } : {}),
       ...(stopReasonFrom(budget.exhaustionReason)
         ? { stopReason: stopReasonFrom(budget.exhaustionReason) }
         : {}),

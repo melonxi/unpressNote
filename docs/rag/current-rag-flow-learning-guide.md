@@ -541,7 +541,7 @@ electron/rag/retrieval/crossEncoderModel.js
 - 因为 `indexProfile` 只校验 embedding 字段、不含 rerank，所以**换 reranker 模型不会触发用户索引重建**（这是当初把 rerank 排除在 profile 之外的直接收益）。
 - 模型目录由 `purgeStaleRepos([embed.repo, rerank.repo])` 按 manifest 白名单管理：换 manifest 后，不在白名单的旧 reranker 目录（如残留的 v2-m3）会在下次启动时被静默删除，新模型按需下载。
 
-runtime 默认仍是 heuristic（速度优先 + 可解释）。cross-encoder 通过 `performRAG(query, k, noteId, { rerankStrategyName: 'cross-encoder' })` 显式启用 — 用 eval 验证一类问题确有质量收益时再切。
+runtime 默认使用 cross-encoder；heuristic 仅通过 `performRAG(query, k, noteId, { rerankStrategyName: 'heuristic' })` 显式回滚或用于 A/B，对 `searchKnowledge` 还会在 cross-encoder 后执行可返回空集的 relevance gate。
 
 ### 5.6 multi-query retrieval
 
@@ -1147,7 +1147,7 @@ citation validation
 | vector retrieval | query embedding 后用 cosine 距离搜相似 chunk |
 | keyword retrieval | 用 FlexSearch 和 bigram token 搜精确词 |
 | RRF | 用排名融合多路检索结果的方法（Reciprocal Rank Fusion） |
-| rerank | 对融合后的候选再排序；默认 heuristic，可显式切 cross-encoder |
+| rerank | 对融合后的候选再排序；默认 cross-encoder，可显式回滚 heuristic |
 | heuristic rerank | rrfScore + vectorSim + tokenOverlap + headingOverlap + exactPhrase 加权 |
 | cross-encoder rerank | 走 inferenceClient.rerank，模型 onnx-community/bge-reranker-base-ONNX |
 | context expansion | 检索后取同级标题下相邻 chunk 合并，补足单个 chunk 信息不足；默认 window ±1，最大 1200 tokens |

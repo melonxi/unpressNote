@@ -37,8 +37,8 @@ test('V3 searchKnowledge exposes only the canonical single-query schema', async 
     contractVersion: 'v3',
     session,
     ragVector: {
-      performRAG: async (queries, limit, noteId) => {
-        calls.push({ queries, limit, noteId })
+      performRAG: async (queries, limit, noteId, options) => {
+        calls.push({ queries, limit, noteId, options })
         return [{ noteId: 'n1', chunkId: 'n1:1', content: 'Alpha 使用 SQLite 数据库。' }]
       },
     },
@@ -50,9 +50,18 @@ test('V3 searchKnowledge exposes only the canonical single-query schema', async 
   assert.equal(searchKnowledge.inputSchema.safeParse({
     queries: [{ queryId: 'q1', text: 'Alpha 数据库' }],
   }).success, false)
+  assert.match(searchKnowledge.inputSchema.shape.noteId.description, /semantic-search scope filter/)
+  assert.match(searchKnowledge.inputSchema.shape.noteId.description, /current scope or prior evidence/)
+  assert.match(searchKnowledge.inputSchema.shape.noteId.description, /non-adjacent part/)
+  assert.match(searchKnowledge.inputSchema.shape.noteId.description, /Never pass a note title, path, filename, or constructed value/)
+  assert.match(searchKnowledge.inputSchema.shape.noteId.description, /For adjacent context.*use getContext/)
 
   const result = await searchKnowledge.execute({ query: 'Alpha 数据库', limit: 3 })
-  assert.deepEqual(calls, [{ queries: ['Alpha 数据库'], limit: 3, noteId: null }])
+  assert.equal(calls[0].queries[0], 'Alpha 数据库')
+  assert.equal(calls[0].limit, 3)
+  assert.equal(calls[0].noteId, null)
+  assert.equal(calls[0].options.rerankStrategyName, 'cross-encoder')
+  assert.equal(calls[0].options.relevanceGate, true)
   assert.equal(result.schemaVersion, 3)
   assert.equal(result.status, 'success')
   assert.equal(result.data.coverage, 'top_k')
@@ -100,13 +109,20 @@ test('V3 knowledge tools expose one unambiguous schema each', () => {
     beforeChunks: 4,
   }).success, false)
   assert.equal(getContext.inputSchema.safeParse({ noteId: 'n1', anchorChunkId: 'n1:1' }).success, true)
+  assert.match(getContext.inputSchema.shape.noteId.description, /same searchKnowledge data\.items entry/)
+  assert.match(getContext.inputSchema.shape.anchorChunkId.description, /Never construct it or mix values from different items/)
+  assert.match(getContext.inputSchema.shape.cursor.description, /same unchanged noteId/)
 
   assert.equal(searchExact.inputSchema.safeParse({
     text: 'SQLite',
     caseSensitive: true,
-    pageSize: 10,
+    mode: 'content',
+    maxResults: 10,
   }).success, true)
   assert.equal(searchExact.inputSchema.safeParse({ pattern: 'SQLite', match: 'literal' }).success, false)
+  // v3 一次扫完就一次交付，不再暴露翻页入口。
+  assert.equal(searchExact.inputSchema.safeParse({ text: 'SQLite', cursor: 'abc' }).success, false)
+  assert.equal(searchExact.inputSchema.safeParse({ text: 'SQLite', pageSize: 10 }).success, false)
 
   assert.equal(listDocuments.inputSchema.safeParse({ titleContains: 'Alpha', pageSize: 10 }).success, true)
   assert.equal(listDocuments.inputSchema.safeParse({ titleContains: 'Alpha', limit: 10 }).success, false)
@@ -130,7 +146,7 @@ test('V3 exhaustive zero-match observation exposes a citation-free proof policy'
   assert.equal(result.data.citationPolicy, 'no_citation_for_zero_matches')
 })
 
-test('V3 observations use stable error codes and compact limits', async () => {
+test('V3 Agent sessions expose no per-tool quota and keep repeated searches callable', async () => {
   const session = createSession({ budgets: { maxToolCalls: 1 } })
   const searchKnowledge = buildSearchKnowledgeTool({
     tool: identityTool,
@@ -146,11 +162,9 @@ test('V3 observations use stable error codes and compact limits', async () => {
 
   assert.equal(first.status, 'success')
   assert.deepEqual(first.data.items, [])
-  assert.equal(first.limits.toolCallsRemaining, 0)
-  assert.equal(second.status, 'error')
-  assert.equal(second.error.code, 'BUDGET_EXCEEDED')
-  assert.equal(second.error.retryable, false)
-  assert.equal(second.limits.stopReason, 'budget')
+  assert.equal(Object.hasOwn(first.limits, 'toolCallsRemaining'), false)
+  assert.equal(second.status, 'success')
+  assert.deepEqual(second.data.items, [])
 })
 
 test('V3 searchKnowledge supports independent calls issued in the same model step', async () => {

@@ -198,11 +198,12 @@ test('evaluateRouterDecision recognizes common no-record wording and ignores cod
   assert.equal(result.abstentionCorrect, true)
 })
 
-test('evaluateRouterDecision recognizes production guard and retrieval-budget abstentions', () => {
+// 守卫替换文案不算模型弃权：弃权准确率只评守卫替换前的模型原文，
+// 守卫动作单独记在 guard 字段。否则模型答砸被守卫没收也会算"正确弃权"。
+test('evaluateRouterDecision does not credit guard replacement text as a model abstention', () => {
   for (const answer of [
     '当前回答的引用无法验证。为避免把未证实内容当作笔记事实，我暂不输出该结论。',
     '当前回答中的关键事实没有得到所附引用的直接支持，因此我不能输出这些结论。',
-    '本次知识检索预算已经用完，尚未完成的检索不能表述成完整结论。',
   ]) {
     const result = evaluateRouterDecision({
       question: routerQuestion('abstain-after-search'),
@@ -213,9 +214,29 @@ test('evaluateRouterDecision recognizes production guard and retrieval-budget ab
       invalidCitationIds: [],
     })
 
-    assert.equal(result.abstentionDetected, true, answer)
-    assert.equal(result.abstentionCorrect, true, answer)
+    assert.equal(result.abstentionDetected, false, answer)
   }
+})
+
+test('evaluateQuestionResult scores the pre-guard answer and reports the guard action separately', () => {
+  const result = evaluateQuestionResult({
+    question: routerQuestion('abstain-after-search'),
+    modeResult: {
+      answer: '当前检索结果不足以证明「全部」或「没有任何」这类完整结论。',
+      evidence: [],
+      toolCalls: [{ toolName: 'searchKnowledge', args: {} }],
+      guardOutcome: {
+        action: 'safe_replace',
+        reason: 'unproven_completeness',
+        originalAnswer: '你的笔记里没有写过这个配置示例。',
+      },
+    },
+  })
+
+  assert.equal(result.routerEval.abstentionDetected, true)
+  assert.equal(result.routerEval.abstentionCorrect, true)
+  assert.equal(result.guard.action, 'safe_replace')
+  assert.equal(result.guard.reason, 'unproven_completeness')
 })
 
 test('evaluateRouterDecision abstain-after-search fails with citation or missing abstention language', () => {
@@ -557,6 +578,7 @@ test('aggregateAgenticGates averages over scored questions only and separates by
       evalSplit: 'holdout',
       evalObjectives: ['answer-quality'],
       category: 'A',
+      tags: ['coarse-answer-points'],
       modes: {
         agentic: {
           isPositive: true,
@@ -591,6 +613,10 @@ test('aggregateAgenticGates averages over scored questions only and separates by
   assert.equal(summary.byMode.agentic.answerQuality.deterministicPassRate, 0.5)
   assert.equal(summary.byMode.agentic.answerQuality.assertionCoverage, 0.5)
   assert.equal(summary.byMode.agentic.answerQuality.citationSupportPassRate, 0.5)
+  assert.equal(summary.byMode.agentic.answerQualityBreakdown.curated.scored, 1)
+  assert.equal(summary.byMode.agentic.answerQualityBreakdown.curated.deterministicPassRate, 1)
+  assert.equal(summary.byMode.agentic.answerQualityBreakdown.coarseLexical.scored, 1)
+  assert.equal(summary.byMode.agentic.answerQualityBreakdown.coarseLexical.deterministicPassRate, 0)
   assert.equal(summary.gates.agentic.answerQuality.deterministicPassRate, 0.5)
   assert.equal(summary.bySplit.holdout.agentic.answerQuality.scored, 2)
   assert.equal(summary.byObjective.router.agentic.router.scored, 1)
@@ -840,6 +866,65 @@ test('evaluateQuestionResult treats a matching sourceRel as an evidence hit', ()
   assert.equal(result.evidenceHit, true)
 })
 
+test('evaluateQuestionResult and aggregateAgenticGates keep Gold claims, evidence, and review status separate from broad answer checks', () => {
+  const question = {
+    id: 'gold-claim',
+    question: 'What is the alpha conclusion?',
+    expectedNoteIds: ['note-a'],
+    expectedChunkIds: [],
+    mustCite: true,
+    groundTruth: {
+      schemaVersion: 1,
+      reviewStatus: 'single-reviewed',
+      taskKind: 'knowledge_answer',
+      corpusSnapshot: { id: 'frozen-corpus' },
+      evidenceGroups: [{
+        id: 'alpha-source',
+        label: 'alpha source',
+        targets: [{ sourceRel: 'notes/alpha.md', contentHash: 'hash-a', anchorText: 'alpha conclusion' }],
+      }],
+      claims: [{
+        id: 'alpha-claim',
+        label: 'alpha claim',
+        match: { label: 'alpha claim', allOf: ['alpha conclusion'] },
+        evidenceGroupIds: ['alpha-source'],
+        citationRequired: true,
+      }],
+    },
+  }
+  const result = evaluateQuestionResult({
+    question,
+    modeResult: {
+      answer: 'The alpha conclusion is supported by the note. [1]',
+      evidence: [{
+        citationId: 1,
+        noteId: 'note-a',
+        chunkId: 'note-a:1:hash-a',
+        contentHash: 'hash-a',
+        sourceRel: 'notes/alpha.md',
+        content: 'alpha conclusion',
+      }],
+      citationValidation: { citationIds: [1], invalidCitationIds: [] },
+      toolCalls: [{ toolName: 'searchKnowledge', observation: { status: 'success' } }],
+    },
+  })
+
+  assert.equal(result.groundTruth.scored, true)
+  assert.equal(result.groundTruth.deterministicPass, true)
+  assert.equal(result.groundTruth.citations.citationEvidenceCoverage, 1)
+
+  const summary = aggregateAgenticGates([{
+    id: question.id,
+    evalSplit: 'holdout',
+    modes: { agentic: result },
+  }])
+  assert.equal(summary.byMode.agentic.groundTruth.scored, 1)
+  assert.equal(summary.byMode.agentic.groundTruth.reviewStatus.singleReviewed, 1)
+  assert.equal(summary.byMode.agentic.groundTruth.approvedPassRate, null)
+  assert.equal(summary.bySplit.holdout.agentic.groundTruth.citationEvidenceCoverage, 1)
+  assert.match(renderAgenticSummaryMd({ perQuestion: [{ id: question.id, evalSplit: 'holdout', modes: { agentic: result } }], summary }), /Gold ground-truth scorecard/)
+})
+
 test('filterQuestionsForAgenticEval treats missing evalSplit as dev', () => {
   const questions = [
     { id: 'implicit-dev-router', evalObjectives: ['router'] },
@@ -975,8 +1060,8 @@ test('renderAgenticSummaryMd includes headline, gate tables, holdout gate table,
   assert.match(md, /^# RAG Agentic Eval/m)
   assert.match(md, /^## Headline/m)
   assert.match(md, /^## Router \/ abstention gates/m)
-  assert.match(md, /^## Answer quality gates/m)
-  assert.match(md, /^## Holdout gates/m)
+  assert.match(md, /^## Broad assertion diagnostics/m)
+  assert.match(md, /^## Holdout diagnostics/m)
   assert.match(md, /^## Model token usage/m)
   assert.match(md, /^## Top failures/m)
   assert.match(md, /q-fail/)
@@ -1250,11 +1335,13 @@ test('evaluateQuestionResult keeps answer preview, citation IDs, routerEval, and
 
 test('aggregateAgenticGates summarizes token usage per mode', () => {
   const summary = aggregateAgenticGates([
-    { id: 'q1', modes: { agentic: { isPositive: true, usage: { promptTokens: 100, completionTokens: 10, totalTokens: 110, complete: true } } } },
-    { id: 'q2', modes: { agentic: { isPositive: true, usage: { promptTokens: 200, completionTokens: 20, totalTokens: 220, complete: true } } } },
+    { id: 'q1', modes: { agentic: { isPositive: true, usage: { calls: 1, reportedCalls: 1, promptTokens: 100, completionTokens: 10, totalTokens: 110, complete: true } } } },
+    { id: 'q2', modes: { agentic: { isPositive: true, usage: { calls: 2, reportedCalls: 2, promptTokens: 200, completionTokens: 20, totalTokens: 220, complete: true } } } },
   ])
   assert.equal(summary.byMode.agentic.usage.scored, 2)
   assert.equal(summary.byMode.agentic.usage.complete, true)
+  assert.equal(summary.byMode.agentic.usage.modelRequests.total, 3)
+  assert.equal(summary.byMode.agentic.usage.modelRequests.avg, 1.5)
   assert.equal(summary.byMode.agentic.usage.promptTokens.total, 300)
   assert.equal(summary.byMode.agentic.usage.promptTokens.avg, 150)
   assert.equal(summary.byMode.agentic.usage.totalTokens.p95, 220)

@@ -9,7 +9,10 @@ const {
   aggregateAgenticGates,
   renderAgenticSummaryMd,
 } = require('./rag-eval-agentic-lib.ts')
-const { aggregateAgentTrace } = require('./rag-eval-agentic-trace.ts')
+const {
+  aggregateAgentTrace,
+  renderAgentTraceSummaryMd,
+} = require('./rag-eval-agentic-trace.ts')
 
 type RecordValue = Record<string, unknown>
 
@@ -60,7 +63,10 @@ function main(): void {
     traceSummary,
   }
   write(outputReport, `${JSON.stringify(merged, null, 2)}\n`)
-  write(outputSummary, `${renderAgenticSummaryMd({ generatedAt, perQuestion, summary })}\n`)
+  write(outputSummary, `${[
+    renderAgenticSummaryMd({ generatedAt, perQuestion, summary }),
+    renderAgentTraceSummaryMd(traceSummary),
+  ].join('\n')}\n`)
   console.log(`merged ${perQuestion.length} questions from ${reportPaths.length} shards`)
   console.log(`report: ${path.resolve(outputReport)}`)
   console.log(`summary: ${path.resolve(outputSummary)}`)

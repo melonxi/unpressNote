@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "fingerprint": "54bf602052eef5aac9c3483cd0573c65fb699b555334f8cc6236ade141c23515",
+  "questionIds": [
+    "obbase-100-017-obbase-100-recall-017",
+    "obbase-100-024-obbase-100-recall-024",
+    "obbase-100-060-obbase-hard-001",
+    "obbase-100-062-obbase-hard-003",
+    "obbase-100-064-obbase-hard-005",
+    "obbase-100-066-obbase-hard-007",
+    "obbase-100-068-obbase-hard-009",
+    "obbase-100-073-obbase-human-004",
+    "obbase-100-092-obbase-100-abstain-001"
+  ],
+  "createdAt": "2026-07-28T09:28:54.081Z"
+}

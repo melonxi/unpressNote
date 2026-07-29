@@ -9,6 +9,7 @@
           v-for="chat in filteredChats"
           :key="chat.id"
           class="session-row"
+          @contextmenu.prevent="openMenu(chat.id)"
           :class="{
             'is-selected': docChatStore.currentDocChatId === chat.id,
             'is-multi-selected': docChatStore.selectedDocChats.includes(chat.id),
@@ -35,14 +36,17 @@
                   {{ formatCompactDate(chat.updated_at) }}
                 </time>
               </span>
-              <span v-if="previewOf(chat)" class="session-row__preview">{{ previewOf(chat) }}</span>
             </span>
           </button>
 
-          <details class="session-menu" @click.stop @toggle="handleToggle">
-            <summary class="session-row__action" title="更多操作" aria-label="更多操作">
-              <EllipsisVertical />
-            </summary>
+          <!-- 菜单只由右键唤出，和笔记列表一致：行内不再挂悬停浮现的按钮。 -->
+          <details
+            :ref="(el) => registerMenu(chat.id, el)"
+            class="session-menu"
+            @click.stop
+            @toggle="handleToggle"
+          >
+            <summary class="session-menu__anchor" tabindex="-1" aria-hidden="true"></summary>
             <div class="session-menu__content">
               <button type="button" @click="runCommand('rename', chat, $event)">
                 <FilePenLine />重命名
@@ -73,15 +77,14 @@
 </template>
 
 <script setup lang="ts">
-import { EllipsisVertical, FilePenLine, MessagesSquare, Trash2 } from 'lucide-vue-next'
+import { FilePenLine, MessagesSquare, Trash2 } from 'lucide-vue-next'
 import { ref, computed, watch } from 'vue'
-import { useDocChatStore, type DocChatRecord } from '@/store/docChatStore'
+import { useDocChatStore } from '@/store/docChatStore'
 import { confirm, prompt, toast } from '@/services/feedback'
 import UiButton from '@/components/ui/UiButton.vue'
 import UiCheckbox from '@/components/ui/UiCheckbox.vue'
 import UiSearchField from '@/components/ui/UiSearchField.vue'
 import { formatCompactDate } from '@/utils/datetime'
-import { buildSessionPreview } from './sessionPreview'
 import { useDetailsMenu } from '@/composables/useDetailsMenu'
 
 /** 与笔记列表的行内菜单同一形态：原生 <details>，点外面才收。 */
@@ -101,13 +104,20 @@ const filteredChats = computed(() => {
   return docChatStore.docChats.filter(chat => chat.title.toLowerCase().includes(keyword))
 })
 
-/**
- * craft 的 SessionItem 在标题下渲染 previewText（最后一条消息的摘要）。
- * 只有标题的列表在会话变多后几乎无法区分，这里取最后一条消息的首行。
+/*
+ * 右键唤出行内菜单。<details> 没有可见触发器了，直接把 open 置真，
+ * @toggle 照常触发，useDetailsMenu 的「只开一个 / 点外面关掉」仍然生效。
  */
-function previewOf(chat: DocChatRecord): string {
-  const last = chat.messages?.[chat.messages.length - 1]
-  return buildSessionPreview(last?.content || chat.summary || '')
+const menuRefs = new Map<string, HTMLDetailsElement>()
+
+function registerMenu(chatId: string, el: unknown): void {
+  if (el instanceof HTMLDetailsElement) menuRefs.set(chatId, el)
+  else menuRefs.delete(chatId)
+}
+
+function openMenu(chatId: string): void {
+  const details = menuRefs.get(chatId)
+  if (details) details.open = true
 }
 
 const handleDocNodeClick = (chat: DocTreeItem): void => {
@@ -307,26 +317,11 @@ const handleRenameDocChat = async (chat: DocTreeItem) => {
   color: var(--success-text);
 }
 
-/* craft 的 titleTrailing：常驻时间，悬停时让位给「更多」按钮。 */
 .session-row__time {
   flex-shrink: 0;
   color: var(--foreground-subtle);
   font-size: var(--app-text-2xs);
   font-variant-numeric: tabular-nums;
-}
-
-.session-row:hover .session-row__time,
-.session-row:focus-within .session-row__time {
-  visibility: hidden;
-}
-
-.session-row__preview {
-  overflow: hidden;
-  color: var(--foreground-subtle);
-  font-size: var(--app-text-2xs);
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .session-menu {
@@ -335,36 +330,14 @@ const handleRenameDocChat = async (chat: DocTreeItem) => {
   right: 0.4rem;
 }
 
-.session-menu > summary {
+.session-menu__anchor {
+  width: 0;
+  height: 0;
   list-style: none;
 }
 
-.session-menu > summary::-webkit-details-marker {
+.session-menu__anchor::-webkit-details-marker {
   display: none;
-}
-
-.session-row__action {
-  display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-component-sm);
-  background: transparent;
-  color: var(--foreground-subtle);
-  cursor: pointer;
-  opacity: 0;
-  place-items: center;
-  transition: opacity var(--duration-fast) var(--ease-standard);
-}
-
-.session-row:hover .session-row__action,
-.session-row:focus-within .session-row__action,
-.session-menu[open] .session-row__action {
-  opacity: 1;
-}
-
-.session-row__action:hover {
-  background: var(--foreground-10);
-  color: var(--foreground);
 }
 
 .session-menu__content {

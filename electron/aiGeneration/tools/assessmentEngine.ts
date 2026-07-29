@@ -19,15 +19,17 @@ import type {
 } from './evidenceLedger'
 
 type RecordValue = Record<string, unknown>
-type CompletenessKind = 'exact-literal' | 'node-enumeration' | 'document-enumeration' | null
 type AssessmentStatus = 'sufficient' | 'partial' | 'no_evidence'
 
 export interface CompletenessIntent {
   required: boolean
-  kind: CompletenessKind
   coverage?: 'count' | 'items'
-  intentHash?: string
-  subjectHash?: string | null
+}
+
+export interface CompletenessProofScan {
+  toolName: string
+  query: string
+  total: number | null
 }
 
 export interface CompletenessState {
@@ -35,10 +37,11 @@ export interface CompletenessState {
   proven: boolean
   coverage?: 'count' | 'items'
   proofAttemptIds: string[]
+  /** 支撑证明的穷尽扫描清单，守卫用它生成可核对的依据行。 */
+  proofScans: CompletenessProofScan[]
   scopeHash: string | null
-  proofKind?: CompletenessKind
+  proofKind?: string | null
   truncated: boolean
-  suggestedTool?: string | null
   reason: string
 }
 
@@ -85,7 +88,6 @@ export interface EvidenceState extends RecordValue {
   missingAspects: string[]
   completeness: CompletenessState
   freshness: RetrievalFreshness
-  suggestedNextActions: Array<{ toolName: string; reason: string }>
   stopReason: 'sufficient' | 'exhaustive_complete' | 'budget_exhausted' | null
   budgetExhaustedReason: string | null
   cacheKey: string
@@ -106,86 +108,26 @@ function isLedger(value: unknown): value is EvidenceLedger {
   return Boolean(value) && typeof (value as EvidenceLedger).getSnapshot === 'function'
 }
 
-export const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|没有任何|没有一[个条篇项种]|不存在|未发现|未找到|找不到|零个|0\s*个|\b(?:all|every|total|none|zero|not\s+found|does\s+not\s+exist|no\s+(?:notes?|documents?|tasks?|matches?))\b/i
+export const COMPLETENESS_INTENT = /所有|全部|一共|总共|多少[篇个条项种]|几个|哪些(?:笔记|文档|文章|任务|待办|表格|代码块|标题)|有没有|是否(?:写过|记录|提到|包含|存在)|没有任何|没有一[个条篇项种]|不存在|未发现|未找到|找不到|零个|0\s*个|\b(?:all|every|total|none|zero|not\s+found|does\s+not\s+exist|no\s+(?:notes?|documents?|tasks?|matches?)|did\s+(?:the\s+)?(?:notes?|documents?)\s+mention|is\s+there)\b/i
 
-function exactAnchorFromQuestion(question: unknown): string {
-  const text = String(question || '')
-  const hasLiteralIntent = /(?:包含|含有|出现|匹配|不存在|未发现|未找到|找不到|containing|contains?|matching|not\s+found|does\s+not\s+exist)/i.test(text)
-  if (!hasLiteralIntent) return ''
-  const quoted = text.match(/[`"'“”]([^`"'“”]{1,200})[`"'“”]/)
-  if (quoted?.[1]) return normalizeString(quoted[1])
-  const explicitAfter = text.match(/(?:包含|含有|出现|匹配|不存在|未发现|未找到|找不到|containing|contains?|matching|not\s+found)\s*[:：]?\s*([A-Za-z_][A-Za-z0-9_.:/-]{1,199})/i)
-  if (explicitAfter?.[1]) return normalizeString(explicitAfter[1])
-  const explicitBefore = text.match(/([A-Za-z_][A-Za-z0-9_.:/-]{1,199})\s*(?:是否)?(?:不存在|未发现|未找到|找不到|does\s+not\s+exist|was\s+not\s+found)/i)
-  return normalizeString(explicitBefore?.[1])
-}
-
+/*
+ * 问题侧推断只回答一件事：这个问题是不是在问"存在性/全量"（required），
+ * 以及要的是数量还是清单（coverage）。
+ *
+ * 它不再猜"用户想让哪种工具、扫哪个关键词"（旧 kind/subjectHash/intentHash）：
+ * 那套推断要和工具侧 proof 哈希配对成功才算证明，而"有没有写过 X"这类常见问法
+ * 推不出锚点（kind: null），从结构上就永远无法证明——模型明明做了全库穷尽扫描、
+ * 结论正确，仍被判"没证明"整段替换。证明的裁判权移交给台账（deriveCompleteness
+ * 只看确实完成了哪些穷尽扫描），扫描对象是否切题由守卫附上依据行交给读者核对。
+ */
 export function inferCompletenessIntent(question: unknown): CompletenessIntent {
   const text = normalizeString(question)
-  if (!COMPLETENESS_INTENT.test(text)) return { required: false, kind: null }
-  const intentHash = hashStable(text)
-  const coverage = /多少[篇个条项种]|几个|几篇|数量|数目|\bhow\s+many\b|\bnumber\s+of\b|\btotal\s+count\b/i.test(text)
+  if (!COMPLETENESS_INTENT.test(text)) return { required: false }
+  const requestsItems = /列出|罗列|枚举|分别(?:是|为|有哪些|什么)|哪些|各自|具体(?:是|为|有哪些|什么)|\b(?:list|enumerate|which|what\s+are)\b/i.test(text)
+  const coverage = !requestsItems && /多少[篇个条项种]|几个|几篇|数量|数目|\bhow\s+many\b|\bnumber\s+of\b|\btotal\s+count\b/i.test(text)
     ? 'count'
     : 'items'
-  const exactAnchor = exactAnchorFromQuestion(text)
-  if (exactAnchor) {
-    return {
-      required: true,
-      kind: 'exact-literal',
-      coverage,
-      intentHash,
-      subjectHash: hashStable(exactAnchor.toLowerCase()),
-    }
-  }
-  if (/(?:笔记|文档|文章|notes?|documents?|articles?).*(?:标题|titles?)/i.test(text)) {
-    return {
-      required: true,
-      kind: 'document-enumeration',
-      coverage,
-      intentHash,
-      subjectHash: hashStable({ titleContains: '', parentId: '' }),
-    }
-  }
-
-  const typePatterns: Array<[string, RegExp]> = [
-    ['taskItem', /任务|待办|tasks?|todos?/i],
-    ['table', /表格|tables?/i],
-    ['codeBlock', /代码块|code\s*blocks?/i],
-    ['heading', /标题|headings?/i],
-    ['blockquote', /引用块|blockquotes?/i],
-    ['image', /图片|images?/i],
-  ]
-  const matchedTypes = typePatterns.filter(([, pattern]) => pattern.test(text)).map(([type]) => type)
-  if (matchedTypes.length) {
-    const checked = /未完成|未勾选|unchecked|incomplete/i.test(text)
-      ? false
-      : /已完成|已勾选|checked|completed/i.test(text)
-        ? true
-        : undefined
-    const filters = {
-      types: [...new Set(matchedTypes)].sort(),
-      checked,
-      noteId: null,
-      textContains: null,
-    }
-    return {
-      required: true,
-      kind: 'node-enumeration',
-      coverage,
-      intentHash,
-      subjectHash: hashStable(filters),
-    }
-  }
-  if (/笔记|文档|文章|notes?|documents?|articles?/i.test(text)) {
-    return {
-      required: true,
-      kind: 'document-enumeration',
-      coverage,
-      intentHash,
-      subjectHash: hashStable({ titleContains: '', parentId: '' }),
-    }
-  }
-  return { required: true, kind: null, intentHash, subjectHash: null }
+  return { required: true, coverage }
 }
 
 export function normalizeSubgoals(question: unknown, subgoals: unknown = []): AssessmentSubgoal[] {
@@ -221,18 +163,17 @@ export function deriveCompleteness({
       proven: false,
       coverage: intent.coverage,
       proofAttemptIds: [],
+      proofScans: [],
       scopeHash: scope?.scopeHash || null,
       truncated: false,
       reason: 'not_required',
     }
   }
+  // 只认台账事实：当前 scope 内确实跑完的穷尽扫描。proof 里的哈希只用来把
+  // 同一次扫描的多页分组、校验分页连续性，不再和问题侧推断配对。
   const matching = (Array.isArray(attempts) ? attempts : []).filter((attempt): attempt is EvidenceAttempt => {
     const proof = attempt?.proof
     return proof
-      && intent.kind
-      && proof.kind === intent.kind
-      && proof.intentHash === intent.intentHash
-      && (!intent.subjectHash || proof.subjectHash === intent.subjectHash)
       && proof.scopeHash === (scope?.scopeHash || null)
       && attempt.exhaustive === true
       && ['ok', 'no_evidence'].includes(attempt.status)
@@ -247,7 +188,6 @@ export function deriveCompleteness({
     if (!proof) continue
     const key = hashStable({
       kind: proof.kind,
-      intentHash: proof.intentHash,
       subjectHash: proof.subjectHash,
       filtersHash: proof.filtersHash,
       scopeHash: proof.scopeHash,
@@ -256,33 +196,41 @@ export function deriveCompleteness({
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key)?.push(attempt)
   }
-  let completed: EvidenceAttempt[] | null = null
-  let partial: { attempts: EvidenceAttempt[]; covered: number } | null = null
+  const completedGroups: EvidenceAttempt[][] = []
   if (intent.coverage === 'count') {
     const countProof = matching.find((attempt) => attempt.proof?.offset === 0)
-    if (countProof) completed = [countProof]
+    if (countProof) completedGroups.push([countProof])
   }
-  for (const group of completed ? [] : groups.values()) {
-    const ordered = [...group].sort((a, b) => a.proof!.offset - b.proof!.offset)
-    const total = ordered[0]?.total ?? null
-    let covered = 0
-    let valid = ordered.length > 0
-    for (const attempt of ordered) {
-      if (!attempt.proof || attempt.total !== total || attempt.proof.offset !== covered || total == null || covered + attempt.returned > total) {
-        valid = false
-        break
+  if (!completedGroups.length) {
+    for (const group of groups.values()) {
+      const ordered = [...group].sort((a, b) => a.proof!.offset - b.proof!.offset)
+      const total = ordered[0]?.total ?? null
+      let covered = 0
+      let valid = ordered.length > 0
+      for (const attempt of ordered) {
+        if (!attempt.proof || attempt.total !== total || attempt.proof.offset !== covered || total == null || covered + attempt.returned > total) {
+          valid = false
+          break
+        }
+        covered += attempt.returned
       }
-      covered += attempt.returned
+      const last = ordered.at(-1)
+      if (valid && covered === total && last?.truncated === false) {
+        completedGroups.push(ordered)
+      }
     }
-    const last = ordered.at(-1)
-    if (valid && covered === total && last?.truncated === false) {
-      completed = ordered
-      break
-    }
-    if (!partial || covered > partial.covered) partial = { attempts: ordered, covered }
   }
+  const completed = completedGroups.length ? completedGroups.flat() : null
   const proofAttemptIds = completed ? completed.map((attempt) => attempt.attemptId) : []
-  const freshnessVerified = intent.kind === 'document-enumeration'
+  const proofScans: CompletenessProofScan[] = completedGroups.map((group) => ({
+    toolName: String(group[0]?.toolName || ''),
+    query: String(group[0]?.query || ''),
+    total: Number.isInteger(group[0]?.total) ? Number(group[0]?.total) : null,
+  }))
+  // 目录枚举不读笔记正文，索引新旧不影响其结论；其余扫描要求索引已同步。
+  const proofKind = completedGroups[0]?.[0]?.proof?.kind ?? null
+  const freshnessVerified = (completedGroups.length > 0
+    && completedGroups.every((group) => group[0]?.proof?.kind === 'document-enumeration'))
     || !freshness?.tracked
     || freshness.status === 'fresh'
   return {
@@ -290,21 +238,17 @@ export function deriveCompleteness({
     proven: Boolean(completed) && freshnessVerified,
     coverage: intent.coverage,
     proofAttemptIds: freshnessVerified ? proofAttemptIds : [],
+    proofScans: freshnessVerified ? proofScans : [],
     scopeHash: scope?.scopeHash || null,
-    proofKind: intent.kind,
+    proofKind,
     truncated: !completed && matching.some((attempt) => attempt.truncated === true),
-    suggestedTool: !completed && partial?.attempts?.length
-      ? partial.attempts.at(-1)?.toolName ?? null
-      : null,
     reason: completed && !freshnessVerified
       ? 'unverified_index_freshness'
       : completed && intent.coverage === 'count'
         ? 'exhaustive_count_proof'
-      : completed
-      ? 'bound_paginated_exhaustive_proof'
-      : intent.kind
-        ? 'missing_bound_exhaustive_proof'
-        : 'unsupported_completeness_intent',
+        : completed
+          ? 'bound_paginated_exhaustive_proof'
+          : 'missing_bound_exhaustive_proof',
   }
 }
 
@@ -313,36 +257,6 @@ function statusFromReadiness(readiness: Pick<AssessmentReadiness, 'label'> | nul
   if (!evidenceCount || label === 'no_evidence') return 'no_evidence'
   if (label === 'enough') return 'sufficient'
   return 'partial'
-}
-
-function makeSuggestedActions({
-  status,
-  readiness,
-  evidence,
-  completeness,
-}: {
-  status: AssessmentStatus
-  readiness: AssessmentReadiness & { query?: unknown }
-  evidence: EvidenceLedgerEvidence[]
-  completeness: CompletenessState
-}): Array<{ toolName: string; reason: string }> {
-  if (status === 'sufficient' && !completeness.required) return []
-  if (completeness.required && !completeness.proven) {
-    return completeness.suggestedTool
-      ? [{ toolName: completeness.suggestedTool, reason: '当前穷举仍有分页未完成，请沿用相同条件继续查询' }]
-      : []
-  }
-  if (status === 'no_evidence') {
-    const exactAnchor = /[`"'“”][^`"'“”]{2,80}[`"'“”]|\b[A-Za-z_][A-Za-z0-9_.-]{2,}\b/.test(String(readiness?.query || ''))
-    return [{
-      toolName: exactAnchor ? 'searchExact' : 'searchKnowledge',
-      reason: exactAnchor ? '未命中明确字面锚点，可尝试精确检索' : '当前语义检索未找到证据',
-    }]
-  }
-  if (evidence.some((item) => item?.noteId)) {
-    return [{ toolName: 'getContext', reason: '已有片段证据，但可能需要章节或全文上下文' }]
-  }
-  return [{ toolName: 'searchKnowledge', reason: '当前证据不足，可换一种表达重新检索' }]
 }
 
 function buildAspectCoverage(
@@ -509,14 +423,6 @@ export async function assessEvidenceState({
     ],
     completeness,
     freshness: assessedFreshness,
-    suggestedNextActions: budgetStopped
-      ? []
-      : makeSuggestedActions({
-          status,
-          readiness: { ...readiness, query: question },
-          evidence,
-          completeness,
-        }),
     stopReason: status === 'sufficient' && !completeness.required && !evidenceUsesUnverifiedIndex
       ? 'sufficient'
       : completeness.proven

@@ -503,7 +503,8 @@ function chatMatch(chat: DocChatRecord, query: string): ChatSearchResult | null 
   const message = chat.messages.find((item) => item.content.toLocaleLowerCase().includes(normalizedQuery))
   if (!titleMatches && !message) return null
 
-  const content = message?.content ?? chat.summary ?? ''
+  // 会话不再生成总结，预览退回第一条消息。
+  const content = message?.content ?? chat.messages[0]?.content ?? ''
   const index = content.toLocaleLowerCase().indexOf(normalizedQuery)
   const start = Math.max(0, index - 56)
   const end = index >= 0 ? Math.min(content.length, index + query.length + 56) : Math.min(content.length, 112)

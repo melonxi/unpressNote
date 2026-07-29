@@ -43,7 +43,6 @@ const { buildListDocumentsTool } = require('../electron/aiGeneration/tools/listD
 const { normalizeCatalog } = require('../electron/aiGeneration/tools/knowledgeCatalog')
 const { createCorpusAccessSession } = require('../electron/aiGeneration/tools/corpusAccessSession')
 const { resolveAgenticTaskBudgetProfile } = require('../electron/aiGeneration/tools/taskBudgetProfile')
-const { deriveCompleteness } = require('../electron/aiGeneration/tools/assessmentEngine')
 const { buildProposeCreateNoteTool } = require('../electron/aiGeneration/tools/proposeCreateNote')
 const { buildProposeAppendToNoteTool } = require('../electron/aiGeneration/tools/proposeAppendToNote')
 const { buildProposeEditNoteTool } = require('../electron/aiGeneration/tools/proposeEditNote')
@@ -53,10 +52,10 @@ const {
 } = require('../electron/aiGeneration/personalKnowledgeRoutingPrompt')
 const {
   createAgenticPrepareStep,
-  deriveAgentAnswerPolicy,
   resolveAgenticContractVersion,
   resolveAgenticStepCount,
 } = require('../electron/aiGeneration/ipcHandlers')
+const { buildAgentFinalGuard } = require('../electron/aiGeneration/agentFinalGuard')
 const {
   appendCheckpoint,
   initializeRunState,
@@ -65,6 +64,7 @@ const {
 const {
   aggregateAgentTrace,
   evaluateAgentTrace,
+  renderAgentTraceSummaryMd,
 } = require('./rag-eval-agentic-trace.ts')
 
 const {
@@ -135,7 +135,6 @@ interface AgenticConfig {
   questionTimeoutMs: number
   shardCount: number
   shardIndex: number
-  unlimitedBudget: boolean
   routingContractVersion: 'legacy' | 'v1'
 }
 
@@ -155,7 +154,8 @@ interface UsageSnapshot {
 }
 
 interface UsageAccumulator {
-  add(usage: unknown): void
+  /** `modelRequestCount` preserves multi-request finalization cost. */
+  add(usage: unknown, modelRequestCount?: unknown): void
   snapshot(): UsageSnapshot
 }
 
@@ -181,13 +181,46 @@ async function setupAgenticEvalInference(): Promise<InferenceSetup> {
       apiKey: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_API_KEY,
       model: process.env.AIDOC_EVAL_REMOTE_EMBEDDING_MODEL,
     })
+    // Remote embeddings do not provide the local cross-encoder used by the
+    // current retrieval chain. Boot the local inference runtime as the
+    // reranker backend and bridge its singleton just like the normal eval
+    // path; only query embeddings are remote in this mode.
+    const resources = await setupEvalInferenceClient()
+    const sourceInference = require('../electron/inference/inferenceClient')
+    sourceInference.setInferenceClientSingleton(resources.client)
     return {
       embeddings: remote,
-      shutdown: async () => {},
-      manifest: localEmbeddingManifest,
+      manifest: resources.manifest,
+      async shutdown(): Promise<void> {
+        try {
+          await resources.shutdown()
+        } finally {
+          sourceInference.resetInferenceClientForTests()
+        }
+      },
     }
   }
-  return await setupEvalInferenceClient()
+  const resources = await setupEvalInferenceClient()
+
+  // The eval helper boots the compiled Electron inference runtime, while the
+  // TS retrieval tools imported by this runner resolve the source-module
+  // singleton.  Cross-encoder retrieval now goes through that source module;
+  // bridge the same client into it so real agentic evals exercise the same
+  // reranker instead of returning RETRIEVAL_FAILED for every search.
+  const sourceInference = require('../electron/inference/inferenceClient')
+  sourceInference.setInferenceClientSingleton(resources.client)
+
+  return {
+    embeddings: resources.embeddings,
+    manifest: resources.manifest,
+    async shutdown(): Promise<void> {
+      try {
+        await resources.shutdown()
+      } finally {
+        sourceInference.resetInferenceClientForTests()
+      }
+    },
+  }
 }
 
 interface KeywordIndex {
@@ -239,11 +272,33 @@ interface CitationValidation {
 interface CompletionResponse {
   text: string
   usage?: TokenUsage
+  modelRequestCount?: number
 }
 
 interface StreamResponse extends CompletionResponse {
   finishReason?: unknown
+  initialFinishReason?: unknown
+  finalAnswerSource?: unknown
   guardOutcome?: unknown
+  forcedFinalText?: boolean
+}
+
+interface AgentExecutionTelemetry extends UnknownRecord {
+  /** Configured cap for the tool-investigation loop, not a per-tool quota. */
+  maxSteps: number
+  /** Number of completed SDK investigation steps observed through onStepFinish. */
+  actualStepCount: number
+  /** Investigation steps that contained one or more tool calls. */
+  toolRoundCount: number
+  /** The provider ended the initial loop because the tool-round cap was reached. */
+  stepCapHit: boolean
+  /** All model/provider requests, including the optional no-tools final answer. */
+  modelRequestCount: number
+  /** Initial loop finish reason, before an optional no-tools finalization request. */
+  initialFinishReason: unknown
+  /** Stage that supplied the final returned answer after guard processing. */
+  finalAnswerSource: unknown
+  forcedFinalText: boolean
 }
 
 interface AgentToolCall extends UnknownRecord {
@@ -274,6 +329,8 @@ interface AgenticModeResult extends UnknownRecord {
   steps: UnknownRecord[]
   finishReason: unknown
   timedOut: boolean
+  forcedFinalText?: boolean
+  execution: AgentExecutionTelemetry
   guardOutcome?: unknown
 }
 
@@ -304,6 +361,7 @@ interface PerQuestionEntry {
   category: unknown
   evalSplit: EvalSplit
   evalObjectives: EvalObjective[]
+  tags: string[]
   question: string
   modes: Record<string, UnknownRecord>
 }
@@ -328,13 +386,38 @@ function isEvidenceItem(value: unknown): value is EvidenceItem {
     && typeof value.content === 'string'
 }
 
+function contentHashFromChunkId(chunkId: string): string {
+  const lastSegment = chunkId.slice(chunkId.lastIndexOf(':') + 1)
+  return /^(?:[a-f0-9]{32}|[a-f0-9]{64})$/i.test(lastSegment)
+    ? lastSegment.toLowerCase()
+    : ''
+}
+
+/**
+ * ObBase evaluation notes deliberately carry their fixture-relative path in
+ * the title.  Preserve that provenance only in the evaluator-side evidence
+ * record: the V3 model observation stays compact and does not expose paths as
+ * an alternate opaque identifier.
+ */
+function sourceRelFromEvalNoteTitle(noteTitle: string): string {
+  const match = noteTitle.match(/^\s*\[ObBase Eval\]\s*(.+?)\s*$/i)
+  return match ? match[1] : ''
+}
+
 /**
  * The V3 tool contract intentionally exposes a compact model observation.
  * Convert that observation back to the evaluator's grounded evidence shape so
  * citation validation measures the same IDs the model saw, rather than
  * silently dropping all V3 evidence for missing retrieval-only metadata.
+ *
+ * `contentHash` stays evaluator-only: V3 deliberately leaves it out of the
+ * model-facing observation, but the chunk ID ends with the 32/64-hex content
+ * hash needed for a stable gold-evidence anchor across re-chunking.
  */
-function v3ObservationItemToEvidence(value: unknown): EvidenceItem | null {
+function v3ObservationItemToEvidence(
+  value: unknown,
+  { getSourceRel }: { getSourceRel?: (noteId: string) => string } = {},
+): EvidenceItem | null {
   if (!isRecord(value)) return null
   const citationId = Number(value.citationId)
   const noteId = typeof value.noteId === 'string' ? value.noteId : ''
@@ -344,6 +427,14 @@ function v3ObservationItemToEvidence(value: unknown): EvidenceItem | null {
   const content = typeof value.text === 'string' ? value.text : ''
   const noteTitle = typeof value.noteTitle === 'string' ? value.noteTitle : noteId
   const headingLabel = typeof value.location === 'string' ? value.location : ''
+  // `getContext` renders the document's visible title, which may omit the
+  // `[ObBase Eval]` prefix retained by search results. The adapter maps the
+  // opaque note id back to the frozen fixture source so Gold matching remains
+  // stable across both V3 investigation tools.
+  const mappedSourceRel = getSourceRel?.(noteId) || ''
+  const sourceRel = sourceRelFromEvalNoteTitle(mappedSourceRel)
+    || mappedSourceRel.trim()
+    || sourceRelFromEvalNoteTitle(noteTitle)
   return {
     citationId,
     noteId,
@@ -352,7 +443,8 @@ function v3ObservationItemToEvidence(value: unknown): EvidenceItem | null {
     headingPath: [],
     headingLabel,
     blockType: '',
-    contentHash: '',
+    contentHash: contentHashFromChunkId(chunkId),
+    ...(sourceRel ? { sourceRel } : {}),
     noteTitle,
     score: 0,
     preview: content,
@@ -377,8 +469,12 @@ function createUsageAccumulator(): UsageAccumulator {
     totalTokens: 0,
   }
   return {
-    add(usage: unknown) {
-      totals.calls += 1
+    add(usage: unknown, modelRequestCount: unknown = 1) {
+      const parsedRequestCount = Number(modelRequestCount)
+      const requestCount = Number.isInteger(parsedRequestCount) && parsedRequestCount >= 1
+        ? parsedRequestCount
+        : 1
+      totals.calls += requestCount
       const isReportedTokenCount = (value: unknown): boolean => (
         value !== null
         && value !== undefined
@@ -386,6 +482,14 @@ function createUsageAccumulator(): UsageAccumulator {
         && Number.isFinite(Number(value))
         && Number(value) >= 0
       )
+      const hasReportedUsage = (value: unknown): boolean => {
+        const record = isRecord(value) ? value as TokenUsage : {}
+        return isReportedTokenCount(record.promptTokens)
+          || isReportedTokenCount(record.completionTokens)
+          || isReportedTokenCount(record.totalTokens)
+          || isReportedTokenCount(record.inputTokens)
+          || isReportedTokenCount(record.outputTokens)
+      }
       const record = isRecord(usage) ? usage as TokenUsage : {}
       const promptTokens = Number(record.promptTokens)
       const completionTokens = Number(record.completionTokens)
@@ -394,7 +498,14 @@ function createUsageAccumulator(): UsageAccumulator {
       const hasCompletion = isReportedTokenCount(record.completionTokens)
       const hasTotal = isReportedTokenCount(record.totalTokens)
       if (!hasPrompt && !hasCompletion && !hasTotal) return
-      totals.reportedCalls += 1
+      const raw = isRecord(record.raw) ? record.raw : {}
+      const hasSplitUsage = Object.hasOwn(raw, 'toolLoop') || Object.hasOwn(raw, 'finalText')
+      const reportedRequestCount = hasSplitUsage
+        ? [raw.toolLoop, raw.finalText].filter(hasReportedUsage).length
+        : 1
+      // A provider may give only one aggregate usage value for a multi-request
+      // exchange. Do not mark the other requests as reported by assumption.
+      totals.reportedCalls += Math.min(requestCount, reportedRequestCount)
       if (hasPrompt) totals.promptTokens += promptTokens
       if (hasCompletion) totals.completionTokens += completionTokens
       totals.totalTokens += hasTotal
@@ -551,7 +662,6 @@ function resolveAgenticConfig(env: NodeJS.ProcessEnv = process.env): AgenticConf
       env.AIDOC_AGENTIC_SHARD_INDEX,
       0,
     ),
-    unlimitedBudget: env.AIDOC_AGENTIC_UNLIMITED_BUDGET === '1',
     routingContractVersion: resolvePersonalKnowledgeRoutingContractVersion(
       env.AIDOC_AGENT_ROUTING_PROMPT_VERSION,
     ),
@@ -772,7 +882,7 @@ async function runForcedRag({
       messages,
       signal: controller.signal,
     })
-    usage.add(result.usage)
+    usage.add(result.usage, result.modelRequestCount)
     return { text: result.text || '' }
   }
 
@@ -814,7 +924,7 @@ async function runForcedRag({
     signal: controller.signal,
     onToken: (token: string) => { answer += token },
   })
-  usage.add(stream.usage)
+  usage.add(stream.usage, stream.modelRequestCount)
 
   const t1 = Date.now()
   clearTimeout(timeout)
@@ -872,6 +982,23 @@ function summarizeToolObservation(value: unknown): UnknownRecord {
   }
 }
 
+function positiveInteger(value: unknown, fallback = 1): number {
+  const parsed = Number(value)
+  return Number.isInteger(parsed) && parsed >= 1 ? parsed : fallback
+}
+
+function isToolRoundCapFinishReason(value: unknown): boolean {
+  const reason = String(value ?? '').trim().toLowerCase()
+  return reason === 'tool-calls' || reason === 'tool_calls'
+}
+
+function countToolRounds(steps: UnknownRecord[]): number {
+  return steps.filter((step) => {
+    const toolCalls = (isRecord(step) ? step : {}).toolCalls
+    return Array.isArray(toolCalls) && toolCalls.length > 0
+  }).length
+}
+
 async function runAgentic({
   question,
   chatProfile,
@@ -880,7 +1007,6 @@ async function runAgentic({
   deps,
   maxSteps,
   questionTimeoutMs,
-  unlimitedBudget,
 }: {
   question: EvaluationQuestion
   chatProfile: ChatProfile
@@ -889,7 +1015,6 @@ async function runAgentic({
   deps: EsmDependencies
   maxSteps: number
   questionTimeoutMs: number
-  unlimitedBudget: boolean
 }): Promise<AgenticModeResult> {
   const t0 = Date.now()
   const usage = createUsageAccumulator()
@@ -898,20 +1023,6 @@ async function runAgentic({
 
   const normalizedCatalog = normalizeCatalog(catalog)
   const taskBudgetProfile = resolveAgenticTaskBudgetProfile(question.question)
-  const effectiveBudgets = unlimitedBudget
-    ? {
-        maxToolCalls: 1_000_000,
-        maxFollowUps: 999_999,
-        maxRetrievalAttempts: 1_000_000,
-        maxJudgeCalls: 1_000_000,
-        maxContextReads: 1_000_000,
-        maxEnumerationPages: 1_000_000,
-        maxReadTokens: 1_000_000_000,
-        maxFailedAttempts: 1_000_000,
-        maxConsecutiveNoProgress: 1_000_000,
-        deadlineMs: null,
-      }
-    : taskBudgetProfile.budgets
   const corpusSession = createCorpusAccessSession({
     noteIdHint: null,
     question: question.question,
@@ -922,12 +1033,11 @@ async function runAgentic({
       corpusRevision: normalizedCatalog.corpusRevision,
     },
     budgetProfile: {
-      id: unlimitedBudget ? 'unlimited_eval' : taskBudgetProfile.id,
-      reason: unlimitedBudget
-        ? '评测覆盖：取消语料工具预算，仅保留 Agent 步数与单题超时'
-        : taskBudgetProfile.reason,
+      id: taskBudgetProfile.id,
+      reason: taskBudgetProfile.reason,
     },
-    budgets: effectiveBudgets,
+    budgets: { deadlineMs: taskBudgetProfile.deadlineMs },
+    budgetEnforcement: 'deadline_only',
   })
   const contractVersion = resolveAgenticContractVersion(process.env.AIDOC_AGENTIC_RAG_CONTRACT)
   const routingContractVersion = resolvePersonalKnowledgeRoutingContractVersion(
@@ -1004,6 +1114,7 @@ async function runAgentic({
   const steps: UnknownRecord[] = []
   const accumulatedEvidence: EvidenceItem[] = []
   let answer = ''
+  let mutationProposed = false
   const agentTools = {
     searchKnowledge,
     ...(getContext ? { getContext } : {}),
@@ -1015,34 +1126,28 @@ async function runAgentic({
     proposeEditNote,
   }
   const activeTools = Object.keys(agentTools)
-  const prepareStep = createAgenticPrepareStep({
+  const prepareStepDecisions: UnknownRecord[] = []
+  const effectiveMaxSteps = resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)
+  const basePrepareStep = createAgenticPrepareStep({
     session: corpusSession,
     initialTools: activeTools,
-    surfaceRequiresPrivateKnowledge: process.env.AIDOC_AGENTIC_FORCE_FIRST_TOOL === '1',
   })
-  const agentFinalGuard = () => {
-    const snapshot = corpusSession.getSnapshot()
-    const completeness = deriveCompleteness({
-      question: snapshot.question,
-      attempts: snapshot.attempts,
-      scope: snapshot.scope,
-      freshness: snapshot.freshness,
+  const prepareStep = (input: { steps?: unknown[] } = {}) => {
+    const decision = basePrepareStep(input)
+    prepareStepDecisions.push({
+      stepIndex: Array.isArray(input.steps) ? input.steps.length : 0,
+      activeTools: Array.isArray(decision.activeTools) ? [...decision.activeTools] : [],
+      budget: corpusSession.getBudgetSnapshot(),
     })
-    const answerPolicy = deriveAgentAnswerPolicy(snapshot, completeness)
-    return {
-      enforce: true,
-      evidenceState: {
-        answerPolicy,
-        completeness,
-        freshness: snapshot.freshness,
-        budget: snapshot.budget,
-      },
-      citationIds: snapshot.evidence
-        .map((item: { citationId?: unknown }) => Number(item?.citationId))
-        .filter(Number.isInteger),
-      evidence: snapshot.evidence,
-    }
+    return decision
   }
+  // 与线上（ipcHandlers）共用同一份守卫装配，评测行为不允许和产品漂移。
+  // 评测语料没有用户点名的笔记，noteIdHint 恒为 null，与 corpusSession 一致。
+  const agentFinalGuard = () => buildAgentFinalGuard({
+    session: corpusSession,
+    noteIdHint: null,
+    mutationProposed,
+  })
 
   let stream: StreamResponse
   try {
@@ -1068,9 +1173,8 @@ async function runAgentic({
       tools: agentTools,
       activeTools,
       prepareStep,
-      stopWhen: deps.stepCountIs(unlimitedBudget
-        ? maxSteps
-        : resolveAgenticStepCount(maxSteps, taskBudgetProfile.maxAgentSteps)),
+      stopWhen: deps.stepCountIs(effectiveMaxSteps),
+      forceFinalTextAfterToolCalls: true,
       signal: controller.signal,
       onToken: (token: string) => { answer += token },
       onToolCall: (call: UnknownRecord) => {
@@ -1085,11 +1189,14 @@ async function runAgentic({
         const slot = toolCalls.find((call) => call.toolCallId === (result.toolCallId ?? result.id))
         const rawOutput = result.output ?? result.result ?? null
         const out = isRecord(rawOutput) ? rawOutput : null
+        if (out?.status === 'proposed') mutationProposed = true
         const outData = isRecord(out?.data) ? out.data : null
         const v3Items = Array.isArray(outData?.items) ? outData.items as unknown[] : []
         const resultEvidence = Array.isArray(out?.evidence)
           ? out.evidence
-          : v3Items.map(v3ObservationItemToEvidence)
+          : v3Items.map((item) => v3ObservationItemToEvidence(item, {
+              getSourceRel: (noteId) => ragVectorAdapter.noteTitleById?.get(noteId) || '',
+            }))
             .filter((item): item is EvidenceItem => item !== null)
         if (slot) {
           slot.endedAt = Date.now()
@@ -1134,10 +1241,20 @@ async function runAgentic({
   } finally {
     clearTimeout(timeout)
   }
-  usage.add(stream.usage)
+  usage.add(stream.usage, stream.modelRequestCount)
 
   const t1 = Date.now()
   const citationValidation = deps.validateCitations(stream.text || answer, accumulatedEvidence)
+  const execution: AgentExecutionTelemetry = {
+    maxSteps: effectiveMaxSteps,
+    actualStepCount: steps.length,
+    toolRoundCount: countToolRounds(steps),
+    stepCapHit: isToolRoundCapFinishReason(stream.initialFinishReason),
+    modelRequestCount: positiveInteger(stream.modelRequestCount),
+    initialFinishReason: stream.initialFinishReason ?? stream.finishReason ?? null,
+    finalAnswerSource: stream.finalAnswerSource ?? ((stream.text || answer).trim() ? 'initial_stream' : 'none'),
+    forcedFinalText: stream.forcedFinalText === true,
+  }
   return {
     mode: 'agentic',
     latencyMs: t1 - t0,
@@ -1153,7 +1270,10 @@ async function runAgentic({
     steps,
     finishReason: stream.finishReason,
     timedOut: controller.signal.aborted,
+    forcedFinalText: stream.forcedFinalText === true,
+    execution,
     guardOutcome: stream.guardOutcome,
+    prepareStepDecisions,
   }
 }
 
@@ -1409,6 +1529,7 @@ async function main() {
       category: getCategory(question),
       evalSplit: question.evalSplit || 'dev',
       evalObjectives: question.evalObjectives || [],
+      tags: question.tags || [],
       question: question.question,
       modes: {},
     }
@@ -1460,7 +1581,6 @@ async function main() {
           deps,
           maxSteps: config.maxSteps,
           questionTimeoutMs: config.questionTimeoutMs,
-          unlimitedBudget: config.unlimitedBudget,
         })
         const llmJudge = ['llm', 'both'].includes(config.judgeMode)
           ? await runLlmJudge({
@@ -1493,6 +1613,15 @@ async function main() {
         entry.modes[agenticModeKey].traceQuality = evaluateAgentTrace({
           expectation: question.traceExpectation,
           toolCalls: result.toolCalls,
+          answer: result.answer,
+          forcedFinalText: result.forcedFinalText,
+          maxSteps: result.execution.maxSteps,
+          actualStepCount: result.execution.actualStepCount,
+          toolRoundCount: result.execution.toolRoundCount,
+          stepCapHit: result.execution.stepCapHit,
+          modelRequestCount: result.execution.modelRequestCount,
+          initialFinishReason: result.execution.initialFinishReason,
+          finalAnswerSource: result.execution.finalAnswerSource,
           timedOut: result.timedOut,
           finishReason: result.finishReason,
         })
@@ -1505,7 +1634,10 @@ async function main() {
           steps: result.steps,
           finishReason: result.finishReason,
           timedOut: result.timedOut,
+          forcedFinalText: result.forcedFinalText,
+          execution: result.execution,
           guardOutcome: result.guardOutcome,
+          prepareStepDecisions: result.prepareStepDecisions,
         }
       } catch (error) {
         console.error(`  ${agenticModeKey} failed for ${question.id}:`, errorMessage(error))
@@ -1535,7 +1667,10 @@ async function main() {
     traceSummary,
   }
   const reportPath = writeFile(config.reportPath, `${JSON.stringify(report, null, 2)}\n`)
-  const summaryMd = renderAgenticSummaryMd({ generatedAt, perQuestion, summary })
+  const summaryMd = [
+    renderAgenticSummaryMd({ generatedAt, perQuestion, summary }),
+    renderAgentTraceSummaryMd(traceSummary),
+  ].join('\n')
   const summaryPath = writeFile(config.summaryPath, `${summaryMd}\n`)
   writeRunProgress(runState.progressPath, {
     status: 'done',
@@ -1555,7 +1690,7 @@ async function main() {
     console.log(`agentic router: search=${pctStr(summary.gates.agentic.router.searchDecisionAccuracy)}, note-answer=${pctStr(summary.gates.agentic.router.noteAnswerDecisionAccuracy)}, abstention=${pctStr(summary.gates.agentic.router.abstentionAccuracy)}`)
     console.log(`agentic answer: pass=${pctStr(summary.gates.agentic.answerQuality.deterministicPassRate)}, citations=${pctStr(summary.gates.agentic.answerQuality.citationSupportPassRate)}`)
   }
-  console.log(`agentic trace: tools=${traceSummary.totalToolCalls}, duplicate=${pctStr(traceSummary.duplicateCallRate as number)}, timeouts=${traceSummary.timeoutCount}`)
+  console.log(`agentic trace: tools=${traceSummary.totalToolCalls}, forced-final=${traceSummary.forcedFinalTextCount}, duplicate=${pctStr(traceSummary.duplicateCallRate as number)}, timeouts=${traceSummary.timeoutCount}`)
   console.log('')
   console.log(`Report:  ${reportPath}`)
   console.log(`Summary: ${summaryPath}`)
@@ -1575,6 +1710,9 @@ module.exports = {
   buildJudgeEvidencePreview,
   buildJudgeProfile,
   createUsageAccumulator,
+  contentHashFromChunkId,
+  sourceRelFromEvalNoteTitle,
+  v3ObservationItemToEvidence,
   normalizeLlmJudgeResult,
   readQuestions,
   resolveAgenticConfig,

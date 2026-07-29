@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "status": "done",
+  "completed": 25,
+  "total": 25,
+  "currentQuestionId": null,
+  "reportPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/full-2026-07-28-deepseek-v4-flash-eval-v2-shard-0.json",
+  "summaryPath": "/Users/zhaoxiwei/solo-dev/ai-note/ai-note/0.2/aidoc/docs/rag/eval/full-2026-07-28-deepseek-v4-flash-eval-v2-shard-0.md",
+  "updatedAt": "2026-07-28T13:07:35.780Z"
+}

@@ -16,6 +16,8 @@ import {
   validateCitations,
   type EvidenceItem,
 } from '@/rag/citation/grounding'
+import { evidenceFromToolResult, mergeEvidenceByCitationId } from '@/rag/citation/toolObservation'
+import { normalizeTitle, truncateForTitle, TITLE_MAX_CHARS } from './chatTitle'
 import { standaloneQuery } from '@/rag/query/standalone'
 import { expandQuery } from '@/rag/query/expand'
 import {
@@ -106,7 +108,11 @@ export interface ToolCallTrace {
   toolCallId: string | null
   toolName: string | null
   args: ToolCallArgs
-  status: 'running' | 'done'
+  /** 界面用的状态。error 表示这次调用没拿到结果，不该显示成完成。 */
+  status: 'running' | 'done' | 'error'
+  /** 工具自报的结果状态，partial 表示预算或截断导致只拿到一部分。 */
+  resultStatus?: 'success' | 'partial' | 'error'
+  errorMessage?: string
   startedAt: number
   endedAt?: number
   evidenceCount?: number
@@ -136,6 +142,8 @@ export interface DocChatMessage extends ChatMessage {
   ragInfo?: Citation[]
   citations?: Citation[]
   toolCalls?: ToolCallTrace[]
+  reasoning?: string
+  reasoningMs?: number
   proposals?: Proposal[]
   completedAt?: string
   usageInfo?: UsageInfo | null
@@ -153,6 +161,8 @@ export interface DocChatRecord {
   updated_at: string
   summary: string
   lastSummarizedMessageCount?: number
+  /** 标题已定型：自动生成过一次，或用户手动改过。定型后永不自动覆盖。 */
+  titleLocked?: boolean
 }
 
 interface DocChatDatabase extends Dexie {
@@ -166,13 +176,8 @@ interface StreamChunk {
 interface ToolResultPayload {
   toolCallId: string | null
   result: {
-    evidence?: Citation[]
-    noteTitle?: string
-    rewrittenQuery?: string
-    expandedQueries?: string[]
-    trace?: unknown
-    evidenceState?: EvidenceState | null
     status?: string
+    error?: { code?: string; message?: string }
     proposal?: Omit<Proposal, 'toolCallId' | 'proposalStatus' | 'createdNoteId' | 'proposedAt' | 'source' | 'acceptAttempts' | 'lastErrorCode'>
   }
 }
@@ -187,6 +192,7 @@ interface GroundedRetrievalPayload {
 }
 
 interface SendChatHooks {
+  onReasoningToken?: (token: string) => Promise<void> | void
   onToolCall?: (call: AiToolCallEvent) => Promise<void> | void
   onToolResult?: (payload: AiToolResultEvent) => Promise<void> | void
 }
@@ -294,9 +300,8 @@ export const useDocChatStore = defineStore('docChat', () => {
   }
 
   function setCurrentDocChat(docChatId: DocChatId | null): void {
-    if (currentDocChatId.value && currentDocChatId.value !== docChatId) {
-      summarizeAndUpdateDocChat(currentDocChatId.value)
-    }
+    // 切走时不再重算标题。标题在第一轮问答之后生成一次就定型，
+    // 否则同一个会话的名字会随着聊天反复变，用户刚认住又变了。
     currentDocChatId.value = docChatId
     currentDocChat.value = docChatId ? docChats.value.find(chat => chat.id === docChatId) || null : null
   }
@@ -332,6 +337,8 @@ export const useDocChatStore = defineStore('docChat', () => {
     const docChat = docChats.value.find(c => c.id === docChatId)
     if (docChat) {
       docChat.title = newTitle
+      // 用户亲自定的名字优先级最高，自动生成从此不再插手。
+      docChat.titleLocked = true
       await saveDocChat(docChat)
     }
   }
@@ -370,6 +377,7 @@ export const useDocChatStore = defineStore('docChat', () => {
       onToken: (content) => {
         onChunk?.({ choices: [{ delta: { content } }] })
       },
+      onReasoningToken: hooks.onReasoningToken,
       onToolCall: hooks.onToolCall,
       onToolResult: hooks.onToolResult,
     })
@@ -512,7 +520,7 @@ export const useDocChatStore = defineStore('docChat', () => {
           const queriesForRetrieval = expansion.queries
           const results = await ragStore.performRAG(queriesForRetrieval, 5, noteId)
           citations = toEvidenceListWithTitles(results, {
-            getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || 'Unknown Note',
+            getNoteTitle: (retrievedNoteId) => noteStore.noteTreeMap[retrievedNoteId]?.title || '',
           })
         }
         ragInfo = citations.map((item) => ({
@@ -552,11 +560,18 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 使用更高效的消息更新策略
       let buffer = ''
+      let reasoningBuffer = ''
+      const flushReasoning = () => {
+        if (!reasoningBuffer) return
+        assistantMessage.reasoning = (assistantMessage.reasoning || '') + reasoningBuffer
+        reasoningBuffer = ''
+      }
       const flushBuffer = async () => {
-        if (buffer) {
+        if (buffer || reasoningBuffer) {
           assistantMessage.content += buffer
-          await updateLastMessage(assistantMessage)
           buffer = ''
+          flushReasoning()
+          await updateLastMessage(assistantMessage)
         }
       }
 
@@ -582,8 +597,20 @@ export const useDocChatStore = defineStore('docChat', () => {
             }
           : {}
 
+      // 思考内容任何模式都可能有：只要模型是思考型的，它在正文之前就先出这一路。
+      // 记的是「第一个思考字到最后一个思考字」的跨度，也就是用户干等的那段。
+      let reasoningStartedAt = 0
+      const reasoningHook: SendChatHooks = {
+        onReasoningToken: (token: string) => {
+          if (!reasoningStartedAt) reasoningStartedAt = Date.now()
+          assistantMessage.reasoningMs = Date.now() - reasoningStartedAt
+          reasoningBuffer += token
+        },
+      }
+
       const requestHooks: SendChatHooks = useAgentic
         ? {
+            ...reasoningHook,
             onToolCall: async (call: AiToolCallEvent) => {
               const toolCalls = assistantMessage.toolCalls || (assistantMessage.toolCalls = [])
               toolCalls.push({
@@ -605,20 +632,21 @@ export const useDocChatStore = defineStore('docChat', () => {
               const result = (payload.result && typeof payload.result === 'object'
                 ? payload.result
                 : {}) as ToolResultPayload['result']
-              const evidence = Array.isArray(result.evidence) ? result.evidence : []
+              const evidence = evidenceFromToolResult(payload.result)
 
               if (slot) {
-                slot.status = 'done'
+                // 工具自报的 success / partial / error 要如实带到界面上。
+                // 以前一律标成完成，检索失败也顶着一个绿对号。
+                const reported = result.status === 'partial' || result.status === 'error'
+                  ? result.status
+                  : 'success'
+                slot.resultStatus = reported
+                slot.status = reported === 'error' ? 'error' : 'done'
+                slot.errorMessage = result.error?.message
                 slot.endedAt = Date.now()
                 slot.evidenceCount = evidence.length
                 slot.evidence = evidence
-                slot.noteTitle = result.noteTitle || evidence[0]?.noteTitle || null
-                slot.rewrittenQuery = result.rewrittenQuery
-                slot.expandedQueries = result.expandedQueries
-                slot.trace = result.trace && typeof result.trace === 'object'
-                  ? result.trace as RetrievalTrace
-                  : null
-                slot.evidenceState = result.evidenceState || null
+                slot.noteTitle = evidence[0]?.noteTitle || null
               }
 
               // 提案式写工具（里程碑 3）：把提案挂到消息上，等用户在 UI 确认
@@ -639,22 +667,17 @@ export const useDocChatStore = defineStore('docChat', () => {
               }
 
               if (evidence.length) {
-                citations = [...citations, ...evidence]
+                // 同一段证据会在后续工具调用里带着同一个 citationId 再次返回，
+                // 直接拼接会让「回答依据」出现重复卡片。
+                citations = mergeEvidenceByCitationId(citations, evidence)
                 assistantMessage.citations = citations
-                assistantMessage.ragInfo = citations.map((item) => ({
-                  ...item,
-                  score: item.score,
-                  preview: item.preview,
-                  content: item.content,
-                  noteId: item.noteId,
-                  noteTitle: item.noteTitle,
-                }))
+                assistantMessage.ragInfo = citations.map((item) => ({ ...item }))
               }
 
               await updateLastMessage(assistantMessage)
             },
           }
-        : {}
+        : reasoningHook
 
       const { fullContent, usageInfo, guardOutcome } = await sendChatRequest(
         messagesForAI,
@@ -669,6 +692,7 @@ export const useDocChatStore = defineStore('docChat', () => {
 
       // 清理并执行最后一次更新
       clearInterval(flushInterval)
+      flushReasoning()
       assistantMessage.content = fullContent
       assistantMessage.completedAt = new Date().toISOString()
       assistantMessage.usageInfo = usageInfo || null
@@ -685,6 +709,10 @@ export const useDocChatStore = defineStore('docChat', () => {
       }
       assistantMessage.streaming = false // 移除streaming标记
       await updateLastMessage(assistantMessage)
+
+      // 第一轮问答刚结束，这里生成标题；已定型的会话会被直接跳过。
+      const chatId = currentDocChat.value?.id
+      if (chatId) void maybeGenerateTitle(chatId)
 
       return assistantMessage
     } catch (error) {
@@ -834,150 +862,56 @@ export const useDocChatStore = defineStore('docChat', () => {
     })
   }
 
-  async function generateTitleFromSummary(summary: string): Promise<string> {
+  /*
+   * 标题只在第一轮问答结束后生成一次，输入就是那一轮问答本身。
+   *
+   * 原来的做法是「切走会话时把整段对话先总结、再从总结生成标题」：三个毛病 ——
+   * 你正在用的会话永远顶着「新建聊天 时间戳」；只有一个会话时永远不更新；
+   * 每次切走都重算，名字反复变，还会盖掉用户手动改的名字。
+   */
+  async function maybeGenerateTitle(docChatId: DocChatId): Promise<void> {
+    const docChat = docChats.value.find(c => c.id === docChatId)
+    if (!docChat || docChat.titleLocked) return
+
+    const question = docChat.messages.find(message => message.role === 'user')
+    const answer = docChat.messages.find(message => message.role === 'assistant')
+    if (!question?.content?.trim() || !answer?.content?.trim()) return
+
     const titlePrompt: ChatMessage[] = [
       {
         role: 'system',
-        content: '你是一个标题生成专家。请为给定的聊天内容总结生成一个简短、具体且有信息量的标题。标题应该：\n1. 不超过20个字\n2. 突出对话的核心主题\n3. 避免使用"关于"、"讨论"等无意义的词'
+        content: [
+          '为下面这轮对话起一个标题。',
+          `只输出标题本身，不超过 ${TITLE_MAX_CHARS} 个字。`,
+          '用名词短语概括用户想解决的问题，不要引号、不要标点结尾。',
+          '不要出现「关于」「讨论」「问题」这类没有信息量的词。',
+        ].join('\n'),
       },
       {
         role: 'user',
-        content: `请为以下聊天总结生成标题：\n${summary}`
-      }
+        content: `提问：${truncateForTitle(question.content)}\n回答：${truncateForTitle(answer.content)}`,
+      },
     ]
 
     try {
-      const tempController = new AbortController()
       const { fullContent } = await sendChatRequest(
         titlePrompt,
-        () => {}, // 不需要处理中间结果
-        tempController.signal
+        () => {},
+        new AbortController().signal,
       )
-      return fullContent.trim()
+      const title = normalizeTitle(fullContent)
+      if (!title) return
+
+      const target = docChats.value.find(c => c.id === docChatId)
+      // 生成期间用户可能已经手动改名，那就以用户的为准。
+      if (!target || target.titleLocked) return
+      target.title = title
+      target.titleLocked = true
+      if (currentDocChat.value?.id === docChatId) currentDocChat.value = target
+      await saveDocChat(target)
     } catch (error) {
-      console.error('Error generating title:', error)
-      // 如果生成失败，返回截断的摘要作为后备方案
-      return summary.slice(0, 20) + (summary.length > 20 ? '...' : '')
+      console.error('生成会话标题失败:', error)
     }
-  }
-
-
-  // 总结并更新文档聊天
-  // 1. 从内存中获取docChat
-  // 2. 检查当前docChat是否有尚未总结的新消息
-  // 3. 生成摘要
-  // 4. 更新docChat的title和summary
-  // 5. 更新docChat的lastSummarizedMessageCount
-  // 6. 保存docChat到数据库
-  async function summarizeAndUpdateDocChat(docChatId: DocChatId): Promise<void> {
-    const docChat = docChats.value.find(c => c.id === docChatId)
-    if (!docChat || docChat.messages.length === 0) return
-
-    if (docChat.messages.length <= (docChat.lastSummarizedMessageCount ?? 0)) {
-        console.log('No new messages to summarize')
-        return
-    }
-
-    try {
-        console.log('开始总结文档聊天')
-        const summary = await generateDocChatSummary(docChat.messages)
-        
-        if (!summary || summary.trim() === '') {
-            console.log('Generated summary is empty, skipping update')
-            return
-        }
-
-        const newTitle = await generateTitleFromSummary(summary)
-
-        // 创建更新后的聊天对象
-        const updatedDocChat = {
-            ...docChat,
-            title: newTitle,
-            summary: summary,
-            lastSummarizedMessageCount: docChat.messages.length
-        }
-
-        // 更新内存中的状态
-        const index = docChats.value.findIndex(c => c.id === docChatId)
-        if (index !== -1) {
-            docChats.value[index] = updatedDocChat
-        }
-
-        // 如果是当前聊天，更新currentDocChat
-        if (currentDocChat.value?.id === docChatId) {
-            currentDocChat.value = updatedDocChat
-        }
-
-        // 保存到数据库
-        await saveDocChat(updatedDocChat)
-
-        console.log('Doc chat summary and title generated and updated')
-    } catch (error) {
-        console.error('Failed to summarize doc chat:', error)
-        throw error
-    }
-  }
-
-  async function generateDocChatSummary(messages: DocChatMessage[]): Promise<string> {
-    // 预处理消息
-    const processedContent = preprocessMessagesForSummary(messages)
-    console.log('预处理后的消息:', processedContent);
-
-    // 设置最大输出字符数（约等于tokens的1/4）
-    const MAX_SUMMARY_LENGTH = 50;
-
-    const summaryMessages: ChatMessage[] = [
-      {
-        role: 'system',
-        content: `你需要高度概括总结以下对话内容，你不需要回答具体的对话细节。你的回答必须控在${MAX_SUMMARY_LENGTH}个字符以内，如果超过会被截断。`
-      },
-      {
-        role: 'user',
-        content: processedContent
-      }
-    ];
-
-    try {
-      console.log('开始生成文档聊天摘要');
-      const tempController = new AbortController();
-
-      const { fullContent } = await sendChatRequest(
-        summaryMessages,
-        () => {}, // 我们不需要处理每个 chunk
-        tempController.signal
-      );
-      console.log('生成的摘要:', fullContent);
-      // 如果超过最大长度，进行截断
-      const trimmedContent = fullContent.length > MAX_SUMMARY_LENGTH * 4
-        ? fullContent.substring(0, MAX_SUMMARY_LENGTH * 4) + '...'
-        : fullContent;
-
-      console.log('文档聊天摘要生成完成:', trimmedContent);
-      return trimmedContent.trim();
-    } catch (error) {
-      console.error('Error generating doc chat summary:', error);
-      throw error;
-    }
-  }
-
-  function preprocessMessagesForSummary(messages: DocChatMessage[]): string {
-    let result = ''
-    
-    // 遍历消息，每次处理两条消息（一问一答）
-    for (let i = 0; i < messages.length; i += 2) {
-      const userMessage = messages[i]
-      const assistantMessage = messages[i + 1]
-      
-      if (userMessage?.role === 'user') {
-        result += `问：${userMessage.content}\n`
-        
-        if (assistantMessage?.role === 'assistant') {
-          result += `答：${assistantMessage.content}\n\n`
-        }
-      }
-    }
-    
-    return result.trim()
   }
 
   const stopGeneration = async (): Promise<void> => {
@@ -1298,11 +1232,9 @@ export const useDocChatStore = defineStore('docChat', () => {
     acceptNoteProposal,
     acceptCreateNoteProposal,
     rejectCreateNoteProposal,
-    summarizeAndUpdateDocChat,
     isGenerating,
     isInterrupted,
     stopGeneration,
-    generateDocChatSummary,
     selectedDocChats,
     isSelectionMode,
     toggleSelectionMode,

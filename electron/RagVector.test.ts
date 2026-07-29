@@ -110,7 +110,7 @@ test('performRAG returns multi-query stage candidates when returnTrace is enable
     ['original q', 'source hint'],
     1,
     null,
-    { returnTrace: true, expandContext: false },
+    { returnTrace: true, expandContext: false, rerankStrategyName: 'heuristic' },
   )
 
   assert.equal(embedCalls.length, 2)
@@ -118,6 +118,53 @@ test('performRAG returns multi-query stage candidates when returnTrace is enable
   assert.equal(result.stages.hybrid.length, 2)
   assert.equal(result.stages.rerank.length, 1)
   assert.equal(result.stages.final.length, 1)
+})
+
+test('performRAG defaults to cross-encoder and relevance gate can reject the whole top-k', async () => {
+  const ragVector = loadRagVectorWithStubs()
+  let resolvedStrategy = null
+  ragVector.table = makeStubTable([[
+    row('irrelevant', 0.1),
+    row('relevant', 0.2),
+  ]])
+  ragVector.embeddings = {
+    config: { interfaceType: 'test', model: 'stub', baseUrl: 'memory' },
+    async embedQuery() { return [0.1, 0.2] },
+  }
+  ragVector.keywordIndex = {
+    index: { search: () => [] },
+    idToRow: new Map(),
+    chunkCount: 0,
+    builtAtMs: 0,
+  }
+  ragVector.resolveRerankStrategy = async (name) => {
+    resolvedStrategy = name
+    return {
+      name: 'cross-encoder',
+      async rerank({ candidates, k }) {
+        return candidates.slice(0, k).map((candidate, index) => ({
+          ...candidate,
+          rerank: {
+            originalRank: candidate.rank,
+            score: index === 0 ? -2 : -1,
+            signals: { crossEncoderScore: index === 0 ? -2 : -1, crossEncoderScoreAvailable: 1 },
+          },
+        }))
+      },
+    }
+  }
+
+  const result = await ragVector.performRAG('元气森林', 2, null, {
+    returnTrace: true,
+    expandContext: false,
+    relevanceGate: true,
+  })
+
+  assert.equal(resolvedStrategy, 'cross-encoder')
+  assert.equal(result.results.length, 0)
+  assert.equal(result.stages.relevanceRejected.length, 2)
+  assert.equal(result.trace.relevanceGate.acceptedCount, 0)
+  assert.equal(result.trace.relevanceGate.reasonCounts.below_threshold, 2)
 })
 
 test('addDocumentsCached re-embeds metadata-changed chunks with atomic merge', async () => {

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "purpose": "V2 execution fixture: broad 100-case regression suite plus Gold v1 contracts",
+  "broadFixture": "docs/rag/eval/obbase-agentic-100-2026-07-26.json",
+  "broadFixtureSha256": "3f74ae406b8100f277d9867c4baff42e8865d32b0a05ba59ba8c207fb394f477",
+  "goldFixture": "docs/rag/eval/obbase-agentic-gold-v1.json",
+  "goldFixtureSha256": "37ee1922133a9912c3b39c1afbf220a0dee787bc853881d31bef5809cfa1e20b",
+  "questions": 100,
+  "goldQuestions": 24,
+  "splits": {
+    "holdout": 38,
+    "dev": 62
+  },
+  "goldReviewStatus": "single-reviewed",
+  "releaseEligible": false,
+  "note": "Gold metrics are diagnostic until each contract is independently promoted to approved."
+}

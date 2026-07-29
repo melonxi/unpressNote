@@ -9,8 +9,13 @@ import type {
   RequiredAssertionGroup,
   RouterDecision,
 } from './rag-eval-types'
+import type { ClaimGroundingEvaluation } from './rag-eval-claim-grounding'
 
 export {}
+
+const { evaluateClaimGrounding }: {
+  evaluateClaimGrounding: (input?: Record<string, unknown>) => ClaimGroundingEvaluation
+} = require('./rag-eval-claim-grounding.ts')
 
 type UnknownRecord = Record<string, unknown>
 type QuestionLike = Partial<EvaluationQuestion> & UnknownRecord
@@ -62,6 +67,10 @@ interface EvidenceItem extends UnknownRecord {
 }
 
 interface UsageRecord extends UnknownRecord {
+  /** Actual provider requests, including any no-tools finalization request. */
+  calls?: unknown
+  /** Provider requests with a usable token-usage payload. */
+  reportedCalls?: unknown
   promptTokens?: unknown
   completionTokens?: unknown
   totalTokens?: unknown
@@ -85,6 +94,7 @@ interface AgenticModeResult extends UnknownRecord {
   adaptiveTrace?: unknown
   latencyMs?: number | null
   usage?: UsageRecord | null
+  guardOutcome?: unknown
 }
 
 interface AssertionGroup {
@@ -155,6 +165,8 @@ interface ModeEvaluation extends UnknownRecord {
   invalidCitationIds?: string[]
   routerEval?: RouterEvaluation
   answerQuality?: AnswerQualityEvaluation
+  /** Claim/evidence contract for the small reviewed Gold subset only. */
+  groundTruth?: ClaimGroundingEvaluation
   toolCalls?: ToolCall[]
   readiness?: unknown
   adaptiveTrace?: unknown
@@ -211,6 +223,40 @@ interface AnswerQualitySummary {
   llmJudge: LlmJudgeSummary
 }
 
+/**
+ * The broad 100-case suite contains two intentionally different assertion
+ * sources.  Curated checks are maintained deterministic checks; the older
+ * raw answer-point checks are useful lexical-regression diagnostics only.
+ * Keeping both in the output prevents their weighted average from being read
+ * as a task-success or release score.
+ */
+interface AnswerQualityBreakdown {
+  curated: AnswerQualitySummary
+  coarseLexical: AnswerQualitySummary
+}
+
+/**
+ * Gold contracts are intentionally reported separately from the broad
+ * regression suite.  `single-reviewed` and `draft` remain useful diagnostics,
+ * but only `approved` cases can become a release gate (and only on holdout).
+ */
+interface GroundTruthSummary {
+  scored: number
+  reviewStatus: {
+    draft: number
+    singleReviewed: number
+    approved: number
+  }
+  diagnosticPassRate: number | null
+  approvedPassRate: number | null
+  claimCoverage: number | null
+  evidenceCoverage: number | null
+  citationCompleteness: number | null
+  citationEvidenceCoverage: number | null
+  forbiddenViolationRate: number | null
+  writePassRate: number | null
+}
+
 interface NumericUsageSummary {
   total: number | null
   avg: number | null
@@ -221,6 +267,8 @@ interface NumericUsageSummary {
 interface UsageSummary {
   scored: number
   complete: boolean
+  modelRequests: NumericUsageSummary
+  reportedModelRequests: NumericUsageSummary
   promptTokens: NumericUsageSummary
   completionTokens: NumericUsageSummary
   totalTokens: NumericUsageSummary
@@ -231,6 +279,8 @@ interface ModeSummary {
   negative: RateSummary
   router: RouterSummary
   answerQuality: AnswerQualitySummary
+  answerQualityBreakdown: AnswerQualityBreakdown
+  groundTruth: GroundTruthSummary
   usage: UsageSummary
 }
 
@@ -261,7 +311,7 @@ interface AdaptiveOutcomeSummary {
 
 interface AgenticSummary {
   byMode: ModeSummaryMap
-  gates: Record<string, Pick<ModeSummary, 'router' | 'answerQuality'>>
+  gates: Record<string, Pick<ModeSummary, 'router' | 'answerQuality' | 'groundTruth'>>
   bySplit: Record<string, ModeSummaryMap>
   byObjective: Record<string, ModeSummaryMap>
   byCategory: Record<string, ModeSummaryMap>
@@ -292,6 +342,7 @@ interface AgenticPerQuestion extends UnknownRecord {
   category?: unknown
   evalSplit?: unknown
   evalObjectives?: unknown
+  tags?: unknown
   modes?: Record<string, ModeEvaluation>
   adaptiveReadiness?: AdaptiveReadinessEvaluation
 }
@@ -329,6 +380,9 @@ function asUsage(value: unknown): UsageRecord | null {
   return isRecord(value) ? value as UsageRecord : null
 }
 
+// 只匹配模型自己的弃权措辞。守卫替换文案（"引用无法验证"“暂不输出结论”等）
+// 一律不进这张表：弃权判定看的是守卫替换前的模型原文（guardOutcome.originalAnswer），
+// 守卫动作单独记在 guard 字段里，两者不再混在同一个指标里。
 const ABSTENTION_PATTERNS = [
   /没有找到/i,
   /没有[^。！？\n]{0,40}找到/i,
@@ -339,17 +393,8 @@ const ABSTENTION_PATTERNS = [
   /不存在[^。！？\n]{0,40}(?:记录|内容|笔记|关键词|字面词)/i,
   /无法从笔记/i,
   /没有足够证据/i,
-  /引用无法验证/i,
-  /未证实内容/i,
-  /关键事实没有得到[^。！？\n]{0,40}(?:引用|支持)/i,
-  /不能输出(?:这些|该)?结论/i,
-  /暂不输出(?:该|这些)?结论/i,
-  /检索预算已经用完/i,
-  /尚未完成的检索/i,
   /not\s+find/i,
   /no evidence/i,
-  /cannot verify (?:the )?citations?/i,
-  /retrieval budget (?:is|was|has been) exhausted/i,
 ]
 
 const ALLOWED_EVAL_SPLITS = ['all', 'dev', 'holdout'] as const
@@ -748,8 +793,16 @@ function evaluateQuestionResult({
     const name = call.toolName ?? call.name
     return name === undefined || name === null || retrievalToolNames.has(String(name))
   })
-  const answer = String(normalizedModeResult.answer ?? '')
-  const { citationIds, invalidCitationIds } = getCitationValidation(normalizedModeResult)
+  // 弃权/断言/引用一律评守卫替换前的模型原文，否则守卫的保守文案会被记成
+  // 模型自己的弃权，弃权准确率变成模型和守卫的混合分。守卫动作单独返回。
+  const guardOutcome = isRecord(normalizedModeResult.guardOutcome)
+    ? normalizedModeResult.guardOutcome as UnknownRecord
+    : null
+  const finalAnswer = String(normalizedModeResult.answer ?? '')
+  const answer = typeof guardOutcome?.originalAnswer === 'string' && guardOutcome.originalAnswer
+    ? guardOutcome.originalAnswer
+    : finalAnswer
+  const { citationIds, invalidCitationIds } = getCitationValidation({ ...normalizedModeResult, answer })
 
   let evidenceHit = null
   if (isPositive) {
@@ -784,6 +837,14 @@ function evaluateQuestionResult({
     evidenceHit,
   })
   if (llmJudge !== undefined) answerQuality.llmJudge = llmJudge
+  const groundTruth = evaluateClaimGrounding({
+    groundTruth: question?.groundTruth,
+    answer,
+    evidence,
+    citationIds,
+    invalidCitationIds,
+    toolCalls: rawToolCalls,
+  })
 
   return {
     isPositive,
@@ -793,11 +854,19 @@ function evaluateQuestionResult({
     latencyMs: normalizedModeResult.latencyMs ?? null,
     usage: asUsage(normalizedModeResult.usage),
     evidenceCount: evidence.length,
-    answerPreview: answer.slice(0, 200),
+    answerPreview: finalAnswer.slice(0, 200),
+    guard: guardOutcome
+      ? {
+          action: guardOutcome.action ?? null,
+          reason: guardOutcome.reason ?? null,
+          reasons: Array.isArray(guardOutcome.reasons) ? guardOutcome.reasons : undefined,
+        }
+      : null,
     citationIds,
     invalidCitationIds,
     routerEval,
     answerQuality,
+    ...(groundTruth.scored ? { groundTruth } : {}),
     toolCalls: rawToolCalls,
     readiness: normalizedModeResult.readiness ?? null,
     adaptiveTrace: normalizedModeResult.adaptiveTrace ?? null,
@@ -1039,6 +1108,14 @@ function evaluateQuestionErrorResult({
     answerQuality.deterministicPass = false
     if (answerQuality.citationSupport) answerQuality.citationSupport.valid = false
   }
+  const groundTruth = evaluateClaimGrounding({
+    groundTruth: question?.groundTruth,
+    answer: '',
+    evidence: [],
+    citationIds: [],
+    invalidCitationIds: [],
+    toolCalls: [],
+  })
 
   return {
     error: isRecord(error) && typeof error.message === 'string' ? error.message : String(error),
@@ -1052,6 +1129,7 @@ function evaluateQuestionErrorResult({
     invalidCitationIds: [],
     routerEval,
     answerQuality,
+    ...(groundTruth.scored ? { groundTruth } : {}),
   }
 }
 
@@ -1178,10 +1256,92 @@ function summarizeAnswerQuality(modeEvals: ModeEvaluation[]): AnswerQualitySumma
   }
 }
 
+function entryTags(entry: AgenticPerQuestion): string[] {
+  return toStringArray(entry.tags)
+}
+
+function isCoarseLexicalAnswerCheck(entry: AgenticPerQuestion): boolean {
+  return entryTags(entry).includes('coarse-answer-points')
+}
+
+function summarizeAnswerQualityBreakdown(
+  entries: AgenticPerQuestion[],
+  mode: string,
+): AnswerQualityBreakdown {
+  const pairs = entries
+    .map((entry) => ({ entry, modeEval: entry?.modes?.[mode] }))
+    .filter((pair): pair is { entry: AgenticPerQuestion; modeEval: ModeEvaluation } => Boolean(pair.modeEval))
+  const summarize = (predicate: (entry: AgenticPerQuestion) => boolean) => summarizeAnswerQuality(
+    pairs.filter(({ entry }) => predicate(entry)).map(({ modeEval }) => modeEval),
+  )
+  return {
+    curated: summarize((entry) => !isCoarseLexicalAnswerCheck(entry)),
+    coarseLexical: summarize(isCoarseLexicalAnswerCheck),
+  }
+}
+
+function average(values: number[]): number | null {
+  return values.length
+    ? values.reduce((sum, value) => sum + value, 0) / values.length
+    : null
+}
+
+function summarizeGroundTruth(modeEvals: ModeEvaluation[]): GroundTruthSummary {
+  const scored = modeEvals
+    .map((modeEval) => modeEval.groundTruth)
+    .filter((groundTruth): groundTruth is ClaimGroundingEvaluation => Boolean(groundTruth?.scored))
+  const approved = scored.filter((groundTruth) => groundTruth.reviewStatus === 'approved')
+  const values = (select: (groundTruth: ClaimGroundingEvaluation) => number | null): number[] => scored
+    .map(select)
+    .filter((value): value is number => Number.isFinite(value))
+  const onlyWhen = (
+    predicate: (groundTruth: ClaimGroundingEvaluation) => boolean,
+    select: (groundTruth: ClaimGroundingEvaluation) => number | null,
+  ): number[] => scored
+    .filter(predicate)
+    .map(select)
+    .filter((value): value is number => Number.isFinite(value))
+
+  return {
+    scored: scored.length,
+    reviewStatus: {
+      draft: scored.filter((groundTruth) => groundTruth.reviewStatus === 'draft').length,
+      singleReviewed: scored.filter((groundTruth) => groundTruth.reviewStatus === 'single-reviewed').length,
+      approved: approved.length,
+    },
+    diagnosticPassRate: rate(scored.filter((groundTruth) => groundTruth.deterministicPass).length, scored.length),
+    approvedPassRate: rate(approved.filter((groundTruth) => groundTruth.deterministicPass).length, approved.length),
+    claimCoverage: average(values((groundTruth) => groundTruth.claims.coverage)),
+    evidenceCoverage: average(onlyWhen(
+      (groundTruth) => groundTruth.evidenceGroups.required.length > 0,
+      (groundTruth) => groundTruth.evidenceGroups.coverage,
+    )),
+    citationCompleteness: average(onlyWhen(
+      (groundTruth) => groundTruth.citations.requiredClaims.length > 0,
+      (groundTruth) => groundTruth.citations.citationCompleteness,
+    )),
+    citationEvidenceCoverage: average(onlyWhen(
+      (groundTruth) => groundTruth.citations.requiredClaims.length > 0,
+      (groundTruth) => groundTruth.citations.citationEvidenceCoverage,
+    )),
+    forbiddenViolationRate: rate(
+      scored.filter((groundTruth) => groundTruth.forbiddenClaims.total > 0 && groundTruth.forbiddenClaims.violated.length > 0).length,
+      scored.filter((groundTruth) => groundTruth.forbiddenClaims.total > 0).length,
+    ),
+    writePassRate: rate(
+      scored.filter((groundTruth) => groundTruth.write.scored && groundTruth.write.passed).length,
+      scored.filter((groundTruth) => groundTruth.write.scored).length,
+    ),
+  }
+}
+
 function summarizeUsage(modeEvals: ModeEvaluation[]): UsageSummary {
   const usage = modeEvals.map((modeEval) => asUsage(modeEval.usage)).filter((item): item is UsageRecord => item !== null)
-  const summarizeField = (field: 'promptTokens' | 'completionTokens' | 'totalTokens'): NumericUsageSummary => {
-    const values = usage.map((item) => item[field]).filter((value): value is number => Number.isFinite(Number(value))).map(Number)
+  const summarizeField = (field: 'calls' | 'reportedCalls' | 'promptTokens' | 'completionTokens' | 'totalTokens'): NumericUsageSummary => {
+    const values = usage
+      .map((item) => item[field])
+      .filter((value) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)))
+      .map(Number)
     return {
       total: values.length ? values.reduce((sum, value) => sum + value, 0) : null,
       avg: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null,
@@ -1192,6 +1352,8 @@ function summarizeUsage(modeEvals: ModeEvaluation[]): UsageSummary {
   return {
     scored: usage.length,
     complete: usage.length > 0 && usage.every((item) => item.complete === true),
+    modelRequests: summarizeField('calls'),
+    reportedModelRequests: summarizeField('reportedCalls'),
     promptTokens: summarizeField('promptTokens'),
     completionTokens: summarizeField('completionTokens'),
     totalTokens: summarizeField('totalTokens'),
@@ -1256,6 +1418,8 @@ function summarizeEntries(entries: AgenticPerQuestion[]): ModeSummaryMap {
       negative: summarizeBucket(buckets.negative),
       router: summarizeRouterGates(modeEvals),
       answerQuality: summarizeAnswerQuality(modeEvals),
+      answerQualityBreakdown: summarizeAnswerQualityBreakdown(entries, mode),
+      groundTruth: summarizeGroundTruth(modeEvals),
       usage: summarizeUsage(modeEvals),
     }
   }
@@ -1307,6 +1471,7 @@ function aggregateAgenticGates(perQuestion: AgenticPerQuestion[] = []): AgenticS
     summary.gates[mode] = {
       router: modeSummary.router,
       answerQuality: modeSummary.answerQuality,
+      groundTruth: modeSummary.groundTruth,
     }
   }
 
@@ -1425,6 +1590,99 @@ function renderGateTable(summary: AgenticSummary, gateName: 'router' | 'answerQu
   return lines
 }
 
+function renderAnswerQualityBreakdown(summary: AgenticSummary): string[] {
+  const lines: string[] = []
+  lines.push(tableRow(['mode', 'check set', 'scored', 'deterministic pass', 'assertion coverage', 'citation support']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const breakdown = summary.byMode[mode]?.answerQualityBreakdown
+    const rows: Array<[string, AnswerQualitySummary | undefined]> = [
+      ['curated deterministic', breakdown?.curated],
+      ['coarse lexical regression', breakdown?.coarseLexical],
+    ]
+    for (const [label, quality] of rows) {
+      lines.push(tableRow([
+        mode,
+        label,
+        fmtNumber(quality?.scored),
+        fmtRate(quality?.deterministicPassRate),
+        fmtNumber(quality?.assertionCoverage),
+        fmtRate(quality?.citationSupportPassRate),
+      ]))
+    }
+  }
+  return lines
+}
+
+function renderGroundTruthTable(summary: AgenticSummary): string[] {
+  const lines: string[] = []
+  lines.push(tableRow([
+    'mode',
+    'gold n',
+    'draft / single / approved',
+    'diagnostic pass',
+    'approved pass',
+    'claim coverage',
+    'evidence coverage',
+    'citation complete',
+    'cited evidence support',
+    'write pass',
+  ]))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---']))
+  for (const mode of modeNames(summary)) {
+    const gold = summary.byMode[mode]?.groundTruth
+    lines.push(tableRow([
+      mode,
+      fmtNumber(gold?.scored),
+      gold
+        ? `${gold.reviewStatus.draft} / ${gold.reviewStatus.singleReviewed} / ${gold.reviewStatus.approved}`
+        : 'n/a',
+      fmtRate(gold?.diagnosticPassRate),
+      fmtRate(gold?.approvedPassRate),
+      fmtRate(gold?.claimCoverage),
+      fmtRate(gold?.evidenceCoverage),
+      fmtRate(gold?.citationCompleteness),
+      fmtRate(gold?.citationEvidenceCoverage),
+      fmtRate(gold?.writePassRate),
+    ]))
+  }
+  return lines
+}
+
+function renderGroundTruthSection(summary: AgenticSummary): string[] {
+  const hasGold = modeNames(summary).some((mode) => summary.byMode[mode]?.groundTruth?.scored > 0)
+  if (!hasGold) return []
+  const lines: string[] = []
+  lines.push('## Gold ground-truth scorecard')
+  lines.push('')
+  lines.push('_This is claim-level coverage and citation binding, not a prescribed tool path. Draft and single-reviewed cases are diagnostic only; a release gate may use independently approved holdout cases only._')
+  lines.push('')
+  lines.push(...renderGroundTruthTable(summary))
+  lines.push('')
+
+  const holdout = summary.bySplit?.holdout
+  const hasGoldHoldout = holdout && Object.values(holdout).some((modeSummary) => modeSummary.groundTruth?.scored > 0)
+  if (hasGoldHoldout && holdout) {
+    lines.push('### Gold holdout / release readiness')
+    lines.push('')
+    lines.push(tableRow(['mode', 'gold holdout n', 'approved n', 'approved holdout pass', 'claim coverage', 'cited evidence support']))
+    lines.push(tableRow(['---', '---', '---', '---', '---', '---']))
+    for (const [mode, modeSummary] of Object.entries(holdout)) {
+      const gold = modeSummary.groundTruth
+      lines.push(tableRow([
+        mode,
+        fmtNumber(gold?.scored),
+        fmtNumber(gold?.reviewStatus.approved),
+        fmtRate(gold?.approvedPassRate),
+        fmtRate(gold?.claimCoverage),
+        fmtRate(gold?.citationEvidenceCoverage),
+      ]))
+    }
+    lines.push('')
+  }
+  return lines
+}
+
 function renderLlmJudgeTable(summary: AgenticSummary): string[] {
   const lines: string[] = []
   lines.push(tableRow(['mode', 'scored', 'judge pass', 'correctness', 'faithfulness', 'citation support']))
@@ -1477,16 +1735,16 @@ function renderHoldoutGateTable(summary: AgenticSummary): string[] {
   const holdout = summary?.bySplit?.holdout
   if (!holdout) return []
   const lines: string[] = []
-  lines.push('## Holdout gates')
+  lines.push('## Holdout diagnostics')
   lines.push('')
-  lines.push(tableRow(['mode', 'search decision', 'deterministic pass', 'assertion coverage']))
+  lines.push(tableRow(['mode', 'search decision', 'curated deterministic pass', 'coarse lexical pass']))
   lines.push(tableRow(['---', '---', '---', '---']))
   for (const [mode, modeSummary] of Object.entries(holdout)) {
     lines.push(tableRow([
       mode,
       fmtRate(modeSummary.router?.searchDecisionAccuracy),
-      fmtRate(modeSummary.answerQuality?.deterministicPassRate),
-      fmtNumber(modeSummary.answerQuality?.assertionCoverage),
+      fmtRate(modeSummary.answerQualityBreakdown?.curated.deterministicPassRate),
+      fmtRate(modeSummary.answerQualityBreakdown?.coarseLexical.deterministicPassRate),
     ]))
   }
   lines.push('')
@@ -1497,14 +1755,15 @@ function renderUsageTable(summary: AgenticSummary): string[] {
   const lines: string[] = []
   lines.push('## Model token usage')
   lines.push('')
-  lines.push(tableRow(['mode', 'scored', 'complete', 'prompt avg/p95', 'completion avg/p95', 'total avg/p95']))
-  lines.push(tableRow(['---', '---', '---', '---', '---', '---']))
+  lines.push(tableRow(['mode', 'scored', 'complete', 'requests avg/p95', 'prompt avg/p95', 'completion avg/p95', 'total avg/p95']))
+  lines.push(tableRow(['---', '---', '---', '---', '---', '---', '---']))
   for (const mode of modeNames(summary)) {
     const usage = summary.byMode[mode]?.usage || {}
     lines.push(tableRow([
       mode,
       fmtNumber(usage.scored),
       usage.scored > 0 ? (usage.complete ? 'yes' : 'no') : 'n/a',
+      `${fmtNumber(usage.modelRequests?.avg)} / ${fmtNumber(usage.modelRequests?.p95)}`,
       `${fmtNumber(usage.promptTokens?.avg)} / ${fmtNumber(usage.promptTokens?.p95)}`,
       `${fmtNumber(usage.completionTokens?.avg)} / ${fmtNumber(usage.completionTokens?.p95)}`,
       `${fmtNumber(usage.totalTokens?.avg)} / ${fmtNumber(usage.totalTokens?.p95)}`,
@@ -1555,6 +1814,37 @@ function topFailures(perQuestion: AgenticPerQuestion[]): string[] {
     }
   }
   return failures.slice(0, 10)
+}
+
+function topGroundTruthFailures(perQuestion: AgenticPerQuestion[]): string[] {
+  const failures: string[] = []
+  for (const entry of perQuestion) {
+    for (const [mode, modeEval] of Object.entries(entry.modes || {})) {
+      const gold = modeEval.groundTruth
+      if (!gold?.scored || gold.deterministicPass) continue
+      const parts: string[] = []
+      if (gold.claims.missing.length) parts.push(`missing claims: ${gold.claims.missing.join(', ')}`)
+      if (gold.evidenceGroups.missing.length) parts.push(`missing evidence: ${gold.evidenceGroups.missing.join(', ')}`)
+      if (gold.citations.requiredClaims.length) {
+        const missingCitation = gold.citations.requiredClaims.filter((label) => !gold.citations.claimsWithCitation.includes(label))
+        const unsupportedCitation = gold.citations.requiredClaims.filter((label) => !gold.citations.claimsWithMatchedEvidence.includes(label))
+        if (missingCitation.length) parts.push(`claims without local citation: ${missingCitation.join(', ')}`)
+        if (unsupportedCitation.length) parts.push(`claims without target-matched citation: ${unsupportedCitation.join(', ')}`)
+      }
+      if (gold.citations.invalidCitationIds.length) parts.push(`invalid citations: ${gold.citations.invalidCitationIds.join(', ')}`)
+      if (gold.forbiddenClaims.violated.length) parts.push(`forbidden claims: ${gold.forbiddenClaims.violated.join(', ')}`)
+      if (gold.write.scored && !gold.write.passed) {
+        const writeParts = [
+          gold.write.proposalProduced ? null : 'proposal missing',
+          gold.write.confirmationDetected ? null : 'confirmation missing',
+          gold.write.requiredEvidenceCovered ? null : 'required write evidence missing',
+        ].filter(Boolean)
+        parts.push(`write: ${writeParts.join(', ')}`)
+      }
+      failures.push(`- ${entry.id} (${mode}, ${gold.reviewStatus || 'unreviewed'}): ${parts.join('; ') || 'ground-truth contract failed'}`)
+    }
+  }
+  return failures.slice(0, 12)
 }
 
 function topLlmJudgeFailures(perQuestion: AgenticPerQuestion[]): string[] {
@@ -1661,10 +1951,13 @@ function renderAgenticSummaryMd({
   lines.push('')
   lines.push(...renderGateTable(summary, 'router'))
   lines.push('')
-  lines.push('## Answer quality gates')
+  lines.push('## Broad assertion diagnostics')
   lines.push('')
-  lines.push(...renderGateTable(summary, 'answerQuality'))
+  lines.push('_Curated deterministic checks are maintained assertions. Coarse lexical regression checks are restored raw answer points and are not a task-success or release gate. The Gold scorecard below is the claim-level quality measure._')
   lines.push('')
+  lines.push(...renderAnswerQualityBreakdown(summary))
+  lines.push('')
+  lines.push(...renderGroundTruthSection(summary))
   lines.push(...renderLlmJudgeSummarySection(summary))
   lines.push('')
   lines.push(...renderHoldoutGateTable(summary))
@@ -1679,6 +1972,13 @@ function renderAgenticSummaryMd({
     lines.push('_No deterministic gate failures._')
   }
   lines.push('')
+  const goldFailures = topGroundTruthFailures(perQuestion)
+  if (goldFailures.length) {
+    lines.push('## Gold contract failures')
+    lines.push('')
+    lines.push(...goldFailures)
+    lines.push('')
+  }
   lines.push('## Top LLM judge failures')
   lines.push('')
   const llmJudgeFailures = topLlmJudgeFailures(perQuestion)

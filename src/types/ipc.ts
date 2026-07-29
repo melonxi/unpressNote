@@ -53,6 +53,11 @@ export interface AiChunkEvent {
   token: string
 }
 
+export interface AiReasoningEvent {
+  requestId: string
+  token: string
+}
+
 export interface AiDoneEvent {
   requestId: string
   result: ChatGenerationResult
@@ -256,6 +261,7 @@ export interface EventContract {
   'inference:progress': InferenceProgressEvent
   'rag:rebuildProgress': RagRebuildProgressEvent
   'aiGeneration:chunk': AiChunkEvent
+  'aiGeneration:reasoning': AiReasoningEvent
   'aiGeneration:done': AiDoneEvent
   'aiGeneration:error': AiErrorEvent
   'aiGeneration:tool-call': AiToolCallEvent
@@ -340,6 +346,7 @@ export interface ElectronAPI {
     stream(payload: StreamRequest): Promise<StreamStartResponse>
     abort(requestId: string): Promise<boolean>
     onChunk(callback: PayloadListener<AiChunkEvent>): Unsubscribe
+    onReasoning(callback: PayloadListener<AiReasoningEvent>): Unsubscribe
     onDone(callback: PayloadListener<AiDoneEvent>): Unsubscribe
     onError(callback: PayloadListener<AiErrorEvent>): Unsubscribe
     onToolCall(callback: PayloadListener<AiToolCallEvent>): Unsubscribe

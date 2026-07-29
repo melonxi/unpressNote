@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, safeStorage, nativeTheme, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('node:fs');
 const { Worker } = require('node:worker_threads');
@@ -6,6 +6,8 @@ const {
   resolveInferenceWorkerPath,
   resolvePreloadPath,
   resolveRendererHtmlPath,
+  resolveWindowIconPath,
+  resolveDockIconPath,
 } = require('./runtimePaths');
 const {
   applyEvalUserDataOverride,
@@ -164,6 +166,9 @@ function createWindow (): void {
     height: 900,
     minWidth: 780,
     minHeight: 600,
+    // 应用图标：dev 从 resources/ 取，打包后从 extraResources 取（macOS dock 图标
+    // 由 .icns 提供，Windows/Linux 任务栏由该 icon 提供）。
+    icon: resolveWindowIconPath(app, __dirname),
     // 首帧用系统外观近似：渲染层的主题偏好存在 localStorage，主进程读不到。
     // 渲染层挂载后会通过 window:setOverlayTheme 回写精确值。
     ...titleBarOptions(nativeTheme.shouldUseDarkColors),
@@ -254,6 +259,16 @@ async function initializeVectorStores(embeddingConfig: unknown): Promise<void> {
 
 app.whenReady().then(() => {
   console.log('App ready');
+
+  // macOS dev 下直接跑的是 Electron.app，Dock 默认显示 Electron 图标，BrowserWindow.icon
+  // 对 Dock 无效。这里用 app.dock.setIcon() 覆盖；打包后 .app 自带 .icns，调用也无害。
+  if (process.platform === 'darwin' && app.dock) {
+    const dockIcon = resolveDockIconPath(app, __dirname);
+    if (dockIcon) {
+      app.dock.setIcon(nativeImage.createFromPath(dockIcon));
+    }
+  }
+
   cleanupLegacyChatVectorIndex().catch((error: unknown) => {
     console.warn('[migration] failed to remove legacy chat vector index:', errorMessage(error));
   });

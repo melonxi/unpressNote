@@ -87,6 +87,7 @@ const electronAPI: ElectronAPI = {
     stream: (payload) => ipcRenderer.invoke('aiGeneration:stream', payload),
     abort: (requestId) => ipcRenderer.invoke('aiGeneration:abort', requestId),
     onChunk: (callback) => subscribe('aiGeneration:chunk', callback),
+    onReasoning: (callback) => subscribe('aiGeneration:reasoning', callback),
     onDone: (callback) => subscribe('aiGeneration:done', callback),
     onError: (callback) => subscribe('aiGeneration:error', callback),
     onToolCall: (callback) => subscribe('aiGeneration:tool-call', callback),

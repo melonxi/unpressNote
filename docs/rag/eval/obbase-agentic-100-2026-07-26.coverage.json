@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-26T12:00:08.325Z",
+  "generatedAt": "2026-07-28T12:29:21.949Z",
   "questionCount": 100,
   "devCount": 63,
   "holdoutCount": 37,
@@ -12,6 +12,7 @@
     "obbase-real": 75,
     "suite-100": 100,
     "semantic-retrieval": 59,
+    "coarse-answer-points": 59,
     "human-authored": 16,
     "hard": 10,
     "catalog-enumeration": 1,

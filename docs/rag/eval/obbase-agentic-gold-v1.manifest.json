@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "docs/rag/eval/obbase-agentic-100-2026-07-26.json",
+  "generatedFromSha256": "3f74ae406b8100f277d9867c4baff42e8865d32b0a05ba59ba8c207fb394f477",
+  "corpusSnapshot": {
+    "id": "obbase-120-20260726",
+    "sha256": "059136883314040c3babeff8afd90c8521244c6e5d60e8624535c17b661df041"
+  },
+  "questions": 24,
+  "splits": {
+    "dev": 9,
+    "holdout": 15
+  },
+  "reviewStatus": "single-reviewed",
+  "releaseEligible": false,
+  "note": "Promote only after independent human adjudication of every claim/evidence pair."
+}

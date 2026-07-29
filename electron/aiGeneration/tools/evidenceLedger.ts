@@ -34,6 +34,16 @@ export interface EvidenceBudgets {
   deadlineMs: number | null
 }
 
+/**
+ * Agent requests should be bounded by their model-step limit and wall-clock
+ * deadline, not by a hand-authored quota for each retrieval primitive. The
+ * ledger still records every counter in deadline_only mode for observability.
+ *
+ * The legacy enforce mode remains available to low-level tests and callers
+ * that explicitly need a finite scan budget.
+ */
+export type EvidenceBudgetEnforcement = 'enforce' | 'deadline_only'
+
 export type BudgetExhaustionReason =
   | 'tool_calls'
   | 'retrieval_attempts'
@@ -94,6 +104,8 @@ export interface EvidenceAttempt {
   attemptId: string
   toolName: string
   strategy: string | null
+  /** 扫描原文。完整性证明的"依据行"要把扫过的关键词展示给用户核对，哈希不够用。 */
+  query: string
   queryHash: string
   filtersHash: string
   startedAt: number
@@ -111,6 +123,7 @@ export interface EvidenceAttempt {
 
 export interface EvidenceBudgetSnapshot {
   profile: EvidenceBudgetProfile
+  enforcement: EvidenceBudgetEnforcement
   toolCallsUsed: number
   maxToolCalls: number
   toolCallsRemaining: number
@@ -214,6 +227,7 @@ export interface EvidenceLedgerOptions {
   noteIdHint?: string | null
   scope?: KnowledgeScopeInput | null
   budgets?: Partial<EvidenceBudgets>
+  budgetEnforcement?: EvidenceBudgetEnforcement
   budgetProfile?: Partial<EvidenceBudgetProfile> | null
   question?: unknown
   catalog?: unknown
@@ -418,6 +432,7 @@ export function createEvidenceLedger({
   noteIdHint = null,
   scope = null,
   budgets = {},
+  budgetEnforcement = 'enforce',
   budgetProfile = null,
   question = '',
   catalog = undefined,
@@ -428,6 +443,9 @@ export function createEvidenceLedger({
   // allowed searchNotes to return evidence from other notes in this case.
   const normalizedScope = normalizeScope({ scope })
   const limits = normalizeBudgets(budgets)
+  const enforcement: EvidenceBudgetEnforcement = budgetEnforcement === 'deadline_only'
+    ? 'deadline_only'
+    : 'enforce'
   const normalizedBudgetProfile: EvidenceBudgetProfile = {
     id: normalizeString(budgetProfile?.id) || 'fixed',
     reason: normalizeString(budgetProfile?.reason) || '使用调用方提供的固定预算',
@@ -471,8 +489,10 @@ export function createEvidenceLedger({
   let sessionVersion = 0
   let attemptCounter = 0
   let retrievalAttemptsUsed = 0
+  let pendingRetrievalReservations = 0
   let judgeCallsUsed = 0
   let contextReadsUsed = 0
+  let pendingContextReservations = 0
   let enumerationPagesUsed = 0
   let readTokensUsed = 0
   let failedAttemptsUsed = 0
@@ -485,6 +505,7 @@ export function createEvidenceLedger({
   const evidenceByCitationId = new Map<number, EvidenceLedgerEvidence>()
   const evidenceByKey = new Map<string, EvidenceLedgerEvidence>()
   const attempts: EvidenceAttempt[] = []
+  const precountedAttempts = new WeakSet<EvidenceAttempt>()
   const toolResults: EvidenceToolResultTrace[] = []
 
   function touch() {
@@ -519,6 +540,7 @@ export function createEvidenceLedger({
 
   function deriveGlobalLimitReason(): BudgetExhaustionReason | null {
     if (deadlineRemainingMs() === 0) return 'deadline'
+    if (enforcement === 'deadline_only') return null
     if (toolCallsUsed >= limits.maxToolCalls) return 'tool_calls'
     if (failedAttemptsUsed >= limits.maxFailedAttempts) return 'failed_attempts'
     return null
@@ -527,10 +549,12 @@ export function createEvidenceLedger({
   function getBudgetSnapshot(): EvidenceBudgetSnapshot {
     const limitReason = deriveGlobalLimitReason()
     const exhaustionReason = lastExhaustionReason || (limitReason === 'deadline' ? 'deadline' : null)
-    const noProgressThresholdReached = limits.maxConsecutiveNoProgress > 0
+    const noProgressThresholdReached = enforcement === 'enforce'
+      && limits.maxConsecutiveNoProgress > 0
       && projectedNoProgress() >= limits.maxConsecutiveNoProgress
     return {
       profile: { ...normalizedBudgetProfile },
+      enforcement,
       toolCallsUsed,
       maxToolCalls: limits.maxToolCalls,
       toolCallsRemaining: Math.max(0, limits.maxToolCalls - toolCallsUsed),
@@ -580,10 +604,10 @@ export function createEvidenceLedger({
       ['searchExact', 'listDocuments', 'queryNodes'].includes(toolName) ? 1 : 0,
     )
     const reason = deriveGlobalLimitReason()
-      || (retrievalAttemptsUsed + requestedRetrievalAttempts > limits.maxRetrievalAttempts ? 'retrieval_attempts' : null)
-      || (contextReadsUsed + requestedContextReads > limits.maxContextReads ? 'context_reads' : null)
-      || (enumerationPagesUsed + requestedEnumerationPages > limits.maxEnumerationPages ? 'enumeration_pages' : null)
-      || (requestedContextReads > 0 && readTokensUsed >= limits.maxReadTokens ? 'read_tokens' : null)
+      || (enforcement === 'enforce' && retrievalAttemptsUsed + requestedRetrievalAttempts > limits.maxRetrievalAttempts ? 'retrieval_attempts' : null)
+      || (enforcement === 'enforce' && contextReadsUsed + requestedContextReads > limits.maxContextReads ? 'context_reads' : null)
+      || (enforcement === 'enforce' && enumerationPagesUsed + requestedEnumerationPages > limits.maxEnumerationPages ? 'enumeration_pages' : null)
+      || (enforcement === 'enforce' && requestedContextReads > 0 && readTokensUsed >= limits.maxReadTokens ? 'read_tokens' : null)
     if (reason) {
       lastExhaustionReason = reason
       return {
@@ -598,6 +622,10 @@ export function createEvidenceLedger({
     lastExhaustionReason = null
     const initial = toolCallsUsed === 0
     toolCallsUsed += 1
+    retrievalAttemptsUsed += requestedRetrievalAttempts
+    pendingRetrievalReservations += requestedRetrievalAttempts
+    contextReadsUsed += requestedContextReads
+    pendingContextReservations += requestedContextReads
     enumerationPagesUsed += requestedEnumerationPages
     currentAccessEvidenceCount = toolName ? evidenceItems.length : null
     touch()
@@ -698,6 +726,7 @@ export function createEvidenceLedger({
       attemptId: `attempt-${++attemptCounter}`,
       toolName: normalizedToolName,
       strategy: normalizeString(strategy) || null,
+      query: normalizeString(query),
       queryHash: hashStable(normalizeString(query)),
       filtersHash: hashStable(filters || {}),
       startedAt: now(),
@@ -711,6 +740,13 @@ export function createEvidenceLedger({
       proof: normalizeProof(proof),
       trace: null,
       error: null,
+    }
+    if (isRetrievalTool(normalizedToolName) && pendingRetrievalReservations > 0) {
+      pendingRetrievalReservations -= 1
+      precountedAttempts.add(attempt)
+    } else if (normalizedToolName === 'getContext' && pendingContextReservations > 0) {
+      pendingContextReservations -= 1
+      precountedAttempts.add(attempt)
     }
     attempts.push(attempt)
     touch()
@@ -745,8 +781,8 @@ export function createEvidenceLedger({
       .map((item) => Number(item?.citationId))
       .filter(Number.isInteger)
     attempt.trace = trace || null
-    if (wasRunning && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
-    if (wasRunning && attempt.toolName === 'getContext') contextReadsUsed += 1
+    if (wasRunning && !precountedAttempts.has(attempt) && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
+    if (wasRunning && !precountedAttempts.has(attempt) && attempt.toolName === 'getContext') contextReadsUsed += 1
     touch()
     return { ...attempt, citationIds: [...attempt.citationIds] }
   }
@@ -758,15 +794,18 @@ export function createEvidenceLedger({
     attempt.status = status
     attempt.error = error instanceof Error ? error.message : String(error || status)
     attempt.elapsedMs = Math.max(0, now() - attempt.startedAt)
-    if (wasRunning && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
-    if (wasRunning && attempt.toolName === 'getContext') contextReadsUsed += 1
+    if (wasRunning && !precountedAttempts.has(attempt) && isRetrievalTool(attempt.toolName)) retrievalAttemptsUsed += 1
+    if (wasRunning && !precountedAttempts.has(attempt) && attempt.toolName === 'getContext') contextReadsUsed += 1
     if (wasRunning) failedAttemptsUsed += 1
     touch()
     return { ...attempt, citationIds: [...attempt.citationIds] }
   }
 
   function consumeJudge() {
-    if (judgeCallsUsed >= limits.maxJudgeCalls || deadlineRemainingMs() === 0) return false
+    if (
+      deadlineRemainingMs() === 0
+      || (enforcement === 'enforce' && judgeCallsUsed >= limits.maxJudgeCalls)
+    ) return false
     judgeCallsUsed += 1
     touch()
     return true

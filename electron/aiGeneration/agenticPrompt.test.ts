@@ -48,7 +48,7 @@ test('agentic prompt preserves exact constraint and mechanism naming requirement
   assert.match(AGENTIC_SYSTEM_PROMPT, /机制名/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /配置名/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /readiness/)
-  assert.match(AGENTIC_SYSTEM_PROMPT, /一次检索预算/)
+  assert.match(AGENTIC_SYSTEM_PROMPT, /一次 `searchNotes`/)
 })
 
 test('agentic prompt requires structured must-preserve anchors without eval-phrase examples', () => {
@@ -86,7 +86,7 @@ test('agentic prompt only repeats searchNotes for an explicit new sub-question',
   assert.match(AGENTIC_SYSTEM_PROMPT, /不要为了修复同一个检索结果反复调用/)
 })
 
-test('agentic prompt treats multi-part user questions as one searchNotes budget', () => {
+test('agentic prompt treats multi-part user questions as one searchNotes investigation', () => {
   assert.match(AGENTIC_SYSTEM_PROMPT, /同一次用户提问/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /多部分/)
   assert.match(AGENTIC_SYSTEM_PROMPT, /一次 `searchNotes`/)
@@ -162,16 +162,92 @@ test('V3 prompt contains the cross-tool invariants and generic evidence sufficie
     activeToolNames: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
   })
   assert.equal(prompt, POST_TRAINING_NATIVE_V3_SYSTEM_PROMPT)
-  assert.match(prompt, /1\..*用户笔记/)
-  assert.match(prompt, /8\..*待确认提案/)
-  assert.match(prompt, /候选证据/)
+  assert.match(prompt, /回答依赖用户笔记/)
+  assert.match(prompt, /先判断用户明确要求回答哪些要点/)
+  assert.match(prompt, /只有 evidence 文本直接支持.*才算已覆盖/)
+  assert.match(prompt, /写工具只生成待确认提案/)
   assert.match(prompt, /total=0/)
   assert.match(prompt, /大于 0/)
-  assert.match(prompt, /保留调用额度/)
+  assert.match(prompt, /仍有缺口.*继续调查/)
   assert.match(prompt, /整篇最终回答都不要出现/)
   assert.match(prompt, /这个项目/)
-  assert.doesNotMatch(prompt, /queries|queryId|subgoalId|contextTargets|nextCursor/)
+  assert.match(prompt, /nextCursor/)
   assert.doesNotMatch(prompt, /searchNotes|keywordSearchNotes|assessEvidence/)
+})
+
+test('V3 prompt selects tools by gap type and keeps the investigation path open', () => {
+  const prompt = buildAgenticSystemPrompt({
+    contractVersion: 'v3',
+    routingContractVersion: 'v1',
+    activeToolNames: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
+    currentQuestion: '这个项目的完整工具调用流程是什么？',
+  })
+
+  assert.match(prompt, /先判断缺口类型和可能位置/)
+  assert.match(prompt, /使用 `getContext`.*前后文.*同一段流程.*同一章节附近/)
+  assert.match(prompt, /使用 `searchKnowledge`.*新的子问题.*其他笔记.*非相邻章节/)
+  assert.match(prompt, /使用 `searchExact`.*明确名称.*配置键.*字面字符串/)
+  assert.match(prompt, /调查路径不固定/)
+  assert.match(prompt, /`searchKnowledge` → `getContext` → `searchKnowledge`/)
+  // 死词先定位、再限定范围做语义检索：这条路径以前只在 schema 里隐含，没在提示词里说过。
+  assert.match(prompt, /`searchExact` → 用命中的 noteId 限定范围的 `searchKnowledge`/)
+  assert.match(prompt, /这个 noteId 也可以来自 `searchExact` 的命中/)
+  assert.match(prompt, /概念性问题没有可靠字面锚点，直接语义检索，不要先猜词去扫/)
+  assert.match(prompt, /调用上下文工具后仍缺证据时.*语义调查或精确字面核实/)
+  assert.match(prompt, /不能只替换近义词而保持相同目标、范围和检索方式/)
+  assert.match(prompt, /仍有缺口.*继续调查，不要过早回答/)
+})
+
+test('V3 prompt closes negative-evidence investigations without irrelevant citations or empty answers', () => {
+  const prompt = buildAgenticSystemPrompt({
+    contractVersion: 'v3',
+    routingContractVersion: 'v1',
+    activeToolNames: ['searchKnowledge', 'getContext', 'searchExact', 'listDocuments'],
+    currentQuestion: '我的笔记里有没有记录 Terraform state lock 的处理步骤？',
+  })
+
+  assert.match(prompt, /“笔记里是否记录了 X”这类否定性问题/)
+  assert.match(prompt, /必要判别锚点/)
+  assert.match(prompt, /尚未验证且实质不同的别名、子概念、范围或另一个用户要点/)
+  assert.match(prompt, /翻译、近义改写不构成新假设/)
+  assert.match(prompt, /fresh 且 complete 的 exhaustive total=0 后，结束该锚点的调查/)
+  assert.match(prompt, /不得为了强化同一“未找到”结论而重搜/)
+  assert.match(prompt, /可能耗尽最后可用的 Agent 步数/)
+  assert.match(prompt, /绝不能以空回答结束/)
+  assert.match(prompt, /只有该字面锚点可以表述为当前范围内未找到记录/)
+  assert.match(prompt, /该结论不放 \[N\].*不要列出、引用或叙述仅主题相关、无关的候选证据、语料主题或笔记标题/)
+  assert.match(prompt, /当前检索没有找到直接支持，无法确认笔记是否记录了 X/)
+  assert.match(prompt, /不得断言笔记里不存在 X 或解释无关检索过程/)
+  assert.match(prompt, /其他有直接证据支持的子结论仍按正常规则引用/)
+})
+
+test('V3 investigation policy names only tools active in the current request', () => {
+  const prompt = buildAgenticSystemPrompt({
+    contractVersion: 'v3',
+    routingContractVersion: 'v1',
+    activeToolNames: ['searchKnowledge'],
+    currentQuestion: '这个项目为什么这样设计？',
+  })
+
+  assert.match(prompt, /使用 `searchKnowledge`/)
+  assert.doesNotMatch(prompt, /`getContext`/)
+  assert.doesNotMatch(prompt, /`searchExact`/)
+  assert.doesNotMatch(prompt, /`listDocuments`/)
+})
+
+test('agent prompt separates private no-evidence abstention from open-domain general knowledge fallback', () => {
+  const v2 = buildAgenticSystemPrompt({ knowledgeToolName: 'searchKnowledge', contractVersion: 'v2' })
+  const v3 = buildAgenticSystemPrompt({
+    contractVersion: 'v3',
+    routingContractVersion: 'v1',
+    activeToolNames: ['searchKnowledge'],
+    currentQuestion: '什么是元气森林',
+  })
+
+  assert.match(v2, /普通开放域问题/)
+  assert.match(v2, /不来自用户笔记/)
+  assert.match(v3, /普通开放域问题/)
+  assert.match(v3, /未使用用户笔记证据/)
 })
 
 test('prompt/tool contract rejects references outside the active tool subset', () => {

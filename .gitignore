@@ -25,6 +25,7 @@ dist-ssr
 *.sln
 *.sw?
 .worktrees/
+.playwright-cli/
 
 # Private job-search artifacts
 docs/*简历*.html

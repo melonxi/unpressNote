@@ -46,6 +46,8 @@ interface QueryExecution {
   executedQuery: string
   returned: number
   candidateCount: number | null
+  acceptedCount: number
+  relevanceGateApplied: boolean
   truncation: 'yes' | 'no' | 'unknown'
   durationMs: number
 }
@@ -126,18 +128,27 @@ export const MAX_QUERIES = 4
 
 export const TOOL_DESCRIPTION = [
   '按照 Agent 已规划的查询检索用户的个人笔记。',
-  '请在 `queries` 中传入聚焦查询；每条 `text` 都会保持原样执行混合检索和重排。',
+  '请在 `queries` 中传入聚焦查询；每条 `text` 都会保持原样执行混合检索、cross-encoder 重排和相关性门控。',
   '工具返回证据、客观检索元数据、引用编号以及可选的 `contextTargets`。',
+  '`no_relevant_candidates` 表示本次候选均未通过相关性门槛，不证明整个知识库不存在相关内容。',
   '工具不会改写查询、判断证据是否充分、建议下一步动作或调用其他工具。',
   '一次最多传入四条不同查询；复合问题应使用 `subgoalId` 标明查询所属的子目标。',
 ].join(' ')
 
 export const V3_TOOL_DESCRIPTION = [
   "Search the user's authorized knowledge base by meaning.",
-  'Use one focused query to find relevant evidence.',
-  'Results are ranked top-k, not an exhaustive scan, so an empty result does not prove that the knowledge base contains no match.',
+  'Use one focused query to discover candidate notes and evidence through hybrid retrieval, cross-encoder reranking, and a relevance gate.',
+  'Use this again when an uncovered sub-question needs a new concept, another note, or a non-adjacent section of a long note; the new query must target that specific gap rather than merely paraphrase the previous query.',
+  'The optional noteId is a semantic-search scope filter. Copy an opaque machine note ID unchanged from the current scope or prior evidence when searching a non-adjacent part of that note; never pass a note title, path, filename, or constructed value.',
+  'Returned items passed the semantic relevance gate; no_relevant_candidates means none of this search\'s candidates passed, not that an exhaustive scan found no match.',
   'The query is executed as provided and is not rewritten.',
-  'Returns citable evidence and anchors that may be passed to getContext.',
+  'Returned snippets are candidate evidence, not automatically complete coverage.',
+  'If a missing detail is likely adjacent to one returned item, use getContext with noteId and anchor.chunkId copied together from that same data.items entry.',
+  'If the missing detail is non-adjacent or a distinct sub-question, another focused searchKnowledge call may be more appropriate.',
+  'For a negative note-existence question, do not search again merely to accumulate related candidates or reinforce the same no-record conclusion. Continue only to test a concrete, distinct untested alias, sub-concept, scope, or separate user point.',
+  'Do not call another knowledge tool when the returned evidence already directly supports every requested point.',
+  'When answering from a returned item, cite its citationId in [N] form immediately after the supported claim.',
+  'Do not cite related or irrelevant returned items to support a negative or no-evidence conclusion.',
   'Use searchExact for literal or exhaustive matching and listDocuments for document counts.',
 ].join(' ')
 
@@ -231,6 +242,11 @@ function candidateCountFrom(stages: RecordValue): number | null {
     .filter(Array.isArray)
     .map((items) => items.length)
   return lengths.length ? Math.max(...lengths) : null
+}
+
+function relevanceGateFrom(trace: unknown): RecordValue | null {
+  const gate = asRecord(asRecord(trace).relevanceGate)
+  return gate.enabled === true ? gate : null
 }
 
 function evidenceWithMatch(rawItem: unknown, query: NormalizedQuery, rank: number): RecordValue {
@@ -355,6 +371,7 @@ function aggregateEvidenceFreshness(evidence: RecordValue[]): FreshnessStatus {
 function buildRetrievalMeta(
   evidence: RecordValue[],
   freshness: RetrievalFreshness | null,
+  matchStatus: 'no_relevant_candidates' | null = null,
 ): RecordValue {
   const evidenceNoteIds = new Set(evidence.map((item) => String(item.noteId || '')).filter(Boolean))
   return {
@@ -362,6 +379,7 @@ function buildRetrievalMeta(
     corpusRevision: freshness?.corpusRevision ?? null,
     scopeFreshness: normalizeFreshness(freshness?.status),
     evidenceFreshness: aggregateEvidenceFreshness(evidence),
+    ...(matchStatus ? { matchStatus } : {}),
     documents: (freshness?.documents || [])
       .filter((document) => evidenceNoteIds.has(document.noteId))
       .map((document) => ({ ...document })),
@@ -428,6 +446,7 @@ export function projectContextTargets(evidence: RecordValue[]): RecordValue[] {
 function emptyBudget(): EvidenceBudgetSnapshot {
   return {
     profile: { id: 'none', reason: '未提供 Evidence Ledger session' },
+    enforcement: 'enforce',
     toolCallsUsed: 0,
     maxToolCalls: 0,
     toolCallsRemaining: 0,
@@ -469,6 +488,7 @@ function resultEnvelope({
   evidence = [],
   freshness = null,
   budget = null,
+  matchStatus = null,
 }: {
   executionStatus: 'ok' | 'partial' | 'error'
   errors?: RecordValue[]
@@ -477,6 +497,7 @@ function resultEnvelope({
   evidence?: RecordValue[]
   freshness?: RetrievalFreshness | null
   budget?: EvidenceBudgetSnapshot | null
+  matchStatus?: 'no_relevant_candidates' | null
 }): RecordValue {
   return {
     schemaVersion: SEARCH_KNOWLEDGE_SCHEMA_VERSION,
@@ -487,7 +508,7 @@ function resultEnvelope({
       queries,
     },
     evidence,
-    retrievalMeta: buildRetrievalMeta(evidence, freshness),
+    retrievalMeta: buildRetrievalMeta(evidence, freshness, matchStatus),
     contextTargets: projectContextTargets(evidence),
     budget: budget || emptyBudget(),
   }
@@ -498,7 +519,7 @@ export function buildSearchKnowledgeTool({
   z,
   ragVector,
   toEvidenceList,
-  getNoteTitle = () => 'Unknown Note',
+  getNoteTitle = () => '',
   session = null,
   signal = null,
   now = Date.now,
@@ -529,7 +550,7 @@ export function buildSearchKnowledgeTool({
     ? z.object({
       query: z.string().min(1).describe('One focused semantic search query, executed exactly as provided.'),
       noteId: z.string().min(1).optional()
-        .describe('Optional note ID filter. It must be inside the current authorized scope.'),
+        .describe('Optional semantic-search scope filter. Copy an opaque machine note ID unchanged from the current scope or prior evidence when targeting a non-adjacent part of that note. Never pass a note title, path, filename, or constructed value. For adjacent context around one result, use getContext instead.'),
       limit: z.number().int().min(1).max(8).optional()
         .describe('Maximum evidence items to return. Defaults to 5.'),
     }).strict()
@@ -544,7 +565,7 @@ export function buildSearchKnowledgeTool({
           .describe('Agent 已规划的一至四条聚焦查询；优先使用此 V2 字段。'),
         kPerQuery: z.number().int().min(1).max(MAX_K_PER_QUERY).optional()
           .describe(`每条查询最多保留的证据片段数，默认为 ${DEFAULT_K_PER_QUERY}。`),
-        noteId: z.string().min(1).optional().describe('可选的笔记 ID 硬过滤；该 ID 必须位于当前请求作用域内。'),
+        noteId: z.string().min(1).optional().describe('可选的笔记 ID 硬过滤。只能原样复制当前请求范围或已返回 evidence 中的不透明机器 ID；不能传标题、路径、文件名或自行构造的值。若要补读某个命中片段的相邻上下文，应使用 getContext。'),
         query: z.string().min(1).optional().describe('已弃用的 V1 单查询兼容字段。'),
         k: z.number().int().min(1).max(MAX_K_PER_QUERY).optional()
           .describe('已弃用的 V1 字段，是 kPerQuery 的兼容别名。'),
@@ -588,7 +609,10 @@ export function buildSearchKnowledgeTool({
       if (explicitNoteId && session && !session.isInScope(explicitNoteId)) {
         return present(resultEnvelope({
           executionStatus: 'error',
-          errors: [{ code: 'NOTE_OUT_OF_SCOPE', message: 'noteId is outside the frozen request scope' }],
+          errors: [{
+            code: 'NOTE_OUT_OF_SCOPE',
+            message: 'noteId must be an opaque machine ID copied unchanged from the current scope or prior evidence; never pass a title or path. Use getContext for adjacent text around one result, or retry a scoped semantic search only for a distinct gap or non-adjacent section.',
+          }],
           kPerQuery,
           freshness,
           budget,
@@ -597,8 +621,13 @@ export function buildSearchKnowledgeTool({
       let queries = normalized.queries
       const budgetErrors: RecordValue[] = []
       if (session) {
-        const retrievalRemaining = session.getBudgetSnapshot().retrievalAttemptsRemaining
-        if (retrievalRemaining > 0 && queries.length > retrievalRemaining) {
+        const budgetSnapshot = session.getBudgetSnapshot()
+        const retrievalRemaining = budgetSnapshot.retrievalAttemptsRemaining
+        if (
+          budgetSnapshot.enforcement === 'enforce'
+          && retrievalRemaining > 0
+          && queries.length > retrievalRemaining
+        ) {
           const omitted = queries.length - retrievalRemaining
           queries = queries.slice(0, retrievalRemaining)
           budgetErrors.push({
@@ -646,12 +675,21 @@ export function buildSearchKnowledgeTool({
             [query.text],
             kPerQuery,
             explicitNoteId,
-            { returnTrace: true, signal: deadline.signal },
+            {
+              returnTrace: true,
+              signal: deadline.signal,
+              rerankStrategyName: 'cross-encoder',
+              relevanceGate: true,
+            },
           )
           const output = extractRetrievalOutput(rawOutput)
           const localEvidence = requiredToEvidenceList(output.results, { getNoteTitle })
             .map((item, rank) => evidenceWithMatch(item, query, rank + 1))
           const candidateCount = candidateCountFrom(output.stages)
+          const relevanceGate = relevanceGateFrom(output.trace)
+          const acceptedCount = relevanceGate
+            ? Math.max(0, Number(relevanceGate.acceptedCount) || 0)
+            : localEvidence.length
           return {
             ok: true,
             query,
@@ -665,6 +703,8 @@ export function buildSearchKnowledgeTool({
               executedQuery: query.text,
               returned: localEvidence.length,
               candidateCount,
+              acceptedCount,
+              relevanceGateApplied: Boolean(relevanceGate),
               truncation: candidateCount != null && candidateCount > localEvidence.length ? 'yes' : 'unknown',
               durationMs: Math.max(0, now() - startedAt),
             },
@@ -682,6 +722,8 @@ export function buildSearchKnowledgeTool({
               executedQuery: query.text,
               returned: 0,
               candidateCount: null,
+              acceptedCount: 0,
+              relevanceGateApplied: false,
               truncation: 'unknown',
               durationMs: Math.max(0, now() - startedAt),
             },
@@ -724,6 +766,14 @@ export function buildSearchKnowledgeTool({
       }
 
       const evidence = mergeMappedEvidence(mappedByQuery.flat())
+      const matchStatus = evidence.length === 0
+        && successful.length > 0
+        && successful.every((outcome) => (
+          outcome.execution.relevanceGateApplied
+          && outcome.execution.acceptedCount === 0
+        ))
+        ? 'no_relevant_candidates' as const
+        : null
       const currentFreshness = session?.getSnapshot().freshness || null
       return present(resultEnvelope({
         executionStatus: failed.length
@@ -740,6 +790,7 @@ export function buildSearchKnowledgeTool({
         queries: outcomes.map((outcome) => outcome.execution),
         kPerQuery,
         evidence,
+        matchStatus,
         freshness: currentFreshness,
         budget: session?.getBudgetSnapshot() || null,
       }))

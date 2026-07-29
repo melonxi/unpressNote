@@ -3,6 +3,7 @@
 > Status: Draft
 > Date: 2026-05-07
 > Scope: Add an injectable cross-encoder rerank strategy to the existing hybrid retrieval pipeline, run it locally via transformers.js (ONNX), expose it as a measurable retriever in the eval CLI, and keep the heuristic reranker as the default until a quality decision is made on real data.
+> Superseded default decision: the 2026-07-27 relevance design makes cross-encoder the runtime default and adds an independent relevance gate; this document remains the historical implementation record.
 
 ## Goal
 

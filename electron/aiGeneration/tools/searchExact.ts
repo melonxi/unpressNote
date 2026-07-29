@@ -13,11 +13,22 @@ export const TOOL_DESCRIPTION = [
 
 export const V3_TOOL_DESCRIPTION = [
   "Scan the authorized frozen knowledge scope for one exact literal string.",
-  'Use this for exact phrases, file names, numbers, or configuration keys, and for exhaustive literal checks.',
+  'Use this at any investigation stage for exact phrases, identifiers, file names, numbers, configuration keys, quoted wording, or exhaustive literal checks.',
+  'It is appropriate after semantic or context retrieval when one uncovered point requires exact verification.',
+  'One call always scans the whole scope and there is no pagination, so use it to answer how many times a string occurs as well as whether it occurs at all.',
+  'The result reports data.total, the exact number of occurrences found across the whole scope. data.total counts occurrences, not notes: to answer how many notes mention the string, count the distinct noteId values in data.items instead.',
+  'The default locations mode returns every occurrence as its note, heading, anchor, and a short preview, which is enough to decide whether the string exists, where it is, and how often. Use mode "content" only when the wording around the hits is itself the answer, and use getContext on a returned anchor when one hit needs its full surrounding passage.',
+  'A complete zero-match result proves only that this literal string is absent; it does not prove that synonymous wording or the broader concept is absent.',
+  'If a zero match still leaves a broader conceptual question open, use a focused semantic search only to test a concrete, distinct untested alternative expression or sub-concept; do not repeat semantic or exact searches merely to reinforce the same no-result conclusion.',
   'Regular expressions are not supported.',
-  'Reuse nextCursor unchanged with the same text and caseSensitive values until complete=true.',
-  'Only complete results from a fresh scope can support an exhaustive or zero-match literal claim.',
+  'If matchStatus is too_many_matches, data.total is still the exact occurrence count and can be reported as such, but data.items was cut off, so do not claim to have listed every occurrence and do not count notes from it; narrow text instead of calling again with the same string.',
+  'Only results from a fresh scope can support an exhaustive or zero-match literal claim.',
 ].join(' ')
+
+/** 命中超过这个数就不再逐条列出：正确的下一步是收窄 text，不是继续往下翻。 */
+export const MAX_ENUMERABLE_HITS = 100
+const DEFAULT_DETAIL_RESULTS = 20
+const LOCATION_PREVIEW_CHARS = 80
 
 export interface ExactMatch {
   noteId: string
@@ -51,7 +62,8 @@ interface SearchExactArgs {
   limit?: unknown
   text?: unknown
   caseSensitive?: unknown
-  pageSize?: unknown
+  mode?: unknown
+  maxResults?: unknown
 }
 
 interface ZodStringSchema {
@@ -173,10 +185,10 @@ export function buildSearchExactTool({
         .describe('One exact literal string to scan for. Regular expressions are not supported.'),
       caseSensitive: z.boolean().optional()
         .describe('Whether letter case must match. Defaults to false.'),
-      cursor: z.string().min(1).optional()
-        .describe('The unchanged nextCursor from the preceding page, with text and caseSensitive unchanged.'),
-      pageSize: z.number().int().min(1).max(100).optional()
-        .describe('Maximum matches to return on this page. Defaults to 30.'),
+      mode: z.enum(['locations', 'content']).optional()
+        .describe('locations (default) returns every hit as note, heading, anchor and a short preview. content also returns the full surrounding excerpt for the first maxResults hits; use it only when the exact wording around the hits is the answer.'),
+      maxResults: z.number().int().min(1).max(50).optional()
+        .describe('In content mode, how many hits carry a full excerpt. Defaults to 20. Every hit is still counted and located regardless of this value.'),
     }).strict()
     : z.object({
       pattern: z.string().min(1).max(200)
@@ -208,13 +220,17 @@ export function buildSearchExactTool({
         enumerationPages: 1,
       })
       if (!access.ok) return present(budgetExceededResult(session))
-      const pattern = String(contractVersion === 'v3' ? args?.text || '' : args?.pattern || '')
-      const caseSensitive = contractVersion === 'v3'
+      const isV3 = contractVersion === 'v3'
+      const pattern = String(isV3 ? args?.text || '' : args?.pattern || '')
+      const caseSensitive = isV3
         ? args?.caseSensitive === true
         : args?.match === 'case_sensitive'
-      const requestedPageSize = contractVersion === 'v3' ? args?.pageSize : args?.limit
-      const limit = Number.isInteger(requestedPageSize) ? Number(requestedPageSize) : 30
-      const hasCursor = Boolean(args?.cursor)
+      const detailMode = isV3 && args?.mode === 'content'
+      const detailCount = detailMode
+        ? (Number.isInteger(args?.maxResults) ? Number(args.maxResults) : DEFAULT_DETAIL_RESULTS)
+        : 0
+      const limit = Number.isInteger(args?.limit) ? Number(args.limit) : 30
+      const hasCursor = !isV3 && Boolean(args?.cursor)
       const cursor: CatalogCursor | null = hasCursor
         ? decodeCatalogCursor(args.cursor)
         : { v: 1, offset: 0 }
@@ -226,7 +242,14 @@ export function buildSearchExactTool({
         toolName: 'searchExact',
         strategy: 'literal-full-scan',
         query: pattern,
-        filters: { caseSensitive, offset: cursor.offset, limit, corpusRevision: normalizedCatalog.corpusRevision },
+        filters: isV3
+          ? {
+            caseSensitive,
+            offset: 0,
+            mode: detailMode ? 'content' : 'locations',
+            corpusRevision: normalizedCatalog.corpusRevision,
+          }
+          : { caseSensitive, offset: cursor.offset, limit, corpusRevision: normalizedCatalog.corpusRevision },
         proof: {
           kind: 'exact-literal',
           intentHash: hashStable(session.question || pattern),
@@ -255,8 +278,18 @@ export function buildSearchExactTool({
           session.failAttempt(attempt.attemptId, 'cursor_out_of_range', 'invalid_cursor')
           return present({ status: 'invalid_cursor', pattern, count: 0, evidence: [], instruction: '精确检索 cursor 已越过当前结果集或已没有下一页。' })
         }
-        const page = allMatches.slice(cursor.offset, cursor.offset + limit)
-        const hasMore = cursor.offset + page.length < allMatches.length
+        // v3：一次扫完就一次交付。命中在可列举范围内时全部返回，超出才截断并要求收窄。
+        // 每条命中带多少正文由 mode 决定，和"扫描是否完整"是两件事。
+        const page = isV3
+          ? allMatches.slice(0, MAX_ENUMERABLE_HITS).map((match, index) => (
+            index < detailCount
+              ? match
+              : { ...match, content: match.preview.slice(0, LOCATION_PREVIEW_CHARS) }
+          ))
+          : allMatches.slice(cursor.offset, cursor.offset + limit)
+        const hasMore = isV3
+          ? allMatches.length > MAX_ENUMERABLE_HITS
+          : cursor.offset + page.length < allMatches.length
         const staleDocuments = freshness.filter((entry) => !entry.fresh)
         const indexFresh = staleDocuments.length === 0
         const retrievalFreshness = {
@@ -295,12 +328,19 @@ export function buildSearchExactTool({
           freshness: retrievalFreshness,
           evidence,
           count: evidence.length,
-          nextCursor: hasMore
+          ...(isV3
+            ? { mode: detailMode ? 'content' : 'locations', detailedResults: Math.min(detailCount, page.length) }
+            : {}),
+          nextCursor: !isV3 && hasMore
             ? encodeCatalogCursor({ v: 1, offset: cursor.offset + page.length, scanKey })
             : undefined,
-          instruction: indexFresh
-            ? '这是当前冻结知识目录的字面全文扫描。分页未完成时不能声称已列出全部命中。'
-            : '部分笔记的向量索引早于笔记更新时间或缺少可验证时间戳；本次命中可作为证据，但不能据此声称已穷举或不存在。',
+          instruction: !indexFresh
+            ? '部分笔记的向量索引早于笔记更新时间或缺少可验证时间戳；本次命中可作为证据，但不能据此声称已穷举或不存在。'
+            : isV3 && hasMore
+              ? `已扫完整个范围，totalHits 是精确的；命中超过 ${MAX_ENUMERABLE_HITS} 条，只列出了前 ${page.length} 条位置。要逐条列全请收窄 text，不要用同一个字符串再调一次。`
+              : isV3
+                ? '这是当前冻结知识目录的一次完整字面扫描，totalHits 精确且已列出全部命中。'
+                : '这是当前冻结知识目录的字面全文扫描。分页未完成时不能声称已列出全部命中。',
         }
         const committed = session.commitAttempt(attempt.attemptId, {
           status: result.status === 'no_evidence' ? 'no_evidence' : 'ok',

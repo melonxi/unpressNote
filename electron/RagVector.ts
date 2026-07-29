@@ -11,6 +11,7 @@ const {
 const { buildKeywordIndex, retrieveKeywordCandidates } = require('./rag/retrieval/keywordRetriever');
 const { retrieveHybridCandidates } = require('./rag/retrieval/hybridRetriever');
 const { expandCandidates, normalizeRows } = require('./rag/retrieval/contextExpander');
+const { applyRelevanceGate } = require('./rag/retrieval/relevanceGate');
 const { getRagIndexStatus } = require('./rag/indexStatus');
 const {
   hasReusableVector,
@@ -164,6 +165,8 @@ interface RagAbortSignal {
 interface PerformRagOptions extends Record<string, unknown> {
   signal?: RagAbortSignal
   rerankStrategyName?: string
+  relevanceGate?: boolean
+  relevanceMinScore?: number
   expandContext?: boolean
   returnTrace?: boolean
   pathPrefix?: string | null
@@ -619,12 +622,13 @@ class RagVector extends EventEmitter {
   ): Promise<PerformRagResult> {
     options.signal?.throwIfAborted?.()
     const queries = Array.isArray(queryOrQueries) ? queryOrQueries : [queryOrQueries]
-    const strategyName = options.rerankStrategyName || 'heuristic'
+    const strategyName = options.rerankStrategyName || 'cross-encoder'
     console.log(
       `执行RAG搜索，queries=${queries.length}, k=${k}${noteId ? `, noteId: ${noteId}` : ''}, strategy: ${strategyName}`,
     );
     try {
       const rerankStrategy = await this.resolveRerankStrategy(strategyName)
+      const activeRerankStrategyName = rerankStrategy?.name || 'heuristic'
 
       const onKeywordUnavailable = (error: unknown): void => {
         this._scheduleKeywordIndexRebuild(errorMessage(error) || 'keyword-unavailable')
@@ -663,6 +667,36 @@ class RagVector extends EventEmitter {
           rerankStrategy,
           onKeywordUnavailable,
         }) as RetrievalOutcome)
+      }
+
+      if (options.relevanceGate === true) {
+        const gateStart = Date.now()
+        const gated = applyRelevanceGate({
+          candidates,
+          strategyName: activeRerankStrategyName,
+          ...(Number.isFinite(options.relevanceMinScore)
+            ? { minScore: Number(options.relevanceMinScore) }
+            : {}),
+        })
+        const gateMs = Date.now() - gateStart
+        candidates = gated.accepted
+        stages = {
+          ...(stages || {}),
+          relevanceAccepted: gated.accepted,
+          relevanceRejected: gated.rejected.map((item: { candidate: RagCandidate; reason: string }) => ({
+            ...item.candidate,
+            relevance: { accepted: false, reason: item.reason },
+          })),
+        }
+        trace = {
+          ...trace,
+          relevanceGate: gated.trace,
+          timings: {
+            ...trace.timings,
+            relevanceGateMs: gateMs,
+            totalMs: (trace.timings?.totalMs ?? 0) + gateMs,
+          },
+        }
       }
 
       if (

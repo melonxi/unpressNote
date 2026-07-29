@@ -13,14 +13,19 @@ test('task budget classifier selects the five deterministic profiles', () => {
   assert.equal(classifyAgenticTaskBudget('知识库里是否不存在 API_KEY？').id, 'verify')
 })
 
-test('lookup stays bounded while enumerate and long-document receive targeted capacity', () => {
+test('profiles choose only an Agent-step ceiling and wall-clock deadline', () => {
   const lookup = resolveAgenticTaskBudgetProfile('embeddingDim 是多少？')
   const enumerate = resolveAgenticTaskBudgetProfile('列出全部文档标题')
   const longDocument = resolveAgenticTaskBudgetProfile('读取完整章节')
 
-  assert.equal(lookup.budgets.maxToolCalls, 6)
-  assert.ok(enumerate.budgets.maxEnumerationPages > lookup.budgets.maxEnumerationPages)
-  assert.ok(longDocument.budgets.maxContextReads > lookup.budgets.maxContextReads)
-  assert.ok(longDocument.budgets.maxReadTokens > lookup.budgets.maxReadTokens)
-  assert.equal(enumerate.maxAgentSteps, enumerate.budgets.maxToolCalls + 2)
+  assert.equal(lookup.maxAgentSteps, 8)
+  assert.ok(enumerate.maxAgentSteps > lookup.maxAgentSteps)
+  assert.ok(longDocument.deadlineMs >= lookup.deadlineMs)
+  assert.equal(Object.hasOwn(lookup, 'budgets'), false)
+})
+
+test('cross-note synthesis uses the multi-part budget profile', () => {
+  const profile = resolveAgenticTaskBudgetProfile('结合 Prompt Caching 和 Claude Code 两篇笔记准备一篇新草稿')
+  assert.equal(profile.id, 'multi_part')
+  assert.equal(profile.maxAgentSteps, 12)
 })

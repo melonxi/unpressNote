@@ -21,13 +21,21 @@ test('session shares a monotonic citation registry and authorizes returned notes
   assert.equal(session.isAuthorized('other'), false)
 })
 
-test('session allows one initial access plus exactly two follow-ups', () => {
+test('Agentic sessions record repeated accesses without enforcing per-tool call quotas', () => {
   const session = createCorpusAccessSession()
   assert.equal(session.consumeAccess().ok, true)
   assert.equal(session.consumeAccess().ok, true)
   assert.equal(session.consumeAccess().ok, true)
-  const blocked = session.consumeAccess()
+  assert.equal(session.consumeAccess().ok, true)
+  assert.equal(session.getBudgetSnapshot().enforcement, 'deadline_only')
+})
 
+test('legacy callers can explicitly opt into finite follow-up enforcement', () => {
+  const session = createCorpusAccessSession({ maxFollowUps: 2, budgetEnforcement: 'enforce' })
+  assert.equal(session.consumeAccess().ok, true)
+  assert.equal(session.consumeAccess().ok, true)
+  assert.equal(session.consumeAccess().ok, true)
+  const blocked = session.consumeAccess()
   assert.equal(blocked.ok, false)
   assert.equal(blocked.followUpsUsed, 2)
   assert.equal(budgetExceededResult(session).status, 'budget_exceeded')

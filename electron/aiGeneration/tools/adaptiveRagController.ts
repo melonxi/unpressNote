@@ -255,7 +255,7 @@ export async function runEvidenceGatedSearch(input: AdaptiveSearchInput) {
     standaloneQuery,
     expandQuery,
     toEvidenceList,
-    getNoteTitle = () => 'Unknown Note',
+    getNoteTitle = () => '',
     getLastTrace = null,
     deterministicQueryHints = [],
     budgetMs: inputBudgetMs = null,

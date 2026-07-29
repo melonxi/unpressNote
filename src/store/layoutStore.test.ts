@@ -83,19 +83,6 @@ test('设置宽度时被夹在各自的上下限之间', () => {
   assert.equal(store.chatWidth, CHAT_MAX_WIDTH)
 })
 
-test('收起对话栏时一并收起 AI 历史', () => {
-  const { store } = setupStore()
-
-  store.openChat()
-  store.toggleAiHistory()
-  assert.equal(store.showChat, true)
-  assert.equal(store.showAiHistory, true)
-
-  store.toggleChat()
-  assert.equal(store.showChat, false)
-  assert.equal(store.showAiHistory, false)
-})
-
 test('上下文栏与对话栏互相独立，可同屏', () => {
   const { store } = setupStore()
 

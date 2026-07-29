@@ -22,9 +22,33 @@
   color: var(--accent);
 }
 
+/*
+ * 标题层级整体压小。github-markdown-css 是按「一篇独立文档」排的，h1 有 2em
+ * 加一条下划线；放进对话气泡里，回答内部的小标题会比对话本身还重。这里的标题
+ * 只是段落分组，用字重和间距区分就够，不需要文档级的字号和分隔线。
+ */
+.markdown-body h1 {
+  font-size: 1.25em;
+}
+
+.markdown-body h2 {
+  font-size: 1.15em;
+}
+
+.markdown-body h3 {
+  font-size: 1.05em;
+}
+
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  font-size: 1em;
+}
+
 .markdown-body h1,
 .markdown-body h2 {
-  border-bottom-color: var(--border);
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .markdown-body hr {

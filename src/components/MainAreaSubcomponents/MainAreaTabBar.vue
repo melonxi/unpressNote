@@ -1,12 +1,19 @@
 <template>
   <div class="toolbar main-area-toolbar">
     <div class="left-button">
-      <el-button
+      <!-- 图标表示「点下去会发生什么」：列表开着就显示收起。会话页同一规则。 -->
+      <UiButton
+        variant="ghost"
+        icon-only
+        :aria-label="showList ? '收起笔记列表' : '展开笔记列表'"
+        :title="showList ? '收起笔记列表' : '展开笔记列表'"
         @click="toggleList"
-        :icon="showList ? PanelLeftOpen : PanelLeftClose"
-        :class="{ 'is-active': showList }"
-        circle
-      ></el-button>
+      >
+        <template #icon>
+          <PanelLeftClose v-if="showList" />
+          <PanelLeftOpen v-else />
+        </template>
+      </UiButton>
     </div>
 
     <div class="tab-bar-container">
@@ -19,7 +26,7 @@
         class="tab-bar"
       >
         <el-tab-pane
-          v-for="note in visibleNotes"
+          v-for="note in openNotes"
           :key="note.id"
           :label="note.title"
           :name="note.id ? note.id.toString() : ''"
@@ -46,64 +53,26 @@
           :show-arrow="false"
         >
           <el-dropdown @command="handleCommand" trigger="click">
-            <el-button circle>
-              <Ellipsis/>
-            </el-button>
+            <UiButton variant="ghost" icon-only aria-label="更多操作">
+              <template #icon><Ellipsis /></template>
+            </UiButton>
             <template #dropdown>
+              <!--
+                这个菜单原来同时是命令菜单、设置面板和标签页镜像：中间嵌了一组
+                宽度单选按钮，下面还把所有已打开笔记再列一遍（左边标签栏已经有）。
+                现在只留命令，宽度改成普通菜单项。
+              -->
               <el-dropdown-menu>
-                <div class="action-buttons">
-                  <el-dropdown-item command="createNote">
-                    <div class="menu-item">
-                      <span>新建笔记</span>
-                    </div>
-                  </el-dropdown-item>
-                  <el-dropdown-item command="closeOthers">
-                    <div class="menu-item">
-                      <span>关闭其他</span>
-                    </div>
-                  </el-dropdown-item>
-                  <el-dropdown-item command="closeAll">
-                    <div class="menu-item">
-                      <span>关闭所有</span>
-                    </div>
-                  </el-dropdown-item>
-                </div>
-
-                <div class="width-options">
-                  <el-radio-group v-model="editorWidth" class="width-toggle">
-                    <el-radio-button value="default">标准</el-radio-button>
-                    <el-radio-button value="medium">中等</el-radio-button>
-                    <el-radio-button value="full">全宽</el-radio-button>
-                  </el-radio-group>
-                </div>
-
-                <!-- Only show notes section if there are open notes -->
-                <template v-if="openNotes.length > 0">
-                  <el-dropdown-item
-                    v-for="note in openNotes"
-                    :key="note.id"
-                    :command="['switchTo', note.id]"
-                    :class="{ 'is-active': note.id === currentNoteId }"
-                  >
-                    <div class="tab-item">
-                      <el-tooltip
-                        :content="notePathMap[note.id]"
-                        placement="left"
-                        :hide-after="0"
-                        :show-after="100"
-                        :show-arrow="false"
-                      >
-                        <span class="note-title">{{ note.title }}</span>
-                      </el-tooltip>
-                      <el-icon
-                        class="close-icon"
-                        @click.stop="removeTab(note.id)"
-                      >
-                        <X />
-                      </el-icon>
-                    </div>
-                  </el-dropdown-item>
-                </template>
+                <el-dropdown-item command="createNote">新建笔记</el-dropdown-item>
+                <el-dropdown-item command="closeOthers" :disabled="openNotes.length < 2">关闭其他</el-dropdown-item>
+                <el-dropdown-item command="closeAll" :disabled="!openNotes.length">关闭所有</el-dropdown-item>
+                <el-dropdown-item
+                  v-for="option in widthOptions"
+                  :key="option.value"
+                  :command="`setWidth-${option.value}`"
+                  :divided="option.value === 'default'"
+                  :class="{ 'is-current': editorWidth === option.value }"
+                >{{ option.label }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -118,13 +87,14 @@
 </template>
 
 <script setup lang="ts">
-import { Ellipsis, PanelLeftClose, PanelLeftOpen, X } from 'lucide-vue-next'
+import { Ellipsis, PanelLeftClose, PanelLeftOpen } from 'lucide-vue-next'
 import { computed, inject, ref, type Ref } from 'vue'
 import { useNoteStore } from '@/store'
 import { useRouter } from 'vue-router'
 import { confirm } from '@/services/feedback'
 import { storeToRefs } from 'pinia'
 import { useLayoutStore } from '@/store'
+import UiButton from '@/components/ui/UiButton.vue'
 
 const layoutStore = useLayoutStore()
 const { showList } = storeToRefs(layoutStore)
@@ -195,12 +165,16 @@ const notePathMap = computed(() => {
   return pathMap
 })
 
-// 添加常量定义
-const MAX_VISIBLE_TABS = 10  // 或者其他你想要的数值
-
-const visibleNotes = computed(() => {
-  return openNotes.value.slice(0, MAX_VISIBLE_TABS)
-})
+/*
+ * 标签栏渲染全部已打开笔记，溢出交给 el-tabs 自己滚动。
+ * 原来这里截断到前 10 个，而新打开的笔记追加在末尾 —— 打开第 11 篇时它就是
+ * 当前笔记，却没有对应标签，标签栏上一个高亮项都没有。
+ */
+const widthOptions = [
+  { value: 'default', label: '标准宽度' },
+  { value: 'medium', label: '中等宽度' },
+  { value: 'full', label: '全宽' },
+]
 
 const activeTab = computed({
   get: () => noteStore.currentNoteId,
@@ -246,12 +220,6 @@ const handleCommand = async (command: unknown) => {
   if (typeof command === 'string' && command.startsWith('setWidth-')) {
     const width = command.replace('setWidth-', '')
     editorWidth.value = width
-  } else if (Array.isArray(command)) {
-    const [action, noteId] = command
-    if (action === 'switchTo' && typeof noteId === 'string') {
-      noteStore.setCurrentNote(noteId)
-      //router.push(`/note/${noteId}`)
-    }
   } else if (typeof command === 'string') {
     switch (command) {
       case 'closeAll':
@@ -416,78 +384,16 @@ const handleCommand = async (command: unknown) => {
   cursor: not-allowed;
 }
 
-.tab-actions .el-button.is-active {
-  background-color: var(--el-color-primary);
-  color: var(--el-color-white);
-}
-
-/* 添加新的样式以调整图标大小 */
-/* Plus these new styles */
-:deep(.el-dropdown-menu__item.is-active) {
-  color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
-}
-
-:deep(.el-dropdown-menu__item.is-active:hover) {
-  background-color: var(--el-color-primary-light-8);
-}
-
-
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.tab-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-}
-
-.note-title {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 16em; /* Limit width to 16 characters */
-}
-
-.close-icon {
-  font-size: var(--app-text-sm);
-  opacity: 0.6;
-  cursor: pointer;
-  margin-left: 8px;
-}
-
-.close-icon:hover {
-  opacity: 1;
-  color: var(--el-color-danger);
-}
-
 :deep(.el-dropdown-menu__item) {
-  padding: 8px 16px;
-  min-width: 240px;
+  min-width: 11rem;
+  padding: 0.45rem 0.85rem;
 }
 
-:deep(.el-dropdown-menu__item.is-active) {
-  color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
+/* 当前生效的宽度用强调色标出来，不然三项看起来都没被选中。 */
+:deep(.el-dropdown-menu__item.is-current) {
+  color: var(--accent);
+  font-weight: 600;
 }
-
-:deep(.el-dropdown-menu__item.is-divided) {
-  margin: 4px 0;
-  padding: 0;
-  height: 1px;
-  background-color: var(--el-border-color-lighter);
-}
-
-:deep(.el-dropdown-menu__item.is-disabled) {
-  cursor: default;
-  padding: 0;
-}
-
 .tab-actions {
   margin-left: 8px;
 }
@@ -504,44 +410,6 @@ const handleCommand = async (command: unknown) => {
   display: none !important;
 }
 
-.width-options {
-  border-top: 1px solid var(--el-border-color-lighter);
-  padding: 8px 16px;
-}
-
-.width-toggle {
-  width: 100%;
-  display: flex;
-}
-
-:deep(.width-toggle .el-radio-button) {
-  flex: 1;
-}
-
-:deep(.width-toggle .el-radio-button__inner) {
-  width: 100%;
-  padding: 8px 0;
-  text-align: center;
-}
-
-:deep(.el-dropdown-menu__item.is-active) {
-  color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
-}
-
-.action-buttons {
-  display: flex;
-  flex-direction: row;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-  padding: 4px 0;
-}
-
-.action-buttons :deep(.el-dropdown-menu__item) {
-  flex: 1;
-  min-width: 0;
-  text-align: center;
-  padding: 8px;
-}
 </style>
 
 

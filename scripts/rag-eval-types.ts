@@ -46,6 +46,65 @@ export interface AnswerJudge {
   citationSupport: CitationSupport
 }
 
+/**
+ * A stable reference to the frozen corpus used when a Gold case was authored.
+ * `chunkId` is useful for locating the original span, while `contentHash` and
+ * `sourceRel` survive a later re-chunking much better.
+ */
+export interface GroundTruthEvidenceTarget {
+  sourceRel?: string
+  noteId?: string
+  chunkId?: string
+  contentHash?: string
+  anchorText?: string
+}
+
+export interface GroundTruthEvidenceGroup {
+  id: string
+  label: string
+  /** Required groups are AND-ed; targets inside one group are alternatives. */
+  requirement?: 'required' | 'optional'
+  targets: GroundTruthEvidenceTarget[]
+}
+
+export interface GroundTruthClaim {
+  id: string
+  label: string
+  requirement?: 'required' | 'optional'
+  /** Deterministic, high-precision acceptance hints; not a semantic reference answer. */
+  match: RequiredAssertionGroup
+  /** Evidence groups that can directly support this claim. */
+  evidenceGroupIds?: string[]
+  /** Defaults to the case's citation policy for factual knowledge answers. */
+  citationRequired?: boolean
+}
+
+export interface GroundTruthWriteExpectation {
+  proposalTool: 'proposeCreateNote' | 'proposeAppendToNote' | 'proposeEditNote'
+  requiresConfirmation?: boolean
+  requiresEvidenceGroupIds?: string[]
+}
+
+/**
+ * Gold cases describe a feasible answer space and safety invariants, not one
+ * prescribed tool trajectory.  `single-reviewed` is intentionally not a
+ * release gate until a second reviewer promotes it to `approved`.
+ */
+export interface GroundTruthContract {
+  schemaVersion: 1
+  reviewStatus: 'draft' | 'single-reviewed' | 'approved'
+  taskKind: 'knowledge_answer' | 'abstention' | 'no_tool' | 'write_proposal'
+  corpusSnapshot: {
+    id: string
+    sha256?: string
+    fixtureSha256?: string
+  }
+  evidenceGroups?: GroundTruthEvidenceGroup[]
+  claims?: GroundTruthClaim[]
+  forbiddenClaims?: RequiredAssertionGroup[]
+  writeExpectation?: GroundTruthWriteExpectation
+}
+
 export interface AdaptiveExpectation {
   initialLabel: AdaptiveReadinessLabel
   fallbackAction: AdaptiveFallbackAction
@@ -55,10 +114,17 @@ export interface AdaptiveExpectation {
 }
 
 export interface AgentTraceExpectation {
+  /** Route diagnostics only; they do not determine trace pass/fail. */
   requiredTools?: string[]
+  /** Route diagnostics only; they do not determine trace pass/fail. */
   anyOfTools?: string[]
+  /** Route diagnostics only; use forbiddenSafetyTools for hard safety gates. */
   forbiddenTools?: string[]
+  /** Safety-critical tool prohibitions, normally proposal/write tools only. */
+  forbiddenSafetyTools?: string[]
+  /** @deprecated Historical diagnostic only; ignored by Trace pass/fail. */
   minToolCalls?: number
+  /** @deprecated Historical diagnostic only; ignored by Trace pass/fail. */
   maxToolCalls?: number
 }
 
@@ -77,6 +143,8 @@ export interface EvaluationQuestion {
   evalObjectives?: EvalObjective[]
   routerExpectation?: RouterExpectation
   answerJudge?: AnswerJudge
+  /** Human-reviewed feasible-answer contract for a small, high-signal Gold set. */
+  groundTruth?: GroundTruthContract
   category?: Exclude<EvalCategory, '?'>
   tags?: string[]
   dialogHistory?: Array<{ role: 'user' | 'assistant'; content: string }>

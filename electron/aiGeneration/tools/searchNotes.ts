@@ -379,13 +379,6 @@ function attachContextHandoff(
     readiness: result.readiness,
     noteIdHint: result.noteIdHint,
   })
-  const suggestedActions = Array.isArray(evidenceState.suggestedNextActions)
-    ? evidenceState.suggestedNextActions.map(asRecord)
-    : []
-  const contextSuggested = suggestedActions.some((action) => (
-    String(action.toolName || '') === 'getContext'
-  ))
-
   let status: ContextHandoffStatus = 'not_needed'
   let reason = result.evidence.length
     ? '当前检索证据已足以直接进入回答或证据状态没有要求补读。'
@@ -400,7 +393,7 @@ function attachContextHandoff(
     available
     && result.evidence.length > 0
     && answerPolicy !== 'abstain_no_evidence'
-    && (contextSuggested || evidenceStatus === 'partial')
+    && evidenceStatus === 'partial'
   ) {
     status = 'recommended'
     reason = '当前证据只能支持部分回答，建议围绕最高相关命中补充上下文。'
@@ -434,7 +427,7 @@ export function buildSearchNotesTool({
   expandQuery,
   toEvidenceList,
   noteIdHint = null,
-  getNoteTitle = () => 'Unknown Note',
+  getNoteTitle = () => '',
   getLastTrace = null,
   env = process.env,
   session = null,
