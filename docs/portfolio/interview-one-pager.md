@@ -11,9 +11,10 @@
 ## 架构选择
 
 1. **本地知识层**：TipTap 结构感知分块；bge-m3 embedding；LanceDB；BM25 + vector + RRF；cross-encoder rerank；邻块上下文扩展。
-2. **Agent 层**：Vercel AI SDK `streamText` 多步 loop；`searchNotes` 负责主路径证据，`readNote` 是默认关闭的实验能力；citation 与 retrieval trace 可回看。
-3. **写入层**：create/append/edit 都只返回 proposal；renderer 展示预览或 diff；用户接受后才写 Dexie。编辑锚点找不到或命中多处时 fail closed。
+2. **Agent 层**：Vercel AI SDK `streamText` 多步 loop；默认工具契约 **v3**，主路径是 `searchKnowledge`，辅以 `getContext` / `searchExact` / `listDocuments`；`readNote` / `keywordSearchNotes` / `queryNodes` 等不在默认面上；citation 与 retrieval trace 可回看。
+3. **写入层**：create/append/edit 都只返回 proposal；renderer 展示预览；用户接受后才写 Dexie。编辑锚点找不到或命中多处时 fail closed。
 4. **模型层**：生成支持 OpenAI-compatible/Anthropic BYOK；embedding/rerank 用锁 revision 与 sha256 的本地 Transformers.js 模型。
+5. **外壳**：Craft 工作区（笔记 / Agent 会话 / 提案箱）+ design tokens + 明暗色；部分设置页仍残留 Element Plus。
 
 不用 LangChain 的原因：项目最难的不是串几个 chain，而是 Electron 主/渲染进程的数据边界、TipTap 富文本写入、LanceDB 生命周期和人审协议。这些约束显式实现更容易测试与 fail closed。
 
@@ -37,14 +38,13 @@
 
 ## 可验证证据
 
-- 82 个测试文件；作品集主路径的七组离线测试共 626 条；
-- 匿名 dogfooding snapshot：15 篇笔记、16 个 Agent turns、6 次 search，检索 p50/p95 为 26/91 ms；提案 resolved n=5，只报 5/0 原始计数，不报百分比；
-- retrieval fixture 报告：`docs/rag/eval/latest-summary.md`；
+- 离线检索 fixture：`docs/rag/eval/latest-summary.md`（2026-06-03，55 scored）；
 - agentic rollup：`docs/rag/eval/latest-agentic-rollup.md`；
 - 失败 holdout：`docs/rag/eval/agentic-corpus-access-repair-holdout-report.md`；
-- 提案协议：`electron/aiGeneration/tools/proposeCreateNote.js`；
-- 用户确认后的真实写入：`src/store/docChatStore.js`；
-- 本地模型完整性：`electron/inference/modelManifest.js`。
+- 提案工具：`electron/aiGeneration/tools/proposeCreateNote.ts` 等；
+- 用户确认后的真实写入：`src/store/docChatStore.ts` / `src/store/agentProposalStore.ts`；
+- 本地模型完整性：`electron/inference/modelManifest.ts`；
+- 当前 UI 静帧：`docs/design-current/` 与 `docs/portfolio/assets/unpressnote-*.png`。
 
 ## 诚实边界
 
@@ -53,6 +53,7 @@
 - 生成不是默认全本地，取决于用户配置的 BYOK endpoint；
 - 当前记忆主要是会话级，不包装成长期记忆系统；
 - 单个 Vercel AI SDK tool loop，不包装成多智能体；
+- README 演示 GIF 是当前壳层静帧 montage，不是 live agent 跑通录像；
 - 主动维护知识的北极星仍在 roadmap，不宣称已经上线。
 
 ## 10 分钟讲解顺序
@@ -62,5 +63,5 @@
 3. 2 分钟：提案式写入为什么比直接 tool write 安全；
 4. 2 分钟：vector → hybrid/rerank 的数字与延迟代价；
 5. 1.5 分钟：`readNote` holdout 失败和默认关闭决策；
-6. 1 分钟：测试、CI、dogfooding；
-7. 0.5 分钟：边界与下一步只做 MCP，不继续堆功能。
+6. 1 分钟：Craft UI + MCP 同一确认边界；
+7. 0.5 分钟：边界与 roadmap（maintenance agent 未上线）。
