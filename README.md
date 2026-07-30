@@ -26,26 +26,6 @@ It is not a chat wrapper. The hard problems are Chinese/mixed personal knowledge
 - **Eval harness** — offline retrieval fixtures, agentic judges, holdouts that block weak tools from shipping by default
 - **UI shell (v0.2 Craft)** — left rail workspaces (notes / agent / proposals), editor + agent session panels, design tokens, light/dark; Element Plus remains on some settings surfaces and is being phased out
 
-## Demo
-
-[![UnpressNote UI walkthrough: home, editor, agent proposal, search, settings](./docs/portfolio/assets/unpressnote-demo-25s.gif)](./docs/portfolio/assets/unpressnote-demo-ui-walkthrough-1080p.mp4)
-
-Click the GIF for a short UI walkthrough. Stills below are from the **2026-07-29** `design-current` capture (Craft shell). Script for a live agent + MCP re-record: [`docs/portfolio/demo-script.md`](./docs/portfolio/demo-script.md).
-
-| Home | Editor |
-| --- | --- |
-| ![Home](./docs/portfolio/assets/unpressnote-home-1600x900.png) | ![Editor](./docs/portfolio/assets/unpressnote-editor-workspace-1600x900.png) |
-
-| Agent proposal + evidence | Proposal inbox |
-| --- | --- |
-| ![Agent](./docs/portfolio/assets/unpressnote-agent-proposal-trace-1600x900.png) | ![Inbox](./docs/portfolio/assets/unpressnote-proposal-inbox-1600x900.png) |
-
-| Search | Settings |
-| --- | --- |
-| ![Search](./docs/portfolio/assets/unpressnote-search-workspace-1600x900.png) | ![Settings](./docs/portfolio/assets/unpressnote-settings-1600x900.png) |
-
-> The GIF/MP4 above are **current-UI stills montage**, not a live model run. A pre-Craft live 3‑minute capture is archived as `docs/portfolio/assets/legacy-2026-07-18-*` for history only.
-
 ## Architecture
 
 ```text
@@ -136,10 +116,9 @@ Core suites are offline (no live LLM / API keys). `mcp:smoke` spins a real MCP c
 - Agent writes are proposals only — no silent auto-write path
 - MCP is off by default, binds `127.0.0.1` only; rotating the token kills old listeners
 - Craft UI shell is current; some Element Plus settings surfaces remain
-- README demo GIF is a stills montage of the current shell — not a live agent run; re-record when you need live MCP proof
 - Long-horizon “maintenance agent” work is roadmap, not shipped
 
-Portfolio notes: [`docs/portfolio/interview-one-pager.md`](./docs/portfolio/interview-one-pager.md) · Roadmap: [`docs/roadmap/2026-07-16-agent-native-north-star.md`](./docs/roadmap/2026-07-16-agent-native-north-star.md) · Full UI capture set: [`docs/design-current/`](./docs/design-current/)
+Portfolio notes: [`docs/portfolio/interview-one-pager.md`](./docs/portfolio/interview-one-pager.md) · Roadmap: [`docs/roadmap/2026-07-16-agent-native-north-star.md`](./docs/roadmap/2026-07-16-agent-native-north-star.md)
 
 ## License
 
