@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="resources/icon.png" alt="UnpressNote" width="128" height="128">
+</p>
+
 # UnpressNote
 
 Local-first AI notebook for personal knowledge.
