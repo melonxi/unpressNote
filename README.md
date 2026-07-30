@@ -26,6 +26,22 @@ It is not a chat wrapper. The hard problems are Chinese/mixed personal knowledge
 - **Eval harness** — offline retrieval fixtures, agentic judges, holdouts that block weak tools from shipping by default
 - **UI shell (v0.2 Craft)** — left rail workspaces (notes / agent / proposals), editor + agent session panels, design tokens, light/dark; Element Plus remains on some settings surfaces and is being phased out
 
+## Screenshots
+
+Stills from the **2026-07-29** `design-current` capture (Craft shell). Full set: [`docs/design-current/`](./docs/design-current/).
+
+| Home | Editor |
+| --- | --- |
+| ![Home](./docs/portfolio/assets/unpressnote-home-1600x900.png) | ![Editor](./docs/portfolio/assets/unpressnote-editor-workspace-1600x900.png) |
+
+| Agent proposal + evidence | Proposal inbox |
+| --- | --- |
+| ![Agent](./docs/portfolio/assets/unpressnote-agent-proposal-trace-1600x900.png) | ![Inbox](./docs/portfolio/assets/unpressnote-proposal-inbox-1600x900.png) |
+
+| Search | Settings |
+| --- | --- |
+| ![Search](./docs/portfolio/assets/unpressnote-search-workspace-1600x900.png) | ![Settings](./docs/portfolio/assets/unpressnote-settings-1600x900.png) |
+
 ## Architecture
 
 ```text
